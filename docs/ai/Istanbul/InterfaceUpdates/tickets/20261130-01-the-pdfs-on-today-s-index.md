@@ -3,11 +3,12 @@ id: 20261130-01-the-pdfs-on-today-s-index
 title: The PDFs on today's index
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Today's index shows the PDFs straight after an import, in boxes with and without
+  messages
 parent:
 depends_on: []
 subtasks: []
@@ -22,10 +23,10 @@ maintainer can work with the PDFs while the shell is built.
 
 ## Acceptance criteria
 
-- [ ] After a PDF import, `index.html` links **Documents ▸ PDF** with its count, with no message import or full redraw.
-- [ ] After document changes are drawn (**Update the pages** with document corrections waiting), the count is current.
-- [ ] A box with no messages imported yet still gets an index that links the PDFs.
-- [ ] A PDF import that adds nothing leaves the index as it is.
+- [x] After a PDF import, `index.html` links **Documents ▸ PDF** with its count, with no message import or full redraw.
+- [x] After document changes are drawn (**Update the pages** with document corrections waiting), the count is current.
+- [x] A box with no messages imported yet still gets an index that links the PDFs.
+- [x] A PDF import that adds nothing leaves the index as it is.
 
 ## Context
 
@@ -82,10 +83,33 @@ Current task:
 ## Completion report
 
 - **Outcome:**
-- **Files:**
+  - **A box with messages:** after an import job, when the index is Chattr's and the PDF count
+    it shows differs from the box's, the index alone is redrawn with Caixa's links
+    (`Service._index_follows_documents`, through the people-aware collector's
+    `refresh(scope="index")`). An import that changes no count draws nothing.
+  - **A box with no messages:** its small index is kept at the box's PDF count after every
+    import, not only the first. It is still never recorded, so a later Chattr index is never
+    removed as a stale document page.
+  - **Document changes:** **Update the pages** already redraws Chattr's index with Caixa's
+    links, so its count is current. Corrections do not change the count, and undo redraws
+    everything.
+  - **Failure:** a failure redrawing the index is a warning on the import ("Update the pages
+    draws it"), not a failed job.
+- **Files:** `caixa/documents/view.py` (`pdf_count`, `shown_count`, `chattrs_index`),
+  `caixa/documents/pages.py`, `caixa/service.py`, `tests/test_documents_view.py` (5 new tests).
 - **Errors:**
-- **Verify:**
+  - The first `chattrs_index` read only 4 KB, but Chattr's `<body>` comes some 20 KB in, after its
+    styles. Caught before the commit; it now reads up to the body tag, with a test.
+  - Found in review: an index failure would have failed an import whose documents were already
+    filed. Fixed, with a test confirmed RED without the guard.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_documents_view.py
+  tests/test_documents_pages.py tests/test_pdf_collector.py tests/test_service_jobs.py
+  tests/test_undo.py tests/test_redraw_log.py tests/test_reset.py`: all passed (18, 13, 52 and
+  20 across the runs). mypy: 8 errors, the baseline.
 
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-11-30
+Done: both tasks, plus a review fix (index failure is a warning).
