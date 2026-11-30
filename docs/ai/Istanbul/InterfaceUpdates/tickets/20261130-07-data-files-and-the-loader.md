@@ -3,17 +3,16 @@ id: 20261130-07-data-files-and-the-loader
 title: Data files and the loader
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Data pieces in .data beside their page; Caixa.load and Caixa.list
 parent:
 depends_on:
 - 20261130-06-the-section-contract-and-the-shell-s-drawing
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -23,11 +22,11 @@ list.
 
 ## Acceptance criteria
 
-- [ ] A list is written as pieces of at most 2 MB, each `Caixa.piece("<key>", <json>);`, in the section's `.data/` folder.
-- [ ] From `file://` pieces load by script tag; through `caixa serve` by fetch, under the box's current policy.
-- [ ] A missing or damaged piece is named in the page, and the rest of the page works.
-- [ ] The virtual list keeps about 500 entries in the page at most.
-- [ ] The window's file browser does not list `.data/` folders.
+- [x] A list is written as pieces of at most 2 MB, each `Caixa.piece("<key>", <json>);`, in the section's `.data/` folder.
+- [x] From `file://` pieces load by script tag; through `caixa serve` by fetch, under the box's current policy.
+- [x] A missing or damaged piece is named in the page, and the rest of the page works.
+- [x] The virtual list keeps about 500 entries in the page at most.
+- [x] The window's file browser does not list `.data/` folders.
 
 ## Context
 
@@ -39,8 +38,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -91,13 +90,30 @@ Current task: T02
   - 10,000 rows keep at most 500 in the page, and scrolling halfway draws the rows there.
 - Verify: `pnpm --dir web test -- shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest -q
   tests/test_shell_draw.py tests/test_web_server.py` (the script's hash).
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`caixa/shell/data.py`:** `pieces(key, rows)` splits a list into pieces of at most 2 MB, each
+    `Caixa.piece({"key", "n", "of", "rows"});`. `</` is escaped, so a piece can never end a
+    script. A row larger than the limit is a piece of its own. An empty list is one empty piece.
+  - **`draw_shell`** writes each section's data in a hidden `.data/` folder beside its page:
+    only when changed, recorded, and removed when no longer wanted. The section's `draw` gets
+    `shell.pieces[section][key]`, the links from its page.
+  - **`shell.js`:**
+    - `Caixa.load(key, hrefs)`: script tags from disk, fetch when served, rows in piece order;
+      a piece that cannot be read is named in a `.shell-problem` notice, and the rest still come;
+    - `Caixa.list(container, rows, draw, rowHeight)`: at most 500 rows in the page, redrawn on
+      scroll.
+  - **The file browser** already leaves out dot names; a test pins it for `.data`.
+- **Files:** new `caixa/shell/data.py`; `caixa/shell/draw.py`, `caixa/shell/templates/shell.js`,
+  `shell-base.html`; new `tests/test_shell_data.py` (4) and `web/tests/shell-script.test.ts` (4).
+- **Errors:** none.
+- **Verify:** `pnpm --dir web exec vitest run shell-script`: 4 passed.
+  `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_data.py tests/test_shell_draw.py
+  tests/test_web_server.py`: 28 passed. mypy: 8 errors, the baseline.
+- **Review:** clean. Safari from disk (script tags from `file://`) is for the maintainer's
+  check; the risk is named in the Requirements.
 
 ## Notes
 
