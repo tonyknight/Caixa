@@ -16,6 +16,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Callable
 
+from caixa.shell import identities
 from caixa.shell.sections import Card, Child, Section, register
 
 PEOPLE = "People/People.html"
@@ -161,7 +162,9 @@ def _accounts(box: Any) -> list[Child]:
 
 
 BUILT_IN = (
-    Section("all", "All", "caixa", 10, f"{PEOPLE}#all", _all),
+    Section("all", "All", "caixa", 10, f"{PEOPLE}#all", _all, draw=identities.draw,
+            data=identities.data, served=("people.categorize", "people.merge", "people.rename",
+                                          "people.delete", "people.link")),
     Section("unrecognized", "Unrecognized", "caixa", 11, f"{PEOPLE}#unrecognized",
             _unrecognized, parent="all"),
     Section("unassigned", "Unassigned", "caixa", 12, f"{PEOPLE}#unassigned",
