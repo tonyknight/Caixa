@@ -12,7 +12,7 @@ parent:
 depends_on: []
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -49,7 +49,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 **Design:**
 
@@ -98,7 +98,7 @@ Current task: T02
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_documents_enrich.py
   tests/test_organized_import.py tests/test_identities_authors.py tests/test_documents_prepare.py
   tests/test_session_log_reading.py`, then mypy.
-
+- [x] done
 ### T03: Documents embedded by several workers at once, and the rule recorded
 
 - Files: `caixa/documents/embeddings.py`; `tests/test_documents_semantic.py`; the Requirements
