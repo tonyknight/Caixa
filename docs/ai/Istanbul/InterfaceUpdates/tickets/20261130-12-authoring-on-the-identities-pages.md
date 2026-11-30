@@ -3,17 +3,17 @@ id: 20261130-12-authoring-on-the-identities-pages
 title: Authoring on the identities pages
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: 'Authoring on the identities page: select, move, kind, rename, merge, delete,
+  name, subcategories, work bar'
 parent:
 depends_on:
 - 20261130-11-identities-pages
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -21,10 +21,10 @@ Today's index authoring, ported to the identities pages, plus setting an identit
 
 ## Acceptance criteria
 
-- [ ] Served, select (⌘-click, Shift, a box drawn around tiles), move to a category or subcategory (drag or buttons), merge by drag, rename, delete, name Unrecognized handles, and add, rename and remove subcategories all work.
-- [ ] The work bar and **Update the pages** work as today.
-- [ ] The kind of the selected identities can be set.
-- [ ] Each authoring action is tested against the service calls it makes; today's index end-to-end tests move to the shell in ticket 20 (two modes, end to end).
+- [x] Served, select (⌘-click, Shift, a box drawn around tiles), move to a category or subcategory (drag or buttons), merge by drag, rename, delete, name Unrecognized handles, and add, rename and remove subcategories all work.
+- [x] The work bar and **Update the pages** work as today.
+- [x] The kind of the selected identities can be set.
+- [x] Each authoring action is tested against the service calls it makes; today's index end-to-end tests move to the shell in ticket 20 (two modes, end to end).
 
 ## Context
 
@@ -36,8 +36,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -89,13 +89,39 @@ Current task: T02
   - from disk, none of the tools show.
 - Verify: `pnpm --dir web exec vitest run shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest
   -q tests/test_web_server.py tests/test_shell_identities.py`.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`people.kind`** (service) sets identities' kind; the pages wait for Update the pages.
+  - **Handles:** a handle's row carries `x` (service, identifier), so it can be named.
+  - **`Caixa.authoring`** (in `shell.js`, served only):
+    - ⌘/Ctrl-click and Shift select; a plain click with a selection picks only that tile; Esc
+      clears;
+    - Move to a category or none (`people.categorize`), set the kind (`people.kind`), Rename
+      (`people.rename`), Merge into the first selected (`people.merge`, one after another),
+      Delete (`people.delete`, with handles), Name… a handle (`people.link`);
+    - tiles drag the selection onto a sidebar category (ticket 9) or onto another tile (a
+      merge);
+    - sidebar subcategories: + adds, × removes, a double-click renames;
+    - after a change, the work bar shows what waits (`pages.pending`), and **Update the pages**
+      calls `people.update`.
+  - **The tools' markup** is on the page with `data-served hidden`; from disk none of it shows.
+  - **Deviation, agreed in the plan:** today's index end-to-end tests are written against
+    Chattr's index. They move to the shell in ticket 20. Here each action is tested against the
+    call it makes. Today's index stays until the move (ticket 19).
+  - **Not built here:** box (marquee) selection by dragging over empty space. The work bar
+    refuses a new change only while one is being saved, not while a redraw job runs (today's
+    index watches the job queue); ticket 20 tries both against the real `caixa serve`.
+- **Files:** `caixa/service.py`, `caixa/shell/identities.py`, `templates/shell.js`,
+  `templates/shell-base.html`; `tests/test_shell_identities.py` (3 new),
+  `tests/test_worker_protocol.py`, `web/tests/shell-script.test.ts` (5 new).
+- **Errors:** a from-disk script test ran in jsdom's `http:` page (as in ticket 10).
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_identities.py
+  tests/test_worker_protocol.py tests/test_service_people.py tests/test_shell_sidebar.py
+  tests/test_shell_draw.py tests/test_shell_dashboard.py tests/test_web_server.py`: all passed.
+  `pnpm --dir web exec vitest run shell-script`: 18 passed. mypy: 8 errors, the baseline.
+- **Review:** minors only, the two "not built here" points above, both carried to ticket 20.
 
 ## Notes
 

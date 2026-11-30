@@ -136,6 +136,26 @@ def _subcategories(box: Any) -> dict[str, Any]:
         return {str(r["id"]): r["parent_id"] for r in master.subcategories()}
 
 
+def _tools() -> str:
+    """The authoring tools and the work bar: only Caixa running shows them (`data-served`)."""
+    moves = "".join(f'<button type="button" class="pill" data-move="{k}">{label}</button>'
+                    for k, label in (("family", "Family"), ("friends", "Friends"),
+                                     ("business", "Business"), ("acquaintance", "Acquaintances"),
+                                     ("", "None")))  # fmt: skip
+    kinds = "".join(f'<button type="button" class="pill" data-set-kind="{k}">{label}</button>'
+                    for k, label in (("person", "Person"), ("business", "Business"),
+                                     ("organization", "Organization")))  # fmt: skip
+    acts = "".join(f'<button type="button" class="pill" data-act="{k}">{label}</button>'
+                   for k, label in (("rename", "Rename"), ("merge", "Merge"), ("delete", "Delete"),
+                                    ("name", "Name…")))  # fmt: skip
+    return (
+        '<div class="identities-authoring" data-served hidden><span class="picked" aria-live="polite">'
+        f"</span><span>Move to:</span>{moves}<span>Kind:</span>{kinds}{acts}</div>"
+        '<div class="workbar" data-served hidden><span class="what"></span>'
+        '<button type="button" class="update">Update the pages</button></div>'
+    )
+
+
 def draw(box: Any, shell: Any) -> str:
     """The identities page's content (see the module text)."""
     pieces = shell.pieces.get("all", {}).get("identities", [])
@@ -164,6 +184,7 @@ def draw(box: Any, shell: Any) -> str:
     return (
         f"<div class=\"identities\" data-pieces='{attribute(pieces)}' "
         f"data-subs='{attribute(_subcategories(box))}'>"
+        f"{_tools()}"
         '<p class="identities-count" aria-live="polite"></p>'
         '<div class="identities-tools"><label>Filter by name, handle or alias '
         '<input type="search" class="identities-filter" placeholder="Type a name…"></label>'

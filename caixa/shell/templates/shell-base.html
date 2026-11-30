@@ -56,6 +56,11 @@
 .tile .meta { color:var(--muted); font-size:.72rem; }
 .identities.live .identities-first { display:none; }
 .identities-first { columns:3 14rem; font-size:.88rem; }
+.shell-nav .sub-add, .shell-nav .sub-remove { font:inherit; font-size:.75rem; border:0; background:transparent; color:var(--muted); cursor:pointer; margin-left:1.7rem; }
+.identities-authoring, .workbar { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin:.5rem 0; font-size:.85rem; }
+.identities-authoring[hidden], .workbar[hidden] { display:none; }
+.workbar { position:sticky; top:0; z-index:5; background:#88c0d0; color:#2e3440; padding:.5rem .8rem; border-radius:.5rem; }
+.tile.selected { border-color:var(--accent); background:var(--card); }
 .shell-problem { background:var(--l1); border:1px solid var(--l3); border-radius:.5rem; padding:.5rem .8rem; font-size:.86rem; }
 .shell-scroll { overflow:auto; height:calc(100vh - 9rem); position:relative; }
 </style>{% endblock %}
@@ -65,7 +70,9 @@
 <div class="brand"><a href="{{ home }}">{{ box_name }}</a><small>{{ span }}</small></div>
 {% for group in sidebar %}<h2>{{ group.label }}</h2>
 {% for entry in group.entries %}<a href="{{ entry.href }}"{% if entry.current %} aria-current="page"{% endif %} class="depth-{{ entry.depth }}{{ ' planned' if entry.planned }}"{% if entry.category is not none %} data-category="{{ entry.category }}"{% endif %}{% if entry.sub is not none %} data-sub="{{ entry.sub }}"{% endif %} data-section="{{ entry.key }}">{{ entry.label }}<span class="n">{{ entry.count_text }}</span></a>
-{% endfor %}{% endfor %}</nav>
+{% if entry.category and entry.depth < 2 and (entry.sub is not none or entry.depth == 0) %}<button type="button" class="sub-add" data-category="{{ entry.category }}" data-parent="{{ entry.sub if entry.sub is not none else '' }}" data-served hidden aria-label="Add a subcategory to {{ entry.label }}">+</button>
+{% endif %}{% if entry.sub is not none %}<button type="button" class="sub-remove" data-sub="{{ entry.sub }}" data-served hidden aria-label="Remove {{ entry.label }}">×</button>
+{% endif %}{% endfor %}{% endfor %}</nav>
 <main class="shell-main">
 {% block main %}{% endblock %}
 </main>

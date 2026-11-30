@@ -18,7 +18,12 @@
      (#all leaves out the unrecognized; #unassigned, #unrecognized, a category, or #sub-<id> with
      its own subcategories), narrowed by the filter (a name, handle or alias, accents aside) and the
      kind, sorted by name, most items or latest, with a letter rail; the tiles are rows of a
-     Caixa.list. */
+     Caixa.list.
+   - Caixa.authoring(view, root), served only: select tiles (⌘/Ctrl-click, Shift for a range, Esc
+     clears) and move them to a category, set their kind, rename, merge (into the first selected),
+     delete, or name a handle; drag them onto a category or onto another tile (a merge); add,
+     rename (double-click) and remove subcategories in the sidebar; the work bar's Update the pages
+     draws what waits. */
 (function () {
   var Caixa = window.Caixa = window.Caixa || {};
   var MAX = 500, MARGIN = 20, PREFIX = "Caixa.piece(";
@@ -171,7 +176,7 @@
     var count = root.querySelector(".identities-count");
     var filter = root.querySelector(".identities-filter");
     var state = { text: "", kind: "", sort: "name" };
-    var current = [], columns = 1;
+    var current = [], columns = 1, decorators = [];
     root.classList.add("live");
     function view() { return (location.hash || "#all").slice(1) || "all"; }
     function inSub(row, id) {
@@ -223,6 +228,7 @@
       meta.className = "meta";
       meta.textContent = (row.t || 0).toLocaleString() + " items" + (row.y && row.y.length ? " · " + (row.y[0] === row.y[1] ? row.y[0] : row.y[0] + "–" + row.y[1]) : "");
       element.appendChild(face); element.appendChild(name); element.appendChild(meta);
+      decorators.forEach(function (decorate) { decorate(element, row); });
       return element;
     }
     function render() {
@@ -265,14 +271,171 @@
     });
     window.addEventListener("hashchange", render);
     render();
-    return { render: render, shown: function () { return current; }, state: state, jump: jump };
+    return { render: render, shown: function () { return current; }, state: state, jump: jump,
+             decorate: function (decorate) { decorators.push(decorate); render(); } };
+  };
+
+  function key(row) { return row.i !== null && row.i !== undefined ? row.i : "h:" + (row.x || {}).identifier; }
+  Caixa.authoring = function (view, root) {
+    if (!Caixa.served()) return null;
+    var picked = {}, anchor = null, busy = false;
+    var bar = document.querySelector(".workbar");
+    function selected() {
+      return view.shown().filter(function (row) { return picked[key(row)]; }).map(key);
+    }
+    function rowsPicked() { return view.shown().filter(function (row) { return picked[key(row)]; }); }
+    function people() { return rowsPicked().filter(function (r) { return r.i !== null && r.i !== undefined; }).map(function (r) { return r.i; }); }
+    function say() {
+      var note = root.querySelector(".identities-authoring .picked");
+      var n = selected().length;
+      if (note) note.textContent = n ? n.toLocaleString() + " selected" : "";
+    }
+    function clear() { picked = {}; anchor = null; say(); view.render(); }
+    function waiting() {
+      return Caixa.rpc("pages.pending", {}).then(function (pending) {
+        if (!bar || !pending || !pending.changes) return;
+        bar.hidden = false;
+        var what = bar.querySelector(".what");
+        if (what) what.textContent = pending.changes.toLocaleString() + (pending.changes === 1 ? " change waits" : " changes wait") + " to be drawn.";
+      }, function () {});
+    }
+    function change(method, params) {
+      if (busy) return Promise.resolve(null);
+      busy = true;
+      return Caixa.rpc(method, params).then(function (result) {
+        busy = false;
+        document.dispatchEvent(new CustomEvent("caixa:changed", { detail: { method: method, params: params, result: result } }));
+        return waiting().then(function () { return result; });
+      }, function (error) { busy = false; problem(error.message); return null; });
+    }
+    function changes(list) {  // one after another (a merge of several)
+      return list.reduce(function (chain, call) {
+        return chain.then(function () { return change(call[0], call[1]); });
+      }, Promise.resolve(null));
+    }
+    view.decorate(function (element, row) {
+      element.classList.toggle("selected", !!picked[key(row)]);
+      element.setAttribute("draggable", "true");
+    });
+    var tiles = root.querySelector(".identities-tiles");
+    tiles.addEventListener("click", function (event) {
+      var element = event.target.closest && event.target.closest(".tile");
+      if (!element) return;
+      var shown = view.shown();
+      var index = Array.prototype.indexOf.call(tiles.querySelectorAll(".tile"), element);
+      var name = element.querySelector(".name").textContent;
+      var row = shown.filter(function (r) { return r.n === name; })[0];
+      if (!row) return;
+      var at = shown.indexOf(row);
+      if (event.metaKey || event.ctrlKey) {
+        event.preventDefault();
+        if (picked[key(row)]) delete picked[key(row)]; else picked[key(row)] = true;
+        anchor = at;
+      } else if (event.shiftKey && anchor !== null) {
+        event.preventDefault();
+        var from = Math.min(anchor, at), to = Math.max(anchor, at);
+        for (var n = from; n <= to; n++) picked[key(shown[n])] = true;
+      } else if (selected().length) {
+        event.preventDefault();
+        picked = {}; picked[key(row)] = true; anchor = at;
+      } else { return; }
+      say();
+      view.render();
+      return index;
+    });
+    tiles.addEventListener("dragstart", function (event) {
+      var element = event.target.closest && event.target.closest(".tile");
+      if (!element || !event.dataTransfer) return;
+      var name = element.querySelector(".name").textContent;
+      var row = view.shown().filter(function (r) { return r.n === name; })[0];
+      if (row && !picked[key(row)]) { picked = {}; picked[key(row)] = true; }
+      event.dataTransfer.setData(IDENTITIES, JSON.stringify(people()));
+    });
+    tiles.addEventListener("dragover", function (event) {
+      if (carries(event) && event.target.closest && event.target.closest(".tile")) event.preventDefault();
+    });
+    tiles.addEventListener("drop", function (event) {
+      var element = event.target.closest && event.target.closest(".tile");
+      if (!element || !carries(event)) return;
+      event.preventDefault();
+      var name = element.querySelector(".name").textContent;
+      var target = view.shown().filter(function (r) { return r.n === name; })[0];
+      if (!target || target.i === null || target.i === undefined) return;
+      var sources = JSON.parse(event.dataTransfer.getData(IDENTITIES) || "[]").filter(function (id) { return id !== target.i; });
+      changes(sources.map(function (id) { return ["people.merge", { source: id, target: target.i }]; })).then(clear);
+    });
+    document.addEventListener("keydown", function (event) { if (event.key === "Escape") clear(); });
+    function on(selector, act) {
+      Array.prototype.forEach.call(root.querySelectorAll(selector), function (button) {
+        button.addEventListener("click", function () { act(button); });
+      });
+    }
+    on("[data-move]", function (button) {
+      if (!people().length) return;
+      change("people.categorize", { people: people(), category: button.getAttribute("data-move") || null, subcategory: null });
+    });
+    on("[data-set-kind]", function (button) {
+      if (!people().length) return;
+      change("people.kind", { people: people(), kind: button.getAttribute("data-set-kind") });
+    });
+    on('[data-act="rename"]', function () {
+      var who = rowsPicked().filter(function (r) { return r.i !== null && r.i !== undefined; });
+      if (who.length !== 1) return;
+      var name = window.prompt("A new name for " + who[0].n, who[0].n);
+      if (name && name.trim() && name.trim() !== who[0].n) change("people.rename", { person: who[0].i, name: name.trim() });
+    });
+    on('[data-act="merge"]', function () {
+      var ids = people();
+      if (ids.length < 2) return;
+      changes(ids.slice(1).map(function (id) { return ["people.merge", { source: id, target: ids[0] }]; })).then(clear);
+    });
+    on('[data-act="delete"]', function () {
+      var rows = rowsPicked();
+      if (!rows.length || !window.confirm("Take " + rows.length + (rows.length === 1 ? " identity" : " identities") + " out of the box for good?")) return;
+      change("people.delete", { people: people(), handles: rows.filter(function (r) { return r.x; }).map(function (r) { return r.x; }) }).then(clear);
+    });
+    on('[data-act="name"]', function () {
+      var handle = rowsPicked().filter(function (r) { return r.x; })[0];
+      if (!handle) return;
+      var name = window.prompt("Who is " + handle.n + "?", "");
+      if (name && name.trim()) change("people.link", { service: handle.x.service, identifier: handle.x.identifier, person: name.trim() }).then(clear);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".shell-nav .sub-add"), function (button) {
+      button.addEventListener("click", function () {
+        var name = window.prompt("The new subcategory's name", "");
+        var parent = button.getAttribute("data-parent");
+        if (name && name.trim()) change("people.subcategory.add", { category: button.getAttribute("data-category"), name: name.trim(), parent: parent ? Number(parent) : null });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".shell-nav .sub-remove"), function (button) {
+      button.addEventListener("click", function () {
+        if (window.confirm("Remove this subcategory? The identities in it stay in its category.")) change("people.subcategory.delete", { id: Number(button.getAttribute("data-sub")) });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".shell-nav a[data-sub]"), function (link) {
+      link.addEventListener("dblclick", function (event) {
+        event.preventDefault();
+        var name = window.prompt("Rename this subcategory", link.firstChild ? link.firstChild.textContent : "");
+        if (name && name.trim()) change("people.subcategory.rename", { id: Number(link.getAttribute("data-sub")), name: name.trim() });
+      });
+    });
+    if (bar) {
+      var update = bar.querySelector(".update");
+      if (update) update.addEventListener("click", function () {
+        Caixa.rpc("people.update", {}).then(function () { bar.hidden = true; }, function (error) { problem(error.message); });
+      });
+    }
+    return { selected: selected, clear: clear };
   };
   function identitiesPage() {
     var root = document.querySelector(".identities[data-pieces]");
     if (!root) return;
     var pieces = JSON.parse(root.getAttribute("data-pieces") || "[]");
     if (!pieces.length) return;
-    Caixa.load("identities", pieces).then(function (rows) { Caixa.identities(root, rows); });
+    Caixa.load("identities", pieces).then(function (rows) {
+      var view = Caixa.identities(root, rows);
+      Caixa.authoring(view, root);
+    });
   }
 
   function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); }

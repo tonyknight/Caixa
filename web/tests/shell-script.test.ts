@@ -201,3 +201,116 @@ describe('Caixa.identities (ticket 20261130-11)', () => {
     expect(view.shown().length).toBeGreaterThan(2000)
   })
 })
+
+describe('Caixa.authoring (ticket 20261130-12)', () => {
+  const tools = '<div class="identities-authoring" data-served hidden><span class="picked"></span>' +
+    '<button data-move="business">Business</button><button data-move="">None</button>' +
+    '<button data-set-kind="organization">Organization</button>' +
+    '<button data-act="rename">Rename</button><button data-act="merge">Merge</button>' +
+    '<button data-act="delete">Delete</button><button data-act="name">Name…</button></div>' +
+    '<div class="workbar" data-served hidden><span class="what"></span><button class="update">Update the pages</button></div>'
+  const page = '<nav class="shell-nav"><a href="People/People.html#family" data-category="family" data-section="family">Family</a>' +
+    '<button class="sub-add" data-category="family" data-parent="" data-served hidden>+</button></nav>' +
+    '<main class="shell-main"><div class="identities" data-pieces=\'[]\' data-subs=\'{}\'>' + tools +
+    '<p class="identities-count"></p><div class="identities-tiles"></div></div></main>'
+  const rows = [
+    { i: 1, n: 'Ana Costa', k: 'person', c: '', s: null, t: 9, y: [], a: [], h: 'A/A.html' },
+    { i: 2, n: 'Banco Atl', k: 'person', c: '', s: null, t: 5, y: [], a: [], h: 'B/B.html' },
+    { i: 3, n: 'Banco Atlântico', k: 'business', c: '', s: null, t: 4, y: [], a: [], h: 'C/C.html' },
+    { i: null, n: '+351912000418', k: 'person', c: 'unrecognized', s: null, t: 3, y: [], a: [], h: null,
+      x: { service: 'WhatsApp', identifier: '+351912000418' } },
+  ]
+  let calls: any[]
+
+  const start = (hash = '#all') => {
+    document.body.innerHTML = page
+    window.location.hash = hash
+    calls = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      const call = JSON.parse(init.body)
+      calls.push(call)
+      const result = call.method === 'pages.pending' ? { changes: 1, scope: 'index' } : {}
+      return { ok: true, json: async () => ({ ok: true, result }) }
+    }))
+    ;(0, eval)(SCRIPT)
+    window.Caixa.served = () => true
+    const view = window.Caixa.identities(document.querySelector('.identities'), rows)
+    return window.Caixa.authoring(view, document.querySelector('.identities'))
+  }
+  const tile = (name: string) => Array.from(document.querySelectorAll('.tile')).find(el => el.querySelector('.name')!.textContent === name) as HTMLElement
+  const pick = (name: string, how: object = { metaKey: true }) => tile(name).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...how }))
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+  const made = (method: string) => calls.filter(c => c.method === method).map(c => c.params)
+
+  it('selects with ⌘ and Shift, and moves, sets the kind and renames', async () => {
+    const authoring = start()
+    pick('Ana Costa')
+    pick('Banco Atlântico', { shiftKey: true })
+    expect(authoring.selected().sort()).toEqual([1, 2, 3])
+    ;(document.querySelector('[data-move="business"]') as HTMLElement).click()
+    await settle()
+    expect(made('people.categorize')).toEqual([{ people: [1, 2, 3], category: 'business', subcategory: null }])
+    ;(document.querySelector('[data-set-kind="organization"]') as HTMLElement).click()
+    await settle()
+    expect(made('people.kind')).toEqual([{ people: [1, 2, 3], kind: 'organization' }])
+    pick('Ana Costa', {})  // a plain click on a selected tile while selecting: just it
+    authoring.clear(); pick('Ana Costa')
+    vi.stubGlobal('prompt', () => 'Ana Maria Costa')
+    ;(document.querySelector('[data-act="rename"]') as HTMLElement).click()
+    await settle()
+    expect(made('people.rename')).toEqual([{ person: 1, name: 'Ana Maria Costa' }])
+  })
+
+  it('merges into the first selected, deletes, and names a handle', async () => {
+    const authoring = start()
+    pick('Banco Atl'); pick('Banco Atlântico')
+    ;(document.querySelector('[data-act="merge"]') as HTMLElement).click()
+    await settle()
+    expect(made('people.merge')).toEqual([{ source: 3, target: 2 }])
+    authoring.clear(); pick('Ana Costa')
+    vi.stubGlobal('confirm', () => true)
+    ;(document.querySelector('[data-act="delete"]') as HTMLElement).click()
+    await settle()
+    expect(made('people.delete')).toEqual([{ people: [1], handles: [] }])
+    authoring.clear()
+    window.location.hash = '#unrecognized'; window.dispatchEvent(new HashChangeEvent('hashchange'))
+    pick('+351912000418')
+    vi.stubGlobal('prompt', () => 'Rui Pereira')
+    ;(document.querySelector('[data-act="name"]') as HTMLElement).click()
+    await settle()
+    expect(made('people.link')).toEqual([{ service: 'WhatsApp', identifier: '+351912000418', person: 'Rui Pereira' }])
+  })
+
+  it('a tile dropped on another merges it there', async () => {
+    start()
+    pick('Banco Atl')
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: {
+      types: ['application/x-caixa-identities'], getData: () => JSON.stringify([2]),
+    } })
+    tile('Banco Atlântico').dispatchEvent(event)
+    await settle()
+    expect(made('people.merge')).toEqual([{ source: 2, target: 3 }])
+  })
+
+  it("adds a subcategory, and the work bar's Update draws the changes", async () => {
+    start()
+    vi.stubGlobal('prompt', () => 'Cousins')
+    ;(document.querySelector('.sub-add') as HTMLElement).click()
+    await settle(); await settle()
+    expect(made('people.subcategory.add')).toEqual([{ category: 'family', name: 'Cousins', parent: null }])
+    expect((document.querySelector('.workbar') as HTMLElement).hidden).toBe(false)
+    ;(document.querySelector('.workbar .update') as HTMLElement).click()
+    await settle()
+    expect(made('people.update')).toEqual([{}])
+  })
+
+  it('from disk: no tools, and nothing is selected', () => {
+    ;(0, eval)(SCRIPT)
+    document.body.innerHTML = page  // (the test page is http:, so the script's own start reveals)
+    window.Caixa.served = () => false
+    const view = window.Caixa.identities(document.querySelector('.identities'), rows)
+    expect(window.Caixa.authoring(view, document.querySelector('.identities'))).toBeNull()
+    expect((document.querySelector('.identities-authoring') as HTMLElement).hidden).toBe(true)
+  })
+})

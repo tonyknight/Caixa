@@ -124,3 +124,29 @@ def test_a_handle_can_be_named_from_its_row(monkeypatch: pytest.MonkeyPatch, box
          "messages": 3, "first_seen": "2020-01-01", "last_seen": "2021-01-01"})])  # fmt: skip
     row = next(r for r in identities.rows(box) if r["n"] == "+351912000418")
     assert row["x"] == {"service": "WhatsApp", "identifier": "+351912000418"}
+
+
+def test_the_tools_are_on_the_page_hidden_until_served(box: Box) -> None:
+    from caixa.shell.draw import draw_shell
+
+    draw_shell(box)
+    page = (box.root / "People" / "People.html").read_text("utf-8")
+    tools = re.search(
+        r'<div class="identities-authoring" data-served hidden>(.*?)</div>', page, re.S
+    )
+    assert tools, "the authoring tools"
+    for marker in (
+        'data-move="family"',
+        'data-move=""',
+        'data-set-kind="business"',
+        'data-act="rename"',
+        'data-act="merge"',
+        'data-act="delete"',
+        'data-act="name"',
+    ):
+        assert marker in tools.group(1), marker
+    assert '<div class="workbar" data-served hidden>' in page
+    assert re.search(
+        r'class="sub-add" data-category="family" data-parent="" data-served hidden', page
+    )
+    assert re.search(rf'class="sub-remove" data-sub="{box.cousins}" data-served hidden', page)  # type: ignore[attr-defined]
