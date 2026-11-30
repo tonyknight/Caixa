@@ -1066,8 +1066,23 @@ class Service:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
+            self._index_follows_documents(box, progress)
         undo.note_moves(box, result.pop("moved", []))
         return result
+
+    def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import, today's index shows how many PDFs the box holds: Chattr's index is
+        redrawn alone when its count is out of date. (A box with no messages keeps its small index
+        current as the document pages are drawn.)"""
+        from caixa.documents.view import chattrs_index, pdf_count, shown_count
+
+        if not chattrs_index(box):
+            return
+        shown = shown_count((box.root / "index.html").read_text(encoding="utf-8")) or 0
+        if shown == pdf_count(box):
+            return
+        for aware in self._people_aware():
+            aware.refresh(box, progress, "index")
 
     def _undo(self, box: Box, target: int, progress: Callable[[Progress], None]) -> dict[str, Any]:
         """Put the box back as it was before import `target`, then redraw the pages."""

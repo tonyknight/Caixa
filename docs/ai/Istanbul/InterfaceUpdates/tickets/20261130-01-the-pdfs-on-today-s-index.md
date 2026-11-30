@@ -11,8 +11,7 @@ notes: ''
 parent:
 depends_on: []
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -38,8 +37,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -79,7 +78,7 @@ Current task: T02
   import that adds nothing leaves `index.html` untouched (same bytes and modification time).
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_documents_view.py
   tests/test_pdf_collector.py tests/test_service_jobs.py`, then mypy as above.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**

@@ -232,6 +232,38 @@ def test_the_small_index_follows_the_count(tmp_path: Path, pdf_family: Any) -> N
     assert shown_count(index.read_text(encoding="utf-8")) == 3
 
 
+def test_a_pdf_import_redraws_todays_index(
+    tmp_path: Path, pdf_family: Any, fixture_family: Any
+) -> None:
+    """Messages first, then PDFs, through the service as the window does: the index links the PDFs
+    straight away, and an import that adds none leaves it as it was."""
+    from caixa.documents.view import shown_count
+    from caixa.service import Service
+
+    chat = tmp_path / "chat"
+    shutil.copytree(fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa", chat)
+    pdfs = tmp_path / "pdfs"
+    pdfs.mkdir()
+    shutil.copyfile(pdf_family.root / "scan_00482.pdf", pdfs / "scan_00482.pdf")
+    service = Service(roots=[tmp_path])
+    try:
+        service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
+        service.call(
+            "settings.set", {"values": {"documents.ocr": False, "documents.enrich": False}}
+        )
+        index = tmp_path / "Box" / "index.html"
+        for source, collector in ((chat / "_chat.txt", "whatsapp"), (pdfs, "pdf")):
+            done = service.wait(service.import_start(collector, str(source))["id"], 120)
+            assert done["status"] == "done", done["error"]
+        assert shown_count(index.read_text(encoding="utf-8")) == 1
+        before = (index.read_bytes(), index.stat().st_mtime_ns)
+        done = service.wait(service.import_start("pdf", str(pdfs))["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert (index.read_bytes(), index.stat().st_mtime_ns) == before
+    finally:
+        service.close()
+
+
 # --- Search in the window (ticket 20261124-18) ---------------------------------------------------
 
 
