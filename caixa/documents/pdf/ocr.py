@@ -127,8 +127,12 @@ class _Notes(logging.Handler):
 def restore_metadata(source: Path, output: Path) -> None:
     """Give `output` the source's document information and XMP exactly as the source has them
     (none where it has none): OCRmyPDF writes its own Creator, Producer, dates and XMP. The pages,
-    and the text layer OCR added, are left as they are."""
-    import pikepdf
+    and the text layer OCR added, are left as they are. Without pikepdf (it comes with OCRmyPDF)
+    the output is refused, since it would keep OCRmyPDF's words."""
+    try:
+        import pikepdf
+    except ImportError as missing:
+        raise RuntimeError("pikepdf is not installed: the metadata cannot be restored") from missing
 
     with (
         pikepdf.open(source) as original,

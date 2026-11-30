@@ -5,7 +5,7 @@ type: bug
 priority: high
 status: done
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-30
 closed: 2026-11-28
 notes: OCR'd copies keep the source's metadata; every copy keeps its source's date
 parent:
@@ -110,3 +110,6 @@ Current task: T01
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-11-30
+Full suite (2026-11-30): test_dependencies caught pikepdf imported without an ImportError guard in restore_metadata. Guarded; without pikepdf the OCR'd output is refused and the unchanged copy archived.
