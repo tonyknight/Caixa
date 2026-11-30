@@ -382,6 +382,49 @@
       var sources = JSON.parse(event.dataTransfer.getData(IDENTITIES) || "[]").filter(function (id) { return id !== target.i; });
       changes(sources.map(function (id) { return ["people.merge", { source: id, target: target.i }]; })).then(clear);
     });
+    // Box selection: a drag that starts on empty space draws a box; the tiles it touches are
+    // selected (with ⌘ or Ctrl, added to those already selected).
+    var marquee = null;
+    tiles.addEventListener("mousedown", function (event) {
+      if (event.button !== 0 || (event.target.closest && event.target.closest(".tile"))) return;
+      var area = tiles.getBoundingClientRect();
+      marquee = { x: event.clientX, y: event.clientY, keep: event.metaKey || event.ctrlKey ? Object.assign({}, picked) : {},
+                  box: document.createElement("div"), area: area };
+      marquee.box.className = "marquee";
+      tiles.appendChild(marquee.box);
+      event.preventDefault();
+    });
+    document.addEventListener("mousemove", function (event) {
+      if (!marquee) return;
+      var left = Math.min(marquee.x, event.clientX), right = Math.max(marquee.x, event.clientX);
+      var top = Math.min(marquee.y, event.clientY), bottom = Math.max(marquee.y, event.clientY);
+      var area = tiles.getBoundingClientRect();
+      marquee.box.style.left = (left - area.left + tiles.scrollLeft) + "px";
+      marquee.box.style.top = (top - area.top + tiles.scrollTop) + "px";
+      marquee.box.style.width = (right - left) + "px";
+      marquee.box.style.height = (bottom - top) + "px";
+      picked = Object.assign({}, marquee.keep);
+      var shown = view.shown();
+      Array.prototype.forEach.call(tiles.querySelectorAll(".tile"), function (element) {
+        var r = element.getBoundingClientRect();
+        if (r.right < left || r.left > right || r.bottom < top || r.top > bottom) return;
+        var name = element.querySelector(".name").textContent;
+        var row = shown.filter(function (x) { return x.n === name; })[0];
+        if (row) picked[key(row)] = true;
+      });
+      Array.prototype.forEach.call(tiles.querySelectorAll(".tile"), function (element) {
+        var name = element.querySelector(".name").textContent;
+        var row = shown.filter(function (x) { return x.n === name; })[0];
+        element.classList.toggle("selected", !!(row && picked[key(row)]));
+      });
+      say();
+    });
+    document.addEventListener("mouseup", function () {
+      if (!marquee) return;
+      marquee.box.remove();
+      marquee = null;
+      view.render();
+    });
     document.addEventListener("keydown", function (event) { if (event.key === "Escape") clear(); });
     function on(selector, act) {
       Array.prototype.forEach.call(root.querySelectorAll(selector), function (button) {

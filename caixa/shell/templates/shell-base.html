@@ -68,6 +68,7 @@
 .names-drawn .name, .names-rows .name { font-weight:600; }
 .names-drawn .from, .names-drawn .items, .names-rows .from, .names-rows .items, .names-rows .best, .names-rows .decision { font-size:.8rem; opacity:.8; }
 .tile.selected { border-color:var(--accent); background:var(--card); }
+.marquee { position:absolute; z-index:4; border:1px solid var(--accent); background:rgba(136,192,208,.15); pointer-events:none; }
 .mail-row { display:flex; gap:.8rem; align-items:baseline; height:36px; box-sizing:border-box; padding:.4rem .2rem; border-bottom:1px solid var(--line); font-size:.88rem; white-space:nowrap; }
 .mail-row a { overflow:hidden; text-overflow:ellipsis; flex:1; } .mail-row .when, .mail-row .person, .mail-row .count { color:var(--muted); }
 .mail-labels { display:flex; flex-wrap:wrap; gap:.3rem; margin:.4rem 0; } .mail-labels button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); }

@@ -13,7 +13,7 @@ depends_on:
 - 20261130-19-existing-boxes-move-to-the-shell
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 **Design:** the shell's pages are tried end to end in Chromium (Playwright, `--trace off`):
 
@@ -70,7 +70,7 @@ the shell.
 - GREEN: dragging over empty space in the tiles draws a box, and the tiles it touches are
   selected (with ⌘, added to the selection). Tried in T04's Playwright test, since jsdom has no
   layout.
-
+- [x] done
 ### T03: The identity page's calendar and groups in common
 
 - Files: `caixa/shell/identity_page.py`, `templates/identity.html`, `shell.js`;
