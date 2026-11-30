@@ -3,17 +3,16 @@ id: 20261130-06-the-section-contract-and-the-shell-s-drawing
 title: The section contract and the shell's drawing
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Section contract, built-ins, draw_shell with record; reset knows it
 parent:
 depends_on:
 - 20261130-01-the-pdfs-on-today-s-index
 subtasks: []
-plan_status: in-progress
-current_task: T03
+plan_status: done
 ---
 ## Description
 
@@ -22,10 +21,10 @@ record of every file for reset and undo, and `shell.js` among the box's page scr
 
 ## Acceptance criteria
 
-- [ ] A section declares its key, label, group, order, count, dashboard card, page, data, roles and served tools; the built-in sections are registered.
-- [ ] A stand-in section registered in a test appears in the sidebar, on the dashboard and on its own page.
-- [ ] Drawing writes only files whose content changed and records them in `.caixa/shell-pages.json`; reset and undo find them.
-- [ ] `shell.js` is one of the page scripts whose hash the served policy lists.
+- [x] A section declares its key, label, group, order, count, dashboard card, page, data, roles and served tools; the built-in sections are registered.
+- [x] A stand-in section registered in a test appears in the sidebar, on the dashboard and on its own page.
+- [x] Drawing writes only files whose content changed and records them in `.caixa/shell-pages.json`; reset and undo find them.
+- [x] `shell.js` is one of the page scripts whose hash the served policy lists.
 
 ## Context
 
@@ -37,8 +36,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 **Design (new package `caixa/shell/`):**
 
@@ -118,13 +117,39 @@ Current task: T03
 - GREEN: reset removes every recorded page, and the record.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_draw.py tests/test_reset.py`,
   then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`caixa/shell/sections.py`:** `Card` (a fixed shape: count, line, up to 16 bars, up to three
+    names) and `Section` (sidebar group and order, parent, count, card, page with its view,
+    draw, data, roles, served tools, planned), with a registry in sidebar order.
+  - **`caixa/shell/builtin.py`:** the built-in sections, counted from the master and Chattr's
+    database. The owner is not counted. Unrecognized counts unresolved handles, waiting authors,
+    and identities sorted as unrecognized. All counts the identities plus the handles and names
+    waiting.
+  - **`caixa/shell/draw.py`, `draw_shell(box)`:**
+    - draws the dashboard (a first form: one fixed-size card per top-level section, dashed when
+      planned) and each section's own page, on `shell-base.html` with the sidebar;
+    - links are relative, and the current entry carries `aria-current`;
+    - it writes only what changed, removes pages no longer wanted (with their emptied folders),
+      and records everything in `.caixa/shell-pages.json`;
+    - it is not called by imports yet (ticket 19).
+  - **`shell.js`** marks a view (`#family`) as current, and is one of the page scripts, so the
+    served policy lists its hash.
+  - **Reset** removes the recorded pages and the record. The templates ship with the package.
+- **Files:** new `caixa/shell/` (`__init__.py`, `sections.py`, `builtin.py`, `draw.py`,
+  `templates/shell-base.html`, `index.html`, `section.html`, `shell.js`); `caixa/web.py`,
+  `caixa/reset.py`, `pyproject.toml`; new `tests/test_shell_sections.py` (5) and
+  `tests/test_shell_draw.py` (5); `tests/test_web_server.py` (the script lists include
+  `shell.js`).
+- **Errors:** `set_category` takes a list of ids (a test fix); mypy wanted the category counter
+  typed; the web server's tests list every page script by name.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_sections.py
+  tests/test_shell_draw.py tests/test_documents_view.py tests/test_web_server.py
+  tests/test_reset.py`: 46 and 11 passed. mypy: 8 errors, the baseline.
+- **Review:** clean. The dashboard and the sidebar are first forms; tickets 9 and 10 complete
+  them.
 
 ## Notes
 

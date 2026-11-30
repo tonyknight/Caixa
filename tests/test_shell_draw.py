@@ -84,3 +84,13 @@ def test_shell_js_is_one_of_the_page_scripts() -> None:
     assert "shell.js" in [name for name, *_ in web.PAGE_SCRIPTS]
     assert len(web.page_script_hashes()) == len(web.PAGE_SCRIPTS)
     assert all(f"'{h}'" in web.box_csp() for h in web.page_script_hashes())
+
+
+def test_a_reset_takes_the_shells_pages(box: Box, snapshots: None) -> None:
+    from caixa.reset import reset_box
+    from caixa.shell.draw import RECORD, draw_shell
+
+    draw_shell(box)
+    reset_box(box)
+    assert not (box.root / "Snapshots" / "Snapshots.html").exists()
+    assert not (box.caixa_dir / RECORD).exists()

@@ -6,19 +6,14 @@
 
 The box's pages at scale and identities: a small dashboard and section pages that load their own data, the same pages from disk and with Caixa running, every source linked to identities (people, businesses, organizations), and identity pages with their filters in a left bar
 
-## In progress (1)
+## In progress (0)
 
-- **20261130-06-the-section-contract-and-the-shell-s-drawing** The section contract and the shell's drawing [medium] — plan in-progress · T03/T03
-  - checkboxes: 2/6
+_No tickets in progress._
 
-## Blocked (15)
+## Blocked (13)
 
-- **20261130-07-data-files-and-the-loader** Data files and the loader [medium]
-  - depends on: 20261130-06-the-section-contract-and-the-shell-s-drawing (not yet marked blocked)
-- **20261130-08-chattr-in-a-box-lists-and-entries-as-data** Chattr in a box: lists and entries as data [medium]
-  - depends on: 20261130-06-the-section-contract-and-the-shell-s-drawing (not yet marked blocked)
 - **20261130-09-the-base-page-and-the-sidebar** The base page and the sidebar [medium]
-  - depends on: 20261130-06-the-section-contract-and-the-shell-s-drawing, 20261130-07-data-files-and-the-loader (not yet marked blocked)
+  - depends on: 20261130-07-data-files-and-the-loader (not yet marked blocked)
 - **20261130-10-the-dashboard** The dashboard [medium]
   - depends on: 20261130-09-the-base-page-and-the-sidebar (not yet marked blocked)
 - **20261130-11-identities-pages** Identities pages [medium]
@@ -44,11 +39,12 @@ The box's pages at scale and identities: a small dashboard and section pages tha
 - **20261130-21-documentation** Documentation [low]
   - depends on: 20261130-20-two-modes-end-to-end (not yet marked blocked)
 
-## Up next (0)
+## Up next (2)
 
-_No actionable todo tickets._
+- **20261130-07-data-files-and-the-loader** Data files and the loader [medium]
+- **20261130-08-chattr-in-a-box-lists-and-entries-as-data** Chattr in a box: lists and entries as data [medium]
 
-## Recently completed (last 7 of 7)
+## Recently completed (last 8 of 8)
 
 - **20261130-01-the-pdfs-on-today-s-index** The PDFs on today's index (closed 2026-11-30)
 - **20261130-02-migration-8-identity-kinds-roles-and-found-names** Migration 8: identity kinds, roles and found names (closed 2026-11-30)
@@ -57,8 +53,9 @@ _No actionable todo tickets._
 - **20261130-05-found-names-service-and-cli** Found names: service and CLI (closed 2026-11-30)
 - **20261130-22-hot-fix-documents-are-read-and-embedded-by** Hot fix: documents are read and embedded by several workers at once (closed 2026-11-30)
 - **20261130-23-every-long-job-uses-the-workers-setting** Every long job uses the Workers setting (closed 2026-11-30)
+- **20261130-06-the-section-contract-and-the-shell-s-drawing** The section contract and the shell's drawing (closed 2026-11-30)
 
 ## Stats
 
-- Total: 23 tickets · 7 done · 15 todo · 1 in-progress · 0 blocked
+- Total: 23 tickets · 8 done · 15 todo · 0 in-progress · 0 blocked
 - By type: 19 feature · 2 chore · 2 bug
