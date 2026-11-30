@@ -3,11 +3,11 @@ id: 20261130-04-tags-in-file-names-linked-to-identities
 title: Tags in file names linked to identities
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Tags naming identities link as named; other tags wait as found names
 parent:
 depends_on:
 - 20261130-02-migration-8-identity-kinds-roles-and-found-names
@@ -21,10 +21,10 @@ Tags in file names (`[Ana Costa]`) link the item to the identity they name, with
 
 ## Acceptance criteria
 
-- [ ] A tag that matches an identity's name or alias links the item with the role `named`.
-- [ ] Any other tag is a found name with the source `filename_tag`, linked to its items.
-- [ ] Such tags do not count in **Needs you**.
-- [ ] An identity created or renamed later picks up the items whose tags name it, at the next update.
+- [x] A tag that matches an identity's name or alias links the item with the role `named`.
+- [x] Any other tag is a found name with the source `filename_tag`, linked to its items.
+- [x] Such tags do not count in **Needs you**.
+- [x] An identity created or renamed later picks up the items whose tags name it, at the next update.
 
 ## Context
 
@@ -72,9 +72,28 @@ Current task:
 ## Completion report
 
 - **Outcome:**
-- **Files:**
+  - **`identities.tags.sync_tags`** runs in `link_documents`, after `sync_authors`. For every
+    organized name's tags:
+    - a tag naming an identity, or a matched found name, links the document as `named` (never
+      the owner);
+    - a tag kept as a tag is left alone;
+    - any other tag waits as a pending `filename_tag` found name, with its documents.
+  - `link_documents` keeps `named` links current, so an identity made later picks its documents
+    up at the next draw, and its pending found name becomes `matched`.
+  - Today's person pages list tagged documents as "names them".
+  - Only `author` found names will count in **Needs you** (ticket 10); this is recorded in the
+    module text.
+- **Files:** new `caixa/identities/tags.py`; `caixa/documents/people.py`; new
+  `tests/test_identities_tags.py` (4 tests).
 - **Errors:**
-- **Verify:**
+  - `person_links` had its two role placeholders written out, and a third role made its query
+    fail, which its error handler hid as "no documents". Caught by a new test (confirmed RED);
+    both queries now build their placeholders from `ROLES`.
+  - The test used the deprecated `fitz` import; it uses `pymupdf`.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_tags.py
+  tests/test_identities_authors.py tests/test_documents_people.py tests/test_organized_import.py
+  tests/test_documents_pages.py`: 64 passed. mypy: 8 errors, the baseline.
+- **Review:** clean.
 
 ## Notes
 

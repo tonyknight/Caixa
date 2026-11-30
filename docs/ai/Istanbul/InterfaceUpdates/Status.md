@@ -6,15 +6,12 @@
 
 The box's pages at scale and identities: a small dashboard and section pages that load their own data, the same pages from disk and with Caixa running, every source linked to identities (people, businesses, organizations), and identity pages with their filters in a left bar
 
-## In progress (1)
+## In progress (0)
 
-- **20261130-04-tags-in-file-names-linked-to-identities** Tags in file names linked to identities [high] — plan done · 1/1
-  - checkboxes: 1/5
+_No tickets in progress._
 
-## Blocked (16)
+## Blocked (15)
 
-- **20261130-05-found-names-service-and-cli** Found names: service and CLI [high]
-  - depends on: 20261130-04-tags-in-file-names-linked-to-identities (not yet marked blocked)
 - **20261130-07-data-files-and-the-loader** Data files and the loader [medium]
   - depends on: 20261130-06-the-section-contract-and-the-shell-s-drawing (not yet marked blocked)
 - **20261130-08-chattr-in-a-box-lists-and-entries-as-data** Chattr in a box: lists and entries as data [medium]
@@ -46,17 +43,19 @@ The box's pages at scale and identities: a small dashboard and section pages tha
 - **20261130-21-documentation** Documentation [low]
   - depends on: 20261130-20-two-modes-end-to-end (not yet marked blocked)
 
-## Up next (1)
+## Up next (2)
 
+- **20261130-05-found-names-service-and-cli** Found names: service and CLI [high]
 - **20261130-06-the-section-contract-and-the-shell-s-drawing** The section contract and the shell's drawing [medium]
 
-## Recently completed (last 3 of 3)
+## Recently completed (last 4 of 4)
 
 - **20261130-01-the-pdfs-on-today-s-index** The PDFs on today's index (closed 2026-11-30)
 - **20261130-02-migration-8-identity-kinds-roles-and-found-names** Migration 8: identity kinds, roles and found names (closed 2026-11-30)
 - **20261130-03-authors-as-identities** Authors as identities (closed 2026-11-30)
+- **20261130-04-tags-in-file-names-linked-to-identities** Tags in file names linked to identities (closed 2026-11-30)
 
 ## Stats
 
-- Total: 21 tickets · 3 done · 17 todo · 1 in-progress · 0 blocked
+- Total: 21 tickets · 4 done · 17 todo · 0 in-progress · 0 blocked
 - By type: 19 feature · 2 chore
