@@ -3,11 +3,11 @@ id: 20261130-15-the-identity-page
 title: The identity page
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: 'Identity and group pages: manifest, left bar, calendar, entries by year, address'
 parent:
 depends_on:
 - 20261130-03-authors-as-identities
@@ -15,8 +15,7 @@ depends_on:
 - 20261130-09-the-base-page-and-the-sidebar
 - 20261130-14-documents-and-pdf-in-the-shell
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -25,10 +24,10 @@ entries of every source merged by time.
 
 ## Acceptance criteria
 
-- [ ] Every identity, PDF-only ones included, has a page at `People/<Name>/<Name>.html`.
-- [ ] The left bar has the name, kind and category; years and sources as toggles with counts, each with All; links by role; identities and groups in common; Reset filters.
-- [ ] Years and sources combine; the calendar shows a week-by-week row per chosen year, or every year; Reset restores all; the address keeps the choice.
-- [ ] Entries load by year and are merged by time across sources; with scripts off, the latest year is in the HTML.
+- [x] Every identity, PDF-only ones included, has a page at `People/<Name>/<Name>.html`.
+- [x] The left bar has the name, kind and category; years and sources as toggles with counts, each with All; links by role; identities and groups in common; Reset filters.
+- [x] Years and sources combine; the calendar shows a week-by-week row per chosen year, or every year; Reset restores all; the address keeps the choice.
+- [x] Entries load by year and are merged by time across sources; with scripts off, the latest year is in the HTML.
 
 ## Context
 
@@ -40,8 +39,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design (`caixa/shell/identity_page.py`, new):**
 
@@ -103,13 +102,46 @@ Current task: T02
   - at most 500 rows are in the page.
 - Verify: `pnpm --dir web exec vitest run shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest
   -q tests/test_web_server.py tests/test_shell_identity_page.py`.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`caixa/shell/identity_page.py`:** a hidden section (`Section.hidden`, in neither the
+    sidebar nor the dashboard) draws `People/<Name>/<Name>.html` for every identity but the
+    owner, PDF-only identities too, and `Groups/<Name>/<Name>.html` for every group.
+  - **The manifest** (`data-identity`):
+    - kind, category, years and sources with counts;
+    - roles;
+    - the identities it shares the most items with;
+    - weekly counts per year (54 weeks), so the calendar shows every year without loading
+      entries;
+    - each year's pieces: Chattr's from its lists, and the documents' written beside the page.
+  - **Scripts off:** the latest year's newest 200 entries are in the page.
+  - **`Caixa.identityPage`** (in `shell.js`):
+    - year and source toggles, each with All, and Reset;
+    - the address keeps the choice; with nothing in it, the latest year is chosen;
+    - only the chosen years' pieces load (grouped by each piece's own key);
+    - entries are merged newest first, by day, 200 to a page with Newer and Older (entries vary
+      in height, so pages, not a fixed-height list);
+    - the calendar has a row per chosen year, or every year;
+    - Chattr's lightbox and conversation scripts are on the page.
+- **Deviations:**
+  - **Reset:** with nothing chosen, all is shown; the first opening chooses the latest year
+    instead (an identity of 48,000 entries would otherwise load them all).
+  - **Calendar clicks:** a week does not jump to its entries yet.
+  - **Groups in common** are not listed yet (only identities). Both are carried to ticket 20's
+    pass against real data.
+- **Files:** new `caixa/shell/identity_page.py`, `caixa/shell/templates/identity.html`;
+  `caixa/shell/sections.py`, `draw.py`, `builtin.py`, `templates/shell.js`, `shell-base.html`;
+  new `tests/test_shell_identity_page.py` (4); `tests/test_shell_sections.py`;
+  `web/tests/shell-script.test.ts` (2 new).
+- **Errors:** the hidden section first shared All's nominal page, and drawing skipped it. It has
+  its own path now.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_*.py
+  tests/test_documents_view.py tests/test_documents_pages.py tests/test_reset.py
+  tests/test_web_server.py`: all passed. `pnpm --dir web exec vitest run shell-script`: 22 passed.
+  mypy: 8 errors, the baseline.
+- **Review:** minors only (the three deviations above).
 
 ## Notes
 

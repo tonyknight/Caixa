@@ -362,3 +362,71 @@ describe('the documents list from its data (ticket 20261130-14)', () => {
     expect(Array.from(holder.querySelectorAll('.entry-doc .title')).map(el => el.textContent)).toEqual(['Water bill'])
   })
 })
+
+describe('Caixa.identityPage (ticket 20261130-15)', () => {
+  const years = [2019, 2020, 2021, 2022, 2023, 2024]
+  const pieces: Record<string, string[]> = {}
+  const texts: Record<string, string> = {}
+  for (const y of years) {
+    const entries = Array.from({ length: y === 2024 ? 1000 : 3 }, (_, n) => ({
+      t: `${y}-03-${String(1 + (n % 28)).padStart(2, '0')}T10:${String(n % 60).padStart(2, '0')}:00+00:00`, source: 'iMessage',
+      day: `${y}-03-${String(1 + (n % 28)).padStart(2, '0')}`, label: `March ${y}`, html: `<article class="entry">m ${y} ${n}</article>`,
+    }))
+    pieces[String(y)] = [`.data/entries-${y}-1.js`]
+    texts[`.data/entries-${y}-1.js`] = piece(`entries-${y}`, 1, 1, entries)
+  }
+  pieces['2020'].push('.data/documents-2020-1.js')
+  texts['.data/documents-2020-1.js'] = piece('documents-2020', 1, 1, [
+    { t: '2020-05-01T00:00:00+00:00', source: 'PDF', day: '2020-05-01', label: '1 May 2020', html: '<article class="entry k-document">School trip</article>' },
+  ])
+  const manifest = {
+    name: 'Ana Costa', kind: 'person', category: 'family',
+    years: years.map(y => ({ year: y, count: y === 2024 ? 1000 : 3 })),
+    sources: [{ name: 'iMessage', count: 1015 }, { name: 'PDF', count: 1 }], roles: {}, together: [],
+    weeks: Object.fromEntries(years.map(y => [String(y), Array.from({ length: 54 }, (_, w) => (w === 9 ? 3 : 0))])), pieces,
+  }
+  let fetched: string[]
+
+  const start = (hash: string) => {
+    document.body.innerHTML = '<main class="shell-main"><div class="identity" data-identity=\'' + JSON.stringify(manifest) + '\'>' +
+      years.map(y => `<button data-year="${y}">${y}</button>`).join('') +
+      '<button data-source="iMessage">iMessage</button><button data-source="PDF">PDF</button>' +
+      '<button data-all="years">All</button><button data-all="sources">All</button><button class="reset">Reset filters</button>' +
+      '<p class="identity-chips"></p><div class="identity-calendar"></div><div class="identity-entries"></div><ol class="entries-static"></ol></div></main>'
+    history.replaceState(null, '', hash || location.pathname)
+    fetched = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => { fetched.push(url); return { ok: true, text: async () => texts[url] } }))
+    ;(0, eval)(SCRIPT)
+    window.Caixa.served = () => true
+    return window.Caixa.identityPage(document.querySelector('.identity'))
+  }
+  const settle = async () => { for (let n = 0; n < 4; n++) await new Promise(resolve => setTimeout(resolve, 0)) }
+  const shownText = () => Array.from(document.querySelectorAll('.identity-entries .entry')).map(el => el.textContent)
+
+  it('restores the address: those years only, that source only, merged by time', async () => {
+    const page = start('#years=2019,2020&sources=PDF')
+    await page.ready
+    await settle()
+    expect(fetched.sort()).toEqual(['.data/documents-2020-1.js', '.data/entries-2019-1.js', '.data/entries-2020-1.js'])
+    expect(shownText()).toEqual(['School trip'])
+    expect(document.querySelectorAll('.identity-calendar .cal-row').length).toBe(2)
+    expect(location.hash).toBe('#years=2019,2020&sources=PDF')
+    ;(document.querySelector('.reset') as HTMLElement).click()
+    await settle()
+    expect(location.hash).toBe('')
+    expect(document.querySelectorAll('.identity-calendar .cal-row').length).toBe(6)
+    expect(document.querySelectorAll('.identity-entries .entry').length).toBeLessThanOrEqual(500)
+  })
+
+  it('opens on the latest year, and a year toggled joins the choice and the address', async () => {
+    const page = start('')
+    await page.ready
+    await settle()
+    expect(fetched).toEqual(['.data/entries-2024-1.js'])
+    expect(document.querySelectorAll('.identity-entries .entry').length).toBe(200)  // a page of them
+    ;(document.querySelector('[data-year="2019"]') as HTMLElement).click()
+    await settle()
+    expect(location.hash).toBe('#years=2019,2024')
+    expect(fetched).toContain('.data/entries-2019-1.js')
+  })
+})

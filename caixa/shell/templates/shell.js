@@ -25,7 +25,12 @@
      rename (double-click) and remove subcategories in the sidebar; the work bar's Update the pages
      draws what waits.
    - Caixa.mail(root, rows): an account's conversations (newest first, as they come) in a
-     Caixa.list, narrowed by one label or All. */
+     Caixa.list, narrowed by one label or All.
+   - Caixa.identityPage(root): an identity's or a group's page. Years and sources are toggles
+     (none chosen: all), kept in the address (#years=2019,2020&sources=PDF); with nothing in the
+     address the latest year is chosen. Only the chosen years' pieces are loaded; their entries
+     are merged across sources, newest first, by day, 200 to a page. The calendar has a
+     week-by-week row for each chosen year, or for every year. */
 (function () {
   var Caixa = window.Caixa = window.Caixa || {};
   var MAX = 500, MARGIN = 20, PREFIX = "Caixa.piece(";
@@ -475,6 +480,147 @@
     Caixa.load("conversations", pieces).then(function (rows) { Caixa.mail(root, rows); });
   }
 
+  var PAGE = 200;
+  Caixa.identityPage = function (root) {
+    if (root.__identityPage) return root.__identityPage;
+    var manifest = JSON.parse(root.getAttribute("data-identity") || "{}");
+    var everyYear = (manifest.years || []).map(function (y) { return String(y.year); });
+    var state = { years: [], sources: [] }, loaded = {}, current = [], at = 0;
+    var box = root.querySelector(".identity-entries"), calendar = root.querySelector(".identity-calendar");
+    var chips = root.querySelector(".identity-chips");
+    root.classList.add("live");
+    function readAddress() {
+      var hash = location.hash.slice(1), found = {};
+      if (!hash) return false;
+      hash.split("&").forEach(function (part) {
+        var pair = part.split("=");
+        found[pair[0]] = decodeURIComponent(pair[1] || "");
+      });
+      if (!("years" in found) && !("sources" in found)) return false;
+      state.years = (found.years || "").split(",").filter(Boolean);
+      state.sources = (found.sources || "").split(",").filter(Boolean);
+      return true;
+    }
+    function writeAddress() {
+      var parts = [];
+      if (state.years.length) parts.push("years=" + state.years.join(","));
+      if (state.sources.length) parts.push("sources=" + state.sources.map(encodeURIComponent).join(","));
+      history.replaceState(null, "", parts.length ? "#" + parts.join("&") : location.pathname + location.search);
+    }
+    function chosen() { return state.years.length ? state.years : everyYear; }
+    function year(name) {
+      if (loaded[name]) return loaded[name];
+      var groups = {};
+      ((manifest.pieces || {})[name] || []).forEach(function (href) {
+        var found = href.split("/").pop().match(/^(.*)-(\d+)\.js$/);
+        if (found) (groups[found[1]] = groups[found[1]] || []).push([Number(found[2]), href]);
+      });
+      loaded[name] = Promise.all(Object.keys(groups).map(function (key) {
+        return Caixa.load(key, groups[key].sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; }));
+      })).then(function (parts) { return [].concat.apply([], parts); });
+      return loaded[name];
+    }
+    function weeksOf(name, rows) {
+      var weeks = (manifest.weeks || {})[name];
+      if (weeks) return weeks;
+      weeks = [];
+      for (var n = 0; n < 54; n++) weeks.push(0);
+      rows.forEach(function (row) {
+        if (String(row.t).slice(0, 4) !== name) return;
+        var day = new Date(String(row.t).slice(0, 10) + "T00:00:00Z"), start = new Date(name + "-01-01T00:00:00Z");
+        var monday = (start.getUTCDay() + 6) % 7, days = Math.floor((day - start) / 864e5);
+        weeks[Math.max(0, Math.min(53, Math.floor((days + monday) / 7)))] += 1;
+      });
+      return weeks;
+    }
+    function drawCalendar(rows) {
+      calendar.textContent = "";
+      chosen().slice().sort().reverse().forEach(function (name) {
+        var line = document.createElement("div");
+        line.className = "cal-row";
+        var label = document.createElement("span");
+        label.className = "cal-year";
+        label.textContent = name;
+        line.appendChild(label);
+        var weeks = weeksOf(name, rows), top = Math.max.apply(null, weeks.concat([1]));
+        weeks.forEach(function (count, week) {
+          var cell = document.createElement("span");
+          cell.className = "cal-week l" + (count ? Math.min(4, 1 + Math.floor(3 * count / top)) : 0);
+          cell.title = name + ", week " + week + ": " + count;
+          line.appendChild(cell);
+        });
+        calendar.appendChild(line);
+      });
+    }
+    function drawEntries() {
+      box.textContent = "";
+      var page = current.slice(at * PAGE, (at + 1) * PAGE), day = null;
+      page.forEach(function (row) {
+        if (row.day !== day) {
+          day = row.day;
+          var heading = document.createElement("h3");
+          heading.className = "date-separator";
+          heading.textContent = row.label || row.day;
+          box.appendChild(heading);
+        }
+        var holder = document.createElement("div");
+        holder.className = "entry-holder";
+        holder.setAttribute("data-source", row.source);
+        holder.innerHTML = row.html;  // (drawn by Chattr's and Caixa's templates: everything escaped)
+        box.appendChild(holder);
+      });
+      [["Newer", at > 0, -1], ["Older", (at + 1) * PAGE < current.length, 1]].forEach(function (nav) {
+        if (!nav[1]) return;
+        var button = document.createElement("button");
+        button.type = "button"; button.className = "pill page-" + nav[0].toLowerCase(); button.textContent = nav[0];
+        button.addEventListener("click", function () { at += nav[2]; drawEntries(); });
+        box.appendChild(button);
+      });
+    }
+    function press() {
+      Array.prototype.forEach.call(root.querySelectorAll("[data-year]"), function (b) {
+        b.setAttribute("aria-pressed", String(state.years.indexOf(b.getAttribute("data-year")) >= 0));
+      });
+      Array.prototype.forEach.call(root.querySelectorAll("[data-source]"), function (b) {
+        b.setAttribute("aria-pressed", String(state.sources.indexOf(b.getAttribute("data-source")) >= 0));
+      });
+    }
+    function refresh() {
+      press();
+      writeAddress();
+      var years = chosen().slice();
+      return Promise.all(years.map(year)).then(function (parts) {
+        var rows = [].concat.apply([], parts);
+        current = rows.filter(function (row) { return !state.sources.length || state.sources.indexOf(row.source) >= 0; })
+          .sort(function (a, b) { return String(b.t).localeCompare(String(a.t)); });
+        at = 0;
+        drawCalendar(rows);
+        drawEntries();
+        if (chips) chips.textContent = (state.years.length ? state.years.join(", ") : "Every year") + " · " +
+          (state.sources.length ? state.sources.join(", ") : "every source") + " · " + current.length.toLocaleString() + " entries";
+      });
+    }
+    function toggle(list, value) {
+      var at = list.indexOf(value);
+      if (at >= 0) list.splice(at, 1); else list.push(value);
+      list.sort();
+    }
+    Array.prototype.forEach.call(root.querySelectorAll("[data-year]"), function (b) {
+      b.addEventListener("click", function () { toggle(state.years, b.getAttribute("data-year")); refresh(); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll("[data-source]"), function (b) {
+      b.addEventListener("click", function () { toggle(state.sources, b.getAttribute("data-source")); refresh(); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll("[data-all]"), function (b) {
+      b.addEventListener("click", function () { state[b.getAttribute("data-all")] = []; refresh(); });
+    });
+    var reset = root.querySelector(".reset");
+    if (reset) reset.addEventListener("click", function () { state.years = []; state.sources = []; refresh(); });
+    if (!readAddress()) state.years = everyYear.length ? [everyYear[everyYear.length - 1]] : [];
+    root.__identityPage = { ready: refresh(), state: state, refresh: refresh, shown: function () { return current; } };
+    return root.__identityPage;
+  };
+
   function identitiesPage() {
     var root = document.querySelector(".identities[data-pieces]");
     if (!root) return;
@@ -486,7 +632,12 @@
     });
   }
 
-  function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); mailPage(); }
+  function identityPage() {
+    var root = document.querySelector(".identity[data-identity]");
+    if (root) Caixa.identityPage(root);
+  }
+
+  function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); mailPage(); identityPage(); }
   window.addEventListener("hashchange", mark);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
   else ready();
