@@ -75,7 +75,7 @@ def _sidebar(shell: Shell, here: str, current: Optional[str]) -> list[dict[str, 
     for group in GROUPS:
         entries: list[dict[str, Any]] = []
         for s in shell.sections:
-            if s.group != group:
+            if s.group != group or s.hidden:
                 continue
             depth = 1 if s.parent else 0
             entries.append({
@@ -120,7 +120,7 @@ def _spark(values: Sequence[float]) -> list[int]:
 def _cards(shell: Shell) -> list[dict[str, Any]]:
     found = []
     for s in shell.sections:
-        if s.parent or s.group != "collections":  # a card for each collection (R4)
+        if s.parent or s.hidden or s.group != "collections":  # a card for each collection (R4)
             continue
         card = (
             Card(0, "Not imported yet") if s.planned

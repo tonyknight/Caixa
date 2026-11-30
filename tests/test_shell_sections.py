@@ -14,6 +14,7 @@ BUILT_IN = [
     "all", "unrecognized", "unassigned",
     "family", "friends", "business", "acquaintance",
     "group-texts", "mail", "documents", "pdf", "photos", "video", "audio", "notes",
+    "identity-pages",  # (hidden: drawn, in neither the sidebar nor the dashboard)
 ]  # fmt: skip
 
 
@@ -102,7 +103,7 @@ def test_a_section_registers_and_unregisters() -> None:
     )  # fmt: skip
     register(snapshots)
     try:
-        keys = [s.key for s in sections()]
+        keys = [s.key for s in sections() if not s.hidden]
         assert keys.index("snapshots") == keys.index("notes") + 1
     finally:
         unregister("snapshots")

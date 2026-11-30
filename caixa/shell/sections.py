@@ -67,6 +67,7 @@ class Section:
     served: tuple[str, ...] = ()
     parent: Optional[str] = None
     planned: bool = False
+    hidden: bool = False  # drawn, but in neither the sidebar nor the dashboard
     children: Optional[Callable[[Any], Sequence[Child]]] = None
     category: Optional[str] = None  # the identity category it shows: a drop target when served
     extra: Mapping[str, Any] = field(default_factory=dict)
