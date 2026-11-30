@@ -63,10 +63,10 @@ def _wanted(master: Master) -> dict[str, set[tuple[int, str]]]:
     wanted: dict[str, set[tuple[int, str]]] = {
         str(item): set() for (item,) in db.execute("SELECT item_id FROM documents")
     }
-    for item, author in db.execute(
-        "SELECT d.item_id, a.name FROM documents d JOIN authors a ON a.id = d.author_id"
-    ):
-        person = names.get(_fold(str(author)))
+    for item, author, identity in db.execute(
+        "SELECT d.item_id, a.name, a.person_id FROM documents d JOIN authors a ON a.id = d.author_id"
+    ):  # the author's identity first (`caixa.identities.authors`), else a person of that name
+        person = int(identity) if identity is not None else names.get(_fold(str(author)))
         if person is not None and person != owner:
             wanted[str(item)].add((person, "author"))
     for item, value in db.execute(
@@ -88,8 +88,11 @@ def _has_person_pages(box: Box) -> bool:
 def link_documents(box: Box) -> set[int]:
     """Bring every document's `author` and `mentioned` links up to date (see the module text);
     returns the people whose links changed."""
+    from caixa.identities.authors import sync_authors
+
     changed: set[int] = set()
     with box.master() as master:
+        sync_authors(master)  # every author an identity, or a name waiting for one
         db = master.connection
         have: dict[str, set[tuple[int, str]]] = defaultdict(set)
         for item, person, role in db.execute(

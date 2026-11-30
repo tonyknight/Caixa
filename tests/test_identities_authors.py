@@ -1,0 +1,117 @@
+"""PDF authors as identities (InterfaceUpdates, ticket 20261130-03, D8): authors from the owner's
+organized file names are identities at once, the model's wait as found names until matched."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Iterator
+
+import pytest
+
+from caixa import settings
+from caixa.box import Box
+from caixa.collectors.pdfImport import PdfCollector
+from organized_family import OrganizedFamily, build_organized, respond
+from stub_server import StubServer
+
+ORGANIZED_AUTHORS = {"Águas do Vale", "Banco Atlântico", "Energia do Norte", "Seguradora Horizonte"}
+
+
+@pytest.fixture
+def organized(tmp_path: Path) -> OrganizedFamily:
+    return build_organized(tmp_path / "organized")
+
+
+def _import(family: OrganizedFamily, box: Box, **more: Any) -> Box:
+    settings.save(box, {"documents.ocr": False, "documents.enrich": False, **more})
+    PdfCollector().run(box, family.root, {"workers": 1, "organized": True}, lambda step: None)
+    return box
+
+
+def _box(tmp_path: Path) -> Box:
+    return Box.create(tmp_path / "Box", name="Our box")
+
+
+def _identities(box: Box) -> dict[str, str]:
+    with box.master() as master:
+        return {p.name: p.kind for p in master.people()}
+
+
+def _authors(box: Box) -> dict[str, Any]:
+    with box.master() as master:
+        return {
+            str(r["name"]): r["person_id"]
+            for r in master.connection.execute("SELECT name, person_id FROM authors")
+        }
+
+
+def _found(box: Box) -> dict[str, tuple[str, int]]:
+    with box.master() as master:
+        return {
+            str(r["name"]): (str(r["status"]), int(r["items"]))
+            for r in master.connection.execute(
+                "SELECT f.name, f.status, COUNT(i.item_id) AS items FROM found_names f "
+                "LEFT JOIN found_name_items i ON i.found_name_id = f.id "
+                "WHERE f.source = 'author' GROUP BY f.id"
+            )
+        }
+
+
+# --- Authors get identities, or wait as found names (T01) -----------------------------------------
+
+
+def test_the_owners_authors_are_identities_at_once(
+    organized: OrganizedFamily, tmp_path: Path
+) -> None:
+    box = _import(organized, _box(tmp_path))
+    identities = _identities(box)
+    assert {name: identities.get(name) for name in ORGANIZED_AUTHORS} == {
+        name: "business" for name in ORGANIZED_AUTHORS
+    }
+    authors = _authors(box)
+    assert all(authors[name] is not None for name in ORGANIZED_AUTHORS)
+    assert _found(box) == {}  # nothing waits: every author came from the owner's names
+
+
+def test_an_identity_already_in_the_box_is_used(organized: OrganizedFamily, tmp_path: Path) -> None:
+    box = _box(tmp_path)
+    with box.master() as master:
+        bank = master.add_person("Banco Atlântico")
+        master.commit()
+    _import(organized, box)
+    assert _authors(box)["Banco Atlântico"] == bank
+    assert _identities(box)["Banco Atlântico"] == "person"  # theirs, as it was: not duplicated
+
+
+def test_the_documents_are_linked_to_their_identity(
+    organized: OrganizedFamily, tmp_path: Path
+) -> None:
+    box = _import(organized, _box(tmp_path))
+    with box.master() as master:
+        links = {
+            (str(r[0]), str(r[1]))
+            for r in master.connection.execute(
+                "SELECT p.name, ip.role FROM item_people ip JOIN people p ON p.id = ip.person_id"
+            )
+        }
+    assert {(name, "author") for name in ORGANIZED_AUTHORS} <= links
+
+
+@pytest.fixture
+def read_box(organized: OrganizedFamily, tmp_path: Path) -> Iterator[Box]:
+    server = StubServer()
+    server.respond = respond
+    box = _import(organized, _box(tmp_path), **{
+        "documents.enrich": True, "summaries.provider": "endpoint",
+        "summaries.endpoint": server.endpoint, "summaries.model": "stand-in",
+    })  # fmt: skip
+    yield box
+    server.close()
+
+
+def test_the_models_author_waits_as_a_found_name(read_box: Box) -> None:
+    found = _found(read_box)
+    assert found.get("João Costa") == ("pending", 1)  # the letter, whose name has no author
+    assert _authors(read_box)["João Costa"] is None
+    assert "João Costa" not in _identities(read_box)
+    assert not ORGANIZED_AUTHORS & set(found)
