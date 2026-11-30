@@ -1,20 +1,21 @@
 ---
 id: 20261130-05-found-names-service-and-cli
-title: "Found names: service and CLI"
+title: 'Found names: service and CLI'
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-11-30
 updated: 2026-11-30
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261130-03-authors-as-identities
 - 20261130-04-tags-in-file-names-linked-to-identities
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 The service methods and CLI for found names: list them with their best match and why; match,
@@ -37,8 +38,65 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+**Design (`caixa/identities/names.py`, new):**
+
+- **`list_names(master, source=None, status="pending")`** returns each found name: id, name,
+  source, status, item count, the identity it is matched to, and its **best match** with a
+  reason. The best match is the first that applies:
+  1. the same name, or one of an identity's names (aliases), with case, spacing and accents
+     aside: "the same name";
+  2. the same once a company suffix is taken off either side (SA, S.A., Lda, Ltd, Ltda, Inc,
+     LLC, N.A., GmbH, plc, Co, Corp): "the same name without “SA”";
+  3. every word of one is in the other (`Banco Atl` / `Banco Atlântico`, `Ana` / `Ana Costa`):
+     "close to it";
+  4. the identity linked most often to the same items: "with it on N items".
+
+  Ordered by item count, most first. The owner is never a best match for a tag.
+- **Decisions** return the files moved:
+  - `decide_match(box, master, found_id, person_id)`: an author goes through `authors.match`
+    (refiling); a tag becomes `matched`, with the name as an alias of the identity;
+  - `decide_new(box, master, found_id, kind)`: an identity is made with the found name and
+    kind, then matched;
+  - `decide_tag(master, found_id)`: the name is kept as a tag (`tag`); it is not offered again,
+    and an author keeps no identity;
+  - `decide_undo(master, found_id)`: back to `pending`, unlinking an author from the identity
+    (its files stay where the match put them; the import's undo puts them back).
+- **Service** (`caixa/service.py`): `identities.names` (read), `identities.match`,
+  `identities.new`, `identities.tag` and `identities.undo` (writes). After a decision the
+  document pages are drawn, or wait for **Update the pages** in the window (`batch_pages`), as
+  corrections do. Moves are noted for undo.
+- **CLI** (`caixa/cli.py`):
+  - `caixa identities names [--source author|filename_tag] [--all]`;
+  - `caixa identities match FOUND PERSON` (PERSON is an id or a name);
+  - `caixa identities new FOUND [--kind person|business|organization]`;
+  - `caixa identities tag FOUND`;
+  - `caixa identities undo FOUND`.
+
+### T01: Found names, their best matches and the decisions
+
+- Files: new `caixa/identities/names.py`; new `tests/test_identities_names.py`.
+- RED: there is no `list_names` and no decisions.
+- GREEN: as designed, on the organized fixtures read by the stand-in model:
+  - with an identity `João Pedro Costa`, the pending `João Costa` is offered it ("close to it");
+  - a tag `Banco Atlântico SA` is offered `Banco Atlântico` ("without “SA”");
+  - deciding new, tag and undo change the status, and a draw after `tag` does not make it
+    pending again.
+- Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_names.py
+  tests/test_identities_authors.py tests/test_identities_tags.py`, then `python -m mypy
+  --python-version 3.12 caixa`.
+- [x] done
+### T02: The service methods and the CLI
+
+- Files: `caixa/service.py`, `caixa/cli.py`, `tests/test_identities_names.py`.
+- RED: `identities.names` is an unknown method; `caixa identities` is not a command.
+- GREEN: the methods and commands. Through the service, matching `João Costa` moves the letter
+  and links it after the draw. The CLI lists names with their best match and decides by id, and
+  `match` takes a person by name.
+- Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_names.py
+  tests/test_cli_commands.py tests/test_worker_protocol.py`, then mypy.
 
 ## Completion report
 
