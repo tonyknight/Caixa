@@ -334,3 +334,31 @@ describe('Caixa.mail (ticket 20261130-13)', () => {
     expect(view.shown().every((r: any) => r.l.includes('Sent'))).toBe(true)
   })
 })
+
+describe('the documents list from its data (ticket 20261130-14)', () => {
+  it('draws every document from the pieces and filters them by a word', async () => {
+    const INDEX = readFileSync(join(repository, 'caixa', 'documents', 'templates', 'documents-index.js'), 'utf8')
+    document.body.innerHTML = '<div class="controls" hidden><input class="doc-filter"><select class="year-from"><option value=""></option></select>' +
+      '<select class="year-to"><option value=""></option></select></div>' +
+      '<section class="entries"><ul class="first"><li class="entry-doc" data-words="x">First</li></ul>' +
+      '<div class="entries-list" data-pieces=\'[".data/documents-1.js"]\' hidden></div></section>'
+    const rows = Array.from({ length: 300 }, (_, n) => ({
+      w: n === 7 ? 'water bill aguas do vale' : `statement ${n}`, y: '2024', i: '2024-01-01', d: '1 January 2024',
+      t: n === 7 ? 'Water bill' : `Statement ${n}`, c: `2024/x/x.html#d-${n}`, m: '', g: [], h: `2024/x/${n}.pdf`,
+    }))
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => piece('documents', 1, 1, rows) })))
+    ;(0, eval)(SCRIPT)
+    window.Caixa.served = () => true
+    ;(0, eval)(INDEX)
+    await new Promise(resolve => setTimeout(resolve, 5))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect((document.querySelector('ul.first') as HTMLElement).hidden).toBe(true)
+    const holder = document.querySelector('.entries-list') as HTMLElement
+    expect(holder.hidden).toBe(false)
+    expect(holder.querySelectorAll('.entry-doc').length).toBeGreaterThan(10)
+    const filter = document.querySelector('.doc-filter') as HTMLInputElement
+    filter.value = 'Águas'
+    filter.dispatchEvent(new Event('input'))
+    expect(Array.from(holder.querySelectorAll('.entry-doc .title')).map(el => el.textContent)).toEqual(['Water bill'])
+  })
+})

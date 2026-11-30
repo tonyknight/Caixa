@@ -11,10 +11,51 @@
   var filter = controls.querySelector(".doc-filter");
   var from = controls.querySelector(".year-from"), to = controls.querySelector(".year-to");
   function plain(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  // Every document comes as data beside the page (the page itself lists the first ones): once it is
+  // loaded, the list is drawn from it, a few rows at a time, by the same filter.
+  var holder = document.querySelector(".entries-list[data-pieces]"), every = null;
+  function row(entry) {
+    var item = document.createElement("div");
+    item.className = "entry-doc";
+    var when = document.createElement("time");
+    if (entry.i) when.setAttribute("datetime", entry.i);
+    when.textContent = entry.i ? entry.d : "Undated";
+    var title = document.createElement("a");
+    title.className = "title"; title.setAttribute("href", entry.c); title.textContent = entry.t;
+    var more = document.createElement("span");
+    more.className = "more"; more.textContent = entry.m || "";
+    item.appendChild(when); item.appendChild(title); item.appendChild(more);
+    (entry.g || []).forEach(function (tag) {
+      var mark = document.createElement("span"); mark.className = "tag"; mark.textContent = tag; item.appendChild(mark);
+    });
+    var open = document.createElement("a");
+    open.className = "open-document"; open.setAttribute("href", entry.h); open.setAttribute("data-title", entry.t); open.textContent = "Open";
+    item.appendChild(open);
+    return item;
+  }
+  function drawEvery(holds, within) {
+    if (!every || !holder) return;
+    window.Caixa.list(holder, every.filter(function (entry) { return holds(entry.w) && within(entry.y); }), row, 34);
+  }
+  function loadEvery() {
+    if (!holder || !window.Caixa || !window.Caixa.load) return;
+    var pieces = JSON.parse(holder.getAttribute("data-pieces") || "[]");
+    if (!pieces.length) return;
+    window.Caixa.load("documents", pieces).then(function (rows) {
+      every = rows;
+      var first = document.querySelector(".entries ul.first");
+      if (first) first.hidden = true;
+      holder.hidden = false;
+      apply();
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", loadEvery);
+  else setTimeout(loadEvery, 0);  // (after the shell's script, which comes later in the page)
   function apply() {
     var words = plain(filter.value).split(/\s+/).filter(Boolean);
     var low = from.value, high = to.value;
     function within(year) { return !year || ((!low || year >= low) && (!high || year <= high)); }
+    drawEvery(function (text) { return words.every(function (word) { return (text || "").indexOf(word) >= 0; }); }, within);
     Array.prototype.forEach.call(document.querySelectorAll("[data-words]"), function (item) {
       var text = item.getAttribute("data-words");
       var holds = words.every(function (word) { return text.indexOf(word) >= 0; });

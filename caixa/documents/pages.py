@@ -34,6 +34,8 @@ from caixa.documents.evidence import TYPE_LABELS
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 RECORD = "documents-pages.json"
+#: The documents listed in `PDF.html` itself, for scripts off; the rest come from its data.
+FIRST = 100
 
 CATEGORY_LABELS = {
     "financial": "Financial", "legal": "Legal", "personal": "Personal",
@@ -261,9 +263,30 @@ def draw_documents(box: Box) -> Drawn:
     if documents:  # the view of them all, Documents/PDF/PDF.html
         from caixa.documents.view import VIEW, chattrs_index, view_context
 
+        from markupsafe import Markup
+
+        from caixa.shell.data import FOLDER, pieces
+        from caixa.shell.identities import attribute
+
+        context = view_context(documents, tags)
+        links = []  # every document, as data beside the page (InterfaceUpdates R7)
+        for name, text in pieces("documents", [
+            {"w": e["words"], "y": e["year"], "i": e["iso"], "d": e["when"], "t": e["title"],
+             "c": e["card"], "m": e["more"], "g": e["tags"], "h": e["href"]}
+            for e in context["entries"]
+        ]):  # fmt: skip
+            relative = f"{PurePosixPath(VIEW).parent}/{FOLDER}/{name}"
+            wanted.append(relative)
+            links.append(f"{FOLDER}/{name}")
+            piece = box.root / relative
+            if not (piece.is_file() and piece.read_text(encoding="utf-8") == text):
+                piece.parent.mkdir(parents=True, exist_ok=True)
+                piece.write_text(text, encoding="utf-8")
+                drawn.written.append(relative)
         html = environment.get_template("documents.html").render(
-            overlay_css=css, **view_context(documents, tags), **sidebar(VIEW, "pdf")
-        )
+            overlay_css=css, **context, **sidebar(VIEW, "pdf"),
+            first=context["entries"][:FIRST], pieces_attr=Markup(attribute(links)),
+        )  # fmt: skip
         wanted.append(VIEW)
         drawn.pages += 1
         target = box.root / VIEW

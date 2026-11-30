@@ -14,7 +14,7 @@ depends_on:
 - 20261130-09-the-base-page-and-the-sidebar
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -39,7 +39,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 **Design:**
 
@@ -85,7 +85,7 @@ Current task: T02
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_documents.py
   tests/test_documents_view.py tests/test_reset.py`, `pnpm --dir web exec vitest run shell-script`,
   then mypy.
-
+- [x] done
 ### T03: Documents as entries for identity pages
 
 - Files: new `caixa/documents/entries.py`; `tests/test_shell_documents.py`.

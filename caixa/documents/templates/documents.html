@@ -79,9 +79,10 @@
 {% if review %}<section class="review"><h2>To review <span class="count">{{ review | length }}</span></h2>
 <ul>{% for r in review %}<li data-words="{{ r.words }}" data-year="{{ r.year }}"><a href="{{ r.href }}">{{ r.title }}</a> <span class="why">{{ r.reasons }}</span></li>{% endfor %}</ul>
 </section>{% endif %}
-<section class="entries"><h2>Every document</h2>
-<ul>{% for e in entries %}<li class="entry-doc" data-words="{{ e.words }}" data-year="{{ e.year }}">{% if e.iso %}<time datetime="{{ e.iso }}">{{ e.when }}</time>{% else %}<time>Undated</time>{% endif %}<a class="title" href="{{ e.card }}">{{ e.title }}</a><span class="more">{{ e.more }}</span>{% for t in e.tags %}<span class="tag">{{ t }}</span>{% endfor %}<a class="open-document" href="{{ e.href }}" data-title="{{ e.title }}">Open</a></li>
-{% endfor %}</ul></section>
+<section class="entries"><h2>Every document <span class="count">{{ entries | length }}</span></h2>
+<ul class="first">{% for e in first %}<li class="entry-doc" data-words="{{ e.words }}" data-year="{{ e.year }}">{% if e.iso %}<time datetime="{{ e.iso }}">{{ e.when }}</time>{% else %}<time>Undated</time>{% endif %}<a class="title" href="{{ e.card }}">{{ e.title }}</a><span class="more">{{ e.more }}</span>{% for t in e.tags %}<span class="tag">{{ t }}</span>{% endfor %}<a class="open-document" href="{{ e.href }}" data-title="{{ e.title }}">Open</a></li>
+{% endfor %}</ul>
+<div class="entries-list shell-scroll" data-pieces='{{ pieces_attr }}' hidden></div></section>
 </main>
 <script>{% include "document.js" %}</script>
 <script>{% include "documents-index.js" %}</script>
