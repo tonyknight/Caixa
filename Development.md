@@ -11,7 +11,7 @@ together.
 - [Timeline](#timeline)
 - [Phase 1: Collectors](#phase-1-collectors-2026-11-01-to-2026-11-19)
 - [Phase 1.5: Mail without the noise](#phase-15-mail-without-the-noise-2026-11-19-to-2026-11-24)
-- [Phase 1.5 - PDF: Documents](#phase-15---pdf-documents-2026-11-24-to-2026-11-28)
+- [Phase 1.5 - PDF: Documents](#phase-15---pdf-documents-2026-11-24-to-2026-11-30)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -91,6 +91,8 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-11-27 | `caixa documents prepare` to compare Apple Intelligence with a local model on real PDFs (Gemma so far), and author knowledge learned from corrections. |
 | 2026-11-28 | `prepare --organized`: owners' well-named PDFs keep their names, only a wrong date is replaced, and their authors and tags become the first whitelist. |
 | 2026-11-28 | `prepare` folded into the import (D31, five tickets); `prepare` becomes its dry run, writing a preview at the box's root. |
+| 2026-11-29 → 11-30 | The first full import (about 2,100 well-named PDFs): four hot fixes (authors and tags read wherever a name holds them, identical files, the source's metadata kept, OCRmyPDF's messages kept). |
+| 2026-11-30 | Phase 1.5 - PDF complete: 39 tickets, merged to `working`. A design session for the box's pages at scale and identities opens `Istanbul/InterfaceUpdates`. |
 
 ---
 
@@ -233,7 +235,7 @@ took (`-10`), and the Workers setting is visible in Settings.
 
 ---
 
-## Phase 1.5 - PDF: Documents (2026-11-24 to 2026-11-28)
+## Phase 1.5 - PDF: Documents (2026-11-24 to 2026-11-30)
 
 Project files: [`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/),
 with its completion report and testing guide.
@@ -340,6 +342,27 @@ the import, in five tickets (`20261128-02` to `-06`):
 `prepare` itself became the import's dry run. It runs the real import in throwaway boxes, one per
 model, and writes `(YYYY-MM-DD) PDF Import Preview.json` at the box's root.
 
+### Hot fixes from the first full import (2026-11-29 and 30)
+
+The maintainer imported about 2,100 of their own well-named PDFs with the `organized` option:
+
+- **`20261128-07`** 493 documents went to Unrecognized although every name held its author: the
+  reader expected it in one place. Every `( … )` after the date now names the author (of two
+  different names, the last), every `[ … ]` is a tag, and the subject is what is left. 471 of the
+  493 now give their author; the other 22 have no brackets.
+- **`20261128-08`** Identical files shared one OCR working copy, which ended the import ("The copy
+  of … does not match it"). Each file now has its own, a second copy is not OCR'd again, and a
+  filing error stays with its document.
+- **`20261128-09`** OCRmyPDF wrote its own metadata into the archived copy (macOS listed it as an
+  author). The source's metadata is restored before the copy is validated and hashed, and every
+  copy keeps the source's modification time.
+- **`20261128-10`** OCRmyPDF's verdict and messages (a JPXDecode error named no file) are kept
+  with their file in the run record and the session log.
+
+The final full run found one more: pikepdf imported without an `except ImportError` guard, fixed
+before the merge. Testing the import with identities assigned to the documents' authors moves to
+`Istanbul/InterfaceUpdates`.
+
 ### Decisions (recorded in the Requirements)
 
 - Folders are year and author; category and type are views.
@@ -378,6 +401,10 @@ model, and writes `(YYYY-MM-DD) PDF Import Preview.json` at the box's root.
 | Two sessions gave two tickets the same number | Both picked the next free id on their own copy | One was renumbered (`20261125-04`). |
 | A Chattr test passed or failed depending on the computer and the test order | The `missing` test followed the machine's own `~/.chattr.json`, and the rebuild tests wrote one pointing at a pytest folder | Each test has its own home and Chattr folder (merged from `claude/nifty-hawking-u8grqz`). |
 | The test suite could hang | `chattr serve` prints its link without flushing, and a test reads it from a pipe | Run with `PYTHONUNBUFFERED=1`; the fix is in the backlog. |
+| 493 well-named PDFs in Unrecognized | The reader of organized names expected the author in one place, a rule the maintainer never set | Authors and tags read wherever they are; D30 amended. Ask before narrowing what the owner's data may look like. |
+| An import ended at the last document | Identical files shared one working copy | One working copy per file. |
+| OCRmyPDF named as an archived copy's author | OCRmyPDF writes its own metadata | The source's metadata restored before validation and hashing. |
+| The full suite ran too long to run after every change | 2,200 tests take about ten minutes | Targeted tests per change; the full suite only when the maintainer asks, at the end. |
 
 
 
@@ -430,15 +457,14 @@ model, and writes `(YYYY-MM-DD) PDF Import Preview.json` at the box's root.
 ## Where things stand
 
 - **Version** 0.5.1 (Phase 1.5's release, tagged `v0.5.1`; Phase 1 was 0.5.0); Chattr 2.0.0.
-  Phase 1.5 - PDF is built on its branch and not yet released.
-- **Tests**: 2,208 Python tests at the last full run (before the dry run's ticket; the full suite
-  is run at the end, when the maintainer asks), Caixa's and Chattr's, all passing (run with
-  `PYTHONUNBUFFERED=1`); 286 tests of the window (unit and end-to-end against the real
-  `caixa serve` in Chromium).
+  Phase 1.5 - PDF is complete and merged into `working` (2026-11-30), not yet released.
+- **Tests**: 2,221 Python tests, Caixa's and Chattr's (run with `PYTHONUNBUFFERED=1`; the final
+  full run on 2026-11-30 found one failure, fixed and checked with its own tests); 287 tests of
+  the window (unit and end-to-end against the real `caixa serve` in Chromium).
 - **Tried on real data by the maintainer**: iMessage, Messenger, Google Voice, iPhone voicemail, Mac
   Contacts, a local translation endpoint, Apple Intelligence, and now mail: real mboxes of growing
-  size, in a box of 48,000 pages. PDF documents: real imports of about 150 PDFs, and `prepare`
-  comparing Apple Intelligence with Gemma.
+  size, in a box of 48,000 pages. PDF documents: real imports of about 150 PDFs, then about
+  2,100 well-named PDFs, and `prepare` comparing Apple Intelligence with Gemma.
 - **Not yet tried on real data**: WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
@@ -449,8 +475,10 @@ Items to plan into future projects. Each names where it came from.
 
 ### Next projects (Stage 1.5 and beyond)
 
-- **PDF support**: built in Phase 1.5 - PDF, with hot fixes from the first real imports; release
-  once the maintainer's trial on the Mac is done.
+- **PDF support**: complete in Phase 1.5 - PDF and merged into `working`; released after the
+  maintainer tests it with identities in `Istanbul/InterfaceUpdates`.
+- **`Istanbul/InterfaceUpdates`** (next): the box's pages at scale and identities, from the
+  2026-11-30 design session.
 - **The bake-off** between Apple Intelligence and the local models, scored from `prepare`'s
   reports and the session log's `.jsonl`, which first needs each document's item id (Phase 1.5 -
   PDF, `20261125-02`). Then: vision, and a memory of past layouts, for `prepare`.
@@ -513,7 +541,16 @@ Items to plan into future projects. Each names where it came from.
 
 ## Next
 
-**Finish trying Phase 1.5 - PDF on the Mac**, following the testing guide in its completion report;
-run `tools/install.sh` again after every pull. Then the bake-off, any further hot fixes, the merge
-into `working`, and the release. After that, the next Stage 1.5 project: a briefing, then the
-architecture conversation and Requirements, as for every project.
+**`Istanbul/InterfaceUpdates`**, on `2026-Istanbul/InterfaceUpdates`, from `working`. It starts
+from the 2026-11-30 design session:
+
+- the PDFs on the box's index straight after an import;
+- a dashboard of fixed-size cards and section pages that load their own data, so the index stays
+  small at 400,000 items and 5,000 identities, with the same pages from disk and with Caixa
+  running;
+- identities (people, businesses, organizations) that every source links to, with document
+  authors, photo tags and file-name tags matched to existing identities or made into new ones;
+- identity pages with their filters in a left bar and one calendar.
+
+The maintainer then tests the PDF import with identities assigned, and Phase 1.5 - PDF is released
+with it. The briefing comes first, then the Requirements, then tickets, as for every project.
