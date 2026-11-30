@@ -72,8 +72,8 @@ def _item(box: Box, name: str) -> str:
         )
 
 
-def test_an_author_of_the_box_is_linked_as_sender(box: Box) -> None:
-    assert (LETTER, "João Costa", "sender") in _links(box)
+def test_an_author_of_the_box_is_linked_as_author(box: Box) -> None:
+    assert (LETTER, "João Costa", "author") in _links(box)
 
 
 def test_people_named_are_linked_as_mentioned(box: Box) -> None:
@@ -114,8 +114,8 @@ def test_a_correction_of_the_author_moves_the_link(box: Box) -> None:
         correct(box, master, letter, author="Rui Pereira")
     link_documents(box)
     links = _links(box)
-    assert (LETTER, "Rui Pereira", "sender") in links
-    assert (LETTER, "João Costa", "sender") not in links
+    assert (LETTER, "Rui Pereira", "author") in links
+    assert (LETTER, "João Costa", "author") not in links
     assert (LETTER, "João Costa", "mentioned") in links  # still named in it
 
 
@@ -137,7 +137,7 @@ def test_people_added_later_are_linked(pdf_family: Any, model: StubServer, tmp_p
     assert _links(made) == set()
     _people(made)
     changed = link_documents(made)
-    assert changed and (LETTER, "João Costa", "sender") in _links(made)
+    assert changed and (LETTER, "João Costa", "author") in _links(made)
     assert link_documents(made) == set()  # nothing more to do
 
 

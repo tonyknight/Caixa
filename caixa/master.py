@@ -66,6 +66,7 @@ class Person:
     name: str
     is_owner: bool
     category: Optional[str] = None
+    kind: str = "person"  # person | business | organization (an identity's kind)
 
 
 @dataclass(frozen=True)
@@ -188,7 +189,7 @@ class Master:
 
     def people(self) -> list[Person]:
         return [
-            Person(r["id"], r["name"], bool(r["is_owner"]), r["category"])
+            Person(r["id"], r["name"], bool(r["is_owner"]), r["category"], r["kind"])
             for r in self._db.execute("SELECT * FROM people ORDER BY name COLLATE NOCASE")
         ]
 
@@ -426,6 +427,9 @@ class Master:
             "UPDATE mail_threads SET home_person_id = ? WHERE home_person_id = ?",
             (target_id, source_id),
         )
+        self._db.execute(  # the names found and matched to them now name the one who stays
+            "UPDATE found_names SET person_id = ? WHERE person_id = ?", (target_id, source_id)
+        )
         if source["category"]:  # the one who stays keeps theirs, or takes the other's
             self._db.execute(
                 "UPDATE people SET category = ?, subcategory_id = ? WHERE id = ? AND category IS NULL",
@@ -470,6 +474,11 @@ class Master:
             raise ValueError("The owner of the box can't be removed from it.")
         self._db.execute("DELETE FROM aliases WHERE person_id = ?", (person_id,))
         self._db.execute("DELETE FROM item_people WHERE person_id = ?", (person_id,))
+        self._db.execute(  # the names matched to them wait to be matched again
+            "UPDATE found_names SET person_id = NULL, status = 'pending', decided_at = NULL "
+            "WHERE person_id = ?",
+            (person_id,),
+        )
         self._db.execute(  # (their mail stays; the next redraw files it again)
             "UPDATE mail_threads SET home_person_id = NULL WHERE home_person_id = ?", (person_id,)
         )

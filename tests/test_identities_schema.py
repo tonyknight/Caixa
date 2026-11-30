@@ -110,3 +110,50 @@ def test_a_version_7_master_is_migrated(tmp_path: Path) -> None:
         assert db.execute("SELECT kind FROM people WHERE id = ?", (ana,)).fetchone()[0] == "person"
         indexes = {r[1] for r in db.execute("PRAGMA index_list(item_people)")}
         assert "item_people_by_person" in indexes
+
+
+# --- The new roles and found names in use (T02) ---------------------------------------------------
+
+
+def _found(db: sqlite3.Connection, name: str, person: int | None, status: str) -> int:
+    cursor = db.execute(
+        "INSERT INTO found_names (name, normalized, source, status, person_id, created_at) "
+        "VALUES (?, ?, 'author', ?, ?, ?)",
+        (name, name.casefold(), status, person, NOW),
+    )
+    return int(cursor.lastrowid or 0)
+
+
+def test_a_person_has_a_kind(tmp_path: Path) -> None:
+    with Master(tmp_path / "caixa.sqlite") as master:
+        bank = _person(master.connection, "Banco Atlântico")
+        master.connection.execute("UPDATE people SET kind = 'business' WHERE id = ?", (bank,))
+        kinds = {p.name: p.kind for p in master.people()}
+        assert kinds["Banco Atlântico"] == "business"
+
+
+def test_deleting_an_item_takes_its_found_names_links(tmp_path: Path) -> None:
+    with Master(tmp_path / "caixa.sqlite") as master:
+        db = master.connection
+        _item(db, "pdf:abc", "document", "pdf")
+        found = _found(db, "Notário Silva", None, "pending")
+        db.execute(
+            "INSERT INTO found_name_items (found_name_id, item_id, role) VALUES (?, 'pdf:abc', "
+            "'author')",
+            (found,),
+        )
+        master.delete_items(["pdf:abc"])
+        assert db.execute("SELECT COUNT(*) FROM found_name_items").fetchone()[0] == 0
+
+
+def test_merging_moves_found_names_and_forgetting_puts_them_back(tmp_path: Path) -> None:
+    with Master(tmp_path / "caixa.sqlite") as master:
+        db = master.connection
+        short, full = _person(db, "Banco Atl"), _person(db, "Banco Atlântico")
+        found = _found(db, "Banco Atlântico SA", short, "matched")
+        master.merge_people(short, full)
+        row = db.execute("SELECT person_id, status FROM found_names WHERE id = ?", (found,))
+        assert tuple(row.fetchone()) == (full, "matched")
+        master.delete_person(full)
+        row = db.execute("SELECT person_id, status FROM found_names WHERE id = ?", (found,))
+        assert tuple(row.fetchone()) == (None, "pending")

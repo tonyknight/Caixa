@@ -4,7 +4,7 @@ A name matches a person of the box by their name or one of their `name` aliases,
 case, spacing and accents aside (`match`); a name that would match two people matches neither.
 
 `link_documents` records, in `item_people`, every document's author that is a person of the box
-as `sender`, and every person the model found named in it (its `person` fields) as `mentioned`.
+as `author`, and every person the model found named in it (its `person` fields) as `mentioned`.
 The owner is never linked: every document in the box is theirs. Only those two roles of a
 document are kept up to date here; any other is left as it is. It runs before the document pages
 are drawn, so an import, a reading, a correction or a renamed author keeps the links current; when
@@ -24,7 +24,7 @@ from caixa.box import Box
 from caixa.master import Master
 
 #: The roles a document's people are linked by (see the module text).
-ROLES = ("sender", "mentioned")
+ROLES = ("author", "mentioned")
 
 
 def _fold(name: str) -> str:
@@ -68,7 +68,7 @@ def _wanted(master: Master) -> dict[str, set[tuple[int, str]]]:
     ):
         person = names.get(_fold(str(author)))
         if person is not None and person != owner:
-            wanted[str(item)].add((person, "sender"))
+            wanted[str(item)].add((person, "author"))
     for item, value in db.execute(
         "SELECT DISTINCT item_id, value FROM document_fields "
         "WHERE field = 'person' AND state != 'rejected' AND value IS NOT NULL"
@@ -76,7 +76,7 @@ def _wanted(master: Master) -> dict[str, set[tuple[int, str]]]:
         person = names.get(_fold(str(value)))
         if person is None or person == owner or str(item) not in wanted:
             continue
-        if (person, "sender") not in wanted[str(item)]:
+        if (person, "author") not in wanted[str(item)]:
             wanted[str(item)].add((person, "mentioned"))
     return wanted
 
@@ -86,7 +86,7 @@ def _has_person_pages(box: Box) -> bool:
 
 
 def link_documents(box: Box) -> set[int]:
-    """Bring every document's `sender` and `mentioned` links up to date (see the module text);
+    """Bring every document's `author` and `mentioned` links up to date (see the module text);
     returns the people whose links changed."""
     changed: set[int] = set()
     with box.master() as master:
@@ -136,7 +136,7 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
     found: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for name, role, title, date, original, path in rows:
         label = " ".join(filter(None, [f"({date})" if date else "", title or original]))
-        note = "by them" if role == "sender" else "names them"
+        note = "by them" if role == "author" else "names them"
         found[str(name)].append({"label": label, "href": str(path), "note": note})
     return {name: [{"group": "Documents", "links": links}] for name, links in found.items()}
 

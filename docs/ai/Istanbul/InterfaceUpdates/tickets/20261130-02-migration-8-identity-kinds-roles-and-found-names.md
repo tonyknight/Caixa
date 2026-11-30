@@ -3,17 +3,16 @@ id: 20261130-02-migration-8-identity-kinds-roles-and-found-names
 title: 'Migration 8: identity kinds, roles and found names'
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: 'Migration 8: kinds, author and named roles, found names'
 parent:
 depends_on:
 - 20261130-01-the-pdfs-on-today-s-index
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -22,10 +21,10 @@ roles on item links, and the found names an import gathers until they are matche
 
 ## Acceptance criteria
 
-- [ ] `people.kind` exists (`person`, `business`, `organization`), defaulting to `person`.
-- [ ] `item_people.role` accepts `author` and `named`; existing rows keep their roles; documents' author links move from `sender` to `author`.
-- [ ] `found_names` and `found_name_items` exist as the Requirements' Data model says.
-- [ ] The migration runs on an existing box and on a new one; a box at version 8 opens with the new code only.
+- [x] `people.kind` exists (`person`, `business`, `organization`), defaulting to `person`.
+- [x] `item_people.role` accepts `author` and `named`; existing rows keep their roles; documents' author links move from `sender` to `author`.
+- [x] `found_names` and `found_name_items` exist as the Requirements' Data model says.
+- [x] The migration runs on an existing box and on a new one; a box at version 8 opens with the new code only.
 
 ## Context
 
@@ -37,8 +36,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -87,13 +86,29 @@ Current task: T02
 - GREEN: as in the design.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_schema.py
   tests/test_documents_people.py tests/test_master.py tests/test_service_people.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **Migration 8:** `people.kind` (`person`, `business`, `organization`; default `person`).
+  - **`item_people` made again** with the `author` and `named` roles. A document's `sender` link
+    became its `author`; every other link kept its role.
+  - **`found_names` and `found_name_items`:** unique on `(source, normalized)`, with cascades
+    from items and found names.
+  - **In use:**
+    - `Person.kind`;
+    - documents link their author as `author` (`people.ROLES`);
+    - merging two identities moves the found names matched to the one removed;
+    - forgetting an identity puts its found names back to `pending`;
+    - deleting an item takes its found-name links, by cascade.
+- **Files:** `caixa/schema.py`, `caixa/master.py`, `caixa/documents/people.py`,
+  `tests/test_identities_schema.py` (new, 7 tests), `tests/test_documents_people.py` (three
+  expectations now `author`).
+- **Errors:** none.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_schema.py
+  tests/test_documents_schema.py tests/test_master.py tests/test_documents_people.py
+  tests/test_service_people.py tests/test_remove_mail_people.py`: 27 and 56 passed. mypy: 8
+  errors, the baseline.
 
 ## Notes
 
