@@ -93,6 +93,9 @@ work with them while the rest is built.
   - Served, the loader fetches the piece, which `connect-src 'self'` already admits, and reads the
     JSON between the wrapper's ends. The box's script policy is unchanged (D6).
   - Pieces are written only when their content changes, and remembered for reset and undo.
+  - They live in a hidden `.data/` folder beside the page that uses them (D11), for example
+    `People/.data/`, so Finder does not show them. `caixa serve` serves them as box files (only
+    the top-level `.caixa/` is Caixa's own), and the window's file browser does not list them.
 - `draw.py`, **drawing.**
   - It draws the dashboard, the section pages and the identity pages from the master and the
     sections' data.
@@ -163,7 +166,7 @@ work with them while the rest is built.
 `name`, with the source as its service). A later import finds it and links by itself. "Just a tag"
 is remembered too, so the name is not offered again.
 
-**Data files:**
+**Data files** (in each section's `.data/` folder, D11):
 
 - **Identities:** one list of every identity: name, kind, category, subcategory, counts by source,
   span, initials. About 160 bytes each, so 5,000 identities make about 0.8 MB, in pieces.
@@ -230,6 +233,7 @@ is remembered too, so the name is not offered again.
 ### R3. Data files and the loader
 
 - Pieces are at most 2 MB, written only when changed, and recorded for reset and undo.
+- They sit in a hidden `.data/` folder beside the page that uses them (D11).
 - From disk they load by script tag; served, by fetch, under the box's current policy.
 - A missing or damaged piece is named in the page, and the rest of the page works.
 - The virtual list keeps about 500 entries in the page at most, however long the list.
@@ -246,7 +250,8 @@ is remembered too, so the name is not offered again.
   - **Identities** by category and kind;
   - **Needs you**: names to match, identities to sort, documents to review, authors to confirm,
     with buttons only when served;
-  - **Recently added**, from the imports.
+  - **Recently added**: the last five imports, from the master's `imports` table, each with its
+    source, date and counts (D13).
 - It is under 300 KB at the target scale and holds no per-identity or per-item list.
 
 ### R5. The sidebar
@@ -259,7 +264,9 @@ is remembered too, so the name is not offered again.
 
 ### R6. Identities pages
 
-- All, Unrecognized, Unassigned, each category and each subcategory show:
+- All, Unrecognized, Unassigned, each category and each subcategory are views of one page,
+  `People/People.html`, chosen by the address (`People/People.html#family`, D12), with one data
+  set. Each view shows:
   - tiles from the identities data;
   - a filter by name, handle or alias;
   - kind chips: All kinds, People, Businesses, Organizations;
@@ -358,10 +365,13 @@ is remembered too, so the name is not offered again.
 
 ### R15. Non-functional
 
-- Size budget at the target scale (400,000 items, 5,000 identities):
+- Size budget, a design target at the target scale (400,000 items, 5,000 identities):
   - `index.html` under 300 KB;
   - any page under 1 MB;
   - any data piece under 2 MB.
+
+  In this project it is checked on the synthetic family's box: `index.html` holds no per-identity
+  or per-item list, and pieces are split at 2 MB. Tests at the full scale come later (D14).
 - Performance:
   - a redraw after one change writes only what that change touches;
   - opening a section draws its first screen within a second from disk, on the maintainer's Mac.
@@ -373,8 +383,8 @@ is remembered too, so the name is not offered again.
 
 - [ ] After a PDF import, `index.html` links **Documents ▸ PDF** with its count, with no message
       import.
-- [ ] A generated box at the target scale draws an `index.html` under 300 KB, no page over 1 MB and
-      no data piece over 2 MB.
+- [ ] `index.html` holds no per-identity or per-item list, and a list larger than 2 MB is split
+      into pieces of at most 2 MB in its section's hidden `.data/` folder.
 - [ ] Every card on the dashboard has the same size whatever the counts. A box with only PDFs, or
       only mail, still shows every section's card.
 - [ ] The sidebar shows Caixa (All, Unrecognized, Unassigned), Identities and Collections, with the
@@ -412,10 +422,9 @@ is remembered too, so the name is not offered again.
 - **Project verify command, at the end and when the maintainer asks** (about ten minutes):
   `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly && pnpm --dir web test && python -m mypy
   --python-version 3.12 caixa`.
-- **Scale fixture:** a deterministic generator of a synthetic box at the target scale (400,000
-  items, 5,000 identities, synthetic family and invented businesses), writing the master and the
-  sources' data without real files. Size-budget tests run on it. They are marked slow, and run in
-  the project verify, not per ticket.
+- **Scale:** tests at the full target scale (400,000 items, 5,000 identities) are not part of this
+  project (D14). The size rules are tested on the synthetic family's box, with a list made large
+  enough to need several pieces.
 - **Browser tests:**
   - the shell's JavaScript (loader, virtual list, filters, calendar, find) is unit-tested in
     vitest;
@@ -446,41 +455,39 @@ Before marking a ticket or subtask done, and before any git commit:
 
 1. **The PDFs on today's index:** redraw the index alone after a PDF import and after document
    changes (R1).
-2. **The scale fixture:** a synthetic box at the target scale, and the size-budget tests, expected
-   to fail until the shell exists (R15).
-3. **Migration 8:** identity kinds, the `author` and `named` roles, found names (Data model).
-4. **Authors as identities:** organized-name authors become identities; model-found authors become
+2. **Migration 8:** identity kinds, the `author` and `named` roles, found names (Data model).
+3. **Authors as identities:** organized-name authors become identities; model-found authors become
    found names; matching links documents and refiles (R9).
-5. **Tags in file names:** links to matching identities, and found names for the rest (R9).
-6. **Found names, service and CLI:** list, best match with reason, match, new, tag, undo, lessons
+4. **Tags in file names:** links to matching identities, and found names for the rest (R9).
+5. **Found names, service and CLI:** list, best match with reason, match, new, tag, undo, lessons
    at import (R10).
-7. **The section contract and the shell's drawing:** registry, fingerprinted writes, the record for
+6. **The section contract and the shell's drawing:** registry, fingerprinted writes, the record for
    reset and undo, `shell.js` among the page scripts (R2, R14).
-8. **Data files and the loader:** pieces, script tag or fetch, the virtual list (R3).
-9. **Chattr in a box:** lists and per-year entries as data; no index, person or group pages with
+7. **Data files and the loader:** pieces, script tag or fetch, the virtual list (R3).
+8. **Chattr in a box:** lists and per-year entries as data; no index, person or group pages with
    Caixa's option (R13).
-10. **The base page and sidebar:** Caixa, Identities, Collections, counts (R5).
-11. **The dashboard:** cards, timeline, Needs you, Recently added, under 300 KB (R4).
-12. **Identities pages:** All, Unrecognized, Unassigned, categories and subcategories, with filter,
+9. **The base page and sidebar:** Caixa, Identities, Collections, counts (R5).
+10. **The dashboard:** cards, timeline, Needs you, Recently added (R4).
+11. **Identities pages:** All, Unrecognized, Unassigned, categories and subcategories, with filter,
     kinds, sorting and the letter rail (R6).
-13. **Authoring on the identities pages:** today's index tools ported to the shell, plus setting
+12. **Authoring on the identities pages:** today's index tools ported to the shell, plus setting
     the kind (R6).
-14. **Group Texts and Mail sections:** mail per account in `Mail/` (R7).
-15. **Documents ▸ PDF in the shell:** sidebar, base page, data pieces, document entries for
+13. **Group Texts and Mail sections:** mail per account in `Mail/` (R7).
+14. **Documents ▸ PDF in the shell:** sidebar, base page, data pieces, document entries for
     identity pages (R7, R8).
-16. **The identity page:** the left bar, the calendar, entries merged by time, filters and reset,
+15. **The identity page:** the left bar, the calendar, entries merged by time, filters and reset,
     the address (R8).
-17. **Identity page authoring:** rename, merge, names and handles, kind, category (R8).
-18. **Names to match, the page** (R10).
-19. **Find and search:** the find index from disk; documents search when served (R11).
-20. **Existing boxes:** the move to the shell on the first redraw, with undo and reset (R14).
-21. **Two modes, end to end:** `file://` and served in Chromium, scripts off, the read-only flag
+16. **Identity page authoring:** rename, merge, names and handles, kind, category (R8).
+17. **Names to match, the page** (R10).
+18. **Find and search:** the find index from disk; documents search when served (R11).
+19. **Existing boxes:** the move to the shell on the first redraw, with undo and reset (R14).
+20. **Two modes, end to end:** `file://` and served in Chromium, scripts off, the read-only flag
     (R12).
-22. **Documentation:** README, the box README, `docs/Documentation/Collector.md`, a new section on
+21. **Documentation:** README, the box README, `docs/Documentation/Collector.md`, a new section on
     adding a source (the section contract), the testing guide, Development.md.
 
-Tickets 1–6 come first. They let the maintainer test the PDF import with identities on today's
-pages, while the shell (7–21) is built.
+Tickets 1–5 come first. They let the maintainer test the PDF import with identities on today's
+pages, while the shell (6–20) is built.
 
 ## Risks and assumptions
 
@@ -531,15 +538,15 @@ pages, while the shell (7–21) is built.
   - `Documents/PDF/PDF.html`.
 
   Each section's data files sit beside its page.
+- **D11: a hidden `.data/` folder** beside each section page holds its data files (for example
+  `People/.data/`), out of sight in Finder.
+- **D12: categories are views.** All, Unrecognized, Unassigned, the categories and subcategories
+  are views of `People/People.html`, chosen by the address.
+- **D13: Recently added** shows the last five imports.
+- **D14: no full-scale tests in this project.** The size budget is the design target; tests at
+  400,000 items and 5,000 identities come later.
 
 ## Open questions
 
-1. **The data files' folder name** beside each section page. Proposed: `data/`, for example
-   `People/data/`. It is visible in the box, so it is yours to name.
-2. **The category pages.** Should each category and subcategory be its own HTML file
-   (`People/Family.html`), or views of `People/People.html` chosen by the address
-   (`People/People.html#family`)? Proposed: views, with fewer files and one data set.
-3. **The scale fixture's size in the slow tests.** The full 400,000 items, or a tenth with the
-   budgets scaled? Proposed: the full size, in the project verify only.
-4. **"Recently added".** Proposed: the last five imports from the master's `imports` table, with
-   their source and counts.
+None at the time of writing. Questions that come up while building are brought to the maintainer,
+and their answers recorded under Decisions.
