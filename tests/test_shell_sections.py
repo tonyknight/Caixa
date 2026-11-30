@@ -11,7 +11,7 @@ from caixa.box import Box
 
 NOW = datetime(2026, 11, 30, tzinfo=timezone.utc).isoformat()
 BUILT_IN = [
-    "all", "unrecognized", "unassigned", "names",
+    "all", "unrecognized", "names", "unassigned",
     "family", "friends", "business", "acquaintance",
     "group-texts", "mail", "documents", "pdf", "photos", "video", "audio", "notes",
     "identity-pages",  # (hidden: drawn, in neither the sidebar nor the dashboard)

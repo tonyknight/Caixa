@@ -537,6 +537,7 @@
       return weeks;
     }
     function drawCalendar(rows) {
+      if (!calendar) return;
       calendar.textContent = "";
       chosen().slice().sort().reverse().forEach(function (name) {
         var line = document.createElement("div");
@@ -556,6 +557,7 @@
       });
     }
     function drawEntries() {
+      if (!box) return;
       box.textContent = "";
       var page = current.slice(at * PAGE, (at + 1) * PAGE), day = null;
       page.forEach(function (row) {
@@ -684,6 +686,128 @@
     return root.__identityTools;
   };
 
+  var FROM = { author: "PDF author", filename_tag: "Tag in a file name", photo_tag: "Tag on a photo",
+               video_tag: "Tag in a video's name", handle: "Handle" };
+  Caixa.namesToMatch = function (root) {
+    if (!Caixa.served()) return null;
+    if (root.__namesToMatch) return root.__namesToMatch;
+    var list = root.querySelector(".names-rows");
+    var count = root.querySelector(".names-count");
+    var state = { source: "", names: [] };
+    Array.prototype.forEach.call(root.querySelectorAll(".names-drawn, .names-note, .empty"), function (el) { el.hidden = true; });
+    function button(label, act, extra) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "pill"; b.textContent = label; b.setAttribute("data-do", act);
+      if (extra) b.title = extra;
+      return b;
+    }
+    function decide(name, method, params) {
+      return Caixa.change(method, params).then(function (result) {
+        if (!result || !result.name) return;
+        state.names = state.names.map(function (n) { return n.id === name.id ? result.name : n; });
+        draw();
+      });
+    }
+    function another(name) {
+      var wanted = window.prompt("Match " + name.name + " to which identity? (their name)", "");
+      if (!wanted || !wanted.trim()) return;
+      Caixa.rpc("people.list", {}).then(function (listed) {
+        var key = fold(wanted.trim());
+        var target = (listed.people || []).filter(function (p) { return fold(p.name) === key; })[0];
+        if (!target) { problem("No identity is named " + wanted.trim() + "."); return; }
+        decide(name, "identities.match", { found: name.id, person: target.id });
+      }, function (error) { problem(error.message); });
+    }
+    function row(name) {
+      var li = document.createElement("li");
+      li.setAttribute("data-found", name.id);
+      li.setAttribute("data-source", name.source);
+      var title = document.createElement("span");
+      title.className = "name"; title.textContent = name.name;
+      var from = document.createElement("span");
+      from.className = "from"; from.textContent = FROM[name.source] || name.source;
+      var items = document.createElement("span");
+      items.className = "items"; items.textContent = name.items.toLocaleString() + (name.items === 1 ? " item" : " items");
+      li.appendChild(title); li.appendChild(from); li.appendChild(items);
+      var said = document.createElement("span");
+      said.className = "decision";
+      if (name.status !== "pending") {
+        said.textContent = name.status === "tag" ? "Kept as a tag" : "Matched to " + (name.person || "an identity");
+        li.appendChild(said);
+        var undo = button("Undo", "undo");
+        undo.addEventListener("click", function () { decide(name, "identities.undo", { found: name.id }); });
+        li.appendChild(undo);
+        return li;
+      }
+      if (name.best) {
+        said.className = "best";
+        said.textContent = "Best match: " + name.best.name + " (" + name.best.reason + ")";
+        li.appendChild(said);
+        var match = button("Match", "match", "Match to " + name.best.name);
+        match.addEventListener("click", function () { decide(name, "identities.match", { found: name.id, person: name.best.person_id }); });
+        li.appendChild(match);
+      }
+      var other = button("Another…", "another");
+      other.addEventListener("click", function () { another(name); });
+      li.appendChild(other);
+      var kind = document.createElement("select");
+      kind.className = "kind"; kind.setAttribute("aria-label", "The new identity's kind");
+      [["person", "Person"], ["business", "Business"], ["organization", "Organization"]].forEach(function (k) {
+        var option = document.createElement("option");
+        option.value = k[0]; option.textContent = k[1];
+        kind.appendChild(option);
+      });
+      if (name.source === "author") kind.value = "business";
+      li.appendChild(kind);
+      var made = button("New identity", "new");
+      made.addEventListener("click", function () { decide(name, "identities.new", { found: name.id, kind: kind.value }); });
+      li.appendChild(made);
+      var tag = button("Just a tag", "tag");
+      tag.addEventListener("click", function () { decide(name, "identities.tag", { found: name.id }); });
+      li.appendChild(tag);
+      return li;
+    }
+    function draw() {
+      list.textContent = "";
+      state.names.forEach(function (name) { list.appendChild(row(name)); });
+      var waiting = state.names.filter(function (n) { return n.status === "pending"; }).length;
+      if (count) count.textContent = waiting.toLocaleString() + (waiting === 1 ? " name waits." : " names wait.");
+    }
+    function load() {
+      var params = state.source ? { source: state.source } : {};
+      return Caixa.rpc("identities.names", params).then(function (result) {
+        state.names = result.names || [];
+        draw();
+      }, function (error) { problem(error.message); });
+    }
+    Array.prototype.forEach.call(root.querySelectorAll(".names-tabs [data-source]"), function (tab) {
+      tab.addEventListener("click", function () {
+        state.source = tab.getAttribute("data-source") || "";
+        Array.prototype.forEach.call(root.querySelectorAll(".names-tabs [data-source]"), function (other) {
+          other.setAttribute("aria-pressed", String(other === tab));
+        });
+        load();
+      });
+    });
+    workbar();
+    root.__namesToMatch = { ready: load(), state: state, load: load };
+    return root.__namesToMatch;
+  };
+  function namesPage() {
+    var root = document.querySelector(".names-to-match");
+    if (!root || Caixa.namesToMatch(root)) return;
+    var tabs = root.querySelectorAll(".names-tabs [data-source]");
+    Array.prototype.forEach.call(tabs, function (tab) {  // from disk: the tabs filter the names drawn
+      tab.addEventListener("click", function () {
+        var source = tab.getAttribute("data-source") || "";
+        Array.prototype.forEach.call(tabs, function (other) { other.setAttribute("aria-pressed", String(other === tab)); });
+        Array.prototype.forEach.call(root.querySelectorAll(".names-drawn [data-source]"), function (li) {
+          li.hidden = Boolean(source) && li.getAttribute("data-source") !== source;
+        });
+      });
+    });
+  }
+
   function identitiesPage() {
     var root = document.querySelector(".identities[data-pieces]");
     if (!root) return;
@@ -700,7 +824,8 @@
     if (root) { Caixa.identityPage(root); Caixa.identityTools(root); }
   }
 
-  function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); mailPage(); identityPage(); }
+  function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); mailPage(); identityPage(); namesPage(); }
+  Caixa.ready = ready;  // (for a page whose parts arrive later, and the tests)
   window.addEventListener("hashchange", mark);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
   else ready();

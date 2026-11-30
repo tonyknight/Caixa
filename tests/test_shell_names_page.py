@@ -72,11 +72,13 @@ def test_the_tabs_and_the_served_part(box: Box) -> None:
     assert "needs Caixa running" in page
 
 
-def test_the_sidebar_has_names_to_match_under_all(box: Box) -> None:
+def test_the_sidebar_has_names_to_match_under_unrecognized(box: Box) -> None:
     index = _page(box, "index.html")
-    link = re.search(r'<a href="People/Names%20to%20match.html"[^>]*data-section="names"[^>]*>(.*?)</a>',
-                     index, re.S)  # fmt: skip
+    link = re.search(r'<a href="People/Names%20to%20match.html" class="depth-2"[^>]*'
+                     r'data-section="names"[^>]*>(.*?)</a>', index, re.S)  # fmt: skip
     assert link and re.search(r"\b2\b", link.group(1))  # the authors waiting
+    assert index.index('data-section="unrecognized"') < index.index('data-section="names"')
+    assert index.index('data-section="names"') < index.index('data-section="unassigned"')
 
 
 def test_needs_you_links_to_the_page(box: Box) -> None:

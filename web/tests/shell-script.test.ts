@@ -483,3 +483,99 @@ describe('Caixa.identityTools (ticket 20261130-16)', () => {
     expect(window.Caixa.identityTools(document.querySelector('.identity'))).toBeNull()
   })
 })
+
+describe('Caixa.namesToMatch (ticket 20261130-17)', () => {
+  const page = '<main class="shell-main"><div class="names-to-match"><nav class="names-tabs">' +
+    '<button class="pill" data-source="" aria-pressed="true">All</button>' +
+    '<button class="pill" data-source="author" aria-pressed="false">PDF authors</button>' +
+    '<button class="pill" data-source="filename_tag" aria-pressed="false">Tags in file names</button></nav>' +
+    '<p class="names-note" data-static>Matching them needs Caixa running.</p><ol class="names-drawn"><li>Notário Silva</li></ol>' +
+    '<div class="names-served" data-served hidden><p class="names-count"></p><ol class="names-rows"></ol></div>' +
+    '<div class="workbar" data-served hidden><span class="what"></span><button class="update">Update the pages</button></div></div></main>'
+  const names = [
+    { id: 1, name: 'Banco Atlântico SA', source: 'author', status: 'pending', items: 3, person_id: null, person: null,
+      best: { person_id: 4, name: 'Banco Atlântico', kind: 'business', reason: 'the same name without “SA”' } },
+    { id: 2, name: 'Notário Silva', source: 'author', status: 'pending', items: 2, person_id: null, person: null, best: null },
+    { id: 3, name: 'Viagem', source: 'filename_tag', status: 'pending', items: 1, person_id: null, person: null, best: null },
+  ]
+  let calls: any[]
+  const decided = (found: number, status: string, person: string | null) =>
+    ({ name: { ...names.find(n => n.id === found)!, status, person, person_id: person ? 5 : null, ...(status === 'pending' ? {} : { best: null }) }, moved: 0, pending: { changes: 1 } })
+  const start = () => {
+    document.body.innerHTML = page
+    calls = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      const call = JSON.parse(init.body)
+      calls.push(call)
+      const p = call.params
+      const result = call.method === 'identities.names' ? { names: names.filter(n => !p.source || n.source === p.source) }
+        : call.method === 'pages.pending' ? { changes: 1 }
+        : call.method === 'people.list' ? { people: [{ id: 4, name: 'Banco Atlântico' }, { id: 6, name: 'Rui Silva' }] }
+        : call.method === 'identities.match' ? decided(p.found, 'matched', p.person === 4 ? 'Banco Atlântico' : 'Rui Silva')
+        : call.method === 'identities.new' ? decided(p.found, 'matched', names.find(n => n.id === p.found)!.name)
+        : call.method === 'identities.tag' ? decided(p.found, 'tag', null)
+        : call.method === 'identities.undo' ? decided(p.found, 'pending', null) : {}
+      return { ok: true, json: async () => ({ ok: true, result }) }
+    }))
+    ;(0, eval)(SCRIPT)
+    window.Caixa.served = () => true
+    return window.Caixa.namesToMatch(document.querySelector('.names-to-match'))
+  }
+  const settle = async () => { for (let n = 0; n < 6; n++) await new Promise(resolve => setTimeout(resolve, 0)) }
+  const made = (method: string) => calls.filter(c => c.method === method).map(c => c.params)
+  const row = (found: number) => document.querySelector(`.names-rows [data-found="${found}"]`) as HTMLElement
+  const click = (within: HTMLElement, selector: string) => (within.querySelector(selector) as HTMLElement).click()
+
+  it('lists the names from Caixa, each with its best match and why', async () => {
+    await start().ready
+    expect(made('identities.names')).toEqual([{}])
+    expect((document.querySelector('.names-drawn') as HTMLElement).hidden).toBe(true)
+    expect(document.querySelectorAll('.names-rows [data-found]').length).toBe(3)
+    expect(row(1).textContent).toContain('Banco Atlântico')
+    expect(row(1).textContent).toContain('the same name without “SA”')
+    expect(row(1).textContent).toContain('PDF author')
+    expect(row(2).querySelector('[data-do="match"]')).toBeNull() // no best match to offer
+    expect(document.querySelector('.names-count')?.textContent).toContain('3 names')
+  })
+
+  it('matches, matches another, makes a new identity of a kind, keeps a tag, and undoes', async () => {
+    await start().ready
+    click(row(1), '[data-do="match"]'); await settle()
+    expect(made('identities.match')).toEqual([{ found: 1, person: 4 }])
+    expect(row(1).textContent).toContain('Matched to Banco Atlântico')
+    click(row(1), '[data-do="undo"]'); await settle()
+    expect(made('identities.undo')).toEqual([{ found: 1 }])
+    expect(row(1).querySelector('[data-do="match"]')).not.toBeNull()
+    vi.stubGlobal('prompt', () => 'rui silva')
+    click(row(2), '[data-do="another"]'); await settle()
+    expect(made('identities.match')[1]).toEqual({ found: 2, person: 6 })
+    ;(row(3).querySelector('select.kind') as HTMLSelectElement).value = 'organization'
+    click(row(3), '[data-do="new"]'); await settle()
+    expect(made('identities.new')).toEqual([{ found: 3, kind: 'organization' }])
+    click(row(3), '[data-do="undo"]'); await settle()
+    click(row(3), '[data-do="tag"]'); await settle()
+    expect(made('identities.tag')).toEqual([{ found: 3 }])
+    expect(row(3).textContent).toContain('Kept as a tag')
+    expect((document.querySelector('.workbar') as HTMLElement).hidden).toBe(false)
+  })
+
+  it('a tab asks for that source only', async () => {
+    const view = start()
+    await view.ready
+    ;(document.querySelector('[data-source="filename_tag"]') as HTMLElement).click(); await settle()
+    expect(made('identities.names')[1]).toEqual({ source: 'filename_tag' })
+    expect(document.querySelectorAll('.names-rows [data-found]').length).toBe(1)
+    expect(document.querySelector('[data-source="filename_tag"]')?.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('from disk: no matching, and the tabs filter the names drawn', () => {
+    ;(0, eval)(SCRIPT)
+    document.body.innerHTML = page.replace('<li>Notário Silva</li>', '<li data-source="author">Notário Silva</li><li data-source="filename_tag">Viagem</li>')
+    window.Caixa.served = () => false
+    expect(window.Caixa.namesToMatch(document.querySelector('.names-to-match'))).toBeNull()
+    window.Caixa.ready()
+    ;(document.querySelector('[data-source="filename_tag"]') as HTMLElement).click()
+    const shown = Array.from(document.querySelectorAll('.names-drawn li')).filter(li => !(li as HTMLElement).hidden).map(li => li.textContent)
+    expect(shown).toEqual(['Viagem'])
+  })
+})

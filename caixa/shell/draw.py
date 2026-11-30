@@ -72,12 +72,20 @@ def _count_text(section: Section, count: int) -> str:
 
 def _sidebar(shell: Shell, here: str, current: Optional[str]) -> list[dict[str, Any]]:
     groups = []
+    parents = {s.key: s.parent for s in shell.sections}
+
+    def depth_of(key: str) -> int:  # how many sections it sits beneath
+        depth, parent = 0, parents.get(key)
+        while parent and depth < len(parents):
+            depth, parent = depth + 1, parents.get(parent)
+        return depth
+
     for group in GROUPS:
         entries: list[dict[str, Any]] = []
         for s in shell.sections:
             if s.group != group or s.hidden:
                 continue
-            depth = 1 if s.parent else 0
+            depth = depth_of(s.key)
             entries.append({
                 "key": s.key, "label": s.label, "href": shell.href(s.page, here),
                 "count_text": _count_text(s, shell.counts[s.key]), "depth": depth,
