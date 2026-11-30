@@ -12,8 +12,7 @@ parent:
 depends_on:
 - 20261130-02-migration-8-identity-kinds-roles-and-found-names
 subtasks: []
-plan_status: in-progress
-current_task: T03
+plan_status: done
 ---
 ## Description
 
@@ -39,8 +38,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 **Design (new package `caixa/identities/`, module `authors.py`):**
 
@@ -107,7 +106,7 @@ Current task: T03
 - GREEN: `follow`, called by both methods, with the moves noted for undo.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_authors.py
   tests/test_service_people.py tests/test_master.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**

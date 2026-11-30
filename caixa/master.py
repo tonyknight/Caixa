@@ -430,6 +430,9 @@ class Master:
         self._db.execute(  # the names found and matched to them now name the one who stays
             "UPDATE found_names SET person_id = ? WHERE person_id = ?", (target_id, source_id)
         )
+        self._db.execute(  # so do the documents' authors that were theirs
+            "UPDATE authors SET person_id = ? WHERE person_id = ?", (target_id, source_id)
+        )
         if source["category"]:  # the one who stays keeps theirs, or takes the other's
             self._db.execute(
                 "UPDATE people SET category = ?, subcategory_id = ? WHERE id = ? AND category IS NULL",

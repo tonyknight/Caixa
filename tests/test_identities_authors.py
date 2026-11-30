@@ -182,3 +182,47 @@ def test_renaming_an_author_keeps_the_owners_names(
         master.commit()
     renamed = "(2024-03) Statement (Atlantic Bank) [Banking] [Joint].pdf"
     assert _path(box, statement) == f"{PDF}/2024/Atlantic Bank/{renamed}"
+
+
+# --- An identity's rename or merge refiles its authors (T03) -------------------------------------
+
+
+@pytest.fixture
+def service(organized: OrganizedFamily, tmp_path: Path) -> Iterator[Any]:
+    from caixa.service import Service
+
+    made = Service(roots=[tmp_path])
+    made.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
+    made.call("settings.set", {"values": {"documents.ocr": False, "documents.enrich": False}})
+    job = made.import_start("pdf", str(organized.root), {"organized": True})
+    done = made.wait(job["id"], 120)
+    assert done["status"] == "done", done["error"]
+    yield made
+    made.close()
+
+
+def _person_id(service: Any, name: str) -> int:
+    return next(p["id"] for p in service.call("people.list", {})["people"] if p["name"] == name)
+
+
+STATEMENT = "(2024-03) Statement (Banco Atlântico) [Banking] [Joint].pdf"
+
+
+def test_renaming_an_identity_refiles_its_documents(service: Any, tmp_path: Path) -> None:
+    box = Box.open(tmp_path / "Box")
+    service.call("people.rename", {"person": _person_id(service, "Banco Atlântico"),
+                                   "name": "Atlantic Bank"})  # fmt: skip
+    renamed = "(2024-03) Statement (Atlantic Bank) [Banking] [Joint].pdf"
+    assert _path(box, STATEMENT) == f"{PDF}/2024/Atlantic Bank/{renamed}"
+    assert (box.root / _path(box, STATEMENT)).is_file()
+
+
+def test_merging_identities_refiles_and_keeps_the_link(service: Any, tmp_path: Path) -> None:
+    box = Box.open(tmp_path / "Box")
+    with box.master() as master:
+        group = master.add_person("Grupo Atlântico")
+        master.commit()
+    service.call("people.merge", {"source": _person_id(service, "Banco Atlântico"),
+                                  "target": group})  # fmt: skip
+    assert _authors(box).get("Grupo Atlântico") == group
+    assert _path(box, STATEMENT).startswith(f"{PDF}/2024/Grupo Atlântico/")

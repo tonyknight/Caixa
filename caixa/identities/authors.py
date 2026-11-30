@@ -147,4 +147,30 @@ def match(box: Box, master: Master, found_id: int, person_id: int) -> list[tuple
     return moves
 
 
-__all__ = ["match", "sync_authors"]
+def follow(box: Box, master: Master, person_id: int) -> list[tuple[str, str]]:
+    """Every author of an identity takes the identity's name (after the identity was renamed, or
+    another merged into it): renamed, or merged into the author that has that name already, so its
+    documents are filed again. Returns the files moved, for undo."""
+    from caixa.documents import authors, records
+
+    db = master.connection
+    row = db.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()
+    if row is None:
+        return []
+    identity = str(row[0])
+    moves: list[tuple[str, str]] = []
+    for author_id, name in db.execute(
+        "SELECT id, name FROM authors WHERE person_id = ? ORDER BY id", (person_id,)
+    ).fetchall():
+        if str(name) == identity:
+            continue
+        taken = records.find_author(master, identity)
+        if taken is not None and taken != author_id:
+            moves += authors.merge(box, master, int(author_id), taken)
+            db.execute("UPDATE authors SET person_id = ? WHERE id = ?", (person_id, taken))
+        else:
+            moves += authors.rename(box, master, int(author_id), identity)
+    return moves
+
+
+__all__ = ["follow", "match", "sync_authors"]

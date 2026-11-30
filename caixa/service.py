@@ -2096,6 +2096,15 @@ class Service:
             raise ServiceError("invalid_params", "A person needs a name; the name was empty.")
         return int(master.add_person(str(who)))
 
+    def _authors_follow(self, box: Box, master: Any, person: int) -> None:
+        """An identity renamed, or another merged into it: its documents' authors take its name,
+        and their documents are filed again (the moves noted for undo)."""
+        from caixa.identities.authors import follow
+
+        moves = follow(box, master, person)
+        if moves:
+            undo.note_moves(box, moves)
+
     def _after_people_change(self, master: Any, person: int) -> dict[str, Any]:
         """The person as it now stands, plus the job that redraws the pages."""
         summary = next(p for p in master.summary() if p["id"] == person)
@@ -2224,6 +2233,7 @@ class Service:
             except ValueError as error:
                 raise ServiceError("conflict", str(error)) from None
             master.mark_by_hand(who)
+            self._authors_follow(box, master, who)
             return self._after_people_change(master, who)
 
     @method("people.categorize", write=True)
@@ -2389,4 +2399,5 @@ class Service:
             except ValueError as error:
                 raise ServiceError("conflict", str(error)) from None
             master.mark_by_hand(who)
+            self._authors_follow(box, master, who)
             return self._after_people_change(master, who)
