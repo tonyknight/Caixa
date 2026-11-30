@@ -6,10 +6,9 @@
 
 The box's pages at scale and identities: a small dashboard and section pages that load their own data, the same pages from disk and with Caixa running, every source linked to identities (people, businesses, organizations), and identity pages with their filters in a left bar
 
-## In progress (1)
+## In progress (0)
 
-- **20261130-05-found-names-service-and-cli** Found names: service and CLI [high] — plan done · 2/2
-  - checkboxes: 2/6
+_No tickets in progress._
 
 ## Blocked (15)
 
@@ -34,7 +33,7 @@ The box's pages at scale and identities: a small dashboard and section pages tha
 - **20261130-16-identity-page-authoring** Identity page authoring [medium]
   - depends on: 20261130-15-the-identity-page (not yet marked blocked)
 - **20261130-17-names-to-match-the-page** Names to match: the page [medium]
-  - depends on: 20261130-05-found-names-service-and-cli, 20261130-09-the-base-page-and-the-sidebar (not yet marked blocked)
+  - depends on: 20261130-09-the-base-page-and-the-sidebar (not yet marked blocked)
 - **20261130-18-find-and-search** Find and search [medium]
   - depends on: 20261130-07-data-files-and-the-loader, 20261130-09-the-base-page-and-the-sidebar (not yet marked blocked)
 - **20261130-19-existing-boxes-move-to-the-shell** Existing boxes move to the shell [medium]
@@ -48,14 +47,15 @@ The box's pages at scale and identities: a small dashboard and section pages tha
 
 - **20261130-06-the-section-contract-and-the-shell-s-drawing** The section contract and the shell's drawing [medium]
 
-## Recently completed (last 4 of 4)
+## Recently completed (last 5 of 5)
 
 - **20261130-01-the-pdfs-on-today-s-index** The PDFs on today's index (closed 2026-11-30)
 - **20261130-02-migration-8-identity-kinds-roles-and-found-names** Migration 8: identity kinds, roles and found names (closed 2026-11-30)
 - **20261130-03-authors-as-identities** Authors as identities (closed 2026-11-30)
 - **20261130-04-tags-in-file-names-linked-to-identities** Tags in file names linked to identities (closed 2026-11-30)
+- **20261130-05-found-names-service-and-cli** Found names: service and CLI (closed 2026-11-30)
 
 ## Stats
 
-- Total: 21 tickets · 4 done · 16 todo · 1 in-progress · 0 blocked
+- Total: 21 tickets · 5 done · 16 todo · 0 in-progress · 0 blocked
 - By type: 19 feature · 2 chore

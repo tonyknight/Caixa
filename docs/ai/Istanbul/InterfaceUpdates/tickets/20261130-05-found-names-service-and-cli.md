@@ -3,11 +3,12 @@ id: 20261130-05-found-names-service-and-cli
 title: 'Found names: service and CLI'
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Found names listed with best matches; match, new, tag, undo in the service
+  and CLI
 parent:
 depends_on:
 - 20261130-03-authors-as-identities
@@ -22,10 +23,10 @@ make a new identity, keep as a tag, undo; and apply the decisions at the next im
 
 ## Acceptance criteria
 
-- [ ] `identities.names` lists pending found names by source, with item counts, the best match and its reason (same normalized name, an alias, a company suffix removed, names that occur together).
-- [ ] `identities.match`, `identities.new` (with a kind), `identities.tag` and `identities.undo` work and link or unlink the items at once.
-- [ ] `caixa identities names|match|new|tag` do the same from the command line.
-- [ ] A decision is remembered: the next import applies it, and a name kept as a tag is not offered again.
+- [x] `identities.names` lists pending found names by source, with item counts, the best match and its reason (same normalized name, an alias, a company suffix removed, names that occur together).
+- [x] `identities.match`, `identities.new` (with a kind), `identities.tag` and `identities.undo` work and link or unlink the items at once.
+- [x] `caixa identities names|match|new|tag` do the same from the command line.
+- [x] A decision is remembered: the next import applies it, and a name kept as a tag is not offered again.
 
 ## Context
 
@@ -100,9 +101,36 @@ Current task:
 ## Completion report
 
 - **Outcome:**
-- **Files:**
+  - **`identities.names.list_names`** gives each found name with its item count, the identity it
+    is matched to, and, while pending, its best match with a reason: the same name, the same
+    without a company suffix, close to it (every word begins a word of the other), or the
+    identity linked to the same items. The owner is never offered for a tag.
+  - **Decisions:** `decide_match` (an author refiled through `authors.match`; a tag becomes an
+    alias of the identity), `decide_new` (with its kind), `decide_tag` (not offered again), and
+    `decide_undo`.
+  - **Service:** `identities.names`, `.match`, `.new`, `.tag`, `.undo`. The document pages are
+    drawn after a decision, or wait for **Update the pages** in the window. Moves are noted for
+    undo.
+  - **CLI:** `caixa identities names [--source …] [--all]`, `match FOUND PERSON` (a number or a
+    name), `new FOUND [--kind …]`, `tag FOUND`, `undo FOUND`.
+  - **Remembered:** a name kept as a tag is skipped by `sync_authors` and `sync_tags`, and a
+    matched name is an alias, so the next import applies the decision by itself.
+- **Files:** new `caixa/identities/names.py`; `caixa/service.py`, `caixa/cli.py`; new
+  `tests/test_identities_names.py` (9 tests); `tests/test_worker_protocol.py` (the new methods
+  in its lists).
 - **Errors:**
-- **Verify:**
+  - Two decisions return nothing, so the decision callable's type is
+    `Optional[list]`. mypy caught it before the commit.
+  - The protocol test lists every method and every write. The five new methods were added to
+    it.
+- **Undo, as built:** undoing an author's match unlinks the author and removes the alias. The
+  files stay where the match put them. An author renamed to an identity's name is linked again at
+  the next draw, because its name now is the identity's. To keep it apart, keep it as a tag.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_names.py
+  tests/test_identities_authors.py tests/test_identities_tags.py tests/test_cli_commands.py
+  tests/test_worker_protocol.py`: all passed (18, 67, 40 across the runs). mypy: 8 errors, the
+  baseline.
+- **Review:** clean.
 
 ## Notes
 
