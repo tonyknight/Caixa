@@ -102,11 +102,24 @@ def _group_card(box: Any) -> Card:
     return Card(count, _plural(count, "group conversation", "group conversations"))
 
 
+def _mail_by_account(box: Any) -> dict[str, int]:
+    """Mail's conversations by account, as Chattr drew them (its lists; the pages Mail shows)."""
+    from collections import Counter
+
+    from caixa.shell.chattr_lists import load
+
+    return dict(Counter(str(r.get("account") or "") for r in load(box).get("mail") or []))
+
+
+def _mail_count(box: Any) -> int:
+    return sum(_mail_by_account(box).values())
+
+
 def _mail_card(box: Any) -> Card:
-    threads = _master(box, "SELECT COUNT(*) FROM mail_threads")
-    accounts = _master(box, "SELECT COUNT(*) FROM accounts")
+    accounts = _mail_by_account(box)
+    threads = sum(accounts.values())
     return Card(threads, f"{_plural(threads, 'conversation', 'conversations')} · "
-                         f"{_plural(accounts, 'account', 'accounts')}")  # fmt: skip
+                         f"{_plural(len(accounts), 'account', 'accounts')}")  # fmt: skip
 
 
 def _documents_card(box: Any) -> Card:
@@ -146,19 +159,9 @@ def _subcategories(category: str) -> Callable[[Any], list[Child]]:
 
 def _accounts(box: Any) -> list[Child]:
     """Mail's accounts, by name, each with its conversations (their pages: ticket 13)."""
-    if not box.master_path.exists():
-        return []
-    with box.master(read_only=True) as master:
-        try:
-            rows = master.connection.execute(
-                "SELECT a.name, COUNT(t.thread_key) FROM accounts a "
-                "LEFT JOIN mail_threads t ON t.account_id = a.id "
-                "GROUP BY a.id ORDER BY a.name COLLATE NOCASE"
-            ).fetchall()
-        except sqlite3.Error:
-            return []
-    return [Child(f"account-{n}", str(name), collections.account_page(str(name)), int(count))
-            for n, (name, count) in enumerate(rows, start=1)]  # fmt: skip
+    accounts = sorted(_mail_by_account(box).items(), key=lambda pair: pair[0].casefold())
+    return [Child(f"account-{n}", name, collections.account_page(name), count)
+            for n, (name, count) in enumerate(accounts, start=1)]  # fmt: skip
 
 
 BUILT_IN = (
@@ -187,8 +190,7 @@ BUILT_IN = (
             lambda box: _chattr(box, "SELECT COUNT(*) FROM conversations WHERE type = 'group'"),
             roles=("participant",), card=_group_card, draw=collections.group_texts),
     Section("mail", "Mail", "collections", 40, "Mail/Mail.html",
-            lambda box: _master(box, "SELECT COUNT(*) FROM mail_threads"),
-            roles=("sender", "recipient"), children=_accounts, card=_mail_card,
+            _mail_count, roles=("sender", "recipient"), children=_accounts, card=_mail_card,
             draw=collections.mail_pages, data=collections.mail_data),
     Section("documents", "Documents", "collections", 50, "Documents/PDF/PDF.html", _pdfs,
             card=_documents_card),

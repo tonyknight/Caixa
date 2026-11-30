@@ -42,6 +42,29 @@ def page_of(name: str) -> str:
     return f"People/{folder}/{folder}.html"
 
 
+def removed(box: Any, master: Any) -> set[int]:
+    """The identities the owner removed (`caixa.owner`'s removed list, by name or by a handle of
+    theirs): kept in the box for what they share with others, but shown nowhere."""
+    from caixa import owner, settings
+
+    try:
+        listed = owner.load(box)["removed"]
+    except Exception:  # no preference file, or an unreadable one: nobody was removed
+        return set()
+    match = owner.removed_matcher(listed, str(settings.load(box).get("contacts.region") or "US"))
+    if match is None:
+        return set()
+    found = {int(r[0]) for r in master.connection.execute("SELECT id, name FROM people")
+             if match("", "", str(r[1]))}  # fmt: skip
+    for person, kind, value, service in master.connection.execute(
+        "SELECT person_id, kind, value, service FROM aliases WHERE kind != 'name'"
+    ):
+        services = {str(service or ""), "Mail" if kind == "email" else ""}
+        if any(match(name, str(value), None) for name in services):
+            found.add(int(person))
+    return found
+
+
 def _link(name: str) -> str:
     """An identity's page as a link from `People/People.html`."""
     return quote(page_of(name)[len("People/") :], safe="/()@")
@@ -64,15 +87,19 @@ def _people(box: Any) -> list[dict[str, Any]]:
             )
         }
         rows = []
+        gone = removed(box, master)
         for row in db.execute(
             "SELECT id, name, kind, category, subcategory_id FROM people WHERE is_owner = 0"
         ):
+            if int(row["id"]) in gone:
+                continue
             count, first, last = items.get(int(row["id"]), (0, None, None))
             rows.append({
                 "i": int(row["id"]), "n": str(row["name"]), "k": str(row["kind"]),
                 "c": str(row["category"] or ""), "s": row["subcategory_id"], "t": count,
                 "y": [int(first), int(last)] if first and last else [],
-                "a": names.get(int(row["id"]), []), "h": _link(str(row["name"])),
+                "a": names.get(int(row["id"]), []),
+                "h": _link(str(row["name"])) if count else None,  # linked to nothing: no page
             })  # fmt: skip
         try:
             waiting = db.execute(
@@ -197,4 +224,4 @@ def draw(box: Any, shell: Any) -> str:
     )
 
 
-__all__ = ["FIRST", "PEOPLE", "data", "draw", "page_of", "rows"]
+__all__ = ["FIRST", "PEOPLE", "data", "draw", "page_of", "removed", "rows"]

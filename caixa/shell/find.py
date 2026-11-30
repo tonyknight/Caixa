@@ -24,6 +24,7 @@ from caixa.identities import fold
 from caixa.shell.data import FOLDER, pieces
 
 PDF = "Documents/PDF/PDF.html"
+PEOPLE = "People/People.html"
 SAFE = "/()@"
 
 
@@ -54,10 +55,17 @@ def _master_rows(box: Any) -> list[dict[str, Any]]:
         others: dict[int, list[str]] = {}
         for person, value in db.execute("SELECT person_id, value FROM aliases WHERE kind = 'name'"):
             others.setdefault(int(person), []).append(str(value))
+        from caixa.shell.identities import removed
+
+        linked = {int(r[0]) for r in db.execute("SELECT DISTINCT person_id FROM item_people")}
+        gone = removed(box, master)
         for person, name, kind in db.execute(
             "SELECT id, name, kind FROM people WHERE is_owner = 0 ORDER BY name"
         ):
-            found.append({"n": str(name), "k": "identity", "h": quote(page_of(str(name)), safe=SAFE),
+            if int(person) in gone:
+                continue
+            page = quote(page_of(str(name)), safe=SAFE) if int(person) in linked else PEOPLE
+            found.append({"n": str(name), "k": "identity", "h": page,
                           "s": str(kind).capitalize(), "a": others.get(int(person), [])})  # fmt: skip
         named = {fold(r["n"]) for r in found} | {fold(a) for r in found for a in r["a"]}
         try:

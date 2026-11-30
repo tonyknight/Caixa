@@ -3,10 +3,10 @@ id: 20261130-19-existing-boxes-move-to-the-shell
 title: Existing boxes move to the shell
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
+closed: 2026-11-30
 notes: ''
 parent:
 depends_on:
@@ -15,8 +15,7 @@ depends_on:
 - 20261130-13-group-texts-and-mail-sections
 - 20261130-15-the-identity-page
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -25,9 +24,9 @@ Caixa recorded, with undo and reset aware of the new ones.
 
 ## Acceptance criteria
 
-- [ ] An existing box is redrawn as the shell on its first redraw.
-- [ ] Chattr's old index, person and group pages are removed only when Caixa recorded them.
-- [ ] Undo and reset know the shell's files.
+- [x] An existing box is redrawn as the shell on its first redraw.
+- [x] Chattr's old index, person and group pages are removed only when Caixa recorded them.
+- [x] Undo and reset know the shell's files.
 
 ## Context
 
@@ -39,8 +38,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -87,13 +86,66 @@ Current task: T02
 - GREEN: each checks the same behaviour on the shell's pages, or is retired with a reason where
   the shell replaced what it checked.
 - Verify: those files, run together (not the full suite).
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
+  - **Chattr's data mode is on in a box:** Chattr writes the conversation pages, the entries
+    pieces and the lists; the shell draws the index, the identity pages and the group pages.
+    Chattr's own record means it removes only the old pages it wrote; a file Caixa never wrote
+    stays.
+  - **The shell is drawn wherever pages are drawn:**
+    - a collector's `run` leaves the box drawn (Chattr's import and refresh, the PDF import),
+      CLI included;
+    - the service draws it after document enrich and reprocess, after a refresh of a box with
+      documents alone, and after corrections and name decisions;
+    - a box created through the service opens on its empty dashboard;
+    - a failure is a warning ("Update the pages draws them"), through `caixa.shell.draw.redraw`.
+  - **What drew the pages** is one fingerprint of Chattr's, the shell's and the documents'
+    templates (`caixa.shell.draw.fingerprint`). An existing box, including one with documents
+    alone, is redrawn as the shell on its first opening after the update.
+  - **Gone:** the small documents index, `_index_follows_documents`, `shown_count`,
+    `chattrs_index` and `box-index.html`. The dashboard is the index.
+  - **Fixed on the way:**
+    - Chattr's people who are no identity yet (a handle, or an address with a name) get the
+      shell's page, so the identities page's links to them land.
+    - An identity linked to nothing gets no page: no link, and find sends it to the identities
+      page.
+    - The owner's removed list hides identities everywhere in the shell.
+    - Mail's count, card and accounts come from Chattr's lists, as its pages do.
+    - A section whose page is not there (Documents ▸ PDF before the first PDF), and a Needs you
+      entry for one, show without a link: no dead links.
+    - Recently added lists only imports that added something; the messages sources show as
+      Messages.
+    - The shell's drawing reports under the `syncing` stage, which the window knows.
+  - **Two earlier bugs this surfaced:**
+    - Parallel reading (the D15 hot fix) saved answers in the order they arrived, so which of
+      two documents took a name, and which took " (2)", varied. `in_parallel(ordered=True)` now
+      saves in item order, still with at most `workers` waiting, so stops hold.
+    - Two drawings at once (a redraw on opening, and a correction) could both add the same found
+      name; the insert is now race-safe (`INSERT OR IGNORE`, then read it back).
 - **Files:**
-- **Errors:**
-- **Verify:**
+  - `caixa/collectors/chattr.py`, `pdfImport.py`;
+  - `caixa/service.py`, `parallel.py`;
+  - `caixa/documents/enrich.py`, `pages.py`, `view.py`;
+  - `caixa/identities/authors.py`, `tags.py`;
+  - `caixa/shell/draw.py`, `builtin.py`, `dashboard.py`, `find.py`, `identities.py`,
+    `identity_page.py`, `templates/index.html`, `templates/shell-base.html`;
+  - new `tests/test_shell_existing_boxes.py` (6 tests);
+  - older tests moved to the shell's pages and data: attachments move, batched pages, Chattr
+    collectors, documents people and view, mail filing, pages and sent/received, merge
+    anywhere, pages redrawn, remove mail people, service people, subcategories, undo, shell
+    dashboard and sidebar; `test_parallel.py` (1 new).
+- **Errors:** see "Fixed on the way" and "Two earlier bugs". With data mode on, 35 older tests
+  read Chattr's pages; each now checks the same behaviour on the shell's.
+- **Verify:** every affected file, 75 of them (the shell's, the documents', the PDF, identity
+  and mail files, and every file that read Chattr's pages), run in four parallel groups: all
+  pass. `tests/test_documents_reconcile.py` passed twice in a row, `tests/test_documents_enrich.py`
+  passed. `pnpm --dir web exec vitest run shell-script`: 30 passed. mypy: 8 errors, the
+  baseline. The full suite has not been run (it waits for the end, as asked).
+- **Review:** clean. A known cost: every shell page carries the sidebar's counts, so a change
+  in a count rewrites every shell page, identity pages included. Written only when changed, but
+  at 5,000 identities that is 5,000 writes for one count. Noted for the size checks (R15).
 
 ## Notes
 

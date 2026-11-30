@@ -12,10 +12,10 @@
 {% if years %}<p class="dash-axis"><span>{{ years[0].year }}</span><span>{{ years[-1].year }}</span></p>{% endif %}
 </section>
 <section class="dash-cards shell-cards" aria-label="Collections">
-{% for card in cards %}{% if card.planned %}<div class="shell-card planned" data-section="{{ card.key }}">{% else %}<a class="shell-card" href="{{ card.href }}" data-section="{{ card.key }}">{% endif %}
+{% for card in cards %}{% if card.planned or card.missing %}<div class="shell-card{{ ' planned' if card.planned }}" data-section="{{ card.key }}">{% else %}<a class="shell-card" href="{{ card.href }}" data-section="{{ card.key }}">{% endif %}
 <span class="label">{{ card.label }}</span><span class="count">{{ card.count_text }}</span><span class="line">{{ card.line }}</span>
 <span class="spark" aria-hidden="true">{% for bar in card.spark %}<i style="height:{{ bar }}%"></i>{% endfor %}</span>
-<span class="top">{{ card.top | join(", ") }}</span>{% if card.planned %}</div>{% else %}</a>{% endif %}
+<span class="top">{{ card.top | join(", ") }}</span>{% if card.planned or card.missing %}</div>{% else %}</a>{% endif %}
 {% endfor %}</section>
 <div class="dash-row">
 <section class="dash-identities dash-panel" aria-label="Identities">
@@ -25,7 +25,7 @@
 </section>
 <section class="dash-needs dash-panel" aria-label="Needs you">
 <h2>Needs you</h2>
-<ul>{% for n in needs %}<li><a href="{{ n.href }}">{{ n.label }} <b>{{ n.count }}</b></a> <a class="pill" href="{{ n.href }}" data-served hidden>{{ n.act }}</a></li>{% endfor %}</ul>
+<ul>{% for n in needs %}<li>{% if n.href %}<a href="{{ n.href }}">{{ n.label }} <b>{{ n.count }}</b></a> <a class="pill" href="{{ n.href }}" data-served hidden>{{ n.act }}</a>{% else %}{{ n.label }} <b>{{ n.count }}</b>{% endif %}</li>{% endfor %}</ul>
 </section>
 <section class="dash-recent dash-panel" aria-label="Recently added">
 <h2>Recently added</h2>

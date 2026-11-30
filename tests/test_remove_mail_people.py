@@ -17,12 +17,11 @@ import pytest
 from fixtures import family
 from fixtures.builders.noisy_mbox import NoisyMail
 
-from chattr.pages import templates_fingerprint
-
 from caixa import owner
 from caixa.box import Box
 from caixa.collectors.chattr import collectors
 from caixa.service import Service
+from caixa.shell.draw import fingerprint as templates_fingerprint
 
 BEATRIZ, BEATRIZ_MAIL = "Beatriz Lima", "beatriz.lima@example.net"
 PEDRO, PEDRO_MAIL = "Pedro Alves", "pedro.alves@example.net"
@@ -54,13 +53,24 @@ def _index(service: Service) -> str:
     return html.unescape((_root(service) / "index.html").read_text(encoding="utf-8"))
 
 
+def _piece_rows(path: Path) -> list[dict]:  # type: ignore[type-arg]
+    text = path.read_text(encoding="utf-8")
+    return list(json.loads(text[len("Caixa.piece(") : -3])["rows"])
+
+
 def _tiles(service: Service) -> list[str]:
-    return re.findall(r'<a class="tile[^"]*".*?</a>', _index(service), re.S)
+    """Each identity on the identities page (`caixa.shell.identities`): its name, then the names
+    and handles it is found by."""
+    rows = _piece_rows(_root(service) / "People" / ".data" / "identities-1.js")
+    return [" ".join([r["n"], *r["a"]]) for r in rows]
 
 
 def _mail_row(service: Service, subject: str) -> str:
-    (row,) = [r for r in re.findall(r"<li data-account=.*?</li>", _index(service)) if subject in r]
-    return row
+    """A conversation as Mail lists it (`Mail/<account>/.data`): its link and whom it is with."""
+    found = [r for p in sorted((_root(service) / "Mail" / "Gmail" / ".data").glob("*.js"))
+             for r in _piece_rows(p) if r["t"] == subject]  # fmt: skip
+    (row,) = found
+    return f"{row['h']} {row['p']}"
 
 
 def _named(service: Service, name: str, address: str) -> None:
@@ -101,7 +111,7 @@ def test_someone_met_only_in_mail_loses_their_tile_and_keeps_their_mail(
     service: Service, chosen: dict[str, object]
 ) -> None:
     _named(service, BEATRIZ, BEATRIZ_MAIL)
-    assert any(f'data-name="{BEATRIZ}"' in t for t in _tiles(service))
+    assert any(t.startswith(BEATRIZ) for t in _tiles(service))
     items = service.box_status()["items"]
     _removed(service, **chosen)
     _kept_whole(service)

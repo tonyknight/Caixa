@@ -61,9 +61,9 @@ PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
 #: How long a search waits for the embedding model before it searches by words alone.
 SEARCH_WAIT = 10
-#: The jobs that draw pages: the shell is drawn after each (`Service._draw_shell`).
-DRAWING = frozenset(("import", "mail-import", "undo", "refresh", "documents-enrich",
-                     "documents-reprocess"))  # fmt: skip
+#: The jobs that draw the document pages without a collector: the shell is drawn after each
+#: (`Service._draw_shell`). An import, a refresh or an undo draws it through its collectors.
+DRAWING = frozenset(("documents-enrich", "documents-reprocess"))
 
 
 class ServiceError(Exception):
@@ -306,6 +306,9 @@ class Service:
         if owner.strip():
             with box.master() as master:
                 master.add_person(owner, is_owner=True)
+        from caixa.shell.draw import redraw
+
+        redraw(box)  # a new box opens on its dashboard, empty until the first import
         self._attach(box)
         return self.box_status()
 
@@ -998,25 +1001,15 @@ class Service:
     def _draw_shell(
         self, box: Box, progress: Callable[[Progress], None], result: dict[str, Any]
     ) -> None:
-        """Draw the shell (`caixa.shell`: the dashboard, the section pages and the identity pages)
-        after a job drew the pages it draws from. The job's work is kept whatever happens here: a
-        failure is a warning, and Update the pages draws them again."""
+        """Draw the shell (`caixa.shell`) after a job drew the document pages; a failure is a
+        warning (`caixa.shell.draw.redraw`)."""
         from caixa.shell import draw
 
         progress(Progress("rendering", message="Drawing the box's pages"))
-        try:
-            drawn = draw.draw_shell(box)
-        except Cancelled:
-            raise
-        except Exception as error:
-            traceback.print_exc()
-            result.setdefault("warnings", []).append(
-                f"The box's pages were not redrawn ({type(error).__name__}: {error}); "
-                "Update the pages draws them."
-            )
-            return
-        box.mark_pages(draw.fingerprint())
-        result["pages"] = int(result.get("pages") or 0) + len(drawn.written)
+        written, warning = draw.redraw(box)
+        result["pages"] = int(result.get("pages") or 0) + written
+        if warning:
+            result.setdefault("warnings", []).append(warning)
 
     def _draw_pages(self, box: Box) -> None:
         """Draw the document pages, then the shell, after a change made outside a job."""
@@ -1137,11 +1130,13 @@ class Service:
         result: dict[str, Any] = {}
         for aware in self._people_aware():
             result = asdict(aware.refresh(box, progress, scope))
-        if scope == "pages":  # the documents' pages are drawn with the rest
+        if scope == "pages":  # the documents' pages are drawn with the rest, then the shell
             from caixa.documents.pages import draw_documents
 
             drawn = draw_documents(box)
             result["pages"] = int(result.get("pages") or 0) + len(drawn.written)
+            if not (box.caixa_dir / "work" / "chattr" / "Database" / "chattr.sqlite").is_file():
+                self._draw_shell(box, progress, result)  # (with messages, Chattr's refresh drew it)
         return result
 
     # --- Mail -------------------------------------------------------------------------------

@@ -14,6 +14,20 @@ from caixa.box import Box
 NOW = datetime(2026, 11, 30, tzinfo=timezone.utc).isoformat()
 
 
+def _mail_lists(box: Box, threads: int) -> None:
+    """Chattr's lists in the box (`caixa.shell.chattr_lists`) with `threads` conversations in one
+    account: what Mail counts and shows."""
+    import json
+
+    from caixa.shell.chattr_lists import path
+
+    mail = [{"title": f"Thread {n}", "path": f"People/Ana Costa/Mail/maria@example.com/t{n}.html",
+             "account": "maria@example.com", "date": "2020-01-01", "at": "2020-01-01T00:00:00+00:00",
+             "person": "Ana Costa", "count": 1, "labels": ["Inbox"]} for n in range(threads)]  # fmt: skip
+    path(box).parent.mkdir(parents=True, exist_ok=True)
+    path(box).write_text(json.dumps({"people": [], "groups": [], "mail": mail}), "utf-8")
+
+
 @pytest.fixture
 def box(tmp_path: Path) -> Box:
     made = Box.create(tmp_path / "Box", name="Our box")
@@ -43,8 +57,6 @@ def box(tmp_path: Path) -> Box:
             "review, created_at, updated_at) VALUES ('d1', 'pdf', 'a.pdf', 'abc', 10, ?, ?, ?)",
             ('["no_author"]', NOW, NOW),
         )
-        db.execute("INSERT INTO accounts (name) VALUES ('maria@example.com')")
-        db.execute("INSERT INTO mail_threads (thread_key, account_id) VALUES ('t1', 1)")
         db.execute(
             "INSERT INTO found_names (name, normalized, source, created_at) "
             "VALUES ('Notário Silva', 'notario silva', 'author', ?)",
@@ -63,6 +75,7 @@ def box(tmp_path: Path) -> Box:
         master.commit()
     (made.root / "Documents").mkdir(exist_ok=True)
     (made.root / "Documents" / "a.pdf").write_bytes(b"x" * 2048)
+    _mail_lists(made, 1)
     return made
 
 

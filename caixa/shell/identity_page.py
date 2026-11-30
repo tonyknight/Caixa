@@ -1,6 +1,8 @@
 """Every identity's page, and every group's (InterfaceUpdates R8, D7), drawn by Caixa.
 
-`People/<Name>/<Name>.html` for every identity but the owner (those with documents only too), and
+`People/<Name>/<Name>.html` for every identity linked to an item but the owner (those with
+documents only too), for
+everyone Chattr met who is no identity yet (a handle, or an address with a name; Unrecognized), and
 `Groups/<Name>/<Name>.html` for every group. Each page carries its manifest (`data-identity`):
 its name, kind and category; its years and its sources with their counts; how it is linked (by
 role); the identities and groups it shares the most items with; a week-by-week count for each
@@ -43,13 +45,18 @@ def _href(target: str, page: str) -> str:
 def _identities(box: Any) -> list[dict[str, Any]]:
     if not box.master_path.exists():
         return []
+    from caixa.shell.identities import removed
+
     with box.master(read_only=True) as master:
+        gone = removed(box, master)
         return [
             {"id": int(r["id"]), "name": str(r["name"]), "kind": str(r["kind"]),
              "category": str(r["category"] or "")}
             for r in master.connection.execute(
-                "SELECT id, name, kind, category FROM people WHERE is_owner = 0 ORDER BY name"
-            )
+                "SELECT id, name, kind, category FROM people WHERE is_owner = 0 "
+                "AND id IN (SELECT person_id FROM item_people) ORDER BY name"
+            )  # (an identity linked to nothing has no page: nothing to show)
+            if int(r["id"]) not in gone
         ]  # fmt: skip
 
 
@@ -196,11 +203,16 @@ def pages(box: Any, shell: Any) -> dict[str, tuple[str, str]]:
         }  # fmt: skip
         found[page] = (identity["name"], Markup(_page(environment, page, manifest,
                                                       _newest(box, page, chattr_years, documents))))  # fmt: skip
-    for group in lists.get("groups") or []:
+    # Chattr's people that are no identity yet (a handle, or an address with a name no one was
+    # named for) and the groups: what Chattr knows of them, from its lists
+    unnamed = [p for p in lists.get("people") or [] if str(p.get("path")) not in found]
+    for group in [*unnamed, *(lists.get("groups") or [])]:
         page = str(group["path"])
         chattr_years = _chattr_years(group)
+        is_group = group.get("kind") == "group"
         manifest = {
-            "name": group["title"], "kind": "group", "category": None,
+            "name": group["title"], "kind": "group" if is_group else "person",
+            "category": None if is_group else "unrecognized",
             "years": [{"year": int(y["year"]), "count": int(y.get("entries") or 0)}
                       for y in group.get("years") or []],
             "sources": list(group.get("sources") or []), "roles": {}, "weeks": {}, "together": [],

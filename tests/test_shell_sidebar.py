@@ -12,6 +12,20 @@ import pytest
 from caixa.box import Box
 
 
+def _mail_lists(box: Box, threads: int) -> None:
+    """Chattr's lists in the box (`caixa.shell.chattr_lists`) with `threads` conversations in one
+    account: what Mail counts and shows."""
+    import json
+
+    from caixa.shell.chattr_lists import path
+
+    mail = [{"title": f"Thread {n}", "path": f"People/Ana Costa/Mail/maria@example.com/t{n}.html",
+             "account": "maria@example.com", "date": "2020-01-01", "at": "2020-01-01T00:00:00+00:00",
+             "person": "Ana Costa", "count": 1, "labels": ["Inbox"]} for n in range(threads)]  # fmt: skip
+    path(box).parent.mkdir(parents=True, exist_ok=True)
+    path(box).write_text(json.dumps({"people": [], "groups": [], "mail": mail}), "utf-8")
+
+
 @pytest.fixture
 def box(tmp_path: Path) -> Box:
     made = Box.create(tmp_path / "Box", name="Our box")
@@ -23,9 +37,6 @@ def box(tmp_path: Path) -> Box:
         ana, rui = master.add_person("Ana Costa"), master.add_person("Rui Costa")
         master.set_category([ana], "family", cousins)
         master.set_category([rui], "family", lisbon)
-        db.execute("INSERT INTO accounts (name) VALUES ('maria@example.com')")
-        for key in ("t1", "t2"):
-            db.execute("INSERT INTO mail_threads (thread_key, account_id) VALUES (?, 1)", (key,))
         for item, when in (("a", "2019-03-01T10:00:00+00:00"), ("b", "2024-07-09T10:00:00+00:00")):
             db.execute(
                 "INSERT INTO items (id, type, collector, timestamp_utc, content_hash) "
@@ -34,6 +45,7 @@ def box(tmp_path: Path) -> Box:
             )
         master.commit()
     made.ids = {"cousins": cousins, "lisbon": lisbon}  # type: ignore[attr-defined]
+    _mail_lists(made, 2)
     return made
 
 

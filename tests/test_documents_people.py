@@ -175,12 +175,13 @@ def _person_page(box: Box, name: str) -> Path:
     return box.root / "People" / name / f"{name}.html"
 
 
-def test_update_the_pages_puts_documents_on_person_pages(family_box: Box) -> None:
+def test_documents_are_on_person_pages_and_stay_after_an_update(family_box: Box) -> None:
     from caixa.service import Service
 
     page = _person_page(family_box, "João Costa")
-    assert page.is_file() and 'class="page-links"' not in page.read_text(encoding="utf-8")
-    assert family_box.pending()["scope"] == "pages"  # the links wait to be drawn
+    pieces = page.parent / ".data"
+    assert page.is_file() and list(pieces.glob("documents-*.js"))  # the import drew them at once
+    assert family_box.pending()["scope"] == "pages"  # (naming people is still waiting)
     service = Service(roots=[family_box.root.parent])
     try:
         service.box_open(str(family_box.root))
@@ -189,13 +190,14 @@ def test_update_the_pages_puts_documents_on_person_pages(family_box: Box) -> Non
         assert done["status"] == "done", done["error"]
     finally:
         service.close()
-    text = page.read_text(encoding="utf-8")
-    assert "Documents (1)" in text and "Carta de João Costa" in text and "by them" in text
     import re
     from urllib.parse import unquote
 
-    href = re.search(r'<a class="out" href="([^"]+)">Open</a>', text).group(1)
-    target = (page.parent / unquote(href)).resolve()
+    text = "".join(p.read_text(encoding="utf-8") for p in sorted(pieces.glob("documents-*.js")))
+    assert "Carta de João Costa" in text and "by them" in text  # his letter, among his entries
+    href = re.search(r'class=\\?"open-document\\?" href=\\?"([^"\\]+)', text)
+    assert href, text[:500]
+    target = (page.parent / unquote(href.group(1))).resolve()
     assert target.is_file() and target.suffix == ".pdf"
     with family_box.master() as master:
         letter = next(d for d in records.list_documents(master) if d["original_filename"] == LETTER)

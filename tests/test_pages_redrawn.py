@@ -1,4 +1,5 @@
-"""Pages drawn by an older Caixa are drawn again, once, when the box is opened."""
+"""Pages drawn by an older Caixa are drawn again, once, when the box is opened. What drew them is
+one fingerprint of Chattr's templates, the shell's and the documents' (`caixa.shell.draw`)."""
 
 from __future__ import annotations
 
@@ -8,10 +9,9 @@ from typing import Any
 
 from fixtures import family
 
-from chattr.pages import templates_fingerprint
-
 from caixa.box import Box
 from caixa.service import Service
+from caixa.shell.draw import fingerprint as templates_fingerprint
 
 
 def _whatsapp(fixture_family: Any) -> str:
@@ -49,7 +49,7 @@ def test_pages_drawn_by_other_templates_are_redrawn_once(
     _drawn_by(root, "an older Caixa")
     index = root / "index.html"
     index.write_text(
-        index.read_text(encoding="utf-8").replace('data-fold="friends"', ""), encoding="utf-8"
+        index.read_text(encoding="utf-8").replace('class="dash-totals', 'class="old'), encoding="utf-8"
     )
 
     service = Service(roots=[tmp_path])
@@ -57,7 +57,7 @@ def test_pages_drawn_by_other_templates_are_redrawn_once(
     (redraw,) = _redraws(service)
     assert service.wait(redraw["id"], 60)["status"] == "done"
     service.close()
-    assert 'data-fold="friends"' in index.read_text(encoding="utf-8")
+    assert 'class="dash-totals' in index.read_text(encoding="utf-8")
     assert Box.open(root).pages == templates_fingerprint()
 
     again = Service(roots=[tmp_path])

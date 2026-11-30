@@ -1,8 +1,10 @@
 """In Caixa's window, changes to people wait and are drawn together, in one pass, on Update; a
-pass for sorting alone writes the people page and nothing else."""
+pass for sorting alone writes the shell's pages (whose sidebars count each category) and no
+conversation page."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Iterator
 
@@ -44,7 +46,13 @@ def _refreshes(service: Service) -> list[dict]:  # type: ignore[type-arg]
 
 
 def _times(root: Path) -> dict[str, int]:
-    return {str(p.relative_to(root)): p.stat().st_mtime_ns for p in root.rglob("*.html")}
+    return {p.relative_to(root).as_posix(): p.stat().st_mtime_ns for p in root.rglob("*.html")}
+
+
+def _identities(root: Path) -> dict[str, dict]:  # type: ignore[type-arg]
+    """The identities page's data, by name (`caixa.shell.identities`)."""
+    text = (root / "People" / ".data" / "identities-1.js").read_text(encoding="utf-8")
+    return {row["n"]: row for row in json.loads(text[len("Caixa.piece(") : -3])["rows"]}
 
 
 def test_changes_wait_and_one_update_draws_them_all(window: Service, root: Path) -> None:
@@ -54,14 +62,13 @@ def test_changes_wait_and_one_update_draws_them_all(window: Service, root: Path)
     named = window.people_rename(ana, "Ana (daughter)")
     assert named["job"] is None and named["pending"] == {"changes": 2, "scope": "pages"}
     assert _refreshes(window) == []  # nothing drawn yet
-    assert "Ana (daughter)" not in (root / "index.html").read_text(encoding="utf-8")
+    assert "Ana (daughter)" not in _identities(root)
 
     update = window.people_update()
     assert window.wait(update["job"]["id"], 120)["status"] == "done"
     assert len(_refreshes(window)) == 1  # one pass for both
     assert window.pages_pending() == {"changes": 0, "scope": None}
-    index = (root / "index.html").read_text(encoding="utf-8")
-    assert 'data-name="Ana (daughter)"' in index
+    assert _identities(root)["Ana (daughter)"]["c"] == "family"
     assert window.people_update()["job"] is None  # nothing left to draw
 
 
@@ -72,8 +79,10 @@ def test_sorting_alone_writes_the_people_page_and_nothing_else(window: Service, 
     assert update["job"]["options"] == {"scope": "index"}
     assert window.wait(update["job"]["id"], 120)["status"] == "done"
     after = _times(root)
-    assert {p for p in after if after[p] != before.get(p)} == {"index.html"}
-    assert 'data-category="friends"' in (root / "index.html").read_text(encoding="utf-8")
+    shell = set(json.loads((root / ".caixa" / "shell-pages.json").read_text(encoding="utf-8")))
+    changed = {p for p in after if after[p] != before.get(p)}
+    assert "index.html" in changed and changed <= shell  # no conversation page
+    assert _identities(root)[ANA]["c"] == "friends"
 
 
 def test_changes_left_waiting_are_drawn_when_the_box_is_opened_again(
@@ -87,7 +96,7 @@ def test_changes_left_waiting_are_drawn_when_the_box_is_opened_again(
     (job,) = _refreshes(again)
     assert again.wait(job["id"], 120)["status"] == "done"
     assert Box.open(root).pending()["changes"] == 0
-    assert 'data-category="business"' in (root / "index.html").read_text(encoding="utf-8")
+    assert _identities(root)[ANA]["c"] == "business"
     again.close()
 
 
@@ -97,5 +106,5 @@ def test_without_the_window_a_change_is_drawn_at_once(root: Path) -> None:
     done = service.people_categorize([ANA], "family")
     assert done["job"]["options"] == {"scope": "index"} and done["pending"]["changes"] == 0
     assert service.wait(done["job"]["id"], 120)["status"] == "done"
-    assert 'data-category="family"' in (root / "index.html").read_text(encoding="utf-8")
+    assert _identities(root)[ANA]["c"] == "family"
     service.close()

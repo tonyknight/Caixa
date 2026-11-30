@@ -37,7 +37,10 @@ def test_conversations_go_to_their_person_in_the_accounts_folder(box: Box) -> No
     assert any("Lunch next week" in n for n in _names(rui))  # the owner's unanswered mail
     beatriz = box.root / "People" / "Beatriz Lima" / "Mail" / "Gmail"
     assert "(2023-02-01) Book club in March.html" in _names(beatriz)
-    assert not (box.root / "Mail").exists()  # no top-level Mail folder for account mail
+    # the top-level Mail folder holds the shell's pages for each account (D10), no conversation
+    mail = [p.relative_to(box.root).as_posix() for p in (box.root / "Mail").rglob("*") if p.is_file()]
+    assert mail and all(p.endswith("/Mail.html") or p == "Mail/Mail.html" or "/.data/" in p
+                        or p.endswith("/Gmail.html") for p in mail), mail  # fmt: skip
 
 
 def test_attachments_are_dated_and_kept_once(box: Box) -> None:

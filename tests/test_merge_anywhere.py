@@ -125,8 +125,12 @@ def test_a_tile_with_no_name_dropped_on_takes_the_name_it_shows(service: Service
         assert master.find_person(PEDRO_MAIL) == pedro == master.find_person(BEATRIZ_MAIL)
     unresolved = {h["identifier"] for h in service.people_unresolved()["handles"]}
     assert not {PEDRO_MAIL, BEATRIZ_MAIL} & unresolved
-    index = (service._require_box().root / "index.html").read_text(encoding="utf-8")
-    assert f'data-name="{PEDRO}"' in index
+    from caixa.shell.identities import rows
+
+    pedro_row = next(r for r in rows(service._require_box()) if r["n"] == PEDRO)
+    assert pedro_row["i"] is not None and pedro_row["c"] != "unrecognized"  # a person, named
+    text = (service._require_box().root / "People" / ".data" / "identities-1.js").read_text("utf-8")
+    assert f'"n":"{PEDRO}","k":"person","c":""' in text  # and drawn so
 
 
 def test_a_person_dropped_on_a_tile_with_no_name_joins_it(service: Service) -> None:

@@ -157,18 +157,19 @@ def test_the_index_draws_each_categorys_subcategories(tmp_path: Path, fixture_fa
         master.commit()
     whatsapp.refresh(box, lambda step: None)  # (the pages drawn again)
     index = (box.root / "index.html").read_text(encoding="utf-8")
-    sidebar = index.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
-    friends = sidebar.split('data-for="friends"', 1)[1].split('data-view="business"', 1)[0]
-    names = re.findall(r'data-sub="(\d+)"[^>]*>([^<]+)<span class="n">(\d+)', friends)
+    sidebar = index.split('<nav class="shell-nav"', 1)[1].split("</nav>", 1)[0]  # the shell's
+    names = re.findall(
+        r'data-category="friends" data-sub="(\d+)" data-section="[^"]*">([^<]+)<span class="n">(\d+)',
+        sidebar,
+    )
     assert [(n.strip(), c) for _, n, c in names] == [
         ("Climbing", "0"),
         ("School", "1"),
         ("Class of 98", "1"),
     ]
-    assert f'data-sub="{year}" data-parent="{school}"' in friends
-    assert (
-        friends.count('class="add"') == 3
-    )  # under Friends, Climbing and School; none under Class of 98 (two levels at most)
-    assert 'data-fold="friends"' in sidebar and 'data-for="unrecognized"' not in sidebar
-    (tile,) = re.findall(r'<a class="tile"[^>]*data-name="Ana Costa"[^>]*>', index)
-    assert f'data-sub="{year}"' in tile
+    adds = re.findall(r'class="sub-add" data-category="friends" data-parent="(\d*)"', sidebar)
+    assert sorted(adds) == sorted(["", str(names[0][0]), str(school)])  # none under Class of 98
+    from caixa.shell.identities import rows
+
+    (ana,) = [r for r in rows(box) if r["n"] == "Ana Costa"]
+    assert (ana["c"], ana["s"]) == ("friends", year)

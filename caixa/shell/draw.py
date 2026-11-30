@@ -70,6 +70,21 @@ def _count_text(section: Section, count: int) -> str:
     return "not yet" if section.planned else f"{count:,}"
 
 
+def _missing(shell: Shell, section: Section) -> bool:
+    """Whether a section's page is not there to link to: the shell does not draw it and nothing
+    else has (Documents ▸ PDF before the first PDF). It shows, with no link."""
+    return not section.planned and not _has_page(shell, section.path)
+
+
+def _has_page(shell: Shell, path: str) -> bool:
+    """Whether a page is there to link to (`path` with no `#`): one the shell draws, or one on disk."""
+    path = path.split("#", 1)[0]
+    drawn = {s.path for s in shell.sections if s.draw is not None}
+    # a section that holds something has its page, drawn by what holds it (the documents' pages)
+    held = {s.path for s in shell.sections if not s.planned and shell.counts.get(s.key)}
+    return path in drawn or path in held or (shell.box.root / path).is_file()
+
+
 def _sidebar(shell: Shell, here: str, current: Optional[str]) -> list[dict[str, Any]]:
     groups = []
     parents = {s.key: s.parent for s in shell.sections}
@@ -90,7 +105,7 @@ def _sidebar(shell: Shell, here: str, current: Optional[str]) -> list[dict[str, 
                 "key": s.key, "label": s.label, "href": shell.href(s.page, here),
                 "count_text": _count_text(s, shell.counts[s.key]), "depth": depth,
                 "planned": s.planned, "current": s.key == current, "category": s.category,
-                "sub": None,
+                "sub": None, "missing": _missing(shell, s),
             })  # fmt: skip
             for child in shell.children.get(s.key, []):
                 entries.append({
@@ -139,6 +154,7 @@ def _cards(shell: Shell) -> list[dict[str, Any]]:
             "key": s.key, "label": s.label, "href": shell.href(s.page, HOME),
             "count_text": _count_text(s, card.count), "line": card.line,
             "spark": _spark(card.spark), "top": list(card.top), "planned": s.planned,
+            "missing": _missing(shell, s),
         })  # fmt: skip
     return found
 
@@ -217,7 +233,8 @@ def draw_shell(box: Box) -> Drawn:
                                 frozenset([HOME, *_record(box)])),
         years=dashboard.years(box), sources=dashboard.SOURCE_LABELS,
         identities=dashboard.identities(box, shell.counts),
-        needs=[{**n, "href": shell.href(n["page"], HOME)} for n in dashboard.needs(box, shell.counts)],
+        needs=[{**n, "href": shell.href(n["page"], HOME) if _has_page(shell, n["page"]) else None}
+               for n in dashboard.needs(box, shell.counts)],
         recent=dashboard.recent(box), **common,
     )  # fmt: skip
     from markupsafe import Markup
@@ -265,4 +282,26 @@ def draw_shell(box: Box) -> Drawn:
     return drawn
 
 
-__all__ = ["Drawn", "HOME", "RECORD", "Shell", "chrome", "draw_shell", "fingerprint"]
+def redraw(box: Box) -> tuple[int, Optional[str]]:
+    """Draw the shell after the pages it draws from were drawn (an import, a refresh, the document
+    pages), and record what drew them: `(pages written, None)`. A failure is kept to a warning,
+    `(0, warning)`: the work that came before is kept, and Update the pages draws them again."""
+    import traceback
+
+    from caixa.collectors.base import Cancelled
+
+    try:
+        drawn = draw_shell(box)
+    except Cancelled:
+        raise
+    except Exception as error:
+        traceback.print_exc()
+        return 0, (
+            f"The box's pages were not redrawn ({type(error).__name__}: {error}); "
+            "Update the pages draws them."
+        )
+    box.mark_pages(fingerprint())
+    return len(drawn.written), None
+
+
+__all__ = ["Drawn", "HOME", "RECORD", "Shell", "chrome", "draw_shell", "fingerprint", "redraw"]

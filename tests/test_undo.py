@@ -194,7 +194,8 @@ def test_the_snapshot_is_inside_caixas_own_folder_and_nowhere_else(
     assert not [
         p
         for p in (tmp_path / "Box").iterdir()
-        if p.name not in {".caixa", "People", "Groups", "Mail", "Inbox", "README.md", "index.html"}
+        if p.name not in {".caixa", ".data", "People", "Groups", "Mail", "Inbox", "README.md",
+                          "index.html"}  # (.data: the shell's find index)
     ]
 
 

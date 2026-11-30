@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import html
+import json
+import re
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -227,7 +230,10 @@ def test_merging_joins_two_people_and_their_pages(
     assert _pages(tmp_path, "Ana B") == []
     assert _pages(tmp_path, "Ana A") == ["Ana A.html"]  # one page: WhatsApp and iMessage together
     page = (tmp_path / "Box" / "People" / "Ana A" / "Ana A.html").read_text(encoding="utf-8")
-    assert ">WhatsApp</span>" in page and ">iMessage</span>" in page
+    manifest = re.search(r"data-identity='([^']*)'", page)
+    assert manifest, "the shell's identity page"
+    sources = json.loads(html.unescape(manifest.group(1)))["sources"]
+    assert {"WhatsApp", "iMessage"} <= {s["name"] for s in sources}
 
 
 def test_the_owner_cannot_be_merged_away(service: Service) -> None:

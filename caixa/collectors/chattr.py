@@ -45,6 +45,7 @@ from caixa.collectors.options import defaults
 from caixa.documents.people import person_links
 from caixa.documents.view import index_links
 from caixa.shell.chattr_lists import data_option
+from caixa.shell import draw as shell_draw
 from caixa.shell.draw import fingerprint
 
 #: Importers put the files they extract in a working folder inside `.caixa/` (one per kind).
@@ -734,6 +735,8 @@ class _Chattr:
         with box.master() as master:
             synced = sync_chattr(master, commands.central_database(settings), pages)
         self._remove_stale(box, before - self._page_files(box))
+        progress(Progress("syncing", message="Drawing the box's pages"))  # (a stage the window knows)
+        _, shell_warning = shell_draw.redraw(box)  # the index, identity and section pages
         progress(Progress("syncing", message=f"Box updated · {_took(started)}", summary=True))
         unresolved = [f"{h.service}: {h.identifier}" for h in synced.unresolved]
         progress(Progress("done", synced.inserted + synced.updated + synced.unchanged))
@@ -747,6 +750,7 @@ class _Chattr:
                 *list(synced.conflicts),
                 *self._audio_notes(published),
                 *self._picture_notes(published),
+                *([shell_warning] if shell_warning else []),
             ],
             moved=list(published.filed.moved) if published else [],
         )
@@ -867,12 +871,13 @@ class _Chattr:
                 links=index_links(box),
                 data=data_option(box),
             )
+            _, warning = shell_draw.redraw(box)
             progress(
                 Progress(
                     "rendering", message=f"People page written · {_took(started)}", summary=True
                 )
             )
-            return RunResult()
+            return RunResult(warnings=[warning] if warning else [])
         progress(Progress("preparing", message="Reading the box's people"))
         settings = self._settings(root)
         aliases = self._aliases(box, root / "aliases.json")
