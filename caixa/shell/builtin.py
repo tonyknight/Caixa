@@ -16,7 +16,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Callable
 
-from caixa.shell.sections import Section, register
+from caixa.shell.sections import Child, Section, register
 
 PEOPLE = "People/People.html"
 
@@ -92,25 +92,72 @@ def _nothing(box: Any) -> int:
     return 0
 
 
+def _subcategories(category: str) -> Callable[[Any], list[Child]]:
+    """A category's subcategories, two levels deep, by name, as today's index lists them: each
+    counts the people in it and in its own subcategories."""
+
+    def children(box: Any) -> list[Child]:
+        if not box.master_path.exists():
+            return []
+        with box.master(read_only=True) as master:
+            rows = [r for r in master.subcategories() if r["category"] == category]
+        tops = sorted((r for r in rows if r["parent_id"] is None),
+                      key=lambda r: str(r["name"]).casefold())  # fmt: skip
+        found: list[Child] = []
+        for top in tops:
+            found.append(Child(f"sub-{top['id']}", str(top["name"]), f"{PEOPLE}#sub-{top['id']}",
+                               int(top["people"]), 1, category, int(top["id"])))  # fmt: skip
+            own = sorted((r for r in rows if r["parent_id"] == top["id"]),
+                         key=lambda r: str(r["name"]).casefold())  # fmt: skip
+            found += [
+                Child(f"sub-{r['id']}", str(r["name"]), f"{PEOPLE}#sub-{r['id']}",
+                      int(r["people"]), 2, category, int(r["id"]))
+                for r in own
+            ]  # fmt: skip
+        return found
+
+    return children
+
+
+def _accounts(box: Any) -> list[Child]:
+    """Mail's accounts, by name, each with its conversations (their pages: ticket 13)."""
+    if not box.master_path.exists():
+        return []
+    with box.master(read_only=True) as master:
+        try:
+            rows = master.connection.execute(
+                "SELECT a.name, COUNT(t.thread_key) FROM accounts a "
+                "LEFT JOIN mail_threads t ON t.account_id = a.id "
+                "GROUP BY a.id ORDER BY a.name COLLATE NOCASE"
+            ).fetchall()
+        except sqlite3.Error:
+            return []
+    return [Child(f"account-{n}", str(name), f"Mail/{name}/{name}.html", int(count))
+            for n, (name, count) in enumerate(rows, start=1)]  # fmt: skip
+
+
 BUILT_IN = (
     Section("all", "All", "caixa", 10, f"{PEOPLE}#all", _all),
     Section("unrecognized", "Unrecognized", "caixa", 11, f"{PEOPLE}#unrecognized",
             _unrecognized, parent="all"),
     Section("unassigned", "Unassigned", "caixa", 12, f"{PEOPLE}#unassigned",
             lambda box: _master(box, "SELECT COUNT(*) FROM people WHERE is_owner = 0 "
-                                "AND category IS NULL"), parent="all"),
-    Section("family", "Family", "identities", 20, f"{PEOPLE}#family", _in_category("family")),
-    Section("friends", "Friends", "identities", 21, f"{PEOPLE}#friends", _in_category("friends")),
+                                "AND category IS NULL"), parent="all", category=""),
+    Section("family", "Family", "identities", 20, f"{PEOPLE}#family", _in_category("family"),
+            children=_subcategories("family"), category="family"),
+    Section("friends", "Friends", "identities", 21, f"{PEOPLE}#friends", _in_category("friends"),
+            children=_subcategories("friends"), category="friends"),
     Section("business", "Business", "identities", 22, f"{PEOPLE}#business",
-            _in_category("business")),
+            _in_category("business"), children=_subcategories("business"), category="business"),
     Section("acquaintance", "Acquaintances", "identities", 23, f"{PEOPLE}#acquaintance",
-            _in_category("acquaintance")),
+            _in_category("acquaintance"), children=_subcategories("acquaintance"),
+            category="acquaintance"),
     Section("group-texts", "Group Texts", "collections", 30, "Groups/Group Texts.html",
             lambda box: _chattr(box, "SELECT COUNT(*) FROM conversations WHERE type = 'group'"),
             roles=("participant",)),
     Section("mail", "Mail", "collections", 40, "Mail/Mail.html",
             lambda box: _master(box, "SELECT COUNT(*) FROM mail_threads"),
-            roles=("sender", "recipient")),
+            roles=("sender", "recipient"), children=_accounts),
     Section("documents", "Documents", "collections", 50, "Documents/PDF/PDF.html", _pdfs),
     Section("pdf", "PDF", "collections", 51, "Documents/PDF/PDF.html", _pdfs, parent="documents",
             roles=("author", "mentioned", "named"),

@@ -37,6 +37,19 @@ class Card:
 
 
 @dataclass(frozen=True)
+class Child:
+    """An entry under a section that each box has its own of: a subcategory, a mail account."""
+
+    key: str
+    label: str
+    page: str
+    count: int
+    depth: int = 1  # 1 just under the section, 2 under one of those
+    category: Optional[str] = None  # an identity category's drop target (`data-category`)
+    sub: Optional[int] = None  # and its subcategory (`data-sub`)
+
+
+@dataclass(frozen=True)
 class Section:
     """One entry of the sidebar, its card, its page and its data (see the module text)."""
 
@@ -53,6 +66,8 @@ class Section:
     served: tuple[str, ...] = ()
     parent: Optional[str] = None
     planned: bool = False
+    children: Optional[Callable[[Any], Sequence[Child]]] = None
+    category: Optional[str] = None  # the identity category it shows: a drop target when served
     extra: Mapping[str, Any] = field(default_factory=dict)
 
     @property
@@ -81,4 +96,13 @@ def sections() -> list[Section]:
     return sorted(_REGISTRY.values(), key=lambda s: (GROUPS.index(s.group), s.order, s.key))
 
 
-__all__ = ["Card", "GROUPS", "GROUP_LABELS", "Section", "register", "sections", "unregister"]
+__all__ = [
+    "Card",
+    "Child",
+    "GROUPS",
+    "GROUP_LABELS",
+    "Section",
+    "register",
+    "sections",
+    "unregister",
+]

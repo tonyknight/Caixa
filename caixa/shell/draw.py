@@ -21,7 +21,7 @@ from typing import Any, Optional, Sequence
 from urllib.parse import quote
 
 from caixa.box import Box
-from caixa.shell.sections import GROUP_LABELS, GROUPS, Card, Section, sections
+from caixa.shell.sections import GROUP_LABELS, GROUPS, Card, Child, Section, sections
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 RECORD = "shell-pages.json"
@@ -44,12 +44,14 @@ class Shell:
     counts: dict[str, int]
     #: {section: {key: [the pieces' links, from the section's page]}} (`caixa.shell.data`)
     pieces: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    #: {section: its children in this box} (subcategories, accounts), gathered once
+    children: dict[str, list[Child]] = field(default_factory=dict)
 
     def href(self, target: str, here: str) -> str:
         """`target` (a path in the box, perhaps with `#view`) as a link from the page `here`."""
         path, _, view = target.partition("#")
         relative = posixpath.relpath(path, posixpath.dirname(here) or ".")
-        return quote(relative, safe="/()") + (f"#{view}" if view else "")
+        return quote(relative, safe="/()@") + (f"#{view}" if view else "")
 
 
 def _environment() -> Any:
@@ -71,18 +73,42 @@ def _count_text(section: Section, count: int) -> str:
 def _sidebar(shell: Shell, here: str, current: Optional[str]) -> list[dict[str, Any]]:
     groups = []
     for group in GROUPS:
-        entries = [
-            {
+        entries: list[dict[str, Any]] = []
+        for s in shell.sections:
+            if s.group != group:
+                continue
+            depth = 1 if s.parent else 0
+            entries.append({
                 "key": s.key, "label": s.label, "href": shell.href(s.page, here),
-                "count_text": _count_text(s, shell.counts[s.key]), "child": bool(s.parent),
-                "planned": s.planned, "current": s.key == current,
-            }  # fmt: skip
-            for s in shell.sections
-            if s.group == group
-        ]
+                "count_text": _count_text(s, shell.counts[s.key]), "depth": depth,
+                "planned": s.planned, "current": s.key == current, "category": s.category,
+                "sub": None,
+            })  # fmt: skip
+            for child in shell.children.get(s.key, []):
+                entries.append({
+                    "key": child.key, "label": child.label, "href": shell.href(child.page, here),
+                    "count_text": f"{child.count:,}", "depth": depth + child.depth,
+                    "planned": False, "current": child.key == current,
+                    "category": child.category, "sub": child.sub,
+                })  # fmt: skip
         if entries:
             groups.append({"label": GROUP_LABELS[group], "entries": entries})
     return groups
+
+
+def _span(box: Box) -> str:
+    """The box's years, from its items' first and last dates: `2019–2024`, `2024`, or nothing."""
+    if not box.master_path.exists():
+        return ""
+    with box.master(read_only=True) as master:
+        row = master.connection.execute(
+            "SELECT MIN(substr(timestamp_utc, 1, 4)), MAX(substr(timestamp_utc, 1, 4)) FROM items "
+            "WHERE timestamp_utc != ''"
+        ).fetchone()
+    first, last = row or (None, None)
+    if not first:
+        return ""
+    return str(first) if first == last else f"{first}–{last}"
 
 
 def _spark(values: Sequence[float]) -> list[int]:
@@ -140,8 +166,9 @@ def draw_shell(box: Box) -> Drawn:
     """Draw the dashboard and every section's own page that changed (see the module text)."""
     found = sections()
     shell = Shell(box, found, {s.key: s.count(box) for s in found})
+    shell.children = {s.key: list(s.children(box)) for s in found if s.children is not None}
     environment = _environment()
-    common = {"box_name": box.name, "span": ""}
+    common = {"box_name": box.name, "span": _span(box)}
     pages: dict[str, str] = {}
     pages[HOME] = environment.get_template("index.html").render(
         title=box.name, home=HOME, sidebar=_sidebar(shell, HOME, None), cards=_cards(shell),
