@@ -146,12 +146,15 @@ def _collector_name(key: str) -> str:
 
 
 def recent(box: Box) -> list[dict[str, Any]]:
+    """The last five imports that added something (one that added nothing, or a redraw, is not
+    news). The messages sources are all recorded as Chattr's: they show as Messages."""
     return [
-        {"date": str(started)[:10], "name": _collector_name(str(collector)),
+        {"date": str(started)[:10],
+         "name": "Messages" if collector == "chattr" else _collector_name(str(collector)),
          "added": f"{int(inserted or 0):,} added"}
         for collector, started, inserted in _rows(
             box,
-            "SELECT collector, started_at, inserted FROM imports "
+            "SELECT collector, started_at, inserted FROM imports WHERE inserted > 0 "
             "ORDER BY started_at DESC, id DESC LIMIT 5",
         )
     ]  # fmt: skip

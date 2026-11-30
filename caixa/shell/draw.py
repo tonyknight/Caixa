@@ -185,6 +185,22 @@ def chrome(box: Box) -> Callable[..., dict[str, Any]]:
     return for_page
 
 
+def fingerprint() -> str:
+    """What draws a box's pages: Chattr's templates, the shell's and the documents' (and their
+    scripts). A box drawn with another is redrawn when it is opened (`Box.pages`)."""
+    import hashlib
+
+    from chattr.pages import templates_fingerprint
+
+    digest = hashlib.sha256(f"chattr {templates_fingerprint()}\0".encode())
+    here = Path(__file__).resolve().parent
+    for folder in (here / "templates", here.parent / "documents" / "templates"):
+        for file in sorted(p for p in folder.rglob("*") if p.is_file()):
+            digest.update(f"{folder.parent.name}/{file.relative_to(folder).as_posix()}\0".encode())
+            digest.update(file.read_bytes())
+    return digest.hexdigest()[:16]
+
+
 def draw_shell(box: Box) -> Drawn:
     """Draw the dashboard and every section's own page that changed (see the module text)."""
     found = sections()
@@ -249,4 +265,4 @@ def draw_shell(box: Box) -> Drawn:
     return drawn
 
 
-__all__ = ["Drawn", "HOME", "RECORD", "Shell", "chrome", "draw_shell"]
+__all__ = ["Drawn", "HOME", "RECORD", "Shell", "chrome", "draw_shell", "fingerprint"]

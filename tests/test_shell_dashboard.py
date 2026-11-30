@@ -56,6 +56,10 @@ def box(tmp_path: Path) -> Box:
                 "VALUES (?, 'x', ?, ?, 'done')",
                 ("pdf" if n % 2 else "whatsapp", f"2026-11-{n:02d}T10:00:00+00:00", n * 10),
             )
+        db.execute(  # an import that added nothing is not news
+            "INSERT INTO imports (collector, source, started_at, inserted, status) "
+            "VALUES ('pdf', 'x', '2026-11-08T10:00:00+00:00', 0, 'done')"
+        )
         master.commit()
     (made.root / "Documents").mkdir(exist_ok=True)
     (made.root / "Documents" / "a.pdf").write_bytes(b"x" * 2048)

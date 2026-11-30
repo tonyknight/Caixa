@@ -32,10 +32,11 @@ def test_a_box_with_documents_links_to_the_view(tmp_path: Path, pdf_family: Any)
 
 
 def test_the_box_index_shows_the_link(tmp_path: Path, pdf_family: Any, fixture_family: Any) -> None:
-    """Messages and documents in one box: Chattr's index carries Caixa's link."""
+    """Messages and documents in one box: the shell's dashboard links Documents ▸ PDF."""
     from caixa import settings
     from caixa.collectors.pdfImport import PdfCollector
     from caixa.collectors.registry import discover
+    from caixa.shell.draw import draw_shell
 
     box = Box.create(tmp_path / "Box", name="Our box")
     settings.save(box, {"documents.ocr": False, "documents.enrich": False})
@@ -46,9 +47,9 @@ def test_the_box_index_shows_the_link(tmp_path: Path, pdf_family: Any, fixture_f
     whatsapp = discover().get("whatsapp")
     chat = fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt"
     whatsapp.run(box, chat, {}, lambda step: None)
+    draw_shell(box)
     index = (box.root / "index.html").read_text(encoding="utf-8")
-    assert '<div class="sep">Documents</div>' in index
-    assert f'<a class="out" href="{VIEW}">' in index
+    assert re.search(r'<a href="Documents/PDF/PDF.html"[^>]*data-section="pdf">PDF<span class="n">1<', index)
 
 
 # --- The view page (T02) -------------------------------------------------------------------------
@@ -169,78 +170,14 @@ def test_the_view_script_is_in_the_policy() -> None:
     assert len(web.page_script_hashes()) == len(web.PAGE_SCRIPTS)
 
 
-def test_a_box_of_documents_alone_gets_an_index(tmp_path: Path, pdf_family: Any) -> None:
-    from caixa import settings
-    from caixa.collectors.pdfImport import PdfCollector
-
-    box = Box.create(tmp_path / "Box", name="Our box")
-    settings.save(box, {"documents.ocr": False, "documents.enrich": False})
-    source = tmp_path / "pdfs"
-    source.mkdir()
-    shutil.copyfile(pdf_family.root / "scan_00482.pdf", source / "scan_00482.pdf")
-    PdfCollector().run(box, source, {"workers": 1}, lambda step: None)
-    index = (box.root / "index.html").read_text(encoding="utf-8")
-    assert f'href="{VIEW}"' in index and "Our box" in index
+# --- The PDFs on the box's index (InterfaceUpdates 20261130-01, then the shell: 20261130-19) -------
 
 
-# --- The PDFs on today's index (InterfaceUpdates 20261130-01) ------------------------------------
-
-
-def _import_pdfs(box: Box, pdf_family: Any, folder: Path, *names: str) -> None:
-    from caixa.collectors.pdfImport import PdfCollector
-
-    folder.mkdir()
-    for name in names:
-        shutil.copyfile(pdf_family.root / name, folder / name)
-    PdfCollector().run(box, folder, {"workers": 1}, lambda step: None)
-
-
-def test_the_count_an_index_shows() -> None:
-    from caixa.documents.view import shown_count
-
-    chattr = (
-        '<div class="sep">Documents</div>\n<a class="out" href="Documents/PDF/PDF.html">'
-        '<span class="dot c-out"></span>PDF <span class="n">2,116</span></a>'
-    )
-    small = '<p><a href="Documents/PDF/PDF.html">Documents ▸ PDF</a> (3)</p>'
-    assert shown_count(chattr) == 2116
-    assert shown_count(small) == 3
-    assert shown_count("<nav>no documents here</nav>") is None
-
-
-def test_chattrs_index_is_known_past_its_styles(tmp_path: Path) -> None:
-    from caixa.documents.view import chattrs_index
-
-    box = Box.create(tmp_path / "Box", name="Our box")
-    index = box.root / "index.html"
-    assert not chattrs_index(box)
-    styles = "<style>" + "a{}" * 10_000 + "</style>"  # Chattr's head runs to some 20 KB
-    index.write_text(f'<html><head>{styles}</head><body id="top" class="index-page">', "utf-8")
-    assert chattrs_index(box)
-    index.write_text(f"<html><head>{styles}</head><body>Documents ▸ PDF</body>", "utf-8")
-    assert not chattrs_index(box)
-
-
-def test_the_small_index_follows_the_count(tmp_path: Path, pdf_family: Any) -> None:
-    """A box with no messages: each PDF import brings its small index up to date."""
-    from caixa import settings
-    from caixa.documents.view import shown_count
-
-    box = Box.create(tmp_path / "Box", name="Our box")
-    settings.save(box, {"documents.ocr": False, "documents.enrich": False})
-    _import_pdfs(box, pdf_family, tmp_path / "first", "scan_00482.pdf")
-    index = box.root / "index.html"
-    assert shown_count(index.read_text(encoding="utf-8")) == 1
-    _import_pdfs(box, pdf_family, tmp_path / "second", "download.pdf", "Document1.pdf")
-    assert shown_count(index.read_text(encoding="utf-8")) == 3
-
-
-def test_a_pdf_import_redraws_todays_index(
+def test_each_pdf_import_brings_the_index_up_to_date(
     tmp_path: Path, pdf_family: Any, fixture_family: Any
 ) -> None:
-    """Messages first, then PDFs, through the service as the window does: the index links the PDFs
-    straight away, and an import that adds none leaves it as it was."""
-    from caixa.documents.view import shown_count
+    """Messages first, then PDFs, through the service as the window does: the index counts the
+    PDFs straight away, and an import that adds none leaves it as it was."""
     from caixa.service import Service
 
     chat = tmp_path / "chat"
@@ -248,6 +185,7 @@ def test_a_pdf_import_redraws_todays_index(
     pdfs = tmp_path / "pdfs"
     pdfs.mkdir()
     shutil.copyfile(pdf_family.root / "scan_00482.pdf", pdfs / "scan_00482.pdf")
+    counted = re.compile(r'data-section="pdf">PDF<span class="n">(\d+)<')
     service = Service(roots=[tmp_path])
     try:
         service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
@@ -258,38 +196,12 @@ def test_a_pdf_import_redraws_todays_index(
         for source, collector in ((chat / "_chat.txt", "whatsapp"), (pdfs, "pdf")):
             done = service.wait(service.import_start(collector, str(source))["id"], 120)
             assert done["status"] == "done", done["error"]
-        assert shown_count(index.read_text(encoding="utf-8")) == 1
+        found = counted.search(index.read_text(encoding="utf-8"))
+        assert found and found.group(1) == "1"
         before = (index.read_bytes(), index.stat().st_mtime_ns)
         done = service.wait(service.import_start("pdf", str(pdfs))["id"], 120)
         assert done["status"] == "done", done["error"]
         assert (index.read_bytes(), index.stat().st_mtime_ns) == before
-    finally:
-        service.close()
-
-
-def test_an_index_that_cannot_be_redrawn_costs_only_a_warning(
-    tmp_path: Path, pdf_family: Any, monkeypatch: Any
-) -> None:
-    from caixa.service import Service
-
-    pdfs = tmp_path / "pdfs"
-    pdfs.mkdir()
-    shutil.copyfile(pdf_family.root / "scan_00482.pdf", pdfs / "scan_00482.pdf")
-    service = Service(roots=[tmp_path])
-    try:
-        service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
-        service.call(
-            "settings.set", {"values": {"documents.ocr": False, "documents.enrich": False}}
-        )
-
-        def broken(*args: Any) -> None:
-            raise OSError("the disk is full")
-
-        monkeypatch.setattr(Service, "_index_follows_documents", broken)
-        done = service.wait(service.import_start("pdf", str(pdfs))["id"], 120)
-        assert done["status"] == "done", done["error"]
-        assert done["result"]["inserted"] == 1
-        assert any("index was not redrawn" in w for w in done["result"]["warnings"])
     finally:
         service.close()
 

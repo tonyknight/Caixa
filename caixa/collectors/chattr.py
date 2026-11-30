@@ -29,7 +29,6 @@ from chattr.database_manager import DatabaseManager, unresolved_rows
 from chattr.filing import playable_copy
 from chattr.meta_friends import Friends, find_friend_files, find_profile_name, load_friends
 from chattr.parsers.voicemail_parser import AUDIO_SUFFIXES, audio_files
-from chattr.pages import templates_fingerprint
 from chattr.render import Renderer
 from chattr.transcription import TranscriptionUnavailable, make_transcriber
 from chattr.translation import TranslationError, translate_archive
@@ -45,6 +44,8 @@ from caixa.collectors.messages import alias_kind, sync_chattr
 from caixa.collectors.options import defaults
 from caixa.documents.people import person_links
 from caixa.documents.view import index_links
+from caixa.shell.chattr_lists import data_option
+from caixa.shell.draw import fingerprint
 
 #: Importers put the files they extract in a working folder inside `.caixa/` (one per kind).
 #: Publishing then files each one where a person would look for it, under the person it came from
@@ -708,6 +709,7 @@ class _Chattr:
             links=index_links(box),
             page_links=person_links(box),  # the documents by or naming each person
             workers=workers,
+            data=data_option(box),  # the shell draws the index, person and group pages
             page_progress=lambda done, total: progress(
                 Progress("rendering", done, total, f"Writing the pages ({_workers(workers)})")
             ),
@@ -721,7 +723,7 @@ class _Chattr:
                 summary=True,
             ))  # fmt: skip
         shutil.rmtree(incoming, ignore_errors=True)  # what is left there is already filed
-        box.mark_pages(templates_fingerprint())  # what drew them (redrawn when Caixa changes)
+        box.mark_pages(fingerprint())  # what drew them (redrawn when Caixa changes)
         with DatabaseManager(commands.central_database(settings)) as db:
             renderer = Renderer(db)
             pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}
@@ -863,6 +865,7 @@ class _Chattr:
                 summaries=summaries,
                 subcategories=subcategories,
                 links=index_links(box),
+                data=data_option(box),
             )
             progress(
                 Progress(
