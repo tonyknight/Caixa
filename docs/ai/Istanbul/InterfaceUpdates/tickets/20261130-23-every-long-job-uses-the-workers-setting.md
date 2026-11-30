@@ -12,7 +12,7 @@ parent:
 depends_on: []
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -46,7 +46,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 **Design:**
 
@@ -84,7 +84,7 @@ Current task: T02
 - GREEN: 8. An endpoint on the internet gives at most 4. Apple Intelligence is unchanged.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_summaries.py
   tests/test_translation.py`, then mypy.
-
+- [x] done
 ### T03: The dry run's two imports at the same time
 
 - Files: `caixa/documents/prepare.py`; `tests/test_documents_prepare.py`.
