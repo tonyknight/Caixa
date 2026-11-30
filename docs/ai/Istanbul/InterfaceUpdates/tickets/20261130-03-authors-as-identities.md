@@ -13,7 +13,7 @@ depends_on:
 - 20261130-02-migration-8-identity-kinds-roles-and-found-names
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -40,7 +40,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 **Design (new package `caixa/identities/`, module `authors.py`):**
 
@@ -97,7 +97,7 @@ Current task: T02
   document by that name links by itself.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_authors.py
   tests/test_documents_reconcile.py tests/test_author_knowledge.py tests/test_organized_import.py`, then mypy.
-
+- [x] done
 ### T03: An identity's rename or merge refiles its authors
 
 - Files: `caixa/identities/authors.py` (`follow`), `caixa/service.py` (`people.rename`,

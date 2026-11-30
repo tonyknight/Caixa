@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
+from caixa.box import Box
 from caixa.identities import fold
 from caixa.master import Master
 
@@ -108,4 +109,42 @@ def sync_authors(master: Master) -> None:
             )
 
 
-__all__ = ["sync_authors"]
+def match(box: Box, master: Master, found_id: int, person_id: int) -> list[tuple[str, str]]:
+    """Match a found author name to an identity: the name becomes `matched`; its author takes the
+    identity and its name (renamed, or merged into the author that has that name already), so its
+    folders follow; the old name becomes one of the identity's names, so later documents by it are
+    theirs by themselves. Returns the files moved, for undo."""
+    from caixa.documents import authors, records
+
+    db = master.connection
+    row = db.execute("SELECT name, source FROM found_names WHERE id = ?", (found_id,)).fetchone()
+    if row is None or str(row[1]) != "author":
+        raise KeyError(found_id)
+    person = db.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()
+    if person is None:
+        raise KeyError(person_id)
+    found_name, identity = str(row[0]), str(person[0])
+    moves: list[tuple[str, str]] = []
+    author = records.find_author(master, found_name)
+    if author is not None:
+        current = str(db.execute("SELECT name FROM authors WHERE id = ?", (author,)).fetchone()[0])
+        if current != identity:
+            taken = records.find_author(master, identity)
+            if taken is not None and taken != author:
+                moves = authors.merge(box, master, author, taken)
+                author = taken
+            else:
+                moves = authors.rename(box, master, author, identity)
+        db.execute("UPDATE authors SET person_id = ? WHERE id = ?", (person_id, author))
+    try:
+        master.add_alias(person_id, found_name, "name", service="pdf")
+    except ValueError:  # the name is another identity's already: the match still stands
+        pass
+    db.execute(
+        "UPDATE found_names SET status = 'matched', person_id = ?, decided_at = ? WHERE id = ?",
+        (person_id, _now(), found_id),
+    )
+    return moves
+
+
+__all__ = ["match", "sync_authors"]

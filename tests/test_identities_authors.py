@@ -115,3 +115,70 @@ def test_the_models_author_waits_as_a_found_name(read_box: Box) -> None:
     assert _authors(read_box)["João Costa"] is None
     assert "João Costa" not in _identities(read_box)
     assert not ORGANIZED_AUTHORS & set(found)
+
+
+# --- Matching an author to an identity (T02) ------------------------------------------------------
+
+PDF = "Documents/PDF"
+
+
+def _found_id(box: Box, name: str) -> int:
+    with box.master() as master:
+        row = master.connection.execute(
+            "SELECT id FROM found_names WHERE source = 'author' AND name = ?", (name,)
+        ).fetchone()
+    return int(row[0])
+
+
+def _path(box: Box, original: str) -> str:
+    with box.master() as master:
+        row = master.connection.execute(
+            "SELECT i.file_path FROM documents d JOIN items i ON i.id = d.item_id "
+            "WHERE d.original_filename = ?",
+            (original,),
+        ).fetchone()
+    return str(row[0])
+
+
+def test_matching_an_author_links_and_files_its_documents(read_box: Box) -> None:
+    from caixa.documents import records
+    from caixa.documents.pages import draw_documents
+    from caixa.documents.people import match as person_of
+    from caixa.identities.authors import match
+
+    letter = "(2023-11-05) Letter from João [Family].pdf"
+    with read_box.master() as master:
+        joao = master.add_person("João Pedro Costa")
+        moves = match(read_box, master, _found_id(read_box, "João Costa"), joao)
+        master.commit()
+    assert (
+        moves  # the folder follows the identity's name; the owner's name has no author to rewrite
+    )
+    assert _path(read_box, letter) == f"{PDF}/2023/João Pedro Costa/{letter}"
+    assert (read_box.root / _path(read_box, letter)).is_file()
+    draw_documents(read_box)
+    assert _found(read_box)["João Costa"] == ("matched", 1)
+    with read_box.master() as master:
+        role = master.connection.execute(
+            "SELECT role FROM item_people WHERE person_id = ?", (joao,)
+        ).fetchone()
+        assert role is not None and role[0] == "author"
+        # the next document the model says João Costa wrote is theirs by itself
+        assert person_of(master, "João Costa") == joao
+        author = records.find_author(master, "João Costa")
+        row = master.connection.execute("SELECT person_id FROM authors WHERE id = ?", (author,))
+        assert row.fetchone()[0] == joao
+
+
+def test_renaming_an_author_keeps_the_owners_names(
+    organized: OrganizedFamily, tmp_path: Path
+) -> None:
+    from caixa.documents import authors, records
+
+    box = _import(organized, _box(tmp_path))
+    statement = "(2024-03) Statement (Banco Atlântico) [Banking] [Joint].pdf"
+    with box.master() as master:
+        authors.rename(box, master, records.find_author(master, "Banco Atlântico"), "Atlantic Bank")
+        master.commit()
+    renamed = "(2024-03) Statement (Atlantic Bank) [Banking] [Joint].pdf"
+    assert _path(box, statement) == f"{PDF}/2024/Atlantic Bank/{renamed}"
