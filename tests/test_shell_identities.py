@@ -91,3 +91,36 @@ def test_the_subcategory_tree_is_on_the_page(box: Box) -> None:
     page = (box.root / "People" / "People.html").read_text("utf-8")
     subs = re.search(r"data-subs='([^']*)'", page)
     assert subs and json.loads(subs.group(1)) == {str(box.cousins): None}  # type: ignore[attr-defined]
+
+
+# --- Setting an identity's kind (ticket 20261130-12) ---------------------------------------------
+
+
+def test_the_service_sets_kinds(box: Box, tmp_path: Path) -> None:
+    from caixa.service import Service, ServiceError
+
+    service = Service(roots=[tmp_path])
+    try:
+        service.box_open(str(box.root))
+        with box.master() as master:
+            ana = master.person_id("Ana Costa")
+            school = master.add_person("Escola Naval")
+            master.commit()
+        done = service.call("people.kind", {"people": [ana, school], "kind": "organization"})
+        assert done["changed"] == 2
+        with pytest.raises(ServiceError):
+            service.call("people.kind", {"people": [ana], "kind": "spaceship"})
+    finally:
+        service.close()
+    with box.master() as master:
+        assert {p.name: p.kind for p in master.people()}["Escola Naval"] == "organization"
+
+
+def test_a_handle_can_be_named_from_its_row(monkeypatch: pytest.MonkeyPatch, box: Box) -> None:
+    from caixa.shell import identities
+
+    monkeypatch.setattr(identities, "_handles", lambda box: [identities._handle_row(
+        {"service": "WhatsApp", "identifier": "+351912000418", "display_name": None,
+         "messages": 3, "first_seen": "2020-01-01", "last_seen": "2021-01-01"})])  # fmt: skip
+    row = next(r for r in identities.rows(box) if r["n"] == "+351912000418")
+    assert row["x"] == {"service": "WhatsApp", "identifier": "+351912000418"}

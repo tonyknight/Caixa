@@ -103,20 +103,21 @@ def _handles(box: Any) -> list[dict[str, Any]]:
             found = unresolved_rows(db)
         except sqlite3.Error:
             return []
-    rows = []
-    for handle in found:
-        label = str(handle.get("display_name") or handle["identifier"])
-        first, last = (
-            str(handle.get("first_seen") or "")[:4],
-            str(handle.get("last_seen") or "")[:4],
-        )
-        rows.append({
-            "i": None, "n": label, "k": "person", "c": "unrecognized", "s": None,
-            "t": int(handle.get("messages") or 0),
-            "y": [int(first), int(last)] if first.isdigit() and last.isdigit() else [],
-            "a": [str(handle["identifier"]), str(handle["service"])], "h": _link(label),
-        })  # fmt: skip
-    return rows
+    return [_handle_row(handle) for handle in found]
+
+
+def _handle_row(handle: dict[str, Any]) -> dict[str, Any]:
+    """A handle no one is named for, as a row: `x` says which, so it can be named."""
+    label = str(handle.get("display_name") or handle["identifier"])
+    first = str(handle.get("first_seen") or "")[:4]
+    last = str(handle.get("last_seen") or "")[:4]
+    return {
+        "i": None, "n": label, "k": "person", "c": "unrecognized", "s": None,
+        "t": int(handle.get("messages") or 0),
+        "y": [int(first), int(last)] if first.isdigit() and last.isdigit() else [],
+        "a": [str(handle["identifier"]), str(handle["service"])], "h": _link(label),
+        "x": {"service": str(handle["service"]), "identifier": str(handle["identifier"])},
+    }  # fmt: skip
 
 
 def rows(box: Any) -> list[dict[str, Any]]:

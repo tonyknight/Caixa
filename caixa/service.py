@@ -2304,6 +2304,27 @@ class Service:
             self._authors_follow(box, master, who)
             return self._after_people_change(master, who)
 
+    @method("people.kind", write=True)
+    def people_kind(self, people: list[int], kind: str) -> dict[str, Any]:
+        """Say what identities are: a `person`, a `business` or an `organization`. The pages wait
+        for Update the pages, as other changes to people do."""
+        from caixa.identities import KINDS
+
+        if kind not in KINDS:
+            raise ServiceError(
+                "invalid_params", f"An identity is a {', '.join(KINDS[:-1])} or {KINDS[-1]}."
+            )
+        box = self._require_box()
+        with box.master() as master:
+            changed = 0
+            for person in people:
+                self._person(master, person)
+                changed += master.connection.execute(
+                    "UPDATE people SET kind = ? WHERE id = ? AND kind != ?", (kind, person, kind)
+                ).rowcount
+            master.commit()
+        return {"changed": changed, **self._redrawn("index")}
+
     @method("people.categorize", write=True)
     def people_categorize(
         self,
