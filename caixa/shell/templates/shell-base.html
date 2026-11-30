@@ -12,7 +12,7 @@
 .shell-nav a[aria-current="page"] { background:var(--accent); color:var(--on-accent); font-weight:600; }
 .shell-nav a.depth-1 { padding-left:1.7rem; font-size:.87rem; } .shell-nav a.depth-2 { padding-left:2.8rem; font-size:.84rem; }
 .shell-nav a.drop { background:var(--accent); color:var(--on-accent); }
-.shell-nav a.planned { color:var(--muted); }
+.shell-nav .planned { display:flex; gap:.55rem; padding:.38rem .6rem; color:var(--muted); font-size:.92rem; }
 .shell-nav .n { margin-left:auto; font-size:.76rem; opacity:.8; font-variant-numeric:tabular-nums; }
 .shell-main { flex:999 1 36rem; min-width:0; box-sizing:border-box; padding:1.4rem 1.8rem 2.5rem; }
 .shell-main h1 { font-size:1.45rem; margin:0 0 .3rem; }
@@ -71,12 +71,13 @@
 {% block content %}
 <div class="shell-app">
 <nav class="shell-nav" aria-label="The box">
-<div class="brand"><a href="{{ home }}">{{ box_name }}</a><small>{{ span }}</small></div>
+<div class="brand"><a href="{{ home }}">{{ box_name }}</a><small>{{ box_span }}</small></div>
 {% for group in sidebar %}<h2>{{ group.label }}</h2>
-{% for entry in group.entries %}<a href="{{ entry.href }}"{% if entry.current %} aria-current="page"{% endif %} class="depth-{{ entry.depth }}{{ ' planned' if entry.planned }}"{% if entry.category is not none %} data-category="{{ entry.category }}"{% endif %}{% if entry.sub is not none %} data-sub="{{ entry.sub }}"{% endif %} data-section="{{ entry.key }}">{{ entry.label }}<span class="n">{{ entry.count_text }}</span></a>
+{% for entry in group.entries %}{% if entry.planned %}<span class="depth-{{ entry.depth }} planned" data-section="{{ entry.key }}">{{ entry.label }}<span class="n">{{ entry.count_text }}</span></span>
+{% else %}<a href="{{ entry.href }}"{% if entry.current %} aria-current="page"{% endif %} class="depth-{{ entry.depth }}{{ ' planned' if entry.planned }}"{% if entry.category is not none %} data-category="{{ entry.category }}"{% endif %}{% if entry.sub is not none %} data-sub="{{ entry.sub }}"{% endif %} data-section="{{ entry.key }}">{{ entry.label }}<span class="n">{{ entry.count_text }}</span></a>
 {% if entry.category and entry.depth < 2 and (entry.sub is not none or entry.depth == 0) %}<button type="button" class="sub-add" data-category="{{ entry.category }}" data-parent="{{ entry.sub if entry.sub is not none else '' }}" data-served hidden aria-label="Add a subcategory to {{ entry.label }}">+</button>
 {% endif %}{% if entry.sub is not none %}<button type="button" class="sub-remove" data-sub="{{ entry.sub }}" data-served hidden aria-label="Remove {{ entry.label }}">×</button>
-{% endif %}{% endfor %}{% endfor %}</nav>
+{% endif %}{% endif %}{% endfor %}{% endfor %}</nav>
 <main class="shell-main">
 {% block main %}{% endblock %}
 </main>

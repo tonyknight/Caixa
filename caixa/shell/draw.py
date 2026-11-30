@@ -17,7 +17,7 @@ import json
 import posixpath
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 from urllib.parse import quote
 
 from caixa.box import Box
@@ -162,19 +162,33 @@ def _tidy(box: Box, folder: Path) -> None:
         folder = folder.parent
 
 
+def chrome(box: Box) -> Callable[..., dict[str, Any]]:
+    """The sidebar and brand for pages the shell does not draw itself (the document pages, whose
+    home link is their own): the counts gathered once, then `chrome(box)(page, current)`."""
+    found = sections()
+    shell = Shell(box, found, {s.key: s.count(box) for s in found})
+    shell.children = {s.key: list(s.children(box)) for s in found if s.children is not None}
+    span = _span(box)
+
+    def for_page(page: str, current: Optional[str] = None) -> dict[str, Any]:
+        return {"sidebar": _sidebar(shell, page, current), "box_name": box.name, "box_span": span}
+
+    return for_page
+
+
 def draw_shell(box: Box) -> Drawn:
     """Draw the dashboard and every section's own page that changed (see the module text)."""
     found = sections()
     shell = Shell(box, found, {s.key: s.count(box) for s in found})
     shell.children = {s.key: list(s.children(box)) for s in found if s.children is not None}
     environment = _environment()
-    common = {"box_name": box.name, "span": _span(box)}
+    common = {"box_name": box.name, "box_span": _span(box)}
     pages: dict[str, str] = {}
     from caixa.shell import dashboard
 
     pages[HOME] = environment.get_template("index.html").render(
         title=box.name, home=HOME, sidebar=_sidebar(shell, HOME, None), cards=_cards(shell),
-        totals=dashboard.totals(box, shell.counts, common["span"],
+        totals=dashboard.totals(box, shell.counts, common["box_span"],
                                 frozenset([HOME, *_record(box)])),
         years=dashboard.years(box), sources=dashboard.SOURCE_LABELS,
         identities=dashboard.identities(box, shell.counts),
@@ -226,4 +240,4 @@ def draw_shell(box: Box) -> Drawn:
     return drawn
 
 
-__all__ = ["Drawn", "HOME", "RECORD", "Shell", "draw_shell"]
+__all__ = ["Drawn", "HOME", "RECORD", "Shell", "chrome", "draw_shell"]

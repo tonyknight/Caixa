@@ -12,10 +12,10 @@
 {% if years %}<p class="dash-axis"><span>{{ years[0].year }}</span><span>{{ years[-1].year }}</span></p>{% endif %}
 </section>
 <section class="dash-cards shell-cards" aria-label="Collections">
-{% for card in cards %}<a class="shell-card{{ ' planned' if card.planned }}" href="{{ card.href }}" data-section="{{ card.key }}">
+{% for card in cards %}{% if card.planned %}<div class="shell-card planned" data-section="{{ card.key }}">{% else %}<a class="shell-card" href="{{ card.href }}" data-section="{{ card.key }}">{% endif %}
 <span class="label">{{ card.label }}</span><span class="count">{{ card.count_text }}</span><span class="line">{{ card.line }}</span>
 <span class="spark" aria-hidden="true">{% for bar in card.spark %}<i style="height:{{ bar }}%"></i>{% endfor %}</span>
-<span class="top">{{ card.top | join(", ") }}</span></a>
+<span class="top">{{ card.top | join(", ") }}</span>{% if card.planned %}</div>{% else %}</a>{% endif %}
 {% endfor %}</section>
 <div class="dash-row">
 <section class="dash-identities dash-panel" aria-label="Identities">

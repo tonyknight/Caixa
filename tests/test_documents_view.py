@@ -143,6 +143,9 @@ def test_every_document_has_an_entry_that_opens_it(viewed: Box) -> None:
 
 @needs_ocr
 def test_every_link_is_relative_and_lands(viewed: Box) -> None:
+    from caixa.shell.draw import draw_shell
+
+    draw_shell(viewed)  # the sidebar's links are the shell's pages (InterfaceUpdates 20261130-14)
     hrefs = _Hrefs()
     hrefs.feed(_view(viewed))
     folder = (viewed.root / VIEW).parent

@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+{% extends "shell-base.html" %}
 {% block title %}PDF documents{% endblock %}
-{% block head %}<style>
+{% block head %}{{ super() }}<style>
 {{ overlay_css }}
 [hidden] { display:none !important; }
 .controls { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; margin:.8rem 0; }
@@ -43,7 +43,7 @@
 .answer .cited .where { font-size:.85rem; color:var(--muted); }
 .answer .cited blockquote { margin:.2rem 0; padding-left:.6rem; border-left:2px solid var(--line); font-size:.9rem; }
 </style>{% endblock %}
-{% block content %}
+{% block main %}
 <header>
 <a class="home-button" href="{{ home }}">&larr; The box</a>
 <h1>PDF documents</h1>

@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+{% extends "shell-base.html" %}
 {% block title %}{{ title }}{% endblock %}
-{% block head %}<style>
+{% block head %}{{ super() }}<style>
 {{ overlay_css }}
 [hidden] { display:none !important; }
 .cards { display:flex; flex-direction:column; gap:.8rem; margin:1rem 0 3rem; }
@@ -19,7 +19,7 @@
 .card form.edit .said { flex-basis:100%; font-size:.85rem; color:var(--muted); }
 .card .open { display:inline-block; margin-top:.5rem; padding:.2rem .9rem; border-radius:.4rem; background:var(--accent); color:var(--on-accent); text-decoration:none; font-weight:600; }
 </style>{% endblock %}
-{% block content %}
+{% block main %}
 <header>
 <a class="home-button" href="{{ home }}">&larr; The box</a>
 <h1>{{ heading }}</h1>

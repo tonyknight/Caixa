@@ -81,8 +81,15 @@ def _environment() -> Any:
     from jinja2 import ChoiceLoader, Environment, FileSystemLoader, select_autoescape
 
     chattrs = Path(chattr.__file__).resolve().parent / "templates"
+    shells = TEMPLATES.parent.parent / "shell" / "templates"  # the shell's base and sidebar
     return Environment(
-        loader=ChoiceLoader([FileSystemLoader(str(TEMPLATES)), FileSystemLoader(str(chattrs))]),
+        loader=ChoiceLoader(
+            [
+                FileSystemLoader(str(TEMPLATES)),
+                FileSystemLoader(str(shells)),
+                FileSystemLoader(str(chattrs)),
+            ]
+        ),
         autoescape=select_autoescape(["html"]),
         keep_trailing_newline=False,
     )
@@ -203,7 +210,10 @@ def draw_documents(box: Box) -> Drawn:
         folder = PurePosixPath(document["file_path"]).parent
         if folder.parts[:1] == (DOCUMENTS,):
             groups[folder].append(document)
+    from caixa.shell.draw import chrome
+
     environment = _environment()
+    sidebar = chrome(box)  # the box's sidebar on every document page
     template = environment.get_template("author.html")
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     drawn = Drawn()
@@ -232,6 +242,7 @@ def draw_documents(box: Box) -> Drawn:
             ],
             overlay_css=css,
             unrecognized=unrecognized,
+            **sidebar(page.as_posix()),
             types=[
                 {"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())}
                 for t in TYPES
@@ -251,7 +262,7 @@ def draw_documents(box: Box) -> Drawn:
         from caixa.documents.view import VIEW, chattrs_index, view_context
 
         html = environment.get_template("documents.html").render(
-            overlay_css=css, **view_context(documents, tags)
+            overlay_css=css, **view_context(documents, tags), **sidebar(VIEW, "pdf")
         )
         wanted.append(VIEW)
         drawn.pages += 1
