@@ -180,6 +180,58 @@ def test_a_box_of_documents_alone_gets_an_index(tmp_path: Path, pdf_family: Any)
     assert f'href="{VIEW}"' in index and "Our box" in index
 
 
+# --- The PDFs on today's index (InterfaceUpdates 20261130-01) ------------------------------------
+
+
+def _import_pdfs(box: Box, pdf_family: Any, folder: Path, *names: str) -> None:
+    from caixa.collectors.pdfImport import PdfCollector
+
+    folder.mkdir()
+    for name in names:
+        shutil.copyfile(pdf_family.root / name, folder / name)
+    PdfCollector().run(box, folder, {"workers": 1}, lambda step: None)
+
+
+def test_the_count_an_index_shows() -> None:
+    from caixa.documents.view import shown_count
+
+    chattr = (
+        '<div class="sep">Documents</div>\n<a class="out" href="Documents/PDF/PDF.html">'
+        '<span class="dot c-out"></span>PDF <span class="n">2,116</span></a>'
+    )
+    small = '<p><a href="Documents/PDF/PDF.html">Documents ▸ PDF</a> (3)</p>'
+    assert shown_count(chattr) == 2116
+    assert shown_count(small) == 3
+    assert shown_count("<nav>no documents here</nav>") is None
+
+
+def test_chattrs_index_is_known_past_its_styles(tmp_path: Path) -> None:
+    from caixa.documents.view import chattrs_index
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    index = box.root / "index.html"
+    assert not chattrs_index(box)
+    styles = "<style>" + "a{}" * 10_000 + "</style>"  # Chattr's head runs to some 20 KB
+    index.write_text(f'<html><head>{styles}</head><body id="top" class="index-page">', "utf-8")
+    assert chattrs_index(box)
+    index.write_text(f"<html><head>{styles}</head><body>Documents ▸ PDF</body>", "utf-8")
+    assert not chattrs_index(box)
+
+
+def test_the_small_index_follows_the_count(tmp_path: Path, pdf_family: Any) -> None:
+    """A box with no messages: each PDF import brings its small index up to date."""
+    from caixa import settings
+    from caixa.documents.view import shown_count
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    settings.save(box, {"documents.ocr": False, "documents.enrich": False})
+    _import_pdfs(box, pdf_family, tmp_path / "first", "scan_00482.pdf")
+    index = box.root / "index.html"
+    assert shown_count(index.read_text(encoding="utf-8")) == 1
+    _import_pdfs(box, pdf_family, tmp_path / "second", "download.pdf", "Document1.pdf")
+    assert shown_count(index.read_text(encoding="utf-8")) == 3
+
+
 # --- Search in the window (ticket 20261124-18) ---------------------------------------------------
 
 

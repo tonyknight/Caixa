@@ -8,7 +8,8 @@ to it from its sidebar (`index_links`, given to Chattr's generic slot for links)
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from typing import Any, Optional
 
 from caixa.box import Box
 
@@ -16,20 +17,53 @@ from caixa.box import Box
 VIEW = "Documents/PDF/PDF.html"
 
 
-def index_links(box: Box) -> list[dict[str, Any]]:
-    """The links the box's index shows for documents: **Documents** ▸ **PDF (n)**, or none."""
+def pdf_count(box: Box) -> int:
+    """How many PDF documents the box holds (0 before its first, or in an older database)."""
     if not box.master_path.exists():
-        return []
+        return 0
     with box.master(read_only=True) as master:
         try:
             (count,) = master.connection.execute(
                 "SELECT COUNT(*) FROM documents WHERE format = 'pdf'"
             ).fetchone()
         except Exception:  # an older database, before documents
-            return []
+            return 0
+    return int(count)
+
+
+def index_links(box: Box) -> list[dict[str, Any]]:
+    """The links the box's index shows for documents: **Documents** ▸ **PDF (n)**, or none."""
+    count = pdf_count(box)
     if not count:
         return []
-    return [{"group": "Documents", "links": [{"label": "PDF", "href": VIEW, "count": int(count)}]}]
+    return [{"group": "Documents", "links": [{"label": "PDF", "href": VIEW, "count": count}]}]
+
+
+#: The PDF count in the link an index shows: Chattr's sidebar (`PDF <span class="n">2,116</span>`)
+#: or the small index of a box with no messages (`Documents ▸ PDF</a> (3)`).
+_SHOWN = re.compile(
+    r'href="' + re.escape(VIEW) + r'">(?:<span class="dot c-out"></span>PDF <span class="n">'
+    r"([\d,]+)</span>|Documents ▸ PDF</a> \((\d+)\))"
+)
+
+
+def shown_count(index: str) -> Optional[int]:
+    """The PDF count an index's text shows, or None when it links no documents."""
+    found = _SHOWN.search(index)
+    if not found:
+        return None
+    return int((found.group(1) or found.group(2)).replace(",", ""))
+
+
+def chattrs_index(box: Box) -> bool:
+    """Whether the box's `index.html` is the one Chattr draws (its people, groups and mail)."""
+    index = box.root / "index.html"
+    if not index.is_file():
+        return False
+    with index.open(encoding="utf-8", errors="replace") as text:
+        head = text.read(1 << 17)  # the body begins after Chattr's styles, some 20 KB in
+    body = re.search(r"<body\b[^>]*>", head)
+    return bool(body and 'class="index-page"' in body.group(0))
 
 
 def _plain(text: str) -> str:
@@ -162,4 +196,4 @@ def view_context(documents: list[dict[str, Any]], tags: dict[str, list[str]]) ->
     }
 
 
-__all__ = ["VIEW", "index_links", "view_context"]
+__all__ = ["VIEW", "chattrs_index", "index_links", "pdf_count", "shown_count", "view_context"]

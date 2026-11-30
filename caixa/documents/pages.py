@@ -248,7 +248,7 @@ def draw_documents(box: Box) -> Drawn:
         part.replace(target)
         drawn.written.append(page.as_posix())
     if documents:  # the view of them all, Documents/PDF/PDF.html
-        from caixa.documents.view import VIEW, view_context
+        from caixa.documents.view import VIEW, chattrs_index, view_context
 
         html = environment.get_template("documents.html").render(
             overlay_css=css, **view_context(documents, tags)
@@ -261,14 +261,15 @@ def draw_documents(box: Box) -> Drawn:
             target.write_text(html, encoding="utf-8")
             drawn.written.append(VIEW)
         index = box.root / "index.html"
-        if not index.exists() and not (box.caixa_dir / "pages.json").exists():
-            # no conversations yet, so Chattr has drawn no index: a small one leads to the documents
-            index.write_text(
-                environment.get_template("box-index.html").render(
-                    title=box.name, view=VIEW, count=len(documents)
-                ),
-                encoding="utf-8",
+        if not chattrs_index(box) and not (box.caixa_dir / "pages.json").exists():
+            # no conversations yet, so Chattr has drawn no index: a small one leads to the documents,
+            # kept to the current count. It is never recorded, so Chattr's index, once there, is
+            # never taken for a stale page of the documents'.
+            small = environment.get_template("box-index.html").render(
+                title=box.name, view=VIEW, count=len(documents)
             )
+            if not index.is_file() or index.read_text(encoding="utf-8") != small:
+                index.write_text(small, encoding="utf-8")
     for old in _record(box):
         if old not in wanted:
             gone = box.root / old
