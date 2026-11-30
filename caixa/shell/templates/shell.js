@@ -8,7 +8,10 @@
      serve, each is fetched and its JSON read. A piece that cannot be read is named on the page,
      and the others' rows still come.
    - Caixa.list(container, rows, draw, rowHeight) draws only the rows on screen and a margin, at
-     most 500, as the container scrolls. */
+     most 500, as the container scrolls.
+   - Served (never from disk), a category or subcategory in the sidebar takes identities dropped
+     on it (the drag carries application/x-caixa-identities, a JSON list of their ids) and asks
+     Caixa to sort them there (people.categorize); Unassigned takes them out of every category. */
 (function () {
   var Caixa = window.Caixa = window.Caixa || {};
   var MAX = 500, MARGIN = 20, PREFIX = "Caixa.piece(";
@@ -96,6 +99,43 @@
     return { render: render, rows: rows };
   };
 
+  var IDENTITIES = "application/x-caixa-identities";
+  Caixa.rpc = function (method, params) {
+    return fetch("/api/caixa/rpc", {
+      method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ method: method, params: params })
+    }).then(function (response) { return response.json(); }).then(function (reply) {
+      if (!reply.ok) throw new Error((reply.error && reply.error.message) || "Caixa refused.");
+      return reply.result;
+    });
+  };
+  function carries(event) {
+    var types = (event.dataTransfer && event.dataTransfer.types) || [];
+    return Array.prototype.indexOf.call(types, IDENTITIES) >= 0;
+  }
+  function targets() {
+    Array.prototype.forEach.call(document.querySelectorAll(".shell-nav a[data-category]"), function (link) {
+      link.addEventListener("dragover", function (event) {
+        if (!Caixa.served() || !carries(event)) return;
+        event.preventDefault();
+        link.classList.add("drop");
+      });
+      link.addEventListener("dragleave", function () { link.classList.remove("drop"); });
+      link.addEventListener("drop", function (event) {
+        link.classList.remove("drop");
+        if (!Caixa.served() || !carries(event)) return;
+        event.preventDefault();
+        var people = JSON.parse(event.dataTransfer.getData(IDENTITIES) || "[]");
+        var sub = link.getAttribute("data-sub");
+        var params = { people: people, category: link.getAttribute("data-category") || null,
+                       subcategory: sub ? Number(sub) : null };
+        Caixa.rpc("people.categorize", params).then(function (result) {
+          document.dispatchEvent(new CustomEvent("caixa:categorized", { detail: { params: params, result: result } }));
+        }, function (error) { problem(error.message); });
+      });
+    });
+  }
+
   function mark() {
     var here = location.hash;
     if (!here) return;
@@ -108,7 +148,8 @@
       else link.removeAttribute("aria-current");
     });
   }
+  function ready() { mark(); targets(); }
   window.addEventListener("hashchange", mark);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mark);
-  else mark();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
+  else ready();
 })();

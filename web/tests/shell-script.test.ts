@@ -66,3 +66,58 @@ describe('Caixa.list', () => {
     expect(shown().length).toBeLessThanOrEqual(500)
   })
 })
+
+describe('dropping identities on a category (ticket 20261130-09)', () => {
+  const sidebar = '<nav class="shell-nav"><a href="People/People.html#family" data-category="family" data-section="family">Family</a>' +
+    '<a href="People/People.html#sub-12" data-category="family" data-sub="12" data-section="sub-12">Cousins</a>' +
+    '<a href="People/People.html#unassigned" data-category="" data-section="unassigned">Unassigned</a></nav><main class="shell-main"></main>'
+
+  const drop = (link: Element, ids: number[]) => {
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: {
+      types: ['application/x-caixa-identities'],
+      getData: (type: string) => type === 'application/x-caixa-identities' ? JSON.stringify(ids) : '',
+    } })
+    link.dispatchEvent(event)
+    return event
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = sidebar
+    ;(0, eval)(SCRIPT)
+  })
+
+  it('served: a drop sorts the identities into that subcategory', async () => {
+    const calls: any[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ ok: true, result: {} }) }
+    }))
+    window.Caixa.served = () => true
+    const event = drop(document.querySelector('[data-sub="12"]')!, [3, 7])
+    expect(event.defaultPrevented).toBe(true)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(calls).toEqual([{ method: 'people.categorize', params: { people: [3, 7], category: 'family', subcategory: 12 } }])
+  })
+
+  it('served: a drop on Unassigned takes them out of every category', async () => {
+    const calls: any[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      calls.push(JSON.parse(init.body))
+      return { ok: true, json: async () => ({ ok: true, result: {} }) }
+    }))
+    window.Caixa.served = () => true
+    drop(document.querySelector('[data-section="unassigned"]')!, [5])
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(calls[0].params).toEqual({ people: [5], category: null, subcategory: null })
+  })
+
+  it('from disk: a drop does nothing', () => {
+    const fetching = vi.fn()
+    vi.stubGlobal('fetch', fetching)
+    window.Caixa.served = () => false
+    const event = drop(document.querySelector('[data-section="family"]')!, [3])
+    expect(event.defaultPrevented).toBe(false)
+    expect(fetching).not.toHaveBeenCalled()
+  })
+})
