@@ -30,7 +30,10 @@
      (none chosen: all), kept in the address (#years=2019,2020&sources=PDF); with nothing in the
      address the latest year is chosen. Only the chosen years' pieces are loaded; their entries
      are merged across sources, newest first, by day, 200 to a page. The calendar has a
-     week-by-week row for each chosen year, or for every year. */
+     week-by-week row for each chosen year, or for every year.
+   - Caixa.identityTools(root), served only: an identity page's Rename, Merge into… (another
+     identity, by name), Kind, Category and Add a name or handle; Caixa.change makes a change and
+     shows the work bar with what waits to be drawn. */
 (function () {
   var Caixa = window.Caixa = window.Caixa || {};
   var MAX = 500, MARGIN = 20, PREFIX = "Caixa.piece(";
@@ -621,6 +624,66 @@
     return root.__identityPage;
   };
 
+  Caixa.change = function (method, params) {
+    return Caixa.rpc(method, params).then(function (result) {
+      return Caixa.rpc("pages.pending", {}).then(function (pending) {
+        var bar = document.querySelector(".workbar");
+        if (bar && pending && pending.changes) {
+          bar.hidden = false;
+          var what = bar.querySelector(".what");
+          if (what) what.textContent = pending.changes.toLocaleString() + (pending.changes === 1 ? " change waits" : " changes wait") + " to be drawn.";
+        }
+        return result;
+      }, function () { return result; });
+    }, function (error) { problem(error.message); return null; });
+  };
+  function workbar() {
+    var bar = document.querySelector(".workbar");
+    var update = bar && bar.querySelector(".update");
+    if (!update || update.__wired) return;
+    update.__wired = true;
+    update.addEventListener("click", function () {
+      Caixa.rpc("people.update", {}).then(function () { bar.hidden = true; }, function (error) { problem(error.message); });
+    });
+  }
+  Caixa.identityTools = function (root) {
+    if (!Caixa.served()) return null;
+    if (root.__identityTools) return root.__identityTools;
+    var manifest = JSON.parse(root.getAttribute("data-identity") || "{}");
+    if (manifest.id === undefined || manifest.id === null) return null;
+    var id = manifest.id;
+    function on(selector, act) {
+      Array.prototype.forEach.call(root.querySelectorAll(selector), function (button) {
+        button.addEventListener("click", function () { act(button); });
+      });
+    }
+    on('[data-tool="rename"]', function () {
+      var name = window.prompt("A new name for " + manifest.name, manifest.name);
+      if (name && name.trim() && name.trim() !== manifest.name) Caixa.change("people.rename", { person: id, name: name.trim() });
+    });
+    on('[data-tool="merge"]', function () {
+      var name = window.prompt("Merge " + manifest.name + " into which identity? (their name)", "");
+      if (!name || !name.trim()) return;
+      Caixa.rpc("people.list", {}).then(function (listed) {
+        var wanted = fold(name.trim());
+        var target = (listed.people || []).filter(function (p) { return fold(p.name) === wanted && p.id !== id; })[0];
+        if (!target) { problem("No identity is named " + name.trim() + "."); return; }
+        Caixa.change("people.merge", { source: id, target: target.id });
+      }, function (error) { problem(error.message); });
+    });
+    on("[data-kind-to]", function (button) { Caixa.change("people.kind", { people: [id], kind: button.getAttribute("data-kind-to") }); });
+    on("[data-category-to]", function (button) {
+      Caixa.change("people.categorize", { people: [id], category: button.getAttribute("data-category-to") || null, subcategory: null });
+    });
+    on('[data-tool="add-name"]', function () {
+      var value = window.prompt("A phone, an address, a username or another name for " + manifest.name, "");
+      if (value && value.trim()) Caixa.change("people.link", { service: "", identifier: value.trim(), person: id });
+    });
+    workbar();
+    root.__identityTools = { id: id };
+    return root.__identityTools;
+  };
+
   function identitiesPage() {
     var root = document.querySelector(".identities[data-pieces]");
     if (!root) return;
@@ -634,7 +697,7 @@
 
   function identityPage() {
     var root = document.querySelector(".identity[data-identity]");
-    if (root) Caixa.identityPage(root);
+    if (root) { Caixa.identityPage(root); Caixa.identityTools(root); }
   }
 
   function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); mailPage(); identityPage(); }

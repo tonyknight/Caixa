@@ -3,17 +3,17 @@ id: 20261130-16-identity-page-authoring
 title: Identity page authoring
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: 'Identity page tools: rename, merge into, kind, category, add a name; work
+  bar'
 parent:
 depends_on:
 - 20261130-15-the-identity-page
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -21,9 +21,9 @@ Authoring on the identity page when served: rename, merge, names and handles, ki
 
 ## Acceptance criteria
 
-- [ ] Served, the identity page renames, merges, edits names and handles, sets the kind and the category.
-- [ ] Changes wait for **Update the pages**, as elsewhere.
-- [ ] From disk, none of these tools show.
+- [x] Served, the identity page renames, merges, edits names and handles, sets the kind and the category.
+- [x] Changes wait for **Update the pages**, as elsewhere.
+- [x] From disk, none of these tools show.
 
 ## Context
 
@@ -35,8 +35,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -76,13 +76,26 @@ Current task: T02
   - from disk, nothing.
 - Verify: `pnpm --dir web exec vitest run shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest
   -q tests/test_web_server.py`.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **The manifest:** an identity's page carries its `id` and its names and handles.
+  - **The tools** (`data-served hidden`): Rename, Merge into…, Kind, Category, Names and handles
+    with Add, and the work bar. A group's page has none.
+  - **`Caixa.identityTools`** (in `shell.js`, served only, wired once per page) calls
+    `people.rename`, `people.merge` (the target found by name through `people.list`),
+    `people.kind`, `people.categorize` and `people.link`.
+  - **`Caixa.change`** makes a change, then shows the work bar with what waits
+    (`pages.pending`); its Update the pages calls `people.update`.
+- **Files:** `caixa/shell/identity_page.py`, `templates/identity.html`, `templates/shell.js`;
+  `tests/test_shell_identity_page.py` (2 new); `web/tests/shell-script.test.ts` (2 new).
+- **Errors:** the tools were wired twice, by the script's own start and by the test; they are
+  now wired once per page.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_identity_page.py
+  tests/test_web_server.py`: 25 passed. `pnpm --dir web exec vitest run shell-script`: 24 passed.
+  mypy: 8 errors, the baseline.
+- **Review:** clean.
 
 ## Notes
 

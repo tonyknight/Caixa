@@ -430,3 +430,56 @@ describe('Caixa.identityPage (ticket 20261130-15)', () => {
     expect(fetched).toContain('.data/entries-2019-1.js')
   })
 })
+
+describe('Caixa.identityTools (ticket 20261130-16)', () => {
+  const page = '<main class="shell-main"><div class="identity" data-identity=\'{"id": 7, "name": "Ana Costa", "kind": "person", "category": ""}\'>' +
+    '<div class="identity-tools" data-served hidden><button data-tool="rename">Rename</button><button data-tool="merge">Merge into…</button>' +
+    '<button data-kind-to="organization">Organization</button><button data-category-to="friends">Friends</button>' +
+    '<button data-tool="add-name">Add</button></div>' +
+    '<div class="workbar" data-served hidden><span class="what"></span><button class="update">Update the pages</button></div></div></main>'
+  let calls: any[]
+  const start = () => {
+    document.body.innerHTML = page
+    calls = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      const call = JSON.parse(init.body)
+      calls.push(call)
+      const result = call.method === 'pages.pending' ? { changes: 1 }
+        : call.method === 'people.list' ? { people: [{ id: 7, name: 'Ana Costa' }, { id: 9, name: 'Ana Maria Costa' }] } : {}
+      return { ok: true, json: async () => ({ ok: true, result }) }
+    }))
+    ;(0, eval)(SCRIPT)
+    window.Caixa.served = () => true
+    return window.Caixa.identityTools(document.querySelector('.identity'))
+  }
+  const settle = async () => { for (let n = 0; n < 4; n++) await new Promise(resolve => setTimeout(resolve, 0)) }
+  const made = (method: string) => calls.filter(c => c.method === method).map(c => c.params)
+  const click = (selector: string) => (document.querySelector(selector) as HTMLElement).click()
+
+  it('renames, sets the kind and the category, merges into one found by name, and adds a handle', async () => {
+    start()
+    vi.stubGlobal('prompt', () => 'Ana C.')
+    click('[data-tool="rename"]'); await settle()
+    click('[data-kind-to="organization"]'); await settle()
+    click('[data-category-to="friends"]'); await settle()
+    vi.stubGlobal('prompt', () => 'ana maria costa')
+    click('[data-tool="merge"]'); await settle()
+    vi.stubGlobal('prompt', () => '+351 912 000 418')
+    click('[data-tool="add-name"]'); await settle()
+    expect(made('people.rename')).toEqual([{ person: 7, name: 'Ana C.' }])
+    expect(made('people.kind')).toEqual([{ people: [7], kind: 'organization' }])
+    expect(made('people.categorize')).toEqual([{ people: [7], category: 'friends', subcategory: null }])
+    expect(made('people.merge')).toEqual([{ source: 7, target: 9 }])
+    expect(made('people.link')).toEqual([{ service: '', identifier: '+351 912 000 418', person: 7 }])
+    expect((document.querySelector('.workbar') as HTMLElement).hidden).toBe(false)
+    click('.workbar .update'); await settle()
+    expect(made('people.update')).toEqual([{}])
+  })
+
+  it('from disk: nothing', () => {
+    ;(0, eval)(SCRIPT)
+    document.body.innerHTML = page
+    window.Caixa.served = () => false
+    expect(window.Caixa.identityTools(document.querySelector('.identity'))).toBeNull()
+  })
+})
