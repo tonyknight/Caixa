@@ -21,6 +21,7 @@ from caixa.box import Box
 
 PEOPLE = "People/People.html"
 PDF = "Documents/PDF/PDF.html"
+NAMES = "People/Names to match.html"
 SOURCES = ("messages", "mail", "documents")
 SOURCE_LABELS = {"messages": "Messages", "mail": "Mail", "documents": "Documents"}
 KIND_WORDS = {"person": ("person", "people"), "business": ("business", "businesses"),
@@ -127,7 +128,7 @@ def needs(box: Box, counts: dict[str, int]) -> list[dict[str, Any]]:
         box, "SELECT COUNT(*) FROM documents WHERE review IS NOT NULL AND review NOT IN ('', '[]')"
     )
     return [
-        {"label": "Names to match", "count": names, "page": f"{PEOPLE}#unrecognized", "act": "Match"},
+        {"label": "Names to match", "count": names, "page": NAMES, "act": "Match"},
         {"label": "Identities to sort", "count": counts.get("unassigned", 0),
          "page": f"{PEOPLE}#unassigned", "act": "Sort"},
         {"label": "Documents to review", "count": review, "page": PDF, "act": "Review"},

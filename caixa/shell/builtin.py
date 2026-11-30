@@ -16,7 +16,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Callable
 
-from caixa.shell import collections, identities, identity_page
+from caixa.shell import collections, identities, identity_page, names_page
 from caixa.shell.sections import Card, Child, Section, register
 
 PEOPLE = "People/People.html"
@@ -167,6 +167,10 @@ BUILT_IN = (
                                           "people.delete", "people.link")),
     Section("unrecognized", "Unrecognized", "caixa", 11, f"{PEOPLE}#unrecognized",
             _unrecognized, parent="all"),
+    Section("names", "Names to match", "caixa", 13, names_page.PAGE, _waiting_authors,
+            parent="all", draw=names_page.draw,
+            served=("identities.names", "identities.match", "identities.new", "identities.tag",
+                    "identities.undo")),
     Section("unassigned", "Unassigned", "caixa", 12, f"{PEOPLE}#unassigned",
             lambda box: _master(box, "SELECT COUNT(*) FROM people WHERE is_owner = 0 "
                                 "AND category IS NULL"), parent="all", category=""),
