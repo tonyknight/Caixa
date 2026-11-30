@@ -9,7 +9,7 @@ hierarchy:
 - InterfaceUpdates
 last_reviewed: 2026-11-30
 focus: "The box's pages at scale and identities: a small dashboard and section pages that load their own data, the same pages from disk and with Caixa running, every source linked to identities (people, businesses, organizations), and identity pages with their filters in a left bar"
-status: draft, for the maintainer's approval
+status: approved 2026-11-30
 ---
 
 # InterfaceUpdates Requirements
