@@ -23,7 +23,9 @@
      clears) and move them to a category, set their kind, rename, merge (into the first selected),
      delete, or name a handle; drag them onto a category or onto another tile (a merge); add,
      rename (double-click) and remove subcategories in the sidebar; the work bar's Update the pages
-     draws what waits. */
+     draws what waits.
+   - Caixa.mail(root, rows): an account's conversations (newest first, as they come) in a
+     Caixa.list, narrowed by one label or All. */
 (function () {
   var Caixa = window.Caixa = window.Caixa || {};
   var MAX = 500, MARGIN = 20, PREFIX = "Caixa.piece(";
@@ -427,6 +429,52 @@
     }
     return { selected: selected, clear: clear };
   };
+  Caixa.mail = function (root, rows) {
+    var list = root.querySelector(".mail-rows");
+    var label = "";
+    var current = rows;
+    function row(mail) {
+      var line = document.createElement("div");
+      line.className = "mail-row";
+      var when = document.createElement("span");
+      when.className = "when";
+      when.textContent = mail.d;
+      var link = document.createElement("a");
+      link.setAttribute("href", mail.h);
+      link.textContent = mail.t || "(no subject)";
+      var who = document.createElement("span");
+      who.className = "person";
+      who.textContent = mail.p;
+      var count = document.createElement("span");
+      count.className = "count";
+      count.textContent = mail.n + (mail.n === 1 ? " mail" : " mails");
+      line.appendChild(when); line.appendChild(link); line.appendChild(who); line.appendChild(count);
+      return line;
+    }
+    function render() {
+      current = label ? rows.filter(function (mail) { return (mail.l || []).indexOf(label) >= 0; }) : rows;
+      Caixa.list(list, current, row, 36);
+    }
+    Array.prototype.forEach.call(root.querySelectorAll("[data-label]"), function (button) {
+      button.addEventListener("click", function () {
+        label = button.getAttribute("data-label") || "";
+        Array.prototype.forEach.call(root.querySelectorAll("[data-label]"), function (other) {
+          other.setAttribute("aria-pressed", String(other === button));
+        });
+        render();
+      });
+    });
+    render();
+    return { render: render, shown: function () { return current; } };
+  };
+  function mailPage() {
+    var root = document.querySelector(".mail-account[data-pieces]");
+    if (!root) return;
+    var pieces = JSON.parse(root.getAttribute("data-pieces") || "[]");
+    if (!pieces.length) return;
+    Caixa.load("conversations", pieces).then(function (rows) { Caixa.mail(root, rows); });
+  }
+
   function identitiesPage() {
     var root = document.querySelector(".identities[data-pieces]");
     if (!root) return;
@@ -438,7 +486,7 @@
     });
   }
 
-  function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); }
+  function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); mailPage(); }
   window.addEventListener("hashchange", mark);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
   else ready();

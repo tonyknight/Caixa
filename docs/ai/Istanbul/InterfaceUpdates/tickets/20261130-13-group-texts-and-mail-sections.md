@@ -3,18 +3,17 @@ id: 20261130-13-group-texts-and-mail-sections
 title: Group Texts and Mail sections
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Group Texts and Mail pages from Chattr's lists; Caixa.mail by label
 parent:
 depends_on:
 - 20261130-08-chattr-in-a-box-lists-and-entries-as-data
 - 20261130-09-the-base-page-and-the-sidebar
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -23,9 +22,9 @@ labels as filters and its conversations in a virtual list.
 
 ## Acceptance criteria
 
-- [ ] `Groups/Group Texts.html` shows the groups.
-- [ ] `Mail/<account>/<account>.html` lists the account's conversations, newest first, filtered by label.
-- [ ] `index.html` holds no mail list.
+- [x] `Groups/Group Texts.html` shows the groups.
+- [x] `Mail/<account>/<account>.html` lists the account's conversations, newest first, filtered by label.
+- [x] `index.html` holds no mail list.
 
 ## Context
 
@@ -37,8 +36,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -85,13 +84,33 @@ Current task: T02
   keeps only Sent's.
 - Verify: `pnpm --dir web exec vitest run shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest
   -q tests/test_web_server.py`.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`caixa/shell/chattr_lists.py`:** where Chattr's lists live in a box
+    (`.caixa/work/chattr/lists.json`), `load`, and `data_option`, which ticket 19 gives Chattr.
+  - **`caixa/shell/collections.py`:**
+    - `Groups/Group Texts.html`: one tile per group, linking to `Groups/<Name>/<Name>.html`;
+    - `Mail/Mail.html`: the accounts;
+    - `Mail/<account>/<account>.html` per account: its conversations as data, newest first,
+      linking to Chattr's conversation pages, and its labels (Inbox and Sent first);
+    - with no lists, each says there is nothing yet.
+  - **The drawing** now lets a section draw several pages (`{path: (heading, content)}`), and
+    keep data in each page's folder (a key with a folder).
+  - **`Caixa.mail`:** an account's conversations in a `Caixa.list`, by label.
+  - The sidebar's account links use the same folder naming (`account_page`).
+- **Files:** new `caixa/shell/chattr_lists.py`, `caixa/shell/collections.py`;
+  `caixa/shell/draw.py`, `sections.py`, `builtin.py`, `templates/shell.js`, `shell-base.html`;
+  new `tests/test_shell_collections.py` (4); `web/tests/shell-script.test.ts` (1 new).
+- **Errors:** mypy flagged the drawing hook's type once it could return several pages; it is
+  typed so.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_collections.py
+  tests/test_shell_draw.py tests/test_shell_data.py tests/test_shell_sidebar.py
+  tests/test_shell_dashboard.py tests/test_shell_identities.py tests/test_web_server.py`: all
+  passed. `pnpm --dir web exec vitest run shell-script`: 19 passed. mypy: 8 errors, the baseline.
+- **Review:** clean. The group pages these tiles link to are drawn by Caixa in ticket 15, with
+  the identity pages.
 
 ## Notes
 

@@ -61,6 +61,10 @@
 .identities-authoring[hidden], .workbar[hidden] { display:none; }
 .workbar { position:sticky; top:0; z-index:5; background:#88c0d0; color:#2e3440; padding:.5rem .8rem; border-radius:.5rem; }
 .tile.selected { border-color:var(--accent); background:var(--card); }
+.mail-row { display:flex; gap:.8rem; align-items:baseline; height:36px; box-sizing:border-box; padding:.4rem .2rem; border-bottom:1px solid var(--line); font-size:.88rem; white-space:nowrap; }
+.mail-row a { overflow:hidden; text-overflow:ellipsis; flex:1; } .mail-row .when, .mail-row .person, .mail-row .count { color:var(--muted); }
+.mail-labels { display:flex; flex-wrap:wrap; gap:.3rem; margin:.4rem 0; } .mail-labels button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); }
+.tile-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:.6rem; } .accounts { font-size:.95rem; }
 .shell-problem { background:var(--l1); border:1px solid var(--l3); border-radius:.5rem; padding:.5rem .8rem; font-size:.86rem; }
 .shell-scroll { overflow:auto; height:calc(100vh - 9rem); position:relative; }
 </style>{% endblock %}

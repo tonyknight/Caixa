@@ -314,3 +314,23 @@ describe('Caixa.authoring (ticket 20261130-12)', () => {
     expect((document.querySelector('.identities-authoring') as HTMLElement).hidden).toBe(true)
   })
 })
+
+describe('Caixa.mail (ticket 20261130-13)', () => {
+  it('shows the conversations newest first, few at a time, and filters by label', () => {
+    document.body.innerHTML = '<main class="shell-main"><div class="mail-account" data-pieces=\'[]\' data-labels=\'["Inbox","Sent"]\'>' +
+      '<div class="mail-labels"><button data-label="" aria-pressed="true">All</button><button data-label="Sent">Sent</button></div>' +
+      '<div class="mail-rows"></div></div></main>'
+    ;(0, eval)(SCRIPT)
+    const rows = Array.from({ length: 2000 }, (_, n) => ({
+      d: `2024-01-${String(1 + (n % 28)).padStart(2, '0')}`, t: `Subject ${n}`, p: 'Ana Costa', n: 1 + (n % 3),
+      l: n % 4 === 0 ? ['Sent'] : ['Inbox'], h: `../../People/A/Mail/x/${n}.html`,
+    }))
+    const view = window.Caixa.mail(document.querySelector('.mail-account'), rows)
+    expect(view.shown().length).toBe(2000)
+    expect(document.querySelectorAll('.mail-row').length).toBeLessThanOrEqual(500)
+    expect(document.querySelector('.mail-row a')!.getAttribute('href')).toBe('../../People/A/Mail/x/0.html')
+    ;(document.querySelector('[data-label="Sent"]') as HTMLElement).click()
+    expect(view.shown().length).toBe(500)
+    expect(view.shown().every((r: any) => r.l.includes('Sent'))).toBe(true)
+  })
+})
