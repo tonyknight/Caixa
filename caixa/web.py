@@ -89,6 +89,7 @@ PAGE_SCRIPTS = (
     ("document.js", b"/* Documents, over the page", "caixa"),
     ("documents-index.js", b"/* The documents' index", "caixa"),
     ("document-edit.js", b"/* Documents, corrected by their owner", "caixa"),
+    ("shell.js", b"/* The box's shell", "shell"),
 )
 #: The scripts sit at the end of a page; only this much of its end is looked at.
 SCRIPT_TAIL = 512 * 1024
@@ -102,6 +103,7 @@ def page_scripts() -> list[tuple[bytes, bytes]]:
     folders = {
         "chattr": Path(chattr.__file__).resolve().parent / "templates",
         "caixa": Path(__file__).resolve().parent / "documents" / "templates",
+        "shell": Path(__file__).resolve().parent / "shell" / "templates",
     }
     found = []
     for name, start, where in PAGE_SCRIPTS:

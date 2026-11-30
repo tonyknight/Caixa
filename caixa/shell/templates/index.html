@@ -1,0 +1,11 @@
+{% extends "shell-base.html" %}
+{% block main %}
+<h1>{{ box_name }}</h1>
+<p class="hint">Everything in the box, at a glance. Each card is the same size however much it holds.</p>
+<section class="shell-cards" aria-label="What the box holds">
+{% for card in cards %}<a class="shell-card{{ ' planned' if card.planned }}" href="{{ card.href }}" data-section="{{ card.key }}">
+<span class="label">{{ card.label }}</span><span class="count">{{ card.count_text }}</span><span class="line">{{ card.line }}</span>
+<span class="spark" aria-hidden="true">{% for bar in card.spark %}<i style="height:{{ bar }}%"></i>{% endfor %}</span>
+<span class="top">{{ card.top | join(", ") }}</span></a>
+{% endfor %}</section>
+{% endblock %}

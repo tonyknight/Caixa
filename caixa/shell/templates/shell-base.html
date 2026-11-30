@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body_attrs %} class="shell"{% endblock %}
+{% block head %}<style>
+.shell-app { display:flex; flex-wrap:wrap; min-height:100vh; }
+.shell-nav { flex:1 1 15rem; max-width:17.5rem; box-sizing:border-box; background:var(--panel); border-right:1px solid var(--line); padding:1.1rem .75rem; }
+.shell-nav .brand { font-weight:700; font-size:1.02rem; padding:0 .6rem; }
+.shell-nav .brand small { display:block; font-weight:400; color:var(--muted); font-size:.78rem; margin-bottom:.6rem; }
+.shell-nav h2 { margin:1.1rem .6rem .35rem; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.shell-nav a { display:flex; align-items:center; gap:.55rem; padding:.38rem .6rem; border-radius:.5rem; color:var(--fg); text-decoration:none; font-size:.92rem; }
+.shell-nav a:hover { background:var(--card); }
+.shell-nav a[aria-current="page"] { background:var(--accent); color:var(--on-accent); font-weight:600; }
+.shell-nav a.child { padding-left:1.7rem; font-size:.87rem; }
+.shell-nav a.planned { color:var(--muted); }
+.shell-nav .n { margin-left:auto; font-size:.76rem; opacity:.8; font-variant-numeric:tabular-nums; }
+.shell-main { flex:999 1 36rem; min-width:0; box-sizing:border-box; padding:1.4rem 1.8rem 2.5rem; }
+.shell-main h1 { font-size:1.45rem; margin:0 0 .3rem; }
+.shell-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(13.5rem, 1fr)); gap:.9rem; margin:1rem 0; }
+.shell-card { display:block; background:var(--card); border:1px solid var(--line); border-radius:.75rem; padding:.9rem 1rem; color:var(--fg); text-decoration:none; height:11.5rem; box-sizing:border-box; overflow:hidden; box-shadow:0 1px 2px var(--shadow); }
+.shell-card.planned { border-style:dashed; background:transparent; box-shadow:none; color:var(--muted); }
+.shell-card .label { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; font-weight:600; color:var(--muted); }
+.shell-card .count { display:block; font-size:1.5rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.shell-card .line { font-size:.8rem; color:var(--muted); display:block; height:2.3em; overflow:hidden; }
+.shell-card .spark { display:flex; align-items:flex-end; gap:2px; height:1.8rem; margin:.45rem 0; }
+.shell-card .spark i { flex:1; background:var(--accent); border-radius:1px; min-height:2px; }
+.shell-card .top { font-size:.78rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style>{% endblock %}
+{% block content %}
+<div class="shell-app">
+<nav class="shell-nav" aria-label="The box">
+<div class="brand"><a href="{{ home }}">{{ box_name }}</a><small>{{ span }}</small></div>
+{% for group in sidebar %}<h2>{{ group.label }}</h2>
+{% for entry in group.entries %}<a href="{{ entry.href }}"{% if entry.current %} aria-current="page"{% endif %} class="{{ 'child' if entry.child }}{{ ' planned' if entry.planned }}" data-section="{{ entry.key }}">{{ entry.label }}<span class="n">{{ entry.count_text }}</span></a>
+{% endfor %}{% endfor %}</nav>
+<main class="shell-main">
+{% block main %}{% endblock %}
+</main>
+</div>
+<script>{% include "shell.js" %}</script>
+{% endblock %}

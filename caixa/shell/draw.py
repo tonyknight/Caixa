@@ -1,0 +1,176 @@
+"""Drawing the shell (InterfaceUpdates R2, R14): the dashboard (`index.html`) and the page of every
+section that draws its own, each with the sidebar every page shares.
+
+The shell's facts (each section's count, the sidebar) are gathered once per draw. Every link is
+relative to the page it is on, so the pages work opened from disk. A page is written only when its
+text changed (through a `.part` file); a page no longer wanted (its section gone) is removed, with
+its folder when that is left empty. Every file drawn is recorded in `.caixa/shell-pages.json`, so
+reset finds them, and the next draw knows what is no longer wanted.
+
+A section's `draw` returns its page's content as HTML that Caixa made (escaping everything it was
+given), or `None` when another part of Caixa draws that page.
+"""
+
+from __future__ import annotations
+
+import json
+import posixpath
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional, Sequence
+from urllib.parse import quote
+
+from caixa.box import Box
+from caixa.shell.sections import GROUP_LABELS, GROUPS, Card, Section, sections
+
+TEMPLATES = Path(__file__).resolve().parent / "templates"
+RECORD = "shell-pages.json"
+HOME = "index.html"
+
+
+@dataclass
+class Drawn:
+    written: list[str] = field(default_factory=list)
+    unchanged: int = 0
+    removed: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Shell:
+    """What a section's `draw` is given: the box, the sections and their counts, and links."""
+
+    box: Box
+    sections: Sequence[Section]
+    counts: dict[str, int]
+
+    def href(self, target: str, here: str) -> str:
+        """`target` (a path in the box, perhaps with `#view`) as a link from the page `here`."""
+        path, _, view = target.partition("#")
+        relative = posixpath.relpath(path, posixpath.dirname(here) or ".")
+        return quote(relative, safe="/()") + (f"#{view}" if view else "")
+
+
+def _environment() -> Any:
+    import chattr
+    from jinja2 import ChoiceLoader, Environment, FileSystemLoader, select_autoescape
+
+    chattrs = Path(chattr.__file__).resolve().parent / "templates"
+    return Environment(
+        loader=ChoiceLoader([FileSystemLoader(str(TEMPLATES)), FileSystemLoader(str(chattrs))]),
+        autoescape=select_autoescape(["html"]),
+        keep_trailing_newline=False,
+    )
+
+
+def _count_text(section: Section, count: int) -> str:
+    return "not yet" if section.planned else f"{count:,}"
+
+
+def _sidebar(shell: Shell, here: str, current: Optional[str]) -> list[dict[str, Any]]:
+    groups = []
+    for group in GROUPS:
+        entries = [
+            {
+                "key": s.key, "label": s.label, "href": shell.href(s.page, here),
+                "count_text": _count_text(s, shell.counts[s.key]), "child": bool(s.parent),
+                "planned": s.planned, "current": s.key == current,
+            }  # fmt: skip
+            for s in shell.sections
+            if s.group == group
+        ]
+        if entries:
+            groups.append({"label": GROUP_LABELS[group], "entries": entries})
+    return groups
+
+
+def _spark(values: Sequence[float]) -> list[int]:
+    """A card's bars as heights, the highest 100."""
+    top = max((float(v) for v in values), default=0.0)
+    return [round(100 * float(v) / top) if top else 0 for v in values]
+
+
+def _cards(shell: Shell) -> list[dict[str, Any]]:
+    found = []
+    for s in shell.sections:
+        if s.parent:  # a card for the entry it sits under is enough
+            continue
+        card = (
+            Card(0, "Not imported yet") if s.planned
+            else s.card(shell.box) if s.card is not None
+            else Card(shell.counts[s.key], "")
+        )  # fmt: skip
+        found.append({
+            "key": s.key, "label": s.label, "href": shell.href(s.page, HOME),
+            "count_text": _count_text(s, card.count), "line": card.line,
+            "spark": _spark(card.spark), "top": list(card.top), "planned": s.planned,
+        })  # fmt: skip
+    return found
+
+
+def _write(box: Box, relative: str, text: str, drawn: Drawn) -> None:
+    target = box.root / relative
+    if target.is_file() and target.read_text(encoding="utf-8") == text:
+        drawn.unchanged += 1
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(target.name + ".part")
+    part.write_text(text, encoding="utf-8")
+    part.replace(target)
+    drawn.written.append(relative)
+
+
+def _record(box: Box) -> list[str]:
+    try:
+        found = json.loads((box.caixa_dir / RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [str(r) for r in found] if isinstance(found, list) else []
+
+
+def _tidy(box: Box, folder: Path) -> None:
+    root = box.root.resolve()
+    while folder.resolve() != root and folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+        folder = folder.parent
+
+
+def draw_shell(box: Box) -> Drawn:
+    """Draw the dashboard and every section's own page that changed (see the module text)."""
+    found = sections()
+    shell = Shell(box, found, {s.key: s.count(box) for s in found})
+    environment = _environment()
+    common = {"box_name": box.name, "span": ""}
+    pages: dict[str, str] = {}
+    pages[HOME] = environment.get_template("index.html").render(
+        title=box.name, home=HOME, sidebar=_sidebar(shell, HOME, None), cards=_cards(shell),
+        **common,
+    )  # fmt: skip
+    from markupsafe import Markup
+
+    for s in found:
+        if s.draw is None or s.path in pages:
+            continue
+        content = s.draw(box, shell)
+        if content is None:
+            continue
+        pages[s.path] = environment.get_template("section.html").render(
+            title=f"{s.label} · {box.name}", heading=s.label, content=Markup(content),
+            home=shell.href(HOME, s.path), sidebar=_sidebar(shell, s.path, s.key), **common,
+        )  # fmt: skip
+    drawn = Drawn()
+    for relative, text in pages.items():
+        _write(box, relative, text, drawn)
+    for old in _record(box):
+        if old not in pages:
+            gone = box.root / old
+            if gone.is_file():
+                gone.unlink()
+                _tidy(box, gone.parent)
+            drawn.removed.append(old)
+    (box.caixa_dir / RECORD).write_text(
+        json.dumps(sorted(pages), ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
+    return drawn
+
+
+__all__ = ["Drawn", "HOME", "RECORD", "Shell", "draw_shell"]

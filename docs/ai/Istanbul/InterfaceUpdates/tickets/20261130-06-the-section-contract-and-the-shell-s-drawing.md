@@ -13,7 +13,7 @@ depends_on:
 - 20261130-01-the-pdfs-on-today-s-index
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -38,7 +38,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 **Design (new package `caixa/shell/`):**
 
@@ -110,7 +110,7 @@ Current task: T02
   - `shell.js` is in `PAGE_SCRIPTS`, and its hash in `box_csp()`.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_draw.py
   tests/test_shell_sections.py tests/test_documents_view.py`, then mypy.
-
+- [x] done
 ### T03: Reset knows the shell's pages
 
 - Files: `caixa/reset.py`; `tests/test_shell_draw.py`.
