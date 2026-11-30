@@ -80,9 +80,32 @@ Current task:
 ## Completion report
 
 - **Outcome:**
-- **Files:**
+  - **`People/Names to match.html`** (section `names`, beneath Caixa ▸ Unrecognized, counting
+    the authors waiting). **Needs you's** "Names to match" links to it.
+  - **From disk:** the names waiting, most items first, each with where it came from and how
+    many items: every author, and the first 500 tags in file names. Tabs by source filter them.
+  - **Served:** `Caixa.namesToMatch` asks `identities.names` and draws each name with its best
+    match and why, and **Match**, **Another…** (found by name through `people.list`), **New
+    identity** (with a kind: business for an author, otherwise person), **Just a tag**, and
+    **Undo** for a decided name. Each goes through `Caixa.change`, so the work bar shows what
+    waits to be drawn.
+  - **The sidebar** works out each entry's depth from its ancestors, so a section can sit
+    beneath a child.
+- **Files:** new `caixa/shell/names_page.py`; `caixa/shell/builtin.py`, `dashboard.py`,
+  `draw.py`, `templates/shell.js`, `templates/shell-base.html`; new
+  `tests/test_shell_names_page.py` (4 tests); `tests/test_shell_sections.py`;
+  `web/tests/shell-script.test.ts` (4 new).
 - **Errors:**
-- **Verify:**
+  - Ticket 16's script test left an unhandled error (its page has no calendar), which makes
+    vitest fail the run. The identity page now skips a calendar or entries list it does not
+    have.
+  - The criterion "reached from Caixa ▸ Unrecognized" was unmet while the page sat under All,
+    so it moved beneath Unrecognized.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_*.py tests/test_web_server.py
+  tests/test_identities_*.py`: 97 passed (then 50 shell tests after the sidebar move).
+  `pnpm --dir web exec vitest run shell-script`: 28 passed, no errors. mypy: 8 errors, the
+  baseline.
+- **Review:** clean. The page's file name follows R10's name, "Names to match".
 
 ## Notes
 
