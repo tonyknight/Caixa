@@ -3,17 +3,17 @@ id: 20261130-08-chattr-in-a-box-lists-and-entries-as-data
 title: 'Chattr in a box: lists and entries as data'
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: 'Chattr''s data mode: entries as pieces, lists as JSON, no person/group/index
+  pages'
 parent:
 depends_on:
 - 20261130-06-the-section-contract-and-the-shell-s-drawing
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -22,10 +22,10 @@ group pages. On its own, it draws them as today.
 
 ## Acceptance criteria
 
-- [ ] With Caixa's option, Chattr writes each person's and group's counts by source, span and handles, and each mail conversation's account, labels, date, subject, person and count, as data.
-- [ ] With the option, each person's and group's entries are written per year as `{t, source, html}`, rendered by Chattr's own templates.
-- [ ] With the option, no `index.html`, person page or group page is written; conversation and mail pages are unchanged.
-- [ ] Without the option, Chattr behaves as today, and its tests pass.
+- [x] With Caixa's option, Chattr writes each person's and group's counts by source, span and handles, and each mail conversation's account, labels, date, subject, person and count, as data.
+- [x] With the option, each person's and group's entries are written per year as `{t, source, html}`, rendered by Chattr's own templates.
+- [x] With the option, no `index.html`, person page or group page is written; conversation and mail pages are unchanged.
+- [x] Without the option, Chattr behaves as today, and its tests pass.
 
 ## Context
 
@@ -37,8 +37,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design (Chattr, `tools/chattr/src/chattr/pages.py` and `commands.py`):**
 
@@ -94,13 +94,34 @@ Current task: T02
   - `publish(..., data=…)` and `publish_index(..., data=…)` work.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tools/chattr/tests/test_render_data.py
   tools/chattr/tests/test_render_workers.py tools/chattr/tests/test_rebuild.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **The data mode,** `render_pages(..., data={"callback", "lists"})`: no index, person or group
+    page. Each person's and group's entries become pieces by year in `<folder>/.data/`, 250
+    entries to a piece, each calling the loader Chattr is given.
+  - **One template:** each entry is drawn by `entry.html`, which `page.html` now includes, so a
+    page and its data cannot drift apart. Chattr's 55 page tests pass unchanged.
+  - **The lists** go to `data["lists"]` as JSON: people (named, handles), groups, each one's
+    counts by source, span and years with their pieces, and mail conversations.
+  - **Unchanged pieces** are not written again (the pages' fingerprints). Old pieces are removed
+    with the pages.
+  - **Workers** carry the option, and their pieces are recorded (pieces are named by count, so
+    the parent knows them).
+  - **`publish` and `publish_index`** pass it on. Without it, Chattr is as before. Caixa does not
+    turn it on until ticket 19.
+- **Files:** `tools/chattr/src/chattr/pages.py`, `commands.py`, `templates/page.html`, new
+  `templates/entry.html`; new `tools/chattr/tests/test_render_data.py` (6 tests).
+- **Errors:** a test first built Chattr's settings from a module that does not exist
+  (`chattr.config.Settings.load` is the way).
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tools/chattr/tests/test_render_data.py
+  tools/chattr/tests/test_render_workers.py tools/chattr/tests/test_rebuild.py
+  tools/chattr/tests/test_render_pages.py tools/chattr/tests/test_render_unchanged.py
+  tools/chattr/tests/test_render_mail.py tests/test_chattr_collectors.py`: all passed (60, 118).
+  mypy: Caixa 8 and Chattr 3, both their baselines.
+- **Review:** clean. A year with very long entries could make a piece larger than 2 MB, since
+  pieces go by count. This is unlikely at 250 entries, and noted for ticket 15.
 
 ## Notes
 
