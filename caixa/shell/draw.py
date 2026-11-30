@@ -42,6 +42,8 @@ class Shell:
     box: Box
     sections: Sequence[Section]
     counts: dict[str, int]
+    #: {section: {key: [the pieces' links, from the section's page]}} (`caixa.shell.data`)
+    pieces: dict[str, dict[str, list[str]]] = field(default_factory=dict)
 
     def href(self, target: str, here: str) -> str:
         """`target` (a path in the box, perhaps with `#view`) as a link from the page `here`."""
@@ -147,6 +149,19 @@ def draw_shell(box: Box) -> Drawn:
     )  # fmt: skip
     from markupsafe import Markup
 
+    from caixa.shell.data import FOLDER, pieces
+
+    for s in found:  # each section's data, beside its page (D11), before its page is drawn
+        if s.data is None:
+            continue
+        folder = posixpath.dirname(s.path)
+        for key, rows in s.data(box).items():
+            links = []
+            for name, text in pieces(key, rows):
+                relative = posixpath.join(folder, FOLDER, name)
+                pages[relative] = text
+                links.append(shell.href(relative, s.path))
+            shell.pieces.setdefault(s.key, {})[key] = links
     for s in found:
         if s.draw is None or s.path in pages:
             continue
