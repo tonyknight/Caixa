@@ -11,7 +11,9 @@
      most 500, as the container scrolls.
    - Served (never from disk), a category or subcategory in the sidebar takes identities dropped
      on it (the drag carries application/x-caixa-identities, a JSON list of their ids) and asks
-     Caixa to sort them there (people.categorize); Unassigned takes them out of every category. */
+     Caixa to sort them there (people.categorize); Unassigned takes them out of every category.
+   - What only Caixa running can do (data-served: Needs you's buttons, the authoring tools) is
+     shown when served, and stays hidden from disk. */
 (function () {
   var Caixa = window.Caixa = window.Caixa || {};
   var MAX = 500, MARGIN = 20, PREFIX = "Caixa.piece(";
@@ -148,7 +150,13 @@
       else link.removeAttribute("aria-current");
     });
   }
-  function ready() { mark(); targets(); }
+  Caixa.reveal = function () {
+    if (!Caixa.served()) return;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-served]"), function (element) {
+      element.hidden = false;
+    });
+  };
+  function ready() { mark(); targets(); Caixa.reveal(); }
   window.addEventListener("hashchange", mark);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
   else ready();

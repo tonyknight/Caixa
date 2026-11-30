@@ -121,3 +121,24 @@ describe('dropping identities on a category (ticket 20261130-09)', () => {
     expect(fetching).not.toHaveBeenCalled()
   })
 })
+
+describe("Needs you's buttons (ticket 20261130-10)", () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<main class="shell-main"><a class="pill" href="#" data-served hidden>Match</a></main>'
+  })
+
+  it('served: they are shown', () => {
+    ;(0, eval)(SCRIPT)
+    window.Caixa.served = () => true
+    window.Caixa.reveal()
+    expect((document.querySelector('[data-served]') as HTMLElement).hidden).toBe(false)
+  })
+
+  it('from disk: they stay hidden', () => {
+    ;(0, eval)(SCRIPT)
+    document.body.innerHTML = '<main class="shell-main"><a class="pill" href="#" data-served hidden>Match</a></main>'
+    window.Caixa.served = () => false
+    window.Caixa.reveal()
+    expect((document.querySelector('[data-served]') as HTMLElement).hidden).toBe(true)
+  })
+})

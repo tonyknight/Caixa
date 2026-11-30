@@ -3,17 +3,17 @@ id: 20261130-10-the-dashboard
 title: The dashboard
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: 'Dashboard: totals, years by source, collection cards, identities, Needs you,
+  recent'
 parent:
 depends_on:
 - 20261130-09-the-base-page-and-the-sidebar
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -22,10 +22,10 @@ or per-item list.
 
 ## Acceptance criteria
 
-- [ ] `index.html` shows the four totals, the timeline by source, one card per section (dashed for sources not yet imported), Identities by category and kind, Needs you, and Recently added (the last five imports).
-- [ ] Every card has the same size whatever the counts.
-- [ ] `index.html` holds no per-identity or per-item list.
-- [ ] Needs you has buttons only when served.
+- [x] `index.html` shows the four totals, the timeline by source, one card per section (dashed for sources not yet imported), Identities by category and kind, Needs you, and Recently added (the last five imports).
+- [x] Every card has the same size whatever the counts.
+- [x] `index.html` holds no per-identity or per-item list.
+- [x] Needs you has buttons only when served.
 
 ## Context
 
@@ -37,8 +37,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design (`caixa/shell/dashboard.py`, new; `templates/index.html`):**
 
@@ -90,13 +90,37 @@ Current task: T02
 - GREEN: served, they are shown; from disk they stay hidden.
 - Verify: `pnpm --dir web exec vitest run shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest
   -q tests/test_web_server.py`.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
+  - **`caixa/shell/dashboard.py`:**
+    - totals: items, identities, size on disk, years;
+    - the years by source, on one scale, from the first year to the last;
+    - identities by category and by kind, never a name;
+    - Needs you: names to match, identities to sort, documents to review;
+    - the five newest imports.
+  - **The size** leaves out the shell's own pages and data, so drawing the dashboard does not
+    change it, and a second draw writes nothing.
+  - **Cards:** one per collection, every one 11.5 rem high. The built-ins say what they hold
+    (group conversations; conversations and accounts; documents and how many to review).
+  - **Served only:** Needs you's buttons carry `data-served` and are hidden. `Caixa.reveal()`
+    (in `shell.js`) shows them when Caixa is running.
+- **Files:** new `caixa/shell/dashboard.py`; `caixa/shell/builtin.py`, `draw.py`,
+  `templates/index.html`, `shell-base.html`, `shell.js`; new `tests/test_shell_dashboard.py`
+  (7); `web/tests/shell-script.test.ts` (2 new).
 - **Errors:**
-- **Verify:**
+  - The size first counted the shell's own pages, so each draw changed `index.html`. Caught by
+    the existing "a second draw writes nothing" test.
+  - A test helper expected one class per section.
+  - A from-disk script test ran in jsdom's `http:` page.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_dashboard.py
+  tests/test_shell_draw.py tests/test_shell_sidebar.py tests/test_shell_sections.py
+  tests/test_shell_data.py tests/test_web_server.py`: 25 and 26 passed. `pnpm --dir web exec
+  vitest run shell-script`: 9 passed. mypy: 8 errors, the baseline.
+- **Review:** clean. Names to match links to Unrecognized until its page exists (ticket 17).
+  Walking the box for its size is quick at the maintainer's scale; the full-scale budget is D14's
+  later work.
 
 ## Notes
 
