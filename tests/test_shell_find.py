@@ -78,3 +78,22 @@ def test_the_find_index_goes_with_a_reset(box: Box) -> None:
     reset_box(box)
     assert not (box.root / ".data" / "find-1.js").exists()
 
+
+
+# --- The find box (T02) ---------------------------------------------------------------------------
+
+
+def _find_box(page: str) -> re.Match[str] | None:
+    return re.search(r'<form class="shell-find" role="search" data-home="([^"]*)" hidden>', page)
+
+
+def test_the_find_box_is_on_every_page(box: Box) -> None:
+    for relative, home in (
+        ("index.html", "index.html"),
+        ("People/People.html", "../index.html"),
+        ("People/Ana Costa/Ana Costa.html", "../../index.html"),
+        ("Documents/PDF/PDF.html", "../../index.html"),
+    ):
+        found = _find_box((box.root / relative).read_text("utf-8"))
+        assert found and found.group(1) == home, relative
+

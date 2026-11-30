@@ -86,6 +86,12 @@
 .cal-week.l1 { background:var(--l1); } .cal-week.l2 { background:var(--l2); } .cal-week.l3 { background:var(--l3); } .cal-week.l4 { background:var(--l4); }
 .identity.live .entries-static { display:none; } .entries-static { list-style:none; padding:0; }
 .identity-entries { height:auto; max-height:none; overflow:visible; }
+.shell-find { margin:.2rem .3rem .4rem; position:relative; } .shell-find[hidden] { display:none; }
+.find-input { width:100%; box-sizing:border-box; padding:.4rem .6rem; border-radius:.5rem; border:1px solid var(--line); background:var(--card); color:var(--fg); }
+.find-results { position:absolute; z-index:20; left:0; width:26rem; max-width:80vw; max-height:70vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:.5rem; padding:.4rem .6rem; box-shadow:0 6px 24px rgba(0,0,0,.25); }
+.find-group h3 { margin:.5rem 0 .2rem; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.find-group ul { list-style:none; padding:0; margin:0; } .find-group li { padding:.15rem 0; font-size:.88rem; }
+.find-group small { display:block; color:var(--muted); font-size:.76rem; } .find-results .shell-nav a, .find-group a { display:inline; padding:0; }
 .shell-problem { background:var(--l1); border:1px solid var(--l3); border-radius:.5rem; padding:.5rem .8rem; font-size:.86rem; }
 .shell-scroll { overflow:auto; height:calc(100vh - 9rem); position:relative; }
 </style>{% endblock %}
@@ -93,6 +99,7 @@
 <div class="shell-app">
 <nav class="shell-nav" aria-label="The box">
 <div class="brand"><a href="{{ home }}">{{ box_name }}</a><small>{{ box_span }}</small></div>
+<form class="shell-find" role="search" data-home="{{ box_home or home }}" hidden><input type="search" class="find-input" placeholder="Find a name, a title, a tag…" aria-label="Find a name, a title or a tag" autocomplete="off"><div class="find-results" aria-live="polite" hidden></div></form>
 {% for group in sidebar %}<h2>{{ group.label }}</h2>
 {% for entry in group.entries %}{% if entry.planned %}<span class="depth-{{ entry.depth }} planned" data-section="{{ entry.key }}">{{ entry.label }}<span class="n">{{ entry.count_text }}</span></span>
 {% else %}<a href="{{ entry.href }}"{% if entry.current %} aria-current="page"{% endif %} class="depth-{{ entry.depth }}{{ ' planned' if entry.planned }}"{% if entry.category is not none %} data-category="{{ entry.category }}"{% endif %}{% if entry.sub is not none %} data-sub="{{ entry.sub }}"{% endif %} data-section="{{ entry.key }}">{{ entry.label }}<span class="n">{{ entry.count_text }}</span></a>

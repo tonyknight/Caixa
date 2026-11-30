@@ -3,18 +3,17 @@ id: 20261130-18-find-and-search
 title: Find and search
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
+closed: 2026-11-30
 notes: ''
 parent:
 depends_on:
 - 20261130-07-data-files-and-the-loader
 - 20261130-09-the-base-page-and-the-sidebar
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -23,8 +22,8 @@ also searches inside documents.
 
 ## Acceptance criteria
 
-- [ ] From disk, find returns identities, documents and tags by name, loading only the pieces for the letters typed.
-- [ ] Served, the find box also searches inside documents (full text and meaning) and shows results by section.
+- [x] From disk, find returns identities, documents and tags by name, loading only the pieces for the letters typed.
+- [x] Served, the find box also searches inside documents (full text and meaning) and shows results by section.
 
 ## Context
 
@@ -36,8 +35,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -90,13 +89,37 @@ Current task: T02
     earlier one.
 - Verify: `pnpm --dir web exec vitest run shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest
   -q tests/test_shell_find.py tests/test_shell_documents.py tests/test_web_server.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **The find index** (`caixa/shell/find.py`, the hidden section `find`) is written at the box's
+    root: `.data/find-<letter>-N.js`, plus the manifest `.data/find-1.js`. Its rows are:
+    - identities, with their other names, never the owner;
+    - Chattr's groups;
+    - documents (title, year and author, found by their tags too);
+    - tags, both those recorded and those in the owner's file names, but a tag that names an
+      identity.
+  - **The find box** is in the base page's sidebar, on every shell page and every document page.
+    It is hidden until the script shows it, and its `data-home` is the page's link to the
+    dashboard.
+  - **`Caixa.find`** loads the manifest, then only the pieces for the first letter typed. Every
+    word typed must begin a word of the name or of its other names. Results are grouped as
+    Identities, Group Texts, Documents and Tags, eight each with "and N more". Served, it adds
+    **Inside documents** from `documents.search` (full text and meaning): title and page,
+    snippet with its matches marked, a link to the file at `#page=N`. A later question's answer
+    replaces an earlier one; Escape clears.
+- **Files:** new `caixa/shell/find.py`; `caixa/shell/builtin.py`, `draw.py` (`box_home` for
+  pages the shell does not draw), `templates/shell-base.html`, `templates/shell.js`; new
+  `tests/test_shell_find.py` (5 tests); `tests/test_shell_sections.py`;
+  `web/tests/shell-script.test.ts` (2 new).
+- **Errors:** the import also records the tags in file names in `document_tags` (folded). The
+  first merge dropped a tag found in both places; it now keeps the owner's spelling.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_*.py tests/test_web_server.py
+  tests/test_documents_view.py tests/test_documents_pages.py`: 107 passed.
+  `pnpm --dir web exec vitest run shell-script`: 30 passed. mypy: 8 errors, the baseline.
+- **Review:** clean. Mail subjects are not in the find index: Mail's own page filters them, and
+  at 400,000 items they would outgrow the index.
 
 ## Notes
 

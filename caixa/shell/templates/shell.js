@@ -808,6 +808,127 @@
     });
   }
 
+  var FOUND = [["identity", "Identities"], ["group", "Group Texts"], ["document", "Documents"], ["tag", "Tags"]];
+  var SHOWN = 8;
+  function letterOf(word) {
+    var c = fold(word).charAt(0);
+    if (c >= "a" && c <= "z") return c;
+    return /[0-9]/.test(c) ? "0" : "_";
+  }
+  function marked(text) {  // a snippet, its matches between [ and ]
+    var span = document.createElement("small");
+    String(text || "").split(/(\[[^\]]*\])/).forEach(function (part) {
+      if (/^\[.*\]$/.test(part)) {
+        var mark = document.createElement("mark");
+        mark.textContent = part.slice(1, -1);
+        span.appendChild(mark);
+      } else span.appendChild(document.createTextNode(part));
+    });
+    return span;
+  }
+  Caixa.find = function (form) {
+    if (form.__find) return form.__find;
+    form.hidden = false;
+    var input = form.querySelector(".find-input"), results = form.querySelector(".find-results");
+    var home = form.getAttribute("data-home") || "index.html";
+    var base = home.slice(0, Math.max(0, home.length - "index.html".length));
+    var manifest = null, letters = {}, asked = 0;
+    function pieces() {
+      if (!manifest) manifest = Caixa.load("find", [base + ".data/find-1.js"]).then(function (rows) {
+        var found = {};
+        rows.forEach(function (row) { found[row.l] = row.p; });
+        return found;
+      });
+      return manifest;
+    }
+    function rowsFor(letter) {
+      if (!letters[letter]) letters[letter] = pieces().then(function (found) {
+        var hrefs = (found[letter] || []).map(function (href) { return base + href; });
+        return hrefs.length ? Caixa.load("find-" + letter, hrefs) : [];
+      });
+      return letters[letter];
+    }
+    function matches(row, words) {
+      var have = [row.n].concat(row.a || []).join(" ").split(/\s+/).map(fold);
+      return words.every(function (word) { return have.some(function (h) { return h.indexOf(word) === 0; }); });
+    }
+    function group(label, items) {
+      var section = document.createElement("section");
+      section.className = "find-group";
+      var heading = document.createElement("h3");
+      heading.textContent = label;
+      var list = document.createElement("ul");
+      items.slice(0, SHOWN).forEach(function (item) {
+        var li = document.createElement("li");
+        var link = document.createElement("a");
+        link.href = item.href; link.textContent = item.label;
+        li.appendChild(link);
+        if (item.under) li.appendChild(item.under);
+        list.appendChild(li);
+      });
+      if (items.length > SHOWN) {
+        var more = document.createElement("li");
+        more.textContent = "and " + (items.length - SHOWN).toLocaleString() + " more";
+        list.appendChild(more);
+      }
+      section.appendChild(heading); section.appendChild(list);
+      return section;
+    }
+    function under(text) {
+      if (!text) return null;
+      var small = document.createElement("small");
+      small.textContent = text;
+      return small;
+    }
+    function show(found, inside) {
+      results.textContent = "";
+      FOUND.forEach(function (kind) {
+        var items = found.filter(function (row) { return row.k === kind[0]; })
+          .map(function (row) { return { label: row.n, href: base + row.h, under: under(row.s) }; });
+        if (items.length) results.appendChild(group(kind[1], items));
+      });
+      if (inside && inside.length) {
+        results.appendChild(group("Inside documents", inside.map(function (hit) {
+          return { label: (hit.title || hit.original_filename) + ", page " + hit.page,
+                   href: base + encodeURI(hit.file_path || "") + "#page=" + hit.page, under: marked(hit.snippet) };
+        })));
+      }
+      if (!results.childNodes.length) {
+        var none = document.createElement("p");
+        none.className = "find-none";
+        none.textContent = "Nothing is called that.";
+        results.appendChild(none);
+      }
+      results.hidden = false;
+    }
+    function run() {
+      var text = input.value.trim();
+      var n = ++asked;
+      if (!text) { results.hidden = true; results.textContent = ""; return Promise.resolve(null); }
+      var words = fold(text).split(/\s+/).filter(Boolean);
+      var local = rowsFor(letterOf(words[0])).then(function (rows) {
+        return rows.filter(function (row) { return matches(row, words); });
+      });
+      var inside = Caixa.served()
+        ? Caixa.rpc("documents.search", { query: text, limit: 10 }).then(function (r) { return r.hits || []; }, function () { return []; })
+        : Promise.resolve(null);
+      return Promise.all([local, inside]).then(function (both) {
+        if (n !== asked) return null;  // a later question was asked meanwhile
+        show(both[0], both[1]);
+        return both;
+      });
+    }
+    input.addEventListener("input", function () { run(); });
+    input.addEventListener("keydown", function (event) { if (event.key === "Escape") { input.value = ""; run(); } });
+    form.addEventListener("submit", function (event) { event.preventDefault(); run(); });
+    form.__find = { run: run };
+    return form.__find;
+  };
+  function findBox() {
+    var form = document.querySelector(".shell-find");
+    if (form) Caixa.find(form);
+  }
+
   function identitiesPage() {
     var root = document.querySelector(".identities[data-pieces]");
     if (!root) return;
@@ -824,7 +945,7 @@
     if (root) { Caixa.identityPage(root); Caixa.identityTools(root); }
   }
 
-  function ready() { mark(); targets(); Caixa.reveal(); identitiesPage(); mailPage(); identityPage(); namesPage(); }
+  function ready() { mark(); targets(); Caixa.reveal(); findBox(); identitiesPage(); mailPage(); identityPage(); namesPage(); }
   Caixa.ready = ready;  // (for a page whose parts arrive later, and the tests)
   window.addEventListener("hashchange", mark);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);

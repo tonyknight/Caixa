@@ -179,7 +179,8 @@ def chrome(box: Box) -> Callable[..., dict[str, Any]]:
     span = _span(box)
 
     def for_page(page: str, current: Optional[str] = None) -> dict[str, Any]:
-        return {"sidebar": _sidebar(shell, page, current), "box_name": box.name, "box_span": span}
+        return {"sidebar": _sidebar(shell, page, current), "box_name": box.name, "box_span": span,
+                "box_home": shell.href(HOME, page)}  # fmt: skip
 
     return for_page
 

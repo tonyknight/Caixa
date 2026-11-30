@@ -579,3 +579,72 @@ describe('Caixa.namesToMatch (ticket 20261130-17)', () => {
     expect(shown).toEqual(['Viagem'])
   })
 })
+
+describe('Caixa.find (ticket 20261130-18)', () => {
+  const page = '<nav class="shell-nav"><form class="shell-find" role="search" data-home="../index.html" hidden>' +
+    '<input type="search" class="find-input"><div class="find-results" hidden></div></form></nav><main class="shell-main"></main>'
+  const ana = { n: 'Ana Costa', k: 'identity', h: 'People/Ana%20Costa/Ana%20Costa.html', s: 'Person', a: ['Aninhas'] }
+  const texts: Record<string, string> = {
+    '../.data/find-1.js': piece('find', 1, 1, [{ l: 'a', p: ['.data/find-a-1.js'] }, { l: 'c', p: ['.data/find-c-1.js'] }, { l: 's', p: ['.data/find-s-1.js'] }]),
+    '../.data/find-a-1.js': piece('find-a', 1, 1, [ana]),
+    '../.data/find-c-1.js': piece('find-c', 1, 1, [ana, { n: 'Costa Family', k: 'group', h: 'Groups/Costa%20Family/Costa%20Family.html', s: '120 items', a: [] }]),
+    '../.data/find-s-1.js': piece('find-s', 1, 1, [{ n: 'School trip', k: 'document', h: 'Documents/PDF/2024/x.pdf', s: '2024', a: ['Travel'] }]),
+  }
+  const settle = async () => { for (let n = 0; n < 6; n++) await new Promise(resolve => setTimeout(resolve, 0)) }
+  const groups = () => Array.from(document.querySelectorAll('.find-group')).map(g =>
+    [g.querySelector('h3')!.textContent, Array.from(g.querySelectorAll('a')).map(a => [a.textContent, a.getAttribute('href')])])
+  const type = async (find: any, text: string) => {
+    ;(document.querySelector('.find-input') as HTMLInputElement).value = text
+    await find.run()
+  }
+
+  it('from disk: shows the box, loads only the letter typed, and groups by section', async () => {
+    document.body.innerHTML = page
+    window.Caixa.served = () => false
+    const injected: string[] = []
+    window.Caixa.inject = (src: string) => {
+      injected.push(src)
+      setTimeout(() => (0, eval)(texts[src]), 0)
+    }
+    const find = window.Caixa.find(document.querySelector('.shell-find'))
+    expect((document.querySelector('.shell-find') as HTMLElement).hidden).toBe(false)
+    await type(find, 'cost')
+    expect(injected).toEqual(['../.data/find-1.js', '../.data/find-c-1.js'])
+    expect(groups()).toEqual([
+      ['Identities', [['Ana Costa', '../People/Ana%20Costa/Ana%20Costa.html']]],
+      ['Group Texts', [['Costa Family', '../Groups/Costa%20Family/Costa%20Family.html']]],
+    ])
+    await type(find, 'aninh')  // another name
+    expect(groups()).toEqual([['Identities', [['Ana Costa', '../People/Ana%20Costa/Ana%20Costa.html']]]])
+    await type(find, 'ana fam')  // every word must begin a word
+    expect(groups()).toEqual([])
+    await type(find, '')
+    expect((document.querySelector('.find-results') as HTMLElement).hidden).toBe(true)
+  })
+
+  it('served: adds what is inside the documents, and the latest answer wins', async () => {
+    document.body.innerHTML = page
+    let slow: (() => void) | null = null
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: any) => {
+      if (url === '/api/caixa/rpc') {
+        const query = JSON.parse(init.body).params.query
+        const hits = [{ item_id: 'pdf:1', title: query === 'school' ? 'School trip' : 'Old answer', page: 2,
+                        snippet: 'a [school] visit', file_path: 'Documents/PDF/2024/x y.pdf' }]
+        if (query === 'sch') await new Promise<void>(resolve => { slow = resolve })
+        return { ok: true, json: async () => ({ ok: true, result: { hits } }) }
+      }
+      return { ok: true, text: async () => texts[url] }
+    }))
+    window.Caixa.served = () => true
+    const find = window.Caixa.find(document.querySelector('.shell-find'))
+    ;(document.querySelector('.find-input') as HTMLInputElement).value = 'sch'
+    const first = find.run()
+    await settle()
+    await type(find, 'school')
+    slow!(); await first
+    const shown = groups()
+    expect(shown.map(g => g[0])).toEqual(['Documents', 'Inside documents'])
+    expect(shown[1][1]).toEqual([['School trip, page 2', '../Documents/PDF/2024/x%20y.pdf#page=2']])
+    expect(document.querySelector('.find-group mark')?.textContent).toBe('school')
+  })
+})
