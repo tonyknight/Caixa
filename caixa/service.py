@@ -1066,7 +1066,16 @@ class Service:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
-            self._index_follows_documents(box, progress)
+            try:
+                self._index_follows_documents(box, progress)
+            except Cancelled:
+                raise
+            except Exception as error:  # the import is done and kept; only the index waits
+                traceback.print_exc()
+                result.setdefault("warnings", []).append(
+                    f"The index was not redrawn ({type(error).__name__}: {error}); "
+                    "Update the pages draws it."
+                )
         undo.note_moves(box, result.pop("moved", []))
         return result
 

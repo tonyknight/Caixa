@@ -264,6 +264,33 @@ def test_a_pdf_import_redraws_todays_index(
         service.close()
 
 
+def test_an_index_that_cannot_be_redrawn_costs_only_a_warning(
+    tmp_path: Path, pdf_family: Any, monkeypatch: Any
+) -> None:
+    from caixa.service import Service
+
+    pdfs = tmp_path / "pdfs"
+    pdfs.mkdir()
+    shutil.copyfile(pdf_family.root / "scan_00482.pdf", pdfs / "scan_00482.pdf")
+    service = Service(roots=[tmp_path])
+    try:
+        service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
+        service.call(
+            "settings.set", {"values": {"documents.ocr": False, "documents.enrich": False}}
+        )
+
+        def broken(*args: Any) -> None:
+            raise OSError("the disk is full")
+
+        monkeypatch.setattr(Service, "_index_follows_documents", broken)
+        done = service.wait(service.import_start("pdf", str(pdfs))["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert done["result"]["inserted"] == 1
+        assert any("index was not redrawn" in w for w in done["result"]["warnings"])
+    finally:
+        service.close()
+
+
 # --- Search in the window (ticket 20261124-18) ---------------------------------------------------
 
 
