@@ -1,0 +1,127 @@
+"""The box's own sections (D2, D10, D12), registered on import.
+
+- **Caixa**: All (every identity, and the handles and names waiting for one), with Unrecognized and
+  Unassigned under it.
+- **Identities**: Family, Friends, Business and Acquaintances.
+- **Collections**: Group Texts, Mail, Documents with PDF under it; Photos, Video, Audio and Notes
+  are planned.
+
+The identities are views of `People/People.html`. The owner is not counted among them: the box is
+theirs.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from typing import Any, Callable
+
+from caixa.shell.sections import Section, register
+
+PEOPLE = "People/People.html"
+
+
+def _master(box: Any, sql: str, *params: Any) -> int:
+    if not box.master_path.exists():
+        return 0
+    with box.master(read_only=True) as master:
+        try:
+            row = master.connection.execute(sql, params).fetchone()
+        except sqlite3.Error:
+            return 0
+    return int(row[0] or 0) if row else 0
+
+
+def _chattr(box: Any, sql: str) -> int:
+    database = box.work_dir("chattr") / "Database" / "chattr.sqlite"
+    if not database.is_file():
+        return 0
+    with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        try:
+            row = db.execute(sql).fetchone()
+        except sqlite3.Error:
+            return 0
+    return int(row[0] or 0) if row else 0
+
+
+def _unresolved(box: Any) -> int:
+    """Handles no one is named for yet (Chattr's Unrecognized)."""
+    database = box.work_dir("chattr") / "Database" / "chattr.sqlite"
+    if not database.is_file():
+        return 0
+    from chattr.database_manager import unresolved_rows
+
+    with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        try:
+            return len(unresolved_rows(db))
+        except sqlite3.Error:
+            return 0
+
+
+def _in_category(category: str) -> Callable[[Any], int]:
+    def count(box: Any) -> int:
+        return _master(
+            box, "SELECT COUNT(*) FROM people WHERE is_owner = 0 AND category = ?", category
+        )
+
+    return count
+
+
+def _waiting_authors(box: Any) -> int:
+    return _master(
+        box, "SELECT COUNT(*) FROM found_names WHERE source = 'author' AND status = 'pending'"
+    )
+
+
+def _unrecognized(box: Any) -> int:
+    return _unresolved(box) + _waiting_authors(box) + _in_category("unrecognized")(box)
+
+
+def _all(box: Any) -> int:
+    people = _master(box, "SELECT COUNT(*) FROM people WHERE is_owner = 0")
+    return people + _unresolved(box) + _waiting_authors(box)
+
+
+def _pdfs(box: Any) -> int:
+    from caixa.documents.view import pdf_count
+
+    return pdf_count(box)
+
+
+def _nothing(box: Any) -> int:
+    return 0
+
+
+BUILT_IN = (
+    Section("all", "All", "caixa", 10, f"{PEOPLE}#all", _all),
+    Section("unrecognized", "Unrecognized", "caixa", 11, f"{PEOPLE}#unrecognized",
+            _unrecognized, parent="all"),
+    Section("unassigned", "Unassigned", "caixa", 12, f"{PEOPLE}#unassigned",
+            lambda box: _master(box, "SELECT COUNT(*) FROM people WHERE is_owner = 0 "
+                                "AND category IS NULL"), parent="all"),
+    Section("family", "Family", "identities", 20, f"{PEOPLE}#family", _in_category("family")),
+    Section("friends", "Friends", "identities", 21, f"{PEOPLE}#friends", _in_category("friends")),
+    Section("business", "Business", "identities", 22, f"{PEOPLE}#business",
+            _in_category("business")),
+    Section("acquaintance", "Acquaintances", "identities", 23, f"{PEOPLE}#acquaintance",
+            _in_category("acquaintance")),
+    Section("group-texts", "Group Texts", "collections", 30, "Groups/Group Texts.html",
+            lambda box: _chattr(box, "SELECT COUNT(*) FROM conversations WHERE type = 'group'"),
+            roles=("participant",)),
+    Section("mail", "Mail", "collections", 40, "Mail/Mail.html",
+            lambda box: _master(box, "SELECT COUNT(*) FROM mail_threads"),
+            roles=("sender", "recipient")),
+    Section("documents", "Documents", "collections", 50, "Documents/PDF/PDF.html", _pdfs),
+    Section("pdf", "PDF", "collections", 51, "Documents/PDF/PDF.html", _pdfs, parent="documents",
+            roles=("author", "mentioned", "named"),
+            served=("documents.search", "documents.update", "documents.authors")),
+    Section("photos", "Photos", "collections", 60, "Photos/Photos.html", _nothing, planned=True),
+    Section("video", "Video", "collections", 70, "Video/Video.html", _nothing, planned=True),
+    Section("audio", "Audio", "collections", 80, "Audio/Audio.html", _nothing, planned=True),
+    Section("notes", "Notes", "collections", 90, "Notes/Notes.html", _nothing, planned=True),
+)  # fmt: skip
+
+for _section in BUILT_IN:
+    register(_section)
+
+__all__ = ["BUILT_IN", "PEOPLE"]
