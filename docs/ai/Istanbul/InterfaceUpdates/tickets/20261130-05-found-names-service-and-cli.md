@@ -13,8 +13,7 @@ depends_on:
 - 20261130-03-authors-as-identities
 - 20261130-04-tags-in-file-names-linked-to-identities
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -38,8 +37,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design (`caixa/identities/names.py`, new):**
 
@@ -97,7 +96,7 @@ Current task: T02
   `match` takes a person by name.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_names.py
   tests/test_cli_commands.py tests/test_worker_protocol.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**

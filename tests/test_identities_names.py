@@ -125,3 +125,70 @@ def test_matching_a_tag_makes_it_one_of_the_identitys_names(read_box: Box) -> No
         master.commit()
         assert match(master, "Banco Atlântico SA") == bank
     assert _names(read_box, status=None)["Banco Atlântico SA"]["status"] == "matched"
+
+
+# --- The service methods and the CLI (T02) --------------------------------------------------------
+
+PDF = "Documents/PDF"
+
+
+def _letter(box: Box) -> str:
+    with box.master() as master:
+        row = master.connection.execute(
+            "SELECT i.file_path FROM documents d JOIN items i ON i.id = d.item_id "
+            "WHERE d.original_filename = ?",
+            (LETTER,),
+        ).fetchone()
+    return str(row[0])
+
+
+@pytest.fixture
+def service(read_box: Box, tmp_path: Path) -> Iterator[Any]:
+    from caixa.service import Service
+
+    made = Service(roots=[tmp_path])
+    made.box_open(str(read_box.root))
+    yield made
+    made.close()
+
+
+def test_the_service_lists_and_matches(service: Any, read_box: Box) -> None:
+    listing = service.call("identities.names", {})
+    joao = next(n for n in listing["names"] if n["name"] == "João Costa")
+    with read_box.master() as master:
+        identity = master.add_person("João Pedro Costa")
+        master.commit()
+    done = service.call("identities.match", {"found": joao["id"], "person": identity})
+    assert done["moved"] == 1
+    assert _letter(read_box) == f"{PDF}/2023/João Pedro Costa/{LETTER}"
+    with read_box.master() as master:
+        role = master.connection.execute(
+            "SELECT role FROM item_people WHERE person_id = ?", (identity,)
+        ).fetchone()
+    assert role is not None and role[0] == "author"  # the pages were drawn: linked
+
+
+def test_the_service_makes_new_identities_and_keeps_tags(service: Any, read_box: Box) -> None:
+    found = _id(read_box, "João Costa")
+    made = service.call("identities.new", {"found": found, "kind": "person"})
+    assert made["name"]["status"] == "matched" and made["name"]["person"] == "João Costa"
+    service.call("identities.undo", {"found": found})
+    kept = service.call("identities.tag", {"found": found})
+    assert kept["name"]["status"] == "tag"
+
+
+def test_the_cli_lists_and_decides(read_box: Box, capsys: Any) -> None:
+    from caixa import cli
+
+    box = str(read_box.root)
+    assert cli.main(["identities", "names", "--box", box]) == 0
+    listed = capsys.readouterr().out
+    assert "João Costa" in listed and "author" in listed
+    with read_box.master() as master:
+        master.add_person("João Pedro Costa")
+        master.commit()
+    found = str(_id(read_box, "João Costa"))
+    assert cli.main(["identities", "match", found, "João Pedro Costa", "--box", box]) == 0
+    assert _letter(read_box) == f"{PDF}/2023/João Pedro Costa/{LETTER}"
+    assert cli.main(["identities", "names", "--all", "--box", box]) == 0
+    assert "matched" in capsys.readouterr().out

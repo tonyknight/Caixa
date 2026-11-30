@@ -2028,6 +2028,74 @@ class Service:
             pending = box.pending()
         return {"document": found, "moved": len(moves), "pending": pending}
 
+    # --- Identities: the names imports found (InterfaceUpdates R10) -------------------------
+
+    @method("identities.names")
+    def identities_names(self, source: Optional[str] = None, every: bool = False) -> dict[str, Any]:
+        """The names imports found that could be identities (the pending ones, or `every` one),
+        most items first, each with its best match."""
+        from caixa.identities.names import list_names
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            return {"names": list_names(master, source=source, status=None if every else "pending")}
+
+    def _decide_name(
+        self, found: int, decide: Callable[[Box, Any], Optional[list[Any]]]
+    ) -> dict[str, Any]:
+        """Run one decision on a found name, then draw the document pages (or, in Caixa's window,
+        let them wait for Update the pages), as corrections do."""
+        from caixa.documents.pages import draw_documents
+        from caixa.identities.names import list_names
+
+        box = self._require_box()
+        with box.master() as master:
+            try:
+                moves = [tuple(pair) for pair in decide(box, master) or []]
+            except KeyError as error:
+                raise ServiceError("not_found", f"There is no name or identity {error}.") from None
+            except ValueError as error:
+                raise ServiceError("invalid_params", str(error)) from None
+            master.commit()
+        undo.note_moves(box, moves)
+        if self.batch_pages:
+            pending = box.add_pending("pages")
+            self._announce("pages.pending", pending)
+        else:
+            draw_documents(box)
+            pending = box.pending()
+        with box.master(read_only=True) as master:
+            name = next(n for n in list_names(master, status=None) if n["id"] == found)
+        return {"name": name, "moved": len(moves), "pending": pending}
+
+    @method("identities.match", write=True)
+    def identities_match(self, found: int, person: int) -> dict[str, Any]:
+        """Match a found name to an identity (an author's documents are filed under it)."""
+        from caixa.identities.names import decide_match
+
+        return self._decide_name(found, lambda box, m: decide_match(box, m, found, person))
+
+    @method("identities.new", write=True)
+    def identities_new(self, found: int, kind: str = "person") -> dict[str, Any]:
+        """Make a new identity of a found name (`kind`: person, business or organization)."""
+        from caixa.identities.names import decide_new
+
+        return self._decide_name(found, lambda box, m: decide_new(box, m, found, kind))
+
+    @method("identities.tag", write=True)
+    def identities_tag(self, found: int) -> dict[str, Any]:
+        """Keep a found name as a plain tag: no identity, and it is not offered again."""
+        from caixa.identities.names import decide_tag
+
+        return self._decide_name(found, lambda box, m: decide_tag(m, found))
+
+    @method("identities.undo", write=True)
+    def identities_undo(self, found: int) -> dict[str, Any]:
+        """Put a decided found name back among those waiting."""
+        from caixa.identities.names import decide_undo
+
+        return self._decide_name(found, lambda box, m: decide_undo(m, found))
+
     @method("documents.review")
     def documents_review(self) -> dict[str, Any]:
         """The documents waiting for the owner: why each waits, and what is known to choose from."""

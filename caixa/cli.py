@@ -114,6 +114,29 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("target", type=int, help="the person who stays")
     _box_argument(merge)
 
+    identities = commands.add_parser(
+        "identities", help="the names imports found: list them, match, new, tag, undo"
+    )
+    identity_commands = identities.add_subparsers(dest="action", metavar="action", required=True)
+    names = identity_commands.add_parser(
+        "names", help="the names waiting for an identity, with their best match"
+    )
+    names.add_argument("--source", choices=["author", "filename_tag"], help="only these names")
+    names.add_argument("--all", action="store_true", help="the decided names too")
+    _box_argument(names)
+    matching = identity_commands.add_parser("match", help="match a found name to an identity")
+    matching.add_argument("found", type=int, help="the name's number from 'names'")
+    matching.add_argument("person", help="the identity: its number or its name")
+    _box_argument(matching)
+    making = identity_commands.add_parser("new", help="make a new identity of a found name")
+    making.add_argument("found", type=int, help="the name's number from 'names'")
+    making.add_argument("--kind", default="person", choices=["person", "business", "organization"])
+    _box_argument(making)
+    for verb, words in (("tag", "keep a found name as a plain tag"),
+                        ("undo", "put a decided name back among those waiting")):  # fmt: skip
+        deciding = identity_commands.add_parser(verb, help=words)
+        deciding.add_argument("found", type=int, help="the name's number from 'names'")
+        _box_argument(deciding)
     documents = commands.add_parser("documents", help="the documents (PDFs) filed in the box")
     document_commands = documents.add_subparsers(dest="action", metavar="action", required=True)
     listing = document_commands.add_parser("list", help="every document, by date")
@@ -820,6 +843,51 @@ def _cmd_people(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_identities(args: argparse.Namespace) -> int:
+    if args.action == "names":
+        listing = _open(args, read_only=True).identities_names(source=args.source, every=args.all)
+        if args.json:
+            _print_json(listing)
+            return 0
+        if not listing["names"]:
+            print("No names wait for an identity.")
+        for name in listing["names"]:
+            best = name["best"]
+            state = (
+                f"best match: {best['name']} ({best['reason']})" if best
+                else f"→ {name['person']}" if name["person"]
+                else name["status"] if name["status"] != "pending" else "no match yet"
+            )  # fmt: skip
+            status = "" if name["status"] == "pending" else f" [{name['status']}]"
+            print(f"{name['id']:<5} {name['name']}  {name['source']}, "
+                  f"{_plural(name['items'], 'item')}{status}  {state}")  # fmt: skip
+        return 0
+    service = _open(args)
+    if args.action == "match":
+        person = args.person
+        if not person.isdigit():
+            found = [p for p in service.people_list()["people"]
+                     if p["name"].casefold() == person.casefold()]  # fmt: skip
+            if len(found) != 1:
+                raise ServiceError("not_found", f"No one in the box is named '{person}'.")
+            person = str(found[0]["id"])
+        done = service.identities_match(args.found, int(person))
+    elif args.action == "new":
+        done = service.identities_new(args.found, args.kind)
+    elif args.action == "tag":
+        done = service.identities_tag(args.found)
+    else:
+        done = service.identities_undo(args.found)
+    if args.json:
+        _print_json(done)
+    else:
+        name = done["name"]
+        where = f" → {name['person']}" if name["person"] else ""
+        moved = f" ({_plural(done['moved'], 'file')} moved)" if done["moved"] else ""
+        print(f"{name['name']}: {name['status']}{where}{moved}.")
+    return 0
+
+
 def _cmd_documents(args: argparse.Namespace) -> int:
     if args.action == "prepare":
         from caixa.documents.prepare import prepare
@@ -1127,6 +1195,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "jobs": _cmd_jobs,
         "mail": _cmd_mail,
         "documents": _cmd_documents,
+        "identities": _cmd_identities,
         "benchmark": _cmd_benchmark,
         "people": _cmd_people,
         "serve": _cmd_serve,
