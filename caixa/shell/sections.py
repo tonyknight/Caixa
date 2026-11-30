@@ -13,7 +13,7 @@ running (`served`). A source not imported yet is `planned`: its card is drawn da
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence, Union
 
 #: The sidebar's groups, in order (D2): Caixa (everyone), Identities (the categories), Collections.
 GROUPS = ("caixa", "identities", "collections")
@@ -60,7 +60,8 @@ class Section:
     page: str
     count: Callable[[Any], int]
     card: Optional[Callable[[Any], Card]] = None
-    draw: Optional[Callable[[Any, Any], Optional[str]]] = None
+    #: one page's content, or `{path: (heading, content)}` for several, or None (drawn elsewhere)
+    draw: Optional[Callable[[Any, Any], Union[None, str, Mapping[str, tuple[str, str]]]]] = None
     data: Optional[Callable[[Any], Mapping[str, list[Any]]]] = None
     roles: tuple[str, ...] = ()
     served: tuple[str, ...] = ()

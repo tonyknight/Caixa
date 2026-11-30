@@ -188,24 +188,28 @@ def draw_shell(box: Box) -> Drawn:
     for s in found:  # each section's data, beside its page (D11), before its page is drawn
         if s.data is None:
             continue
-        folder = posixpath.dirname(s.path)
         for key, rows in s.data(box).items():
+            # a key may name its folder (`Mail/<account>/conversations`); else the page's own
+            folder = posixpath.dirname(key) if "/" in key else posixpath.dirname(s.path)
             links = []
-            for name, text in pieces(key, rows):
+            for name, text in pieces(posixpath.basename(key), rows):
                 relative = posixpath.join(folder, FOLDER, name)
                 pages[relative] = text
-                links.append(shell.href(relative, s.path))
+                links.append(shell.href(relative, posixpath.join(folder, HOME)))
             shell.pieces.setdefault(s.key, {})[key] = links
     for s in found:
         if s.draw is None or s.path in pages:
             continue
-        content = s.draw(box, shell)
-        if content is None:
+        given = s.draw(box, shell)
+        if given is None:
             continue
-        pages[s.path] = environment.get_template("section.html").render(
-            title=f"{s.label} · {box.name}", heading=s.label, content=Markup(content),
-            home=shell.href(HOME, s.path), sidebar=_sidebar(shell, s.path, s.key), **common,
-        )  # fmt: skip
+        # one page's content, or {path: (heading, content)} for several
+        several = {s.path: (s.label, given)} if isinstance(given, str) else dict(given)
+        for path, (heading, content) in several.items():
+            pages[path] = environment.get_template("section.html").render(
+                title=f"{heading} · {box.name}", heading=heading, content=Markup(content),
+                home=shell.href(HOME, path), sidebar=_sidebar(shell, path, s.key), **common,
+            )  # fmt: skip
     drawn = Drawn()
     for relative, text in pages.items():
         _write(box, relative, text, drawn)

@@ -16,7 +16,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Callable
 
-from caixa.shell import identities
+from caixa.shell import collections, identities
 from caixa.shell.sections import Card, Child, Section, register
 
 PEOPLE = "People/People.html"
@@ -157,7 +157,7 @@ def _accounts(box: Any) -> list[Child]:
             ).fetchall()
         except sqlite3.Error:
             return []
-    return [Child(f"account-{n}", str(name), f"Mail/{name}/{name}.html", int(count))
+    return [Child(f"account-{n}", str(name), collections.account_page(str(name)), int(count))
             for n, (name, count) in enumerate(rows, start=1)]  # fmt: skip
 
 
@@ -181,10 +181,11 @@ BUILT_IN = (
             category="acquaintance"),
     Section("group-texts", "Group Texts", "collections", 30, "Groups/Group Texts.html",
             lambda box: _chattr(box, "SELECT COUNT(*) FROM conversations WHERE type = 'group'"),
-            roles=("participant",), card=_group_card),
+            roles=("participant",), card=_group_card, draw=collections.group_texts),
     Section("mail", "Mail", "collections", 40, "Mail/Mail.html",
             lambda box: _master(box, "SELECT COUNT(*) FROM mail_threads"),
-            roles=("sender", "recipient"), children=_accounts, card=_mail_card),
+            roles=("sender", "recipient"), children=_accounts, card=_mail_card,
+            draw=collections.mail_pages, data=collections.mail_data),
     Section("documents", "Documents", "collections", 50, "Documents/PDF/PDF.html", _pdfs,
             card=_documents_card),
     Section("pdf", "PDF", "collections", 51, "Documents/PDF/PDF.html", _pdfs, parent="documents",
