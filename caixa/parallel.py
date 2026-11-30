@@ -13,11 +13,24 @@ once. Saving what came back (the database, files moved, the session log) must st
 - once `stop()` is true no new item starts; those already asked are still saved;
 - an exception from `save` (a cancel, say) stops new work, cancels what has not started, and is
   raised when the running calls have ended.
+
+With `processes`, `ask` runs in processes of its own (spawned, as the PDF import's examining is)
+instead of threads: for work that is the computer's own, such as OCR, which OCRmyPDF does not
+support in several threads of one process. `ask` must then be a module's function, and the items
+and answers picklable. With one worker, it stays in a thread of this process.
 """
 
 from __future__ import annotations
 
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+import multiprocessing
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    Executor,
+    Future,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
 from typing import Callable, Iterable, Iterator, TypeVar
 
 Item = TypeVar("Item")
@@ -30,15 +43,21 @@ def in_parallel(
     save: Callable[[Item, "Future[Answer]"], None],
     workers: int,
     stop: Callable[[], bool] = lambda: False,
+    processes: bool = False,
 ) -> None:
     """Ask for every item on up to `workers` threads, saving each here (see the module text)."""
     source: Iterator[Item] = iter(items)
     running: dict["Future[Answer]", Item] = {}
-    pool = ThreadPoolExecutor(max_workers=max(1, int(workers)))
+    count = max(1, int(workers))
+    pool: Executor = (
+        ProcessPoolExecutor(max_workers=count, mp_context=multiprocessing.get_context("spawn"))
+        if processes and count > 1
+        else ThreadPoolExecutor(max_workers=count)
+    )
     finished = False
 
     def fill() -> None:
-        while len(running) < max(1, int(workers)) and not stop():
+        while len(running) < count and not stop():
             try:
                 item = next(source)
             except StopIteration:

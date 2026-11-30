@@ -90,3 +90,22 @@ def test_an_error_while_asking_reaches_save() -> None:
 
     in_parallel([1, 2], ask, save, workers=2)
     assert sorted(errors) == ["no answer for 1", "no answer for 2"]
+
+
+def _timed(item: int) -> tuple[int, float, float]:
+    import os
+
+    began = time.monotonic()
+    time.sleep(0.6)
+    return os.getpid(), began, time.monotonic()
+
+
+def test_work_can_run_in_processes() -> None:
+    import os
+
+    found: list[tuple[int, float, float]] = []
+    in_parallel([1, 2], _timed, lambda item, f: found.append(f.result()), workers=2,
+                processes=True)  # fmt: skip
+    (one, a0, a1), (two, b0, b1) = found
+    assert len({one, two, os.getpid()}) == 3  # two processes of their own
+    assert a0 < b1 and b0 < a1  # at the same time
