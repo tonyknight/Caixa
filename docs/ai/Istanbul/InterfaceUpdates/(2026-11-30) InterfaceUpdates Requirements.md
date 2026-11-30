@@ -545,6 +545,12 @@ pages, while the shell (6–20) is built.
 - **D13: Recently added** shows the last five imports.
 - **D14: no full-scale tests in this project.** The size budget is the design target; tests at
   400,000 items and 5,000 identities come later.
+- **D15 (2026-11-30, the maintainer): long jobs always use several workers**, wherever the work
+  can be shared out: as many at once as the Workers setting (up to 12). Work that waits on a model,
+  the network or the disk is never done one item at a time; what must stay serial (the database,
+  moving files, the session log) is saved on one thread as each answer comes
+  (`caixa.parallel.in_parallel`). First applied to reading and embedding documents (hot fix
+  `20261130-22`).
 
 ## Open questions
 

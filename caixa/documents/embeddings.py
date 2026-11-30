@@ -18,7 +18,8 @@ import json
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Callable, Mapping, Optional, Sequence
+from concurrent.futures import Future
+from typing import Any, Callable, Iterator, Mapping, Optional, Sequence
 
 from chattr.translation import is_local_endpoint
 
@@ -26,6 +27,7 @@ from caixa import session_log, settings, summaries
 from caixa.box import Box
 from caixa.collectors.base import Progress
 from caixa.documents.passages import split
+from caixa.parallel import in_parallel
 from caixa.session_log import Document
 
 #: Passages sent in one request.
@@ -146,45 +148,55 @@ def embed_documents(
     result["model"] = model
     with box.master() as master:
         chosen = _waiting(master, model, item_ids)
-    log.event("embed", "embedder", model=model, waiting=len(chosen))
-    in_a_row = 0
-    for number, item_id in enumerate(chosen, start=1):
-        if in_a_row >= FAILURES_IN_A_ROW:
-            result["stopped"] = f"The model failed {in_a_row} times in a row; the rest wait."
-            log.event(
-                "embed", "stopped", message=result["stopped"], waiting=len(chosen) - number + 1
-            )
-            break
-        progress(Progress("embedding", number, len(chosen), item_id))
-        with box.master() as master:
-            pages = master.connection.execute(
-                "SELECT page, text FROM document_pages WHERE item_id = ? ORDER BY page", (item_id,)
-            ).fetchall()
-            (name,) = master.connection.execute(
-                "SELECT original_filename FROM documents WHERE item_id = ?", (item_id,)
-            ).fetchone()
-        doc = Document(number, len(chosen), str(name))
-        passages = [
-            (int(page), start, end, text)
-            for page, whole in pages
-            for start, end, text in split(str(whole or ""))
-        ]
+    workers = max(1, int(settings.load(box).get("workers") or 1))  # D15: as many at once as Workers
+    log.event("embed", "embedder", model=model, waiting=len(chosen), workers=workers)
+    state = {"in_a_row": 0, "done": 0}
+
+    def prepared() -> Iterator[tuple[str, Document, list[tuple[int, int, int, str]]]]:
+        """Each document's passages, read on this thread as a worker comes free."""
+        for number, item_id in enumerate(chosen, start=1):
+            with box.master() as master:
+                pages = master.connection.execute(
+                    "SELECT page, text FROM document_pages WHERE item_id = ? ORDER BY page",
+                    (item_id,),
+                ).fetchall()
+                (name,) = master.connection.execute(
+                    "SELECT original_filename FROM documents WHERE item_id = ?", (item_id,)
+                ).fetchone()
+            passages = [
+                (int(page), start, end, text)
+                for page, whole in pages
+                for start, end, text in split(str(whole or ""))
+            ]
+            yield item_id, Document(number, len(chosen), str(name)), passages
+
+    def asked(
+        one: tuple[str, Document, list[tuple[int, int, int, str]]],
+    ) -> tuple[list[list[float]], float]:
         began = time.monotonic()
+        passages = one[2]
+        vectors: list[list[float]] = []
+        for at in range(0, len(passages), BATCH):
+            vectors += embed([p[3] for p in passages[at : at + BATCH]])
+        return vectors, time.monotonic() - began
+
+    def save(
+        one: tuple[str, Document, list[tuple[int, int, int, str]]],
+        future: "Future[tuple[list[list[float]], float]]",
+    ) -> None:
+        item_id, doc, passages = one
+        state["done"] += 1
+        progress(Progress("embedding", state["done"], len(chosen), item_id))
         try:
-            vectors: list[list[float]] = []
-            for at in range(0, len(passages), BATCH):
-                vectors += embed([p[3] for p in passages[at : at + BATCH]])
+            vectors, seconds = future.result()
         except EmbeddingError as error:
             result["failed"] += 1
             result.setdefault("errors", []).append(str(error))
             log.event("embed", "embed", doc, passage_count=len(passages), error=str(error))
-            in_a_row += 1
-            continue
-        log.event(
-            "embed", "embed", doc, passage_count=len(passages),
-            seconds=round(time.monotonic() - began, 1),
-        )  # fmt: skip
-        in_a_row = 0
+            state["in_a_row"] += 1
+            return
+        log.event("embed", "embed", doc, passage_count=len(passages), seconds=round(seconds, 1))
+        state["in_a_row"] = 0
         with box.master() as master:
             master.connection.execute("DELETE FROM chunks WHERE item_id = ?", (item_id,))
             for (page, start, end, text), vector in zip(passages, vectors):
@@ -197,6 +209,14 @@ def embed_documents(
                 )
         result["embedded"] += 1
         result["documents"].append(item_id)
+
+    in_parallel(prepared(), asked, save, workers,
+                stop=lambda: state["in_a_row"] >= FAILURES_IN_A_ROW)  # fmt: skip
+    if state["in_a_row"] >= FAILURES_IN_A_ROW:
+        result["stopped"] = f"The model failed {state['in_a_row']} times in a row; the rest wait."
+        log.event(
+            "embed", "stopped", message=result["stopped"], waiting=len(chosen) - state["done"]
+        )
     return result
 
 

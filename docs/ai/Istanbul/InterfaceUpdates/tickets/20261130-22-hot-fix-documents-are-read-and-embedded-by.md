@@ -3,16 +3,15 @@ id: 20261130-22-hot-fix-documents-are-read-and-embedded-by
 title: 'Hot fix: documents are read and embedded by several workers at once'
 type: bug
 priority: high
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Reading and embedding use the Workers setting; organized names need one call
 parent:
 depends_on: []
 subtasks: []
-plan_status: in-progress
-current_task: T03
+plan_status: done
 ---
 ## Description
 
@@ -28,15 +27,15 @@ shared out.
 
 ## Acceptance criteria
 
-- [ ] Documents are read by as many model calls at once as the Workers setting, whatever the
+- [x] Documents are read by as many model calls at once as the Workers setting, whatever the
       provider (Apple Intelligence or an endpoint).
-- [ ] What is read is saved, reconciled and filed one document at a time, as each answer comes;
+- [x] What is read is saved, reconciled and filed one document at a time, as each answer comes;
       the session log and progress are written from one place.
-- [ ] Stopping after failures in a row, cancelling, and a document's own error behave as before.
-- [ ] A document with an organized name skips the type's call, and the second look when its name
+- [x] Stopping after failures in a row, cancelling, and a document's own error behave as before.
+- [x] A document with an organized name skips the type's call, and the second look when its name
       gives the author and a possible date.
-- [ ] Embedding runs as many documents at once as the Workers setting, saving one at a time.
-- [ ] The rule is recorded: Requirements D15 and AGENTS.md.
+- [x] Embedding runs as many documents at once as the Workers setting, saving one at a time.
+- [x] The rule is recorded: Requirements D15 and AGENTS.md.
 
 ## Context
 
@@ -48,8 +47,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 **Design:**
 
@@ -107,13 +106,41 @@ Current task: T03
 - GREEN: they do, and every document's vectors are written as before.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_documents_semantic.py
   tests/test_documents_search.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`caixa/parallel.py`, `in_parallel`:** asks on up to N threads, saves on the caller's
+    thread as each finishes, draws items lazily, stops new work on request, and raises a save's
+    error (a cancel) once the running calls end.
+  - **Reading** asks the model for as many documents at once as the Workers setting, whatever
+    the provider. The Apple client already ran that many helpers; only one had ever been busy.
+    Recording, reconciling, filing, the session log and progress stay on one thread. Two failures
+    in a row stop new work; documents already asked finish.
+  - **Organized names:** the type's call is skipped, and so is the second look when the name
+    gives the author and a date that can be, which halves the calls for those documents.
+  - **Embedding** runs the same way.
+  - **The rule** is recorded: D15 in the Requirements, and "Long jobs" in AGENTS.md's
+    project rules.
+  - **The other long jobs still one at a time** (summaries and translations with a local
+    endpoint, `documents reprocess`, the dry run's two imports) are ticket `20261130-23`.
+  - **Answered along the way:** a document left `processing` by a cancel is read again by the
+    next run (`_chosen` takes `pending` and `processing`).
+- **Files:** new `caixa/parallel.py`; `caixa/documents/enrich.py` (`_ask_model`,
+  `_save_reading`, `_organized`, `read(second_look=)`), `caixa/documents/embeddings.py`; new
+  `tests/test_parallel.py` (5 tests); `tests/test_documents_enrich.py` (3 new),
+  `tests/test_documents_semantic.py` (1 new), `tests/test_session_log_reading.py`; the
+  Requirements; `AGENTS.md`.
+- **Errors:** two tests counted the stop's failures one at a time (exactly 2). With several
+  workers, the documents already asked fail too. Those tests run with one worker (their exact
+  meaning), and a new one checks the stop with four.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_parallel.py
+  tests/test_documents_enrich.py tests/test_session_log_reading.py tests/test_organized_import.py
+  tests/test_identities_authors.py tests/test_documents_prepare.py tests/test_identities_names.py
+  tests/test_documents_semantic.py tests/test_documents_search.py`: all passed (5, 131, 69, 48
+  across the runs). mypy: 8 errors, the baseline.
+- **Review:** clean. `in_parallel` keeps at most N documents ahead of what is saved, so a stop
+  or cancel leaves at most N documents `processing`, and they are read again.
 
 ## Notes
 
