@@ -24,7 +24,8 @@ from caixa.box import Box
 from caixa.master import Master
 
 #: The roles a document's people are linked by (see the module text).
-ROLES = ("author", "mentioned")
+ROLES = ("author", "mentioned", "named")
+_ROLE_MARKS = ", ".join("?" for _ in ROLES)
 
 
 def _fold(name: str) -> str:
@@ -56,7 +57,7 @@ def match(master: Master, name: str) -> Optional[int]:
     return _names(master).get(_fold(name))
 
 
-def _wanted(master: Master) -> dict[str, set[tuple[int, str]]]:
+def _wanted(master: Master, named: dict[str, set[int]]) -> dict[str, set[tuple[int, str]]]:
     names = _names(master)
     owner = master.owner_id()
     db = master.connection
@@ -78,6 +79,9 @@ def _wanted(master: Master) -> dict[str, set[tuple[int, str]]]:
             continue
         if (person, "author") not in wanted[str(item)]:
             wanted[str(item)].add((person, "mentioned"))
+    for item, people in named.items():  # the identities the owner's tags name
+        if item in wanted:
+            wanted[item] |= {(person, "named") for person in people}
     return wanted
 
 
@@ -89,19 +93,21 @@ def link_documents(box: Box) -> set[int]:
     """Bring every document's `author` and `mentioned` links up to date (see the module text);
     returns the people whose links changed."""
     from caixa.identities.authors import sync_authors
+    from caixa.identities.tags import sync_tags
 
     changed: set[int] = set()
     with box.master() as master:
         sync_authors(master)  # every author an identity, or a name waiting for one
+        named = sync_tags(master)  # the identities the owner's tags name
         db = master.connection
         have: dict[str, set[tuple[int, str]]] = defaultdict(set)
         for item, person, role in db.execute(
             "SELECT ip.item_id, ip.person_id, ip.role FROM item_people ip "
-            "JOIN documents d ON d.item_id = ip.item_id WHERE ip.role IN (?, ?)",
+            f"JOIN documents d ON d.item_id = ip.item_id WHERE ip.role IN ({_ROLE_MARKS})",
             ROLES,
         ):
             have[str(item)].add((int(person), str(role)))
-        for item, links in _wanted(master).items():
+        for item, links in _wanted(master, named).items():
             for person, role in have.get(item, set()) - links:
                 db.execute(
                     "DELETE FROM item_people WHERE item_id = ? AND person_id = ? AND role = ?",
@@ -130,7 +136,7 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
                 "SELECT p.name, ip.role, d.title, d.date, d.original_filename, i.file_path "
                 "FROM item_people ip JOIN people p ON p.id = ip.person_id "
                 "JOIN documents d ON d.item_id = ip.item_id JOIN items i ON i.id = d.item_id "
-                "WHERE ip.role IN (?, ?) AND p.is_owner = 0 "
+                f"WHERE ip.role IN ({_ROLE_MARKS}) AND p.is_owner = 0 "
                 "ORDER BY p.name, d.date IS NULL, d.date DESC, d.title",
                 ROLES,
             ).fetchall()
