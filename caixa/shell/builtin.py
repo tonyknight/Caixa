@@ -16,7 +16,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Callable
 
-from caixa.shell.sections import Child, Section, register
+from caixa.shell.sections import Card, Child, Section, register
 
 PEOPLE = "People/People.html"
 
@@ -92,6 +92,30 @@ def _nothing(box: Any) -> int:
     return 0
 
 
+def _plural(count: int, one: str, many: str) -> str:
+    return f"{count:,} {one if count == 1 else many}"
+
+
+def _group_card(box: Any) -> Card:
+    count = _chattr(box, "SELECT COUNT(*) FROM conversations WHERE type = 'group'")
+    return Card(count, _plural(count, "group conversation", "group conversations"))
+
+
+def _mail_card(box: Any) -> Card:
+    threads = _master(box, "SELECT COUNT(*) FROM mail_threads")
+    accounts = _master(box, "SELECT COUNT(*) FROM accounts")
+    return Card(threads, f"{_plural(threads, 'conversation', 'conversations')} · "
+                         f"{_plural(accounts, 'account', 'accounts')}")  # fmt: skip
+
+
+def _documents_card(box: Any) -> Card:
+    count = _pdfs(box)
+    review = _master(
+        box, "SELECT COUNT(*) FROM documents WHERE review IS NOT NULL AND review NOT IN ('', '[]')"
+    )
+    return Card(count, f"{_plural(count, 'document', 'documents')} · {review:,} to review")
+
+
 def _subcategories(category: str) -> Callable[[Any], list[Child]]:
     """A category's subcategories, two levels deep, by name, as today's index lists them: each
     counts the people in it and in its own subcategories."""
@@ -154,11 +178,12 @@ BUILT_IN = (
             category="acquaintance"),
     Section("group-texts", "Group Texts", "collections", 30, "Groups/Group Texts.html",
             lambda box: _chattr(box, "SELECT COUNT(*) FROM conversations WHERE type = 'group'"),
-            roles=("participant",)),
+            roles=("participant",), card=_group_card),
     Section("mail", "Mail", "collections", 40, "Mail/Mail.html",
             lambda box: _master(box, "SELECT COUNT(*) FROM mail_threads"),
-            roles=("sender", "recipient"), children=_accounts),
-    Section("documents", "Documents", "collections", 50, "Documents/PDF/PDF.html", _pdfs),
+            roles=("sender", "recipient"), children=_accounts, card=_mail_card),
+    Section("documents", "Documents", "collections", 50, "Documents/PDF/PDF.html", _pdfs,
+            card=_documents_card),
     Section("pdf", "PDF", "collections", 51, "Documents/PDF/PDF.html", _pdfs, parent="documents",
             roles=("author", "mentioned", "named"),
             served=("documents.search", "documents.update", "documents.authors")),

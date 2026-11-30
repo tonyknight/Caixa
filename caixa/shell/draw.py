@@ -120,7 +120,7 @@ def _spark(values: Sequence[float]) -> list[int]:
 def _cards(shell: Shell) -> list[dict[str, Any]]:
     found = []
     for s in shell.sections:
-        if s.parent:  # a card for the entry it sits under is enough
+        if s.parent or s.group != "collections":  # a card for each collection (R4)
             continue
         card = (
             Card(0, "Not imported yet") if s.planned
@@ -170,9 +170,16 @@ def draw_shell(box: Box) -> Drawn:
     environment = _environment()
     common = {"box_name": box.name, "span": _span(box)}
     pages: dict[str, str] = {}
+    from caixa.shell import dashboard
+
     pages[HOME] = environment.get_template("index.html").render(
         title=box.name, home=HOME, sidebar=_sidebar(shell, HOME, None), cards=_cards(shell),
-        **common,
+        totals=dashboard.totals(box, shell.counts, common["span"],
+                                frozenset([HOME, *_record(box)])),
+        years=dashboard.years(box), sources=dashboard.SOURCE_LABELS,
+        identities=dashboard.identities(box, shell.counts),
+        needs=[{**n, "href": shell.href(n["page"], HOME)} for n in dashboard.needs(box, shell.counts)],
+        recent=dashboard.recent(box), **common,
     )  # fmt: skip
     from markupsafe import Markup
 

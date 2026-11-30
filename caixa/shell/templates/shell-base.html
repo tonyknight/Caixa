@@ -25,6 +25,21 @@
 .shell-card .spark { display:flex; align-items:flex-end; gap:2px; height:1.8rem; margin:.45rem 0; }
 .shell-card .spark i { flex:1; background:var(--accent); border-radius:1px; min-height:2px; }
 .shell-card .top { font-size:.78rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dash-totals { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.9rem; margin:1rem 0; }
+.dash-total { background:var(--card); border:1px solid var(--line); border-radius:.75rem; padding:.8rem 1rem; }
+.dash-total b { display:block; font-size:1.5rem; font-variant-numeric:tabular-nums; } .dash-total span { font-size:.8rem; color:var(--muted); }
+.dash-years, .dash-panel { background:var(--card); border:1px solid var(--line); border-radius:.75rem; padding:.9rem 1rem; margin:1rem 0; }
+.dash-years h2, .dash-panel h2 { font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 .5rem; }
+.dash-chart { display:flex; align-items:flex-end; gap:2px; height:6rem; }
+.dash-chart .year { flex:1; display:flex; flex-direction:column-reverse; height:100%; }
+.bar { display:block; } .bar.messages { background:#5e81ac; } .bar.mail { background:#d08770; } .bar.documents { background:#a3be8c; }
+.dash-legend { font-size:.8rem; color:var(--muted); margin:0 0 .4rem; } .dash-legend i { display:inline-block; width:.6rem; height:.6rem; border-radius:2px; margin-right:.3rem; }
+.dash-axis { display:flex; justify-content:space-between; font-size:.72rem; color:var(--muted); margin:.2rem 0 0; }
+.dash-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr)); gap:.9rem; }
+.dash-panel ul { list-style:none; margin:0; padding:0; font-size:.9rem; } .dash-panel li { display:flex; gap:.5rem; align-items:center; padding:.2rem 0; }
+.dash-panel li b { margin-left:auto; font-variant-numeric:tabular-nums; } .dash-kinds { font-size:.8rem; color:var(--muted); margin:.5rem 0 0; }
+.dash-panel .when { color:var(--muted); font-variant-numeric:tabular-nums; }
+.pill { display:inline-block; padding:.2rem .7rem; border-radius:999px; border:1px solid var(--line); font-size:.8rem; text-decoration:none; }
 .shell-problem { background:var(--l1); border:1px solid var(--l3); border-radius:.5rem; padding:.5rem .8rem; font-size:.86rem; }
 .shell-scroll { overflow:auto; height:calc(100vh - 9rem); position:relative; }
 </style>{% endblock %}
