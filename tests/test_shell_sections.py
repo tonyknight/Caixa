@@ -14,6 +14,7 @@ BUILT_IN = [
     "all", "unrecognized", "names", "unassigned",
     "family", "friends", "business", "acquaintance",
     "group-texts", "mail", "documents", "pdf", "photos", "video", "audio", "notes",
+    "find",  # (hidden: the find index's data at the box's root)
     "identity-pages",  # (hidden: drawn, in neither the sidebar nor the dashboard)
 ]  # fmt: skip
 

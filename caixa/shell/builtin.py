@@ -16,7 +16,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Callable
 
-from caixa.shell import collections, identities, identity_page, names_page
+from caixa.shell import collections, find, identities, identity_page, names_page
 from caixa.shell.sections import Card, Child, Section, register
 
 PEOPLE = "People/People.html"
@@ -197,6 +197,8 @@ BUILT_IN = (
             served=("documents.search", "documents.update", "documents.authors")),
     Section("identity-pages", "Identity pages", "collections", 99, "People/(identity pages)",
             identity_page.count, draw=identity_page.pages, data=identity_page.data, hidden=True),
+    Section("find", "Find", "collections", 98, "index.html", find.count, data=find.data,
+            served=("documents.search",), hidden=True),
     Section("photos", "Photos", "collections", 60, "Photos/Photos.html", _nothing, planned=True),
     Section("video", "Video", "collections", 70, "Video/Video.html", _nothing, planned=True),
     Section("audio", "Audio", "collections", 80, "Audio/Audio.html", _nothing, planned=True),
