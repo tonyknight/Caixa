@@ -3,18 +3,17 @@ id: 20261130-11-identities-pages
 title: Identities pages
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: 'People/People.html: views, filter, kinds, sort, letters, virtual tiles'
 parent:
 depends_on:
 - 20261130-07-data-files-and-the-loader
 - 20261130-09-the-base-page-and-the-sidebar
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -23,10 +22,10 @@ The identities pages: All, Unrecognized, Unassigned, the categories and subcateg
 
 ## Acceptance criteria
 
-- [ ] `People/People.html#<view>` shows each view from one data set.
-- [ ] A filter by name, handle or alias; kind chips; sorting by name, most items or latest; a letter rail.
-- [ ] 5,000 identities scroll with no more than about 500 tiles in the page.
-- [ ] Each tile links to the identity's page.
+- [x] `People/People.html#<view>` shows each view from one data set.
+- [x] A filter by name, handle or alias; kind chips; sorting by name, most items or latest; a letter rail.
+- [x] 5,000 identities scroll with no more than about 500 tiles in the page.
+- [x] Each tile links to the identity's page.
 
 ## Context
 
@@ -38,8 +37,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 **Design:**
 
@@ -99,13 +98,37 @@ Current task: T02
   - at most 500 tiles are in the page.
 - Verify: `pnpm --dir web exec vitest run shell-script`, then `PYTHONUNBUFFERED=1 python -m pytest
   -q tests/test_web_server.py tests/test_shell_identities.py`.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`caixa/shell/identities.py`:** All draws `People/People.html`, with the identities list as
+    data in `People/.data/`. Each row holds:
+    - id, name, kind, category, subcategory, items, years, other names and handles;
+    - the link to its page (`People/<Name>/<Name>.html`, named by Chattr's `safe_name`, so it
+      reaches today's person pages and the identity pages of ticket 15).
+  - **The rows** are the box's people (not the owner), the handles no one is named for, and the
+    authors waiting (both `unrecognized`).
+  - **Without scripts:** the first 100 by name are links. The subcategory tree is in
+    `data-subs`.
+  - **`Caixa.identities`** (in `shell.js`):
+    - the view from the address (All leaves out the unrecognized, as today's index does; a
+      subcategory's view includes its own);
+    - the filter by name, handle or alias (accents aside), kind chips, and sort by name, most
+      items or latest;
+    - a letter rail;
+    - tiles in rows of a `Caixa.list` (at most 500 rows in the page).
+- **Files:** new `caixa/shell/identities.py`; `caixa/shell/builtin.py`,
+  `templates/shell-base.html`, `templates/shell.js`; new `tests/test_shell_identities.py` (4);
+  `web/tests/shell-script.test.ts` (4 new).
+- **Errors:** `markupsafe.escape` also encoded the JSON's double quotes in the attributes, so a
+  small escaper (`attribute`) escapes only what a single-quoted attribute needs.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_identities.py
+  tests/test_shell_draw.py tests/test_shell_sidebar.py tests/test_shell_dashboard.py
+  tests/test_shell_data.py tests/test_shell_sections.py tests/test_web_server.py`: all passed.
+  `pnpm --dir web exec vitest run shell-script`: 13 passed. mypy: 8 errors, the baseline.
+- **Review:** clean. A handle's or waiting author's tile has no page of its own yet; naming them
+  is tickets 12 and 17.
 
 ## Notes
 

@@ -142,3 +142,62 @@ describe("Needs you's buttons (ticket 20261130-10)", () => {
     expect((document.querySelector('[data-served]') as HTMLElement).hidden).toBe(true)
   })
 })
+
+describe('Caixa.identities (ticket 20261130-11)', () => {
+  const page = '<main class="shell-main"><h1>All</h1><div class="identities" data-pieces=\'[]\' data-subs=\'{"12": null, "13": 12}\'>' +
+    '<p class="identities-count"></p><input type="search" class="identities-filter">' +
+    '<span class="identities-kinds"><button data-kind="">All kinds</button><button data-kind="business">Businesses</button></span>' +
+    '<span class="identities-sort"><button data-sort="name">Name</button><button data-sort="items">Most items</button></span>' +
+    '<nav class="identities-letters"><button data-letter="M">M</button></nav>' +
+    '<div class="identities-tiles"></div><ol class="identities-first"></ol></div></main>'
+  const categories = ['family', 'friends', 'business', '', 'unrecognized']
+  const rows = Array.from({ length: 5000 }, (_, n) => ({
+    i: n, n: `${String.fromCharCode(65 + (n % 26))}name ${String(n).padStart(4, '0')}`,
+    k: n % 7 === 0 ? 'business' : 'person', c: categories[n % 5], s: n === 5 ? 12 : n === 10 ? 13 : null,
+    t: n % 97, y: [2000 + (n % 20), 2005 + (n % 20)], a: n === 42 ? ['secret.handle@example.com'] : [],
+    h: `N${n}/N${n}.html`,
+  }))
+
+  const start = (hash: string) => {
+    document.body.innerHTML = page
+    window.location.hash = hash
+    ;(0, eval)(SCRIPT)
+    return window.Caixa.identities(document.querySelector('.identities'), rows)
+  }
+
+  it("a category's view, and a subcategory's with its own subcategories", () => {
+    expect(start('#family').shown().every((r: any) => r.c === 'family')).toBe(true)
+    expect(start('#sub-12').shown().map((r: any) => r.i).sort()).toEqual([10, 5])
+  })
+
+  it('All leaves out the unrecognized; Unrecognized shows only them', () => {
+    expect(start('#all').shown().some((r: any) => r.c === 'unrecognized')).toBe(false)
+    expect(start('#unrecognized').shown().every((r: any) => r.c === 'unrecognized')).toBe(true)
+  })
+
+  it('the filter finds an alias, the kind keeps businesses, and the sort puts the busiest first', () => {
+    const view = start('#all')
+    const filter = document.querySelector('.identities-filter') as HTMLInputElement
+    filter.value = 'SECRET.handle'
+    filter.dispatchEvent(new Event('input'))
+    expect(view.shown().map((r: any) => r.i)).toEqual([42])
+    filter.value = ''
+    filter.dispatchEvent(new Event('input'))
+    ;(document.querySelector('[data-kind="business"]') as HTMLElement).click()
+    expect(view.shown().every((r: any) => r.k === 'business')).toBe(true)
+    ;(document.querySelector('[data-sort="items"]') as HTMLElement).click()
+    const counts = view.shown().map((r: any) => r.t)
+    expect(counts).toEqual([...counts].sort((a: number, b: number) => b - a))
+  })
+
+  it('a letter scrolls to its first name, and few tiles are in the page', () => {
+    const view = start('#all')
+    expect(document.querySelectorAll('.tile').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('.tile').length).toBeLessThanOrEqual(500)
+    ;(document.querySelector('[data-letter="M"]') as HTMLElement).click()
+    const tiles = document.querySelector('.identities-tiles') as HTMLElement
+    expect(tiles.scrollTop).toBeGreaterThan(0)
+    expect(Array.from(document.querySelectorAll('.tile .name')).some(el => el.textContent!.startsWith('M'))).toBe(true)
+    expect(view.shown().length).toBeGreaterThan(2000)
+  })
+})

@@ -40,6 +40,22 @@
 .dash-panel li b { margin-left:auto; font-variant-numeric:tabular-nums; } .dash-kinds { font-size:.8rem; color:var(--muted); margin:.5rem 0 0; }
 .dash-panel .when { color:var(--muted); font-variant-numeric:tabular-nums; }
 .pill { display:inline-block; padding:.2rem .7rem; border-radius:999px; border:1px solid var(--line); font-size:.8rem; text-decoration:none; }
+.identities-tools { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; margin:.6rem 0; font-size:.85rem; }
+.identities-tools input { font:inherit; padding:.4rem .7rem; border:1px solid var(--line); border-radius:.5rem; background:var(--card); color:var(--fg); min-width:16rem; }
+.identities-tools button { font:inherit; cursor:pointer; background:var(--card); color:var(--fg); }
+.identities-tools button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+.identities-count { color:var(--muted); font-size:.85rem; margin:.2rem 0; }
+.identities-letters { display:flex; flex-wrap:wrap; gap:.15rem; margin:.3rem 0; }
+.identities-letters button { font:inherit; font-size:.72rem; border:0; background:transparent; color:var(--link); cursor:pointer; padding:.1rem .3rem; }
+.tile-row { display:flex; gap:.6rem; height:150px; box-sizing:border-box; }
+.tile { flex:0 0 140px; display:flex; flex-direction:column; align-items:center; text-align:center; padding:.6rem .3rem; border-radius:.8rem; color:var(--fg); text-decoration:none; border:2px solid transparent; box-sizing:border-box; }
+.tile:hover { background:var(--card); }
+.tile .face { width:4.2rem; height:4.2rem; border-radius:1rem; display:grid; place-items:center; color:#fff; font-weight:700; font-size:1.3rem; background:#5e81ac; }
+.tile[data-kind="business"] .face, .tile[data-kind="organization"] .face { border-radius:.5rem; background:#4c566a; }
+.tile .name { margin-top:.4rem; font-weight:600; font-size:.86rem; line-height:1.2; overflow:hidden; max-height:2.4em; }
+.tile .meta { color:var(--muted); font-size:.72rem; }
+.identities.live .identities-first { display:none; }
+.identities-first { columns:3 14rem; font-size:.88rem; }
 .shell-problem { background:var(--l1); border:1px solid var(--l3); border-radius:.5rem; padding:.5rem .8rem; font-size:.86rem; }
 .shell-scroll { overflow:auto; height:calc(100vh - 9rem); position:relative; }
 </style>{% endblock %}
