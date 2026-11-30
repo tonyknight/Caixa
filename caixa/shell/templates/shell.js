@@ -73,7 +73,7 @@
 
   function one(key, href, n) {
     if (Caixa.served()) {
-      return fetch(href, { credentials: "same-origin" }).then(function (response) {
+      return fetch(href, { credentials: "same-origin", cache: "no-store" }).then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.text();
       }).then(read);
@@ -138,14 +138,15 @@
   function targets() {
     Array.prototype.forEach.call(document.querySelectorAll(".shell-nav a[data-category]"), function (link) {
       link.addEventListener("dragover", function (event) {
-        if (!Caixa.served() || !carries(event)) return;
+        if (!Caixa.canChange() || !carries(event)) return;
         event.preventDefault();
         link.classList.add("drop");
       });
       link.addEventListener("dragleave", function () { link.classList.remove("drop"); });
       link.addEventListener("drop", function (event) {
         link.classList.remove("drop");
-        if (!Caixa.served() || !carries(event)) return;
+        if (!Caixa.canChange() || !carries(event)) return;
+        if (Caixa.busy()) { problem("Caixa is still working; try again when it is done."); return; }
         event.preventDefault();
         var people = JSON.parse(event.dataTransfer.getData(IDENTITIES) || "[]");
         var sub = link.getAttribute("data-sub");
@@ -170,8 +171,13 @@
       else link.removeAttribute("aria-current");
     });
   }
+  // Changes need Caixa running and a box not opened read-only (`caixa serve --read-only`): the
+  // page asks once (box.status) before it shows any tool. Caixa refuses a change itself anyway.
+  Caixa.writable = true;
+  if (Caixa.__watching) Caixa.__watching.stop();  // (one page's watch: none is carried over)
+  Caixa.canChange = function () { return Caixa.served() && Caixa.writable; };
   Caixa.reveal = function () {
-    if (!Caixa.served()) return;
+    if (!Caixa.canChange()) return;
     Array.prototype.forEach.call(document.querySelectorAll("[data-served]"), function (element) {
       element.hidden = false;
     });
@@ -287,7 +293,7 @@
 
   function key(row) { return row.i !== null && row.i !== undefined ? row.i : "h:" + (row.x || {}).identifier; }
   Caixa.authoring = function (view, root) {
-    if (!Caixa.served()) return null;
+    if (!Caixa.canChange()) return null;
     var picked = {}, anchor = null, busy = false;
     var bar = document.querySelector(".workbar");
     function selected() {
@@ -311,6 +317,8 @@
     }
     function change(method, params) {
       if (busy) return Promise.resolve(null);
+      if (!Caixa.canChange()) { problem("This box is open read-only."); return Promise.resolve(null); }
+      if (Caixa.busy()) { problem("Caixa is still working; try again when it is done."); return Promise.resolve(null); }
       busy = true;
       return Caixa.rpc(method, params).then(function (result) {
         busy = false;
@@ -626,7 +634,50 @@
     return root.__identityPage;
   };
 
+  // While Caixa is working (an import, a redraw), changes wait: the work bar says what it is doing,
+  // and the page takes changes again once Caixa is idle (the pages it drew are then read again).
+  Caixa.afterWork = function () { location.reload(); };  // what Caixa drew meanwhile
+  Caixa.busy = function () { return document.body.classList.contains("caixa-working"); };
+  Caixa.working = function (every) {
+    if (!Caixa.canChange() || Caixa.__watching) return Caixa.__watching || null;
+    var was = false;
+    function look() {
+      return Caixa.rpc("jobs.list", {}).then(function (jobs) {
+        var active = (Array.isArray(jobs) ? jobs : []).filter(function (j) { return j.status === "queued" || j.status === "running"; });
+        var bar = document.querySelector(".workbar");
+        document.body.classList.toggle("caixa-working", active.length > 0);
+        if (active.length) {
+          was = true;
+          if (bar) {
+            bar.hidden = false;
+            var what = bar.querySelector(".what");
+            var job = active[0];
+            if (what) what.textContent = "Caixa is working" + (job.message ? ": " + job.message : "") + ". Changes wait until it is done.";
+            var update = bar.querySelector(".update");
+            if (update) update.disabled = true;
+          }
+        } else if (was) {
+          was = false;
+          if (bar) {
+            bar.hidden = true;
+            var button = bar.querySelector(".update");
+            if (button) button.disabled = false;
+          }
+          document.dispatchEvent(new CustomEvent("caixa:idle"));
+          Caixa.afterWork();
+        }
+        return active.length;
+      }, function () { return 0; });
+    }
+    var timer = setInterval(look, every || 1500);
+    Caixa.__watching = { look: look, stop: function () { clearInterval(timer); Caixa.__watching = null; } };
+    look();
+    return Caixa.__watching;
+  };
+
   Caixa.change = function (method, params) {
+    if (!Caixa.canChange()) { problem("This box is open read-only."); return Promise.resolve(null); }
+    if (Caixa.busy()) { problem("Caixa is still working; try again when it is done."); return Promise.resolve(null); }
     return Caixa.rpc(method, params).then(function (result) {
       return Caixa.rpc("pages.pending", {}).then(function (pending) {
         var bar = document.querySelector(".workbar");
@@ -649,7 +700,7 @@
     });
   }
   Caixa.identityTools = function (root) {
-    if (!Caixa.served()) return null;
+    if (!Caixa.canChange()) return null;
     if (root.__identityTools) return root.__identityTools;
     var manifest = JSON.parse(root.getAttribute("data-identity") || "{}");
     if (manifest.id === undefined || manifest.id === null) return null;
@@ -689,7 +740,7 @@
   var FROM = { author: "PDF author", filename_tag: "Tag in a file name", photo_tag: "Tag on a photo",
                video_tag: "Tag in a video's name", handle: "Handle" };
   Caixa.namesToMatch = function (root) {
-    if (!Caixa.served()) return null;
+    if (!Caixa.canChange()) return null;
     if (root.__namesToMatch) return root.__namesToMatch;
     var list = root.querySelector(".names-rows");
     var count = root.querySelector(".names-count");
@@ -945,7 +996,19 @@
     if (root) { Caixa.identityPage(root); Caixa.identityTools(root); }
   }
 
-  function ready() { mark(); targets(); Caixa.reveal(); findBox(); identitiesPage(); mailPage(); identityPage(); namesPage(); }
+  function ready() {
+    mark(); targets(); findBox(); identitiesPage(); mailPage(); identityPage(); namesPage();
+    if (!Caixa.served()) return Promise.resolve();
+    // the tools show, and Caixa's work is watched, once the box is known to take changes
+    // (with no answer, no tool shows; Caixa itself refuses what it cannot take)
+    return Promise.resolve().then(function () { return Caixa.rpc("box.status", {}); }).then(function (status) {
+      if (window.Caixa !== Caixa) return;  // (a newer page's script took over meanwhile)
+      Caixa.writable = !(status && status.read_only);
+      if (!Caixa.canChange()) { document.body.classList.add("caixa-read-only"); return; }
+      Caixa.reveal();
+      if (document.querySelector(".workbar")) Caixa.working();
+    }, function () {});
+  }
   Caixa.ready = ready;  // (for a page whose parts arrive later, and the tests)
   window.addEventListener("hashchange", mark);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);

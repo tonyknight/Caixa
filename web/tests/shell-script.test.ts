@@ -395,7 +395,11 @@ describe('Caixa.identityPage (ticket 20261130-15)', () => {
       '<p class="identity-chips"></p><div class="identity-calendar"></div><div class="identity-entries"></div><ol class="entries-static"></ol></div></main>'
     history.replaceState(null, '', hash || location.pathname)
     fetched = []
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => { fetched.push(url); return { ok: true, text: async () => texts[url] } }))
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/caixa/rpc') return { ok: true, json: async () => ({ ok: true, result: {} }) }  // (box.status, as it starts)
+      fetched.push(url)
+      return { ok: true, text: async () => texts[url] }
+    }))
     ;(0, eval)(SCRIPT)
     window.Caixa.served = () => true
     return window.Caixa.identityPage(document.querySelector('.identity'))
@@ -646,5 +650,70 @@ describe('Caixa.find (ticket 20261130-18)', () => {
     expect(shown.map(g => g[0])).toEqual(['Documents', 'Inside documents'])
     expect(shown[1][1]).toEqual([['School trip, page 2', '../Documents/PDF/2024/x%20y.pdf#page=2']])
     expect(document.querySelector('.find-group mark')?.textContent).toBe('school')
+  })
+})
+
+describe('While Caixa works, and a box open read-only (ticket 20261130-20)', () => {
+  const page = '<main class="shell-main"><a class="pill" href="#" data-served hidden>Match</a>' +
+    '<div class="workbar" data-served hidden><span class="what"></span><button class="update">Update the pages</button></div></main>'
+  let calls: any[]
+  let jobs: any[]
+  let readOnly: boolean
+  const start = () => {
+    document.body.className = ''
+    document.body.innerHTML = page
+    calls = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      const call = JSON.parse(init.body)
+      calls.push(call)
+      const result = call.method === 'jobs.list' ? jobs
+        : call.method === 'box.status' ? { read_only: readOnly }
+        : call.method === 'pages.pending' ? { changes: 0 } : {}
+      return { ok: true, json: async () => ({ ok: true, result }) }
+    }))
+    window.Caixa?.__watching?.stop()
+    delete (window as any).Caixa  // a page starts with a Caixa of its own
+    ;(0, eval)(SCRIPT)
+    window.Caixa.served = () => true
+  }
+  const settle = async () => { for (let n = 0; n < 6; n++) await new Promise(resolve => setTimeout(resolve, 0)) }
+  const made = (method: string) => calls.filter(c => c.method === method)
+
+  it('says what Caixa is doing, holds changes until it is done, then shows what it drew', async () => {
+    readOnly = false
+    jobs = [{ id: 3, kind: 'refresh', status: 'running', message: 'Writing the pages' }]
+    start()
+    let reloaded = 0
+    window.Caixa.afterWork = () => { reloaded++ }
+    await window.Caixa.ready()
+    await settle()
+    const bar = document.querySelector('.workbar') as HTMLElement
+    expect(bar.hidden).toBe(false)
+    expect(bar.textContent).toContain('Caixa is working: Writing the pages')
+    expect((bar.querySelector('.update') as HTMLButtonElement).disabled).toBe(true)
+    await window.Caixa.change('people.rename', { person: 1, name: 'Ana C.' })
+    expect(made('people.rename')).toEqual([])  // held
+    expect(document.querySelector('.shell-problem')?.textContent).toContain('still working')
+    jobs = []
+    await window.Caixa.__watching.look()
+    expect(bar.hidden).toBe(true)
+    expect(reloaded).toBe(1)
+    await window.Caixa.change('people.rename', { person: 1, name: 'Ana C.' })
+    expect(made('people.rename').length).toBe(1)
+    window.Caixa.__watching.stop()
+  })
+
+  it('read-only: no tool shows, and no change is sent', async () => {
+    readOnly = true
+    jobs = []
+    start()
+    await window.Caixa.ready()
+
+    await settle()
+    expect(document.body.classList.contains('caixa-read-only')).toBe(true)
+    expect((document.querySelector('[data-served]') as HTMLElement).hidden).toBe(true)
+    expect(window.Caixa.__watching).toBeFalsy()
+    await window.Caixa.change('people.rename', { person: 1, name: 'Ana C.' })
+    expect(made('people.rename')).toEqual([])
   })
 })
