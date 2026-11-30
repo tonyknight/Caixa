@@ -3,16 +3,16 @@ id: 20261130-23-every-long-job-uses-the-workers-setting
 title: Every long job uses the Workers setting
 type: bug
 priority: high
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Reprocess, local-endpoint summaries and translations, and the dry run use the
+  Workers setting
 parent:
 depends_on: []
 subtasks: []
-plan_status: in-progress
-current_task: T03
+plan_status: done
 ---
 ## Description
 
@@ -29,11 +29,11 @@ code found these still working one item at a time:
 
 ## Acceptance criteria
 
-- [ ] Summaries and translations with a local endpoint use the Workers setting.
-- [ ] `documents reprocess` OCRs as many documents at once as the Workers setting, saving one at
+- [x] Summaries and translations with a local endpoint use the Workers setting.
+- [x] `documents reprocess` OCRs as many documents at once as the Workers setting, saving one at
       a time.
-- [ ] The dry run's two imports run at the same time.
-- [ ] Each is shown by a test that counts work overlapping, as in `20261130-22`.
+- [x] The dry run's two imports run at the same time.
+- [x] Each is shown by a test that counts work overlapping, as in `20261130-22`.
 
 ## Context
 
@@ -45,8 +45,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 **Design:**
 
@@ -92,13 +92,31 @@ Current task: T03
   the two runs never overlap.
 - GREEN: they overlap; the preview is written as before; the existing prepare tests pass.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_documents_prepare.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`in_parallel(..., processes=True)`** asks in spawned processes, for the computer's own
+    work such as OCR. With one worker it stays in a thread, so tests that stand in for OCRmyPDF
+    by a patch still work.
+  - **`documents reprocess`** OCRs and validates as many documents at once as the Workers
+    setting, in processes; replacing files and recording stay on one thread (`_save`).
+  - **Summaries and translations** with a local endpoint use the Workers setting, as Apple
+    Intelligence does. An endpoint on the internet keeps at most 4 (`REMOTE_WORKERS`).
+    `LOCAL_WORKERS` is gone.
+  - **The dry run's two imports** run at the same time, each in its own throwaway box with its
+    own session log.
+- **Files:** `caixa/parallel.py`, `caixa/documents/reprocess.py`, `caixa/summaries.py`,
+  `caixa/translation.py`, `caixa/documents/prepare.py`; tests in `tests/test_parallel.py`,
+  `tests/test_pdf_reprocess.py`, `tests/test_summaries.py`, `tests/test_translation.py`,
+  `tests/test_documents_prepare.py` (one each, and the `failed` fixture pinned to one worker,
+  since its OCR stand-in is a patch).
+- **Errors:** the reprocess test read `workers` as a keyword, while it was passed positionally;
+  it is now passed by name.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_parallel.py
+  tests/test_pdf_reprocess.py tests/test_summaries.py tests/test_translation.py
+  tests/test_documents_prepare.py`: 16, 52 and 22 passed. mypy: 8 errors, the baseline.
+- **Review:** clean.
 
 ## Notes
 
