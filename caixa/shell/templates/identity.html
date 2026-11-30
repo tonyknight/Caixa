@@ -1,6 +1,15 @@
 <div class="identity" data-identity='{{ manifest_attr | safe }}'>
 <p class="identity-what">{{ kind_label }}{% if category_label %} · {{ category_label }}{% endif %} · {{ manifest.years | sum(attribute="count") }} items</p>
-<div class="identity-layout">
+{% if manifest.id is defined and manifest.id is not none %}<div class="identity-tools" data-served hidden>
+<button type="button" class="pill" data-tool="rename">Rename</button>
+<button type="button" class="pill" data-tool="merge">Merge into…</button>
+<span>Kind:</span>{% for k, label in [("person", "Person"), ("business", "Business"), ("organization", "Organization")] %}<button type="button" class="pill" data-kind-to="{{ k }}" aria-pressed="{{ 'true' if manifest.kind == k else 'false' }}">{{ label }}</button>{% endfor %}
+<span>Category:</span>{% for c, label in [("family", "Family"), ("friends", "Friends"), ("business", "Business"), ("acquaintance", "Acquaintances"), ("", "None")] %}<button type="button" class="pill" data-category-to="{{ c }}" aria-pressed="{{ 'true' if (manifest.category or '') == c else 'false' }}">{{ label }}</button>{% endfor %}
+<details class="identity-names"><summary>Names and handles ({{ manifest.names | length }})</summary><ul>{% for n in manifest.names %}<li>{{ n.value }} <span class="meta">{{ n.kind }}{% if n.service %} · {{ n.service }}{% endif %}</span></li>{% endfor %}</ul>
+<button type="button" class="pill" data-tool="add-name">Add a name or handle</button></details>
+</div>
+<div class="workbar" data-served hidden><span class="what"></span><button type="button" class="update">Update the pages</button></div>
+{% endif %}<div class="identity-layout">
 <aside class="identity-filters" aria-label="Filters">
 <h2>Years <button type="button" class="link" data-all="years">All</button></h2>
 <div class="toggles years">{% for y in manifest.years %}<button type="button" class="toggle" data-year="{{ y.year }}" aria-pressed="false">{{ y.year }} <small>{{ y.count }}</small></button>{% endfor %}</div>

@@ -74,6 +74,13 @@ def _facts(box: Any, person: int) -> dict[str, Any]:
         ):
             if str(year).isdigit() and week is not None:
                 weeks.setdefault(str(year), [0] * WEEKS)[int(week)] = int(count)
+        names = [
+            {"value": str(v), "kind": str(k), "service": s or None}
+            for v, k, s in db.execute(
+                "SELECT value, kind, service FROM aliases WHERE person_id = ? ORDER BY kind, value",
+                (person,),
+            )
+        ]
         together = [
             {"name": str(name), "count": int(n)}
             for name, n in db.execute(
@@ -85,7 +92,7 @@ def _facts(box: Any, person: int) -> dict[str, Any]:
             )
         ]  # fmt: skip
     return {"years": years, "sources": sources, "roles": roles, "weeks": weeks,
-            "together": together}  # fmt: skip
+            "together": together, "names": names}  # fmt: skip
 
 
 def _documents_by_year(box: Any, person: int, page: str) -> dict[int, list[dict[str, Any]]]:
@@ -181,7 +188,8 @@ def pages(box: Any, shell: Any) -> dict[str, tuple[str, str]]:
         for year in documents:
             pieces[str(year)] += mine.get(f"{folder}/documents-{year}", [])
         manifest = {
-            "name": identity["name"], "kind": identity["kind"], "category": identity["category"],
+            "id": identity["id"], "name": identity["name"], "kind": identity["kind"],
+            "category": identity["category"],
             **facts, "together": [{**t, "href": _href(page_of(t["name"]), page)}
                                   for t in facts["together"]],
             "pieces": dict(pieces),

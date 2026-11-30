@@ -128,3 +128,37 @@ def test_the_newest_entries_are_in_the_page(box: Box) -> None:
 def test_the_identity_pages_are_not_in_the_sidebar_or_on_the_dashboard(box: Box) -> None:
     index = (box.root / "index.html").read_text("utf-8")
     assert 'data-section="identity-pages"' not in index
+
+
+# --- Identity page authoring (ticket 20261130-16) ------------------------------------------------
+
+
+def test_the_manifest_names_the_identity_and_its_handles(box: Box) -> None:
+    with box.master() as master:
+        ana = master.person_id("Ana Costa")
+        master.add_alias(ana, "ana@example.com", "email")
+        master.commit()
+    from caixa.shell.draw import draw_shell
+
+    draw_shell(box)
+    manifest = _manifest(box, "People/Ana Costa/Ana Costa.html")
+    assert manifest["id"] == ana
+    assert {"value": "ana@example.com", "kind": "email", "service": None} in manifest["names"]
+
+
+def test_the_tools_are_on_an_identitys_page_not_a_groups(box: Box) -> None:
+    ana = (box.root / "People/Ana Costa/Ana Costa.html").read_text("utf-8")
+    tools = re.search(r'<div class="identity-tools" data-served hidden>(.*?)</div>', ana, re.S)
+    assert tools, "the tools"
+    for marker in (
+        'data-tool="rename"',
+        'data-tool="merge"',
+        'data-kind-to="organization"',
+        'data-category-to="friends"',
+        'data-category-to=""',
+        'data-tool="add-name"',
+    ):
+        assert marker in tools.group(1), marker
+    assert '<div class="workbar" data-served hidden>' in ana
+    group = (box.root / "Groups/Costa Family/Costa Family.html").read_text("utf-8")
+    assert "identity-tools" not in group
