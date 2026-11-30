@@ -3,11 +3,12 @@ id: 20261130-03-authors-as-identities
 title: Authors as identities
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Organized authors are identities; model authors wait as found names; match
+  and follow refile
 parent:
 depends_on:
 - 20261130-02-migration-8-identity-kinds-roles-and-found-names
@@ -22,11 +23,11 @@ and files them under the identity's name.
 
 ## Acceptance criteria
 
-- [ ] After an organized import, each author read from a file name is an identity: a business, or the person of that name when one exists.
-- [ ] A model-found author is a pending found name (`author`), with its documents in `found_name_items`.
-- [ ] Matching an author to an identity links its documents with the role `author` and moves its folder to the identity's name, recorded for undo.
-- [ ] Renaming or merging an identity refiles the documents of the authors linked to it.
-- [ ] A match is remembered as an alias of the identity and in author knowledge; the next import links by itself.
+- [x] After an organized import, each author read from a file name is an identity: a business, or the person of that name when one exists.
+- [x] A model-found author is a pending found name (`author`), with its documents in `found_name_items`.
+- [x] Matching an author to an identity links its documents with the role `author` and moves its folder to the identity's name, recorded for undo.
+- [x] Renaming or merging an identity refiles the documents of the authors linked to it.
+- [x] A match is remembered as an alias of the identity and in author knowledge; the next import links by itself.
 
 ## Context
 
@@ -110,9 +111,34 @@ Current task:
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **`caixa/identities/`** (new): `fold`, `KINDS`, and `authors.py`.
+  - **`sync_authors`** runs before every draw of the document pages, inside `link_documents`.
+    Each author with documents gets an identity, in this order: its matched found name; the
+    identity of that name or alias; or a new business when the owner's organized file names name
+    it (D8). Otherwise it waits as a pending found name, with its documents.
+  - **Documents link to their author's identity first** (role `author`).
+  - **`match`** makes a found author name `matched`. The author takes the identity and its name
+    (renamed, or merged into the author that has it), so its folders follow. The old name becomes
+    an alias of the identity (kind `name`, service `pdf`), so later documents by it link by
+    themselves.
+  - **`follow`**: renaming an identity, or merging another into it, gives its authors its name
+    and refiles their documents (moves noted for undo). `merge_people` moves the authors' link.
+  - **Found along the way:** renaming an author (`documents.authors._refile`) wrote Caixa's own
+    pattern over the owner's organized names. It now rewrites only the author's brackets, and
+    leaves a name with no author as it is.
+- **Files:** new `caixa/identities/__init__.py` and `caixa/identities/authors.py`;
+  `caixa/documents/people.py`, `caixa/documents/authors.py`, `caixa/master.py`,
+  `caixa/service.py`; new `tests/test_identities_authors.py` (8 tests).
+- **Errors:** a test helper read `people.list` as a list (it is `{"people": […]}`); fixed in the
+  test.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_identities_authors.py
+  tests/test_documents_people.py tests/test_organized_import.py tests/test_documents_prepare.py
+  tests/test_documents_pages.py tests/test_documents_view.py tests/test_documents_reconcile.py
+  tests/test_author_knowledge.py tests/test_service_people.py tests/test_master.py
+  tests/test_undo.py tests/test_categories.py`: all passed (41, 54, 96, 58 across the runs).
+  mypy: 8 errors, the baseline.
+- **Review (minors):** `documents.people._fold` duplicates `identities.fold`; `sync_authors`
+  reads every organized name on each draw (quick at the maintainer's 2,000 documents).
 
 ## Notes
 

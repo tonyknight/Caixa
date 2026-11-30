@@ -6,15 +6,14 @@
 
 The box's pages at scale and identities: a small dashboard and section pages that load their own data, the same pages from disk and with Caixa running, every source linked to identities (people, businesses, organizations), and identity pages with their filters in a left bar
 
-## In progress (1)
+## In progress (0)
 
-- **20261130-03-authors-as-identities** Authors as identities [high] — plan done · 3/3
-  - checkboxes: 3/8
+_No tickets in progress._
 
 ## Blocked (16)
 
 - **20261130-05-found-names-service-and-cli** Found names: service and CLI [high]
-  - depends on: 20261130-03-authors-as-identities, 20261130-04-tags-in-file-names-linked-to-identities (not yet marked blocked)
+  - depends on: 20261130-04-tags-in-file-names-linked-to-identities (not yet marked blocked)
 - **20261130-07-data-files-and-the-loader** Data files and the loader [medium]
   - depends on: 20261130-06-the-section-contract-and-the-shell-s-drawing (not yet marked blocked)
 - **20261130-08-chattr-in-a-box-lists-and-entries-as-data** Chattr in a box: lists and entries as data [medium]
@@ -32,7 +31,7 @@ The box's pages at scale and identities: a small dashboard and section pages tha
 - **20261130-14-documents-and-pdf-in-the-shell** Documents and PDF in the shell [medium]
   - depends on: 20261130-07-data-files-and-the-loader, 20261130-09-the-base-page-and-the-sidebar (not yet marked blocked)
 - **20261130-15-the-identity-page** The identity page [medium]
-  - depends on: 20261130-03-authors-as-identities, 20261130-08-chattr-in-a-box-lists-and-entries-as-data, 20261130-09-the-base-page-and-the-sidebar, 20261130-14-documents-and-pdf-in-the-shell (not yet marked blocked)
+  - depends on: 20261130-08-chattr-in-a-box-lists-and-entries-as-data, 20261130-09-the-base-page-and-the-sidebar, 20261130-14-documents-and-pdf-in-the-shell (not yet marked blocked)
 - **20261130-16-identity-page-authoring** Identity page authoring [medium]
   - depends on: 20261130-15-the-identity-page (not yet marked blocked)
 - **20261130-17-names-to-match-the-page** Names to match: the page [medium]
@@ -51,12 +50,13 @@ The box's pages at scale and identities: a small dashboard and section pages tha
 - **20261130-04-tags-in-file-names-linked-to-identities** Tags in file names linked to identities [high]
 - **20261130-06-the-section-contract-and-the-shell-s-drawing** The section contract and the shell's drawing [medium]
 
-## Recently completed (last 2 of 2)
+## Recently completed (last 3 of 3)
 
 - **20261130-01-the-pdfs-on-today-s-index** The PDFs on today's index (closed 2026-11-30)
 - **20261130-02-migration-8-identity-kinds-roles-and-found-names** Migration 8: identity kinds, roles and found names (closed 2026-11-30)
+- **20261130-03-authors-as-identities** Authors as identities (closed 2026-11-30)
 
 ## Stats
 
-- Total: 21 tickets · 2 done · 18 todo · 1 in-progress · 0 blocked
+- Total: 21 tickets · 3 done · 18 todo · 0 in-progress · 0 blocked
 - By type: 19 feature · 2 chore
