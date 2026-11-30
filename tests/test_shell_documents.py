@@ -76,3 +76,28 @@ def test_the_pieces_go_with_a_reset(box: Box) -> None:
 
     reset_box(box)
     assert not (box.root / "Documents/PDF/.data/documents-1.js").exists()
+
+
+# --- Documents as entries for identity pages (T03) ------------------------------------------------
+
+
+def test_an_identitys_documents_are_entries_for_its_page(box: Box) -> None:
+    from urllib.parse import unquote
+
+    from caixa.documents.entries import entries
+    from caixa.shell.identities import page_of
+
+    with box.master() as master:
+        ana = master.person_id("Ana Costa")
+        school = master.person_id("Escola Secundária")
+        maria = master.person_id("Maria Costa")
+    named = entries(box, ana, page_of("Ana Costa"))
+    assert [(e["role"], e["source"], e["day"]) for e in named] == [("named", "PDF", "2024-05-01")]
+    card = named[0]["html"]
+    assert "School trip" in card and "names them" in card
+    href = re.search(r'class="open-document" href="([^"]+)"', card)
+    assert href, card
+    target = (box.root / "People" / "Ana Costa" / unquote(href.group(1))).resolve()
+    assert target.is_file() and target.suffix == ".pdf"
+    assert [e["role"] for e in entries(box, school, page_of("Escola Secundária"))] == ["author"]
+    assert entries(box, maria, page_of("Maria Costa")) == []

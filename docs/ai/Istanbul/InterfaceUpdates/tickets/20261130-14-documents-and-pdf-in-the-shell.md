@@ -3,18 +3,17 @@ id: 20261130-14-documents-and-pdf-in-the-shell
 title: Documents and PDF in the shell
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-11-30
-closed:
-notes: ''
+closed: 2026-11-30
+notes: Document pages in the shell; the list as data; documents as identity entries
 parent:
 depends_on:
 - 20261130-07-data-files-and-the-loader
 - 20261130-09-the-base-page-and-the-sidebar
 subtasks: []
-plan_status: in-progress
-current_task: T03
+plan_status: done
 ---
 ## Description
 
@@ -23,10 +22,10 @@ the document list becomes data pieces, and documents give entries for identity p
 
 ## Acceptance criteria
 
-- [ ] `PDF.html` and the year and author pages share the shell's sidebar.
-- [ ] The document list loads from data pieces.
-- [ ] Documents give identity-page entries for authors (`author`) and identities named (`named`, `mentioned`).
-- [ ] Documents give their dashboard card.
+- [x] `PDF.html` and the year and author pages share the shell's sidebar.
+- [x] The document list loads from data pieces.
+- [x] Documents give identity-page entries for authors (`author`) and identities named (`named`, `mentioned`).
+- [x] Documents give their dashboard card.
 
 ## Context
 
@@ -38,8 +37,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 **Design:**
 
@@ -97,13 +96,42 @@ Current task: T03
   - an identity with no documents has none.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_documents.py
   tests/test_identities_tags.py`, then mypy.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
+  - **The sidebar on the document pages:** `chrome(box)` gives pages the shell does not draw
+    their sidebar and brand. `documents.html` and `author.html` extend `shell-base.html`. The
+    shell's base calls the box's span `box_span`, so it never meets a page's own `span`.
+  - **Planned sources** are labels, not links, in the sidebar and on the dashboard: there is
+    nothing to open yet.
+  - **The document list as data:** every document is written in `Documents/PDF/.data/`
+    (recorded with the document pages, so reset removes it). `PDF.html` lists the first 100.
+    `documents-index.js` draws them all from the data in a `Caixa.list`, by the same filter,
+    once the page has loaded (after the shell's script).
+  - **`caixa/documents/entries.py`:** `entries(box, person_id, page)` gives each document linked
+    to an identity as `{t, source, role, day, label, html}`. The card shows the title (to its card
+    on the author's page), the date, how it names them, and **Open**, all escaped, with links from
+    the identity's page.
+  - **The dashboard card** for documents came with ticket 10.
+- **Files:** `caixa/shell/draw.py`, `templates/shell-base.html`, `templates/index.html`;
+  `caixa/documents/pages.py`, `templates/documents.html`, `author.html`, `documents-index.js`;
+  new `caixa/documents/entries.py`; new `tests/test_shell_documents.py` (4);
+  `tests/test_documents_view.py` (it draws the shell before following the sidebar's links);
+  `web/tests/shell-script.test.ts` (1 new).
 - **Errors:**
-- **Verify:**
+  - the author pages' `span` met the shell's (renamed `box_span`);
+  - `chrome`'s type did not know its second argument is optional;
+  - the link test followed sidebar links to pages only the shell draws, and to planned sources;
+  - `card()` needed more of a document than an entry has (its id is now worked out directly).
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_shell_documents.py
+  tests/test_documents_pages.py tests/test_documents_view.py tests/test_reset.py
+  tests/test_web_server.py tests/test_shell_*.py tests/test_identities_tags.py`: all passed.
+  `pnpm --dir web exec vitest run shell-script e2e-documents`: 20 and 8 passed. mypy: 8 errors,
+  the baseline.
+- **Review:** clean. With the sidebar's counts on every document page, an import that changes
+  a count rewrites the document pages (about 1,600 small files for the maintainer); noted for the
+  full-scale budget (D14).
 
 ## Notes
 
