@@ -60,8 +60,24 @@ def _identities(box: Any) -> list[dict[str, Any]]:
         ]  # fmt: skip
 
 
+def _groups_in_common(db: Any, person: int) -> list[dict[str, Any]]:
+    """The group conversations an identity is in, most items first: a group's messages are shown on
+    its page (`Groups/<Name>/<Name>.html`), which is what the items record."""
+    return [
+        {"name": posixpath.basename(posixpath.dirname(str(path))), "count": int(n), "kind": "group",
+         "page": str(path)}
+        for path, n in db.execute(
+            "SELECT i.file_path, COUNT(DISTINCT i.id) FROM item_people ip "
+            "JOIN items i ON i.id = ip.item_id WHERE ip.person_id = ? "
+            "AND i.file_path LIKE 'Groups/%' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 5",
+            (person,),
+        )
+    ]  # fmt: skip
+
+
 def _facts(box: Any, person: int) -> dict[str, Any]:
-    """An identity's years, sources, roles, weeks and the identities it shares items with."""
+    """An identity's years, sources, roles, weeks, and the identities and groups it shares items
+    with."""
     with box.master(read_only=True) as master:
         db = master.connection
         mine = "FROM item_people ip JOIN items i ON i.id = ip.item_id WHERE ip.person_id = ?"
@@ -89,7 +105,7 @@ def _facts(box: Any, person: int) -> dict[str, Any]:
             )
         ]
         together = [
-            {"name": str(name), "count": int(n)}
+            {"name": str(name), "count": int(n), "kind": "identity", "page": page_of(str(name))}
             for name, n in db.execute(
                 "SELECT p.name, COUNT(DISTINCT other.item_id) FROM item_people ip "
                 "JOIN item_people other ON other.item_id = ip.item_id AND other.person_id != ip.person_id "
@@ -98,6 +114,7 @@ def _facts(box: Any, person: int) -> dict[str, Any]:
                 (person,),
             )
         ]  # fmt: skip
+        together += _groups_in_common(db, person)
     return {"years": years, "sources": sources, "roles": roles, "weeks": weeks,
             "together": together, "names": names}  # fmt: skip
 
@@ -197,8 +214,7 @@ def pages(box: Any, shell: Any) -> dict[str, tuple[str, str]]:
         manifest = {
             "id": identity["id"], "name": identity["name"], "kind": identity["kind"],
             "category": identity["category"],
-            **facts, "together": [{**t, "href": _href(page_of(t["name"]), page)}
-                                  for t in facts["together"]],
+            **facts, "together": [{**t, "href": _href(t["page"], page)} for t in facts["together"]],
             "pieces": dict(pieces),
         }  # fmt: skip
         found[page] = (identity["name"], Markup(_page(environment, page, manifest,

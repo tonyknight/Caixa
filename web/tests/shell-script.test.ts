@@ -433,6 +433,18 @@ describe('Caixa.identityPage (ticket 20261130-15)', () => {
     expect(location.hash).toBe('#years=2019,2024')
     expect(fetched).toContain('.data/entries-2019-1.js')
   })
+
+  it("a week in the calendar shows its year and jumps to the week's first entry (ticket 20261130-20)", async () => {
+    const page = start('')
+    await page.ready
+    await settle()
+    await page.jump('2019', 8)  // 1–3 March 2019: week 8, Monday first, as Python's %W counts
+    await settle()
+    expect(page.state.years).toContain('2019')
+    const jumped = document.querySelector('.identity-entries .jumped')
+    expect(jumped?.textContent).toMatch(/^m 2019 /)
+    expect(document.querySelectorAll('.identity-calendar .cal-week[role="button"]').length).toBeGreaterThan(0)
+  })
 })
 
 describe('Caixa.identityTools (ticket 20261130-16)', () => {

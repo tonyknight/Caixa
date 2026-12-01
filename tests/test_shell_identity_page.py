@@ -162,3 +162,27 @@ def test_the_tools_are_on_an_identitys_page_not_a_groups(box: Box) -> None:
     assert '<div class="workbar" data-served hidden>' in ana
     group = (box.root / "Groups/Costa Family/Costa Family.html").read_text("utf-8")
     assert "identity-tools" not in group
+
+
+# --- Groups in common (ticket 20261130-20) --------------------------------------------------------
+
+
+def test_groups_in_common_are_beside_the_identities(box: Box) -> None:
+    with box.master() as master:
+        ana = master.person_id("Ana Costa")
+        master.connection.execute(
+            "INSERT INTO items (id, type, collector, service, timestamp_utc, content_hash, file_path) "
+            "VALUES ('g1', 'message', 'whatsapp', 'WhatsApp', '2023-02-01T10:00:00+00:00', 'h', "
+            "'Groups/Costa Family/Costa Family.html')"
+        )
+        master.connection.execute("INSERT INTO item_people VALUES ('g1', ?, 'sender')", (ana,))
+        master.commit()
+    from caixa.shell.draw import draw_shell
+
+    draw_shell(box)
+    together = _manifest(box, "People/Ana Costa/Ana Costa.html")["together"]
+    group = next(t for t in together if t["kind"] == "group")
+    assert (group["name"], group["count"]) == ("Costa Family", 1)
+    assert group["href"] == "../../Groups/Costa%20Family/Costa%20Family.html"
+    page = (box.root / "People/Ana Costa/Ana Costa.html").read_text("utf-8")
+    assert 'href="../../Groups/Costa%20Family/Costa%20Family.html">Costa Family</a>' in page

@@ -5,7 +5,7 @@ type: chore
 priority: medium
 status: in-progress
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 closed:
 notes: ''
 parent:
@@ -13,7 +13,7 @@ depends_on:
 - 20261130-19-existing-boxes-move-to-the-shell
 subtasks: []
 plan_status: in-progress
-current_task: T03
+current_task: T04
 ---
 ## Description
 
@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T03
+Current task: T04
 
 **Design:** the shell's pages are tried end to end in Chromium (Playwright, `--trace off`):
 
@@ -78,7 +78,7 @@ the shell.
 - GREEN:
   - a week in the calendar shows that year and scrolls to the week's first entry;
   - the manifest's `together` lists the groups an identity shares items with, beside identities.
-
+- [x] done
 ### T04: End to end, in both modes
 
 - Files: new `web/tests/e2e-box.test.ts`; the old index tests (`e2e-categories.test.ts`, and the

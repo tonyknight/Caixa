@@ -580,12 +580,31 @@
       weeks = [];
       for (var n = 0; n < 54; n++) weeks.push(0);
       rows.forEach(function (row) {
-        if (String(row.t).slice(0, 4) !== name) return;
-        var day = new Date(String(row.t).slice(0, 10) + "T00:00:00Z"), start = new Date(name + "-01-01T00:00:00Z");
-        var monday = (start.getUTCDay() + 6) % 7, days = Math.floor((day - start) / 864e5);
-        weeks[Math.max(0, Math.min(53, Math.floor((days + monday) / 7)))] += 1;
+        if (String(row.t).slice(0, 4) === name) weeks[weekOf(row)] += 1;
       });
       return weeks;
+    }
+    function weekOf(row) {  // the week of its year, Monday first, as the manifest counts them (%W)
+      var name = String(row.t).slice(0, 4);
+      var day = new Date(String(row.t).slice(0, 10) + "T00:00:00Z"), start = new Date(name + "-01-01T00:00:00Z");
+      var days = Math.floor((day - start) / 864e5), first = (8 - start.getUTCDay()) % 7;  // its first Monday
+      return Math.max(0, Math.min(53, days < first ? 0 : 1 + Math.floor((days - first) / 7)));
+    }
+    function jump(name, week) {  // a week in the calendar: its year shown, and its first entry
+      var go = function () {
+        var index = -1;
+        for (var n = 0; n < current.length; n++) {
+          if (String(current[n].t).slice(0, 4) === name && weekOf(current[n]) === week) { index = n; break; }
+        }
+        if (index < 0) return;
+        at = Math.floor(index / PAGE);
+        drawEntries();
+        var found = box && box.querySelector('[data-index="' + index + '"]');
+        if (found) { found.classList.add("jumped"); if (found.scrollIntoView) found.scrollIntoView({ block: "start" }); }
+      };
+      if (state.years.length && state.years.indexOf(name) < 0) { state.years.push(name); return refresh().then(go); }
+      go();
+      return Promise.resolve();
     }
     function drawCalendar(rows) {
       if (!calendar) return;
@@ -602,6 +621,11 @@
           var cell = document.createElement("span");
           cell.className = "cal-week l" + (count ? Math.min(4, 1 + Math.floor(3 * count / top)) : 0);
           cell.title = name + ", week " + week + ": " + count;
+          if (count) {
+            cell.setAttribute("role", "button");
+            cell.setAttribute("tabindex", "0");
+            cell.addEventListener("click", function () { jump(name, week); });
+          }
           line.appendChild(cell);
         });
         calendar.appendChild(line);
@@ -611,7 +635,7 @@
       if (!box) return;
       box.textContent = "";
       var page = current.slice(at * PAGE, (at + 1) * PAGE), day = null;
-      page.forEach(function (row) {
+      page.forEach(function (row, n) {
         if (row.day !== day) {
           day = row.day;
           var heading = document.createElement("h3");
@@ -622,6 +646,7 @@
         var holder = document.createElement("div");
         holder.className = "entry-holder";
         holder.setAttribute("data-source", row.source);
+        holder.setAttribute("data-index", String(at * PAGE + n));
         holder.innerHTML = row.html;  // (drawn by Chattr's and Caixa's templates: everything escaped)
         box.appendChild(holder);
       });
@@ -673,7 +698,7 @@
     var reset = root.querySelector(".reset");
     if (reset) reset.addEventListener("click", function () { state.years = []; state.sources = []; refresh(); });
     if (!readAddress()) state.years = everyYear.length ? [everyYear[everyYear.length - 1]] : [];
-    root.__identityPage = { ready: refresh(), state: state, refresh: refresh, shown: function () { return current; } };
+    root.__identityPage = { ready: refresh(), state: state, refresh: refresh, jump: jump, shown: function () { return current; } };
     return root.__identityPage;
   };
 
