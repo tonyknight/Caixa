@@ -10,7 +10,8 @@ first of these that applies:
    without “SA”";
 3. every word of one begins a word of the other (`Banco Atl` and `Banco Atlântico`, `Ana` and
    `Ana Costa`): "close to it";
-4. the identity linked most often to the same items: "with it on 3 items".
+4. for a document's author only: the identity linked most often to the same items: "with it on 3
+   items". Any other name (a handle, a tag) is matched by its name alone and, with no match, waits.
 
 Among several, the identity with the most items is offered. The owner is never offered for a tag
 (every document in the box is theirs). The decisions: **match** to an identity, make a **new**
@@ -98,6 +99,8 @@ def _best(
     for identity in by_items:
         if any(_close(bare, _without_suffix(other)[0]) for other in identity["names"]):
             return offer(identity, "close to it")
+    if source != "author":  # (a handle or a tag is matched by its name alone, never by who shares its items)
+        return None
     together = Counter(
         int(r[0])
         for r in master.connection.execute(
@@ -178,12 +181,18 @@ def decide_match(box: Box, master: Master, found_id: int, person_id: int) -> lis
     return []
 
 
-def decide_new(box: Box, master: Master, found_id: int, kind: str) -> list[tuple[str, str]]:
-    """Make a new identity of a found name, of this kind, and match the name to it."""
+def decide_new(
+    box: Box, master: Master, found_id: int, kind: str, name: Optional[str] = None
+) -> list[tuple[str, str]]:
+    """Make a new identity of a found name (or of `name`, when the owner typed another), of this
+    kind, and match the name to it."""
     if kind not in KINDS:
         raise ValueError(f"An identity is a {', '.join(KINDS[:-1])} or {KINDS[-1]}, not '{kind}'.")
     row = _row(master, found_id)
-    person = master.add_person(str(row["name"]))
+    wanted = " ".join(str(name).split()) if name is not None else ""
+    if name is not None and not wanted:
+        raise ValueError("An identity needs a name; the name was empty.")
+    person = master.add_person(wanted or str(row["name"]))
     master.connection.execute("UPDATE people SET kind = ? WHERE id = ?", (kind, person))
     return decide_match(box, master, found_id, person)
 

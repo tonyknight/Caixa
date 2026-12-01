@@ -1,19 +1,20 @@
 ---
 id: 20261201-08-names-to-match-the-view
-title: "Names to match, the view"
+title: Names to match, the view
 type: feature
 priority: medium
-status: todo
+status: in-progress
+plan_status: in-progress
 created: 2026-12-01
 updated: 2026-12-01
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261201-01-the-sidebar-regrouped
 subtasks: []
+current_task: T02
 ---
-
 ## Description
 
 Add Names to match as a view of the index (`#names`), shown when served, as the mockup's matching
@@ -52,8 +53,30 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+Design: the view is built by the page's script when it is served (it asks `identities.names`, and `people.list` for the identities to merge into); from disk neither the view nor its sidebar entry nor its Needs row shows. Chattr is told only the count of names waiting (`overview["names"]`), which is the one number the sidebar, the tabs and Needs you all show; the page keeps them equal as names are decided. A name typed in the field that is not an identity's creates a new identity of that name (`identities.new` takes `name`); a person unless the name ends in a company suffix.
+
+### T01: The service: co-occurrence only for authors; a new identity can take the name typed
+Files: `caixa/identities/names.py` (`_best`, `decide_new(name=…)`), `caixa/service.py` (`identities.new` takes `name`), `tests/test_identities_names.py`, `tests/test_worker_protocol.py` if the schema list needs it
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_identities_names.py tests/test_worker_protocol.py`
+- [x] done
+
+### T02: The index: Names to match as a view (served only), its sidebar entry and Needs row
+Files: `tools/chattr/src/chattr/pages.py` (`overview["names"]`, needs `served`), `templates/sidebar.html`, `templates/index.html`, `templates/index.js` (the view), `tools/chattr/tests/test_render_pages.py`
+Verify: `cd tools/chattr && python -m pytest -q tests`
+- [ ] done
+
+### T03: Caixa feeds it; the view end to end in a browser
+Files: `caixa/dashboard.py` (`names`, `NAMES_HREF`, needs `served`), `tests/test_dashboard.py`, `web/tests/e2e-names.test.ts` (new)
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashboard.py && cd web && pnpm exec vitest run tests/e2e-names.test.ts`
+- [ ] done
+
+### T04: The gate: screenshots, then the maintainer's approval
+Files: none (the screenshots are published as an artifact, D22)
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
+- [ ] done
 
 ## Completion report
 

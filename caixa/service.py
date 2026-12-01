@@ -2106,11 +2106,14 @@ class Service:
         return self._decide_name(found, lambda box, m: decide_match(box, m, found, person))
 
     @method("identities.new", write=True)
-    def identities_new(self, found: int, kind: str = "person") -> dict[str, Any]:
-        """Make a new identity of a found name (`kind`: person, business or organization)."""
+    def identities_new(
+        self, found: int, kind: str = "person", name: Optional[str] = None
+    ) -> dict[str, Any]:
+        """Make a new identity of a found name (`kind`: person, business or organization), under
+        `name` when the owner typed another."""
         from caixa.identities.names import decide_new
 
-        return self._decide_name(found, lambda box, m: decide_new(box, m, found, kind))
+        return self._decide_name(found, lambda box, m: decide_new(box, m, found, kind, name))
 
     @method("identities.tag", write=True)
     def identities_tag(self, found: int) -> dict[str, Any]:

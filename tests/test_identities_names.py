@@ -88,6 +88,35 @@ def test_a_company_suffix_is_set_aside(read_box: Box) -> None:
     assert (best["name"], best["reason"]) == ("Banco Atlântico", "the same name without “SA”")
 
 
+def _share_an_item(box: Box, name: str, who: str) -> int:
+    """`who` becomes an identity linked to an item the found `name` came from."""
+    with box.master() as master:
+        person = master.add_person(who)
+        item = master.connection.execute(
+            "SELECT f.item_id FROM found_name_items f JOIN found_names n ON n.id = f.found_name_id "
+            "WHERE n.name = ?",
+            (name,),
+        ).fetchone()[0]
+        master.connection.execute(
+            "INSERT OR IGNORE INTO item_people (item_id, person_id, role) VALUES (?, ?, 'mentioned')",
+            (item, person),
+        )
+        master.commit()
+        return int(person)
+
+
+def test_who_shares_the_items_is_offered_for_an_author_only(read_box: Box) -> None:
+    person = _share_an_item(read_box, "João Costa", "Rui Pereira")
+    best = _names(read_box)["João Costa"]["best"]
+    assert (best["person_id"], best["reason"]) == (person, "with it on 1 item")
+    with read_box.master() as master:  # the same name found as a tag, on the same item
+        master.connection.execute(
+            "UPDATE found_names SET source = 'filename_tag' WHERE name = 'João Costa'"
+        )
+        master.commit()
+    assert _names(read_box)["João Costa"]["best"] is None  # a word is matched by its name alone
+
+
 def test_the_owner_is_never_offered_for_a_tag(read_box: Box) -> None:
     _tag(read_box, "Maria")
     assert _names(read_box)["Maria"]["best"] is None
@@ -111,6 +140,20 @@ def test_deciding_new_tag_and_undo(read_box: Box) -> None:
     draw_documents(read_box)  # a name kept as a tag is not offered again
     assert _names(read_box, status=None)["João Costa"]["status"] == "tag"
     assert "João Costa" not in _names(read_box)
+
+
+def test_a_new_identity_can_take_the_name_the_owner_typed(read_box: Box) -> None:
+    from caixa.identities.names import decide_new
+
+    found = _id(read_box, "João Costa")
+    with read_box.master() as master:
+        decide_new(read_box, master, found, "person", name="  João   Pedro Costa ")
+        master.commit()
+        names = {p.name for p in master.people()}
+        with pytest.raises(ValueError):
+            decide_new(read_box, master, found, "person", name="   ")
+    assert "João Pedro Costa" in names and "João Costa" not in names
+    assert _names(read_box, status=None)["João Costa"]["status"] == "matched"
 
 
 def test_matching_a_tag_makes_it_one_of_the_identitys_names(read_box: Box) -> None:
