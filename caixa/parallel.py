@@ -7,7 +7,11 @@ once. Saving what came back (the database, files moved, the session log) must st
 
 - `ask(item)` runs on up to `workers` threads at once;
 - `save(item, future)` runs on the caller's thread as each finishes, in the order they finish; the
-  future holds the answer, or the error `ask` raised;
+  future holds the answer, or the error `ask` raised. With `ordered`, in the order the items came
+  instead, so what is saved does not depend on which answer came first (two documents that would
+  take the same name get it in the same order every time). No more than `workers` items are
+  waiting to be saved either way, so a stop holds as tightly (one slow answer can then leave the
+  others idle until it comes);
 - `items` is drawn lazily, on the caller's thread, only when a thread is free, so preparing an item
   (reading the database) also stays on the caller's thread and never runs far ahead;
 - once `stop()` is true no new item starts; those already asked are still saved;
@@ -23,6 +27,7 @@ and answers picklable. With one worker, it stays in a thread of this process.
 from __future__ import annotations
 
 import multiprocessing
+from collections import deque
 from concurrent.futures import (
     FIRST_COMPLETED,
     Executor,
@@ -44,6 +49,7 @@ def in_parallel(
     workers: int,
     stop: Callable[[], bool] = lambda: False,
     processes: bool = False,
+    ordered: bool = False,
 ) -> None:
     """Ask for every item on up to `workers` threads, saving each here (see the module text)."""
     source: Iterator[Item] = iter(items)
@@ -55,6 +61,7 @@ def in_parallel(
         else ThreadPoolExecutor(max_workers=count)
     )
     finished = False
+    order: deque["Future[Answer]"] = deque()  # (with `ordered`: as submitted)
 
     def fill() -> None:
         while len(running) < count and not stop():
@@ -62,14 +69,23 @@ def in_parallel(
                 item = next(source)
             except StopIteration:
                 return
-            running[pool.submit(ask, item)] = item
+            future = pool.submit(ask, item)
+            running[future] = item
+            if ordered:
+                order.append(future)
 
     try:
         fill()
         while running:
-            done, _ = wait(running, return_when=FIRST_COMPLETED)
-            for future in done:
-                save(running.pop(future), future)
+            if ordered:
+                wait([order[0]])
+                while order and order[0].done():
+                    future = order.popleft()
+                    save(running.pop(future), future)
+            else:
+                done, _ = wait(running, return_when=FIRST_COMPLETED)
+                for future in done:
+                    save(running.pop(future), future)
             fill()
         finished = True
     finally:
