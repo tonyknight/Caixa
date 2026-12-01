@@ -3,17 +3,16 @@ id: 20261201-02-the-dashboard
 title: The dashboard
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-01
 updated: 2026-12-01
-closed:
+closed: 2026-12-01
 notes: ''
 parent:
 depends_on:
 - 20261201-01-the-sidebar-regrouped
 subtasks: []
-current_task: T03
-plan_status: in-progress
+plan_status: done
 ---
 ## Description
 
@@ -58,8 +57,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 ### T01: Chattr draws the Dashboard view
 Files: `tools/chattr/src/chattr/pages.py` (`_overview`, `_extra_source`, `_stats(extra)`, `overview` through `render_index`, `render_pages`, `_index`), `commands.py` (`publish`, `publish_index`), `templates/index.html`, `templates/index.js`, `tests/test_render_pages.py`.
@@ -72,14 +71,14 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashbo
 ### T03: The gate: screenshots, then the maintainer's approval
 Files: `tickets/screenshots/20261201-02-the-dashboard/`.
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
-
+- [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** The index opens on a Dashboard view: four totals, one "Across the years" timeline by source (years with 10 items or fewer left out, counted under the chart), one card per source the box holds, identities by category with colour circles, Needs you and Recently added. Documents (PDF) are a source like the others: a card, a colour in the timeline, a row in All's source table and a part of the totals. All keeps its numbers and table, with the Mail card saying "N accounts" in one line. The sidebar's PDF link, which the sidebar script swallowed, opens its page.
+- **Files:** Chattr: `pages.py` (`_overview`, `_extra_source`, `_stats`), `commands.py`, `templates/index.html`, `index.js`, `page.html`, `mail.html`, `conversation.html` (back links to `#all`), `tests/test_render_pages.py`. Caixa: `caixa/dashboard.py`, `caixa/collectors/chattr.py`, `tests/test_dashboard.py`, `tests/test_mail_pages.py`. Browser tests: `web/tests/e2e-categories.test.ts`, `e2e-browse.test.ts`.
+- **Errors:** none open. Tests changed with the maintainer's agreement (2026-12-01): the index opens on the Dashboard, so seven browser tests click All first; the "← All people" links go to `index.html#all` (one Chattr string); the mail card line (one assertion). New tests: the Dashboard, documents as a source, the timeline filter, the sidebar link not swallowed.
+- **Verify:** Chattr 921 passed; Caixa dashboard, mail-pages and documents-view 28 passed; browser tests (categories, people, browse, documents, sort-mail, clean-mail) 22 passed.
+- **UI review gate:** approved by the maintainer on 2026-12-01 (see Notes).
 
 ## Notes
 
@@ -96,3 +95,6 @@ Maintainer's answers 2026-12-01: (1) the index opens on the Dashboard; the e2e t
 
 ### 2026-12-01
 Maintainer: years with 10 items or fewer are left out of 'Across the years' so the real data is contiguous. Done: a year needs more than 10 items (MIN_YEAR_ITEMS in chattr/pages.py); the count of years left out is under the chart; with 12 bars or fewer each bar has its year under it; a box where every year is small draws them all rather than an empty chart. Screenshot: after-timeline-sparse-years-light.png. The new PDF view is ticket 07, not built.
+
+### 2026-12-01
+UI review gate approved by the maintainer: 'Yes, let's close it and move on.'
