@@ -40,7 +40,7 @@ from caixa.box import Box
 #: The folders Caixa writes into above `.caixa/` (made again after a reset).
 WRITTEN = ("People", "Groups", "Mail")
 #: Folders Caixa writes into that are made when first needed (tidied, not made again).
-WRITTEN_LATER = ("Documents",)
+WRITTEN_LATER = ("Documents", ".data")
 #: Inside `.caixa/`: what goes with the data (the settings file, box.yaml, is not among them).
 STATE = (
     "work",
@@ -105,6 +105,9 @@ def _written_files(box: Box) -> set[Path]:
                 rows = []
         found |= {(root / relative).resolve() for (relative,) in rows if relative}
     found.add((root / "index.html").resolve())
+    pieces = root / ".data"  # the index's long lists, as data beside it (Chattr's datapieces)
+    if pieces.is_dir():
+        found |= {piece.resolve() for piece in pieces.glob("*.js")}
     return {
         f for f in found if f.is_relative_to(root) and ".caixa" not in f.relative_to(root).parts
     }

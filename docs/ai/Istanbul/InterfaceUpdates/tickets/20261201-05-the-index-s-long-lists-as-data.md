@@ -13,7 +13,7 @@ parent:
 depends_on:
 - 20261201-04-the-filter-sort-and-letter-rail
 subtasks: []
-current_task: T03
+current_task: T04
 ---
 ## Description
 
@@ -59,7 +59,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T03
+Current task: T04
 
 Design: a list short enough (`INLINE_LIMIT`, 250) stays whole in the page, as today. A longer one keeps its first `FIRST_SCREEN` rows (60; mail 100) in the HTML and the rest goes to `.data/<list>-<n>.js` pieces of at most 2 MB, each row the HTML of its tile (one markup, from `tiles.html`, for the page and the pieces). The page's script loads the pieces (script tags from disk, fetch when served), makes every row an element held in memory, and attaches only the rows near the screen (never more than about 500), so the selection, the range, merge and naming work on the whole list while the page holds a window of it.
 
@@ -76,7 +76,7 @@ Verify: `cd tools/chattr && python -m pytest -q tests && cd ../../web && pnpm ex
 ### T03: A big box: from disk, from a static server and from Caixa; the size and the scroll
 Files: `tools/chattr/tests/bigbox.py` (new: synthetic identities and mail), `web/tests/e2e-big.test.ts` (new), `tests/test_dashboard.py` if Caixa's own overview needs a line
 Verify: `cd web && pnpm exec vitest run tests/e2e-big.test.ts`
-- [ ] done
+- [x] done
 
 ### T04: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
