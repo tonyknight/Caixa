@@ -13,7 +13,7 @@ parent:
 depends_on:
 - 20261201-01-the-sidebar-regrouped
 subtasks: []
-current_task: T02
+current_task: T04
 ---
 ## Description
 
@@ -54,7 +54,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T04
 
 Design: the view is built by the page's script when it is served (it asks `identities.names`, and `people.list` for the identities to merge into); from disk neither the view nor its sidebar entry nor its Needs row shows. Chattr is told only the count of names waiting (`overview["names"]`), which is the one number the sidebar, the tabs and Needs you all show; the page keeps them equal as names are decided. A name typed in the field that is not an identity's creates a new identity of that name (`identities.new` takes `name`); a person unless the name ends in a company suffix.
 
@@ -66,12 +66,12 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_identi
 ### T02: The index: Names to match as a view (served only), its sidebar entry and Needs row
 Files: `tools/chattr/src/chattr/pages.py` (`overview["names"]`, needs `served`), `templates/sidebar.html`, `templates/index.html`, `templates/index.js` (the view), `tools/chattr/tests/test_render_pages.py`
 Verify: `cd tools/chattr && python -m pytest -q tests`
-- [ ] done
+- [x] done
 
 ### T03: Caixa feeds it; the view end to end in a browser
 Files: `caixa/dashboard.py` (`names`, `NAMES_HREF`, needs `served`), `tests/test_dashboard.py`, `web/tests/e2e-names.test.ts` (new)
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashboard.py && cd web && pnpm exec vitest run tests/e2e-names.test.ts`
-- [ ] done
+- [x] done
 
 ### T04: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
@@ -89,3 +89,6 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-01
+T01-T03 built: Names to match is a view of the index shown only when served (sidebar entry under Unrecognized, Needs row, section), built by the page's script from identities.names and people.list; one count kept equal in the sidebar, tabs, Needs you and footer; a name typed that is not an identity's makes a new identity of that name (a business when it ends in a company suffix, else a person); a word is matched by name alone (co-occurrence now for a document's author only). Gate T04: screenshots published as an artifact (https://claude.ai/artifact/J5fkwz9mbAyniHhSRG9AHy). Waiting for the maintainer's approval. Handles are not yet among the found names (only authors and file name tags are), so the Handles tab appears when an import records them.
