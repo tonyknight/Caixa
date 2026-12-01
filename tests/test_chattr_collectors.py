@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import html
 import json
-import re
 import shutil
 import sqlite3
 import zipfile
@@ -246,11 +244,7 @@ def test_mail_attachments_and_voicemail_audio_live_in_the_box(
     page = next((box.root / "Mail").rglob("(2019-11-02)*.html")).read_text(encoding="utf-8")
     assert "familia.png" in page and "file not in this archive" not in page
     home = (box.root / "People" / ana / f"{ana}.html").read_text(encoding="utf-8")
-    found = re.search(r"data-identity='([^']*)'", home)  # the shell's page for a caller not named
-    assert found, "the caller's page"
-    manifest = json.loads(html.unescape(found.group(1)))
-    assert "Voicemail" in {s["name"] for s in manifest["sources"]}
-    assert 2022 in {y["year"] for y in manifest["years"]}
+    assert "Voicemail" in home and 'id="y-2022"' in home
 
 
 def test_nothing_in_the_box_is_named_by_a_hash(
@@ -267,7 +261,7 @@ def test_nothing_in_the_box_is_named_by_a_hash(
     ]
     assert visible and not [p for p in visible if re.search(r"[0-9a-f]{32,}", p)]
     top = {p.split("/")[0] for p in visible}
-    assert top <= {"People", "Groups", "Mail", "Inbox", "README.md", "index.html", ".data"}
+    assert top <= {"People", "Groups", "Mail", "Inbox", "README.md", "index.html"}
 
 
 def test_whatsapp_media_is_filed_under_the_person(
@@ -709,7 +703,7 @@ def test_a_google_voice_day_with_a_picture_and_a_voicemail_recording(
 
     result, _ = _run(six["googlevoice"], box, tmp_path / "Takeout")
     assert result.inserted == 4  # two texts one day, one the next, and the voicemail
-    folders = [p.name for p in (box.root / "People").iterdir() if p.is_dir() and p.name != ".data"]
+    folders = [p.name for p in (box.root / "People").iterdir() if p.is_dir()]
     assert len(folders) == 1  # one person: the day only I wrote joined her conversation
     files = sorted(
         p.name
@@ -720,9 +714,7 @@ def test_a_google_voice_day_with_a_picture_and_a_voicemail_recording(
         "(2021-01-06) "
     )  # the recording (left as .mp3: it is not real audio)
     page = "".join(p.read_text("utf-8") for p in (box.root / "People").rglob("*.html"))
-    entries = "".join(p.read_text("utf-8") for p in (box.root / "People").rglob(".data/entries-*.js"))
-    # her page holds the latest year's entries (2021, the voicemail); its data holds every year's
-    assert "<img" in entries and "Lovely!" in entries and "Call me later" in entries
+    assert "<img" in page and "Lovely!" in page and "Call me later" in page
     assert "MMS Received" not in page.split('id="chattr-data"')[0]
 
 

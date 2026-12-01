@@ -7,6 +7,7 @@ No Gmail thread ids here: the conversations join through Message-ID and Referenc
 from __future__ import annotations
 
 import html
+import re
 from pathlib import Path
 from typing import Iterator
 
@@ -115,13 +116,9 @@ def test_received_and_sent_join_in_one_account(
     lunch = root / "People" / RUI.emails[0] / "Mail" / "Work" / "(2024-03-04) Lunch next week.html"
     assert lunch.is_file()
 
-    import json
-
-    rows = []  # Mail ▸ Work's conversations, as its page's data (`Mail/Work/.data`)
-    for piece in sorted((root / "Mail" / "Work" / ".data").glob("*.js")):
-        text = piece.read_text(encoding="utf-8")
-        rows += json.loads(text[len("Caixa.piece(") : -3])["rows"]
-    assert {r["t"]: r["l"] for r in rows} == {
-        "Dinner on Friday": ["Inbox", "Sent"],  # Mail ▸ Work ▸ Inbox and ▸ Sent: both hold it
-        "Lunch next week": ["Sent"],
+    index = html.unescape((root / "index.html").read_text(encoding="utf-8"))
+    rows = re.findall(r"<li data-account=\"Work\" data-labels=\"(.*?)\">.*?<a [^>]*>(.*?)</a>", index)
+    assert dict((title, labels) for labels, title in rows) == {
+        "Dinner on Friday": '["Inbox", "Sent"]',  # Mail ▸ Work ▸ Inbox and ▸ Sent: both hold it
+        "Lunch next week": '["Sent"]',
     }

@@ -42,8 +42,8 @@ def _files(root: Path) -> list[str]:
     return sorted(
         p.relative_to(root).as_posix()
         for p in (root / "People").rglob("*")
-        if p.is_file() and p.suffix != ".html" and ".data" not in p.relative_to(root).parts
-    )  # (the pages' data, `.data`, is drawn, not filed)
+        if p.is_file() and p.suffix != ".html"
+    )
 
 
 def _set_layout(box: Path, layout: int | None) -> None:

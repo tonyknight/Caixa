@@ -27,12 +27,12 @@ export interface Running {
 }
 
 /** Start `caixa serve` (no browser of its own) in a fresh Caixa home, and sign in. */
-export async function startCaixa(options: { caixaHome?: string; args?: string[] } = {}): Promise<Running> {
+export async function startCaixa(options: { caixaHome?: string } = {}): Promise<Running> {
   const home = mkdtempSync(join(tmpdir(), 'caixa-home-'))
   const work = mkdtempSync(join(tmpdir(), 'caixa-work-'))
   // CAIXA_HOME: what Caixa remembers between runs (the last box) must not leak between tests, or into a real home
   const env = { ...process.env, CAIXA_HOME: options.caixaHome ?? join(home, 'caixa-home'), PYTHONUNBUFFERED: '1' }
-  const server: ChildProcess = spawn('caixa', ['serve', '--no-browser', '--port', '0', ...(options.args ?? [])], { env, cwd: work, stdio: ['ignore', 'pipe', 'inherit'] })
+  const server: ChildProcess = spawn('caixa', ['serve', '--no-browser', '--port', '0'], { env, cwd: work, stdio: ['ignore', 'pipe', 'inherit'] })
   const link = await new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('caixa serve did not print its link')), 60_000)
     let seen = ''

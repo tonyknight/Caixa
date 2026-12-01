@@ -80,17 +80,13 @@ def sync_tags(master: Master) -> dict[str, set[int]]:
                         (person, _now(), found[0]),
                     )
                 continue
-            if found is None:  # (another drawing may have added it meanwhile: then that one is it)
-                db.execute(
-                    "INSERT OR IGNORE INTO found_names (name, normalized, source, created_at) "
+            if found is None:
+                cursor = db.execute(
+                    "INSERT INTO found_names (name, normalized, source, created_at) "
                     "VALUES (?, ?, 'filename_tag', ?)",
                     (tag, fold(tag), _now()),
                 )
-                (number,) = db.execute(
-                    "SELECT id FROM found_names WHERE source = 'filename_tag' AND normalized = ?",
-                    (fold(tag),),
-                ).fetchone()
-                found = (int(number), "pending", None)
+                found = (int(cursor.lastrowid or 0), "pending", None)
             db.execute(
                 "INSERT OR IGNORE INTO found_name_items (found_name_id, item_id, role) "
                 "VALUES (?, ?, 'named')",

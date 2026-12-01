@@ -102,9 +102,8 @@ run('the People section, in a browser', () => {
       // one page: her WhatsApp and the iMessage that was Ana B's, together
       expect(pages(box, 'Ana Cruz')).toEqual(['Ana Cruz.html'])
       const cruz = readFileSync(join(box, 'People', 'Ana Cruz', 'Ana Cruz.html'), 'utf8')
-      // the shell's identity page: its manifest names its sources
-      const manifest = JSON.parse(/data-identity='([^']*)'/.exec(cruz)![1].replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&amp;/g, '&'))
-      expect(manifest.sources.map((s: { name: string }) => s.name)).toEqual(expect.arrayContaining(['WhatsApp', 'iMessage']))
+      expect(cruz).toContain('>WhatsApp</span>')
+      expect(cruz).toContain('>iMessage</span>')
 
       // Nothing was lost: every item still links to a person who is in the box.
       const status = (await running.rpc('box.status')).result

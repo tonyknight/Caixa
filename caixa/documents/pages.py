@@ -34,8 +34,6 @@ from caixa.documents.evidence import TYPE_LABELS
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 RECORD = "documents-pages.json"
-#: The documents listed in `PDF.html` itself, for scripts off; the rest come from its data.
-FIRST = 100
 
 CATEGORY_LABELS = {
     "financial": "Financial", "legal": "Legal", "personal": "Personal",
@@ -83,15 +81,8 @@ def _environment() -> Any:
     from jinja2 import ChoiceLoader, Environment, FileSystemLoader, select_autoescape
 
     chattrs = Path(chattr.__file__).resolve().parent / "templates"
-    shells = TEMPLATES.parent.parent / "shell" / "templates"  # the shell's base and sidebar
     return Environment(
-        loader=ChoiceLoader(
-            [
-                FileSystemLoader(str(TEMPLATES)),
-                FileSystemLoader(str(shells)),
-                FileSystemLoader(str(chattrs)),
-            ]
-        ),
+        loader=ChoiceLoader([FileSystemLoader(str(TEMPLATES)), FileSystemLoader(str(chattrs))]),
         autoescape=select_autoescape(["html"]),
         keep_trailing_newline=False,
     )
@@ -212,10 +203,7 @@ def draw_documents(box: Box) -> Drawn:
         folder = PurePosixPath(document["file_path"]).parent
         if folder.parts[:1] == (DOCUMENTS,):
             groups[folder].append(document)
-    from caixa.shell.draw import chrome
-
     environment = _environment()
-    sidebar = chrome(box)  # the box's sidebar on every document page
     template = environment.get_template("author.html")
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     drawn = Drawn()
@@ -244,7 +232,6 @@ def draw_documents(box: Box) -> Drawn:
             ],
             overlay_css=css,
             unrecognized=unrecognized,
-            **sidebar(page.as_posix()),
             types=[
                 {"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())}
                 for t in TYPES
@@ -261,32 +248,11 @@ def draw_documents(box: Box) -> Drawn:
         part.replace(target)
         drawn.written.append(page.as_posix())
     if documents:  # the view of them all, Documents/PDF/PDF.html
-        from caixa.documents.view import VIEW, view_context
+        from caixa.documents.view import VIEW, chattrs_index, view_context
 
-        from markupsafe import Markup
-
-        from caixa.shell.data import FOLDER, pieces
-        from caixa.shell.identities import attribute
-
-        context = view_context(documents, tags)
-        links = []  # every document, as data beside the page (InterfaceUpdates R7)
-        for name, text in pieces("documents", [
-            {"w": e["words"], "y": e["year"], "i": e["iso"], "d": e["when"], "t": e["title"],
-             "c": e["card"], "m": e["more"], "g": e["tags"], "h": e["href"]}
-            for e in context["entries"]
-        ]):  # fmt: skip
-            relative = f"{PurePosixPath(VIEW).parent}/{FOLDER}/{name}"
-            wanted.append(relative)
-            links.append(f"{FOLDER}/{name}")
-            piece = box.root / relative
-            if not (piece.is_file() and piece.read_text(encoding="utf-8") == text):
-                piece.parent.mkdir(parents=True, exist_ok=True)
-                piece.write_text(text, encoding="utf-8")
-                drawn.written.append(relative)
         html = environment.get_template("documents.html").render(
-            overlay_css=css, **context, **sidebar(VIEW, "pdf"),
-            first=context["entries"][:FIRST], pieces_attr=Markup(attribute(links)),
-        )  # fmt: skip
+            overlay_css=css, **view_context(documents, tags)
+        )
         wanted.append(VIEW)
         drawn.pages += 1
         target = box.root / VIEW
@@ -294,6 +260,16 @@ def draw_documents(box: Box) -> Drawn:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(html, encoding="utf-8")
             drawn.written.append(VIEW)
+        index = box.root / "index.html"
+        if not chattrs_index(box) and not (box.caixa_dir / "pages.json").exists():
+            # no conversations yet, so Chattr has drawn no index: a small one leads to the documents,
+            # kept to the current count. It is never recorded, so Chattr's index, once there, is
+            # never taken for a stale page of the documents'.
+            small = environment.get_template("box-index.html").render(
+                title=box.name, view=VIEW, count=len(documents)
+            )
+            if not index.is_file() or index.read_text(encoding="utf-8") != small:
+                index.write_text(small, encoding="utf-8")
     for old in _record(box):
         if old not in wanted:
             gone = box.root / old

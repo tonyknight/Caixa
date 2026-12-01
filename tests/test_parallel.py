@@ -109,17 +109,3 @@ def test_work_can_run_in_processes() -> None:
     (one, a0, a1), (two, b0, b1) = found
     assert len({one, two, os.getpid()}) == 3  # two processes of their own
     assert a0 < b1 and b0 < a1  # at the same time
-
-
-def test_ordered_saves_in_the_order_the_items_came() -> None:
-    import random
-    import time
-
-    saved: list[int] = []
-
-    def ask(n: int) -> int:
-        time.sleep(random.random() / 200)  # answers arrive in any order
-        return n
-
-    in_parallel(range(40), ask, lambda n, future: saved.append(future.result()), 6, ordered=True)
-    assert saved == list(range(40))

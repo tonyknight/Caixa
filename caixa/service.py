@@ -34,13 +34,13 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence, TypeVar, Union
 from urllib.parse import urlparse
 
+from chattr.pages import templates_fingerprint
 from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
 from caixa import apple_intelligence, session_log, settings, summaries, translation, undo
 from caixa.box import LAYOUT, Box, BoxError
-from caixa.shell.draw import fingerprint as shell_fingerprint
 from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
 from caixa.documents import records as document_records
@@ -61,9 +61,6 @@ PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
 #: How long a search waits for the embedding model before it searches by words alone.
 SEARCH_WAIT = 10
-#: The jobs that draw the document pages without a collector: the shell is drawn after each
-#: (`Service._draw_shell`). An import, a refresh or an undo draws it through its collectors.
-DRAWING = frozenset(("documents-enrich", "documents-reprocess"))
 
 
 class ServiceError(Exception):
@@ -306,9 +303,6 @@ class Service:
         if owner.strip():
             with box.master() as master:
                 master.add_person(owner, is_owner=True)
-        from caixa.shell.draw import redraw
-
-        redraw(box)  # a new box opens on its dashboard, empty until the first import
         self._attach(box)
         return self.box_status()
 
@@ -347,7 +341,7 @@ class Service:
             self.jobs.mark_interrupted()
             if box.layout < LAYOUT:
                 self._move_files(box)
-            elif box.pages != shell_fingerprint():
+            elif box.pages != templates_fingerprint():
                 self._redraw_older(box)
             elif box.pending()["changes"] and self._people_aware():
                 # changes made last time and never drawn: draw them now
@@ -357,10 +351,8 @@ class Service:
         """Pages drawn by an older Caixa lack what this one draws (a page's script is brought up to
         date when it is served, its contents are not): draw them again, once. The drawing records
         the new templates, so the next opening starts nothing."""
-        from caixa.documents.view import pdf_count
-
         chattr_db = box.caixa_dir / "work" / "chattr" / "Database" / "chattr.sqlite"
-        if chattr_db.is_file() or pdf_count(box):
+        if chattr_db.is_file():
             self._enqueue("refresh", None, None, {"pages": "redrawn with this version of Caixa"})
 
     def _move_files(self, box: Box) -> None:
@@ -992,32 +984,8 @@ class Service:
             waiting = box.pending()
             result = self._execute_job(box, job, progress)
             box.take_pending(waiting)
-        else:
-            result = self._execute_job(box, job, progress)
-        if job["kind"] in DRAWING:
-            self._draw_shell(box, progress, result)
-        return result
-
-    def _draw_shell(
-        self, box: Box, progress: Callable[[Progress], None], result: dict[str, Any]
-    ) -> None:
-        """Draw the shell (`caixa.shell`) after a job drew the document pages; a failure is a
-        warning (`caixa.shell.draw.redraw`)."""
-        from caixa.shell import draw
-
-        progress(Progress("rendering", message="Drawing the box's pages"))
-        written, warning = draw.redraw(box)
-        result["pages"] = int(result.get("pages") or 0) + written
-        if warning:
-            result.setdefault("warnings", []).append(warning)
-
-    def _draw_pages(self, box: Box) -> None:
-        """Draw the document pages, then the shell, after a change made outside a job."""
-        from caixa.documents.pages import draw_documents
-        from caixa.shell.draw import draw_shell
-
-        draw_documents(box)
-        draw_shell(box)
+            return result
+        return self._execute_job(box, job, progress)
 
     def _execute_job(
         self, box: Box, job: dict[str, Any], progress: Callable[[Progress], None]
@@ -1098,8 +1066,32 @@ class Service:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
+            try:
+                self._index_follows_documents(box, progress)
+            except Cancelled:
+                raise
+            except Exception as error:  # the import is done and kept; only the index waits
+                traceback.print_exc()
+                result.setdefault("warnings", []).append(
+                    f"The index was not redrawn ({type(error).__name__}: {error}); "
+                    "Update the pages draws it."
+                )
         undo.note_moves(box, result.pop("moved", []))
         return result
+
+    def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import, today's index shows how many PDFs the box holds: Chattr's index is
+        redrawn alone when its count is out of date. (A box with no messages keeps its small index
+        current as the document pages are drawn.)"""
+        from caixa.documents.view import chattrs_index, pdf_count, shown_count
+
+        if not chattrs_index(box):
+            return
+        shown = shown_count((box.root / "index.html").read_text(encoding="utf-8")) or 0
+        if shown == pdf_count(box):
+            return
+        for aware in self._people_aware():
+            aware.refresh(box, progress, "index")
 
     def _undo(self, box: Box, target: int, progress: Callable[[Progress], None]) -> dict[str, Any]:
         """Put the box back as it was before import `target`, then redraw the pages."""
@@ -1130,13 +1122,11 @@ class Service:
         result: dict[str, Any] = {}
         for aware in self._people_aware():
             result = asdict(aware.refresh(box, progress, scope))
-        if scope == "pages":  # the documents' pages are drawn with the rest, then the shell
+        if scope == "pages":  # the documents' pages are drawn with the rest
             from caixa.documents.pages import draw_documents
 
             drawn = draw_documents(box)
             result["pages"] = int(result.get("pages") or 0) + len(drawn.written)
-            if not (box.caixa_dir / "work" / "chattr" / "Database" / "chattr.sqlite").is_file():
-                self._draw_shell(box, progress, result)  # (with messages, Chattr's refresh drew it)
         return result
 
     # --- Mail -------------------------------------------------------------------------------
@@ -1953,7 +1943,7 @@ class Service:
         undo.note_moves(box, moved)
         from caixa.documents.pages import draw_documents
 
-        self._draw_pages(box)
+        draw_documents(box)
         return {"author": found, "moved": len(moved)}
 
     @method("documents.authors.rename", write=True)
@@ -1990,7 +1980,7 @@ class Service:
             tags = change_tags(master, item_id, add, remove)
         from caixa.documents.pages import draw_documents
 
-        self._draw_pages(box)
+        draw_documents(box)
         return {"item_id": item_id, "tags": tags}
 
     @method("documents.tags.starter", write=True)
@@ -2034,7 +2024,7 @@ class Service:
             pending = box.add_pending("pages")
             self._announce("pages.pending", pending)
         else:
-            self._draw_pages(box)
+            draw_documents(box)
             pending = box.pending()
         return {"document": found, "moved": len(moves), "pending": pending}
 
@@ -2072,7 +2062,7 @@ class Service:
             pending = box.add_pending("pages")
             self._announce("pages.pending", pending)
         else:
-            self._draw_pages(box)
+            draw_documents(box)
             pending = box.pending()
         with box.master(read_only=True) as master:
             name = next(n for n in list_names(master, status=None) if n["id"] == found)
@@ -2313,27 +2303,6 @@ class Service:
             master.mark_by_hand(who)
             self._authors_follow(box, master, who)
             return self._after_people_change(master, who)
-
-    @method("people.kind", write=True)
-    def people_kind(self, people: list[int], kind: str) -> dict[str, Any]:
-        """Say what identities are: a `person`, a `business` or an `organization`. The pages wait
-        for Update the pages, as other changes to people do."""
-        from caixa.identities import KINDS
-
-        if kind not in KINDS:
-            raise ServiceError(
-                "invalid_params", f"An identity is a {', '.join(KINDS[:-1])} or {KINDS[-1]}."
-            )
-        box = self._require_box()
-        with box.master() as master:
-            changed = 0
-            for person in people:
-                self._person(master, person)
-                changed += master.connection.execute(
-                    "UPDATE people SET kind = ? WHERE id = ? AND kind != ?", (kind, person, kind)
-                ).rowcount
-            master.commit()
-        return {"changed": changed, **self._redrawn("index")}
 
     @method("people.categorize", write=True)
     def people_categorize(

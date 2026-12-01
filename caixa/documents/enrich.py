@@ -838,7 +838,7 @@ def enrich_documents(
             errors.clear()
 
     try:
-        in_parallel(prepared(), asked, save, workers, ordered=True,  # (names given in order)
+        in_parallel(prepared(), asked, save, workers,
                     stop=lambda: state["in_a_row"] >= FAILURES_IN_A_ROW)  # fmt: skip
     finally:
         close(client)

@@ -29,6 +29,7 @@ from chattr.database_manager import DatabaseManager, unresolved_rows
 from chattr.filing import playable_copy
 from chattr.meta_friends import Friends, find_friend_files, find_profile_name, load_friends
 from chattr.parsers.voicemail_parser import AUDIO_SUFFIXES, audio_files
+from chattr.pages import templates_fingerprint
 from chattr.render import Renderer
 from chattr.transcription import TranscriptionUnavailable, make_transcriber
 from chattr.translation import TranslationError, translate_archive
@@ -44,9 +45,6 @@ from caixa.collectors.messages import alias_kind, sync_chattr
 from caixa.collectors.options import defaults
 from caixa.documents.people import person_links
 from caixa.documents.view import index_links
-from caixa.shell.chattr_lists import data_option
-from caixa.shell import draw as shell_draw
-from caixa.shell.draw import fingerprint
 
 #: Importers put the files they extract in a working folder inside `.caixa/` (one per kind).
 #: Publishing then files each one where a person would look for it, under the person it came from
@@ -710,7 +708,6 @@ class _Chattr:
             links=index_links(box),
             page_links=person_links(box),  # the documents by or naming each person
             workers=workers,
-            data=data_option(box),  # the shell draws the index, person and group pages
             page_progress=lambda done, total: progress(
                 Progress("rendering", done, total, f"Writing the pages ({_workers(workers)})")
             ),
@@ -724,7 +721,7 @@ class _Chattr:
                 summary=True,
             ))  # fmt: skip
         shutil.rmtree(incoming, ignore_errors=True)  # what is left there is already filed
-        box.mark_pages(fingerprint())  # what drew them (redrawn when Caixa changes)
+        box.mark_pages(templates_fingerprint())  # what drew them (redrawn when Caixa changes)
         with DatabaseManager(commands.central_database(settings)) as db:
             renderer = Renderer(db)
             pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}
@@ -735,8 +732,6 @@ class _Chattr:
         with box.master() as master:
             synced = sync_chattr(master, commands.central_database(settings), pages)
         self._remove_stale(box, before - self._page_files(box))
-        progress(Progress("syncing", message="Drawing the box's pages"))  # (a stage the window knows)
-        _, shell_warning = shell_draw.redraw(box)  # the index, identity and section pages
         progress(Progress("syncing", message=f"Box updated · {_took(started)}", summary=True))
         unresolved = [f"{h.service}: {h.identifier}" for h in synced.unresolved]
         progress(Progress("done", synced.inserted + synced.updated + synced.unchanged))
@@ -750,7 +745,6 @@ class _Chattr:
                 *list(synced.conflicts),
                 *self._audio_notes(published),
                 *self._picture_notes(published),
-                *([shell_warning] if shell_warning else []),
             ],
             moved=list(published.filed.moved) if published else [],
         )
@@ -869,15 +863,13 @@ class _Chattr:
                 summaries=summaries,
                 subcategories=subcategories,
                 links=index_links(box),
-                data=data_option(box),
             )
-            _, warning = shell_draw.redraw(box)
             progress(
                 Progress(
                     "rendering", message=f"People page written · {_took(started)}", summary=True
                 )
             )
-            return RunResult(warnings=[warning] if warning else [])
+            return RunResult()
         progress(Progress("preparing", message="Reading the box's people"))
         settings = self._settings(root)
         aliases = self._aliases(box, root / "aliases.json")

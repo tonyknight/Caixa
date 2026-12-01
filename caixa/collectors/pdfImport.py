@@ -405,12 +405,6 @@ class PdfCollector:
         progress(Progress("rendering", message="Drawing the document pages"))
         with log.stage("draw"):
             result.pages += len(draw_documents(box).written)
-            from caixa.shell.draw import redraw
-
-            written, warning = redraw(box)  # the index, identity and section pages
-            result.pages += written
-            if warning:
-                result.warnings.append(warning)
         return result
 
     @staticmethod

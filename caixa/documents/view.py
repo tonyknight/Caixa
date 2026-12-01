@@ -39,6 +39,33 @@ def index_links(box: Box) -> list[dict[str, Any]]:
     return [{"group": "Documents", "links": [{"label": "PDF", "href": VIEW, "count": count}]}]
 
 
+#: The PDF count in the link an index shows: Chattr's sidebar (`PDF <span class="n">2,116</span>`)
+#: or the small index of a box with no messages (`Documents ▸ PDF</a> (3)`).
+_SHOWN = re.compile(
+    r'href="' + re.escape(VIEW) + r'">(?:<span class="dot c-out"></span>PDF <span class="n">'
+    r"([\d,]+)</span>|Documents ▸ PDF</a> \((\d+)\))"
+)
+
+
+def shown_count(index: str) -> Optional[int]:
+    """The PDF count an index's text shows, or None when it links no documents."""
+    found = _SHOWN.search(index)
+    if not found:
+        return None
+    return int((found.group(1) or found.group(2)).replace(",", ""))
+
+
+def chattrs_index(box: Box) -> bool:
+    """Whether the box's `index.html` is the one Chattr draws (its people, groups and mail)."""
+    index = box.root / "index.html"
+    if not index.is_file():
+        return False
+    with index.open(encoding="utf-8", errors="replace") as text:
+        head = text.read(1 << 17)  # the body begins after Chattr's styles, some 20 KB in
+    body = re.search(r"<body\b[^>]*>", head)
+    return bool(body and 'class="index-page"' in body.group(0))
+
+
 def _plain(text: str) -> str:
     import unicodedata
 

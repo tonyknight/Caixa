@@ -240,7 +240,6 @@ class Box:
             return {
                 "name": self.name,
                 "root": str(self.root),
-                "read_only": read_only,  # (the pages show no authoring then)
                 "items": sum(by_type.values()),
                 "by_type": by_type,
                 "people": len(master.people()),

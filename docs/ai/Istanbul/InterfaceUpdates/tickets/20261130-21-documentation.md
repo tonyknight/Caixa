@@ -1,18 +1,19 @@
 ---
 id: 20261130-21-documentation
-title: Documentation
+title: "Documentation"
 type: chore
 priority: low
 status: todo
 created: 2026-11-30
-updated: 2026-12-01
+updated: 2026-11-30
 closed:
-notes: ''
+notes: ""
 parent:
 depends_on:
 - 20261130-20-two-modes-end-to-end
 subtasks: []
 ---
+
 ## Description
 
 Documentation: README, the box README, Collector.md, a section on adding a source (the section

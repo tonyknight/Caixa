@@ -32,7 +32,7 @@ include = ["caixa*"]
 [tool.setuptools.package-data]
 caixa = [
     "data/web/index.html", "data/web/app.js", "data/web/app.css", "data/web/build.json",
-    "documents/templates/*", "shell/templates/*",
+    "documents/templates/*",
 ]
 
 [tool.black]

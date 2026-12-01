@@ -56,15 +56,13 @@ def _new_identity(master: Master, name: str, kind: str) -> int:
 def _wait(master: Master, author_id: int, name: str, found: Optional[int]) -> None:
     """The author waits as a pending found name, with its documents."""
     db = master.connection
-    if found is None:  # (another drawing may have added it meanwhile: then that one is it)
-        db.execute(
-            "INSERT OR IGNORE INTO found_names (name, normalized, source, created_at) "
+    if found is None:
+        cursor = db.execute(
+            "INSERT INTO found_names (name, normalized, source, created_at) "
             "VALUES (?, ?, 'author', ?)",
             (name, fold(name), _now()),
         )
-        found = int(db.execute(
-            "SELECT id FROM found_names WHERE source = 'author' AND normalized = ?", (fold(name),)
-        ).fetchone()[0])  # fmt: skip
+        found = int(cursor.lastrowid or 0)
     db.execute(
         "DELETE FROM found_name_items WHERE found_name_id = ? AND role = 'author' "
         "AND item_id NOT IN (SELECT item_id FROM documents WHERE author_id = ?)",

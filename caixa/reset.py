@@ -49,7 +49,6 @@ STATE = (
     "pages.json",
     "pages.fingerprints.json",
     "documents-pages.json",
-    "shell-pages.json",
     "jobs.sqlite",
     "caixa.sqlite",
 )
@@ -74,14 +73,9 @@ def _written_files(box: Box) -> set[Path]:
         drawn = json.loads((box.caixa_dir / "documents-pages.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         drawn = []
-    try:  # the shell's pages: the dashboard, the sections' pages (`caixa.shell.draw`)
-        shell = json.loads((box.caixa_dir / "shell-pages.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        shell = []
     for relative in [
         *(pages if isinstance(pages, list) else []),
         *(drawn if isinstance(drawn, list) else []),
-        *(shell if isinstance(shell, list) else []),
     ]:
         if isinstance(relative, str):
             found.add((root / relative).resolve())
