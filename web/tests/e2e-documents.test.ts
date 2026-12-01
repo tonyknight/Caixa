@@ -98,25 +98,46 @@ run('The documents view, from disk', () => {
   let box: string
   beforeAll(() => { box = buildDocumentsBox(mkdtempSync(join(tmpdir(), 'caixa-documents-box-'))) }, 300_000)
 
-  it('narrows the documents by their words and by years', async () => {
+  it('narrows the authors by their words, group, year and tags', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await browser.newPage()
       await page.goto(pathToFileURL(join(box, 'Documents', 'PDF', 'PDF.html')).href)
-      const entries = page.locator('li.entry-doc')
-      const visible = async () => await entries.evaluateAll((items: HTMLElement[]) => items.filter(i => !i.hidden).length)
-      expect(await entries.count()).toBe(15)
-      expect(await visible()).toBe(15)
+      const tiles = page.locator('.authors .tile')
+      const visible = async () => await tiles.evaluateAll((items: HTMLElement[]) => items.filter(i => !i.hidden).map(i => i.querySelector('.name')!.textContent))
+      const everyone = await visible()
+      expect(everyone).toContain('Banco Atlântico')
+      // the words, accents and case aside
       await page.getByLabel('Find documents by their words').fill('atlantico checking')
-      expect(await visible()).toBe(2)  // the statement and its copy: accents and case aside
+      expect(await visible()).toEqual(['Banco Atlântico'])
       await page.getByLabel('Find documents by their words').fill('')
-      await page.getByLabel('From the year').selectOption('2024')
-      const years = await page.locator('section.year-block').evaluateAll((blocks: HTMLElement[]) =>
-        blocks.filter(b => !b.hidden).map(b => b.getAttribute('data-year-block')))
-      expect(years).toEqual(['2024'])
-      const shown = await entries.evaluateAll((items: HTMLElement[]) =>
-        items.filter(i => !i.hidden).map(i => i.getAttribute('data-year')))
-      expect(shown.every((year: string | null) => !year || year >= '2024')).toBe(true)
+      // the groups: none of this box's authors is an identity yet, so none is Matched
+      await page.getByRole('button', { name: /^Matched/ }).click()
+      expect(await visible()).toEqual([])
+      expect(await page.locator('.authors .none').isVisible()).toBe(true)
+      await page.getByRole('button', { name: /^Unrecognized/ }).click()
+      expect(await visible()).toEqual(everyone)
+      await page.getByRole('button', { name: /^All/ }).first().click()
+      expect(await visible()).toEqual(everyone)
+      // the years: at most five at a time; All years restores everyone
+      const years: string[] = JSON.parse(await page.locator('.strip').getAttribute('data-years') ?? '[]')
+      expect(years).toContain('2024')
+      expect(await page.locator('.strip .yr').count()).toBe(Math.min(5, years.length))
+      await page.locator('.strip .yr', { hasText: '2024' }).click()
+      expect(await page.locator('.authors .headline').textContent()).toContain('2024')
+      expect((await visible()).length).toBeGreaterThan(0)
+      await page.getByRole('button', { name: 'All years' }).click()
+      expect(await visible()).toEqual(everyone)
+      // the chevrons open the years the window does not show
+      expect(await page.getByRole('button', { name: 'Earlier years' }).isDisabled()).toBe(years.length <= 5)
+      // the tags, Or by default
+      if (await page.locator('.tags-button').count()) {
+        await page.locator('.tags-button').click()
+        expect(await page.locator('.mode-or').getAttribute('aria-pressed')).toBe('true')
+        await page.locator('.tag-choice').first().click()
+        expect((await visible()).length).toBeGreaterThan(0)
+        expect(await page.locator('.chosen').isVisible()).toBe(true)
+      }
     } finally {
       await browser.close()
     }
