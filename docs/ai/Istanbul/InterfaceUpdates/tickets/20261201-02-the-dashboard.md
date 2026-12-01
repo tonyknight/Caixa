@@ -90,3 +90,6 @@ T01-T02 built and tested (Chattr 919, Caixa dashboard/documents-view/mail-index 
 
 ### 2026-12-01
 Maintainer: 'The dashboard looks good', with two changes, both made: dropped the 'Most:' line under the source cards (it overflowed on small screens); added a colour circle beside each category in the Identities card, matching the bar. Re-shot. Waiting for explicit approval and for answers to the three open points (default view, All's numbers, PDF-only box).
+
+### 2026-12-01
+Maintainer's answers 2026-12-01: (1) the index opens on the Dashboard; the e2e tests that expected All at load now click All first (e2e-categories x4, e2e-browse x2), and the '← All people' links go to index.html#all (one Chattr test string and one tests/test_mail_pages.py assertion updated, with agreement). (2) All keeps its numbers and table; the Mail card is one line, 'N accounts', not one line per account. (3) PDF link: clicking it did nothing because the sidebar script took any click for a view change (the page element also carries data-view) — a bug from ticket 20261124-17, fixed, with a new e2e test that fails without the fix. The redesigned PDF page is ticket 07, not built yet.

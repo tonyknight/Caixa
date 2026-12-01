@@ -95,9 +95,8 @@ def test_the_index_lists_mail_by_account(box: Box) -> None:
     ]
     assert "2019-11-02" in photos and "João Costa" in photos and "4 mails" in photos
     assert 'href="People/Jo%C3%A3o%20Costa/Mail/Gmail/(2019-11-02)%20Fotos' in photos
-    pages = len(list((box.root / "People").glob("*/Mail/Gmail/*.html")))
     dashboard = index.split('<section class="dashboard"', 1)[1].split("</section>", 1)[0]
-    assert f'<span class="by-account">@Gmail {pages}</span>' in dashboard
+    assert '<span class="by-account">1 account</span>' in dashboard  # one line, however many accounts
 
 
 # --- Mail by account, label and folder (20261122-11) ----------------------------------------------

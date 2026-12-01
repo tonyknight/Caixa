@@ -88,6 +88,7 @@ run('Browse and Settings, in a browser', () => {
       await page.getByRole('button', { name: "Open the box's index page" }).click()
       const index = frame  // the same window, reused
       await expect.poll(() => new URL(index.url()).pathname).toBe('/box/index.html')
+      await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       // her one page: everything from her, every source, with a bar of years
       await index.getByRole('link', { name: 'Ana Costa' }).first().click()
       await index.getByRole('heading', { name: 'Ana Costa', level: 1 }).waitFor({ timeout: 30_000 })
@@ -155,6 +156,7 @@ run('Browse and Settings, in a browser', () => {
     try {
       const page = await openCaixa(browser, running)
       await page.goto(`${running.base}/box/index.html`, { waitUntil: 'load' })
+      await page.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await page.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       const fold = page.getByRole('button', { name: 'Accounts in Mail' })
       expect(await fold.getAttribute('aria-expanded')).toBe('false')

@@ -67,6 +67,9 @@ run('sorting people on the index page, in a browser', () => {
       // the index opens in a window of its own, with the whole screen for sorting
       const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
       await index.setViewportSize({ width: 1280, height: 900 })
+      // the index opens on the Dashboard; All is one click away (maintainer's agreement, 2026-12-01)
+      await index.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 30_000 })
+      await index.locator('.sidebar a[data-view="all"]').click()
       // the window scrolls as a whole, with no scroll area of its own inside it
       await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       expect(await index.evaluate(() => ({
@@ -254,6 +257,7 @@ run('sorting people on the index page, in a browser', () => {
       await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
       const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
       await index.setViewportSize({ width: 1280, height: 900 })
+      await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       await index.locator('.sidebar a[data-view="family"]').click()
       expect(await index.getByText('⌘-click', { exact: false }).isVisible()).toBe(true)  // the page says how
@@ -328,6 +332,7 @@ run('sorting people on the index page, in a browser', () => {
       await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
       const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
       await index.setViewportSize({ width: 1280, height: 900 })
+      await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       // Sara into Friends first
       await index.locator('.sidebar a[data-view="unassigned"]').click()
@@ -437,6 +442,7 @@ run('sorting people on the index page, in a browser', () => {
     try {
       const disk = await offline.newPage({ viewport: { width: 1280, height: 900 } })
       await disk.goto(pathToFileURL(join(box, 'index.html')).href)
+      await disk.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await disk.getByRole('heading', { name: 'All people' }).waitFor()
       await disk.getByRole('button', { name: 'Subcategories of Friends' }).click()
       await disk.locator('.sidebar a[data-sub]', { hasText: 'Climbing' }).click()
@@ -477,9 +483,33 @@ run('sorting people on the index page, in a browser', () => {
     await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
     const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
     await index.setViewportSize({ width: 1280, height: 900 })
+    await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
     await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
     return index
   }
+
+  it('opens on the Dashboard, and a link out of the sidebar (PDF) is not swallowed', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
+      const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
+      await index.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 30_000 })
+      expect(await index.locator('#overview').isVisible()).toBe(true)
+      expect(await index.locator('#people-section').isVisible()).toBe(false)
+      // a link of the sidebar's slot for links (Caixa's Documents ▸ PDF) opens its page: the script
+      // once took the click for a view change, because the page itself carries a data-view
+      await index.evaluate(() => {
+        const link = document.createElement('a')
+        link.className = 'out'; link.href = 'index.html?probe=1'; link.textContent = 'probe'
+        document.querySelector('.sidebar .coll')!.appendChild(link)
+      })
+      await index.locator('.sidebar a.out').click()
+      await index.waitForURL(/probe=1/)
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
 
   it('drags anyone onto any category, from any view, Unrecognized and Unassigned included', async () => {
     await numbers()
