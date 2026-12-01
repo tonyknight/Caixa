@@ -1844,6 +1844,27 @@ class Service:
         documents with no vectors yet from the embedding model in Settings."""
         return self._enqueue("documents-embed", "pdf", "embed", {})
 
+    @method("search.text")
+    def search_text(
+        self,
+        query: str = "",
+        person: Optional[int] = None,
+        years: Optional[list[str]] = None,
+        sources: Optional[list[str]] = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """The messages and mails whose text holds every word asked for, best first, each with its
+        source, conversation, day and a snippet; narrowed to an identity, years and sources."""
+        from caixa import textsearch
+        from caixa.documents.search import fts_query
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            hits = textsearch.search_text(
+                master, query, person=person, years=years, sources=sources, limit=limit
+            )
+        return {"query": fts_query(query), "hits": hits}
+
     @method("documents.search")
     def documents_search(
         self,

@@ -137,6 +137,15 @@ def build_parser() -> argparse.ArgumentParser:
         deciding = identity_commands.add_parser(verb, help=words)
         deciding.add_argument("found", type=int, help="the name's number from 'names'")
         _box_argument(deciding)
+    search = commands.add_parser(
+        "search", help="find messages and mails by the words in their text (documents: 'documents search')"
+    )
+    search.add_argument("text", help='the words; "a phrase" in quotes; a prefix ending in *')
+    search.add_argument("--person", help="only items of this identity (by name)")
+    search.add_argument("--year", action="append", help="only this year (repeat for several)")
+    search.add_argument("--source", action="append", help="only this source: WhatsApp, Mail, … (repeat)")
+    search.add_argument("--limit", type=int, default=20, help="how many to show (default 20)")
+    _box_argument(search)
     documents = commands.add_parser("documents", help="the documents (PDFs) filed in the box")
     document_commands = documents.add_subparsers(dest="action", metavar="action", required=True)
     listing = document_commands.add_parser("list", help="every document, by date")
@@ -888,6 +897,31 @@ def _cmd_identities(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_search(args: argparse.Namespace) -> int:
+    service = _open(args, read_only=True)
+    person = None
+    if args.person:
+        with service._require_box().master(read_only=True) as master:
+            found = master.connection.execute(
+                "SELECT id FROM people WHERE name = ? COLLATE NOCASE", (args.person,)
+            ).fetchone()
+        if found is None:
+            raise ServiceError("invalid_params", f"No identity named {args.person} in the box.")
+        person = int(found[0])
+    found_items = service.search_text(
+        args.text, person=person, years=args.year, sources=args.source, limit=args.limit
+    )
+    if args.json:
+        _print_json(found_items)
+        return 0
+    if not found_items["hits"]:
+        print("Nothing found.")
+    for hit in found_items["hits"]:
+        print(f"{hit['date']}  {hit['service'] or '—'}  {hit['conversation'] or ''}".rstrip())
+        print(f"            {hit['snippet']}")
+    return 0
+
+
 def _cmd_documents(args: argparse.Namespace) -> int:
     if args.action == "prepare":
         from caixa.documents.prepare import prepare
@@ -1195,6 +1229,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "jobs": _cmd_jobs,
         "mail": _cmd_mail,
         "documents": _cmd_documents,
+        "search": _cmd_search,
         "identities": _cmd_identities,
         "benchmark": _cmd_benchmark,
         "people": _cmd_people,

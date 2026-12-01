@@ -393,6 +393,32 @@ CREATE TABLE found_name_items (
 CREATE INDEX found_name_items_by_item ON found_name_items (item_id);
 """
 
+# Version 9: full-text search of messages and mail (InterfaceUpdates D20). `items_fts` holds its own
+# copy of each item's text (the documents have `documents_fts`) with the item's rowid as its own, so a
+# change is kept by triggers and a delete is by rowid. (An index over `items` itself is not safe: its
+# key is text, so its rowids may change if the database is ever compacted.) The documents' own items
+# are left out: their pages are indexed by `documents_fts`. Items already in the box are indexed now.
+MIGRATION_9 = """
+CREATE VIRTUAL TABLE items_fts USING fts5(
+    text, item_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER items_indexed AFTER INSERT ON items
+WHEN new.type != 'document' AND new.text IS NOT NULL AND new.text != '' BEGIN
+    INSERT INTO items_fts (rowid, text, item_id) VALUES (new.rowid, new.text, new.id);
+END;
+CREATE TRIGGER items_unindexed AFTER DELETE ON items BEGIN
+    DELETE FROM items_fts WHERE rowid = old.rowid;
+END;
+CREATE TRIGGER items_reindexed AFTER UPDATE OF text, type ON items BEGIN
+    DELETE FROM items_fts WHERE rowid = old.rowid;
+    INSERT INTO items_fts (rowid, text, item_id)
+        SELECT new.rowid, new.text, new.id
+        WHERE new.type != 'document' AND new.text IS NOT NULL AND new.text != '';
+END;
+INSERT INTO items_fts (rowid, text, item_id)
+    SELECT rowid, text, id FROM items WHERE type != 'document' AND text IS NOT NULL AND text != '';
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -402,6 +428,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (6, MIGRATION_6),
     (7, MIGRATION_7),
     (8, MIGRATION_8),
+    (9, MIGRATION_9),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
 
