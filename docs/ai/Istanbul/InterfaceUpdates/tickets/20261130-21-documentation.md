@@ -13,7 +13,7 @@ depends_on:
 - 20261130-20-two-modes-end-to-end
 subtasks: []
 plan_status: in-progress
-current_task: T03
+current_task: T04
 ---
 ## Description
 
@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T03
+Current task: T04
 
 ### T01: README and the box README
 
@@ -62,7 +62,7 @@ Current task: T03
   project's.
 - GREEN: summary, scope, what was built, deviations, issues, known limitations, verification,
   and a testing guide covering every ticket, Safari included.
-
+- [x] done
 ### T04: Development.md
 
 - Files: `Development.md`.
