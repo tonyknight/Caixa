@@ -192,8 +192,8 @@ and loader, the dashboard's numbers, `people.kind`, an identity's facts, the fin
   placeholder entries, no messages about limits, no permanent toolbars: tools appear when there is
   something to act on, as in A.
 - **A UI review gate in every ticket that changes a screen.** The ticket stops at its gate with
-  screenshots (the mockup, the page before, the page now; from disk and served; light and dark) for
-  the maintainer. It is marked done only after the maintainer approves, and the approval is noted
+  screenshots (the mockup, the page before, the page now; from disk and served; light and dark),
+  published as an artifact (never kept in the repository), for the maintainer. It is marked done only after the maintainer approves, and the approval is noted
   in the ticket.
 - **No test is retired or rewritten to pass without the maintainer's agreement.** A failing test of
   existing behaviour means the change broke something.

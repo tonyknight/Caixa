@@ -37,7 +37,7 @@ The ticket stops here until the maintainer approves (R16, D18). Take screenshots
   - a few letters typed, the identities listed and "Create … as a new identity"
   - a row matched, with Undo
 
-Save them in `tickets/screenshots/<ticket-id>/`, each beside the matching mockup screen and the same
+Publish them as a design-review artifact (never in the repository, D22), each beside the matching mockup screen and the same
 screen before the change, and send them to the maintainer. Note the approval, or the changes asked,
 in Notes below. Only then mark the ticket done.
 

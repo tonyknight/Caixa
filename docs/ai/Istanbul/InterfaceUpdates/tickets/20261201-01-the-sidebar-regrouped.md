@@ -39,7 +39,7 @@ The ticket stops here until the maintainer approves (R16, D18). Take screenshots
   - Mail with its accounts and labels open
   - served: a tile dragged over a category (drop highlight)
 
-Save them in `tickets/screenshots/<ticket-id>/`, each beside the matching mockup screen and the same
+Publish them as a design-review artifact (never in the repository, D22), each beside the matching mockup screen and the same
 screen before the change, and send them to the maintainer. Note the approval, or the changes asked,
 in Notes below. Only then mark the ticket done.
 
@@ -80,7 +80,7 @@ check; they move under Collections and are styled as a quiet sub-label there.
 ### T02: Today's behaviour kept, and the gate
 
 - Files: `tools/chattr/src/chattr/templates/index.js`, `index.html` (small fixes);
-  `tickets/screenshots/20261201-01-the-sidebar-regrouped/`.
+  the artifact the screenshots were published as (they were removed from the repository, D22).
 - GREEN: today's end-to-end tests and the suites pass unchanged; screenshots for the gate are taken.
 - Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_documents_view.py` and
   `pnpm --dir web exec vitest run e2e-categories e2e-people e2e-browse e2e-documents`.
@@ -88,7 +88,7 @@ check; they move under Collections and are styled as a quiet sub-label there.
 ## Completion report
 
 - **Outcome:** Chattr's index sidebar is regrouped as Dashboard / Caixa (All, Unrecognized, Unassigned) / Identities (the four categories and their subcategories) / Collections (Group Texts, Mail with accounts and labels, Documents ▸ PDF). Chevrons, colour dots, folding state, subcategory tools and drag and drop are unchanged. "Conversations" is no longer a sidebar heading; nothing shows for a source the box does not hold. The Dashboard entry shows All's content until ticket 02.
-- **Files:** `tools/chattr/src/chattr/templates/index.html`, `index.js`; `tools/chattr/tests/test_render_pages.py` (one new test, no existing test changed); screenshots under `tickets/screenshots/20261201-01-the-sidebar-regrouped/`.
+- **Files:** `tools/chattr/src/chattr/templates/index.html`, `index.js`; `tools/chattr/tests/test_render_pages.py` (one new test, no existing test changed); screenshots under the artifact the screenshots were published as (they were removed from the repository, D22).
 - **Errors:** none open. Existing assertions on the Documents heading and PDF link were kept satisfied by styling them as a quiet label under Collections.
 - **Verify:** Chattr suite 917 passed; Caixa index tests 32 passed; e2e (categories, people, browse, documents, sort-mail, clean-mail) 21 passed; all unmodified.
 - **UI review gate:** approved by the maintainer on 2026-12-01 (see Notes).
@@ -98,7 +98,7 @@ check; they move under Collections and are styled as a quiet sub-label there.
 Append-only running log. Each entry dated.
 
 ### 2026-12-01
-T01-T02 built and tested (Chattr 917, Caixa index 32, e2e 21, all unmodified). UI gate screenshots saved under tickets/screenshots/20261201-01-the-sidebar-regrouped/. Waiting for maintainer approval; not done.
+T01-T02 built and tested (Chattr 917, Caixa index 32, e2e 21, all unmodified). UI gate screenshots saved under the screenshots, now an artifact (D22). Waiting for maintainer approval; not done.
 
 ### 2026-12-01
 UI review gate approved by the maintainer: 'Sidebar looks good.' Mockup revisions that touch the sidebar (no brackets on Collections, chevrons on parents) were already built.

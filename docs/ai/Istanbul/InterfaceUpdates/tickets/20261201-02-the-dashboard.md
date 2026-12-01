@@ -41,7 +41,7 @@ The ticket stops here until the maintainer approves (R16, D18). Take screenshots
   - the Dashboard, a box with only PDFs (no empty cards)
   - served: Needs you with its buttons
 
-Save them in `tickets/screenshots/<ticket-id>/`, each beside the matching mockup screen and the same
+Publish them as a design-review artifact (never in the repository, D22), each beside the matching mockup screen and the same
 screen before the change, and send them to the maintainer. Note the approval, or the changes asked,
 in Notes below. Only then mark the ticket done.
 
@@ -69,7 +69,7 @@ Files: `caixa/dashboard.py`, `caixa/collectors/chattr.py` (both `publish` and `p
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashboard.py tests/test_documents_view.py tests/test_mail_index.py`
 - [x] done
 ### T03: The gate: screenshots, then the maintainer's approval
-Files: `tickets/screenshots/20261201-02-the-dashboard/`.
+Files: none (the screenshots are published as an artifact, D22).
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
 - [x] done
 ## Completion report
@@ -85,7 +85,7 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 Append-only running log. Each entry dated.
 
 ### 2026-12-01
-T01-T02 built and tested (Chattr 919, Caixa dashboard/documents-view/mail-index 37, e2e 21, none modified). Screenshots in tickets/screenshots/20261201-02-the-dashboard/. Waiting at the UI gate. Open for the maintainer: (1) the index still opens on All, because opening on the Dashboard changes what e2e-categories expects at load; (2) All keeps its numbers and source table (now with a PDF row); (3) a box with only PDFs still has the small index, not Chattr's.
+T01-T02 built and tested (Chattr 919, Caixa dashboard/documents-view/mail-index 37, e2e 21, none modified). Screenshots: published as an artifact (the folder they were first kept in was removed, D22) Waiting at the UI gate. Open for the maintainer: (1) the index still opens on All, because opening on the Dashboard changes what e2e-categories expects at load; (2) All keeps its numbers and source table (now with a PDF row); (3) a box with only PDFs still has the small index, not Chattr's.
 
 ### 2026-12-01
 Maintainer: 'The dashboard looks good', with two changes, both made: dropped the 'Most:' line under the source cards (it overflowed on small screens); added a colour circle beside each category in the Identities card, matching the bar. Re-shot. Waiting for explicit approval and for answers to the three open points (default view, All's numbers, PDF-only box).

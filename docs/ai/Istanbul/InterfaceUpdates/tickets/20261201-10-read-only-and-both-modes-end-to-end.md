@@ -39,7 +39,7 @@ The ticket stops here until the maintainer approves (R16, D18). Take screenshots
   - read-only: an identity page served
   - scripts off: the index and an identity page
 
-Save them in `tickets/screenshots/<ticket-id>/`, each beside the matching mockup screen and the same
+Publish them as a design-review artifact (never in the repository, D22), each beside the matching mockup screen and the same
 screen before the change, and send them to the maintainer. Note the approval, or the changes asked,
 in Notes below. Only then mark the ticket done.
 

@@ -349,8 +349,8 @@ pages then show no tools.
   colours as today's palette (each category's and each identity's colour kept).
 - **UI review gate.** Every ticket that changes a screen ends at a gate:
   - screenshots of the screens it changes, in the states its gate names, from disk and served,
-    light and dark, at deviceScaleFactor 2, saved in the ticket's folder
-    (`tickets/screenshots/<ticket-id>/`) and sent to the maintainer;
+    light and dark, at deviceScaleFactor 2, published as a design-review artifact for the
+    maintainer (D22: screenshots are never kept in the repository);
   - beside each, the matching mockup screen and the same screen before the change;
   - the ticket stops there. It is marked done only after the maintainer approves, and the approval
     (or the changes asked) is noted in the ticket.
@@ -503,6 +503,11 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
   a gate with screenshots for the maintainer, and is done only when approved (R16). No test of
   today's behaviour is retired or rewritten to pass without the maintainer's agreement.
 
+- **D22 (2026-12-01, the maintainer): screenshots are not kept in the repository.** They are
+  review material, not project files, and would only grow the repository. Each gate's screenshots
+  are published as an artifact (as the design mockups are) and sent to the maintainer; the
+  repository holds only the ticket's note of what was approved. The screenshots first kept here
+  (`tickets/screenshots/`) were removed from the branch and its history, which was rewritten.
 - **D19 (2026-12-01, the maintainer): the mockup as revised and approved.** Changes to the first
   design, each already in the requirements above:
   - identities have two kinds on the screen, **person and business**; "organization" and "places"

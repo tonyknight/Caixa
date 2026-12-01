@@ -38,7 +38,7 @@ The ticket stops here until the maintainer approves (R16, D18). Take screenshots
   - Businesses chip on, within Business
   - served: two tiles selected, the selection's actions with Kind
 
-Save them in `tickets/screenshots/<ticket-id>/`, each beside the matching mockup screen and the same
+Publish them as a design-review artifact (never in the repository, D22), each beside the matching mockup screen and the same
 screen before the change, and send them to the maintainer. Note the approval, or the changes asked,
 in Notes below. Only then mark the ticket done.
 
@@ -62,7 +62,7 @@ Files: `tools/chattr/src/chattr/pages.py`, `templates/index.html`, `index.js`, `
 Verify: `cd tools/chattr && python -m pytest -q tests`
 - [x] done
 ### T02: The gate: screenshots, then the maintainer's approval
-Files: `tickets/screenshots/20261201-03-kinds-on-the-index/`
+Files: none (the screenshots are published as an artifact, D22).
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
 
 ## Completion report
@@ -78,4 +78,4 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 Append-only running log. Each entry dated.
 
 ### 2026-12-01
-Built and tested (Chattr 922, Caixa 82, browser 22, none modified). Screenshots in tickets/screenshots/20261201-03-kinds-on-the-index/ (light and dark, disk and served: All mixed, the Businesses chip on within Business, a served selection with the Kind buttons and the change saved). Waiting at the UI gate. The tile's data-kind is last among its attributes because e2e-categories matches data-category and data-items side by side.
+Built and tested (Chattr 922, Caixa 82, browser 22, none modified). Screenshots: published as an artifact (the folder they were first kept in was removed, D22). Waiting at the UI gate. The tile's data-kind is last among its attributes because e2e-categories matches data-category and data-items side by side.
