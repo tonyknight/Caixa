@@ -195,6 +195,8 @@ pages then show no tools.
   - **Needs you**: names to match and identities to sort, each a link, with its button only when
     served;
   - **Recently added**: the last five imports that added something (D13).
+- Documents (PDF) are a source like the others when the box holds them (D21): a card, a colour in
+  the timeline, a row in the All view's source table, and a part of the totals.
 - It shows nothing the box does not hold: no card for a source not imported.
 
 ### R5. The sidebar
@@ -261,8 +263,8 @@ pages then show no tools.
     on a week goes to its entries;
   - the active filters, years and sources, as chips beside Reset, each removable;
   - **once any filter is set, a content search field** that narrows the entries further. It reads
-    inside the texts, so it works when served; opened from disk it shows disabled, with the reason
-    (D19; see Open questions).
+    inside the texts of messages, mail and documents (D20), so it works when served; opened from
+    disk it shows disabled, with the reason (D19).
 - Years and sources combine; the address remembers the choice.
 - The documents by or naming the identity are entries among the others, by date, under the source
   PDF (from Caixa's document entries).
@@ -304,7 +306,8 @@ pages then show no tools.
 - A find box at the top of the sidebar, on the index and the document pages.
 - From disk: names, aliases, titles and tags, from a find index in pieces by first letter (only the
   pieces for the letter typed load).
-- Served: also inside the documents (the existing full-text and meaning search).
+- Served: also inside messages, mail and documents (D20: the message index of ticket 12, and the
+  existing document search).
 - Results by kind (identities, group texts, documents, tags), each a link.
 
 ### R12. Two modes
@@ -441,6 +444,8 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
 14. **Find:** the find index and the box in the sidebar (R11). *Gate.*
 15. **Read-only and both modes, end to end:** tools hidden when read-only; Playwright checks of
     what the gates approved, beside today's tests (R12). *Gate.*
+17. **Full-text search of messages** (ticket `20261201-12`, D20): the FTS5 index and `search.text`,
+    built before the identity page and Find that use it. *No screen; its gate is ticket 06's.*
 16. **Documentation and the testing guide**, after the gates are approved: README, the box README,
     `docs/Documentation/Collector.md` (how a new source joins), Development.md, the completion
     report.
@@ -513,13 +518,18 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
     chips beside Reset; a content search appears once a filter is set;
   - Names to match: **no "Just a tag"**, no Another… and no New identity button; one text field.
 
+- **D20 (2026-12-01, the maintainer): full-text search of messages is built in this project**
+  (ticket 20261201-12): an FTS5 index over message and mail text (migration 9) and a read-only
+  `search.text` service method. It serves the content search on an identity's page and Find. This
+  pulls forward part of the search planned for a later stage.
+- **D21 (2026-12-01, the maintainer): a source the box holds is shown as a source everywhere.**
+  Documents (PDF) are counted and drawn as a source on the dashboard (card, timeline colour), in the
+  All view's source table and in the totals, as messaging and mail are; nothing is shown for a
+  source the box does not hold.
+
 ## Open questions
 
-- **Content search on an identity's page (D19).** The maintainer chose to search the full text of
-  messages. Documents already have a full-text index; messages and mail do not, and a message
-  index was planned for a later stage. Decide whether it is built here (a new ticket, served only)
-  or ticket 20261201-06 ships the field for documents only. Until decided, ticket 06 builds the
-  field and its disabled state, and the search for documents.
+None at the time of writing.
 
-Other questions that come up while building are brought to the maintainer, and their answers
+Questions that come up while building are brought to the maintainer, and their answers
 recorded under Decisions.

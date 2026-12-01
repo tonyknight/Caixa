@@ -11,6 +11,7 @@ notes: ""
 parent:
 depends_on:
 - 20261201-01-the-sidebar-regrouped
+- 20261201-12-full-text-search-of-messages
 subtasks: []
 ---
 
@@ -24,7 +25,7 @@ calendar replace the years bar and the stacked calendars at the top; documents j
 - [ ] Left bar: name, kind and category; **Years**: a toggle per year with the year above a smaller count, and All; **Sources**: the same toggle and highlight, with counts, and All; **How they are linked** (counts by role); **In common** (identities and groups most shared); **Reset filters**.
 - [ ] One calendar above the entries: a week-by-week row per chosen year, or every year; a week goes to its entries.
 - [ ] Active filters, years and sources, as removable chips beside Reset. Years and sources combine; the address keeps the choice.
-- [ ] Once any filter is set, a content search field narrows the entries further. Served, it searches inside the texts (see the open question in Requirements: documents now, messages if the index is built); from disk it shows disabled, saying it needs Caixa.
+- [ ] Once any filter is set, a content search field narrows the entries further. Served, it searches inside the texts of messages, mail and documents (ticket 12's `search.text`, limited to this identity's items and the chosen years and sources); from disk it shows disabled, saying it needs Caixa.
 - [ ] The calendar uses the four-step ramp `#FFE600` to `#FF8800`, grey for none (D19).
 - [ ] The documents by or naming the identity are entries by date under the source PDF (Caixa's document entries, generalizing `page_links`).
 - [ ] Served: rename, merge, names and handles, kind and category, beside the name; from disk, none of these show.

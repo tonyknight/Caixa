@@ -22,7 +22,8 @@ its own shows its own numbers in the same layout (R13).
 
 ## Acceptance criteria
 
-- [ ] Four totals: items, identities, size on disk, years.
+- [ ] Four totals: items, identities, size on disk, years. Documents count as items, and their files as files.
+- [ ] Documents (PDF) appear as a source wherever sources do, when the box holds PDFs: its own card, its colour in the timeline, and a row in the All view's source table (items, files, size, first and last date) beside Mail and the messaging sources; the totals include them.
 - [ ] One timeline across the years, by source, on one scale.
 - [ ] One card per collection the box holds, all the same size whatever they hold (count, a short line, a sparkline, the identities with the most items). No card for a source not imported.
 - [ ] Identities by category and kind (person, business): counts only, never names.

@@ -3,10 +3,10 @@ id: 20261201-01-the-sidebar-regrouped
 title: The sidebar regrouped
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-01
 updated: 2026-12-01
-closed:
+closed: 2026-12-01
 notes: ''
 parent:
 depends_on: []
@@ -87,11 +87,11 @@ check; they move under Collections and are styled as a quiet sub-label there.
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** Chattr's index sidebar is regrouped as Dashboard / Caixa (All, Unrecognized, Unassigned) / Identities (the four categories and their subcategories) / Collections (Group Texts, Mail with accounts and labels, Documents ▸ PDF). Chevrons, colour dots, folding state, subcategory tools and drag and drop are unchanged. "Conversations" is no longer a sidebar heading; nothing shows for a source the box does not hold. The Dashboard entry shows All's content until ticket 02.
+- **Files:** `tools/chattr/src/chattr/templates/index.html`, `index.js`; `tools/chattr/tests/test_render_pages.py` (one new test, no existing test changed); screenshots under `tickets/screenshots/20261201-01-the-sidebar-regrouped/`.
+- **Errors:** none open. Existing assertions on the Documents heading and PDF link were kept satisfied by styling them as a quiet label under Collections.
+- **Verify:** Chattr suite 917 passed; Caixa index tests 32 passed; e2e (categories, people, browse, documents, sort-mail, clean-mail) 21 passed; all unmodified.
+- **UI review gate:** approved by the maintainer on 2026-12-01 (see Notes).
 
 ## Notes
 
@@ -99,3 +99,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-01
 T01-T02 built and tested (Chattr 917, Caixa index 32, e2e 21, all unmodified). UI gate screenshots saved under tickets/screenshots/20261201-01-the-sidebar-regrouped/. Waiting for maintainer approval; not done.
+
+### 2026-12-01
+UI review gate approved by the maintainer: 'Sidebar looks good.' Mockup revisions that touch the sidebar (no brackets on Collections, chevrons on parents) were already built.
