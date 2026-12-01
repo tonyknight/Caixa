@@ -21,9 +21,11 @@ calendar replace the years bar and the stacked calendars at the top; documents j
 
 ## Acceptance criteria
 
-- [ ] Left bar: name, kind and category; **Years** toggles with counts and All; **Sources** toggles with counts and All; **How they are linked** (counts by role); **In common** (identities and groups most shared); **Reset filters**.
+- [ ] Left bar: name, kind and category; **Years**: a toggle per year with the year above a smaller count, and All; **Sources**: the same toggle and highlight, with counts, and All; **How they are linked** (counts by role); **In common** (identities and groups most shared); **Reset filters**.
 - [ ] One calendar above the entries: a week-by-week row per chosen year, or every year; a week goes to its entries.
-- [ ] Active filters as chips. Years and sources combine; the address keeps the choice.
+- [ ] Active filters, years and sources, as removable chips beside Reset. Years and sources combine; the address keeps the choice.
+- [ ] Once any filter is set, a content search field narrows the entries further. Served, it searches inside the texts (see the open question in Requirements: documents now, messages if the index is built); from disk it shows disabled, saying it needs Caixa.
+- [ ] The calendar uses the four-step ramp `#FFE600` to `#FF8800`, grey for none (D19).
 - [ ] The documents by or naming the identity are entries by date under the source PDF (Caixa's document entries, generalizing `page_links`).
 - [ ] Served: rename, merge, names and handles, kind and category, beside the name; from disk, none of these show.
 - [ ] With scripts off, the entries and every link work.
@@ -35,7 +37,8 @@ The ticket stops here until the maintainer approves (R16, D18). Take screenshots
 (deviceScaleFactor 2), from disk (`file://`) and served (`caixa serve`), in light and dark, of:
 
   - a person with many years: no filter
-  - 2019 and 2020 with iMessage and PDF on, the calendar following
+  - 2019 and 2020 with iMessage and PDF on, the calendar following, the chips beside Reset
+  - served: a word typed in the content search
   - after Reset
   - a week clicked in the calendar
   - served: the tools beside the name

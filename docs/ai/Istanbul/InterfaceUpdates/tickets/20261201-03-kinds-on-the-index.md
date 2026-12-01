@@ -17,15 +17,15 @@ subtasks: []
 ## Description
 
 Show identities' kinds on the index (R6, D3): Caixa passes each identity's kind to Chattr with its
-category; a business's or organization's face is square; kind chips filter the view; and, served,
+category; a business's face is square; kind chips filter the view; and, served,
 the selected identities' kind can be set among the actions that appear with a selection.
 
 ## Acceptance criteria
 
 - [ ] Kinds reach Chattr from the master (like `categories`); Chattr on its own treats everyone as a person.
-- [ ] Square faces for businesses and organizations; each tile keeps its own colour.
-- [ ] Kind chips: All kinds, People, Businesses, Organizations, only for kinds the box holds; they combine with the category views.
-- [ ] Served: with a selection, **Kind** sets person, business or organization (`people.kind`), and the change waits for Update the pages as other changes do.
+- [ ] Square faces for businesses; each tile keeps its own colour.
+- [ ] Kind chips: All kinds, People, Businesses, only for kinds the box holds; they combine with the category views.
+- [ ] Served: with a selection, **Kind** sets person or business (`people.kind`; a stored `organization` value shows as business, D19), and the change waits for Update the pages as other changes do.
 - [ ] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
 
 ## UI review gate

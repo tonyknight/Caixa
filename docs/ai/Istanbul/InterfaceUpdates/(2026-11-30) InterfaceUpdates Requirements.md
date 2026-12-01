@@ -43,14 +43,14 @@ Tickets 01–05, 22 and 23 stand as built.
 2. The index opens on a dashboard of fixed-size cards and stays under 300 KB at the target scale.
 3. The sidebar is grouped as Caixa, Identities and Collections, on the index and on the document
    pages, keeping today's chevrons, colours and drag and drop.
-4. Identities have a kind (person, business, organization). PDF authors are identities, or names
+4. Identities have a kind (person or business). PDF authors are identities, or names
    waiting to be matched. Tags in file names link to the identities they name. *(Done: tickets
    02–05.)*
 5. Every identity's page has a left filter bar (years, sources, links, in common, reset) and one
    calendar, with documents among its entries.
 6. The PDF page has one heat map and filter buttons instead of folded years.
-7. Names to match lists the found names as the mockup's table, with Match, Another…, New
-   identity, Just a tag and Undo.
+7. Names to match lists the found names as the mockup's table: Match, one text field to merge into
+   an existing identity or create a new one, and Undo.
 8. Find works from disk (names, titles, tags) and, served, inside documents.
 9. The same pages work from disk (Chromium and Safari) and with Caixa running, with tools only when
    served and not read-only.
@@ -131,8 +131,7 @@ pages then show no tools.
   author's folder name follows its identity's name.
 
 **Lessons remembered:** a match adds the found name as an alias of the identity (`aliases`, kind
-`name`, with the source as its service). A later import finds it and links by itself. "Just a tag"
-is remembered too, so the name is not offered again.
+`name`, with the source as its service). A later import finds it and links by itself. The `tag` status stays in the schema from migration 8 but the screen no longer offers it (D19).
 
 **Data pieces** (in the hidden `.data/` folder beside `index.html`, D11):
 
@@ -193,8 +192,8 @@ is remembered too, so the name is not offered again.
   - one card per collection the box holds, every card the same size whatever it holds: its count,
     a short line, a sparkline, the identities with the most items;
   - **Identities** by category and kind (counts, never names);
-  - **Needs you**: names to match, identities to sort, documents to review, each a link, with its
-    button only when served;
+  - **Needs you**: names to match and identities to sort, each a link, with its button only when
+    served;
   - **Recently added**: the last five imports that added something (D13).
 - It shows nothing the box does not hold: no card for a source not imported.
 
@@ -205,8 +204,10 @@ is remembered too, so the name is not offered again.
   - **Caixa:** All, with Unrecognized (and Names to match under it, when served) and Unassigned;
   - **Identities:** Family, Friends, Business, Acquaintances and their subcategories, with
     today's chevrons, colour dots, add, rename and remove;
-  - **Collections:** Group Texts (was Groups), Mail with its accounts and labels (today's folds),
-    Documents ▸ PDF; each later source when imported.
+  - **Collections** (no brackets): Group Texts (was Groups), Mail with its accounts and labels
+    (today's folds), Documents ▸ PDF; each later source when imported.
+- **Every entry that has entries under it shows a chevron** (open or closed): All, each category,
+  Mail, Documents.
 - Counts on every entry, the same everywhere.
 - Served, categories and subcategories accept dropped identities, as today.
 - The find box sits at its top (R11).
@@ -218,10 +219,10 @@ is remembered too, so the name is not offered again.
   years (the mockup's hierarchy: name larger than the line beneath it).
 - Added, as in the mockup:
   - a filter by name, handle or alias;
-  - kind chips: All kinds, People, Businesses, Organizations (only kinds the box holds);
+  - kind chips: All kinds, People, Businesses (only kinds the box holds; D19);
   - sorting by name, most items or latest;
   - a letter rail on the right;
-  - a business or organization's face is square.
+  - a business's face is square.
 - Served, everything today's index does still works (select with ⌘-click, Shift and a box;
   move by drag or buttons; merge by drop; rename; delete; name Unrecognized handles; subcategories;
   the work bar; the pause while Caixa works). Added: **set the kind** of the selected identities,
@@ -231,11 +232,19 @@ is remembered too, so the name is not offered again.
 
 - **Group Texts** and **Mail** stay views of the index, renamed and regrouped, their lists from data
   pieces (R3); Mail keeps its accounts and labels as today.
-- **Documents ▸ PDF** (`Documents/PDF/PDF.html`), as the mockup shows:
+- **Documents ▸ PDF** (`Documents/PDF/PDF.html`), as the approved mockup shows (D19):
   - the box's sidebar;
-  - one heat map of documents by month;
-  - filter buttons: By year, By author, By kind, Unrecognized, To review; no stacked or folded
-    year sections;
+  - one heat map of documents by month, in four steps from `#FFE600` (fewest) to `#FF8800`
+    (most), with grey for none;
+  - **authors drawn as identity tiles** (colour, initials, name, a smaller line), filtered by
+    **All, Matched** (to an identity), **Unrecognized** and **Unassigned**; no "To review", no
+    "By kind", no stacked or folded year sections;
+  - **a window of five years** with a chevron on each side: the left chevron opens a popup of every
+    earlier year, the right of every later year; choosing one selects it and moves the window; an
+    **All years** button;
+  - **Tags**, a button that opens a popup of the known tags, with an **Or / And** switch (Or by
+    default); the chosen tags show as removable chips. A tag describes a document's content, never
+    an identity waiting to be matched;
   - a filter over titles, authors and tags from disk; served, search inside the text with page
     snippets, and Ask, as today;
   - author tiles, opening the author's pages as today.
@@ -245,11 +254,15 @@ is remembered too, so the name is not offered again.
 - Chattr's person page (`People/<Name>/<Name>.html`) keeps its entries and conversation links, and
   replaces its years bar and stacked calendars with, as the mockup shows:
   - **a left bar:** name, kind and category; **Years** (a toggle per year with its count, and
-    All); **Sources** (a toggle per source with its count, and All); **How they are linked**
-    (counts by role); **In common** (the identities and groups most shared); **Reset filters**;
+    All, the year above its count, the count smaller); **Sources** (the same toggle and highlight
+    as years, with its count, and All); **How they are linked** (counts by role); **In common**
+    (the identities and groups most shared); **Reset filters**;
   - **one calendar** above the entries: a week-by-week row per chosen year, or every year; a click
     on a week goes to its entries;
-  - the active filters as chips.
+  - the active filters, years and sources, as chips beside Reset, each removable;
+  - **once any filter is set, a content search field** that narrows the entries further. It reads
+    inside the texts, so it works when served; opened from disk it shows disabled, with the reason
+    (D19; see Open questions).
 - Years and sources combine; the address remembers the choice.
 - The documents by or naming the identity are entries among the others, by date, under the source
   PDF (from Caixa's document entries).
@@ -257,8 +270,8 @@ is remembered too, so the name is not offered again.
 
 ### R9. Identities, authors and tags
 
-- **Kinds:** every identity has a kind; new identities from messages are persons; a business or
-  organization is set by the owner, or by D8.
+- **Kinds:** every identity has a kind; new identities from messages are persons; a business is set by
+  the owner, or by D8.
 - **Authors in organized file names** become identities at once (D8). Model-found authors become
   found names until matched.
 - **Matching an author** links its documents with the role `author`. The folder follows the
@@ -266,8 +279,8 @@ is remembered too, so the name is not offered again.
   documents.
 - **Tags in file names:** a tag matching an identity links the item with the role `named`; others
   become found names (`filename_tag`).
-- **Lessons:** a decision (match, new identity, just a tag) is remembered and applied at the next
-  import.
+- **Lessons:** a decision (match or new identity) is remembered and applied at the next import. An
+  identity waiting to be matched is never a tag (D19).
 - **Author knowledge** (`.caixa/author-knowledge.json`) stays as it is. A match also records the
   accepted name there.
 
@@ -275,13 +288,16 @@ is remembered too, so the name is not offered again.
 
 - The service and CLI are built *(ticket 05)*.
 - **The page:** a view of the index (`#names`), shown when served, reached from Needs you and from
-  Unrecognized, as the mockup's table: **Name found** (and its items), **Where** (PDF author, tag in
-  a file name), **Best match** (and why), **Choose** (**Match** as the main button, **Another…**,
-  **New identity** with its kind, **Just a tag**). A decided row shows the decision and **Undo**.
+  Unrecognized, as the approved mockup's table: **Name found** (and its items), **Where** (handle
+  or PDF author; a source is listed only when names from it are waiting), **Best match** (and why),
+  **Identity**: **Match** as the main button, and **one text field**. Typing a few letters lists the
+  existing identities to merge into, and "Create … as a new identity"; the hint ("Or type a few
+  letters of a name…") shows once, on the topmost open row, and the others stay blank (D19). A
+  decided row shows the decision and **Undo**. There is no Another… button, no New identity
+  button and no "Just a tag".
 - Tabs by source; one count of the names waiting, the same in the sidebar, the tabs and Needs you.
-- A tag that is a word (most tags in file names) is matched only by name (the same name, an alias,
-  a close spelling), never by who shares its documents; with no such match its usual choice is
-  **Just a tag**.
+- A name in a file name that is a word is matched only by name (the same name, an alias, a close
+  spelling), never by who shares its documents; with no such match it stays waiting.
 
 ### R11. Find
 
@@ -351,12 +367,14 @@ is remembered too, so the name is not offered again.
       and drag and drop, on the index and the document pages, with the same counts.
 - [ ] Identity tiles keep their colours; the filter, kind chips, sort and letter rail work; served,
       every action of today's index works, and a kind can be set.
-- [ ] The PDF page has one heat map and filter buttons, and no folded years.
+- [ ] The PDF page has one yellow-to-orange heat map, identity-style author tiles, the group
+      filters, the five-year window with its popups, the Tags popup with Or / And, and no folded
+      years.
 - [ ] Every identity's page has the left bar and one calendar; years and sources combine, the
       calendar follows, Reset restores all, the address keeps the choice; documents are among the
       entries.
-- [ ] Names to match is the mockup's table, with one count, and word tags are not matched to people
-      by shared documents.
+- [ ] Names to match is the mockup's table, with one count and one text field per row; word names
+      are not matched to people by shared documents.
 - [ ] Find returns names, titles and tags from disk, and, served, pages inside documents.
 - [ ] Every page works from `file://` and served; tools only when served and not read-only; with
       scripts off, links and first screens work.
@@ -480,7 +498,28 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
   a gate with screenshots for the maintainer, and is done only when approved (R16). No test of
   today's behaviour is retired or rewritten to pass without the maintainer's agreement.
 
+- **D19 (2026-12-01, the maintainer): the mockup as revised and approved.** Changes to the first
+  design, each already in the requirements above:
+  - identities have two kinds on the screen, **person and business**; "organization" and "places"
+    are not shown (the stored `organization` value, if any, displays as business; the schema is
+    unchanged);
+  - the sidebar's Collections has no brackets and every parent entry has a chevron;
+  - nothing shows "not yet"; the sample box holds messages, group texts, mail and PDFs;
+  - Documents authors are identity tiles; the filters are All, Matched, Unrecognized, Unassigned;
+    **"To review" is dropped**;
+  - the years filter is a window of five with chevron popups; **Tags** replaces "By kind", Or / And;
+  - heat maps use four steps from `#FFE600` to `#FF8800`, grey for none;
+  - an identity's years toggle shows the year above a smaller count; sources filter like years,
+    chips beside Reset; a content search appears once a filter is set;
+  - Names to match: **no "Just a tag"**, no Another… and no New identity button; one text field.
+
 ## Open questions
 
-None at the time of writing. Questions that come up while building are brought to the maintainer,
-and their answers recorded under Decisions.
+- **Content search on an identity's page (D19).** The maintainer chose to search the full text of
+  messages. Documents already have a full-text index; messages and mail do not, and a message
+  index was planned for a later stage. Decide whether it is built here (a new ticket, served only)
+  or ticket 20261201-06 ships the field for documents only. Until decided, ticket 06 builds the
+  field and its disabled state, and the search for documents.
+
+Other questions that come up while building are brought to the maintainer, and their answers
+recorded under Decisions.
