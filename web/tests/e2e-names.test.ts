@@ -77,6 +77,8 @@ run('Names to match, in a browser', () => {
       await row.getByText(`Linked to ${close.best.name}`).waitFor({ timeout: 30_000 })
       expect((await waiting()).map(n => n.id)).not.toContain(close.id)
       expect(await number()).toBe(before.length - 1)
+      // the tabs say what the sidebar says
+      expect(await page.locator('.names-tabs button').allTextContents()).toEqual([`All ${before.length - 1}`, `PDF authors ${before.length - 1}`])
       // (changes wait for Update the pages, as other changes do)
 
       // another is made into a new identity under the name typed
