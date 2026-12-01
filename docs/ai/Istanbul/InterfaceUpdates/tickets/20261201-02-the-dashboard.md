@@ -1,0 +1,72 @@
+---
+id: 20261201-02-the-dashboard
+title: "The dashboard"
+type: feature
+priority: medium
+status: todo
+created: 2026-12-01
+updated: 2026-12-01
+closed:
+notes: ""
+parent:
+depends_on:
+- 20261201-01-the-sidebar-regrouped
+subtasks: []
+---
+
+## Description
+
+The index opens on a **Dashboard** view, as the mockup's Main screen shows (R4), in place of today's
+numbers above All. Caixa computes the numbers from the master and passes them to Chattr; Chattr on
+its own shows its own numbers in the same layout (R13).
+
+## Acceptance criteria
+
+- [ ] Four totals: items, identities, size on disk, years.
+- [ ] One timeline across the years, by source, on one scale.
+- [ ] One card per collection the box holds, all the same size whatever they hold (count, a short line, a sparkline, the identities with the most items). No card for a source not imported.
+- [ ] Identities by category and kind: counts only, never names.
+- [ ] Needs you: names to match, identities to sort, documents to review, each a link; their buttons only when served.
+- [ ] Recently added: the last five imports that added something (D13).
+- [ ] All, the categories and the other views are unchanged.
+- [ ] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
+
+## UI review gate
+
+The ticket stops here until the maintainer approves (R16, D18). Take screenshots with Playwright
+(deviceScaleFactor 2), from disk (`file://`) and served (`caixa serve`), in light and dark, of:
+
+  - the Dashboard, a box with messages, mail and PDFs
+  - the Dashboard, a box with only PDFs (no empty cards)
+  - served: Needs you with its buttons
+
+Save them in `tickets/screenshots/<ticket-id>/`, each beside the matching mockup screen and the same
+screen before the change, and send them to the maintainer. Note the approval, or the changes asked,
+in Notes below. Only then mark the ticket done.
+
+## Context
+
+R4, D13, D17. Reuse the numbers of the withdrawn `caixa/shell/dashboard.py` (totals, years by source,
+identities by category and kind, needs, recent) from `5f2c6f5` (the last commit with the withdrawn shell; `git show 5f2c6f5:<path>`). Chattr: `index.html`
+(`<section class="dashboard">`), `pages.py` (`stats`). Mockup: Main in the mockups (*Caixa box pages at scale: mockups*, https://claude.ai/artifact/AkN2rAiLkv9L4RTSa2iug4).
+
+## Subtasks
+
+See the implementation plan.
+
+## Implementation plan
+
+Status: draft
+Current task:
+
+## Completion report
+
+- **Outcome:**
+- **Files:**
+- **Errors:**
+- **Verify:**
+- **UI review gate:**
+
+## Notes
+
+Append-only running log. Each entry dated.

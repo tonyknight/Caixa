@@ -1,0 +1,68 @@
+---
+id: 20261201-04-the-filter-sort-and-letter-rail
+title: "The filter, sort and letter rail"
+type: feature
+priority: medium
+status: todo
+created: 2026-12-01
+updated: 2026-12-01
+closed:
+notes: ""
+parent:
+depends_on:
+- 20261201-03-kinds-on-the-index
+subtasks: []
+---
+
+## Description
+
+Add the mockup's filter, sort and letter rail to the identity views, and give the tiles the mockup's
+text hierarchy (R6).
+
+## Acceptance criteria
+
+- [ ] A filter by name, handle or alias narrows the current view as you type.
+- [ ] Sort by name, most items or latest.
+- [ ] A letter rail on the right jumps to the first name of a letter.
+- [ ] Tile text: the name larger than the items-and-years line beneath it; the hover breakdown by source kept.
+- [ ] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
+
+## UI review gate
+
+The ticket stops here until the maintainer approves (R16, D18). Take screenshots with Playwright
+(deviceScaleFactor 2), from disk (`file://`) and served (`caixa serve`), in light and dark, of:
+
+  - All, a filter typed (by an alias)
+  - Family sorted by most items
+  - the letter rail used (scrolled to M)
+  - a tile close up: name and its line
+
+Save them in `tickets/screenshots/<ticket-id>/`, each beside the matching mockup screen and the same
+screen before the change, and send them to the maintainer. Note the approval, or the changes asked,
+in Notes below. Only then mark the ticket done.
+
+## Context
+
+R6. Chattr: `index.html`, `index.js`. The withdrawn `Caixa.identities` (filter, sort, letters) in
+`caixa/shell/templates/shell.js` at `5f2c6f5` (the last commit with the withdrawn shell; `git show 5f2c6f5:<path>`) may help. Mockup: Identities in the mockups (*Caixa box pages at scale: mockups*, https://claude.ai/artifact/AkN2rAiLkv9L4RTSa2iug4).
+
+## Subtasks
+
+See the implementation plan.
+
+## Implementation plan
+
+Status: draft
+Current task:
+
+## Completion report
+
+- **Outcome:**
+- **Files:**
+- **Errors:**
+- **Verify:**
+- **UI review gate:**
+
+## Notes
+
+Append-only running log. Each entry dated.

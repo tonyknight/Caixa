@@ -404,7 +404,7 @@ Done: 1 (the PDFs on today's index), 2 (migration 8), 3 (authors as identities),
 names), 5 (found names, service and CLI), and the hot fixes 22 and 23 (the Workers setting).
 Withdrawn on 2026-12-01: the shell (the first version's 6–21).
 
-From 2026-12-01, each a ticket, in order:
+From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are items 6 to 16):
 
 6. **The sidebar regrouped** on Chattr's index: Dashboard, Caixa, Identities, Collections; Group
    Texts; Documents ▸ PDF under Collections; the chevrons, colours and drag and drop kept (R5).
