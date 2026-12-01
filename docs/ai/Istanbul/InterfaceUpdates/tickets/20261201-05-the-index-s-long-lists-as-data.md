@@ -97,3 +97,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-01
 T01 and T02 done: pieces beside the index (first 60 rows in the page, the rest in .data/*.js of at most 2 MB, written only when changed), loaded by script tag from disk and by fetch when served; every row an element held in memory; a wall attaches only the rows near the screen (never more than about 20 rows around it). 5,000 identities and 20,000 mail conversations: index.html 191 KB. All existing browser tests also pass when forced onto the pieces and windows with CHATTR_INLINE_LIMIT=3 CHATTR_FIRST_SCREEN=2 CHATTR_WINDOW=4, but 'merges by dropping one person onto another' (it drops onto a tile that is not in the current view: its tiles are not in the page then, as they should not be).
+
+### 2026-12-01
+Gate T04: screenshots published as an artifact (https://claude.ai/artifact/Qk3KfFX32sXZkBVVB2KaKX): All, Mail and scripts-off before/after, a 4,875-identity box in the middle, the rail, 20,000 mail, 975 selected across the list. Found and fixed while comparing: big mail lists put the account heading inside the card and were 3 px tighter per row (now matched to under a pixel); the sidebar's mail counts had no thousands separator. Waiting for the maintainer's approval (Safari from disk to be checked by the maintainer).
