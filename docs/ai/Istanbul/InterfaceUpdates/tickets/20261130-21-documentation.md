@@ -13,7 +13,7 @@ depends_on:
 - 20261130-20-two-modes-end-to-end
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 ### T01: README and the box README
 
@@ -55,7 +55,7 @@ Current task: T02
     Names to match, find, both modes);
   - a new section, "Adding a source: the section contract", covers the `Section` fields, data
     pieces, roles and identities, served tools, and a worked example.
-
+- [x] done
 ### T03: The completion document
 
 - Files: new `(2026-11-30) InterfaceUpdates Completion.md` in this project, named as the earlier

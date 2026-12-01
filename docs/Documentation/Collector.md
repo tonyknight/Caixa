@@ -908,90 +908,146 @@ Naming (or renaming, or merging) re-draws the affected pages: they move to the p
 page is removed. The files already filed under the old name stay where they are and the new pages
 link to them there.
 
-## The box's index page
+## The box's pages
 
-`index.html` at the top of the box is where to start. All the box's pages share one look, the Nord
-colours (light or dark, following your computer), with Caixa's orange for dates and the calendar.
+`index.html` at the top of the box is where to start. Every page of the box shares one look (the
+Nord colours, light or dark, following your computer) and one **sidebar**. Each page opens from the
+box's folder in any browser, with nothing running, and shows its tools when Caixa is running.
 
-- **On the left, the categories:** All, Family, Friends, Business, Acquaintances, Unrecognized and
-  Unassigned, each with how many people it holds, then Groups and Mail.
-- **On the right, the people as tiles:** each a square with their initials (their face, once photos are
-  imported), their name, how many items and which years. Hover over a tile to see how much came from
-  each source. Click it to open their page; every person's page has an **All people** button at the
-  top to come back.
-- **All** shows everyone except the unrecognized, with the box's numbers on top: items, people,
-  groups, mail, files and their size, and a table of each source (items, conversations, files, size,
-  first and last date). The numbers show only under All.
-- **Unrecognized** holds whoever is known only by a phone number, an address or an account that no
-  longer has a name ("Facebook user"); they move out when you name them. They are listed busiest first, the
-  most items on top, so the ones that matter most come first; every other category is in name order. You can also put anyone there.
-- **The footer** says how many people the category holds, and in Unassigned how many are selected.
+- **The sidebar.** **Caixa:** All, and under it Unrecognized (with **Names to match** under it) and
+  Unassigned. **Identities:** Family, Friends, Business and Acquaintances, each with its
+  subcategories. **Collections:** Group Texts, Mail with each account, Documents ▸ PDF, and Photos,
+  Video, Audio and Notes as not yet. Each shows how many it holds, the same on every page. An entry
+  whose page does not exist yet (Documents before the first PDF) shows without a link.
+- **The dashboard** (`index.html`): four totals (items, identities, size on disk, years), the years
+  by source on one scale, one card per collection (always the same size; dashed for a source not
+  imported yet), identities by category and by kind, **Needs you** (names to match, identities to
+  sort, documents to review) and the last five imports that added something. It names no one.
+- **Find**, at the top of the sidebar: type a name, another name a person goes by, a document's
+  title or a tag. From the folder it reads only the pieces of the find index for the first letter
+  typed. With Caixa running it also searches inside the documents (by words and by meaning) and
+  shows those pages under **Inside documents**.
 
-**Sorting people.** Open **Unassigned**: everyone who has a name and no category yet. There a click
-selects a tile instead of opening it; click more to select more, or Shift-click to select a range.
-Drag the selection onto a category on the left, or use the **Move to** buttons in the footer. The
-people leave Unassigned at once; Caixa saves their category in the box and redraws the pages. Escape
-clears the selection.
+**Identities** are the people, businesses and organizations in the box: whoever a message, a mail or
+a document comes from or names. `People/People.html` shows them as tiles, in views for All,
+Unrecognized, Unassigned, each category and each subcategory (`People.html#family`), with a filter
+by name, handle or alias, the kinds, a sort (name, most items, latest) and a letter rail. Only about
+500 tiles are ever in the page, however many there are. With scripts off, the first 100 by name are
+plain links.
 
-**Subcategories.** Family, Friends, Business and Acquaintances each have a chevron: click it to
-unfold the category's subcategories (alphabetical, each with how many people it holds) and, at the
-bottom of the list, a **+** that adds one (type its name, Enter). A subcategory can have
-subcategories of its own (School → Class of 98), which cannot. Double-click one to rename it; the ×
-that shows when you point at it deletes it after asking, and its people (and its own
-subcategories' people) move up to where it was. Drag people onto a subcategory from Unassigned or
-from a category's own view. In a category or subcategory, ⌘-click (Ctrl-click) selects people
-without opening their page, Shift-⌘-click selects everyone up to the one clicked, and dragging a box
-from the empty space selects everyone it touches.
+**An identity's page** (`People/<Name>/<Name>.html`), for everyone linked to at least one item:
 
-**Mail, by account and label.** On the left, **Mail** has a chevron: unfolded, it lists each account
-by the name you gave it when the mbox was read, with its number of conversations, and each account
-unfolds to its labels: Gmail's own labels on the mails (Inbox, Sent, your labels; not Unread or
-Opened), or, for mail without them, the folder it was exported from (the mbox file's name, as Apple
-Mail and Thunderbird export one file per folder: Inbox, Sent, Family…). Click Mail for every
-conversation, an account for its own, a label for that account's conversations with that label;
-a conversation with several labels is under each. To add more mail to an account, read another mbox
-and give it the same account name: mail already in the box is recognised and not added twice.
+- on the left, the name, kind and category; the years and the sources as toggles with their counts
+  (each with All), which combine; how they are linked (sender, recipient, author, named…); the
+  identities and groups most in common; **Reset filters**;
+- a calendar with a row per chosen year, week by week; a week shows its year and jumps to its first
+  entry;
+- the entries, by year, newest first, merged across sources: messages, mail, voicemail and the
+  documents they wrote or are named in. The page opens on the latest year, and the address keeps
+  what is chosen (`#years=2019,2020&sources=PDF`). With scripts off, the latest year's newest
+  entries are in the page.
 
-**Dragging, everywhere.** In Caixa you can drag anyone onto a category, a subcategory or
-**Unassigned** (no category) from any view: All, a category, Unassigned or Unrecognized. Someone
-known only by a number or an address is kept as a person under that number as they are sorted
-(rename them later, or merge them). **To merge two people, drop one onto the other:** after you
-confirm, the one you dragged and everything from them become the other person (their conversations,
-files and numbers). A number dropped onto a person joins them. Dropping onto someone with no name
-yet is refused: name them first.
+Group conversations have the same page under `Groups/`. Mail lists each account's conversations,
+newest first, with its labels to filter by (`Mail/<Account>/<Account>.html`).
 
-**Like folders.** A category shows and counts only the people in it who are not in one of its
-subcategories, and a subcategory only its own, so you can see who is still to be sorted. ⌘-click a
-category's name (or a subcategory that has its own) to **flatten** it: it then shows and counts
-everyone in it and beneath it, its name turns blue, and the title says "with its subcategories".
-⌘-click it again to go back. The folding and flattening are remembered. Opened from the folder, subcategories show and filter but cannot be
-changed. They are kept when you reset the box, like categories.
+**Names to match** (`People/Names to match.html`) lists the names imports found that could be
+identities, in tabs by source: the authors a model read from documents, and the tags in file names
+(`[Travel]`, `[Ana Costa]`). A name an organized file name gives as its author is an identity at once;
+a tag that names an identity links the document to them by itself. With Caixa running, each name
+shows its best match and why (the same name, an alias, the name without "SA" or "Lda", or who it
+shares items with), with **Match**, **Another…**, **New identity** (with its kind), **Just a tag** and
+**Undo**. The same is in the command line: `caixa identities names|match|new|tag|undo`.
 
-Sorting works when the index is opened in Caixa: Browse, **Open the box's index page**. It opens in
-a window of its own beside Caixa's (allow pop-ups for Caixa if your browser asks), and every page
-of the box you open from Browse goes to that same window. Opened straight from the folder, in any browser, the page shows the
-categories and works for browsing, but says that sorting needs Caixa. Categories are kept when you
-rename or merge someone, and when you reset the box (unless you ask for the names you gave to be
-forgotten).
+**Sorting and changing, with Caixa running** (Browse, **Open the box's index page**, or any box
+page Caixa serves):
 
-**Back to Unassigned.** In Family, Friends, Business or Acquaintances, hover over a tile: a **×**
-shows in its upper right corner. Choose it and the person goes back to Unassigned. Nothing shows on
-a tile until the pointer is over it.
+- On the identities page, a click on a tile opens its page; ⌘-click (Ctrl-click) selects, Shift
+  selects a run, and a box dragged over empty space selects every tile it touches. Escape clears.
+- Drag the selection onto a category or a subcategory in the sidebar, or onto **Unassigned** (no
+  category), or use **Move to**. **Kind** sets person, business or organization. **Rename**,
+  **Merge** (into the first selected), **Delete** and **Name…** (a handle no one is named for) work
+  on the selection. To merge two, drop one onto the other.
+- Beside each category in the sidebar, **+** adds a subcategory (two levels at most); a double-click
+  renames one; **×** removes it, and its people move up to its category.
+- An identity's own page has the same tools for that identity: rename, merge into another, kind,
+  category, and its names and handles.
+- Changes wait to be drawn: the **work bar** says how many, and **Update the pages** draws them in
+  one pass. While Caixa is working (an import, a redraw), the bar says what it is doing and changes
+  wait until it is done; the page then shows what Caixa drew.
+- `caixa serve --read-only` shows the pages with no tools.
 
-**Naming someone unrecognized.** In **Unrecognized**, hover over a tile and a **Name** field shows
-under it. As you type, it offers the people already in the box: pick one (click it, or the arrow keys
-and Enter) and the number or address joins that person, whose page is redrawn with everything from
-it. Or type a new name. **Apply** shows beside the field once something is typed (Enter does the
-same). A new name moves the person to Unassigned. Either way the name is kept in the preference file.
+**Where the lists are.** Every list (the identities, the documents, an account's conversations, an
+identity's entries for a year, the find index) is written as data in a hidden `.data/` folder beside
+its page, in pieces of at most 2 MB (`Caixa.piece({...});`). From the folder a page loads them with
+script tags; served, it fetches them. A piece that cannot be read is named on the page, and the rest
+works. The window's Browse does not list `.data/` folders.
 
-**Removing people.** In **Unassigned** or **Unrecognized**, select people and press **Delete** (or
-Backspace). Caixa asks first; then their one-to-one conversations with you, and the photos, recordings
-and files in them, are deleted from the box, and their pages go. What they wrote in group conversations
-you took part in stays. Removed people stay out of later imports. It cannot be undone.
+**A box made before these pages** is redrawn as them the first time Caixa opens it after the update:
+Chattr's old index, person and group pages go (only those it recorded writing; a page you put in
+the box stays), and the shell's pages and data are recorded in `.caixa/shell-pages.json`, which undo
+and **Start again** know.
 
-**Opening a page without losing the selection.** In Unassigned and Unrecognized a click selects, so
-hover over a tile and choose the **↗** in its upper right corner to open that person's page in a new
-window; the selection stays as it was.
+## Adding a source: the section contract
+
+A new source (photos, video, audio, notes, a document format) joins the box's pages by registering
+a **section**: an entry of the sidebar, its dashboard card, its page and its data. Nothing else in
+the shell changes. The contract is `caixa/shell/sections.py`; the built-in sections are in
+`caixa/shell/builtin.py`.
+
+| Field | What it says |
+| --- | --- |
+| `key`, `label` | Its name in code and on the page. |
+| `group`, `order` | Where in the sidebar: `caixa`, `identities` or `collections`, then by order. |
+| `parent` | The section it sits under (`documents` for `pdf`). |
+| `page` | Its page in the box, beside its content (`Photos/Photos.html`); a view after `#`. |
+| `count(box)` | How many it holds: the sidebar's number. Keep it to one quick query. |
+| `card(box)` | Its dashboard card, a `Card(count, line, spark, top)`: always the same shape. |
+| `draw(box, shell)` | Its page's content (HTML), or `{path: (heading, content)}` for several pages, or nothing when the page is drawn elsewhere. The shell puts it in the base page, with the sidebar and find. |
+| `data(box)` | Its lists, `{key: rows}`, written as pieces in `.data/` beside its page (a key may name its folder, `Mail/<account>/conversations`). Its links are in `shell.pieces[key]`, for `draw`. |
+| `roles` | The roles by which its items link to identities (`depicted`, `author`, `named`…), so they show on identity pages. |
+| `served` | The service methods its page uses when Caixa is running. |
+| `children(box)` | Entries under it that each box has its own of (`Child`: a mail account, a subcategory). |
+| `planned` | Not imported yet: shown as "not yet", its card dashed. |
+| `hidden` | Drawn, but in neither the sidebar nor the dashboard (the identity pages). |
+| `category` | The identity category it shows: a place to drop identities when served. |
+
+A sketch, for photos:
+
+```python
+from caixa.shell.sections import Card, Section, register
+
+def count(box):  # one quick query
+    with box.master(read_only=True) as master:
+        return master.connection.execute(
+            "SELECT COUNT(*) FROM items WHERE type = 'photo'").fetchone()[0]
+
+def rows(box):  # one small row per photo: its date, its file, who is in it
+    ...
+
+def draw(box, shell):  # the page's content; the list itself loads from the pieces
+    pieces = shell.pieces["photos"]["photos"]
+    return f"<div class='photos' data-pieces='{...}'>…</div>"
+
+register(Section("photos", "Photos", "collections", 60, "Photos/Photos.html", count,
+                 card=lambda box: Card(count(box), f"{count(box):,} photos"),
+                 draw=draw, data=lambda box: {"photos": rows(box)}, roles=("depicted",)))
+```
+
+What a section must keep to:
+
+- **Its items link to identities** (`item_people`, with the section's roles), and a name it finds
+  that could be an identity (a tag on a photo, a name in a video's file name) is a found name
+  (`found_names`, with its source), so it appears in Names to match and on identity pages.
+- **Its page works both ways:** from the folder (lists by script tag, no service) and served. What
+  needs Caixa running is marked `data-served hidden`, and shows only when the box takes changes.
+- **No page grows with the box:** lists go to `data`, at most a first page of them in the HTML (for
+  scripts off), and the card has a fixed shape.
+- **Drawing writes only what changed.** The shell records every file it draws, so undo and Start
+  again find them. A source's own files (photos, recordings) are filed as today, beside what shows
+  them.
+- **Its tests:** a stand-in section registered in a test appears in the sidebar, on the dashboard
+  and on its own page (`tests/test_shell_sections.py` shows how), and its page passes the two-mode
+  end-to-end checks (`web/tests/e2e-box.test.ts`).
 
 ## Removing people and the preference file
 
