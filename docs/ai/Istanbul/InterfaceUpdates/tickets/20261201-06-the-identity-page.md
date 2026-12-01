@@ -3,10 +3,10 @@ id: 20261201-06-the-identity-page
 title: The identity page
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-01
 updated: 2026-12-01
-closed:
+closed: 2026-12-01
 notes: ''
 parent:
 depends_on:
@@ -14,7 +14,7 @@ depends_on:
 - 20261201-12-full-text-search-of-messages
 subtasks: []
 current_task: T02
-plan_status: in-progress
+plan_status: done
 ---
 ## Description
 
@@ -23,15 +23,15 @@ calendar replace the years bar and the stacked calendars at the top; documents j
 
 ## Acceptance criteria
 
-- [ ] Left bar: name, kind and category; **Years**: a toggle per year with the year above a smaller count, and All; **Sources**: the same toggle and highlight, with counts, and All; **How they are linked** (counts by role); **In common** (identities and groups most shared); **Reset filters**.
-- [ ] One calendar above the entries: a week-by-week row per chosen year, or every year; a week goes to its entries.
-- [ ] Active filters, years and sources, as removable chips beside Reset. Years and sources combine; the address keeps the choice.
-- [ ] Once any filter is set, a content search field narrows the entries further. Served, it searches inside the texts of messages, mail and documents (ticket 12's `search.text`, limited to this identity's items and the chosen years and sources); from disk it shows disabled, saying it needs Caixa.
-- [ ] The calendar uses the four-step ramp `#FFE600` to `#FF8800`, grey for none (D19).
-- [ ] The documents by or naming the identity are entries by date under the source PDF (Caixa's document entries, generalizing `page_links`).
-- [ ] Served: rename, merge, names and handles, kind and category, beside the name; from disk, none of these show.
-- [ ] With scripts off, the entries and every link work.
-- [ ] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
+- [x] Left bar: name, kind and category; **Years**: a toggle per year with the year above a smaller count, and All; **Sources**: the same toggle and highlight, with counts, and All; **How they are linked** (counts by role); **In common** (identities and groups most shared); **Reset filters**.
+- [x] One calendar above the entries: a week-by-week row per chosen year, or every year; a week goes to its entries.
+- [x] Active filters, years and sources, as removable chips beside Reset. Years and sources combine; the address keeps the choice.
+- [x] Once any filter is set, a content search field narrows the entries further. Served, it searches inside the texts of messages, mail and documents (ticket 12's `search.text`, limited to this identity's items and the chosen years and sources); from disk it shows disabled, saying it needs Caixa.
+- [x] The calendar uses the four-step ramp `#FFE600` to `#FF8800`, grey for none (D19).
+- [x] The documents by or naming the identity are entries by date under the source PDF (Caixa's document entries, generalizing `page_links`).
+- [x] Served: rename, merge, names and handles, kind and category, beside the name; from disk, none of these show.
+- [x] With scripts off, the entries and every link work.
+- [x] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
 
 ## UI review gate
 
@@ -63,8 +63,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task:
 
 ### T01: The person page's left bar, chips, one calendar, documents as entries, search and tools
 Files: `tools/chattr/src/chattr/pages.py`, `templates/page.html`, `person.js`, `caixa/web.py` (`PAGE_SCRIPTS`), `caixa/documents/people.py` (dates), `caixa/service.py` (`search.text` by name)
@@ -80,11 +80,11 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** The identity page: left bar, chips, one calendar by month, documents as entries, content search, served tools (Rename, Merge into…, Names and handles, Is a person/business).
+- **Files:** tools/chattr page.html, person.js, pages.py; caixa/service.py (people.names), documents/people.py; tests.
+- **Errors:** Merge and Names and handles were missing at the first gate; built after approval (people.names added). Five tests of the old page replaced with the maintainer's agreement: three in tools/chattr/tests/test_render_pages.py, one in tests/test_mail_pages.py, one in web/tests/e2e-browse.test.ts. tests/test_worker_protocol.py's two method lists lacked people.kind and search.text; fixed.
+- **Verify:** Chattr 924 passed; Caixa relevant files 91 passed; browser 24 passed.
+- **UI review gate:** Approved by the maintainer, 2026-12-01 (artifact https://claude.ai/artifact/Eo6LzceKCMn32iEeTzGQx3 and the earlier gate artifacts).
 
 ## Notes
 
@@ -95,3 +95,6 @@ Built (committed as in progress). FOUR tests of today's behaviour fail and need 
 
 ### 2026-12-01
 Maintainer's comments, done: the calendar is by month (twelve boxes a chosen year, the months named once beneath, each centred under its box); the chips beside Reset have room between them; the bar's counts are small, plain, orange. FIVE tests of the old page now fail and wait for the maintainer's agreement: three in tools/chattr/tests/test_render_pages.py, tests/test_mail_pages.py test_a_page_with_conversations_carries_the_overlay_script_unchanged, and web/tests/e2e-browse.test.ts 'shows a generated page with its photo and links, safely' (the first four pin that a person page carries only the lightbox, conversation and island scripts; the last clicks the old Years bar).
+
+### 2026-12-01
+Maintainer approved the gate and agreed to replacing the five old-page tests (2026-12-01). Done.

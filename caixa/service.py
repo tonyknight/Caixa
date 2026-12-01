@@ -2171,6 +2171,20 @@ class Service:
         with box.master(read_only=self.read_only) as master:
             return {"people": master.summary()}
 
+    @method("people.names")
+    def people_names(self, person: int) -> dict[str, Any]:
+        """The names and handles known for one identity, and which service each belongs to."""
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            who = self._person(master, person)
+            return {
+                "person": who,
+                "names": [
+                    {"kind": a.kind, "value": a.value, "service": a.service}
+                    for a in master.aliases(who)
+                ],
+            }
+
     @method("people.unresolved")
     def people_unresolved(self) -> dict[str, Any]:
         """Handles (a number, an address, a name) that no person is known for, busiest first."""

@@ -77,7 +77,7 @@ def _template(name: str) -> str:
 
 def test_a_page_with_conversations_carries_the_overlay_script_unchanged(box: Box) -> None:
     scripts = re.findall(r"<script>(.*?)</script>", _person(box, "João Costa"), re.S)
-    assert scripts == [_template("lightbox.js"), _template("conversation.js")]
+    assert scripts == [_template("lightbox.js"), _template("person.js"), _template("conversation.js")]
     conversation = (
         box.root / "People" / "João Costa" / "Mail" / "Gmail" / "(2019-12-20) The attic boxes.html"
     )

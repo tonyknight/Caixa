@@ -327,3 +327,16 @@ def test_the_kind_cannot_be_changed_read_only(service: Service, fixture_family) 
     with pytest.raises(ReadOnlyError):
         reader.call("people.kind", {"people": [family.ANA.name], "kind": "business"})
     reader.close()
+
+
+def test_the_names_and_handles_of_an_identity_are_listed(service: Service, fixture_family) -> None:
+    _whatsapp(service, fixture_family)
+    linked = service.people_link("WhatsApp", "Ana Costa", "Ana (daughter)", move=True)
+    service.wait(linked["job"]["id"], 60)
+    service.people_link("WhatsApp", "+351 912 345 678", linked["person"]["id"])
+    names = service.call("people.names", {"person": linked["person"]["id"]})["names"]
+    assert {"kind": "phone", "value": "+351 912 345 678", "service": None} in names
+    assert any(n["value"] == "Ana Costa" and n["service"] == "WhatsApp" for n in names)
+    with pytest.raises(ServiceError) as stop:
+        service.call("people.names", {"person": 9999})
+    assert stop.value.kind == "not_found"

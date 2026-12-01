@@ -62,7 +62,7 @@ run('Browse and Settings, in a browser', () => {
 
       // Its photo comes from the box at its own address (the page's relative links work as they are).
       // (go to its year first: only the days on screen are laid out, the rest wait until scrolled to)
-      await frame.getByRole('navigation', { name: 'Years' }).getByRole('link', { name: '2024' }).click()
+      await frame.locator('.years-toggles button[data-year="2024"]').click()
       // (pictures load when scrolled to)
       const photo = frame.locator('.attachment img').first()
       await photo.waitFor({ state: 'attached' })
@@ -89,11 +89,11 @@ run('Browse and Settings, in a browser', () => {
       const index = frame  // the same window, reused
       await expect.poll(() => new URL(index.url()).pathname).toBe('/box/index.html')
       await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
-      // her one page: everything from her, every source, with a bar of years
+      // her one page: everything from her, every source, with the years to choose from
       await index.getByRole('link', { name: 'Ana Costa' }).first().click()
       await index.getByRole('heading', { name: 'Ana Costa', level: 1 }).waitFor({ timeout: 30_000 })
       await index.getByText('WhatsApp').first().waitFor()
-      await index.getByRole('navigation', { name: 'Years' }).getByRole('link', { name: '2024' }).click()
+      await index.locator('.years-toggles button[data-year="2024"]').click()
       await index.getByText('Que lindo! Buy two.').waitFor({ timeout: 30_000 })
       // and back to everyone
       await index.getByRole('link', { name: '← All people' }).click()
