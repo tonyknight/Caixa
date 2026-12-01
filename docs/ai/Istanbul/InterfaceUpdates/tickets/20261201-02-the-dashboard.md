@@ -87,3 +87,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-01
 T01-T02 built and tested (Chattr 919, Caixa dashboard/documents-view/mail-index 37, e2e 21, none modified). Screenshots in tickets/screenshots/20261201-02-the-dashboard/. Waiting at the UI gate. Open for the maintainer: (1) the index still opens on All, because opening on the Dashboard changes what e2e-categories expects at load; (2) All keeps its numbers and source table (now with a PDF row); (3) a box with only PDFs still has the small index, not Chattr's.
+
+### 2026-12-01
+Maintainer: 'The dashboard looks good', with two changes, both made: dropped the 'Most:' line under the source cards (it overflowed on small screens); added a colour circle beside each category in the Identities card, matching the bar. Re-shot. Waiting for explicit approval and for answers to the three open points (default view, All's numbers, PDF-only box).

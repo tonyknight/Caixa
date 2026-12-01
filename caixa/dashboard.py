@@ -37,7 +37,7 @@ def _day(text: str, last: bool) -> str:
 
 
 def documents(box: Box) -> dict[str, Any] | None:
-    """The PDF documents as a source: items, bytes, months, the authors with the most. None when
+    """The PDF documents as a source: items, bytes, months, the authors known. None when
     the box holds none."""
     rows = _rows(box, "SELECT COALESCE(date, ''), size FROM documents WHERE format = 'pdf'")
     if not rows:
@@ -51,11 +51,6 @@ def documents(box: Box) -> dict[str, Any] | None:
                 months.get(date[:7] if len(date) >= 7 else f"{date[:4]}-01", 0) + 1
             )
             dated.append(date)
-    authors = _rows(
-        box,
-        "SELECT a.name, COUNT(*) FROM documents d JOIN authors a ON a.id = d.author_id "
-        "WHERE d.format = 'pdf' GROUP BY a.id ORDER BY COUNT(*) DESC, a.name LIMIT 3",
-    )
     known = int(
         (_rows(box, "SELECT COUNT(DISTINCT author_id) FROM documents WHERE format = 'pdf' "
                     "AND author_id IS NOT NULL") or [[0]])[0][0]
@@ -68,7 +63,6 @@ def documents(box: Box) -> dict[str, Any] | None:
         "first": _day(min(dated), False) if dated else "",
         "last": _day(max(dated), True) if dated else "",
         "line": "PDF" + (f" · {known:,} author{'' if known == 1 else 's'}" if known else ""),
-        "top": [str(name) for name, _ in authors],
     }
 
 
