@@ -30,6 +30,26 @@ def test_an_empty_box_adds_nothing(tmp_path: Path) -> None:
     assert dashboard.recent(box) == []
     assert dashboard.kinds(box) == ""
     assert dashboard.needs(box)[0]["count"] == 0
+    assert dashboard.overview(box)["names"] == {"count": 0}
+
+
+def test_names_waiting_are_one_number_and_a_view_only_caixa_follows(
+    tmp_path: Path, pdf_family: Any
+) -> None:
+    box = _box_with_pdf(tmp_path, pdf_family)
+    with box.master() as master:
+        master.connection.execute(
+            "INSERT INTO found_names (name, normalized, source, created_at) VALUES "
+            "('Banco', 'banco', 'author', 'now'), ('Ana', 'ana', 'handle', 'now')"
+        )
+        master.connection.execute(
+            "UPDATE found_names SET status = 'tag' WHERE name = 'Ana'"
+        )  # (decided: not waiting)
+        master.commit()
+    found = dashboard.overview(box)
+    assert found["names"] == {"count": 1}
+    (row,) = [n for n in found["needs"] if n["label"] == "Names to match"]
+    assert (row["count"], row["href"], row["served"]) == (1, "#names", True)
 
 
 def test_documents_are_counted_as_a_source(tmp_path: Path, pdf_family: Any) -> None:
@@ -72,7 +92,9 @@ def test_document_pages_carry_the_index_sidebar(
     assert 'class="sidebar"' in page and 'href="../../index.html#family"' in page
     assert 'class="out current" href="../../Documents/PDF/PDF.html"' in page
     assert "Collections › Documents › PDF" in page
-    author = next(p for p in (box.root / "Documents" / "PDF").rglob("*.html") if p.name != "PDF.html")
+    author = next(
+        p for p in (box.root / "Documents" / "PDF").rglob("*.html") if p.name != "PDF.html"
+    )
     depth = len(author.relative_to(box.root).parts) - 1
     text = author.read_text(encoding="utf-8")
     assert 'class="sidebar"' in text and f'href="{"../" * depth}index.html#family"' in text

@@ -12,8 +12,8 @@ from typing import Any
 
 from caixa.box import Box
 
-#: What the index points to for names waiting to be matched, until they have a page of their own.
-NAMES_HREF = "#unrecognized"
+#: The index's view of the names waiting to be matched (shown only when Caixa serves the page).
+NAMES_HREF = "#names"
 
 
 def _rows(box: Box, sql: str) -> list[Any]:
@@ -105,12 +105,18 @@ def identity_aliases(box: Box) -> dict[str, list[str]]:
     return found
 
 
+def names_waiting(box: Box) -> int:
+    """How many found names wait for the owner to match them: the one number the index shows in
+    its sidebar, in the Names to match view's tabs and under Needs you."""
+    waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending'")
+    return int(waiting[0][0]) if waiting else 0
+
+
 def needs(box: Box) -> list[dict[str, Any]]:
     """What waits for the owner that only the master knows (Chattr adds the identities to sort)."""
-    waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending'")
     return [
-        {"label": "Names to match", "count": int(waiting[0][0]) if waiting else 0,
-         "href": NAMES_HREF, "act": "Match"}
+        {"label": "Names to match", "count": names_waiting(box), "href": NAMES_HREF,
+         "act": "Match", "served": True}
     ]  # fmt: skip
 
 
@@ -144,6 +150,7 @@ def overview(box: Box) -> dict[str, Any]:
     return {
         "documents": documents(box),
         "needs": needs(box),
+        "names": {"count": names_waiting(box)},
         "recent": recent(box),
         "kinds": kinds(box),
         "identity_kinds": identity_kinds(box),
