@@ -1,19 +1,20 @@
 ---
 id: 20261201-04-the-filter-sort-and-letter-rail
-title: "The filter, sort and letter rail"
+title: The filter, sort and letter rail
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-01
 updated: 2026-12-01
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261201-03-kinds-on-the-index
 subtasks: []
+current_task: T02
+plan_status: in-progress
 ---
-
 ## Description
 
 Add the mockup's filter, sort and letter rail to the identity views, and give the tiles the mockup's
@@ -52,8 +53,16 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: The filter, the sort and the letter rail on the identity views
+Files: `tools/chattr/src/chattr/pages.py`, `templates/index.html`, `index.js`, `caixa/dashboard.py` (`identity_aliases`), `tests/test_render_pages.py`, `tests/test_dashboard.py`, `web/tests/e2e-categories.test.ts` (one new test)
+Verify: `cd tools/chattr && python -m pytest -q tests`
+- [x] done
+### T02: The gate: screenshots, then the maintainer's approval
+Files: `tickets/screenshots/20261201-04-the-filter-sort-and-letter-rail/`
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
 
 ## Completion report
 
@@ -66,3 +75,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-01
+Built and tested (Chattr 923, Caixa 90, browser 23; none modified, one browser test added). Screenshots in tickets/screenshots/20261201-04-the-filter-sort-and-letter-rail/ (a synthetic box of 39 identities, so the rail and the sort have something to show): filter by an alias, sort by most items, the rail at M, a tile close up; served and disk. The tile's name was already larger than its items-and-years line. At the gate.

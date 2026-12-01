@@ -511,6 +511,41 @@ run('sorting people on the index page, in a browser', () => {
     }
   }, 120_000)
 
+  it('filters by what you type, sorts, and jumps by letter', async () => {
+    await numbers()
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const index = await openIndex(browser)
+      const names = async () => await index.locator('#people .cell:not([hidden]) .tile .name').allTextContents()
+      const everyone = await names()
+      expect(everyone.length).toBeGreaterThan(1)
+      // the filter narrows as you type, accents and case aside; Backspace in it removes no one
+      await index.locator('#filter').fill('PEDRO')
+      expect(await names()).toEqual(everyone.filter(n => /pedro/i.test(n)))
+      await index.locator('#filter').press('Backspace')
+      expect(await index.locator('dialog.confirm').isVisible()).toBe(false)
+      await index.locator('#filter').fill('')
+      expect(await names()).toEqual(everyone)
+      // sorted by name (the page's own order), then by most items, then by latest
+      expect(await index.locator('[data-sort="name"]').getAttribute('aria-pressed')).toBe('true')
+      await index.locator('[data-sort="items"]').click()
+      const counts = await index.locator('#people .cell:not([hidden]) .tile').evaluateAll(t => t.map(x => Number(x.getAttribute('data-items'))))
+      expect(counts).toEqual([...counts].sort((a, b) => b - a))
+      await index.locator('[data-sort="latest"]').click()
+      const last = await index.locator('#people .cell:not([hidden]) .tile').evaluateAll(t => t.map(x => x.getAttribute('data-last') ?? ''))
+      expect(last).toEqual([...last].sort().reverse())
+      // the letters are of the names, so they show with the sort by name
+      expect(await index.locator('#rail').isVisible()).toBe(false)
+      await index.locator('[data-sort="name"]').click()
+      expect(await index.locator('#rail').isVisible()).toBe(true)
+      const letters = await index.locator('#rail button').allTextContents()
+      expect(letters.length).toBeGreaterThan(0)
+      await index.locator('#rail button').last().click()  // (nothing breaks; the tile scrolls into view)
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
+
   it('drags anyone onto any category, from any view, Unrecognized and Unassigned included', async () => {
     await numbers()
     const browser = await playwright()!.chromium.launch()

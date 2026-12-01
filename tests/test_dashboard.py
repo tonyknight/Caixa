@@ -87,3 +87,13 @@ def test_identities_that_are_not_people_are_told_to_the_index(tmp_path: Path) ->
         master.commit()
     assert dashboard.identity_kinds(box) == {"Banco Atlântico": "business"}
     assert dashboard.overview(box)["identity_kinds"] == {"Banco Atlântico": "business"}
+
+
+def test_the_other_names_of_an_identity_are_told_to_the_index(tmp_path: Path) -> None:
+    box = Box.create(tmp_path / "Box", name="Our box")
+    with box.master() as master:
+        ana = master.add_person("Ana Costa")
+        master.add_alias(ana, "ana@example.com", "email")
+        master.add_alias(ana, "+351 912 345 678", "phone")
+        master.commit()
+    assert dashboard.identity_aliases(box) == {"Ana Costa": ["ana@example.com", "+351 912 345 678"]}

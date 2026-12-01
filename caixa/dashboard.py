@@ -91,6 +91,20 @@ def identity_kinds(box: Box) -> dict[str, str]:
     }
 
 
+def identity_aliases(box: Box) -> dict[str, list[str]]:
+    """{name: [the other names, numbers and addresses it is known by]}: what the index's filter
+    also looks in."""
+    found: dict[str, list[str]] = {}
+    for name, value in _rows(
+        box,
+        "SELECT p.name, a.value FROM aliases a JOIN people p ON p.id = a.person_id "
+        "WHERE p.is_owner = 0 ORDER BY p.name, a.id",
+    ):
+        if str(value) != str(name):
+            found.setdefault(str(name), []).append(str(value))
+    return found
+
+
 def needs(box: Box) -> list[dict[str, Any]]:
     """What waits for the owner that only the master knows (Chattr adds the identities to sort)."""
     waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending'")
@@ -133,8 +147,9 @@ def overview(box: Box) -> dict[str, Any]:
         "recent": recent(box),
         "kinds": kinds(box),
         "identity_kinds": identity_kinds(box),
+        "identity_aliases": identity_aliases(box),
         "sidebar": str(box.caixa_dir / "sidebar.html"),  # (kept for the document pages)
     }
 
 
-__all__ = ["documents", "identity_kinds", "kinds", "needs", "overview", "recent"]
+__all__ = ["documents", "identity_aliases", "identity_kinds", "kinds", "needs", "overview", "recent"]
