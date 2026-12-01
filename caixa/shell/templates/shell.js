@@ -152,9 +152,9 @@
         var sub = link.getAttribute("data-sub");
         var params = { people: people, category: link.getAttribute("data-category") || null,
                        subcategory: sub ? Number(sub) : null };
-        Caixa.rpc("people.categorize", params).then(function (result) {
-          document.dispatchEvent(new CustomEvent("caixa:categorized", { detail: { params: params, result: result } }));
-        }, function (error) { problem(error.message); });
+        Caixa.change("people.categorize", params).then(function (result) {
+          if (result) document.dispatchEvent(new CustomEvent("caixa:categorized", { detail: { params: params, result: result } }));
+        });
       });
     });
   }
@@ -483,7 +483,7 @@
     if (bar) {
       var update = bar.querySelector(".update");
       if (update) update.addEventListener("click", function () {
-        Caixa.rpc("people.update", {}).then(function () { bar.hidden = true; }, function (error) { problem(error.message); });
+        Caixa.rpc("people.update", {}).then(afterUpdate, function (error) { problem(error.message); });
       });
     }
     return { selected: selected, clear: clear };
@@ -743,6 +743,13 @@
     return Caixa.__watching;
   };
 
+  // Update the pages asked: Caixa's work is looked at once (the bar says what it does), or the
+  // bar goes when there is nothing to watch.
+  function afterUpdate() {
+    var bar = document.querySelector(".workbar");
+    if (Caixa.__watching) return Caixa.__watching.look();
+    if (bar) bar.hidden = true;
+  }
   Caixa.change = function (method, params) {
     if (!Caixa.canChange()) { problem("This box is open read-only."); return Promise.resolve(null); }
     if (Caixa.busy()) { problem("Caixa is still working; try again when it is done."); return Promise.resolve(null); }
@@ -764,7 +771,7 @@
     if (!update || update.__wired) return;
     update.__wired = true;
     update.addEventListener("click", function () {
-      Caixa.rpc("people.update", {}).then(function () { bar.hidden = true; }, function (error) { problem(error.message); });
+      Caixa.rpc("people.update", {}).then(afterUpdate, function (error) { problem(error.message); });
     });
   }
   Caixa.identityTools = function (root) {
@@ -912,9 +919,12 @@
     root.__namesToMatch = { ready: load(), state: state, load: load };
     return root.__namesToMatch;
   };
-  function namesPage() {
+  function namesPage(allowed) {
     var root = document.querySelector(".names-to-match");
-    if (!root || Caixa.namesToMatch(root)) return;
+    if (!root) return;
+    (allowed || Promise.resolve(true)).then(function (ok) { if (!ok || !Caixa.namesToMatch(root)) drawnTabs(root); });
+  }
+  function drawnTabs(root) {
     var tabs = root.querySelectorAll(".names-tabs [data-source]");
     Array.prototype.forEach.call(tabs, function (tab) {  // from disk: the tabs filter the names drawn
       tab.addEventListener("click", function () {
@@ -1048,34 +1058,41 @@
     if (form) Caixa.find(form);
   }
 
-  function identitiesPage() {
+  function identitiesPage(allowed) {
     var root = document.querySelector(".identities[data-pieces]");
     if (!root) return;
     var pieces = JSON.parse(root.getAttribute("data-pieces") || "[]");
     if (!pieces.length) return;
     Caixa.load("identities", pieces).then(function (rows) {
       var view = Caixa.identities(root, rows);
-      Caixa.authoring(view, root);
+      (allowed || Promise.resolve(true)).then(function (ok) { if (ok) Caixa.authoring(view, root); });
     });
   }
 
-  function identityPage() {
+  function identityPage(allowed) {
     var root = document.querySelector(".identity[data-identity]");
-    if (root) { Caixa.identityPage(root); Caixa.identityTools(root); }
+    if (!root) return;
+    Caixa.identityPage(root);
+    (allowed || Promise.resolve(true)).then(function (ok) { if (ok) Caixa.identityTools(root); });
   }
 
   function ready() {
-    mark(); targets(); findBox(); identitiesPage(); mailPage(); identityPage(); namesPage();
-    if (!Caixa.served()) return Promise.resolve();
-    // the tools show, and Caixa's work is watched, once the box is known to take changes
-    // (with no answer, no tool shows; Caixa itself refuses what it cannot take)
-    return Promise.resolve().then(function () { return Caixa.rpc("box.status", {}); }).then(function (status) {
-      if (window.Caixa !== Caixa) return;  // (a newer page's script took over meanwhile)
-      Caixa.writable = !(status && status.read_only);
-      if (!Caixa.canChange()) { document.body.classList.add("caixa-read-only"); return; }
+    // What changes things waits until the box is known to take changes (box.status): with no
+    // answer, or read-only, no tool shows (and Caixa itself refuses what it cannot take).
+    var allowed = !Caixa.served() ? Promise.resolve(false)
+      : Promise.resolve().then(function () { return Caixa.rpc("box.status", {}); }).then(function (status) {
+        if (window.Caixa !== Caixa) return false;  // (a newer page's script took over meanwhile)
+        Caixa.writable = !(status && status.read_only);
+        if (!Caixa.writable) document.body.classList.add("caixa-read-only");
+        return Caixa.canChange();
+      }, function () { return false; });
+    Caixa.allowed = allowed;
+    mark(); targets(); findBox(); mailPage(); identitiesPage(allowed); identityPage(allowed); namesPage(allowed);
+    return allowed.then(function (ok) {
+      if (!ok) return;
       Caixa.reveal();
       if (document.querySelector(".workbar")) Caixa.working();
-    }, function () {});
+    });
   }
   Caixa.ready = ready;  // (for a page whose parts arrive later, and the tests)
   window.addEventListener("hashchange", mark);

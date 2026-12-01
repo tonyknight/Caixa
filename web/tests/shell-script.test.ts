@@ -97,7 +97,7 @@ describe('dropping identities on a category (ticket 20261130-09)', () => {
     const event = drop(document.querySelector('[data-sub="12"]')!, [3, 7])
     expect(event.defaultPrevented).toBe(true)
     await new Promise(resolve => setTimeout(resolve, 0))
-    expect(calls).toEqual([{ method: 'people.categorize', params: { people: [3, 7], category: 'family', subcategory: 12 } }])
+    expect(calls.filter(c => c.method !== 'pages.pending')).toEqual([{ method: 'people.categorize', params: { people: [3, 7], category: 'family', subcategory: 12 } }])
   })
 
   it('served: a drop on Unassigned takes them out of every category', async () => {
@@ -584,12 +584,12 @@ describe('Caixa.namesToMatch (ticket 20261130-17)', () => {
     expect(document.querySelector('[data-source="filename_tag"]')?.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('from disk: no matching, and the tabs filter the names drawn', () => {
+  it('from disk: no matching, and the tabs filter the names drawn', async () => {
     ;(0, eval)(SCRIPT)
     document.body.innerHTML = page.replace('<li>Notário Silva</li>', '<li data-source="author">Notário Silva</li><li data-source="filename_tag">Viagem</li>')
     window.Caixa.served = () => false
     expect(window.Caixa.namesToMatch(document.querySelector('.names-to-match'))).toBeNull()
-    window.Caixa.ready()
+    await window.Caixa.ready()
     ;(document.querySelector('[data-source="filename_tag"]') as HTMLElement).click()
     const shown = Array.from(document.querySelectorAll('.names-drawn li')).filter(li => !(li as HTMLElement).hidden).map(li => li.textContent)
     expect(shown).toEqual(['Viagem'])

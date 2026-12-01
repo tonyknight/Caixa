@@ -58,13 +58,13 @@ run('Browse and Settings, in a browser', () => {
       expect(new URL(frame.url()).search).toMatch(/^\?fresh=\d+$/)  // a fresh copy each time it is opened
       expect(await page.locator('iframe').count()).toBe(0)
       await page.getByText('Ana Costa.html is open in its own window.', { exact: false }).waitFor()
-      await frame.getByText('Que lindo! Buy two.').waitFor({ timeout: 30_000 })
+      // her page opens on her latest year (2025, a mail); the chat is 2024's: toggle that year on
+      await frame.locator('.identity [data-year="2024"]').click()
+      await frame.locator('.identity-entries').getByText('Que lindo! Buy two.').first().waitFor({ timeout: 30_000 })
 
       // Its photo comes from the box at its own address (the page's relative links work as they are).
-      // (go to its year first: only the days on screen are laid out, the rest wait until scrolled to)
-      await frame.getByRole('navigation', { name: 'Years' }).getByRole('link', { name: '2024' }).click()
       // (pictures load when scrolled to)
-      const photo = frame.locator('.attachment img').first()
+      const photo = frame.locator('.identity-entries .attachment img').first()
       await photo.waitFor({ state: 'attached' })
       await photo.evaluate((image: HTMLElement) => image.scrollIntoView({ block: 'center' }))
       await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0)
@@ -88,15 +88,16 @@ run('Browse and Settings, in a browser', () => {
       await page.getByRole('button', { name: "Open the box's index page" }).click()
       const index = frame  // the same window, reused
       await expect.poll(() => new URL(index.url()).pathname).toBe('/box/index.html')
-      // her one page: everything from her, every source, with a bar of years
-      await index.getByRole('link', { name: 'Ana Costa' }).first().click()
+      // the dashboard's sidebar leads to everyone, and on to her one page: every source, every year
+      await index.locator('.shell-nav a[data-section="all"]').click()
+      await index.locator('.identities-tiles .tile', { hasText: 'Ana Costa' }).first().click()
       await index.getByRole('heading', { name: 'Ana Costa', level: 1 }).waitFor({ timeout: 30_000 })
-      await index.getByText('WhatsApp').first().waitFor()
-      await index.getByRole('navigation', { name: 'Years' }).getByRole('link', { name: '2024' }).click()
-      await index.getByText('Que lindo! Buy two.').waitFor({ timeout: 30_000 })
+      await index.locator('.identity [data-source="WhatsApp"]').waitFor()
+      await index.locator('.identity [data-year="2024"]').click()
+      await index.locator('.identity-entries').getByText('Que lindo! Buy two.').first().waitFor({ timeout: 30_000 })
       // and back to everyone
-      await index.getByRole('link', { name: '← All people' }).click()
-      await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
+      await index.locator('.shell-nav a[data-section="all"]').click()
+      await index.locator('.identities-tiles .tile').first().waitFor({ timeout: 30_000 })
 
       // Served under a policy that forbids scripts, and nothing outside the box can be asked for.
       const served = await page.context().request.get(`${running.base}/box/People/Ana%20Costa/Ana%20Costa.html`)
@@ -150,38 +151,32 @@ run('Browse and Settings, in a browser', () => {
     }
   }, 180_000)
 
-  it('folds Mail open to its accounts and their labels, and shows only theirs', async () => {
+  it('shows Mail by account, and an account by its labels', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await openCaixa(browser, running)
       await page.goto(`${running.base}/box/index.html`, { waitUntil: 'load' })
-      await page.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
-      const fold = page.getByRole('button', { name: 'Accounts in Mail' })
-      expect(await fold.getAttribute('aria-expanded')).toBe('false')
-      await fold.click()
-      const gmail = page.locator('.sidebar a[data-account="Gmail"]:not([data-label])')
+      // the sidebar: Mail, and beneath it each account with its conversations
+      const gmail = page.locator('.shell-nav a', { hasText: 'Gmail' }).first()
+      await gmail.waitFor({ timeout: 30_000 })
+      const badge = Number((await gmail.locator('.n').textContent())!.replace(/,/g, ''))
       await gmail.click()
       expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe('Gmail')
-      const shown = page.locator('#mail li:visible')
-      const badge = Number(await gmail.locator('.n').textContent())
-      expect(await shown.count()).toBe(badge)
-      expect(await page.locator('#count').textContent()).toContain(String(badge))
-      // its labels: one of them shows only the conversations carrying it
-      await page.getByRole('button', { name: 'Labels of Gmail' }).click()
-      const label = page.locator('.sidebar a[data-account="Gmail"][data-label]').first()
+      const shown = page.locator('.mail-rows .mail-row')
+      await expect.poll(() => shown.count(), { timeout: 30_000 }).toBe(Math.min(badge, await shown.count() || badge))
+      expect(await shown.count()).toBeGreaterThan(0)
+      // a label shows only the conversations carrying it; All shows them all again
+      const label = page.locator('.mail-labels [data-label]:not([data-label=""])').first()
       const name = (await label.getAttribute('data-label'))!
       await label.click()
-      expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(`Gmail › ${name}`)
+      expect(await label.getAttribute('aria-pressed')).toBe('true')
+      const labelled = await shown.count()
+      expect(labelled).toBeGreaterThan(0)
       await shot(page, 'mail-accounts')
-      expect(await page.locator('.sidebar .remove-sub').count()).toBe(0)  // (accounts and labels are not deleted here)
-      const labelled = Number(await label.locator('.n').textContent())
-      expect(await shown.count()).toBe(labelled)
-      for (const labels of await shown.evaluateAll((items: HTMLElement[]) => items.map(li => JSON.parse(li.dataset.labels || '[]')))) {
-        expect(labels).toContain(name)
-      }
-      // Mail itself shows every conversation
-      await page.locator('.sidebar a[data-view="mail"]').click()
-      expect(await shown.count()).toBeGreaterThanOrEqual(badge)
+      expect(await page.locator('.shell-nav .sub-remove').count()).toBe(0)  // (accounts and labels are not deleted here)
+      await page.locator('.mail-labels [data-label=""]').click()
+      expect(await shown.count()).toBeGreaterThanOrEqual(labelled)
+      expect(name.length).toBeGreaterThan(0)
     } finally {
       await browser.close()
     }

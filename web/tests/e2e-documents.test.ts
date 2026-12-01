@@ -127,7 +127,7 @@ run('The documents view, from disk', () => {
     try {
       const page = await browser.newPage()
       await page.goto(pathToFileURL(join(box, 'index.html')).href)
-      await page.getByRole('link', { name: 'Documents ▸ PDF' }).click()
+      await page.locator('.shell-nav a[data-section="pdf"]').click()  // the shell's sidebar
       await page.getByRole('heading', { name: 'PDF documents' }).waitFor()
       await page.getByRole('link', { name: /Banco Atlântico/ }).first().click()
       await page.getByRole('heading', { name: /Banco Atlântico · 2024/ }).waitFor()

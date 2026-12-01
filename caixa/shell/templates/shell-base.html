@@ -2,6 +2,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block body_attrs %} class="shell"{% endblock %}
 {% block head %}<style>
+[hidden] { display:none !important; }  /* (a class's display never shows what is hidden) */
 .shell-app { display:flex; flex-wrap:wrap; min-height:100vh; }
 .shell-nav { flex:1 1 15rem; max-width:17.5rem; box-sizing:border-box; background:var(--panel); border-right:1px solid var(--line); padding:1.1rem .75rem; }
 .shell-nav .brand { font-weight:700; font-size:1.02rem; padding:0 .6rem; }

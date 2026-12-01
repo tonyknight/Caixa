@@ -119,7 +119,10 @@ run('voicemail as named audio files, in a browser', () => {
         throw new Error(`The Jobs section said: ${(await page.locator('[data-testid="caixa-page"]').innerText()).slice(0, 900)}\nCaixa lists: ${JSON.stringify(((await running.rpc('jobs.list')).result as any[]).map(j => [j.id, j.status, j.result?.undone]))}\n${error.message}`)
       })
       expect((await running.rpc('box.status')).result.items).toBe(0)
-      expect((await running.rpc('browse.list', { path: 'People' })).result.entries).toEqual([])
+      // nobody's page is left: only the shell's own (an empty box has its identities page too)
+      const left = ((await running.rpc('browse.list', { path: 'People' })).result.entries as { name: string }[])
+        .map(e => e.name).filter(name => !['People.html', 'Names to match.html', '.data'].includes(name))
+      expect(left).toEqual([])
       await page.getByRole('button', { name: /Run again/ }).first().click()
       await expect.poll(async () => (await running.rpc('box.status')).result.items, { timeout: 60_000 }).toBe(3)
     } finally {
