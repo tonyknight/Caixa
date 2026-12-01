@@ -1,32 +1,183 @@
-/* The documents' index: the filter box keeps the documents, and the authors, whose words hold every
-   word typed (accents and case aside), and the year range hides the years outside it. Opened in
-   Caixa (under /box/), the search form searches every page's words through Caixa (documents.search)
-   and lists the pages found, each opening at its page; the Ask box asks the documents (documents.ask)
-   and shows the model's answer, marked as a model's, with the passages it cites, each opening its
-   PDF at its page. Without this script everything shows. */
+/* The documents' index: the groups (All, Matched, Unrecognized, Unassigned), the tags (any of them, or
+   all), the year (five at a time, the chevrons opening the earlier and the later ones) and the
+   words typed keep the authors that match, each author's count and link following the year chosen.
+   Opened in Caixa (under /box/), the search form searches every page's words through Caixa
+   (documents.search), for the year chosen, and lists the pages found, each opening at its page;
+   the Ask box asks the documents (documents.ask) and shows the model's answer, marked as a model's,
+   with the passages it cites, each opening its PDF at its page. Without this script everything
+   shows. */
 (function () {
-  var controls = document.querySelector(".controls");
-  if (!controls) return;
+  var controls = document.querySelector(".controls"), filters = document.querySelector(".filters");
+  if (!controls || !filters) return;
   controls.hidden = false;
+  filters.hidden = false;
   var filter = controls.querySelector(".doc-filter");
-  var from = controls.querySelector(".year-from"), to = controls.querySelector(".year-to");
+  var strip = filters.querySelector(".strip");
+  var tiles = Array.prototype.slice.call(document.querySelectorAll(".authors .tile"));
+  var headline = document.querySelector(".authors .headline"), none = document.querySelector(".authors .none");
+  var chosenBox = document.querySelector(".chosen");
+  var years = JSON.parse(strip.getAttribute("data-years") || "[]");
+  var size = parseInt(strip.getAttribute("data-window"), 10) || 5;
+  var state = { group: "all", tags: [], mode: "or", year: "", start: Math.max(0, years.length - size), pop: "" };
   function plain(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  function make(tag, className, text) {
+    var made = document.createElement(tag);
+    if (className) made.className = className;
+    if (text !== undefined) made.textContent = text;
+    return made;
+  }
+  function chevron(direction) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "12"); svg.setAttribute("height", "12"); svg.setAttribute("viewBox", "0 0 10 10");
+    svg.setAttribute("aria-hidden", "true");
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", direction === "left" ? "M7 1.5 3 5 7 8.5" : "M3 1.5 7 5 3 8.5");
+    path.setAttribute("fill", "none"); path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.6"); path.setAttribute("stroke-linecap", "round"); path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    return svg;
+  }
   function apply() {
     var words = plain(filter.value).split(/\s+/).filter(Boolean);
-    var low = from.value, high = to.value;
-    function within(year) { return !year || ((!low || year >= low) && (!high || year <= high)); }
-    Array.prototype.forEach.call(document.querySelectorAll("[data-words]"), function (item) {
-      var text = item.getAttribute("data-words");
-      var holds = words.every(function (word) { return text.indexOf(word) >= 0; });
-      item.hidden = !(holds && within(item.getAttribute("data-year")));
+    var shown = 0;
+    tiles.forEach(function (tile) {
+      var counts = JSON.parse(tile.getAttribute("data-counts") || "{}");
+      var mine = (tile.getAttribute("data-tags") || "").split("|").filter(Boolean);
+      var text = tile.getAttribute("data-words") || "";
+      var ok = (state.group === "all" || tile.getAttribute("data-group") === state.group) &&
+        (!state.year || counts[state.year]) &&
+        words.every(function (word) { return text.indexOf(word) >= 0; });
+      if (ok && state.tags.length) {
+        var hits = state.tags.filter(function (t) { return mine.indexOf(t) >= 0; }).length;
+        ok = state.mode === "and" ? hits === state.tags.length : hits > 0;
+      }
+      tile.hidden = !ok;
+      if (!ok) return;
+      shown += 1;
+      var total = 0;
+      Object.keys(counts).forEach(function (y) { if (!state.year || y === state.year) total += counts[y]; });
+      var n = tile.querySelector(".n");
+      n.textContent = total.toLocaleString();
+      n.parentNode.lastChild.textContent = total === 1 ? " document" : " documents";
+      var hrefs = JSON.parse(tile.getAttribute("data-hrefs") || "{}");
+      if (state.year && hrefs[state.year]) tile.setAttribute("href", hrefs[state.year]);
     });
-    Array.prototype.forEach.call(document.querySelectorAll("[data-year-block]"), function (block) {
-      block.hidden = !within(block.getAttribute("data-year-block"));
+    headline.textContent = (state.year || "Every year") + " \u00b7 " + shown.toLocaleString() + " author" + (shown === 1 ? "" : "s");
+    none.hidden = shown !== 0;
+    chosen();
+  }
+  function chosen() {
+    chosenBox.textContent = "";
+    chosenBox.hidden = !state.tags.length;
+    if (!state.tags.length) return;
+    chosenBox.appendChild(document.createTextNode("Tagged " + (state.mode === "and" ? "with all of" : "with any of") + " "));
+    state.tags.forEach(function (tag) {
+      var chip = make("button", "pill", tag + " \u00d7");
+      chip.type = "button";
+      chip.setAttribute("aria-label", "Remove tag " + tag);
+      chip.addEventListener("click", function () { toggleTag(tag); });
+      chosenBox.appendChild(chip);
     });
   }
+  // --- groups ---
+  Array.prototype.forEach.call(filters.querySelectorAll("[data-group]"), function (button) {
+    button.addEventListener("click", function () {
+      state.group = button.getAttribute("data-group");
+      Array.prototype.forEach.call(filters.querySelectorAll("[data-group]"), function (b) {
+        b.setAttribute("aria-pressed", b === button ? "true" : "false");
+      });
+      apply();
+    });
+  });
+  // --- tags ---
+  var tagsButton = filters.querySelector(".tags-button"), tagsPop = filters.querySelector(".tags-pop");
+  function toggleTag(tag) {
+    var at = state.tags.indexOf(tag);
+    if (tag) { if (at >= 0) state.tags.splice(at, 1); else state.tags.push(tag); }
+    Array.prototype.forEach.call(filters.querySelectorAll(".tag-choice"), function (b) {
+      b.setAttribute("aria-pressed", state.tags.indexOf(b.getAttribute("data-tag")) >= 0 ? "true" : "false");
+    });
+    if (tagsButton) tagsButton.setAttribute("aria-pressed", state.tags.length ? "true" : "false");
+    apply();
+  }
+  function mode(which) {
+    state.mode = which;
+    filters.querySelector(".mode-or").setAttribute("aria-pressed", which === "or" ? "true" : "false");
+    filters.querySelector(".mode-and").setAttribute("aria-pressed", which === "and" ? "true" : "false");
+    apply();
+  }
+  function popup(which) {
+    state.pop = state.pop === which ? "" : which;
+    if (tagsPop) { tagsPop.hidden = state.pop !== "tags"; tagsButton.setAttribute("aria-expanded", state.pop === "tags" ? "true" : "false"); }
+    years_();
+  }
+  if (tagsButton) {
+    tagsButton.addEventListener("click", function () { popup("tags"); });
+    Array.prototype.forEach.call(filters.querySelectorAll(".tag-choice"), function (b) {
+      b.addEventListener("click", function () { toggleTag(b.getAttribute("data-tag")); });
+    });
+    filters.querySelector(".mode-or").addEventListener("click", function () { mode("or"); });
+    filters.querySelector(".mode-and").addEventListener("click", function () { mode("and"); });
+    filters.querySelector(".tags-clear").addEventListener("click", function () { state.tags = []; toggleTag(""); });
+  }
+  // --- years: five at a time; the chevrons open the years before and after them ---
+  function pick(year, start) { state.year = year; if (start !== undefined) state.start = Math.max(0, Math.min(start, Math.max(0, years.length - size))); state.pop = ""; if (tagsPop) tagsPop.hidden = true; years_(); apply(); }
+  function years_() {
+    strip.textContent = "";
+    if (!years.length) return;
+    var first = state.start, last = Math.min(years.length, state.start + size) - 1;
+    var left = make("button", "chv"); left.type = "button"; left.setAttribute("aria-label", "Earlier years");
+    left.setAttribute("aria-haspopup", "true"); left.appendChild(chevron("left")); left.disabled = first === 0;
+    left.addEventListener("click", function () { state.pop = state.pop === "left" ? "" : "left"; if (tagsPop) tagsPop.hidden = true; years_(); });
+    strip.appendChild(left);
+    years.slice(first, last + 1).forEach(function (year) {
+      var button = make("button", "yr", year); button.type = "button";
+      button.setAttribute("aria-pressed", state.year === year ? "true" : "false");
+      button.addEventListener("click", function () { pick(state.year === year ? "" : year); });
+      strip.appendChild(button);
+    });
+    var right = make("button", "chv"); right.type = "button"; right.setAttribute("aria-label", "Later years");
+    right.setAttribute("aria-haspopup", "true"); right.appendChild(chevron("right")); right.disabled = last >= years.length - 1;
+    right.addEventListener("click", function () { state.pop = state.pop === "right" ? "" : "right"; if (tagsPop) tagsPop.hidden = true; years_(); });
+    strip.appendChild(right);
+    var all = make("button", "pill", "All years"); all.type = "button";
+    all.setAttribute("aria-pressed", state.year === "" ? "true" : "false");
+    all.addEventListener("click", function () { pick(""); });
+    strip.appendChild(all);
+    if (state.pop === "left" || state.pop === "right") {
+      var before = state.pop === "left";
+      var list = before ? years.slice(0, first) : years.slice(last + 1);
+      var pop = make("div", "pop");
+      pop.style.cssText = "top:2.8rem;" + (before ? "right:" + (strip.offsetWidth - left.offsetLeft - left.offsetWidth - 60) + "px" : "right:0") + ";min-width:16rem";
+      pop.setAttribute("role", "dialog");
+      pop.appendChild(make("div", "k", (before ? "Before " + years[first] : "After " + years[last])));
+      var grid = make("div", "years-grid"); grid.style.marginTop = ".5rem";
+      list.forEach(function (year) {
+        var button = make("button", "yr", year); button.type = "button";
+        button.addEventListener("click", function () {
+          var at = years.indexOf(year);
+          pick(year, before ? at : at - size + 1);
+        });
+        grid.appendChild(button);
+      });
+      pop.appendChild(grid);
+      strip.appendChild(pop);
+    }
+  }
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && state.pop) { state.pop = ""; if (tagsPop) tagsPop.hidden = true; if (tagsButton) tagsButton.setAttribute("aria-expanded", "false"); years_(); }
+  });
+  document.addEventListener("click", function (event) {
+    if (state.pop && !event.target.closest(".pop, .tags-button, .chv")) {
+      state.pop = "";
+      if (tagsPop) tagsPop.hidden = true;
+      if (tagsButton) tagsButton.setAttribute("aria-expanded", "false");
+      years_();
+    }
+  });
   filter.addEventListener("input", apply);
-  from.addEventListener("change", apply);
-  to.addEventListener("change", apply);
+  years_();
+  apply();
 
   var form = document.querySelector("form.search"), hits = document.querySelector("ol.hits");
   var CAIXA = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0;
@@ -84,9 +235,8 @@
     var params = { query: form.querySelector(".doc-search").value, limit: 50 };
     var kind = form.querySelector(".doc-type").value;
     if (kind) params.type = kind;
-    if (from.value) params.date_from = from.value;
-    if (to.value) params.date_to = to.value;
-    if (!params.query.trim() && !kind && !from.value && !to.value) { hits.textContent = ""; return; }
+    if (state.year) { params.date_from = state.year; params.date_to = state.year; }
+    if (!params.query.trim() && !kind && !state.year) { hits.textContent = ""; return; }
     say("Searching…");
     fetch("/api/caixa/rpc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
       body: JSON.stringify({ method: "documents.search", params: params }) })

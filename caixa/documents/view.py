@@ -88,88 +88,100 @@ def _hue(name: str) -> str:
     return f"hsl({zlib.crc32(name.encode('utf-8')) % 360}, 38%, 46%)"
 
 
-def view_context(documents: list[dict[str, Any]], tags: dict[str, list[str]]) -> dict[str, Any]:
-    """What the view page shows (paths relative to `Documents/PDF/`)."""
-    import calendar
+#: The four steps of a heat map, from the fewest documents in a month to the most (R7, D19).
+HEAT_LEVELS = 4
+#: The years the page shows at once; the chevrons open the rest.
+WINDOW = 5
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+          "October", "November", "December")  # fmt: skip
+#: How an author stands with the box's identities: matched to one that is sorted, to one that is not
+#: sorted yet, or to none.
+GROUPS = (("matched", "Matched"), ("unrecognized", "Unrecognized"), ("unassigned", "Unassigned"))
+
+
+def view_context(
+    documents: list[dict[str, Any]],
+    tags: dict[str, list[str]],
+    identities: Optional[dict[str, dict[str, str]]] = None,
+) -> dict[str, Any]:
+    """What the view page shows (paths relative to `Documents/PDF/`).
+
+    `identities` says, for an author's name, its `kind` ("Business" or "Person") and its `group`
+    (matched, unassigned or unrecognized); an author it does not know is unrecognized."""
+    import json
     import os
     from collections import defaultdict
     from pathlib import PurePosixPath
     from urllib.parse import quote
 
     from caixa.documents.evidence import TYPE_LABELS
-    from caixa.documents.pages import REASONS, _when, card
+    from caixa.documents.pages import _when
 
     folder = PurePosixPath(VIEW).parent
+    known = identities or {}
 
     def rel(path: str) -> str:
         return quote(os.path.relpath(path, folder).replace(os.sep, "/"), safe="/()#")
 
-    def card_link(document: dict[str, Any]) -> str:
-        path = PurePosixPath(document["file_path"])
-        page = path.parent / f"{path.parent.name}.html"
-        return rel(str(page)) + "#d-" + str(card(document, [], path.parent)["id"])
-
-    years: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
-    unrecognized: list[dict[str, Any]] = []
-    days: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    entries, review = [], []
+    people: dict[str, dict[str, Any]] = {}
+    months: dict[tuple[int, int], int] = defaultdict(int)
+    tag_counts: dict[str, int] = defaultdict(int)
     for document in documents:
         path = PurePosixPath(document["file_path"])
-        if path.parent.name == "Unrecognized":
-            unrecognized.append(document)
-        elif len(path.parts) >= 5:
-            years[path.parts[2]][path.parent.name].append(document)
-        if document["date"] and len(document["date"]) == 10:
-            days[document["date"]].append(document)
-        iso, when = _when(document["date"])
+        date = document["date"] or ""
+        year = date[:4] if date[:4].isdigit() else ""
+        if len(date) >= 7 and year:
+            months[(int(year), int(date[5:7]))] += 1
         mine = tags.get(document["item_id"], [])
-        title = document["title"] or path.name  # not named yet: the file's own name
-        words = _plain(" ".join(filter(None, [
-            title, document["author"], document["type"], document["category"], document["date"],
-            document["summary"], document["original_filename"], path.name, *mine,
-        ])))  # fmt: skip
-        year = (document["date"] or "")[:4]
-        entries.append({
-            "iso": iso, "when": when, "title": title, "card": card_link(document),
-            "more": " · ".join(filter(None, [document["author"], (document["type"] or "").replace("_", " ")])),
-            "tags": mine, "href": rel(document["file_path"]), "words": words, "year": year,
+        for tag in mine:
+            tag_counts[tag] += 1
+        unrecognized = path.parent.name == "Unrecognized"
+        if not unrecognized and len(path.parts) < 5:
+            continue
+        name = "Unrecognized" if unrecognized else path.parent.name
+        entry = people.setdefault(name, {
+            "name": name, "unrecognized": unrecognized, "counts": defaultdict(int),
+            "hrefs": {}, "tags": set(), "words": set(),
         })  # fmt: skip
-        if document["review"]:
-            review.append({
-                "title": title, "href": card_link(document), "words": words, "year": year,
-                "reasons": "; ".join(REASONS.get(r, r) for r in document["review"]),
-            })  # fmt: skip
-    entries.sort(key=lambda e: (e["iso"] is None, e["iso"] or ""), reverse=False)
-    year_blocks = []
-    for year in sorted(years, reverse=True):
-        authors: list[dict[str, Any]] = []
-        for name, members in sorted(years[year].items(), key=lambda item: item[0].casefold()):
-            page = PurePosixPath(members[0]["file_path"]).parent
-            words = _plain(" ".join([name, *[m["title"] or "" for m in members],
-                                     *[t for m in members for t in tags.get(m["item_id"], [])]]))  # fmt: skip
-            authors.append({
-                "name": name, "count": len(members), "initials": _initials(name), "hue": _hue(name),
-                "href": rel(str(page / f"{page.name}.html")), "words": words,
-            })  # fmt: skip
-        year_blocks.append(
-            {"year": year, "count": sum(int(a["count"]) for a in authors), "authors": authors}
-        )
-    calendars = []
-    for year in sorted({d[:4] for d in days}, reverse=True):
-        busiest = max((len(v) for k, v in days.items() if k.startswith(year)), default=1)
-        months = []
-        for month in range(1, 13):
-            cells = []
-            for week in calendar.monthcalendar(int(year), month):
-                for day in week:
-                    date = f"{year}-{month:02d}-{day:02d}" if day else ""
-                    found = days.get(date, [])
-                    level = 0 if not found else max(1, min(4, -(-len(found) * 4 // busiest)))
-                    cells.append({"day": day, "count": len(found), "level": level,
-                                  "href": card_link(found[0]) if found else ""})  # fmt: skip
-            months.append({"name": calendar.month_name[month], "cells": cells})
-        count = sum(len(v) for k, v in days.items() if k.startswith(year))
-        calendars.append({"year": year, "count": count, "months": months})
+        entry["counts"][year or "undated"] += 1
+        page = path.parent / f"{path.parent.name}.html"
+        entry["hrefs"][year or "undated"] = rel(str(page))
+        entry["tags"].update(mine)
+        entry["words"].update(filter(None, [
+            _plain(" ".join(filter(None, [document["title"] or path.name, document["author"],
+                                          document["type"], document["category"], date,
+                                          document["summary"], document["original_filename"], *mine])))
+        ]))  # fmt: skip
+    tiles = []
+    for name, entry in sorted(people.items(), key=lambda item: item[0].casefold()):
+        about = known.get(name, {})
+        group = "unrecognized" if entry["unrecognized"] else about.get("group", "unrecognized")
+        kind = "" if entry["unrecognized"] else about.get("kind", "Business")
+        counts = dict(entry["counts"])
+        dated = sorted(y for y in counts if y != "undated")
+        latest = dated[-1] if dated else "undated"
+        face = {"unrecognized": "#bf616a", "unassigned": "#4c566a"}.get(group, _hue(name))
+        tiles.append({
+            "name": name, "initials": "?" if entry["unrecognized"] else _initials(name), "face": face,
+            "square": kind == "Business", "kind": kind, "group": group,
+            "total": sum(counts.values()), "href": entry["hrefs"][latest],
+            "counts": json.dumps(counts, sort_keys=True), "hrefs": json.dumps(entry["hrefs"], sort_keys=True),
+            "tags": "|".join(sorted(entry["tags"])),
+            "words": _plain(" ".join([name, *sorted(entry["words"]), *sorted(entry["tags"])])),
+        })  # fmt: skip
+    group_counts = {key: sum(1 for t in tiles if t["group"] == key) for key, _ in GROUPS}
+    dated_years = sorted({y for y, _ in months} | {int(d["date"][:4]) for d in documents
+                                                  if (d["date"] or "")[:4].isdigit()})
+    heat_years = list(range(dated_years[0], dated_years[-1] + 1)) if dated_years else []
+    busiest = max(months.values(), default=1)
+    heat = [
+        {"name": MONTHS[m - 1], "cells": [
+            {"level": 0 if not months.get((y, m)) else max(1, min(HEAT_LEVELS, -(-months[(y, m)] * HEAT_LEVELS // busiest))),
+             "title": f"{MONTHS[m - 1]} {y}: {months[(y, m)]} document{'' if months[(y, m)] == 1 else 's'}"
+             if months.get((y, m)) else f"{MONTHS[m - 1]} {y}: none"}
+            for y in heat_years]}
+        for m in range(1, 13)
+    ]  # fmt: skip
     dated = [d["date"] for d in documents if d["date"]]
     span = ""
     if dated:
@@ -179,16 +191,14 @@ def view_context(documents: list[dict[str, Any]], tags: dict[str, list[str]]) ->
         "count": f"{len(documents)} document{'' if len(documents) == 1 else 's'}",
         "span": span,
         "home": rel("index.html"),
-        "years": year_blocks,
-        "years_list": sorted({d[:4] for d in dated}),
-        "calendars": calendars,
-        "unrecognized": (
-            {"href": "Unrecognized/Unrecognized.html", "count": len(unrecognized)}
-            if unrecognized
-            else None
-        ),
-        "review": review,
-        "entries": entries,
+        "authors": tiles,
+        "groups": [{"key": "all", "label": "All", "n": len(tiles)}]
+        + [{"key": k, "label": label, "n": group_counts[k]} for k, label in GROUPS],
+        "tags": [{"tag": t, "n": n} for t, n in sorted(tag_counts.items())],
+        "years_list": [str(y) for y in dated_years],
+        "window": WINDOW,
+        "heat_years": heat_years,
+        "heat": heat,
         "types": [
             {"value": kind, "label": TYPE_LABELS.get(kind, kind.replace("_", " ").capitalize())}
             for kind in sorted({d["type"] for d in documents if d["type"]})

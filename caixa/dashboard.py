@@ -122,6 +122,7 @@ def overview(box: Box) -> dict[str, Any]:
         "needs": needs(box),
         "recent": recent(box),
         "kinds": kinds(box),
+        "sidebar": str(box.caixa_dir / "sidebar.html"),  # (kept for the document pages)
     }
 
 

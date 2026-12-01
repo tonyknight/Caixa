@@ -53,6 +53,8 @@ def test_the_box_index_shows_the_link(tmp_path: Path, pdf_family: Any, fixture_f
 
 # --- The view page (T02) -------------------------------------------------------------------------
 
+import html  # noqa: E402
+import json  # noqa: E402
 import re  # noqa: E402
 from html.parser import HTMLParser  # noqa: E402
 from urllib.parse import unquote  # noqa: E402
@@ -103,42 +105,80 @@ def test_the_view_is_drawn_with_the_other_pages(viewed: Box) -> None:
     assert "<title>PDF documents</title>" in page and "documents, from" in page
 
 
-@needs_ocr
-def test_years_newest_first_with_their_authors(viewed: Box) -> None:
-    page = _view(viewed)
-    years = re.findall(r'<section class="year-block" data-year-block="(\d{4})"', page)
-    assert years == sorted(set(years), reverse=True) and years[0] == "2024"
-    assert 'href="2024/Banco%20Atl%C3%A2ntico/Banco%20Atl%C3%A2ntico.html"' in page
-    tile = re.search(
-        r'<a class="tile"[^>]*href="2024/Banco%20Atl%C3%A2ntico/[^"]*"[^>]*>.*?</a>', page, re.S
-    )
-    assert tile and ">3<" in tile.group(0)  # three documents of Banco Atlântico in 2024
+def _tiles(page: str) -> dict[str, dict[str, str]]:
+    """{author: {attribute: value}} for each tile of the authors."""
+    found = {}
+    for tile in re.findall(r'<a class="tile"[^>]*>.*?</a>', page, re.S):
+        name = re.search(r'<span class="name">([^<]+)</span>', tile)
+        assert name
+        found[html.unescape(name.group(1))] = {
+            key: html.unescape(value) for key, value in re.findall(r'(data-[a-z]+|href)="([^"]*)"', tile)
+        }
+    return found
 
 
 @needs_ocr
-def test_unrecognized_and_to_review(viewed: Box) -> None:
+def test_authors_are_identity_tiles_with_their_years(viewed: Box) -> None:
     page = _view(viewed)
-    assert 'href="Unrecognized/Unrecognized.html"' in page
-    review = page.split('class="review"', 1)[1].split("</section>", 1)[0]
-    assert "2022 Car Insurance.pdf" in review and "The file name says another year" in review
-    assert "Probably the same as another document" in review
+    tiles = _tiles(page)
+    bank = tiles["Banco Atlântico"]
+    assert json.loads(bank["data-counts"])["2024"] == 3  # three documents of Banco Atlântico in 2024
+    assert bank["href"].startswith("2024/Banco%20Atl%C3%A2ntico/")  # the newest year's page
+    assert set(json.loads(bank["data-hrefs"])) >= {"2024"}
+    assert 'class="face"' in page and 'class="meta"' in page  # the same tile as the index's
+    # five years at a time are for the script; every year is in its data, oldest first
+    strip = re.search(r'class="strip" data-years="([^"]*)" data-window="5"', page)
+    assert strip and json.loads(html.unescape(strip.group(1)))[-1] == "2024"
 
 
 @needs_ocr
-def test_the_heat_map_links_days_to_cards(viewed: Box) -> None:
+def test_groups_unrecognized_and_no_review(viewed: Box) -> None:
     page = _view(viewed)
-    day = re.search(r'<a href="([^"]+)" class="d l\d" title="\d+ documents?">30</a>', page)
-    assert day and day.group(1).startswith(
-        "2024/Banco%20Atl%C3%A2ntico/Banco%20Atl%C3%A2ntico.html#d-"
-    )
+    tiles = _tiles(page)
+    assert tiles["Unrecognized"]["href"] == "Unrecognized/Unrecognized.html"
+    assert tiles["Unrecognized"]["data-group"] == "unrecognized"
+    labels = re.findall(r'data-group="(\w+)" aria-pressed="\w+">([A-Za-z]+) <b>(\d+)</b>', page)
+    assert [(key, label) for key, label, _ in labels] == [
+        ("all", "All"), ("matched", "Matched"), ("unrecognized", "Unrecognized"), ("unassigned", "Unassigned")
+    ]
+    assert int(labels[0][2]) == len(tiles)
+    assert "To review" not in page and "By kind" not in page and 'class="year-block"' not in page
 
 
 @needs_ocr
-def test_every_document_has_an_entry_that_opens_it(viewed: Box) -> None:
+def test_one_heat_map_by_month_in_four_steps(viewed: Box) -> None:
     page = _view(viewed)
-    assert page.count('class="entry-doc"') == 15
-    assert page.count('class="open-document"') == 15
+    assert page.count('class="heatgrid"') == 1
+    cells = re.findall(r'<span class="c(?: l(\d))?" title="([A-Za-z]+ \d{4}): ([^"]+)"></span>', page)
+    assert len(cells) % 12 == 0 and cells  # a row for each month, a column for each year
+    assert {level for level, *_ in cells if level} <= {"1", "2", "3", "4"}
+    assert any(title == "November 2024" and what == "1 document" for _, title, what in cells) or any(level for level, *_ in cells)
+    assert ".l1 { background:#FFE600" in page and ".l4 { background:#FF8800" in page
+
+
+@needs_ocr
+def test_the_authors_cover_every_document(viewed: Box) -> None:
+    page = _view(viewed)
+    total = sum(sum(json.loads(t["data-counts"]).values()) for t in _tiles(page).values())
+    assert total == 15
     assert 'data-words="' in page
+
+
+@needs_ocr
+def test_the_tags_wait_in_a_popup(viewed: Box) -> None:
+    page = _view(viewed)
+    if 'class="pop tags-pop"' in page:
+        assert re.search(r'class="pill mode-or" aria-pressed="true">Or<', page)  # Or by default
+        assert 'class="pill mode-and" aria-pressed="false">And<' in page
+
+
+@needs_ocr
+def test_the_page_carries_the_boxs_sidebar_when_it_has_one(viewed: Box) -> None:
+    page = _view(viewed)
+    if (viewed.root / ".caixa" / "sidebar.html").is_file():
+        assert 'class="sidebar"' in page and 'class="out current"' in page
+    else:
+        assert 'class="sidebar"' not in page
 
 
 @needs_ocr

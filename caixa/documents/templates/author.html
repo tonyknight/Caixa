@@ -20,8 +20,9 @@
 .card .open { display:inline-block; margin-top:.5rem; padding:.2rem .9rem; border-radius:.4rem; background:var(--accent); color:var(--on-accent); text-decoration:none; font-weight:600; }
 </style>{% endblock %}
 {% block content %}
+<div class="app">{% if sidebar %}{{ sidebar | safe }}{% endif %}<div class="away">
 <header>
-<a class="home-button" href="{{ home }}">&larr; The box</a>
+{% if not sidebar %}<a class="home-button" href="{{ home }}">&larr; The box</a>{% endif %}
 <h1>{{ heading }}</h1>
 <p class="summary">{{ count }}{% if span %}, {{ span }}{% endif %}.</p>
 </header>
@@ -45,6 +46,7 @@
 </article>
 {% endfor %}</section>
 </main>
+</div></div>
 <script>{% include "document.js" %}</script>
 <script>{% include "document-edit.js" %}</script>
 {% endblock %}

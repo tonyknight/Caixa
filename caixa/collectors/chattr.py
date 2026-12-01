@@ -714,6 +714,7 @@ class _Chattr:
                 Progress("rendering", done, total, f"Writing the pages ({_workers(workers)})")
             ),
         )
+        self._document_pages(box)  # (they carry the index's sidebar, counts and all)
         if published and published.drawn:
             d = published.drawn
             progress(Progress(
@@ -819,6 +820,16 @@ class _Chattr:
         ]
 
     @staticmethod
+    def _document_pages(box: Box) -> None:
+        """Draw the document pages again once the index is drawn: they carry its sidebar."""
+        from caixa.documents.view import pdf_count
+
+        if pdf_count(box):
+            from caixa.documents.pages import draw_documents
+
+            draw_documents(box)
+
+    @staticmethod
     def _sorting(
         box: Box,
     ) -> tuple[dict[str, str], dict[str, Any], dict[str, tuple[str, str]]]:
@@ -867,6 +878,7 @@ class _Chattr:
                 links=index_links(box),
                 overview=overview(box),
             )
+            self._document_pages(box)
             progress(
                 Progress(
                     "rendering", message=f"People page written · {_took(started)}", summary=True

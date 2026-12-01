@@ -55,3 +55,24 @@
   });
   document.addEventListener("keydown", key);
 })();
+
+/* The box's sidebar on a document page: its folds open and close as on the index, and are kept the
+   same way (the index's own list of what is open), so the two pages agree. */
+(function () {
+  var OPEN = "caixa-index-open", keep = [];
+  try { keep = JSON.parse(localStorage.getItem(OPEN) || "[]"); } catch (e) { /* (from disk, not kept) */ }
+  Array.prototype.forEach.call(document.querySelectorAll(".sidebar .fold"), function (button) {
+    var key = button.getAttribute("data-fold");
+    function set(open) {
+      var list = document.querySelector('.sidebar .subs[data-for="' + key + '"]');
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      if (list) list.hidden = !open;
+    }
+    set(keep.indexOf(key) >= 0);
+    button.addEventListener("click", function () {
+      var open = button.getAttribute("aria-expanded") === "false";
+      set(open);
+      try { keep = keep.filter(function (k) { return k !== key; }); if (open) keep.push(key); localStorage.setItem(OPEN, JSON.stringify(keep)); } catch (e) { /* (from disk, not kept) */ }
+    });
+  });
+})();

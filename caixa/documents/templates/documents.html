@@ -3,24 +3,44 @@
 {% block head %}<style>
 {{ overlay_css }}
 [hidden] { display:none !important; }
+{% include "tiles.css" %}
+.away { padding-bottom:2rem; }
+.away header, .away main { max-width:none; padding:0 1.8rem; }
+.away header { padding-top:1.4rem; }
+.crumb { font-size:.78rem; color:var(--muted); margin:0 0 .3rem; }
+.away h1 { font-size:1.45rem; }
+.k { font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.box { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.9rem 1.1rem; box-shadow:0 1px 2px var(--shadow); margin:0 0 1rem; }
 .controls { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; margin:.8rem 0; }
-.doc-filter { flex:1; min-width:14rem; font:inherit; padding:.35rem .6rem; border:1px solid var(--line); border-radius:.4rem; background:var(--card); color:var(--fg); }
-.controls select { font:inherit; padding:.2rem .4rem; border:1px solid var(--line); border-radius:.4rem; background:var(--card); color:var(--fg); }
-.year-block h2, .review h2, .entries h2, .unrecognized h2 { font-size:1.2rem; margin:1.6rem 0 .5rem; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(13rem,1fr)); gap:.6rem; }
-.tile { display:flex; align-items:center; gap:.6rem; padding:.55rem .7rem; background:var(--card); border:1px solid var(--line); border-radius:.6rem; text-decoration:none; color:var(--fg); }
-.tile .initials { flex:none; width:2.2rem; height:2.2rem; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; color:#fff; font-size:.85rem; }
-.tile .name { flex:1; font-weight:600; overflow:hidden; text-overflow:ellipsis; }
-.tile .n { color:var(--muted); font-size:.85rem; }
-.review ul, .entries ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.35rem; }
-.review li, .entry-doc { background:var(--card); border:1px solid var(--line); border-radius:.5rem; padding:.45rem .7rem; }
-.review .why { color:var(--date); font-size:.85rem; }
-.entry-doc { display:flex; flex-wrap:wrap; gap:.2rem .8rem; align-items:baseline; }
-.entry-doc time { color:var(--date); font-weight:600; font-size:.9rem; }
-.entry-doc .title { font-weight:600; }
-.entry-doc .more { color:var(--muted); font-size:.85rem; }
-.entry-doc .tag { font-size:.72rem; padding:0 .45rem; border-radius:.6rem; background:var(--panel); border:1px solid var(--line); }
-.entry-doc a.open-document { margin-left:auto; font-weight:600; }
+.doc-filter { flex:1; min-width:14rem; max-width:26rem; font:inherit; padding:.45rem .7rem; border:1px solid var(--line); border-radius:.6rem; background:var(--card); color:var(--fg); }
+.pill { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; font-size:.85rem; cursor:pointer; min-height:2.1rem; }
+.pill[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.filters { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:0 0 .7rem; }
+.filters .groups { display:flex; flex-wrap:wrap; gap:.5rem; }
+.pop-wrap { position:relative; display:inline-block; }
+.pop { position:absolute; z-index:6; top:2.6rem; background:var(--card); border:1px solid var(--line); border-radius:.8rem; box-shadow:0 8px 24px var(--shadow); padding:.8rem; min-width:15rem; }
+.pop .head { display:flex; align-items:center; gap:.5rem; margin-bottom:.6rem; }
+.pop .head .mode { margin-left:auto; display:inline-flex; gap:.25rem; align-items:center; font-size:.78rem; color:var(--muted); }
+.pop .choices { display:flex; flex-wrap:wrap; gap:.4rem; max-width:22rem; }
+.pop .years-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; max-height:13rem; overflow-y:auto; }
+.strip { margin-left:auto; display:flex; gap:.4rem; align-items:center; position:relative; }
+.yr { display:inline-flex; align-items:center; justify-content:center; padding:.25rem .8rem; border-radius:.6rem; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; font-size:.85rem; cursor:pointer; min-height:2.2rem; }
+.yr[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.chv { display:inline-grid; place-items:center; width:2.2rem; height:2.2rem; border-radius:.6rem; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; padding:0; }
+.chv[disabled] { opacity:.35; cursor:default; }
+.chosen { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; font-size:.8rem; color:var(--muted); margin:0 0 .7rem; }
+.chosen .pill { background:var(--accent); border-color:var(--accent); color:var(--on-accent); min-height:1.8rem; padding:.1rem .65rem; font-size:.78rem; }
+.heat .head { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:baseline; }
+.heat .ramp { margin-left:auto; font-size:.75rem; color:var(--muted); display:inline-flex; gap:.25rem; align-items:center; }
+.heatgrid { display:grid; gap:2px; margin-top:.6rem; }
+.heatgrid .c, .ramp i { height:.7rem; border-radius:2px; background:var(--line); display:block; }
+.ramp i { width:.9rem; }
+.l1 { background:#FFE600 !important; } .l2 { background:#FFC700 !important; } .l3 { background:#FFA700 !important; } .l4 { background:#FF8800 !important; }
+.axis { display:flex; justify-content:space-between; font-size:.72rem; color:var(--muted); margin-top:.25rem; }
+.authors .gallery { margin-top:.6rem; }
+.authors .tile .meta { display:block; }
+.pop .head .k { white-space:nowrap; }
+.none { padding:1.2rem 0; color:var(--muted); font-size:.9rem; }
 .search { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin:.4rem 0 .8rem; }
 .doc-search { flex:1; min-width:14rem; font:inherit; padding:.35rem .6rem; border:1px solid var(--line); border-radius:.4rem; background:var(--card); color:var(--fg); }
 .search select, .search button { font:inherit; padding:.25rem .6rem; border:1px solid var(--line); border-radius:.4rem; background:var(--card); color:var(--fg); }
@@ -44,14 +64,13 @@
 .answer .cited blockquote { margin:.2rem 0; padding-left:.6rem; border-left:2px solid var(--line); font-size:.9rem; }
 </style>{% endblock %}
 {% block content %}
+<div class="app">{% if sidebar %}{{ sidebar | safe }}{% endif %}<div class="away">
 <header>
-<a class="home-button" href="{{ home }}">&larr; The box</a>
+<p class="crumb">{% if sidebar %}Collections › Documents › PDF{% else %}<a href="{{ home }}">&larr; The box</a>{% endif %}</p>
 <h1>PDF documents</h1>
 <p class="summary">{{ count }}{% if span %}, {{ span }}{% endif %}.</p>
 <div class="controls" hidden>
 <input type="search" class="doc-filter" placeholder="Find by their words" aria-label="Find documents by their words">
-<label>From <select class="year-from" aria-label="From the year"><option value="">the first</option>{% for y in years_list %}<option>{{ y }}</option>{% endfor %}</select></label>
-<label>to <select class="year-to" aria-label="To the year"><option value="">the last</option>{% for y in years_list %}<option>{{ y }}</option>{% endfor %}</select></label>
 </div>
 <form class="search" hidden role="search">
 <input type="search" class="doc-search" placeholder="Search every page, scanned ones too" aria-label="Search every page">
@@ -65,24 +84,31 @@
 </form>
 <section class="answer" aria-label="Answer" hidden></section>
 </header>
-{% if calendars %}<section class="calendars" aria-label="Calendar">
-{% for y in calendars %}<details class="calendar" data-year-block="{{ y.year }}"{% if loop.first %} open{% endif %}><summary>{{ y.year }} <span class="count">{{ y.count }}</span></summary><div class="months">{% for month in y.months %}<div class="month"><div class="month-name">{{ month.name }}</div><div class="grid">{% for cell in month.cells %}{% if cell.day == 0 %}<span class="d"></span>{% elif cell.count %}<a href="{{ cell.href }}" class="d l{{ cell.level }}" title="{{ cell.count }} document{{ '' if cell.count == 1 else 's' }}">{{ cell.day }}</a>{% else %}<span class="d">{{ cell.day }}</span>{% endif %}{% endfor %}</div></div>{% endfor %}</div></details>
-{% endfor %}</section>{% endif %}
 <main>
-{% for y in years %}<section class="year-block" data-year-block="{{ y.year }}">
-<h2>{{ y.year }} <span class="count">{{ y.count }}</span></h2>
-<div class="tiles">{% for a in y.authors %}<a class="tile" data-year="{{ y.year }}" data-words="{{ a.words }}" href="{{ a.href }}"><span class="initials" style="background:{{ a.hue }}">{{ a.initials }}</span><span class="name">{{ a.name }}</span><span class="n">{{ a.count }}</span></a>{% endfor %}</div>
+{% if heat_years %}<section class="box heat" aria-label="Documents by month">
+<div class="head"><span class="k">Documents by month</span><span class="ramp" aria-hidden="true">fewer <i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> more</span></div>
+<div class="heatgrid" role="img" aria-label="Documents per month, {{ heat_years[0] }} to {{ heat_years[-1] }}" style="grid-template-columns:repeat({{ heat_years | length }},minmax(0,1fr))">{% for row in heat %}{% for c in row.cells %}<span class="c{% if c.level %} l{{ c.level }}{% endif %}" title="{{ c.title }}"></span>{% endfor %}{% endfor %}</div>
+<div class="axis"><span>{{ heat_years[0] }}</span><span>{{ heat_years[-1] }}</span></div>
+</section>{% endif %}
+<div class="filters" hidden>
+<span class="groups">{% for g in groups %}<button type="button" class="pill" data-group="{{ g.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ g.label }} <b>{{ g.n }}</b></button>{% endfor %}</span>
+{% if tags %}<span class="pop-wrap"><button type="button" class="pill tags-button" aria-haspopup="true" aria-expanded="false">Tags <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3 5 7 8.5 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+<div class="pop tags-pop" hidden role="dialog" aria-label="Tags">
+<div class="head"><span class="k">Known tags</span><span class="mode">Match <button type="button" class="pill mode-or" aria-pressed="true">Or</button><button type="button" class="pill mode-and" aria-pressed="false">And</button></span></div>
+<div class="choices">{% for t in tags %}<button type="button" class="pill tag-choice" data-tag="{{ t.tag }}" aria-pressed="false">{{ t.tag }}</button>{% endfor %}</div>
+<div style="display:flex;margin-top:.6rem"><button type="button" class="pill tags-clear" style="margin-left:auto">Clear tags</button></div>
+</div></span>{% endif %}
+<div class="strip" data-years="{{ years_list | tojson | forceescape }}" data-window="{{ window }}"></div>
+</div>
+<div class="chosen" hidden></div>
+<section class="box authors" aria-label="Authors">
+<div class="k headline">{{ authors | length }} author{{ '' if authors | length == 1 else 's' }}</div>
+<div class="gallery">{% for a in authors %}<a class="tile" href="{{ a.href }}" data-group="{{ a.group }}" data-tags="{{ a.tags }}" data-counts="{{ a.counts }}" data-hrefs="{{ a.hrefs }}" data-words="{{ a.words }}"><span class="face" aria-hidden="true" style="background:{{ a.face }}{% if a.square %};border-radius:.5rem{% endif %}">{{ a.initials }}</span><span class="name">{{ a.name }}</span><span class="meta">{% if a.kind %}{{ a.kind }} · {% endif %}<span class="n">{{ a.total }}</span> document{{ '' if a.total == 1 else 's' }}</span></a>
+{% endfor %}</div>
+<p class="none" hidden>No authors match these filters.</p>
 </section>
-{% endfor %}{% if unrecognized %}<section class="unrecognized"><h2>Unrecognized</h2>
-<div class="tiles"><a class="tile" href="{{ unrecognized.href }}"><span class="initials" style="background:#4c566a">?</span><span class="name">Unrecognized</span><span class="n">{{ unrecognized.count }}</span></a></div>
-</section>{% endif %}
-{% if review %}<section class="review"><h2>To review <span class="count">{{ review | length }}</span></h2>
-<ul>{% for r in review %}<li data-words="{{ r.words }}" data-year="{{ r.year }}"><a href="{{ r.href }}">{{ r.title }}</a> <span class="why">{{ r.reasons }}</span></li>{% endfor %}</ul>
-</section>{% endif %}
-<section class="entries"><h2>Every document</h2>
-<ul>{% for e in entries %}<li class="entry-doc" data-words="{{ e.words }}" data-year="{{ e.year }}">{% if e.iso %}<time datetime="{{ e.iso }}">{{ e.when }}</time>{% else %}<time>Undated</time>{% endif %}<a class="title" href="{{ e.card }}">{{ e.title }}</a><span class="more">{{ e.more }}</span>{% for t in e.tags %}<span class="tag">{{ t }}</span>{% endfor %}<a class="open-document" href="{{ e.href }}" data-title="{{ e.title }}">Open</a></li>
-{% endfor %}</ul></section>
 </main>
+</div></div>
 <script>{% include "document.js" %}</script>
 <script>{% include "documents-index.js" %}</script>
 {% endblock %}

@@ -188,6 +188,7 @@ def draw_documents(box: Box) -> Drawn:
     from caixa.documents.corrections import candidates
     from caixa.documents.enrich import TYPES
     from caixa.documents.people import link_documents
+    from caixa.documents.sidebar import sidebar
 
     link_documents(box)  # who wrote and who is named, for the person pages
     with box.master(read_only=True) as master:
@@ -198,6 +199,16 @@ def draw_documents(box: Box) -> Drawn:
             "SELECT item_id, tag FROM document_tags ORDER BY tag"
         ):
             tags[str(item_id)].append(str(tag))
+        identities = {  # how each author stands with the box's identities (the PDF page's groups)
+            str(name): {
+                "kind": "Business" if kind == "organization" else "Person",
+                "group": "unrecognized" if person is None else ("matched" if category else "unassigned"),
+            }
+            for name, kind, person, category in master.connection.execute(
+                "SELECT a.name, a.kind, a.person_id, p.category FROM authors a "
+                "LEFT JOIN people p ON p.id = a.person_id"
+            )
+        }
     groups: dict[PurePosixPath, list[dict[str, Any]]] = defaultdict(list)
     for document in documents:
         folder = PurePosixPath(document["file_path"]).parent
@@ -231,6 +242,7 @@ def draw_documents(box: Box) -> Drawn:
                 for d in members
             ],
             overlay_css=css,
+            sidebar=sidebar(box, folder),
             unrecognized=unrecognized,
             types=[
                 {"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())}
@@ -251,7 +263,9 @@ def draw_documents(box: Box) -> Drawn:
         from caixa.documents.view import VIEW, chattrs_index, view_context
 
         html = environment.get_template("documents.html").render(
-            overlay_css=css, **view_context(documents, tags)
+            overlay_css=css,
+            sidebar=sidebar(box, PurePosixPath(VIEW).parent),
+            **view_context(documents, tags, identities),
         )
         wanted.append(VIEW)
         drawn.pages += 1

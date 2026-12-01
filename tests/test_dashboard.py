@@ -57,3 +57,22 @@ def test_the_index_dashboard_carries_the_documents(
     assert "Recently added" in overview and "Needs you" in overview
     table = index[index.index('<table class="sources"') : index.index("</table>")]
     assert ">Documents</span></td>" in table
+
+
+def test_document_pages_carry_the_index_sidebar(
+    tmp_path: Path, pdf_family: Any, fixture_family: Any
+) -> None:
+    """With Chattr's index there, the PDF page and the author pages carry its sidebar, every link
+    made to land from the page's own folder, the PDF entry marked as the page they are on."""
+    box = _box_with_pdf(tmp_path, pdf_family)
+    chat = fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt"
+    discover().get("whatsapp").run(box, chat, {}, lambda step: None)
+    assert (box.root / ".caixa" / "sidebar.html").is_file()
+    page = (box.root / "Documents" / "PDF" / "PDF.html").read_text(encoding="utf-8")
+    assert 'class="sidebar"' in page and 'href="../../index.html#family"' in page
+    assert 'class="out current" href="../../Documents/PDF/PDF.html"' in page
+    assert "Collections › Documents › PDF" in page
+    author = next(p for p in (box.root / "Documents" / "PDF").rglob("*.html") if p.name != "PDF.html")
+    depth = len(author.relative_to(box.root).parts) - 1
+    text = author.read_text(encoding="utf-8")
+    assert 'class="sidebar"' in text and f'href="{"../" * depth}index.html#family"' in text
