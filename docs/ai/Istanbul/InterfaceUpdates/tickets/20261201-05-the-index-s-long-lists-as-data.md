@@ -1,19 +1,20 @@
 ---
 id: 20261201-05-the-index-s-long-lists-as-data
-title: "The index's long lists as data"
+title: The index's long lists as data
 type: feature
 priority: medium
-status: todo
+status: in-progress
+plan_status: in-progress
 created: 2026-12-01
 updated: 2026-12-01
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261201-04-the-filter-sort-and-letter-rail
 subtasks: []
+current_task: T02
 ---
-
 ## Description
 
 Keep `index.html` small at any size (R3, D6, D11): the identity tiles, the groups and the mail list are
@@ -57,8 +58,30 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+Design: a list short enough (`INLINE_LIMIT`, 250) stays whole in the page, as today. A longer one keeps its first `FIRST_SCREEN` rows (60; mail 100) in the HTML and the rest goes to `.data/<list>-<n>.js` pieces of at most 2 MB, each row the HTML of its tile (one markup, from `tiles.html`, for the page and the pieces). The page's script loads the pieces (script tags from disk, fetch when served), makes every row an element held in memory, and attaches only the rows near the screen (never more than about 500), so the selection, the range, merge and naming work on the whole list while the page holds a window of it.
+
+### T01: The server side: tile markup shared, data pieces, first screen and a note for no-script
+Files: `tools/chattr/src/chattr/templates/tiles.html` (new macros: person tile, group tile, mail item), `index.html`, `tools/chattr/src/chattr/datapieces.py` (new: `pieces`, `write_pieces`, only when changed, stale ones removed), `pages.py` (`_index`, `FIRST_SCREEN`, `INLINE_LIMIT`, `CHATTR_INLINE_LIMIT`), `tools/chattr/tests/test_data_pieces.py` (new)
+Verify: `cd tools/chattr && python -m pytest -q tests`
+- [x] done
+
+### T02: The page: loader, windowed lists, and the guards while the rest is loading
+Files: `tools/chattr/src/chattr/templates/index.js` (`load`, `wrap`, `windowed`, mail rows, `complete`), `index.html` (styles for the windows), `caixa/web.py` (nothing expected: the pieces are fetched as text)
+Verify: `cd tools/chattr && python -m pytest -q tests && cd ../../web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
+- [ ] done
+
+### T03: A big box: from disk, from a static server and from Caixa; the size and the scroll
+Files: `tools/chattr/tests/bigbox.py` (new: synthetic identities and mail), `web/tests/e2e-big.test.ts` (new), `tests/test_dashboard.py` if Caixa's own overview needs a line
+Verify: `cd web && pnpm exec vitest run tests/e2e-big.test.ts`
+- [ ] done
+
+### T04: The gate: screenshots, then the maintainer's approval
+Files: none (the screenshots are published as an artifact, D22)
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
+- [ ] done
 
 ## Completion report
 
