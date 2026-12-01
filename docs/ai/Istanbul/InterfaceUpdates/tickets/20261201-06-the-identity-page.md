@@ -1,20 +1,21 @@
 ---
 id: 20261201-06-the-identity-page
-title: "The identity page"
+title: The identity page
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-01
 updated: 2026-12-01
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261201-01-the-sidebar-regrouped
 - 20261201-12-full-text-search-of-messages
 subtasks: []
+current_task: T02
+plan_status: in-progress
 ---
-
 ## Description
 
 Extend Chattr's person page as the mockup's identity screen shows (R8): a left bar of filters and one
@@ -62,8 +63,20 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: The person page's left bar, chips, one calendar, documents as entries, search and tools
+Files: `tools/chattr/src/chattr/pages.py`, `templates/page.html`, `person.js`, `caixa/web.py` (`PAGE_SCRIPTS`), `caixa/documents/people.py` (dates), `caixa/service.py` (`search.text` by name)
+Verify: `cd tools/chattr && python -m pytest -q tests`
+- [x] done
+### T02: The tests that pin the old page, replaced with the maintainer's agreement
+Files: `tools/chattr/tests/test_render_pages.py` (three), `web/tests/e2e-browse.test.ts` (one); new tests for the page
+Verify: `cd tools/chattr && python -m pytest -q tests`
+
+### T03: The gate: screenshots, then the maintainer's approval
+Files: `tickets/screenshots/20261201-06-the-identity-page/`
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
 
 ## Completion report
 
@@ -76,3 +89,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-01
+Built (committed as in progress). FOUR tests of today's behaviour fail and need the maintainer's agreement (D18): tools/chattr/tests/test_render_pages.py test_pages_are_self_contained, test_the_lightbox_is_the_one_script_and_exactly_its_template and test_html_and_script_in_content_render_as_text pin that a person page carries only the lightbox script and the data island (2 closing script tags, no other script); the page now carries a third, person.js (in the box's script policy like the others). And web/tests/e2e-browse.test.ts 'shows a generated page with its photo and links, safely' clicks the old Years bar's link '2024'; the bar is replaced by the left bar's year toggles as the ticket asks. Everything else passes (Caixa tests, 22 of 23 browser tests). Screenshots in tickets/screenshots/20261201-06-the-identity-page/. Not done: Merge and 'names and handles' beside the name (Rename and Is a person/business are there); a business identity with documents only (a page needs messages); tools 'from disk none show' is covered, they appear only served.

@@ -146,7 +146,7 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
     for name, role, title, date, original, path in rows:
         label = " ".join(filter(None, [f"({date})" if date else "", title or original]))
         note = "by them" if role == "author" else "names them"
-        found[str(name)].append({"label": label, "href": str(path), "note": note})
+        found[str(name)].append({"label": label, "href": str(path), "note": note, "date": str(date or "")})
     return {name: [{"group": "Documents", "links": links}] for name, links in found.items()}
 
 

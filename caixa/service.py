@@ -1848,20 +1848,29 @@ class Service:
     def search_text(
         self,
         query: str = "",
-        person: Optional[int] = None,
+        person: Optional[Union[int, str]] = None,
         years: Optional[list[str]] = None,
         sources: Optional[list[str]] = None,
         limit: int = 50,
     ) -> dict[str, Any]:
         """The messages and mails whose text holds every word asked for, best first, each with its
-        source, conversation, day and a snippet; narrowed to an identity, years and sources."""
+        source, conversation, day and a snippet; narrowed to an identity (by id or by name), years
+        and sources."""
         from caixa import textsearch
         from caixa.documents.search import fts_query
 
         box = self._require_box()
         with box.master(read_only=self.read_only) as master:
+            who = person
+            if isinstance(person, str):
+                found = master.connection.execute(
+                    "SELECT id FROM people WHERE name = ? COLLATE NOCASE", (person,)
+                ).fetchone()
+                if found is None:  # nobody of that name: nothing of theirs to find
+                    return {"query": fts_query(query), "hits": []}
+                who = int(found[0])
             hits = textsearch.search_text(
-                master, query, person=person, years=years, sources=sources, limit=limit
+                master, query, person=who, years=years, sources=sources, limit=limit
             )
         return {"query": fts_query(query), "hits": hits}
 
