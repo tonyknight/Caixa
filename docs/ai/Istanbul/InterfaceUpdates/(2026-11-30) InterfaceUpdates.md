@@ -7,8 +7,8 @@ tags:
 hierarchy:
 - Istanbul
 - InterfaceUpdates
-last_reviewed: 2026-11-30
-focus: "The box's pages at scale and identities: a small dashboard and section pages that load their own data, the same pages from disk and with Caixa running, every source linked to identities (people, businesses, organizations), and identity pages with their filters in a left bar"
+last_reviewed: 2026-12-01
+focus: "The approved design applied onto the box's existing pages (Chattr's index and person pages, Caixa's document pages): a dashboard of fixed-size cards, the sidebar regrouped, identities with kinds, identity pages with their filters in a left bar and one calendar, Names to match, find, and an index that stays small, from disk and with Caixa running"
 worktree: false
 origin_branch: working
 execute_branch: 2026-Istanbul/InterfaceUpdates
@@ -54,18 +54,18 @@ described in *The design session* below, so this file stands without them.
 
 ## Goals
 
-- **A dashboard that conveys the box.** `index.html` is a dashboard of fixed-size cards. Its size
-  stays small, about 150 KB, whatever the box holds.
-- **Shell and sections.** Each sidebar entry is a real HTML page, with its list in small data files
-  beside it, loaded only when it opens. Long lists draw only what is on screen.
+- **A dashboard that conveys the box.** The index opens on a dashboard of fixed-size cards. Its
+  size stays small, about 150 KB, whatever the box holds: its long lists load as data.
+- **Built onto what exists.** Chattr's index and person pages, and Caixa's document pages, are
+  extended with the approved design. Nothing that works today (the categories, their chevrons and
+  colours, selection, drag and drop, naming handles, the work bar) is rebuilt or lost.
 - **One set of pages, two modes.**
   - **From disk**, an heir can browse, filter, and find any name, title or tag.
   - **With Caixa running**, the same pages turn on authoring, search inside the text, Ask, and
     live counts.
-- **Caixa owns the shell.** Caixa draws the dashboard, the sidebar and the section pages. Chattr
-  stays independent: it keeps drawing its own pages and hands Caixa its lists as data.
-- **Every source declares a section.** Its place in the sidebar, its dashboard card, its section
-  page and data files, the identities it links, and what it does with Caixa running.
+- **Room for new sources, in the code.** A new source adds its entry to the sidebar, its card to
+  the dashboard and its links to identities through the hooks Caixa already gives Chattr. The
+  screen shows only what the box holds.
 - **Identities.** People, businesses and organizations (places later), each with a kind. Every
   source links its items to identities, by role.
 - **Names found are matched.** Every name an import finds waits until it is matched to an
@@ -151,7 +151,61 @@ described in *The design session* below, so this file stands without them.
 - The maintainer imports their 2,000 PDFs, assigns identities to the authors, and is ready to
   release Phase 1.5 - PDF.
 
+## What went wrong (2026-11-30 to 12-01), and what changes
+
+Tickets 01–05 (PDFs on the index, migration 8, authors and tags as identities, found names and
+their CLI) and the hot fixes 22–23 (every long job uses the Workers setting) went as planned, and
+the maintainer imported 2,100 PDFs with them.
+
+Tickets 06–21 did not. The Requirements, written by the assistant, turned the design session's
+"shell and sections" into a new subsystem (`caixa/shell/`) that **replaced** Chattr's index and
+person pages instead of extending them (R13, D4, D7 said so; the consequence was never put to the
+maintainer plainly). It was built in one unsupervised run, ticket after ticket, and the result was
+neither the old interface (A) nor the approved mockups (B), but a third thing (C):
+
+- **What A had was lost:** the folding sidebar with its chevrons, each category's colour, a colour
+  for each person, the tools that appear only when something is selected, naming handles by drag
+  and drop and suggestions.
+- **What B showed was not built:** the PDF page kept its stacked, folded years instead of filter
+  buttons and one heat map; Names to match became rows of repeated buttons instead of the
+  mockup's table; tile text lost its hierarchy.
+- **Instructions were taken too literally, and became noise on the screen:** "plan for future
+  sources" became "not yet" entries and dashed cards for what the box does not hold; a note about
+  overflowing boxes became text on the page.
+- **Nothing was looked at.** The tests checked that buttons existed and called the right methods;
+  no screen was ever compared with its mockup. When the old index's end-to-end tests failed, they
+  were retired without asking, which hid the loss of A's behaviour.
+- **A completion report was written** for work nobody had seen.
+
+On 2026-12-01 the maintainer withdrew tickets 06–21: the code went back to `231478b` (after hot fix
+23), keeping two backend fixes found on the way (names given in order when documents are read in
+parallel; a found name added once when two drawings run at once). The withdrawn commits stay in the
+history; self-contained parts of them are reused where they serve the plan (the data-piece writer
+and loader, the dashboard's numbers, `people.kind`, an identity's facts, the find index).
+
+**What changes:**
+
+- **Build onto Chattr's output.** There is no shell. Chattr keeps drawing the box's index and person
+  pages; Caixa extends them through the hooks it already uses (sidebar links, person-page links,
+  categories), and Chattr's own look is the starting point for every new page.
+- **The screen shows only what the box holds.** Readiness for future sources lives in the code. No
+  placeholder entries, no messages about limits, no permanent toolbars: tools appear when there is
+  something to act on, as in A.
+- **A UI review gate in every ticket that changes a screen.** The ticket stops at its gate with
+  screenshots (the mockup, the page before, the page now; from disk and served; light and dark) for
+  the maintainer. It is marked done only after the maintainer approves, and the approval is noted
+  in the ticket.
+- **No test is retired or rewritten to pass without the maintainer's agreement.** A failing test of
+  existing behaviour means the change broke something.
+- **Reports follow approval.** Documentation and the completion report are written after the
+  screens are approved.
+- **Smaller runs.** Implementation (the maintainer's choice: Sonnet) works one ticket at a time up
+  to its gate.
+
 ## The design session (2026-11-30)
+
+*(As agreed then. "Shell and sections" below is superseded: see* What went wrong *above. The
+sidebar, the mockups and the identity model stand.)*
 
 Agreed with the maintainer:
 
@@ -168,6 +222,8 @@ Agreed with the maintainer:
   organization.
 - **The first ticket** puts the PDFs on the index after an import, in this project rather than as
   a last hot fix on Phase 1.5 - PDF.
+- **Collections shows only what the box holds.** Photos, Video, Audio and Notes appear when they are
+  imported (corrected 2026-12-01; the mockups showed them dashed).
 
 The mockups, each with a switch between **Static** (from disk) and **Served** (Caixa running):
 

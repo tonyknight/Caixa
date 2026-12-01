@@ -7,142 +7,110 @@ tags:
 hierarchy:
 - Istanbul
 - InterfaceUpdates
-last_reviewed: 2026-11-30
-focus: "The box's pages at scale and identities: a small dashboard and section pages that load their own data, the same pages from disk and with Caixa running, every source linked to identities (people, businesses, organizations), and identity pages with their filters in a left bar"
-status: approved 2026-11-30
+last_reviewed: 2026-12-01
+focus: "The approved design applied onto the box's existing pages (Chattr's index and person pages, Caixa's document pages): a dashboard of fixed-size cards, the sidebar regrouped, identities with kinds, identity pages with their filters in a left bar and one calendar, Names to match, find, and an index that stays small, from disk and with Caixa running"
+status: approved 2026-11-30; refactored 2026-12-01 (built onto Chattr's pages, UI review gates)
 ---
 
 # InterfaceUpdates Requirements
 
 ## Overview
 
-The box's front page and its identity pages were designed for messages. They do not scale to
-400,000 items and 5,000 identities, they leave documents outside the box, and they call
-businesses "people". This project replaces them with **shell and sections**. The background, the
-design session of 2026-11-30 and its mockups are in the briefing,
-`(2026-11-30) InterfaceUpdates.md`.
+The box's index and identity pages were designed for messages. They do not scale to 400,000 items
+and 5,000 identities, they leave documents apart, and they call businesses "people". This project
+applies the design approved on 2026-11-30 (the briefing, `(2026-11-30) InterfaceUpdates.md`, and
+its mockups) **onto the pages the box already has**:
 
-- **The dashboard:** `index.html` holds fixed-size cards and stays small whatever the box holds.
-- **Section pages:** every sidebar entry is a real page, with its list in data files beside it,
-  loaded when it opens and drawn only as far as the screen shows.
-- **Identity pages:** every identity (person, business, organization) has one page that Caixa
-  draws. Its filters (years, sources) are in a left bar, with one calendar above the entries.
-- **Names found are matched:** every name an import finds that could be an identity (a PDF author,
-  a tag in a file name, later a photo tag or a video's tag) is linked to an identity, made into a
-  new one, or kept as a tag.
-- **Two modes, one set of pages:** from disk, an heir browses, filters and finds. With Caixa
-  running, the same pages turn on authoring, search inside the text, Ask and live counts.
+- **Chattr's index** (`index.html`) opens on a dashboard of fixed-size cards, with its sidebar
+  regrouped as Caixa, Identities and Collections, its identities with kinds, and its long lists
+  loaded as data so it stays small.
+- **Chattr's person pages** get their filters in a left bar (years, sources, links, in common,
+  reset) and one calendar above the entries, with documents among the entries.
+- **Caixa's document pages** follow the mockup: one heat map, filter buttons, search, the box's
+  sidebar.
+- **Names to match** and **find** are added in the same look.
 
-The first ticket puts the PDFs on today's index straight after an import, so the maintainer can
-work with them while the rest is built.
+Everything the pages do today keeps working: the categories and their chevrons and colours,
+selection, drag and drop, merging, naming handles, the work bar, the pause while Caixa works.
+
+**Refactored on 2026-12-01.** The first version of these Requirements replaced Chattr's pages
+with a new "shell" (`caixa/shell/`). That was withdrawn; the briefing's *What went wrong* says why.
+Tickets 01–05, 22 and 23 stand as built.
 
 ## Goals
 
-1. The PDFs appear on the box's index straight after an import.
-2. `index.html` is a dashboard of fixed-size cards, under 300 KB at the target scale.
-3. Every sidebar entry is a section page with its own data files. No page is over 1 MB, and no data
-   file over 2 MB.
-4. One contract for sources ("sections"), so photos, video, audio and notes land the same way.
-5. Identities have a kind (person, business, organization). PDF authors are identities, or names
-   waiting to be matched. Tags in file names link to the identities they name.
-6. Every identity has a Caixa-drawn page, with a left filter bar (years, sources, links, people in
-   common, reset) and one calendar.
-7. The same pages work from disk (Chromium and Safari) and with Caixa running, with authoring only
-   when served.
-8. Chattr stays independent: in a box, it hands Caixa its lists and entries as data; on its own,
-   it draws its own pages as today.
+1. The PDFs appear on the box's index straight after an import. *(Done: ticket 01.)*
+2. The index opens on a dashboard of fixed-size cards and stays under 300 KB at the target scale.
+3. The sidebar is grouped as Caixa, Identities and Collections, on the index and on the document
+   pages, keeping today's chevrons, colours and drag and drop.
+4. Identities have a kind (person, business, organization). PDF authors are identities, or names
+   waiting to be matched. Tags in file names link to the identities they name. *(Done: tickets
+   02–05.)*
+5. Every identity's page has a left filter bar (years, sources, links, in common, reset) and one
+   calendar, with documents among its entries.
+6. The PDF page has one heat map and filter buttons instead of folded years.
+7. Names to match lists the found names as the mockup's table, with Match, Another…, New
+   identity, Just a tag and Undo.
+8. Find works from disk (names, titles, tags) and, served, inside documents.
+9. The same pages work from disk (Chromium and Safari) and with Caixa running, with tools only when
+   served and not read-only.
+10. Chattr stays independent: what it gains works on its own; what is Caixa's comes through the
+    hooks Caixa already uses.
 
 ## Non-goals
 
-- New sources (photos, video, audio, Obsidian). Their sections and roles are provided for, not
-  built.
+- A new frame or subsystem for the pages ("shell"). The existing pages are extended.
+- New sources (photos, video, audio, Obsidian). Room is left for them in the code, never on the
+  screen.
 - Places as an identity kind (they come with photos).
-- Moving message handles into **Names to match** (D9). They keep today's naming in Unrecognized.
-- Search across mail and messages, and Ask beyond documents (Stage 2). Served search covers what
-  exists today: documents' full text and meaning, and identities' names.
-- Presentation mode (Stage 3). The served pages take a read-only flag so it can reuse them.
+- Moving message handles into Names to match (D9). They keep today's naming in Unrecognized.
+- Search across mail and messages, and Ask beyond documents (Stage 2).
+- Splitting very large person pages into per-year data. They stay as Chattr draws them; this is
+  noted under Risks for later.
+- Presentation mode (Stage 3). The read-only flag hides the tools so it can reuse the pages.
 - Changing how sources are imported, filed or named on disk.
 - A release (after the maintainer's test of the PDF import with identities).
 
 ## Architecture
 
-### Components
+### What exists, and how it is extended
 
-**The shell, `caixa/shell/` (new):**
+**Chattr (`tools/chattr`)** draws the box's index (`templates/index.html`, `index.js`), its person
+and group pages (`page.html`), its conversation and mail pages. Caixa already passes it:
 
-- `sections.py`, **the section contract.** A section declares:
-  - its key, label and group in the sidebar (`caixa`, `identities` or `collections`), and its
-    order;
-  - its count and its **dashboard card**: a fixed shape (count, one line, a 16-bar sparkline, up
-    to three identities with the most items), so no source can grow its card;
-  - its **page**: a path in the box, and how to draw it;
-  - its **data**: the lists it writes as data files;
-  - its **roles**: how its items link to identities;
-  - its **served tools**: the service methods its page uses when Caixa is running.
+- `categories` and `subcategories` (who is in which category), from the master;
+- `links`: groups of sidebar links (today, **Documents ▸ PDF (n)**);
+- `page_links`: links for a person's page (today, the documents by or naming them);
+- `summaries`, and the box's title.
 
-  The built-in sections are:
-  - Identities: All, Unrecognized and Unassigned, the four categories and their subcategories;
-  - Group Texts;
-  - Mail, with one section per account;
-  - Documents ▸ PDF.
+This project extends those templates, and adds to what Caixa passes:
 
-  Each later source registers one.
-- `data.py`, **data files.**
-  - A list is written as pieces of at most 2 MB, each a script: `Caixa.piece("<key>", <json>);`.
-  - From disk, the page's loader adds a script tag (browsers refuse `fetch` of local files).
-  - Served, the loader fetches the piece, which `connect-src 'self'` already admits, and reads the
-    JSON between the wrapper's ends. The box's script policy is unchanged (D6).
-  - Pieces are written only when their content changes, and remembered for reset and undo.
-  - They live in a hidden `.data/` folder beside the page that uses them (D11), for example
-    `People/.data/`, so Finder does not show them. `caixa serve` serves them as box files (only
-    the top-level `.caixa/` is Caixa's own), and the window's file browser does not list them.
-- `draw.py`, **drawing.**
-  - It draws the dashboard, the section pages and the identity pages from the master and the
-    sections' data.
-  - It writes only what changed, by fingerprint (as the document pages do), and records every
-    file in `.caixa/shell-pages.json`, so reset and undo find them.
-  - It replaces Chattr's index in a box.
-- `templates/` and `shell.js`.
-  - One base page: the sidebar, the find box and the work bar.
-  - `shell.js` holds the loader, the virtual list, the filters, find, the identity page's filter
-    bar and calendar, and, when served, authoring.
-  - Its hash joins the box's page scripts (`web.PAGE_SCRIPTS`), so old pages get the current
-    script as today.
+- **kinds** (each identity's kind), alongside `categories`;
+- **the dashboard's numbers** (totals, years by source, identities by category and kind, Needs
+  you, recent imports), computed by Caixa from the master;
+- **collections**: the sidebar entries Caixa adds under Collections (Documents ▸ PDF today; each
+  later source one more), generalizing `links`;
+- **document entries** for person pages (date, title, link, role), generalizing `page_links`.
 
-**Chattr (`tools/chattr`):**
+Without Caixa, Chattr draws its pages as today, with its own numbers on the dashboard view.
 
-- In a box (an option from Caixa), Chattr does not write `index.html`, the person pages or the
-  group pages.
-- Instead it gives Caixa:
-  - **lists:** each person's and group's counts by source, span and handles; each mail
-    conversation's account, labels, date, subject, person and count;
-  - **entries:** each person's and group's entries, rendered by Chattr's own templates (messages,
-    calls, voicemail, attachments, reactions, mail conversations), as data pieces per year:
-    `{t, source, html}`.
-- Its conversation and mail pages are unchanged and still drawn by Chattr.
-- On its own, Chattr draws its own index and pages as today (its tests keep passing).
+**Caixa's document pages (`caixa/documents/`)** use Chattr's base template and palette already.
+They gain the box's sidebar (Chattr's sidebar as a shared template part, rendered with the same
+data) and the mockup's layout.
 
-**Documents (`caixa/documents/`):**
+**Data pieces (D6, D11).** The index's long lists (identity tiles, groups, mail) are written as
+pieces of at most 2 MB, each `Caixa.piece({...});`, in a hidden `.data/` folder beside the index.
+From disk the index loads them by script tag; served, by fetch. The first screen of each list stays
+in the HTML, so the page works with scripts off. The writer and loader are Chattr's (it draws the
+index); they may reuse the withdrawn `caixa/shell/data.py` and the loader in `shell.js`.
 
-- `PDF.html` and the year and author pages adopt the shell's base and sidebar.
-- The document list becomes data pieces.
-- Documents give entries for identity pages (an author's documents, and the documents naming an
-  identity) and a dashboard card.
+**Identities (`caixa/identities/`)**, built in tickets 02–05: kinds, found names and matching,
+authors folded into identities, item roles, their service methods and CLI. `people.kind` (a
+service method to set kinds) is added back from the withdrawn ticket 12.
 
-**Identities (`caixa/identities/`, new):**
-
-- Kinds.
-- Found names and matching.
-- Authors folded into identities (D8).
-- Item roles.
-- The service methods and CLI commands for them.
-
-**The window, `caixa serve`:**
-
-- It serves the shell pages as box files.
-- Served, `shell.js` turns on authoring through the existing RPC (`people.*`,
-  `documents.authors.*`) and the new identity methods.
-- A read-only flag (for presentation mode later) hides authoring.
+**The window, `caixa serve`**, serves the pages as box files; served, the pages use the existing RPC
+(`people.*`, `documents.*`, `identities.*`). `box.status` says whether the box is read-only, and the
+pages then show no tools.
 
 ### Data model
 
@@ -166,149 +134,126 @@ work with them while the rest is built.
 `name`, with the source as its service). A later import finds it and links by itself. "Just a tag"
 is remembered too, so the name is not offered again.
 
-**Data files** (in each section's `.data/` folder, D11):
+**Data pieces** (in the hidden `.data/` folder beside `index.html`, D11):
 
-- **Identities:** one list of every identity: name, kind, category, subcategory, counts by source,
-  span, initials. About 160 bytes each, so 5,000 identities make about 0.8 MB, in pieces.
-- **Mail:** by account and year.
-- **Group Texts:** the groups.
-- **Documents:** the list by year.
-- **Identity pages:** each identity's entries by year and source.
-- **Find:** a name, alias, title and tag index, split by first letters.
+- **Identities:** every identity's tile: name, kind, category, subcategory, counts by source, span,
+  initials, colour. About 160 bytes each, so 5,000 identities make about 0.8 MB, in pieces.
+- **Group Texts:** the groups' tiles.
+- **Mail:** every conversation's row (account, labels, date, subject, person, count).
+- **Find:** names, aliases, titles and tags, split by first letter.
 
 ### Key flows
 
-1. **A PDF import (ticket 1, on today's index).**
-   - Documents are filed and read.
-   - Then today's index is redrawn alone (Chattr's `publish_index` with Caixa's links), so
-     **Documents ▸ PDF** shows at once. The same happens after corrections, when the pages are
-     updated.
-2. **An import (the shell).**
-   - The collector files its items.
-   - Identities and found names are updated.
-   - Each section whose content changed writes its data and its page.
-   - The identity pages touched are redrawn, and the dashboard last.
-3. **Opening from disk.**
-   - The dashboard shows from its own HTML.
-   - Opening a section draws the first screen from HTML; the loader adds the section's pieces and
-     the virtual list takes over.
-   - With scripts off, the first page of each list and every link still work.
-4. **Served.**
-   - The same page, opened through `/box/`, sees Caixa (`/api/caixa/status`).
-   - It loads its pieces by fetch and turns on authoring, live counts, search inside the text and
-     Ask.
-   - Changes are saved at once and drawn at **Update the pages**, as today.
-5. **A PDF author.**
-   - **From an organized file name:** the author becomes an identity at once. It is a business,
-     or the person of that name when one exists (D8).
-   - **Found by the model:** the author becomes a found name, `pending`. The document is filed
-     under the author's name as today.
-   - **When the found name is matched or made new:** the author is linked to the identity, the
-     documents are linked with the role `author`, and the folder follows the identity's name.
-6. **A tag in a file name.**
-   - When it matches an identity's name or alias, the item is linked to it with the role `named`.
-   - Otherwise it is a found name with the source `filename_tag`. Such tags are listed by count in
-     their own tab, with **Just a tag** as the usual choice. They do not count in **Needs you**.
-7. **An identity page.**
-   - **The left bar:** name, kind and category; the years and sources with counts; how the
-     identity is linked (by role); people and groups in common; reset.
-   - **The calendar:** one week-by-week row per chosen year, or every year.
-   - **The entries:** loaded by year as chosen, merged by time across sources, and filtered by
-     source.
-   - With scripts off, the latest year's entries are in the HTML.
+1. **A PDF import** (ticket 01): the documents are filed and read, then the index is redrawn alone
+   (Chattr's `publish_index` with Caixa's links), so **Documents ▸ PDF** shows at once.
+2. **An import or Update the pages:** the collector files its items; identities and found names are
+   updated; Chattr draws the index (with its pieces) and the person pages touched; Caixa draws the
+   document pages.
+3. **Opening the index from disk:** the dashboard shows from the HTML; a view (All, a category,
+   Group Texts, Mail) shows its first screen from the HTML, then the loader adds its pieces. With
+   scripts off, the first screen and every link work.
+4. **Served:** the same page, opened through `/box/`, asks `box.status`; unless read-only, its tools
+   appear when there is something to act on (as today: a selection, a hovered tile). Changes wait
+   for **Update the pages**, as today.
+5. **An identity page:** the left bar filters the entries already in the page by year and source;
+   the calendar follows; the address keeps the choice.
 
 ## Requirements
 
-### R1. The PDFs on today's index
+### R1. The PDFs on today's index *(done, ticket 01)*
 
-- After a PDF import, and after document changes are drawn, the box's index shows
-  **Documents ▸ PDF (n)**. No message import or full redraw is needed.
+- After a PDF import, and after document changes are drawn, the index shows **Documents ▸ PDF
+  (n)**, with no message import or full redraw.
 
-### R2. The section contract
+### R2. Built onto the existing pages
 
-- A section declares the items listed under Components. The built-in sections are registered.
-- Adding a section needs no change to the shell's code beyond registering it. A test registers a
-  stand-in section and finds it in the sidebar, on the dashboard and on its page.
+- Chattr's index and person pages and Caixa's document pages are extended; no page is replaced by a
+  new one.
+- Everything they do today keeps working, and today's tests of it (including the end-to-end tests
+  `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`) keep passing
+  unchanged, except where the maintainer agrees to a change.
+- Caixa's additions reach Chattr through the hooks above; a new source adds its sidebar entry, its
+  dashboard card and its identity links through them.
 
-### R3. Data files and the loader
+### R3. The index's long lists as data
 
-- Pieces are at most 2 MB, written only when changed, and recorded for reset and undo.
-- They sit in a hidden `.data/` folder beside the page that uses them (D11).
-- From disk they load by script tag; served, by fetch, under the box's current policy.
-- A missing or damaged piece is named in the page, and the rest of the page works.
-- The virtual list keeps about 500 entries in the page at most, however long the list.
+- The identity tiles, the groups and the mail list are written as pieces of at most 2 MB in a hidden
+  `.data/` folder beside `index.html`, written only when their content changes.
+- From disk they load by script tag; served, by fetch, under the box's current script policy.
+- Each view's first screen is in the HTML; with scripts off, it and every link work.
+- Only what is on screen is drawn (about 500 tiles at most), so 5,000 identities scroll smoothly.
+- The look and behaviour of the views do not change.
+- A missing or damaged piece is named in the page; the rest works.
 
 ### R4. The dashboard
 
-- `index.html` holds:
-  - the sidebar;
-  - the find box;
+- The index opens on a **Dashboard** view (the sidebar's first entry), as the mockup shows:
   - four totals: items, identities, size on disk, years;
-  - one timeline by source across the years;
-  - one card per section, every card the same size, with dashed cards for sources not yet
-    imported;
-  - **Identities** by category and kind;
-  - **Needs you**: names to match, identities to sort, documents to review, authors to confirm,
-    with buttons only when served;
-  - **Recently added**: the last five imports, from the master's `imports` table, each with its
-    source, date and counts (D13).
-- It is under 300 KB at the target scale and holds no per-identity or per-item list.
+  - one timeline across the years, by source, on one scale;
+  - one card per collection the box holds, every card the same size whatever it holds: its count,
+    a short line, a sparkline, the identities with the most items;
+  - **Identities** by category and kind (counts, never names);
+  - **Needs you**: names to match, identities to sort, documents to review, each a link, with its
+    button only when served;
+  - **Recently added**: the last five imports that added something (D13).
+- It shows nothing the box does not hold: no card for a source not imported.
 
 ### R5. The sidebar
 
-- **Caixa:** All, with Unrecognized and Unassigned under it.
-- **Identities:** Family, Friends, Business, Acquaintances and their subcategories, as today.
-- **Collections:** Group Texts, Mail with its accounts, Documents ▸ PDF, and later sources.
-- Counts on every entry, the same on every shell page.
-- Served, the categories and subcategories accept dropped identities, as today.
+- On the index and on the document pages, the same sidebar:
+  - **Dashboard**;
+  - **Caixa:** All, with Unrecognized (and Names to match under it, when served) and Unassigned;
+  - **Identities:** Family, Friends, Business, Acquaintances and their subcategories, with
+    today's chevrons, colour dots, add, rename and remove;
+  - **Collections:** Group Texts (was Groups), Mail with its accounts and labels (today's folds),
+    Documents ▸ PDF; each later source when imported.
+- Counts on every entry, the same everywhere.
+- Served, categories and subcategories accept dropped identities, as today.
+- The find box sits at its top (R11).
 
-### R6. Identities pages
+### R6. Identities on the index
 
-- All, Unrecognized, Unassigned, each category and each subcategory are views of one page,
-  `People/People.html`, chosen by the address (`People/People.html#family`, D12), with one data
-  set. Each view shows:
-  - tiles from the identities data;
+- All, Unrecognized, Unassigned, each category and subcategory stay views of the index, as today,
+  with today's tiles: a colour for each identity, initials, name, and a smaller line of items and
+  years (the mockup's hierarchy: name larger than the line beneath it).
+- Added, as in the mockup:
   - a filter by name, handle or alias;
-  - kind chips: All kinds, People, Businesses, Organizations;
+  - kind chips: All kinds, People, Businesses, Organizations (only kinds the box holds);
   - sorting by name, most items or latest;
-  - a letter rail.
-- Served, everything today's index does still works:
-  - select, with ⌘-click, Shift and a box drawn around tiles;
-  - move to a category or subcategory, by drag or by the buttons;
-  - merge by drag; rename; delete;
-  - name Unrecognized handles;
-  - add, rename and remove subcategories;
-  - the work bar and **Update the pages**.
+  - a letter rail on the right;
+  - a business or organization's face is square.
+- Served, everything today's index does still works (select with ⌘-click, Shift and a box;
+  move by drag or buttons; merge by drop; rename; delete; name Unrecognized handles; subcategories;
+  the work bar; the pause while Caixa works). Added: **set the kind** of the selected identities,
+  among the actions that appear with a selection.
 
-  Also, **set the kind** of the selected identities.
+### R7. Collections
 
-### R7. Collections pages
-
-- **Group Texts:** the groups as tiles.
-- **Mail:** a page per account (in `Mail/`, D10), with its labels as filters and its conversations
-  in a virtual list, newest first.
-- **Documents ▸ PDF:** `PDF.html` in the shell, as today but with its list from data pieces.
-- None of these lists is in `index.html` any more.
+- **Group Texts** and **Mail** stay views of the index, renamed and regrouped, their lists from data
+  pieces (R3); Mail keeps its accounts and labels as today.
+- **Documents ▸ PDF** (`Documents/PDF/PDF.html`), as the mockup shows:
+  - the box's sidebar;
+  - one heat map of documents by month;
+  - filter buttons: By year, By author, By kind, Unrecognized, To review; no stacked or folded
+    year sections;
+  - a filter over titles, authors and tags from disk; served, search inside the text with page
+    snippets, and Ask, as today;
+  - author tiles, opening the author's pages as today.
 
 ### R8. Identity pages
 
-- Every identity has a page at `People/<Name>/<Name>.html`, drawn by Caixa, PDF-only identities
-  included.
-- **The left bar:**
-  - the identity's name, kind and category;
-  - **Years**: a toggle per year with its count, and **All**;
-  - **Sources**: a toggle per source with its count, and **All**;
-  - **How they are linked**: counts by role;
-  - **In common**: groups and identities with the most items shared;
-  - **Reset filters**.
-- **The main area:**
-  - the active filters as chips, with **Reset**;
-  - one calendar that follows the filters: a week-by-week row for each chosen year, or every year;
-    a click on a day goes to it;
-  - the entries of every source, merged by time and grouped by day.
-- Any combination of years and sources can be chosen. The page's address remembers it, so a link
-  can share it.
-- Served: rename, merge, names and handles, kind, and category.
+- Chattr's person page (`People/<Name>/<Name>.html`) keeps its entries and conversation links, and
+  replaces its years bar and stacked calendars with, as the mockup shows:
+  - **a left bar:** name, kind and category; **Years** (a toggle per year with its count, and
+    All); **Sources** (a toggle per source with its count, and All); **How they are linked**
+    (counts by role); **In common** (the identities and groups most shared); **Reset filters**;
+  - **one calendar** above the entries: a week-by-week row per chosen year, or every year; a click
+    on a week goes to its entries;
+  - the active filters as chips.
+- Years and sources combine; the address remembers the choice.
+- The documents by or naming the identity are entries among the others, by date, under the source
+  PDF (from Caixa's document entries).
+- Served: rename, merge, names and handles, kind and category, as tools beside the name.
 
 ### R9. Identities, authors and tags
 
@@ -326,120 +271,122 @@ is remembered too, so the name is not offered again.
 - **Author knowledge** (`.caixa/author-knowledge.json`) stays as it is. A match also records the
   accepted name there.
 
-### R10. Names to match (served)
+### R10. Names to match
 
-- A page, from **Needs you** and from Caixa ▸ Unrecognized, lists the pending found names:
-  - each name, where it came from, and how many items;
-  - its best match and why (the same name normalized, an alias, a name with the company suffix
-    removed such as "SA" or "Lda", or the names that occur together with it);
-  - **Match**, **Another…**, **New identity** (with its kind), **Just a tag**, and undo.
-- It has tabs by source.
-- There is a CLI for the same: `caixa identities names`, `… match`, `… new`, `… tag`.
+- The service and CLI are built *(ticket 05)*.
+- **The page:** a view of the index (`#names`), shown when served, reached from Needs you and from
+  Unrecognized, as the mockup's table: **Name found** (and its items), **Where** (PDF author, tag in
+  a file name), **Best match** (and why), **Choose** (**Match** as the main button, **Another…**,
+  **New identity** with its kind, **Just a tag**). A decided row shows the decision and **Undo**.
+- Tabs by source; one count of the names waiting, the same in the sidebar, the tabs and Needs you.
+- A tag that is a word (most tags in file names) is matched only by name (the same name, an alias,
+  a close spelling), never by who shares its documents; with no such match its usual choice is
+  **Just a tag**.
 
-### R11. Find and search
+### R11. Find
 
-- From disk, find matches names, aliases, titles and tags from the find index, loading only the
-  pieces for the letters typed.
-- Served, the same box also searches inside documents (the existing full-text and meaning search),
-  and shows results by section.
+- A find box at the top of the sidebar, on the index and the document pages.
+- From disk: names, aliases, titles and tags, from a find index in pieces by first letter (only the
+  pieces for the letter typed load).
+- Served: also inside the documents (the existing full-text and meaning search).
+- Results by kind (identities, group texts, documents, tags), each a link.
 
 ### R12. Two modes
 
-- Every shell page works from `file://` in Chromium and Safari, and through `caixa serve`.
-- Authoring appears only when served and not read-only.
-- With scripts off, every link works and each list shows its first page.
+- Every page works from `file://` in Chromium and Safari, and through `caixa serve`.
+- Tools appear only when served and not read-only (`caixa serve --read-only`).
+- With scripts off, every link works and each list shows its first screen.
 
-### R13. Chattr in a box
+### R13. Chattr stays independent
 
-- With Caixa's option, Chattr writes its lists and its per-year entries as data, and not its index,
-  person or group pages.
-- Without it, Chattr behaves as today.
-- Chattr's conversation and mail pages are unchanged.
+- Chattr on its own draws its index and pages, with its own numbers on the dashboard, and its tests
+  pass.
+- Its conversation and mail pages are unchanged.
 
 ### R14. Existing boxes
 
-- The first redraw after updating writes the shell and removes Chattr's old index, person and
-  group pages that the shell replaces.
-- Only files Caixa recorded are removed.
-- Undo and reset know the new files.
+- A box drawn by an older version is redrawn with the new templates when it is opened (as today,
+  by the templates' fingerprint). Nothing is removed that Chattr or Caixa did not write.
 
 ### R15. Non-functional
 
-- Size budget, a design target at the target scale (400,000 items, 5,000 identities):
-  - `index.html` under 300 KB;
-  - any page under 1 MB;
-  - any data piece under 2 MB.
+- Size budget at the target scale (400,000 items, 5,000 identities): `index.html` under 300 KB; any
+  data piece under 2 MB. Checked on the synthetic family's box with a list made large enough to
+  need several pieces (D14).
+- Performance: a view opens within a second from disk on the maintainer's Mac; 5,000 tiles scroll
+  smoothly.
+- No page text in logs; the data pieces hold no more than the pages show.
+- Accessibility: real buttons and links, keyboard use for filters and lists, contrast as today's
+  Nord palette.
 
-  In this project it is checked on the synthetic family's box: `index.html` holds no per-identity
-  or per-item list, and pieces are split at 2 MB. Tests at the full scale come later (D14).
-- Performance:
-  - a redraw after one change writes only what that change touches;
-  - opening a section draws its first screen within a second from disk, on the maintainer's Mac.
-- No page text in logs. The data files hold no more than the pages show.
-- Accessibility: real buttons and links, keyboard use for the filters and the virtual list, and
-  contrast as today's Nord palette.
+### R16. The screen, and the review gates
+
+- **The screen shows only what the box holds.** No placeholder entries or cards for sources not
+  imported, no messages about technical limits, no explanatory banners where a hint already
+  exists. Readiness for the future lives in the code.
+- **Tools appear when there is something to act on**, as today: selection actions with a
+  selection, the work bar when changes wait, served-only tools only when served.
+- **Visual hierarchy follows the mockups:** names larger than their details, numbers aligned,
+  colours as today's palette (each category's and each identity's colour kept).
+- **UI review gate.** Every ticket that changes a screen ends at a gate:
+  - screenshots of the screens it changes, in the states its gate names, from disk and served,
+    light and dark, at deviceScaleFactor 2, saved in the ticket's folder
+    (`tickets/screenshots/<ticket-id>/`) and sent to the maintainer;
+  - beside each, the matching mockup screen and the same screen before the change;
+  - the ticket stops there. It is marked done only after the maintainer approves, and the approval
+    (or the changes asked) is noted in the ticket.
 
 ## Acceptance criteria
 
-- [ ] After a PDF import, `index.html` links **Documents ▸ PDF** with its count, with no message
-      import.
-- [ ] `index.html` holds no per-identity or per-item list, and a list larger than 2 MB is split
-      into pieces of at most 2 MB in its section's hidden `.data/` folder.
-- [ ] Every card on the dashboard has the same size whatever the counts. A box with only PDFs, or
-      only mail, still shows every section's card.
-- [ ] The sidebar shows Caixa (All, Unrecognized, Unassigned), Identities and Collections, with the
-      same counts on every shell page.
-- [ ] A stand-in section, registered in a test, appears in the sidebar, on the dashboard and on its
-      own page.
-- [ ] The All page of 5,000 identities scrolls with no more than about 500 tiles in the page, and
-      filters by name, alias and kind.
-- [ ] Served, every authoring action of today's index works on the identities pages, and an
-      identity's kind can be set.
-- [ ] Mail is listed per account in `Mail/`, and `index.html` holds no mail list.
-- [ ] `PDF.html` and the author pages share the shell's sidebar.
-- [ ] Every identity, PDF-only ones included, has a page with the left bar. Years and sources
-      combine, the calendar follows, Reset restores all, and the address keeps the choice.
-- [ ] An author from an organized file name is an identity after import. A model-found author is a
-      pending found name. Matching it links its documents with the role `author`, and moves its
-      folder (undoable).
-- [ ] A tag in a file name that matches an identity links the item to it with the role `named`.
-- [ ] **Names to match** offers the best match with a reason. Match, new identity and just a tag
-      each work and can be undone. The next import applies the decision by itself.
-- [ ] From disk, find returns identities, documents and tags by name; served, it also searches
-      inside documents.
-- [ ] Every shell page opens from `file://` in Chromium and through `caixa serve`, with authoring
-      only when served. With scripts off, links and first pages work.
-- [ ] Chattr on its own draws its own index and pages, and its tests pass.
-- [ ] An existing box, after updating, is redrawn as the shell, and only recorded files are
-      removed.
+- [x] After a PDF import, `index.html` links **Documents ▸ PDF** with its count, with no message
+      import. *(Ticket 01.)*
+- [x] Kinds, authors as identities, tags in file names, found names with their service and CLI.
+      *(Tickets 02–05.)*
+- [ ] Every test of today's pages passes unchanged, unless the maintainer agreed to a change.
+- [ ] The index opens on the dashboard; every card is the same size; no card or entry for a source
+      the box does not hold.
+- [ ] `index.html` holds no per-identity or per-item list beyond each view's first screen, and stays
+      under 300 KB on a synthetic box made large; its pieces are at most 2 MB.
+- [ ] The sidebar shows Dashboard, Caixa, Identities and Collections, with today's chevrons, colours
+      and drag and drop, on the index and the document pages, with the same counts.
+- [ ] Identity tiles keep their colours; the filter, kind chips, sort and letter rail work; served,
+      every action of today's index works, and a kind can be set.
+- [ ] The PDF page has one heat map and filter buttons, and no folded years.
+- [ ] Every identity's page has the left bar and one calendar; years and sources combine, the
+      calendar follows, Reset restores all, the address keeps the choice; documents are among the
+      entries.
+- [ ] Names to match is the mockup's table, with one count, and word tags are not matched to people
+      by shared documents.
+- [ ] Find returns names, titles and tags from disk, and, served, pages inside documents.
+- [ ] Every page works from `file://` and served; tools only when served and not read-only; with
+      scripts off, links and first screens work.
+- [ ] Chattr on its own draws its index and pages, and its tests pass.
+- [ ] Every ticket that changes a screen passed its UI review gate with the maintainer.
 
 ## Testing requirements
 
 - **Per ticket:** the ticket's own tests, plus the suites of the code it touches: `python -m pytest
-  -q <files>` (with `PYTHONUNBUFFERED=1`), `pnpm --dir web test -- <files>` when `web/` changes,
-  and `python -m mypy --python-version 3.12 caixa` before every commit (the baseline is 8 errors;
-  no new ones).
+  -q <files>` (with `PYTHONUNBUFFERED=1`), `pnpm --dir web exec vitest run <files>` when `web/`
+  changes, Chattr's tests (`tools/chattr/tests`) when Chattr changes, and `python -m mypy
+  --python-version 3.12 caixa` before every commit (the baseline is 8 errors; no new ones).
+- **Today's tests stay:** the end-to-end tests of today's pages are run by every ticket that changes
+  those pages, and pass unchanged. A test is changed or retired only with the maintainer's
+  agreement, noted in the ticket.
+- **Screens:** each UI ticket's gate (R16). Where useful, a Playwright test also checks what the
+  gate showed (sizes, colours, what is hidden), so it stays that way.
 - **Project verify command, at the end and when the maintainer asks** (about ten minutes):
   `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly && pnpm --dir web test && python -m mypy
   --python-version 3.12 caixa`.
-- **Scale:** tests at the full target scale (400,000 items, 5,000 identities) are not part of this
-  project (D14). The size rules are tested on the synthetic family's box, with a list made large
-  enough to need several pieces.
-- **Browser tests:**
-  - the shell's JavaScript (loader, virtual list, filters, calendar, find) is unit-tested in
-    vitest;
-  - end-to-end in Chromium (Playwright, `--trace off`): pages from `file://` and through
-    `caixa serve`, authoring on the identities pages, the identity page's filters, Names to match;
-  - Safari by the maintainer, recorded in the testing guide.
-- **Chattr:** its own tests, with and without Caixa's option.
-- **Fixtures:** the synthetic family only, with organized PDF names whose authors and tags name
-  family members and invented businesses. No real data is ever committed.
+- **Scale:** tests at the full target scale are not part of this project (D14).
+- **Fixtures:** the synthetic family only. No real data is ever committed.
 
 ## Commit criteria
 
 Before marking a ticket or subtask done, and before any git commit:
 
 - [ ] Plan-task verification passed (RED, then GREEN)
+- [ ] For a ticket that changes a screen: its UI review gate approved by the maintainer, noted in
+      the ticket
 - [ ] The change meets the matching requirement and acceptance criteria
 - [ ] The ticket's tests and the suites it touches pass; mypy shows no new errors
 - [ ] The built window is rebuilt and committed when `web/src` changed
@@ -453,104 +400,85 @@ Before marking a ticket or subtask done, and before any git commit:
 
 ## Tasks Breakdown
 
-1. **The PDFs on today's index:** redraw the index alone after a PDF import and after document
-   changes (R1).
-2. **Migration 8:** identity kinds, the `author` and `named` roles, found names (Data model).
-3. **Authors as identities:** organized-name authors become identities; model-found authors become
-   found names; matching links documents and refiles (R9).
-4. **Tags in file names:** links to matching identities, and found names for the rest (R9).
-5. **Found names, service and CLI:** list, best match with reason, match, new, tag, undo, lessons
-   at import (R10).
-6. **The section contract and the shell's drawing:** registry, fingerprinted writes, the record for
-   reset and undo, `shell.js` among the page scripts (R2, R14).
-7. **Data files and the loader:** pieces, script tag or fetch, the virtual list (R3).
-8. **Chattr in a box:** lists and per-year entries as data; no index, person or group pages with
-   Caixa's option (R13).
-9. **The base page and sidebar:** Caixa, Identities, Collections, counts (R5).
-10. **The dashboard:** cards, timeline, Needs you, Recently added (R4).
-11. **Identities pages:** All, Unrecognized, Unassigned, categories and subcategories, with filter,
-    kinds, sorting and the letter rail (R6).
-12. **Authoring on the identities pages:** today's index tools ported to the shell, plus setting
-    the kind (R6).
-13. **Group Texts and Mail sections:** mail per account in `Mail/` (R7).
-14. **Documents ▸ PDF in the shell:** sidebar, base page, data pieces, document entries for
-    identity pages (R7, R8).
-15. **The identity page:** the left bar, the calendar, entries merged by time, filters and reset,
-    the address (R8).
-16. **Identity page authoring:** rename, merge, names and handles, kind, category (R8).
-17. **Names to match, the page** (R10).
-18. **Find and search:** the find index from disk; documents search when served (R11).
-19. **Existing boxes:** the move to the shell on the first redraw, with undo and reset (R14).
-20. **Two modes, end to end:** `file://` and served in Chromium, scripts off, the read-only flag
-    (R12).
-21. **Documentation:** README, the box README, `docs/Documentation/Collector.md`, a new section on
-    adding a source (the section contract), the testing guide, Development.md.
+Done: 1 (the PDFs on today's index), 2 (migration 8), 3 (authors as identities), 4 (tags in file
+names), 5 (found names, service and CLI), and the hot fixes 22 and 23 (the Workers setting).
+Withdrawn on 2026-12-01: the shell (the first version's 6–21).
 
-Tickets 1–5 come first. They let the maintainer test the PDF import with identities on today's
-pages, while the shell (6–20) is built.
+From 2026-12-01, each a ticket, in order:
+
+6. **The sidebar regrouped** on Chattr's index: Dashboard, Caixa, Identities, Collections; Group
+   Texts; Documents ▸ PDF under Collections; the chevrons, colours and drag and drop kept (R5).
+   *Gate.*
+7. **The dashboard** as the index's first view, from Caixa's numbers (R4). *Gate.*
+8. **Kinds on the index:** kinds passed to Chattr, square faces, kind chips, setting the kind
+   (`people.kind`) (R6). *Gate.*
+9. **The filter, sort and letter rail** on the identity views, and the tile text's hierarchy (R6).
+   *Gate.*
+10. **The index's long lists as data:** tiles, groups and mail from pieces, first screens in the
+    HTML, drawing only what is on screen (R3). *Gate: nothing looks different.*
+11. **The identity page:** the left bar, one calendar, chips, the address, documents among the
+    entries, tools when served (R8). *Gate.*
+12. **The PDF page:** the box's sidebar, one heat map, filter buttons, search (R7). *Gate.*
+13. **Names to match, the view:** the table, one count, word tags by name only (R10). *Gate.*
+14. **Find:** the find index and the box in the sidebar (R11). *Gate.*
+15. **Read-only and both modes, end to end:** tools hidden when read-only; Playwright checks of
+    what the gates approved, beside today's tests (R12). *Gate.*
+16. **Documentation and the testing guide**, after the gates are approved: README, the box README,
+    `docs/Documentation/Collector.md` (how a new source joins), Development.md, the completion
+    report.
 
 ## Risks and assumptions
 
-- **Chattr's split.** Chattr's person and group pages give way to data in a box. Chattr's own
-  tests must keep both paths, and conversation pages must still link back to the right identity
-  page.
-- **Identity pages need scripts beyond the latest year.** From disk with scripts off, an identity
-  page shows its latest year only (D7). This is accepted; every link still works.
-- **Porting today's index authoring.** About 1,000 lines of tested behaviour in Chattr's
-  `index.js` move into the shell. The end-to-end tests of today's index become the shell's, so
-  nothing is lost.
-- **Rendered entries in data.** Entries are rendered by Chattr's and Caixa's templates, which
-  escape everything a message says. The pieces are inserted as that HTML, never built from raw
-  text.
-- **Safari from disk.** Script-tag loading from `file://` is assumed to work in Safari, as it does
-  in Chromium. This is checked early, in ticket 8, on the maintainer's Mac.
-- **Redraw time.** 5,000 identity pages must not all redraw on each change. Fingerprints keep
-  redraws to the pages a change touches.
-- **Authors at once (D8).** About 1,600 organized-name authors become identities, mostly
-  businesses. Merging duplicates (`Banco Atlântico` and `Banco Atlântico SA`) is left to Names to
-  match and merge.
+- **Chattr's index.js is about 1,000 lines of tested behaviour.** Changes go in small steps, each
+  run against today's end-to-end tests.
+- **Large person pages** (33,000 entries) stay as Chattr draws them; filtering works on what is in
+  the page. Splitting them into per-year data is later work.
+- **Safari from disk:** script-tag loading of pieces from `file://` is assumed to work as in
+  Chromium; checked by the maintainer at ticket 10's gate.
+- **Authors at once (D8):** about 1,600 organized-name authors became identities, mostly businesses;
+  duplicates are merged in Names to match and on the index.
 
 ## Decisions
 
-- **D1 (2026-11-30): shell and sections.** A dashboard of fixed-size cards; each sidebar entry a
-  section page with its data beside it; the same pages from disk and served.
+- **D1 (2026-11-30, superseded 2026-12-01): shell and sections.** Replaced by D16.
 - **D2: sidebar names.** **Caixa** (All, Unrecognized, Unassigned), **Identities** (the four
   categories), **Collections** (Group Texts, Mail, Documents ▸ PDF, later sources). "Groups"
   becomes **Group Texts**; "Conversations" is retired.
 - **D3: identities, not people.** Identities have a kind (person, business, organization; places
   later). The `people` table keeps its name.
-- **D4: Caixa owns the shell.** Chattr hands its lists and entries as data in a box, and stays
-  independent on its own.
+- **D4 (superseded 2026-12-01): Caixa owns the shell.** Chattr keeps drawing the index and person
+  pages (D16).
 - **D5: the first ticket** puts the PDFs on today's index, in this project.
-- **D6: data files are scripts.** They load by script tag from disk and by fetch when served,
-  under the box's current script policy.
-- **D7: Caixa draws every identity page** as a shell (left bar, calendar), with each source's
-  entries per year as data. PDF-only identities get pages; large pages stay small.
+- **D6: data files are scripts.** They load by script tag from disk and by fetch when served, under
+  the box's current script policy. They now hold the index's long lists.
+- **D7 (superseded 2026-12-01): Caixa draws every identity page.** Chattr's person page is extended
+  instead (R8).
 - **D8: authors.** Authors from the owner's organized file names become identities at once, as a
   business unless a person of that name exists. Model-found authors wait as found names.
-- **D9: handles later.** Names to match covers authors and tags in file names now. Handles,
-  photo tags and video tags join it later, through the same table.
-- **D10: sections beside their content.**
-  - `People/People.html` (identities), with the categories and subcategories as views of it;
-  - `Groups/Group Texts.html`;
-  - `Mail/<account>/<account>.html` (a new top-level `Mail/` folder for the account pages; the
-    mail itself stays with its people);
-  - `Documents/PDF/PDF.html`.
-
-  Each section's data files sit beside its page.
-- **D11: a hidden `.data/` folder** beside each section page holds its data files (for example
-  `People/.data/`), out of sight in Finder.
-- **D12: categories are views.** All, Unrecognized, Unassigned, the categories and subcategories
-  are views of `People/People.html`, chosen by the address.
-- **D13: Recently added** shows the last five imports.
-- **D14: no full-scale tests in this project.** The size budget is the design target; tests at
-  400,000 items and 5,000 identities come later.
+- **D9: handles later.** Names to match covers authors and tags in file names now. Handles, photo
+  tags and video tags join it later, through the same table.
+- **D10 (revised 2026-12-01): where things are.** The identity views, Group Texts, Mail and Names to
+  match are views of `index.html`, as today's categories are; Documents ▸ PDF stays
+  `Documents/PDF/PDF.html`.
+- **D11: a hidden `.data/` folder** beside `index.html` holds the index's pieces, out of sight in
+  Finder.
+- **D12 (revised 2026-12-01): categories are views** of `index.html`, as today.
+- **D13 (revised 2026-12-01): Recently added** shows the last five imports that added something.
+- **D14: no full-scale tests in this project.** The size budget is the design target.
 - **D15 (2026-11-30, the maintainer): long jobs always use several workers**, wherever the work
   can be shared out: as many at once as the Workers setting (up to 12). Work that waits on a model,
   the network or the disk is never done one item at a time; what must stay serial (the database,
   moving files, the session log) is saved on one thread as each answer comes
   (`caixa.parallel.in_parallel`). First applied to reading and embedding documents (hot fix
   `20261130-22`).
+- **D16 (2026-12-01, the maintainer): build onto what exists.** Chattr's index and person pages and
+  Caixa's document pages are extended with the approved design; nothing is replaced by a new
+  subsystem. Caixa's additions reach Chattr through the hooks it already uses.
+- **D17 (2026-12-01, the maintainer): the screen shows only what the box holds.** Planning for
+  future sources lives in the code, never as placeholders on the screen.
+- **D18 (2026-12-01, the maintainer): UI review gates.** Every ticket that changes a screen stops at
+  a gate with screenshots for the maintainer, and is done only when approved (R16). No test of
+  today's behaviour is retired or rewritten to pass without the maintainer's agreement.
 
 ## Open questions
 
