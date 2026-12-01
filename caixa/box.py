@@ -35,41 +35,22 @@ FOLDERS = ("People", "Groups", INBOX)
 LAYOUT = 2
 README = """# {name}
 
-This folder is a box made with Caixa: a person's messages, mail, documents and other records, kept
-in plain files that open without any special software.
+This folder is a box made with Caixa: a person's messages, mail and other records, kept in plain
+files that open without any special software.
 
-**Start with `index.html`.** It is the box's home: what the box holds at a glance (items, people
-and organizations, its size, its years), a card for each collection, and what needs you. The
-sidebar on every page leads to everything:
-
-- **Caixa:** everyone in the box (All), those not recognized yet, and those not sorted into a
-  category yet. **Names to match** lists the names imports found (the authors of documents, the
-  tags in file names) that could be people or organizations.
-- **Identities:** Family, Friends, Business and Acquaintances, each with its subcategories.
-- **Collections:** Group Texts, Mail by account, and Documents.
-- The **find** box finds a name, a title or a tag.
-
-Every person, business and organization has a page of their own (`People/<Name>/<Name>.html`):
-everything from them or about them, every year and every source, with a calendar of their weeks.
-
-Where things are:
-
-- `People/` has one folder per person: their page, and a folder for each source (iMessage,
-  WhatsApp, Voicemail, …) with the files it brought, named by date.
+- `People/` has one folder per person: a page named after them with everything from them, every
+  year and every source, and a folder for each source (iMessage, WhatsApp, Voicemail, …) with the
+  files it brought, named by date.
 - `Groups/` is the same for group conversations.
 - Mail lives with its people: `People/<Person>/Mail/<Account>/`, one page per conversation, with
-  its attachments in `Attachments/` beside them. `Mail/` lists each account's conversations.
+  its attachments in `Attachments/` beside them.
 - `Documents/` holds documents such as PDFs, by format, year and author:
   `Documents/PDF/<year>/<author>/(date) Title - Author.pdf`. Those whose author or date is not
   known yet wait in `Documents/PDF/Unrecognized/`. The original files were never moved or changed.
 - `Inbox/` is where you drop an export (a .zip or a folder) for Caixa to import.
-- The hidden `.data/` folders beside some pages hold their lists, in pieces, so that no page grows
-  too large to open.
 - `.caixa/` is Caixa's own working data. Everything above it is yours to keep, copy and open.
 
-**To read**, open `index.html` in a web browser: every page works from the folder, with no internet
-and nothing running. **To add more, or to change things** (sort people, merge two who are the same,
-match a name), open the box in Caixa: the same pages then show their tools.
+To add more, use Caixa. To read, just open a page in a web browser.
 """
 
 
