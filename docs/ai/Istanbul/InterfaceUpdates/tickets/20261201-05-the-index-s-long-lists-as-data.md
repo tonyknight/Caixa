@@ -13,7 +13,7 @@ parent:
 depends_on:
 - 20261201-04-the-filter-sort-and-letter-rail
 subtasks: []
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -59,7 +59,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 Design: a list short enough (`INLINE_LIMIT`, 250) stays whole in the page, as today. A longer one keeps its first `FIRST_SCREEN` rows (60; mail 100) in the HTML and the rest goes to `.data/<list>-<n>.js` pieces of at most 2 MB, each row the HTML of its tile (one markup, from `tiles.html`, for the page and the pieces). The page's script loads the pieces (script tags from disk, fetch when served), makes every row an element held in memory, and attaches only the rows near the screen (never more than about 500), so the selection, the range, merge and naming work on the whole list while the page holds a window of it.
 
@@ -71,7 +71,7 @@ Verify: `cd tools/chattr && python -m pytest -q tests`
 ### T02: The page: loader, windowed lists, and the guards while the rest is loading
 Files: `tools/chattr/src/chattr/templates/index.js` (`load`, `wrap`, `windowed`, mail rows, `complete`), `index.html` (styles for the windows), `caixa/web.py` (nothing expected: the pieces are fetched as text)
 Verify: `cd tools/chattr && python -m pytest -q tests && cd ../../web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
-- [ ] done
+- [x] done
 
 ### T03: A big box: from disk, from a static server and from Caixa; the size and the scroll
 Files: `tools/chattr/tests/bigbox.py` (new: synthetic identities and mail), `web/tests/e2e-big.test.ts` (new), `tests/test_dashboard.py` if Caixa's own overview needs a line
@@ -94,3 +94,6 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-01
+T01 and T02 done: pieces beside the index (first 60 rows in the page, the rest in .data/*.js of at most 2 MB, written only when changed), loaded by script tag from disk and by fetch when served; every row an element held in memory; a wall attaches only the rows near the screen (never more than about 20 rows around it). 5,000 identities and 20,000 mail conversations: index.html 191 KB. All existing browser tests also pass when forced onto the pieces and windows with CHATTR_INLINE_LIMIT=3 CHATTR_FIRST_SCREEN=2 CHATTR_WINDOW=4, but 'merges by dropping one person onto another' (it drops onto a tile that is not in the current view: its tiles are not in the page then, as they should not be).
