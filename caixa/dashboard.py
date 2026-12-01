@@ -81,6 +81,16 @@ def kinds(box: Box) -> str:
     )  # fmt: skip
 
 
+def identity_kinds(box: Box) -> dict[str, str]:
+    """{name: kind} for the identities that are not people (the index draws their faces square)."""
+    return {
+        str(name): str(kind)
+        for name, kind in _rows(
+            box, "SELECT name, kind FROM people WHERE is_owner = 0 AND kind != 'person'"
+        )
+    }
+
+
 def needs(box: Box) -> list[dict[str, Any]]:
     """What waits for the owner that only the master knows (Chattr adds the identities to sort)."""
     waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending'")
@@ -122,8 +132,9 @@ def overview(box: Box) -> dict[str, Any]:
         "needs": needs(box),
         "recent": recent(box),
         "kinds": kinds(box),
+        "identity_kinds": identity_kinds(box),
         "sidebar": str(box.caixa_dir / "sidebar.html"),  # (kept for the document pages)
     }
 
 
-__all__ = ["documents", "kinds", "needs", "overview", "recent"]
+__all__ = ["documents", "identity_kinds", "kinds", "needs", "overview", "recent"]

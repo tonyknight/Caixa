@@ -1,19 +1,20 @@
 ---
 id: 20261201-03-kinds-on-the-index
-title: "Kinds on the index"
+title: Kinds on the index
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-01
 updated: 2026-12-01
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261201-01-the-sidebar-regrouped
 subtasks: []
+current_task: T02
+plan_status: in-progress
 ---
-
 ## Description
 
 Show identities' kinds on the index (R6, D3): Caixa passes each identity's kind to Chattr with its
@@ -53,8 +54,16 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: Kinds reach the index; square faces; kind chips; Kind buttons when served
+Files: `tools/chattr/src/chattr/pages.py`, `templates/index.html`, `index.js`, `tiles.css`, `caixa/dashboard.py`, `caixa/service.py` (`people.kind`), `tests/test_render_pages.py`, `tests/test_dashboard.py`, `tests/test_service_people.py`
+Verify: `cd tools/chattr && python -m pytest -q tests`
+- [x] done
+### T02: The gate: screenshots, then the maintainer's approval
+Files: `tickets/screenshots/20261201-03-kinds-on-the-index/`
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
 
 ## Completion report
 
@@ -67,3 +76,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-01
+Built and tested (Chattr 922, Caixa 82, browser 22, none modified). Screenshots in tickets/screenshots/20261201-03-kinds-on-the-index/ (light and dark, disk and served: All mixed, the Businesses chip on within Business, a served selection with the Kind buttons and the change saved). Waiting at the UI gate. The tile's data-kind is last among its attributes because e2e-categories matches data-category and data-items side by side.

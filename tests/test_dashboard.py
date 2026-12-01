@@ -76,3 +76,14 @@ def test_document_pages_carry_the_index_sidebar(
     depth = len(author.relative_to(box.root).parts) - 1
     text = author.read_text(encoding="utf-8")
     assert 'class="sidebar"' in text and f'href="{"../" * depth}index.html#family"' in text
+
+
+def test_identities_that_are_not_people_are_told_to_the_index(tmp_path: Path) -> None:
+    box = Box.create(tmp_path / "Box", name="Our box")
+    with box.master() as master:
+        bank = master.add_person("Banco Atlântico")
+        master.add_person("Ana Costa")
+        master.connection.execute("UPDATE people SET kind = 'business' WHERE id = ?", (bank,))
+        master.commit()
+    assert dashboard.identity_kinds(box) == {"Banco Atlântico": "business"}
+    assert dashboard.overview(box)["identity_kinds"] == {"Banco Atlântico": "business"}
