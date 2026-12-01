@@ -36,7 +36,9 @@ cloud account or even on Caixa itself.
    each platform's database rather than for people. Collectors rename, date, fix and organize
    that data, **dates first, people second**.
 2. **The box** is where the result lives: a folder of ordinary files (pages, photos, recordings)
-   with a database beside it that keeps everything findable and connected.
+   with a database beside it that keeps everything findable and connected. Its pages open in any
+   browser straight from the folder, and the same pages show their tools when Caixa is running
+   (see [The box's pages](#the-boxs-pages)).
 3. **A personal model** is a small, open, local AI that becomes the expert on that person. It
    answers from the box and cites the original messages, photos and documents. *(Planned.)*
 4. **A harness** runs the whole thing on your own computer, in a web browser, so a person can
@@ -229,12 +231,13 @@ logged. A read-only mode (`caixa worker --read-only`) already exists as the grou
 
 ## Where the project is
 
-Caixa is in early development; version 0.5.0 closed its first project (Phase 1, the collectors), and version 0.5.1 its second (Phase 1.5, mail without the noise, 2026-11-24). This is what exists today, and what does not. The story so far, the issues met along the way and the backlog are in [`Development.md`](Development.md).
+Caixa is in early development; version 0.5.0 closed its first project (Phase 1, the collectors), and version 0.5.1 its second (Phase 1.5, mail without the noise, 2026-11-24). PDF documents (2026-11-30) and the box's new pages (InterfaceUpdates, 2026-12-01) followed. This is what exists today, and what does not. The story so far, the issues met along the way and the backlog are in [`Development.md`](Development.md).
 
 | | Status |
 | --- | --- |
 | **Message collectors** (iMessage, WhatsApp, Messenger/Instagram, mail, Google Voice, voicemail) | Built and tested against synthetic exports in every format; iMessage, Messenger, Google Voice, iPhone voicemail and mail also tried by the maintainer on real exports |
 | **Mail without the noise** (Phase 1.5): read an mbox, Clean mail, Sort mail, import the chosen conversations, summaries (Apple Intelligence first), the Reduced mbox; changes on the people page drawn together with **Update the pages** | Built, tested on a synthetic noisy mailbox and in a real browser, and used by the maintainer on real mailboxes in a box of 48,000 pages |
+| **The box's pages** (InterfaceUpdates): a dashboard as the box's home, one sidebar on every page (Caixa, Identities, Collections), identities as people, businesses and organizations each with a page of their own, Names to match, find, and every list as data in pieces, so a page stays small at 400,000 items and 5,000 identities; from disk, and through `caixa serve` with its tools | Built, tested in a real browser from disk, served, read-only and with scripts off; to be tried by the maintainer in Safari and on real boxes |
 | **PDF documents** (Phase 1.5 - PDF): import, OCR of scans, validation, archival names by year and author, reading by a local model with checked evidence, review and corrections, tags, search by words and by meaning, Ask with checked citations, documents on person pages | Built, tested on a synthetic family of PDFs and in a real browser; to be tried by the maintainer on a Mac with real documents |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
@@ -250,8 +253,9 @@ The known gaps of the collectors (for example, that iMessage attachments still i
 fetched) are listed in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#known-limitations).
 Each project's briefing, requirements and ticket history are in
 [`docs/ai/Istanbul/Phase1-Collector/`](docs/ai/Istanbul/Phase1-Collector/) and
-[`docs/ai/Istanbul/Phase 1.5 - Mbox/`](docs/ai/Istanbul/Phase%201.5%20-%20Mbox/) and
-[`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/).
+[`docs/ai/Istanbul/Phase 1.5 - Mbox/`](docs/ai/Istanbul/Phase%201.5%20-%20Mbox/),
+[`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/) and
+[`docs/ai/Istanbul/InterfaceUpdates/`](docs/ai/Istanbul/InterfaceUpdates/).
 
 ## Installation
 
@@ -392,6 +396,43 @@ again and you land where you were; `caixa serve` reopens your last box (or pass 
 wanted, and `caixa doctor` (or **Create a report** in the browser) makes a report you can paste, with
 no names, numbers or messages in it. Details are in
 [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#when-something-does-not-work).
+
+## The box's pages
+
+A box is read in a web browser, from its own folder, by anyone: **open `index.html`**. It needs no
+internet and nothing running. With Caixa running (`caixa serve`), the same pages show their tools.
+
+- **The dashboard** (`index.html`) is the box's home: what it holds (items, identities, its size on
+  disk, its years), the years by source, one card per collection (the same size, whatever it holds;
+  dashed for a source not imported yet), identities by category and kind, what needs you, and the
+  last imports. It never lists people or messages, so it stays small however large the box grows.
+- **One sidebar on every page**: **Caixa** (All, Unrecognized, Names to match, Unassigned),
+  **Identities** (Family, Friends, Business, Acquaintances, and their subcategories) and
+  **Collections** (Group Texts, Mail by account, Documents ▸ PDF; Photos, Video, Audio and Notes
+  are shown as not yet). Its counts are the same everywhere. A **find** box finds names, other
+  names, titles and tags.
+- **Identities** are people, businesses and organizations. `People/People.html` shows them as
+  tiles, in views for All, Unrecognized, Unassigned and each category, with a filter, kinds, a sort
+  and a letter rail. Each has a page, `People/<Name>/<Name>.html`: years and sources to combine,
+  a calendar of the weeks (a week jumps to its entries), the people and groups in common, and
+  every entry from them or about them, by year. A document's author is an identity, and so is a
+  person a file name names (`[Ana Costa]`).
+- **Names to match** lists the names imports found that could be identities (documents' authors,
+  tags in file names), with each one's best match and why.
+- **Every list is data in pieces**, beside its page in a hidden `.data/` folder (at most 2 MB a
+  piece), loaded by script tags from disk and fetched when served. Only the pieces needed load:
+  the identity page's years, find's first letter.
+
+**Served**, the pages also let you sort identities (select with ⌘ or Shift, or draw a box; drag them
+onto a category; merge one into another by dropping it there), make subcategories, rename, set the
+kind, name handles, match names, and search inside documents. Changes wait for **Update the
+pages**, and wait too while Caixa is working, with a bar saying what it is doing. `caixa serve
+--read-only` shows the pages with no tools. With scripts off, every link still works and each list
+shows its first page.
+
+A box made before these pages is redrawn as them the first time it is opened. Only the pages Caixa
+itself wrote are replaced. How a new source joins the pages (the section contract) is in
+[`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#adding-a-source-the-section-contract).
 
 ## Chattr and its mirror
 
