@@ -3,17 +3,16 @@ id: 20261130-21-documentation
 title: Documentation
 type: chore
 priority: low
-status: in-progress
+status: done
 created: 2026-11-30
 updated: 2026-12-01
-closed:
+closed: 2026-12-01
 notes: ''
 parent:
 depends_on:
 - 20261130-20-two-modes-end-to-end
 subtasks: []
-plan_status: in-progress
-current_task: T04
+plan_status: done
 ---
 ## Description
 
@@ -22,9 +21,9 @@ contract), the testing guide and Development.md.
 
 ## Acceptance criteria
 
-- [ ] README and the box README describe the dashboard, sections, identities and the two modes.
-- [ ] `docs/Documentation/Collector.md` has a section on adding a source through the section contract.
-- [ ] The completion report's testing guide covers every ticket; Development.md records the project.
+- [x] README and the box README describe the dashboard, sections, identities and the two modes.
+- [x] `docs/Documentation/Collector.md` has a section on adding a source through the section contract.
+- [x] The completion report's testing guide covers every ticket; Development.md records the project.
 
 ## Context
 
@@ -36,8 +35,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T04
+Status: done
+Current task: 
 
 ### T01: README and the box README
 
@@ -68,13 +67,30 @@ Current task: T04
 - Files: `Development.md`.
 - GREEN: the project's section (what we set out to do, what was built, hot fixes, decisions),
   the issues it taught us, "Where things stand", and the backlog.
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+  - **README:** a new section, "The box's pages" (the dashboard, the sidebar, identities and their
+    pages, Names to match, find, data pieces, both modes, read-only, scripts off, existing
+    boxes), the box in "How Caixa works", and the project in "Where the project is".
+  - **The box README** a new box gets: start with `index.html`, the sidebar's sections,
+    identities' pages, `.data/`, and reading from the folder versus changing in Caixa.
+  - **Collector.md:** "The box's index page" becomes "The box's pages", and a new section,
+    "Adding a source: the section contract", gives the `Section` fields, a sketch for photos,
+    and what a section must keep to.
+  - **The completion report:** `(2026-11-30) InterfaceUpdates Completion.md`, named as the
+    earlier project's. It has a summary, scope, what was built, deviations, issues, known
+    limitations, verification, and a testing guide covering every ticket, Safari included.
+  - **Development.md:** the timeline, the project's section (what we set out to do, what was
+    built, the hot fixes, D1–D15), its issues, "Where things stand", the backlog, and "Next",
+    where the next project is left to the maintainer to name.
+- **Files:** `README.md`, `caixa/box.py`, `docs/Documentation/Collector.md`, `Development.md`, the
+  new completion report.
+- **Errors:** none.
+- **Verify:** `tests/test_collector_contract.py` (which makes boxes, and so their README): 33
+  passed. `bora dev lint`: no issues. Every link added points at a file or heading that exists.
+- **Review:** clean.
 
 ## Notes
 

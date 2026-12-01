@@ -93,6 +93,8 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-11-28 | `prepare` folded into the import (D31, five tickets); `prepare` becomes its dry run, writing a preview at the box's root. |
 | 2026-11-29 → 11-30 | The first full import (about 2,100 well-named PDFs): four hot fixes (authors and tags read wherever a name holds them, identical files, the source's metadata kept, OCRmyPDF's messages kept). |
 | 2026-11-30 | Phase 1.5 - PDF complete: 39 tickets, merged to `working`. A design session for the box's pages at scale and identities opens `Istanbul/InterfaceUpdates`. |
+| 2026-11-30 | InterfaceUpdates Requirements approved (D1–D15); the first tickets built. Hot fixes: every long job uses the Workers setting (D15). The maintainer imports about 2,100 PDFs with them. |
+| 2026-12-01 | The rest of the board: Names to match, find, existing boxes moved to the shell, both modes end to end, documentation. InterfaceUpdates complete: 23 tickets. |
 
 ---
 
@@ -380,7 +382,97 @@ before the merge. Testing the import with identities assigned to the documents' 
   (2026-11-28): organized file names, the date the only part ever replaced. D31 (2026-11-28):
   `prepare` folded into the import, and made its dry run.
 
+## InterfaceUpdates: the box's pages and identities (2026-11-30 to 2026-12-01)
+
+Project files: [`docs/ai/Istanbul/InterfaceUpdates/`](docs/ai/Istanbul/InterfaceUpdates/), with its
+completion report and testing guide.
+
+### What we set out to do
+
+The maintainer's points after the PDF project:
+
+- the 17 MB `index.html`;
+- PDFs apart from everything else;
+- a consistent way for future sources (photos, video, audio, Obsidian) to join;
+- everything connected to identities (people, businesses, organizations);
+- static pages and pages with Caixa running;
+- a dashboard with fixed-size cards;
+- a sidebar of Caixa, Identities and Collections;
+- scale: 50 GB, 400,000 items, 5,000 identities.
+
+The design session (2026-11-30) chose a **shell with sections** over a single page.
+
+### What was built (tickets 01–21)
+
+- **Identities in the master** (migration 8):
+  - `people.kind`;
+  - the roles `author` and `named`;
+  - found names waiting for a decision (`found_names`).
+
+  Organized authors become identities at once, model-found authors wait, and file-name tags
+  naming an identity link to it. Decisions are made in Names to match, the service or
+  `caixa identities`.
+- **The shell** (`caixa/shell/`):
+  - a section contract;
+  - one base page with the sidebar and find;
+  - the dashboard;
+  - the identities page, with authoring;
+  - Group Texts, Mail by account, Documents ▸ PDF;
+  - every identity's page (filters, calendar, entries by year, in common);
+  - Names to match;
+  - every list as data pieces in `.data/`, loaded by script tag from disk and fetched when
+    served.
+- **Chattr in a box** writes data and conversation pages only; the shell draws the rest, after
+  every import, refresh and undo. Existing boxes move on their first opening.
+- **Both modes**:
+  - from disk;
+  - served with tools;
+  - read-only;
+  - scripts off.
+
+  A pause while Caixa works, tried end to end in Chromium (`web/tests/e2e-box.test.ts`).
+
+### Hot fixes (tickets 22 and 23, 2026-11-30)
+
+The PDF import's enriching stage ran on one worker of twelve. Every long job now shares out its
+waiting over the Workers setting and keeps saving on one thread (`caixa.parallel.in_parallel`):
+
+- reading and embedding documents;
+- reprocessing OCR, in processes;
+- summaries and translation with a local endpoint;
+- the dry run's two imports.
+
+The rule is D15, and AGENTS.md's "Long jobs".
+
+### Decisions (recorded in the Requirements)
+
+- D1: a shell with sections. D2: the sidebar's names (Caixa, Identities, Collections; Group Texts).
+- D3: identities have a kind. D4: Caixa owns the shell; Chattr hands it data.
+- D6: data files are scripts (`Caixa.piece(...)`), so they load from disk.
+- D7: Caixa draws identity pages. D8: organized authors are identities at once; the model's wait.
+- D9: handles in Names to match later. D10: section pages beside their content.
+- D11: a hidden `.data/` folder. D12: categories are views of one identities page.
+- D13: Recently added shows the last five imports. D14: no full-scale tests this project.
+- D15: long jobs always use the Workers setting.
+
 ## Issues we ran into, and what they taught us
+
+### InterfaceUpdates
+
+| Issue | Cause | What we did |
+| --- | --- | --- |
+| Enriching took hours on a twelve-core Mac | Documents were read one at a time | `in_parallel` for every long job (D15) |
+| Of two near-identical documents, which got " (2)" varied | Parallel answers were saved as they came | `in_parallel(ordered=True)`: saved in item order, stops still tight |
+| A uniqueness error on a found name, now and then | A redraw on opening and a correction added the same name at once | `INSERT OR IGNORE`, then read it back |
+| Handles and unnamed addresses lost their pages | Chattr stopped drawing person pages in a box | The shell draws a page for everyone Chattr met |
+| Removed people came back as tiles | The shell did not read the removed list | The removed list is honoured everywhere in the shell |
+| Served-only buttons showed from disk | A class's `display` overrode `hidden` | `[hidden]` always wins |
+| Mail counted 0 after a direct import | Counts came from the master's threads, pages from Chattr's lists | Both from Chattr's lists |
+| 35 older tests failed with data mode on | They read Chattr's index and person pages | Each checks the same behaviour on the shell's pages |
+
+**What it taught us:** a page that must work from disk and served needs both tried, in a browser,
+from the start; and a rule about parallel work (D15) is worth stating once, in AGENTS.md, rather
+than rediscovering it per job.
 
 ### Phase 1.5 - PDF
 
@@ -458,6 +550,8 @@ before the merge. Testing the import with identities assigned to the documents' 
 
 - **Version** 0.5.1 (Phase 1.5's release, tagged `v0.5.1`; Phase 1 was 0.5.0); Chattr 2.0.0.
   Phase 1.5 - PDF is complete and merged into `working` (2026-11-30), not yet released.
+  InterfaceUpdates is complete on `2026-Istanbul/InterfaceUpdates` (2026-12-01), to be merged into
+  `working` after the full suite; the maintainer then tries it on the Mac (its testing guide).
 - **Tests**: 2,221 Python tests, Caixa's and Chattr's (run with `PYTHONUNBUFFERED=1`; the final
   full run on 2026-11-30 found one failure, fixed and checked with its own tests); 287 tests of
   the window (unit and end-to-end against the real `caixa serve` in Chromium).
@@ -477,8 +571,14 @@ Items to plan into future projects. Each names where it came from.
 
 - **PDF support**: complete in Phase 1.5 - PDF and merged into `working`; released after the
   maintainer tests it with identities in `Istanbul/InterfaceUpdates`.
-- **`Istanbul/InterfaceUpdates`** (next): the box's pages at scale and identities, from the
-  2026-11-30 design session.
+- **`Istanbul/InterfaceUpdates`**: complete (2026-12-01). From it:
+  - photos as the first new source through the section contract, with tags on photos as found
+    names (D3, D8);
+  - handles in Names to match (D9);
+  - the size checks at the target scale (R15, D14);
+  - sidebar counts that do not rewrite every shell page when one changes (its completion report,
+    *Known limitations*);
+  - Safari for the shell's pages, by the maintainer.
 - **The bake-off** between Apple Intelligence and the local models, scored from `prepare`'s
   reports and the session log's `.jsonl`, which first needs each document's item id (Phase 1.5 -
   PDF, `20261125-02`). Then: vision, and a memory of past layouts, for `prepare`.
@@ -541,16 +641,12 @@ Items to plan into future projects. Each names where it came from.
 
 ## Next
 
-**`Istanbul/InterfaceUpdates`**, on `2026-Istanbul/InterfaceUpdates`, from `working`. It starts
-from the 2026-11-30 design session:
+The next project is the maintainer's to name and choose. The candidates from the backlog:
 
-- the PDFs on the box's index straight after an import;
-- a dashboard of fixed-size cards and section pages that load their own data, so the index stays
-  small at 400,000 items and 5,000 identities, with the same pages from disk and with Caixa
-  running;
-- identities (people, businesses, organizations) that every source links to, with document
-  authors, photo tags and file-name tags matched to existing identities or made into new ones;
-- identity pages with their filters in a left bar and one calendar.
+- photos through the section contract, with their tags matched to identities;
+- the bake-off between Apple Intelligence and the local models;
+- tuning the PDF preprocessing on real documents.
 
-The maintainer then tests the PDF import with identities assigned, and Phase 1.5 - PDF is released
-with it. The briefing comes first, then the Requirements, then tickets, as for every project.
+First, InterfaceUpdates is merged into `working` once the full suite passes, and tried on the Mac
+with its testing guide; Phase 1.5 - PDF is released with it. The briefing comes first, then the
+Requirements, then tickets, as for every project.
