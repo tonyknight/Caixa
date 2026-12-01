@@ -79,3 +79,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-01
 Built and tested (Chattr 922, Caixa 82, browser 22, none modified). Screenshots: published as an artifact (the folder they were first kept in was removed, D22). Waiting at the UI gate. The tile's data-kind is last among its attributes because e2e-categories matches data-category and data-items side by side.
+
+### 2026-12-01
+Maintainer's comments, done: the kind chips were a mistake in the category views (the mockup had them only on All identities), where People or Businesses contradicted the category. Now: only on All and Unassigned, two chips (People, Businesses), no 'All kinds': pressing a chip again lets everyone back; counts small, orange, plain.

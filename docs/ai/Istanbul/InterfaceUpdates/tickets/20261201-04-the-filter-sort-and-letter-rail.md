@@ -78,3 +78,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-01
 Built and tested (Chattr 923, Caixa 90, browser 23; none modified, one browser test added). Screenshots: published as an artifact (the folder they were first kept in was removed, D22): filter by an alias, sort by most items, the rail at M, a tile close up; served and disk. The tile's name was already larger than its items-and-years line. At the gate.
+
+### 2026-12-01
+Maintainer's comments: the buttons below the filter bar are the kind chips of ticket 03 and are now only on All and Unassigned (see ticket 03). Counts in the sidebar are small, plain and orange; white on the chosen row.

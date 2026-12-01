@@ -176,7 +176,8 @@ def view_context(
     busiest = max(months.values(), default=1)
     heat = [
         {"name": MONTHS[m - 1], "cells": [
-            {"level": 0 if not months.get((y, m)) else max(1, min(HEAT_LEVELS, -(-months[(y, m)] * HEAT_LEVELS // busiest))),
+            {"year": y,
+             "level": 0 if not months.get((y, m)) else max(1, min(HEAT_LEVELS, -(-months[(y, m)] * HEAT_LEVELS // busiest))),
              "title": f"{MONTHS[m - 1]} {y}: {months[(y, m)]} document{'' if months[(y, m)] == 1 else 's'}"
              if months.get((y, m)) else f"{MONTHS[m - 1]} {y}: none"}
             for y in heat_years]}

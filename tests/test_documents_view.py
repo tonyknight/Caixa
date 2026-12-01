@@ -137,7 +137,7 @@ def test_groups_unrecognized_and_no_review(viewed: Box) -> None:
     tiles = _tiles(page)
     assert tiles["Unrecognized"]["href"] == "Unrecognized/Unrecognized.html"
     assert tiles["Unrecognized"]["data-group"] == "unrecognized"
-    labels = re.findall(r'data-group="(\w+)" aria-pressed="\w+">([A-Za-z]+) <b>(\d+)</b>', page)
+    labels = re.findall(r'data-group="(\w+)" aria-pressed="\w+">([A-Za-z]+) <span class="cnt">(\d+)</span>', page)
     assert [(key, label) for key, label, _ in labels] == [
         ("all", "All"), ("matched", "Matched"), ("unrecognized", "Unrecognized"), ("unassigned", "Unassigned")
     ]
@@ -149,11 +149,14 @@ def test_groups_unrecognized_and_no_review(viewed: Box) -> None:
 def test_one_heat_map_by_month_in_four_steps(viewed: Box) -> None:
     page = _view(viewed)
     assert page.count('class="heatgrid"') == 1
-    cells = re.findall(r'<span class="c(?: l(\d))?" title="([A-Za-z]+ \d{4}): ([^"]+)"></span>', page)
+    cells = re.findall(r'<span class="c(?: l(\d))?" data-year="\d{4}" title="([A-Za-z]+ \d{4}): ([^"]+)"></span>', page)
     assert len(cells) % 12 == 0 and cells  # a row for each month, a column for each year
     assert {level for level, *_ in cells if level} <= {"1", "2", "3", "4"}
     assert any(title == "November 2024" and what == "1 document" for _, title, what in cells) or any(level for level, *_ in cells)
     assert ".l1 { background:#FFE600" in page and ".l4 { background:#FF8800" in page
+    # every year is named under its column when even (the first year may be odd: its label waits)
+    labels = re.findall(r'<span data-year="(\d{4})">(\d{4})?</span>', page)
+    assert labels and all((int(y) % 2 == 0) == bool(name) for y, name in labels)
 
 
 @needs_ocr
@@ -168,8 +171,9 @@ def test_the_authors_cover_every_document(viewed: Box) -> None:
 def test_the_tags_wait_in_a_popup(viewed: Box) -> None:
     page = _view(viewed)
     if 'class="pop tags-pop"' in page:
-        assert re.search(r'class="pill mode-or" aria-pressed="true">Or<', page)  # Or by default
-        assert 'class="pill mode-and" aria-pressed="false">And<' in page
+        # Or by default, a switch between Or and And, and no "Match" label beside them
+        assert re.search(r'class="m-or" data-on="true">Or<.*role="switch" aria-checked="false".*class="m-and" data-on="false">And<', page, re.S)
+        assert "Match" not in page.split('class="pop tags-pop"', 1)[1].split("</div>", 3)[1]
 
 
 @needs_ocr

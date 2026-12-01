@@ -15,12 +15,18 @@
 .doc-filter { flex:1; min-width:14rem; max-width:26rem; font:inherit; padding:.45rem .7rem; border:1px solid var(--line); border-radius:.6rem; background:var(--card); color:var(--fg); }
 .pill { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; font-size:.85rem; cursor:pointer; min-height:2.1rem; }
 .pill[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.cnt { font-size:.74em; font-weight:400; color:#FF8801; font-variant-numeric:tabular-nums; }
+.pill[aria-pressed="true"] .cnt { color:var(--on-accent); }
 .filters { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:0 0 .7rem; }
 .filters .groups { display:flex; flex-wrap:wrap; gap:.5rem; }
 .pop-wrap { position:relative; display:inline-block; }
 .pop { position:absolute; z-index:6; top:2.6rem; background:var(--card); border:1px solid var(--line); border-radius:.8rem; box-shadow:0 8px 24px var(--shadow); padding:.8rem; min-width:15rem; }
-.pop .head { display:flex; align-items:center; gap:.5rem; margin-bottom:.6rem; }
-.pop .head .mode { margin-left:auto; display:inline-flex; gap:.25rem; align-items:center; font-size:.78rem; color:var(--muted); }
+.pop .head { margin-bottom:.4rem; }
+.pop .modeline { display:flex; align-items:center; gap:.5rem; margin-bottom:.7rem; font-size:.85rem; color:var(--muted); }
+.pop .modeline [data-on="true"] { color:var(--fg); font-weight:600; }
+.mode-switch { position:relative; width:2.4rem; height:1.35rem; border-radius:999px; border:1px solid var(--line); background:var(--panel); cursor:pointer; padding:0; }
+.mode-switch i { position:absolute; top:.12rem; left:.15rem; width:.95rem; height:.95rem; border-radius:50%; background:var(--accent); transition:left .12s; }
+.mode-switch[aria-checked="true"] i { left:1.2rem; }
 .pop .choices { display:flex; flex-wrap:wrap; gap:.4rem; max-width:22rem; }
 .pop .years-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; max-height:13rem; overflow-y:auto; }
 .strip { margin-left:auto; display:flex; gap:.4rem; align-items:center; position:relative; }
@@ -36,7 +42,8 @@
 .heatgrid .c, .ramp i { height:.7rem; border-radius:2px; background:var(--line); display:block; }
 .ramp i { width:.9rem; }
 .l1 { background:#FFE600 !important; } .l2 { background:#FFC700 !important; } .l3 { background:#FFA700 !important; } .l4 { background:#FF8800 !important; }
-.axis { display:flex; justify-content:space-between; font-size:.72rem; color:var(--muted); margin-top:.25rem; }
+.heatyears { display:grid; gap:2px; margin-top:.3rem; }
+.heatyears span { text-align:center; font-size:.68rem; color:var(--muted); white-space:nowrap; overflow:visible; }
 .authors .gallery { margin-top:.6rem; }
 .authors .tile .meta { display:block; }
 .pop .head .k { white-space:nowrap; }
@@ -87,14 +94,15 @@
 <main>
 {% if heat_years %}<section class="box heat" aria-label="Documents by month">
 <div class="head"><span class="k">Documents by month</span><span class="ramp" aria-hidden="true">fewer <i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> more</span></div>
-<div class="heatgrid" role="img" aria-label="Documents per month, {{ heat_years[0] }} to {{ heat_years[-1] }}" style="grid-template-columns:repeat({{ heat_years | length }},minmax(0,1fr))">{% for row in heat %}{% for c in row.cells %}<span class="c{% if c.level %} l{{ c.level }}{% endif %}" title="{{ c.title }}"></span>{% endfor %}{% endfor %}</div>
-<div class="axis"><span>{{ heat_years[0] }}</span><span>{{ heat_years[-1] }}</span></div>
+<div class="heatgrid" role="img" aria-label="Documents per month, {{ heat_years[0] }} to {{ heat_years[-1] }}" style="grid-template-columns:repeat({{ heat_years | length }},minmax(0,1fr))">{% for row in heat %}{% for c in row.cells %}<span class="c{% if c.level %} l{{ c.level }}{% endif %}" data-year="{{ c.year }}" title="{{ c.title }}"></span>{% endfor %}{% endfor %}</div>
+<div class="heatyears" aria-hidden="true" style="grid-template-columns:repeat({{ heat_years | length }},minmax(0,1fr))">{% for y in heat_years %}<span data-year="{{ y }}">{% if y % 2 == 0 %}{{ y }}{% endif %}</span>{% endfor %}</div>
 </section>{% endif %}
 <div class="filters" hidden>
-<span class="groups">{% for g in groups %}<button type="button" class="pill" data-group="{{ g.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ g.label }} <b>{{ g.n }}</b></button>{% endfor %}</span>
+<span class="groups">{% for g in groups %}<button type="button" class="pill" data-group="{{ g.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ g.label }} <span class="cnt">{{ g.n }}</span></button>{% endfor %}</span>
 {% if tags %}<span class="pop-wrap"><button type="button" class="pill tags-button" aria-haspopup="true" aria-expanded="false">Tags <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3 5 7 8.5 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
 <div class="pop tags-pop" hidden role="dialog" aria-label="Tags">
-<div class="head"><span class="k">Known tags</span><span class="mode">Match <button type="button" class="pill mode-or" aria-pressed="true">Or</button><button type="button" class="pill mode-and" aria-pressed="false">And</button></span></div>
+<div class="head"><span class="k">Known tags</span></div>
+<div class="modeline"><span class="m-or" data-on="true">Or</span><button type="button" class="mode-switch" role="switch" aria-checked="false" aria-label="Tags: off means any of them (Or), on means all of them (And)"><i></i></button><span class="m-and" data-on="false">And</span></div>
 <div class="choices">{% for t in tags %}<button type="button" class="pill tag-choice" data-tag="{{ t.tag }}" aria-pressed="false">{{ t.tag }}</button>{% endfor %}</div>
 <div style="display:flex;margin-top:.6rem"><button type="button" class="pill tags-clear" style="margin-left:auto">Clear tags</button></div>
 </div></span>{% endif %}

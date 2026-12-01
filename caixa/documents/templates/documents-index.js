@@ -1,6 +1,7 @@
 /* The documents' index: the groups (All, Matched, Unrecognized, Unassigned), the tags (any of them, or
-   all), the year (five at a time, the chevrons opening the earlier and the later ones) and the
-   words typed keep the authors that match, each author's count and link following the year chosen.
+   all), the years (five at a time, the chevrons opening the earlier and the later ones; more than one
+   may be chosen) and the words typed keep the authors that match, each author's count and link
+   following the years chosen, and the heat map shows only those years.
    Opened in Caixa (under /box/), the search form searches every page's words through Caixa
    (documents.search), for the year chosen, and lists the pages found, each opening at its page;
    the Ask box asks the documents (documents.ask) and shows the model's answer, marked as a model's,
@@ -18,7 +19,8 @@
   var chosenBox = document.querySelector(".chosen");
   var years = JSON.parse(strip.getAttribute("data-years") || "[]");
   var size = parseInt(strip.getAttribute("data-window"), 10) || 5;
-  var state = { group: "all", tags: [], mode: "or", year: "", start: Math.max(0, years.length - size), pop: "" };
+  var state = { group: "all", tags: [], mode: "or", years: [], start: Math.max(0, years.length - size), pop: "" };
+  var heat = document.querySelector(".heatgrid"), heatYears = document.querySelector(".heatyears");
   function plain(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
   function make(tag, className, text) {
     var made = document.createElement(tag);
@@ -45,7 +47,7 @@
       var mine = (tile.getAttribute("data-tags") || "").split("|").filter(Boolean);
       var text = tile.getAttribute("data-words") || "";
       var ok = (state.group === "all" || tile.getAttribute("data-group") === state.group) &&
-        (!state.year || counts[state.year]) &&
+        (!state.years.length || state.years.some(function (y) { return counts[y]; })) &&
         words.every(function (word) { return text.indexOf(word) >= 0; });
       if (ok && state.tags.length) {
         var hits = state.tags.filter(function (t) { return mine.indexOf(t) >= 0; }).length;
@@ -55,20 +57,51 @@
       if (!ok) return;
       shown += 1;
       var total = 0;
-      Object.keys(counts).forEach(function (y) { if (!state.year || y === state.year) total += counts[y]; });
+      Object.keys(counts).forEach(function (y) { if (!state.years.length || state.years.indexOf(y) >= 0) total += counts[y]; });
       var n = tile.querySelector(".n");
       n.textContent = total.toLocaleString();
       n.parentNode.lastChild.textContent = total === 1 ? " document" : " documents";
       var hrefs = JSON.parse(tile.getAttribute("data-hrefs") || "{}");
-      if (state.year && hrefs[state.year]) tile.setAttribute("href", hrefs[state.year]);
+      var mine = state.years.filter(function (y) { return hrefs[y]; });
+      if (mine.length) tile.setAttribute("href", hrefs[mine[mine.length - 1]]);  // (the latest year chosen that it has)
     });
-    headline.textContent = (state.year || "Every year") + " \u00b7 " + shown.toLocaleString() + " author" + (shown === 1 ? "" : "s");
+    headline.textContent = (state.years.length ? state.years.slice().sort().join(", ") : "Every year") + " \u00b7 " + shown.toLocaleString() + " author" + (shown === 1 ? "" : "s");
+    heatMap();
     none.hidden = shown !== 0;
     chosen();
   }
+  // the heat map follows the years chosen (only their columns), and shows every year again with none
+  function heatMap() {
+    if (!heat) return;
+    var cells = heat.querySelectorAll(".c"), labels = heatYears.querySelectorAll("span");
+    var shownYears = [];
+    Array.prototype.forEach.call(labels, function (label) {
+      var year = label.getAttribute("data-year");
+      var on = !state.years.length || state.years.indexOf(year) >= 0;
+      label.hidden = !on;
+      if (on) shownYears.push(year);
+    });
+    Array.prototype.forEach.call(cells, function (cell) { cell.hidden = !(!state.years.length || state.years.indexOf(cell.getAttribute("data-year")) >= 0); });
+    var columns = "repeat(" + Math.max(1, shownYears.length) + ", minmax(0, 1fr))";
+    heat.style.gridTemplateColumns = columns;
+    heatYears.style.gridTemplateColumns = columns;
+    // every other year is named (the even ones), each under its own column
+    Array.prototype.forEach.call(labels, function (label) {
+      var year = Number(label.getAttribute("data-year"));
+      label.textContent = year % 2 === 0 || shownYears.length <= 3 ? String(year) : "";  // (a few years are all named)
+    });
+  }
   function chosen() {
     chosenBox.textContent = "";
-    chosenBox.hidden = !state.tags.length;
+    chosenBox.hidden = !state.tags.length && !state.years.length;
+    if (!state.tags.length && !state.years.length) return;
+    state.years.slice().sort().forEach(function (year) {
+      var chip = make("button", "pill", year + " \u00d7");
+      chip.type = "button";
+      chip.setAttribute("aria-label", "Remove year " + year);
+      chip.addEventListener("click", function () { pick(year); });
+      chosenBox.appendChild(chip);
+    });
     if (!state.tags.length) return;
     chosenBox.appendChild(document.createTextNode("Tagged " + (state.mode === "and" ? "with all of" : "with any of") + " "));
     state.tags.forEach(function (tag) {
@@ -102,8 +135,9 @@
   }
   function mode(which) {
     state.mode = which;
-    filters.querySelector(".mode-or").setAttribute("aria-pressed", which === "or" ? "true" : "false");
-    filters.querySelector(".mode-and").setAttribute("aria-pressed", which === "and" ? "true" : "false");
+    filters.querySelector(".mode-switch").setAttribute("aria-checked", which === "and" ? "true" : "false");
+    filters.querySelector(".m-or").setAttribute("data-on", which === "or" ? "true" : "false");
+    filters.querySelector(".m-and").setAttribute("data-on", which === "and" ? "true" : "false");
     apply();
   }
   function popup(which) {
@@ -116,12 +150,19 @@
     Array.prototype.forEach.call(filters.querySelectorAll(".tag-choice"), function (b) {
       b.addEventListener("click", function () { toggleTag(b.getAttribute("data-tag")); });
     });
-    filters.querySelector(".mode-or").addEventListener("click", function () { mode("or"); });
-    filters.querySelector(".mode-and").addEventListener("click", function () { mode("and"); });
+    filters.querySelector(".mode-switch").addEventListener("click", function () { mode(state.mode === "or" ? "and" : "or"); });
+    filters.querySelector(".m-or").addEventListener("click", function () { mode("or"); });
+    filters.querySelector(".m-and").addEventListener("click", function () { mode("and"); });
     filters.querySelector(".tags-clear").addEventListener("click", function () { state.tags = []; toggleTag(""); });
   }
   // --- years: five at a time; the chevrons open the years before and after them ---
-  function pick(year, start) { state.year = year; if (start !== undefined) state.start = Math.max(0, Math.min(start, Math.max(0, years.length - size))); state.pop = ""; if (tagsPop) tagsPop.hidden = true; years_(); apply(); }
+  // a year chosen is added to those chosen (or taken away); "" lets every year back
+  function pick(year, start) {
+    if (year === "") state.years = [];
+    else { var at = state.years.indexOf(year); if (at >= 0) state.years.splice(at, 1); else state.years.push(year); }
+    if (start !== undefined) state.start = Math.max(0, Math.min(start, Math.max(0, years.length - size)));
+    state.pop = ""; if (tagsPop) tagsPop.hidden = true; years_(); apply();
+  }
   function years_() {
     strip.textContent = "";
     if (!years.length) return;
@@ -132,8 +173,8 @@
     strip.appendChild(left);
     years.slice(first, last + 1).forEach(function (year) {
       var button = make("button", "yr", year); button.type = "button";
-      button.setAttribute("aria-pressed", state.year === year ? "true" : "false");
-      button.addEventListener("click", function () { pick(state.year === year ? "" : year); });
+      button.setAttribute("aria-pressed", state.years.indexOf(year) >= 0 ? "true" : "false");
+      button.addEventListener("click", function () { pick(year); });
       strip.appendChild(button);
     });
     var right = make("button", "chv"); right.type = "button"; right.setAttribute("aria-label", "Later years");
@@ -141,7 +182,7 @@
     right.addEventListener("click", function () { state.pop = state.pop === "right" ? "" : "right"; if (tagsPop) tagsPop.hidden = true; years_(); });
     strip.appendChild(right);
     var all = make("button", "pill", "All years"); all.type = "button";
-    all.setAttribute("aria-pressed", state.year === "" ? "true" : "false");
+    all.setAttribute("aria-pressed", state.years.length === 0 ? "true" : "false");
     all.addEventListener("click", function () { pick(""); });
     strip.appendChild(all);
     if (state.pop === "left" || state.pop === "right") {
@@ -235,8 +276,8 @@
     var params = { query: form.querySelector(".doc-search").value, limit: 50 };
     var kind = form.querySelector(".doc-type").value;
     if (kind) params.type = kind;
-    if (state.year) { params.date_from = state.year; params.date_to = state.year; }
-    if (!params.query.trim() && !kind && !state.year) { hits.textContent = ""; return; }
+    if (state.years.length) { var chosenYears = state.years.slice().sort(); params.date_from = chosenYears[0]; params.date_to = chosenYears[chosenYears.length - 1]; }
+    if (!params.query.trim() && !kind && !state.years.length) { hits.textContent = ""; return; }
     say("Searching…");
     fetch("/api/caixa/rpc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
       body: JSON.stringify({ method: "documents.search", params: params }) })

@@ -126,14 +126,18 @@ run('The documents view, from disk', () => {
       await page.locator('.strip .yr', { hasText: '2024' }).click()
       expect(await page.locator('.authors .headline').textContent()).toContain('2024')
       expect((await visible()).length).toBeGreaterThan(0)
+      // the heat map follows: only the chosen year's column shows, every year again with none
+      const columns = async () => await page.locator('.heatyears span:not([hidden])').count()
+      expect(await columns()).toBe(1)
       await page.getByRole('button', { name: 'All years' }).click()
       expect(await visible()).toEqual(everyone)
+      expect(await columns()).toBe(await page.locator('.heatyears span').count())  // (every year of the span)
       // the chevrons open the years the window does not show
       expect(await page.getByRole('button', { name: 'Earlier years' }).isDisabled()).toBe(years.length <= 5)
       // the tags, Or by default
       if (await page.locator('.tags-button').count()) {
         await page.locator('.tags-button').click()
-        expect(await page.locator('.mode-or').getAttribute('aria-pressed')).toBe('true')
+        expect(await page.locator('.mode-switch').getAttribute('aria-checked')).toBe('false')  // Or
         await page.locator('.tag-choice').first().click()
         expect((await visible()).length).toBeGreaterThan(0)
         expect(await page.locator('.chosen').isVisible()).toBe(true)
