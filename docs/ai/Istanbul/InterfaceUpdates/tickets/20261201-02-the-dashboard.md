@@ -1,19 +1,20 @@
 ---
 id: 20261201-02-the-dashboard
-title: "The dashboard"
+title: The dashboard
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-01
 updated: 2026-12-01
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261201-01-the-sidebar-regrouped
 subtasks: []
+current_task: T03
+plan_status: in-progress
 ---
-
 ## Description
 
 The index opens on a **Dashboard** view, as the mockup's Main screen shows (R4), in place of today's
@@ -57,8 +58,20 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T03
+
+### T01: Chattr draws the Dashboard view
+Files: `tools/chattr/src/chattr/pages.py` (`_overview`, `_extra_source`, `_stats(extra)`, `overview` through `render_index`, `render_pages`, `_index`), `commands.py` (`publish`, `publish_index`), `templates/index.html`, `templates/index.js`, `tests/test_render_pages.py`.
+Verify: `cd tools/chattr && python -m pytest -q tests`
+- [x] done
+### T02: Caixa gives it the documents, the names to match, the last imports and the kinds
+Files: `caixa/dashboard.py`, `caixa/collectors/chattr.py` (both `publish` and `publish_index` calls), `tests/test_dashboard.py`.
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashboard.py tests/test_documents_view.py tests/test_mail_index.py`
+- [x] done
+### T03: The gate: screenshots, then the maintainer's approval
+Files: `tickets/screenshots/20261201-02-the-dashboard/`.
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
 
 ## Completion report
 
@@ -71,3 +84,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-01
+T01-T02 built and tested (Chattr 919, Caixa dashboard/documents-view/mail-index 37, e2e 21, none modified). Screenshots in tickets/screenshots/20261201-02-the-dashboard/. Waiting at the UI gate. Open for the maintainer: (1) the index still opens on All, because opening on the Dashboard changes what e2e-categories expects at load; (2) All keeps its numbers and source table (now with a PDF row); (3) a box with only PDFs still has the small index, not Chattr's.

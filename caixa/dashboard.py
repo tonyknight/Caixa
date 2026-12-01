@@ -1,0 +1,134 @@
+"""What Caixa adds to the box's Dashboard (InterfaceUpdates R4, D21).
+
+Chattr draws the Dashboard from the messages and mail it holds. Caixa gives it what only the master
+knows: the documents (a source like the others), the names waiting to be matched, the last imports
+and how many identities are people or businesses. Every part is small whatever the box holds: counts,
+a month-by-month tally, a few names. Nothing here is shown for what the box does not hold.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from caixa.box import Box
+
+#: What the index points to for names waiting to be matched, until they have a page of their own.
+NAMES_HREF = "#unrecognized"
+
+
+def _rows(box: Box, sql: str) -> list[Any]:
+    if not box.master_path.exists():
+        return []
+    with box.master(read_only=True) as master:
+        try:
+            return master.connection.execute(sql).fetchall()
+        except Exception:  # an older database, before this table
+            return []
+
+
+def _day(text: str, last: bool) -> str:
+    """A document's date (YYYY-MM-DD, YYYY-MM or YYYY) as a day: its first, or its last."""
+    parts = text.split("-")
+    if len(parts) == 3:
+        return text
+    if len(parts) == 2:
+        return f"{text}-28" if last else f"{text}-01"
+    return f"{text}-12-31" if last else f"{text}-01-01"
+
+
+def documents(box: Box) -> dict[str, Any] | None:
+    """The PDF documents as a source: items, bytes, months, the authors with the most. None when
+    the box holds none."""
+    rows = _rows(box, "SELECT COALESCE(date, ''), size FROM documents WHERE format = 'pdf'")
+    if not rows:
+        return None
+    months: dict[str, int] = {}
+    dated: list[str] = []
+    for date, _size in rows:
+        date = str(date)
+        if len(date) >= 4 and date[:4].isdigit():
+            months[date[:7] if len(date) >= 7 else f"{date[:4]}-01"] = (
+                months.get(date[:7] if len(date) >= 7 else f"{date[:4]}-01", 0) + 1
+            )
+            dated.append(date)
+    authors = _rows(
+        box,
+        "SELECT a.name, COUNT(*) FROM documents d JOIN authors a ON a.id = d.author_id "
+        "WHERE d.format = 'pdf' GROUP BY a.id ORDER BY COUNT(*) DESC, a.name LIMIT 3",
+    )
+    known = int(
+        (_rows(box, "SELECT COUNT(DISTINCT author_id) FROM documents WHERE format = 'pdf' "
+                    "AND author_id IS NOT NULL") or [[0]])[0][0]
+    )  # fmt: skip
+    return {
+        "items": len(rows),
+        "files": len(rows),
+        "bytes": sum(int(size or 0) for _, size in rows),
+        "months": months,
+        "first": _day(min(dated), False) if dated else "",
+        "last": _day(max(dated), True) if dated else "",
+        "line": "PDF" + (f" · {known:,} author{'' if known == 1 else 's'}" if known else ""),
+        "top": [str(name) for name, _ in authors],
+    }
+
+
+def kinds(box: Box) -> str:
+    """"3,402 people · 1,610 businesses", or nothing where the box does not tell people apart."""
+    found = dict(
+        (str(kind), int(n))
+        for kind, n in _rows(box, "SELECT kind, COUNT(*) FROM people WHERE is_owner = 0 GROUP BY kind")
+    )
+    people, businesses = found.get("person", 0), found.get("business", 0) + found.get("organization", 0)
+    return " · ".join(
+        text for text in (
+            f"{people:,} {'person' if people == 1 else 'people'}" if people else "",
+            f"{businesses:,} business{'' if businesses == 1 else 'es'}" if businesses else "",
+        ) if text
+    )  # fmt: skip
+
+
+def needs(box: Box) -> list[dict[str, Any]]:
+    """What waits for the owner that only the master knows (Chattr adds the identities to sort)."""
+    waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending'")
+    return [
+        {"label": "Names to match", "count": int(waiting[0][0]) if waiting else 0,
+         "href": NAMES_HREF, "act": "Match"}
+    ]  # fmt: skip
+
+
+def _collector_name(key: str) -> str:
+    try:
+        from caixa.collectors.registry import discover
+
+        found = discover().get(key)
+        return str(found.info.name) if found is not None else key
+    except Exception:
+        return key
+
+
+def recent(box: Box) -> list[dict[str, str]]:
+    """The last five imports that added something (one that added nothing is not news). Every
+    messages source is recorded as Chattr's: it shows as Messages."""
+    return [
+        {"date": str(started)[:10],
+         "name": "Messages" if collector == "chattr" else _collector_name(str(collector)),
+         "added": f"{int(inserted or 0):,} added"}
+        for collector, started, inserted in _rows(
+            box,
+            "SELECT collector, started_at, inserted FROM imports WHERE inserted > 0 "
+            "ORDER BY started_at DESC, id DESC LIMIT 5",
+        )
+    ]  # fmt: skip
+
+
+def overview(box: Box) -> dict[str, Any]:
+    """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    return {
+        "documents": documents(box),
+        "needs": needs(box),
+        "recent": recent(box),
+        "kinds": kinds(box),
+    }
+
+
+__all__ = ["documents", "kinds", "needs", "overview", "recent"]

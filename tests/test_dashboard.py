@@ -1,0 +1,59 @@
+"""The Dashboard's numbers Caixa adds (InterfaceUpdates R4, D21): documents are a source like the
+others, and nothing shows for what the box does not hold. Synthetic family only."""
+
+from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
+from typing import Any
+
+from caixa import dashboard, settings
+from caixa.box import Box
+from caixa.collectors.pdfImport import PdfCollector
+from caixa.collectors.registry import discover
+
+
+def _box_with_pdf(tmp_path: Path, pdf_family: Any) -> Box:
+    box = Box.create(tmp_path / "Box", name="Our box")
+    settings.save(box, {"documents.ocr": False, "documents.enrich": False})
+    source = tmp_path / "pdfs"
+    source.mkdir()
+    shutil.copyfile(pdf_family.root / "scan_00482.pdf", source / "scan_00482.pdf")
+    PdfCollector().run(box, source, {"workers": 1}, lambda step: None)
+    return box
+
+
+def test_an_empty_box_adds_nothing(tmp_path: Path) -> None:
+    box = Box.create(tmp_path / "Box", name="Our box")
+    assert dashboard.documents(box) is None
+    assert dashboard.recent(box) == []
+    assert dashboard.kinds(box) == ""
+    assert dashboard.needs(box)[0]["count"] == 0
+
+
+def test_documents_are_counted_as_a_source(tmp_path: Path, pdf_family: Any) -> None:
+    box = _box_with_pdf(tmp_path, pdf_family)
+    found = dashboard.documents(box)
+    assert found is not None
+    assert found["items"] == 1 and found["files"] == 1 and found["bytes"] > 0
+    assert found["line"].startswith("PDF")
+    recent = dashboard.recent(box)
+    assert recent and recent[0]["added"] == "1 added" and recent[0]["name"]
+
+
+def test_the_index_dashboard_carries_the_documents(
+    tmp_path: Path, pdf_family: Any, fixture_family: Any
+) -> None:
+    """Messages and documents in one box: a card, and a row in the All view's table."""
+    box = _box_with_pdf(tmp_path, pdf_family)
+    chat = fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt"
+    discover().get("whatsapp").run(box, chat, {}, lambda step: None)
+    index = (box.root / "index.html").read_text(encoding="utf-8")
+    overview = index[index.index('<section class="overview"') :]
+    overview = overview[: overview.index("</section>")]
+    assert re.search(r'class="k">Documents</span><b>1</b>', overview)
+    # (an undated document has no place on the timeline yet: Chattr's own test draws its colour)
+    assert "Recently added" in overview and "Needs you" in overview
+    table = index[index.index('<table class="sources"') : index.index("</table>")]
+    assert ">Documents</span></td>" in table
