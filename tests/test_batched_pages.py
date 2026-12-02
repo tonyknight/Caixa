@@ -44,7 +44,11 @@ def _refreshes(service: Service) -> list[dict]:  # type: ignore[type-arg]
 
 
 def _times(root: Path) -> dict[str, int]:
-    return {str(p.relative_to(root)): p.stat().st_mtime_ns for p in root.rglob("*.html")}
+    return {
+        str(p.relative_to(root)): p.stat().st_mtime_ns
+        for p in root.rglob("*.html")
+        if not p.relative_to(root).parts[0] in (".caixa", ".data")  # Caixa's own working files
+    }
 
 
 def test_changes_wait_and_one_update_draws_them_all(window: Service, root: Path) -> None:

@@ -100,15 +100,15 @@ def test_document_pages_carry_the_index_sidebar(
     assert 'class="sidebar"' in text and f'href="{"../" * depth}index.html#family"' in text
 
 
-def test_identities_that_are_not_people_are_told_to_the_index(tmp_path: Path) -> None:
+def test_the_kinds_line_counts_identities_and_those_in_business(tmp_path: Path) -> None:
     box = Box.create(tmp_path / "Box", name="Our box")
     with box.master() as master:
         bank = master.add_person("Banco Atlântico")
         master.add_person("Ana Costa")
-        master.connection.execute("UPDATE people SET kind = 'business' WHERE id = ?", (bank,))
+        master.set_category([bank], "business")
         master.commit()
-    assert dashboard.identity_kinds(box) == {"Banco Atlântico": "business"}
-    assert dashboard.overview(box)["identity_kinds"] == {"Banco Atlântico": "business"}
+    assert dashboard.kinds(box) == "2 identities · 1 in Business"
+    assert "identity_kinds" not in dashboard.overview(box)  # one list: no kind of its own
 
 
 def test_the_other_names_of_an_identity_are_told_to_the_index(tmp_path: Path) -> None:

@@ -297,38 +297,6 @@ def test_read_only_can_see_who_is_unnamed_but_not_change_anyone(
     viewer.close()
 
 
-def test_an_identity_can_be_said_to_be_a_business(service: Service, fixture_family) -> None:
-    """`people.kind` (by name or id) changes what an identity is; the index draws it square."""
-    _whatsapp(service, fixture_family)
-    done = service.people_kind([family.ANA.name], "business")
-    assert done["changed"] == 1
-    assert service.people_kind([family.ANA.name], "business")["changed"] == 0  # already is
-    with service._require_box().master() as master:
-        (kind,) = master.connection.execute(
-            "SELECT kind FROM people WHERE name = ?", (family.ANA.name,)
-        ).fetchone()
-    assert kind == "business"
-    service.wait(service.jobs_list()[0]["id"], 60)  # (the index is redrawn once)
-    index = (service._require_box().root / "index.html").read_text(encoding="utf-8")
-    assert 'data-kind="business"' in index
-    with pytest.raises(ServiceError):
-        service.people_kind([family.ANA.name], "place")
-    with pytest.raises(ServiceError):
-        service.people_kind(["Nobody Here"], "business")
-    service.people_kind([family.ANA.name], "person")
-
-
-def test_the_kind_cannot_be_changed_read_only(service: Service, fixture_family) -> None:
-    _whatsapp(service, fixture_family)
-    box = str(service._require_box().root)
-    service.close()
-    reader = Service(roots=[Path(box).parent], read_only=True)
-    reader.box_open(box)
-    with pytest.raises(ReadOnlyError):
-        reader.call("people.kind", {"people": [family.ANA.name], "kind": "business"})
-    reader.close()
-
-
 def test_the_names_and_handles_of_an_identity_are_listed(service: Service, fixture_family) -> None:
     _whatsapp(service, fixture_family)
     linked = service.people_link("WhatsApp", "Ana Costa", "Ana (daughter)", move=True)

@@ -1,5 +1,5 @@
-"""PDF authors as identities (InterfaceUpdates, ticket 20261130-03, D8): authors from the owner's
-organized file names are identities at once, the model's wait as found names until matched."""
+"""PDF authors as names found for identities (InterfaceUpdates, ticket 20261202-02, D23-D25): no
+author gets an identity of its own; every one waits as a found name until it is matched."""
 
 from __future__ import annotations
 
@@ -57,20 +57,35 @@ def _found(box: Box) -> dict[str, tuple[str, int]]:
         }
 
 
-# --- Authors get identities, or wait as found names (T01) -----------------------------------------
+# --- Authors wait as found names; nothing is created for them (T01) --------------------------------
 
 
-def test_the_owners_authors_are_identities_at_once(
-    organized: OrganizedFamily, tmp_path: Path
-) -> None:
+def _match_all(box: Box) -> dict[str, int]:
+    """The owner's way of settling the owner's authors: make each identity, match the name to it."""
+    from caixa.identities.authors import match
+
+    made: dict[str, int] = {}
+    with box.master() as master:
+        for name in sorted(ORGANIZED_AUTHORS):
+            row = master.connection.execute(
+                "SELECT id FROM found_names WHERE source = 'author' AND name = ?", (name,)
+            ).fetchone()
+            made[name] = master.add_person(name)
+            match(box, master, int(row[0]), made[name])
+        master.commit()
+    return made
+
+
+def test_the_owners_authors_wait_as_found_names(organized: OrganizedFamily, tmp_path: Path) -> None:
     box = _import(organized, _box(tmp_path))
-    identities = _identities(box)
-    assert {name: identities.get(name) for name in ORGANIZED_AUTHORS} == {
-        name: "business" for name in ORGANIZED_AUTHORS
+    assert not ORGANIZED_AUTHORS & set(_identities(box))  # no identity is made for a name
+    found = _found(box)
+    assert {name: found[name][0] for name in ORGANIZED_AUTHORS} == {
+        name: "pending" for name in ORGANIZED_AUTHORS
     }
+    assert all(found[name][1] >= 1 for name in ORGANIZED_AUTHORS)
     authors = _authors(box)
-    assert all(authors[name] is not None for name in ORGANIZED_AUTHORS)
-    assert _found(box) == {}  # nothing waits: every author came from the owner's names
+    assert all(authors[name] is None for name in ORGANIZED_AUTHORS)
 
 
 def test_an_identity_already_in_the_box_is_used(organized: OrganizedFamily, tmp_path: Path) -> None:
@@ -83,10 +98,19 @@ def test_an_identity_already_in_the_box_is_used(organized: OrganizedFamily, tmp_
     assert _identities(box)["Banco Atlântico"] == "person"  # theirs, as it was: not duplicated
 
 
-def test_the_documents_are_linked_to_their_identity(
+def test_the_documents_are_linked_once_the_owner_matches(
     organized: OrganizedFamily, tmp_path: Path
 ) -> None:
     box = _import(organized, _box(tmp_path))
+    with box.master() as master:
+        before = master.connection.execute(
+            "SELECT COUNT(*) FROM item_people WHERE role = 'author'"
+        ).fetchone()[0]
+    assert before == 0  # a found name has no identity to link to
+    _match_all(box)
+    from caixa.documents.pages import draw_documents
+
+    draw_documents(box)  # drawing the pages links each document to its author's identity
     with box.master() as master:
         links = {
             (str(r[0]), str(r[1]))
@@ -114,7 +138,7 @@ def test_the_models_author_waits_as_a_found_name(read_box: Box) -> None:
     assert found.get("João Costa") == ("pending", 1)  # the letter, whose name has no author
     assert _authors(read_box)["João Costa"] is None
     assert "João Costa" not in _identities(read_box)
-    assert not ORGANIZED_AUTHORS & set(found)
+    assert ORGANIZED_AUTHORS <= set(found)  # the organized names wait the same way
 
 
 # --- Matching an author to an identity (T02) ------------------------------------------------------
@@ -176,6 +200,7 @@ def test_renaming_an_author_keeps_the_owners_names(
     from caixa.documents import authors, records
 
     box = _import(organized, _box(tmp_path))
+    _match_all(box)
     statement = "(2024-03) Statement (Banco Atlântico) [Banking] [Joint].pdf"
     with box.master() as master:
         authors.rename(box, master, records.find_author(master, "Banco Atlântico"), "Atlantic Bank")
@@ -197,6 +222,7 @@ def service(organized: OrganizedFamily, tmp_path: Path) -> Iterator[Any]:
     job = made.import_start("pdf", str(organized.root), {"organized": True})
     done = made.wait(job["id"], 120)
     assert done["status"] == "done", done["error"]
+    _match_all(Box.open(tmp_path / "Box"))  # the owner has matched the names to identities
     yield made
     made.close()
 

@@ -83,6 +83,9 @@ def test_a_close_identity_is_offered(read_box: Box) -> None:
 
 
 def test_a_company_suffix_is_set_aside(read_box: Box) -> None:
+    with read_box.master() as master:
+        master.add_person("Banco Atlântico")  # no identity is made for a found author's name
+        master.commit()
     _tag(read_box, "Banco Atlântico SA")
     best = _names(read_box)["Banco Atlântico SA"]["best"]
     assert (best["name"], best["reason"]) == ("Banco Atlântico", "the same name without “SA”")
@@ -162,6 +165,7 @@ def test_matching_a_tag_makes_it_one_of_the_identitys_names(read_box: Box) -> No
 
     found = _tag(read_box, "Banco Atlântico SA")
     with read_box.master() as master:
+        master.add_person("Banco Atlântico")  # the identity exists because the owner made it
         bank = match(master, "Banco Atlântico")
         assert bank is not None
         decide_match(read_box, master, found, bank)
