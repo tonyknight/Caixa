@@ -160,8 +160,10 @@ def run(options: Options, until: Callable[[], bool] = _never, out: Any = None) -
     `caixa serve --stop`) ends it too."""
     from caixa.web import CaixaServer
 
+    shown = out or sys.stdout  # (taken now: a job running while the box opens takes over sys.stdout)
+
     def say(text: str) -> None:
-        print(text, file=out or sys.stdout, flush=True)
+        print(text, file=shown, flush=True)
 
     home = caixa_home()
     if options.stop:

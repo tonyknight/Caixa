@@ -56,6 +56,7 @@ export async function startCaixa(options: { caixaHome?: string; args?: string[];
       const ended = new Promise(resolve => server.once('exit', resolve))
       server.kill('SIGTERM')
       await Promise.race([ended, new Promise(resolve => setTimeout(resolve, 10_000))])
+      if (server.exitCode === null && server.signalCode === null) { server.kill('SIGKILL'); await ended }  // (one that will not stop must not hold the box)
       rmSync(home, { recursive: true, force: true })
       if (!options.work) rmSync(work, { recursive: true, force: true })
     },
