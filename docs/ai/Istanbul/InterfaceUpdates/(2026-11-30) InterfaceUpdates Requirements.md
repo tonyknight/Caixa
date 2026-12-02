@@ -9,7 +9,7 @@ hierarchy:
 - InterfaceUpdates
 last_reviewed: 2026-12-02
 focus: "The approved design applied onto the box's existing pages (Chattr's index and person pages, Caixa's document pages): a dashboard of fixed-size cards, the sidebar regrouped, identities with kinds, identity pages with their filters in a left bar and one calendar, Names to match, find, and an index that stays small, from disk and with Caixa running"
-status: approved 2026-11-30; refactored 2026-12-01 (built onto Chattr's pages, UI review gates); reopened 2026-12-02 for round two (one identity system), see R17, R18 and D23–D28
+status: approved 2026-11-30; refactored 2026-12-01 (built onto Chattr's pages, UI review gates); round two (one identity system, R17, R18, D23–D28) built and closed 2026-12-02
 ---
 
 # InterfaceUpdates Requirements
@@ -538,7 +538,7 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
 
 ### Round two (from 2026-12-02), each a ticket, in order
 
-Items 1–16 above are done and approved. New:
+Items 1–16 above are done and approved. Round two (17–22) is built, with its tickets 20261202-01 to 06; the maintainer approved the gates of 17 to 19, then removed the gates for 20 to 22 (2026-12-02), and they closed on their tests. New:
 
 17. **The source named PDF** in the All table, the Dashboard card and the chart legend (D28).
     *Gate.*
@@ -663,6 +663,11 @@ Items 1–16 above are done and approved. New:
   to Unrecognized if untouched, once, after a report of how many. (R17)
 - **D28 (2026-12-02, the maintainer): a source is named by what it is.** PDF, not Documents, in the
   table, card and legend. (R17)
+
+- **D29 (2026-12-02, the maintainer): the gates of tickets 04 to 06 of round two are removed.** They
+  closed on their tests; the rewrite of the tests that pinned the author tiles and pages (25 tests,
+  listed on ticket 20261202-04, and the author-page check in `e2e-pages`) was agreed. Correct moved
+  from the author cards to the row, and the category buttons count documents.
 
 ## Open questions
 

@@ -579,17 +579,27 @@ caixa documents enrich --box ~/Our\ Box          # those not read yet (or name t
 
 **The pages.**
 
-- `Documents/PDF/PDF.html` shows every document: a calendar of their dates, each year's authors,
-  **Unrecognized**, **To review**, and a filter box.
-- Each `<year>/<author>/<author>.html` has a card per document, in date order. A card shows its
-  facts, which ones a model wrote, its summary and tags, and **Open**, which shows the PDF over the
-  page, at the page asked for.
+- `Documents/PDF/PDF.html` shows every document as a **row**, newest first: its date, its title
+  (which shows the PDF over the page, at the page asked for), the identity it is by with a dot in
+  the colour of that identity's category, its tags, and "Needs a look" when something waits for
+  you. A calendar of the dates, **category buttons** (All, Family, Friends, Business,
+  Acquaintances, Unassigned, Unrecognized), a window of years, **Tags** and a filter box narrow the
+  rows. There are no author tiles and no page for an author or a year: the files stay filed under
+  their year and author on disk, but nothing is drawn there.
+- A document takes the **category of its identity** (an author's name matched to Apple, which is in
+  Business, is a Business document; one matched to a family member is Family). A name nobody has
+  matched is **Unrecognized**, like a number nobody named; an identity with no category yet is
+  **Unassigned**. Each button counts the documents its click shows, following the other filters.
+- The page carries its first 60 rows; the rest are data beside it (`Documents/PDF/.data/`), and only
+  the rows near the screen are drawn, so thousands of documents are as light as the index's lists.
 - These pages work from disk too. Served by `caixa serve`, they add search, Ask, and correction.
 
 **Corrections, tags and authors.**
 
-- On a card, served by Caixa, **Correct** sets the author, title, date or type. A card in
-  Unrecognized asks for an **Author** and a **Date** and **Apply** files it.
+- On a row, served by Caixa and not read-only, **Correct** (it shows when the pointer is over the
+  row) opens a form for the author, title, date and type, with what is already known offered, and
+  where it came from. A document with no author yet is in Unrecognized: give it an **Author** and a
+  **Date** and **Apply** files it.
 - What you set is marked as verified, and reading again never overrides it.
 - In the window the pages are redrawn together with **Update the pages**; from the command line
   at once.
@@ -614,9 +624,17 @@ caixa documents authors --box ~/Our\ Box                       # list, rename ID
   citing each by document and page. An answer citing anything it was not given is refused. An
   answer is always marked as a model's: check it against the pages it cites.
 
-**People.** An author who is a person of the box, and the people the model found named in a
-document, are linked to it. The owner is not linked: every document is theirs. With **Update the
-pages**, those people's pages list the documents with **Open**.
+**People.** A document's author is a **name found for an identity**, handled like a name from any
+other source (see *Naming the people* and *Names to match* below): nothing is made for it. If the
+name is the name of an identity (or one of its names), or you match it in Names to match, the
+document is that identity's and takes its category; until then the name waits. The people the
+model found named in a document are linked to it too. The owner is not linked: every document is
+theirs. With **Update the pages**, the identities' pages list their documents with **Open**.
+
+**Names the first import made by itself.** An early version made an identity of every author it
+found, with no category. They are told in Names to match ("… identities were made automatically …")
+and `caixa identities cleanup` sends them back to be matched, with their documents (it says how
+many and asks first; `--dry-run` only says how many). Nothing you sorted or named is touched.
 
 **Settings, Documents.**
 
@@ -928,10 +946,12 @@ colours (light or dark, following your computer), with Caixa's orange for dates 
 - **All** shows every identity as a tile, under the box's numbers (items, identities, groups, mail,
   files and their size, and a table of each source). A **filter** by name, handle or alias narrows
   the view as you type; **Sort** is by name, most items or latest; a **letter rail** on the right
-  jumps to the first name of a letter. Where the box holds both people and businesses, **People**
-  and **Businesses** chips (with their counts) narrow All and Unassigned; a business has a squarer face than a person's rounded one, and Caixa can say which an identity is (**Is a: Person /
-  Business** in the footer, or on the identity's page). Inside a category the identities are already
-  sorted by who they are to you, so there are no kind chips there.
+  jumps to the first name of a letter. **Business is a category** (or a subcategory of it), not a
+  kind an identity is: what is in Business has a squarer face than the rounded one of the others, and
+  there are no People / Businesses chips and no "Is a person / business" tool. **Every identity is
+  here, whatever its source**: one with messages, one with only documents (its documents are its
+  entries, and the hover says PDF), and a name found in PDFs that nobody has matched, which is a
+  tile in Unrecognized like a number nobody named. The count a tile shows is the count on its page.
 - **On the right, the identities as tiles:** each a square with their initials, their name larger than the
   line beneath it (how many items and which years). Hover over a tile to see how much came from
   each source. Click it to open their page; every identity's page has an **All people** button at the
@@ -1035,12 +1055,19 @@ Texts, Documents, Tags); Escape clears the box.
 
 Under Unrecognized in the sidebar, only with Caixa running. Every name an import finds (a
 document's author, a name in a file name; handles when a source records them) waits here to be
-matched to an identity or made into a new one. A table: **Name found** (with how many items),
+matched to an identity or made into a new one. A document's author is no different from any other
+name: nothing is created for it, and it takes the category and subcategory of the identity it is
+matched to. A table: **Name found** (with how many items),
 **Where**, **Best match** (and why: the same name, the same name without a company suffix such as
 SA, close to it, or, for a document's author only, with it on some items) and **Identity**: a
 **Match** button when there is a best match, and one field. Type a few letters to list the
-identities that contain them and merge into one, or **Create “…” as a new identity** (a business
-if the name ends in a company suffix, otherwise a person; change it later on the identity's page).
+identities that contain them and merge into one, or **Create “…” as a new identity** (sort it into
+a category afterwards, like any identity).
+
+**Match all that have a suggestion (N)** matches, on the tab chosen, every name whose best match is
+the same name or the same name without a company suffix. It asks first, saying how many; it never
+matches a name that is only close to one, or found by shared items. Each matched row shows its
+decision with **Undo**.
 The hint "Or type a few letters of a name…" shows once, on the top row. Tabs by source show only
 sources with names waiting. The one count of names waiting is the same in the sidebar, the tabs, the
 footer and under Needs you. A decided row shows the decision and **Undo**. A match is remembered:
@@ -1049,11 +1076,10 @@ identity. A change waits for **Update the pages**, like other changes.
 
 ### An identity's page
 
-A left bar holds the identity (name, kind, category), **Years** and **Sources** as toggle buttons
+A left bar holds the identity (name, category), **Years** and **Sources** as toggle buttons
 (each with its count; several can be on: Or within a group, And across them), **How the identity is
 linked** (counts by role: wrote or sent, received, mentioned, documents by or naming them), and
-**Reset filters**; with Caixa running, **Rename**, **Merge into…**, **Names and handles**, and **Is a
-person / business**. The chosen years and sources show as removable chips beside the count, and
+**Reset filters**; with Caixa running, **Rename**, **Merge into…** and **Names and handles**. The chosen years and sources show as removable chips beside the count, and
 are kept in the address. One calendar above the entries shows a row of twelve months for each year
 chosen (every year when none is); a month goes to its entries; the months are named once, beneath
 the boxes. The ramp runs from yellow `#FFE600` to orange `#FF8800`. With Caixa running, once any
@@ -1064,12 +1090,15 @@ Without scripts every entry and link works.
 ### The PDF page
 
 Documents ▸ PDF in the sidebar. One heat map of documents by month across the years (the even years
-named under it); the authors as tiles; filter buttons **All**, **Matched**, **Unrecognized** and
-**Unassigned**; a window of five years with a chevron each side that opens the earlier or later
-years (several years can be chosen, and the heat map follows; **All years** clears them); **Tags**
-opens the known tags with an **Or / And** switch. From the folder a field filters titles, authors and
-tags; with Caixa running it searches inside the documents, with page snippets, and **Ask** answers
-from them with checked citations.
+named under it); **category buttons** (All, Family, Friends, Business, Acquaintances, Unassigned,
+Unrecognized), each counting the documents it shows; a window of five years with a chevron each
+side that opens the earlier or later years (several years can be chosen, and the heat map follows;
+**All years** clears them); **Tags** opens the known tags with an **Or / And** switch; and the
+documents as rows, newest first (date, title, identity with its category dot, tags). From the
+folder a field filters titles, identities and tags; with Caixa running it searches inside the
+documents, with page snippets, and **Ask** answers from them with checked citations. A row's title
+opens the PDF over the page; its identity links to the identity's page. With scripts off the first
+60 rows and their links work.
 
 ### Opened from the folder, with Caixa, and read-only
 
@@ -1096,8 +1125,9 @@ optional, and nothing shows for what the box does not hold:
 | `documents` | A source with its own card on the Dashboard, a row in the All view's table and a colour in the timeline: `{items, files, bytes, months, first, last, line}`. This is how documents (PDF) joined; a new document format gives a number and a line. |
 | `needs` | Rows under **Needs you**: `{label, count, href, act, served}`; `served` for a row only Caixa running can follow. |
 | `names` | `{count}`: how many names wait to be matched, for the sidebar entry and view. |
-| `recent`, `kinds` | The last imports, and the line "3,402 people · 1,610 businesses". |
-| `identity_kinds`, `identity_aliases` | Which identities are businesses, and the other names and addresses the filter and find look in. |
+| `recent`, `kinds` | The last imports, and the line "3,402 identities · 1,610 in Business". |
+| `identity_aliases` | The other names and addresses the filter and find look in. |
+| `extra_people`, `identity_documents` | Identities the conversations do not show: `extra_people` is `[{title, handles}]` (a name nobody has matched has its handle, with the service `PDF`; a known identity has none), `identity_documents` is `{title: {items, first, last}}` for the tile's count. Chattr draws their tiles and pages (the documents are `page_links`), skipping a title that already has a page. A new source passes its identities with no messages, and its names found, the same way; the index's naming field, merge and delete then work on them as on any handle (Caixa handles `PDF` in `people.link`, `people.join` and `people.delete`). |
 | `find` | Rows for the find box beyond Chattr's own: `{n, k (document or tag), h, s, a}`. Given, even empty, the index has a find box and its pieces. |
 | `sidebar` | A file to keep the sidebar in, so the program's own pages carry the same one (with every link made to land from their folder). |
 

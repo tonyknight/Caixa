@@ -95,6 +95,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-11-30 | Phase 1.5 - PDF complete: 39 tickets, merged to `working`. A design session for the box's pages at scale and identities opens `Istanbul/InterfaceUpdates`. |
 | 2026-12-01 | InterfaceUpdates restarted: tickets 06–21 of the first attempt withdrawn (they replaced Chattr's pages instead of extending them); D16–D22; the maintainer revises the mockups; a new board of 12 tickets, each stopping at a screenshot gate. |
 | 2026-12-01 → 12-02 | InterfaceUpdates built and approved ticket by ticket: sidebar, dashboard, kinds, filter and sort, identity page, PDF page, index at scale, Names to match, find, read-only; full-text search of messages. |
+| 2026-12-02 | Round two, from the maintainer's live use of the box with the real 2,100 PDFs: one identity system (a PDF author is a name found for an identity, not a second kind of thing), Business only as a category, the PDF page as a list of documents. Six more tickets (17 to 22 of the project). |
 
 ---
 
@@ -443,6 +444,31 @@ this project), D21 (a source the box holds is shown as a source everywhere). Cha
 independent of Caixa (R13): everything Caixa adds goes through the `overview` mapping, so Chattr alone
 draws what it always did, and its tests were not changed beyond the five agreed below.
 
+### Round two: one identity system (2026-12-02)
+
+After the maintainer imported the real PDFs and used the box live, three things did not make sense:
+the All view called the source "Documents" while everything else was named by its source; almost
+every PDF was recorded as a business "with no rational justification"; and the PDF page's author
+tiles counted documents their page did not show (a tile said 20, its page showed 1 or 2). The cause
+was one design mistake, which the project briefing had invited: **a PDF's author was treated as a
+different kind of thing from an identity**, though it is only a name found for one in the PDF's
+metadata. Round two (D23 to D28, R17 and R18) takes the second system out instead of patching it.
+
+| Ticket | What changed |
+| --- | --- |
+| 01 | The source is named PDF in the All table, the Dashboard card and the chart (D28). |
+| 02 | Nothing is created for a PDF author: it waits in Names to match until it matches an identity by exact name or alias, or you match it, and then takes that identity's category and subcategory. Business is a category (the chips and "Is a person / business" are gone). The 300 identities the first import made by itself go back to be matched (`caixa identities cleanup`, asks first, `--dry-run`). |
+| 03 | Every identity is on the index whatever its source: identities with only documents are tiles with pages (Chattr's `extra_people`), documents are counted in every tile and page, and a name nobody has matched is an Unrecognized tile named, merged or kept like a handle (service `PDF`). Matching links the documents before the pages are drawn. |
+| 04 | The PDF page is a list of documents: rows with the identity's category, category buttons that count what they show, pieces of data read near the screen (2,000 documents are as light as the index), Correct on the row. No author tiles or pages. |
+| 05 | Names to match: **Match all that have a suggestion**, only the same name or the same without a company suffix, asks first, each row with Undo. |
+| 06 | This documentation. |
+
+The maintainer approved the gates of tickets 01 to 03, agreed the rewrite of the tests that pinned
+the author tiles and pages (25 tests across Python and the browser, listed on ticket 04), and then
+removed the gates for the rest: tickets 04 to 06 closed on their tests. A decision worth keeping:
+**counts on a screen are counted from the same list the screen draws**, so the number and what it
+leads to cannot differ (the tile and its page; a button and its rows).
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -454,6 +480,10 @@ draws what it always did, and its tests were not changed beyond the five agreed 
 | Screenshots in the repository made it heavy | A gate step kept them in the ticket folder | Removed with a history rewrite; D22; `tests/test_repository_hygiene.py` fails if one is tracked. |
 | Five tests pinned the old person page (script counts, the old Years bar) | A third script and a new bar | Replaced with the maintainer's agreement, noted on the ticket. |
 | Two lists in tests were stale and nobody knew (the worker's methods; the page scripts' hashes) | They were run only when their file was run | The script list is read from `web.PAGE_SCRIPTS`; the methods list was brought up to date. |
+| A tile said 20 documents and its page showed 1 or 2; almost every PDF was a business | The author was a second kind of identity, made automatically, counted from one list and shown from another | One system (round two): a name found for an identity, the same counts everywhere, Business a category. |
+| A new method `identities.match_sure` never ran in the browser | The web server accepts only letters and dots in a method name; the unit tests called the service directly | Renamed `identities.match.sure`; a test checks every method name can be asked for over the web. |
+| After matching a name, the first Update the pages left its page undrawn and a change waiting | The documents were linked after the pages were drawn | The pages job links them first. |
+| The list of rows drew one row too few after a filter | The window was placed before the chips above it moved the list | It is placed last. |
 | A class name (`cell`) was used by the tiles and by a new table | Styles are global to the page | Renamed; look at every new screen beside the old. |
 | Rows were 3 px tighter and a heading sat inside the card in long mail lists | A fixed row height for drawing only what is on screen | Found by comparing before and after in the gate; matched to under a pixel. |
 | `caixa serve` printed no link when the pages were being drawn again at start | A job takes over `sys.stdout`; serve read it afterwards | Serve keeps its own stream; a test of its own. |
@@ -546,14 +576,12 @@ draws what it always did, and its tests were not changed beyond the five agreed 
 
 - **Version** 0.5.1 (Phase 1.5's release, tagged `v0.5.1`; Phase 1 was 0.5.0); Chattr 2.0.0.
   Phase 1.5 - PDF is complete and merged into `working` (2026-11-30), not yet released.
-  InterfaceUpdates is built and approved on `2026-Istanbul/InterfaceUpdates` (2026-12-02), not yet
-  merged or released.
-- **Tests**: 2,221 Python tests, Caixa's and Chattr's (run with `PYTHONUNBUFFERED=1`; the final
-  full run on 2026-11-30 found one failure, fixed and checked with its own tests); 287 tests of
-  the window (unit and end-to-end against the real `caixa serve` in Chromium).
-  InterfaceUpdates (2026-12-02) ran the suites its tickets touch, not the whole suite: Chattr's
-  940 tests, 226 Caixa tests in the files it touched and 51 browser tests in 12 files; the full
-  suite has not been run since 2026-11-30.
+  InterfaceUpdates, with its round two (one identity system), is built on
+  `2026-Istanbul/InterfaceUpdates` (2026-12-02), not yet merged or released.
+- **Tests**: 2,368 Python tests, Caixa's and Chattr's (run with `PYTHONUNBUFFERED=1`; the full run
+  of 2026-12-02, after round two, passed); 326 tests of the window (unit and end-to-end against the
+  real `caixa serve` in Chromium, all passed on the same day). Before round two, InterfaceUpdates
+  ran only the suites its tickets touched.
 - **Tried on real data by the maintainer**: iMessage, Messenger, Google Voice, iPhone voicemail, Mac
   Contacts, a local translation endpoint, Apple Intelligence, and now mail: real mboxes of growing
   size, in a box of 48,000 pages. PDF documents: real imports of about 150 PDFs, then about

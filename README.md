@@ -239,7 +239,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
 | **Browser interface**: create a box, import wizard, jobs, people, browse, settings, Clean mail and Sort mail | Built, and tested in a real browser against the real `caixa serve` |
-| **The box's pages** (InterfaceUpdates): a dashboard, the index with identities as tiles, filter, sort and kinds, Names to match, find, identity pages with a left bar and one calendar, the PDF page; the same from disk, with Caixa running and read-only; the index small at 5,000 identities and 20,000 mail conversations | Built, each screen approved by the maintainer from screenshots; tested in a real browser; to be tried on the maintainer's real box and in Safari |
+| **The box's pages** (InterfaceUpdates): a dashboard, the index with every identity as a tile whatever its source (Business is a category), filter, sort, Names to match (with Match all that have a suggestion), find, identity pages with a left bar and one calendar, the PDF page as a list of documents by category; the same from disk, with Caixa running and read-only; the index small at 5,000 identities and 20,000 mail conversations | Built, each screen approved by the maintainer from screenshots; tested in a real browser; to be tried on the maintainer's real box and in Safari |
 | **Chattr's own browser page** (`chattr-cli serve`) | Built |
 | **Search index and Ask** for documents | Built (full text and meaning, for PDFs) |
 | **Search inside messages and mail** (full text, from the find box and an identity's page) | Built |

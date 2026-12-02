@@ -339,6 +339,9 @@
           '<span class="said" role="status"></span></div></form>';
         document.body.appendChild(dialog);
         dialog.querySelector(".cancel").addEventListener("click", function () { dialog.close(); });
+        Array.prototype.forEach.call(dialog.querySelectorAll("input[name], select[name]"), function (field) {
+          field.addEventListener("input", function () { field.setAttribute("data-typed", "1"); });
+        });
         dialog.querySelector("form").addEventListener("submit", function (event) {
           event.preventDefault();
           var params = { item_id: dialog.getAttribute("data-item") };
@@ -356,14 +359,15 @@
       dialog.querySelector("h2").textContent = "Correct " + title;
       dialog.querySelector(".said").textContent = "";
       Array.prototype.forEach.call(dialog.querySelectorAll("datalist"), function (d) { d.parentNode.removeChild(d); });
-      Array.prototype.forEach.call(dialog.querySelectorAll("input[name]"), function (input) { input.value = ""; input.removeAttribute("list"); });
+      Array.prototype.forEach.call(dialog.querySelectorAll("input[name]"), function (input) { input.value = ""; input.removeAttribute("list"); input.removeAttribute("data-typed"); });
       var select = dialog.querySelector("select");
       while (select.options.length > 1) select.remove(1);
+      select.removeAttribute("data-typed");
       dialog.showModal();
       rpc("documents.candidates", { item_id: item }).then(function (told) {
         Array.prototype.forEach.call(dialog.querySelectorAll("input[name]"), function (input) {
           var now = told.document[input.name] || "";
-          input.value = now;
+          if (!input.getAttribute("data-typed")) input.value = now;  // (what the owner has already typed stays)
           input.setAttribute("data-was", now);
           var found = told.candidates[input.name] || [];
           if (!found.length) return;
@@ -378,7 +382,7 @@
         told.types.forEach(function (kind) {
           var option = make("option", "", kind.label); option.value = kind.value; select.appendChild(option);
         });
-        select.value = told.document.type || "";
+        if (!select.getAttribute("data-typed")) select.value = told.document.type || "";
         select.setAttribute("data-was", told.document.type || "");
       }, function (error) { dialog.querySelector(".said").textContent = error.message; });
     };

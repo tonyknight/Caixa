@@ -45,7 +45,7 @@ run('Every page, in every mode', () => {
     for (const part of ['People/Ana Costa/Ana Costa.html', 'Documents/PDF/PDF.html', '/Mail/']) {
       expect(pages.some(p => p.includes(part)), part).toBe(true)
     }
-    expect(pages.some(p => /^Documents\/PDF\/\d{4}\/[^/]+\/[^/]+\.html$/.test(p)), 'an author page').toBe(true)
+    expect(pages.some(p => /^Documents\/PDF\/\d{4}\/[^/]+\/[^/]+\.html$/.test(p)), 'no author page is drawn').toBe(false)  // (round two: the documents are rows on the PDF page)
     expect(pages.some(p => p.startsWith('Groups/')), 'a group page').toBe(true)
   })
 

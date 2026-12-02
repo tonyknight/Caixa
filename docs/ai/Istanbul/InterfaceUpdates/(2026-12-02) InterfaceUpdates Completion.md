@@ -230,3 +230,97 @@ caixa search "word" --person "Ana Costa" --year 2024 --source WhatsApp
 
 Run the suites that were run here (the Verification table) on your Mac, and the whole suite if you
 wish: `PYTHONUNBUFFERED=1 python -m pytest -q` and `pnpm --dir web test`. Report anything that differs; the project closes when you have read this and tried the pages.
+
+---
+
+## Addendum: round two, one identity system (2026-12-02)
+
+After the maintainer used the box live with the real 2,100 PDFs, round two (D23 to D28, R17, R18;
+tickets 20261202-01 to 06) made a PDF's author what it is: **a name found for an identity**, handled
+like a name from any other source. The maintainer approved the gates of tickets 01 to 03, agreed the
+rewrite of the tests that pinned the old model, and removed the gates for the rest (04 to 06 closed
+on their tests, with no published screenshots).
+
+### What was built
+
+- **01** The source is named **PDF** (not Documents) in the All table, the Dashboard card and the
+  chart; the card's line counts names.
+- **02** Nothing is created for a PDF author. It waits in Names to match until it matches an identity
+  (exact name or alias), or you match it, and then takes that identity's category and subcategory.
+  **Business is a category**, not a kind: the chips and "Is a person / business" are gone, and what is
+  in Business keeps a squarer face. The identities the first import made by itself are told in Names
+  to match and go back with `caixa identities cleanup` (asks first; `--dry-run`).
+- **03** Every identity is on the index whatever its source: one with only documents is a tile with
+  a page, documents are counted in every tile and in every page's total, and a name nobody has
+  matched is an **Unrecognized** tile that is named, merged or kept like a handle (service `PDF`).
+- **04** The **PDF page is a list of documents**: rows (date, title, identity with its category dot,
+  tags) from data pieces, category buttons that count what they show, years, Tags, search and Ask as
+  before. No author tiles or pages. **Correct** is on the row.
+- **05** **Match all that have a suggestion** in Names to match: only the same name, or the same
+  without a company suffix; asks first; each row with Undo.
+- **06** This documentation (Collector.md, README.md, Development.md and this addendum).
+
+### Deviations
+
+- Tickets 02 and 03 and 05 were planned and then built in one run each; the plans of 01 and 05 were
+  written after the code (the lint did not catch it, the maintainer had asked for the rest to be done
+  without stops).
+- Correct moved from the author cards to a dialog on the row (the cards no longer exist); the
+  maintainer did not object at ticket 04's agreement.
+- The category buttons on the PDF page count documents (what a click shows), not identities.
+- `web/tests/e2e-pages.test.ts` also pinned an author page; it now checks that none is drawn (same
+  agreement as the other author-page tests).
+
+### Issues along the way
+
+| Issue | What we did |
+| --- | --- |
+| Matching a PDF name left its page undrawn after the first Update | The pages job links the documents first |
+| `identities.match_sure` could not be called from the browser (underscore) | Renamed `identities.match.sure`; a test checks every method name |
+| The Correct dialog lost what was typed when the known values arrived | Typed fields are kept; the e2e test types at once |
+| The row window drew one row too few after a filter | It is placed after the layout settles |
+
+### Verification (full runs, 2026-12-02, in the container, synthetic data only)
+
+| Suite | Result |
+| --- | --- |
+| Python, Caixa and Chattr (`PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly`) | 2,368 passed, 1 deselected |
+| Browser (`cd web && pnpm exec vitest run`) | 326 passed (35 files) |
+
+`mypy` does not run in the container and was not run.
+
+### Testing guide for round two
+
+On the Mac, with `git pull origin 2026-Istanbul/InterfaceUpdates`, `caixa serve --box ~/Our\ Box`,
+then **Update the pages** once. Look at each page in light and dark.
+
+1. **The source (01).** Browse ▸ the index, **All**: the table names the source **PDF**; the
+   Dashboard card and the chart say PDF too.
+2. **Nothing is guessed (02).** Names to match shows a line "… identities were made automatically
+   from the names in PDFs": the count should be the ~300 you saw as Unassigned. Choose **Send them
+   back to be matched…**, read the question, confirm: they leave the identities and wait as names, with
+   the closest identity offered. In Terminal, `caixa identities cleanup --dry-run --box ~/Our\ Box`
+   says how many and changes nothing. The chips People / Businesses and "Is a person / business" are
+   gone; a Business tile has a squarer face.
+3. **Business only as a category (02).** Match the name of a PDF author to an identity you keep in
+   Business (Apple, say); **Update the pages**; on the PDF page that document's row has the Business
+   dot and the Business button counts it. A name you match to a family member is Family. Nothing
+   becomes Business by itself.
+4. **Every identity on the index (03).** An identity that has only documents is a tile in All (hover:
+   PDF and the count) and has a page; its count is what its page says. A name nobody has matched is
+   an **Unrecognized** tile: hover and type a few letters to merge it into an identity, or type a new
+   name, then Apply. Drag a tile onto a person to merge. Delete on it says to use Names to match.
+5. **The PDF page (04).** Documents ▸ PDF: rows, newest first; the category buttons and the counts on
+   them follow the year, Tags (Or / And) and the words typed. Scroll through the 2,100 rows: the page
+   stays light. Click a title: the PDF opens over the page; click an identity: its page opens. Hover a
+   row, **Correct**: change its title or date; **Update the pages**. Search inside and Ask work as
+   before. With the box read-only (`caixa serve --read-only`) there is no Correct. From the folder
+   (Safari too) the rows, buttons and filter work.
+6. **Match all that have a suggestion (05).** In Names to match, the button says how many; it asks
+   first; afterwards each row shows its decision with **Undo**; a name only close to an identity is
+   never matched.
+
+### Then
+
+The same as above: run the whole suite on your Mac (`PYTHONUNBUFFERED=1 python -m pytest -q` and
+`pnpm --dir web test`) and report anything that differs.
