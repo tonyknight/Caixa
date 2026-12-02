@@ -105,6 +105,15 @@ def test_undoing_the_only_import_empties_the_box_again(
     assert service.import_undo_info()["job"] is None  # nothing left to undo
 
 
+def test_the_index_lists_an_import_as_recently_added_as_soon_as_it_is_done(
+    service: Service, tmp_path: Path, fixture_family
+) -> None:
+    """The index is drawn once the master knows the import, not before it."""
+    _import(service, "whatsapp", _whatsapp(fixture_family))
+    index = (tmp_path / "Box" / "index.html").read_text(encoding="utf-8")
+    assert "Recently added" in index and "Messages · 7 added" in index
+
+
 def test_undo_goes_back_one_import_at_a_time(
     service: Service, tmp_path: Path, fixture_family
 ) -> None:

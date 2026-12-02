@@ -736,6 +736,9 @@ class _Chattr:
             synced = sync_chattr(master, commands.central_database(settings), pages)
         self._remove_stale(box, before - self._page_files(box))
         progress(Progress("syncing", message=f"Box updated · {_took(started)}", summary=True))
+        # The index was drawn before the master knew this import: what it shows from the master
+        # (recently added, the kinds, the names waiting) is drawn again now.
+        self._draw_index(box, box.work_dir("chattr"))
         unresolved = [f"{h.service}: {h.identifier}" for h in synced.unresolved]
         progress(Progress("done", synced.inserted + synced.updated + synced.unchanged))
         return RunResult(
@@ -854,6 +857,23 @@ class _Chattr:
             }
         return categories, subcategories, summaries
 
+    def _draw_index(self, box: Box, root: Path) -> None:
+        """Draw the index alone, and the document pages that carry its sidebar, from what the
+        master holds now."""
+        categories, subcategories, summaries = self._sorting(box)
+        commands.publish_index(
+            self._settings(root),
+            out=box.root,
+            attachments_dirs=[box.caixa_dir / INCOMING / stage for stage in STAGES],
+            categories=categories,
+            title=box.name,
+            summaries=summaries,
+            subcategories=subcategories,
+            links=index_links(box),
+            overview=overview(box),
+        )
+        self._document_pages(box)
+
     def refresh(
         self, box: Box, progress: Callable[[Progress], None], scope: str = "pages"
     ) -> RunResult:
@@ -866,19 +886,7 @@ class _Chattr:
         if scope == "index":
             progress(Progress("rendering", message="Writing the people page"))
             started = time.monotonic()
-            categories, subcategories, summaries = self._sorting(box)
-            commands.publish_index(
-                self._settings(root),
-                out=box.root,
-                attachments_dirs=[box.caixa_dir / INCOMING / stage for stage in STAGES],
-                categories=categories,
-                title=box.name,
-                summaries=summaries,
-                subcategories=subcategories,
-                links=index_links(box),
-                overview=overview(box),
-            )
-            self._document_pages(box)
+            self._draw_index(box, root)
             progress(
                 Progress(
                     "rendering", message=f"People page written · {_took(started)}", summary=True
