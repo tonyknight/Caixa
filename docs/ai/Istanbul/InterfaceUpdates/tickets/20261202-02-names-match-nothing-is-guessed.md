@@ -13,6 +13,7 @@ parent:
 depends_on:
 - 20261202-01-the-source-named-pdf
 subtasks: []
+current_task: T04
 ---
 ## Description
 
@@ -54,24 +55,24 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task: T04
 
 Design: what is matched takes its identity's category and subcategory by lookup (a document has none of its own), so it needs no stored copy; the work is to stop creating identities and kinds, to take the kind out of the screens, and to send back what the first import created. The clean-up finds an identity made automatically by what the code leaves: not the owner, no category or subcategory, no aliases, no messages or mail, only links to documents as their author. It is applied from Names to match after the owner sees the count (the service method defaults to a dry run), and recorded.
 
 ### T01: The matching rule: an exact name or alias links; anything else waits; nothing is created
 Files: `caixa/identities/authors.py` (`sync_authors`, module text), `tests/test_identities_authors.py`, `tests/test_identities_names.py` as needed
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_identities_authors.py tests/test_identities_names.py`
-- [ ] done
+- [x] done
 
 ### T02: The clean-up of the identities made automatically: service, command, and a line in Names to match
 Files: `caixa/identities/cleanup.py` (new), `caixa/service.py` (`identities.cleanup`), `caixa/cli.py` (`caixa identities cleanup [--dry-run]`), `tools/chattr/src/chattr/templates/index.js` (the banner in the names view), `tests/test_identities_cleanup.py` (new), `web/tests/e2e-names.test.ts`
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_identities_cleanup.py && cd web && pnpm exec vitest run tests/e2e-names.test.ts`
-- [ ] done
+- [x] done
 
 ### T03: Business is a category: the kind chips, the kind tools, the suffix guess and the kind line go; a Business tile keeps its squarer face
 Files: `tools/chattr/src/chattr/pages.py`, `templates/index.html`, `index.js`, `page.html`, `person.js`, `caixa/dashboard.py` (`kinds`), `caixa/service.py` (`people.kind`), `caixa/documents/pages.py`, tests that pin kinds (listed in Notes first)
 Verify: `cd tools/chattr && python -m pytest -q tests && cd .. && PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashboard.py tests/test_service_people.py tests/test_worker_protocol.py`
-- [ ] done
+- [x] done
 
 ### T04: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
@@ -92,3 +93,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-02
 In progress (committed so the work is not lost): T01-T03 built, tests of the old model not yet changed. Built: sync_authors creates nothing and links only an exact name or alias; caixa/identities/cleanup.py with identities.automatic / identities.cleanup, caixa identities cleanup [--dry-run] [--yes], and a banner with a confirm dialog in Names to match; the kind chips, the kind footer, the Is a person / business tools, the suffix guess, people.kind and identity_kinds are gone; a Business tile (category business) has the squarer face live; the Dashboard's line counts identities and those in Business; Names to match shows the reason only. The tests that pin the old model are being listed from a full run and will be put to the maintainer before any is changed (D18).
+
+### 2026-12-02
+Gate published (https://claude.ai/artifact/2xv6oyBLmDJEHVWFPXxaoZ): All without chips, footer without kind buttons, Names to match with the clean-up banner, dry-run report. Tests changed (agreed list, D18): authors (5), names (2), dashboard (1 replaced), service_people (2 deleted), worker_protocol (people.kind removed; identities.automatic/cleanup added to the lists), undo (.data allowed), batched_pages (ignores .caixa/.data), Chattr render_pages (2). Added: CLI dry-run test; plural fix 'identities'. Python, Chattr 940, browser 317 green. Awaiting approval.

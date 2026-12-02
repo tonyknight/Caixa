@@ -26,7 +26,9 @@ ENVIRONMENT = "CAIXA_BOX"
 
 
 def _plural(count: int, word: str) -> str:
-    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+    if count == 1:
+        return f"{count} {word}"
+    return f"{count} {word[:-1]}ies" if word.endswith("y") else f"{count} {word}s"
 
 
 def _box_argument(parser: argparse.ArgumentParser) -> None:

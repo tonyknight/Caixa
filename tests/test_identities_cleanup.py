@@ -127,3 +127,17 @@ def test_the_service_says_the_count_first_then_does_it(box: Box, tmp_path: Path)
         assert service.identities_automatic()["count"] == 0
     finally:
         service.close()
+
+
+def test_the_command_reports_the_count_in_words_and_changes_nothing(
+    box: Box, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from caixa import cli
+
+    _make_automatic(box, ["Banco Atlântico", "Energia do Norte"])
+    assert cli.main(["identities", "cleanup", "--dry-run", "--box", str(box.root)]) == 0
+    said = capsys.readouterr().out
+    assert said.startswith("2 identities (")  # not "identitys"
+    assert "Banco Atlântico" in said
+    with box.master() as master:
+        assert cleanup.report(master)["count"] == 2  # still there
