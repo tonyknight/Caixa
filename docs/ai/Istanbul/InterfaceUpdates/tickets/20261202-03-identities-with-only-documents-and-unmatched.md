@@ -4,7 +4,7 @@ title: Identities with only documents, and unmatched names, on the index
 type: feature
 priority: medium
 status: in-progress
-plan_status: draft
+plan_status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 closed:
@@ -13,6 +13,7 @@ parent:
 depends_on:
 - 20261202-02-names-match-nothing-is-guessed
 subtasks: []
+current_task: T02
 ---
 ## Description
 
@@ -56,8 +57,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
 
 Spike result (read the code, nothing built): small, no redesign. Chattr plans pages from messages (`Renderer._plan`), but a page with no messages already exists in one case (someone met only in mail), a person's page already draws documents as entries from `page_links`, and the page script does not read the messages. What breaks for an identity with no messages is only `_card` and `_message_page` (both take the first and last message) and the worker processes (they rebuild the plan from the database). So Chattr gets one generic input, `extra_people` (`[{title, handles}]`: identities the program knows that the conversations do not show), added to the plan after the messages' pages and passed to the workers; a title that already has a page is skipped. Documents are counted in each tile and in the page's total, so a tile's number is what its page shows.
 
@@ -70,7 +71,7 @@ Tests that pin the old model (to be agreed first, D18): `tools/chattr/tests` tha
 ### T01: Chattr draws an identity that has no messages: `extra_people`, its tile, its page, in the workers
 Files: `tools/chattr/src/chattr/render.py` (`Renderer.add_people`, `PageSpec.extra`), `pages.py` (`_card`, `_message_page`, `_named`, `_handles`, `render_pages`, `_draw_share`, `_draw_in_workers`), `tools/chattr/src/chattr/commands.py` (`publish` passes `extra_people`), `tools/chattr/tests/test_extra_people.py` (new)
 Verify: `cd tools/chattr && python -m pytest -q tests/test_extra_people.py tests`
-- [ ] done
+- [x] done
 
 ### T02: Documents are counted in every tile and in the page total, by source (PDF among them), so the two agree
 Files: `tools/chattr/src/chattr/pages.py` (`_card` from `page_links`, the page's `total`, `first` and `last`), the tests that count items (agreed first, in Notes), `tools/chattr/tests/test_extra_people.py`
