@@ -3,7 +3,8 @@
    Caixa (documents.update), which files and names the document at once. Each field offers what is
    already known, with where it came from. From disk nothing here shows: the page is for reading. */
 (function () {
-  var CAIXA = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0;
+  var CAIXA = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0 &&
+    !/(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie);  // (a box open read-only offers no correction)
   if (!CAIXA) return;
   var counter = 0;
   function lists(form) {

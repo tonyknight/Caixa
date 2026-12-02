@@ -485,7 +485,9 @@ class _Handler(BaseHTTPRequestHandler):
         )
         size = int(info["size"])
         policy = PDF_CSP if mime == "application/pdf" else self.server.box_policy
-        extra = {"Content-Security-Policy": policy, "Accept-Ranges": "bytes"}
+        extra = {"Content-Security-Policy": policy, "Accept-Ranges": "bytes",
+                 "Set-Cookie": "caixa-mode=" + ("read-only" if self.server.service.read_only else "writable")
+                 + "; Path=/; SameSite=Strict"}  # (the pages read it to show no tool when read-only)  # fmt: skip
         if not INLINE.match(mime):
             extra["Content-Disposition"] = "attachment; filename*=UTF-8''" + quote(
                 str(info["name"])

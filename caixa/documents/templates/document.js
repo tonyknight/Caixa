@@ -62,7 +62,8 @@
   var OPEN = "caixa-index-open", keep = [];
   try { keep = JSON.parse(localStorage.getItem(OPEN) || "[]"); } catch (e) { /* (from disk, not kept) */ }
   // what only Caixa running can follow (Names to match) shows when the box is served
-  var served = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0;
+  var served = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0 &&
+    !/(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie);  // (and not read-only)
   Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-served]"), function (link) { link.hidden = !served; });
   Array.prototype.forEach.call(document.querySelectorAll(".sidebar .fold"), function (button) {
     var key = button.getAttribute("data-fold");

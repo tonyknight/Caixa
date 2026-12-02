@@ -27,12 +27,12 @@ export interface Running {
 }
 
 /** Start `caixa serve` (no browser of its own) in a fresh Caixa home, and sign in. */
-export async function startCaixa(options: { caixaHome?: string } = {}): Promise<Running> {
+export async function startCaixa(options: { caixaHome?: string; args?: string[]; work?: string } = {}): Promise<Running> {
   const home = mkdtempSync(join(tmpdir(), 'caixa-home-'))
-  const work = mkdtempSync(join(tmpdir(), 'caixa-work-'))
+  const work = options.work ?? mkdtempSync(join(tmpdir(), 'caixa-work-'))  // (a work folder given is the caller's to remove)
   // CAIXA_HOME: what Caixa remembers between runs (the last box) must not leak between tests, or into a real home
   const env = { ...process.env, CAIXA_HOME: options.caixaHome ?? join(home, 'caixa-home'), PYTHONUNBUFFERED: '1' }
-  const server: ChildProcess = spawn('caixa', ['serve', '--no-browser', '--port', '0'], { env, cwd: work, stdio: ['ignore', 'pipe', 'inherit'] })
+  const server: ChildProcess = spawn('caixa', ['serve', '--no-browser', '--port', '0', ...(options.args ?? [])], { env, cwd: work, stdio: ['ignore', 'pipe', 'inherit'] })
   const link = await new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('caixa serve did not print its link')), 60_000)
     let seen = ''
@@ -57,7 +57,7 @@ export async function startCaixa(options: { caixaHome?: string } = {}): Promise<
       server.kill('SIGTERM')
       await Promise.race([ended, new Promise(resolve => setTimeout(resolve, 10_000))])
       rmSync(home, { recursive: true, force: true })
-      rmSync(work, { recursive: true, force: true })
+      if (!options.work) rmSync(work, { recursive: true, force: true })
     },
   }
 }
@@ -127,4 +127,34 @@ export function buildDocumentsBox(into: string): string {
     'print(box.root)',
   ].join('\n')
   return execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' }).trim().split('\n').pop()!
+}
+
+/** Wait for a started job to end (done), or throw. */
+export async function jobDone(running: Running, started: { ok: boolean; result?: any }, wait = 120_000): Promise<any> {
+  if (!started.ok) throw new Error(`could not start: ${JSON.stringify(started)}`)
+  const end = Date.now() + wait
+  while (Date.now() < end) {
+    const job = (await running.rpc('jobs.get', { job: started.result.id })).result
+    if (['done', 'failed', 'cancelled'].includes(job.status)) {
+      if (job.status !== 'done') throw new Error(`the job ${job.status}: ${job.error}`)
+      return job
+    }
+    await new Promise(resolve => setTimeout(resolve, 200))
+  }
+  throw new Error('the job did not finish')
+}
+
+/** A box with everything the pages show: the PDF family (read by the stand-in model), a WhatsApp
+ *  chat and its group, and mail; opened in `running`. Returns the box's folder. */
+export async function buildFullBox(running: Running): Promise<string> {
+  const fixtures = buildFixtures(mkdtempSync(join(tmpdir(), 'caixa-fixtures-')))
+  const box = buildDocumentsBox(running.work)
+  const opened = await running.rpc('box.open', { path: box })
+  if (!opened.ok) throw new Error(JSON.stringify(opened))
+  await jobDone(running, await running.rpc('import.start', { collector: 'whatsapp', source: join(fixtures.whatsapp!, 'WhatsApp Chat - Ana Costa', '_chat.txt') }))
+  const read = await jobDone(running, await running.rpc('mail.read', { source: fixtures.mbox!, account: 'Gmail' }))
+  const source = read.result.sources[0].source_id
+  await running.rpc('mail.choose', { source, addresses: ['joao.costa@example.org', 'ana.costa@example.com'] })
+  await jobDone(running, await running.rpc('mail.import', { source }))
+  return box
 }

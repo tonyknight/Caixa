@@ -228,6 +228,31 @@ def test_page_script_hashes_are_those_of_the_templates_the_pages_carry() -> None
         assert listed == f"sha256-{digest}"
 
 
+def test_a_box_file_says_whether_the_box_is_open_read_only(tmp_path: Path) -> None:
+    """The pages read it to offer no tool that changes the box (the service refuses the change anyway)."""
+    for read_only, mode in ((False, "writable"), (True, "read-only")):
+        folder = tmp_path / mode
+        folder.mkdir()
+        Service(roots=[folder]).box_create(
+            str(folder / "Box"), name="Web box", owner=family.OWNER.name
+        )
+        (folder / "Box" / "page.html").write_text("<p>x</p>", encoding="utf-8")
+        service = Service(read_only=read_only, roots=[folder])
+        service.box_open(str(folder / "Box"))
+        server = web.CaixaServer(service, 0, inbox_poll=0.2)
+        server.start()
+        try:
+            browser = Browser(server.port)
+            browser.sign_in(server.ticket)
+            _, headers, _ = browser.ask("GET", "/box/page.html")
+            assert f"caixa-mode={mode};" in headers["set-cookie"]
+            status = browser.rpc("box.status")
+            assert status["result"]["read_only"] is read_only
+        finally:
+            server.stop()
+            service.close()
+
+
 def test_notifications_reach_an_open_event_stream(running) -> None:
     server, browser, service = running
     connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=20)

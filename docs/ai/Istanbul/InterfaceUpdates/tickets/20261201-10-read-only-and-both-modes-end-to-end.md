@@ -1,13 +1,14 @@
 ---
 id: 20261201-10-read-only-and-both-modes-end-to-end
-title: "Read-only and both modes, end to end"
+title: Read-only and both modes, end to end
 type: feature
 priority: medium
-status: todo
+status: in-progress
+plan_status: in-progress
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261201-02-the-dashboard
@@ -17,7 +18,6 @@ depends_on:
 - 20261201-09-find
 subtasks: []
 ---
-
 ## Description
 
 Make sure the pages work in both modes (R12): from disk and served, with tools hidden when the box is
@@ -54,8 +54,35 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+Design: Caixa never trusts the page to refuse a change (a read-only service refuses every write); the pages only stop offering tools. The server marks each box file it sends with a `caixa-mode` cookie (`read-only` or `writable`) that the page scripts read synchronously, so a page served read-only behaves, for its tools, as one opened from disk, while it still reads: the find box, the search inside an identity's texts and the documents' search and Ask keep working. The pages' scripts are not changed otherwise.
+
+### T01: Read-only reaches the pages: box.status says it, and the served pages hide every tool
+Files: `caixa/box.py` (`status` carries `read_only`), `caixa/web.py` (a `caixa-mode` cookie on every box file), `tools/chattr/src/chattr/templates/index.js`, `person.js`, `caixa/documents/templates/document-edit.js`, `document.js`, `web/tests/e2e-support.ts` (`startCaixa` takes `--box` and `--read-only`), `tests/test_web_server.py`, `tests/test_box.py` or the existing status test
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_web_server.py tests/test_box.py`
+- [ ] done
+
+### T02: Read-only in a browser: the index, an identity page and the document pages show no tool, and still read and search
+Files: `web/tests/e2e-readonly.test.ts` (new)
+Verify: `cd web && pnpm exec vitest run tests/e2e-readonly.test.ts`
+- [ ] done
+
+### T03: Every page opens from disk and served (both modes) with no script error; with scripts off links and first screens work
+Files: `web/tests/e2e-pages.test.ts` (new)
+Verify: `cd web && pnpm exec vitest run tests/e2e-pages.test.ts`
+- [ ] done
+
+### T04: What the gates approved, kept as checks: colours, sizes, what is hidden
+Files: `web/tests/e2e-approved.test.ts` (new)
+Verify: `cd web && pnpm exec vitest run tests/e2e-approved.test.ts`
+- [ ] done
+
+### T05: The gate: screenshots, then the maintainer's approval
+Files: none (the screenshots are published as an artifact, D22)
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts tests/e2e-big.test.ts tests/e2e-names.test.ts tests/e2e-find.test.ts tests/e2e-readonly.test.ts tests/e2e-pages.test.ts tests/e2e-approved.test.ts`
+- [ ] done
 
 ## Completion report
 

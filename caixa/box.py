@@ -244,6 +244,7 @@ class Box:
                 "by_type": by_type,
                 "people": len(master.people()),
                 "owner": next((p.name for p in master.people() if p.is_owner), None),
+                "read_only": read_only,  # (the served pages then show no tool that changes the box)
                 "imports": [
                     {
                         "id": i.id,
