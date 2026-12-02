@@ -37,6 +37,7 @@ def sidebar(box: Box, folder: PurePosixPath, current: str = "Documents/PDF/PDF.h
         return f'href="{up}{href}"'
 
     html = re.sub(r'href="([^"]*)"', land, html)
+    html = html.replace('data-home="index.html"', f'data-home="{up}index.html"')  # (the find box's way to the box's root)
     here = f'class="out" href="{up}{current}"'
     return html.replace(here, f'class="out current" href="{up}{current}"')
 

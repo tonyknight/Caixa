@@ -87,6 +87,7 @@ PAGE_SCRIPTS = (
     ("index.js", b"/* The box's index:", "chattr"),
     ("conversation.js", b"/* Conversations, over the page", "chattr"),
     ("person.js", b"/* A person's page:", "chattr"),
+    ("find.js", b"/* The box's find box:", "chattr"),
     ("document.js", b"/* Documents, over the page", "caixa"),
     ("documents-index.js", b"/* The documents' index", "caixa"),
     ("document-edit.js", b"/* Documents, corrected by their owner", "caixa"),

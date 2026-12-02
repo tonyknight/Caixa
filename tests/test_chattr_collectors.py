@@ -261,7 +261,15 @@ def test_nothing_in_the_box_is_named_by_a_hash(
     ]
     assert visible and not [p for p in visible if re.search(r"[0-9a-f]{32,}", p)]
     top = {p.split("/")[0] for p in visible}
-    assert top <= {"People", "Groups", "Mail", "Inbox", "README.md", "index.html"}
+    assert top <= {
+        "People",
+        "Groups",
+        "Mail",
+        "Inbox",
+        "README.md",
+        "index.html",
+        ".data",
+    }  # (.data: the index's pieces)
 
 
 def test_whatsapp_media_is_filed_under_the_person(

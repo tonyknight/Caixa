@@ -112,7 +112,8 @@ def _tiles(page: str) -> dict[str, dict[str, str]]:
         name = re.search(r'<span class="name">([^<]+)</span>', tile)
         assert name
         found[html.unescape(name.group(1))] = {
-            key: html.unescape(value) for key, value in re.findall(r'(data-[a-z]+|href)="([^"]*)"', tile)
+            key: html.unescape(value)
+            for key, value in re.findall(r'(data-[a-z]+|href)="([^"]*)"', tile)
         }
     return found
 
@@ -122,7 +123,9 @@ def test_authors_are_identity_tiles_with_their_years(viewed: Box) -> None:
     page = _view(viewed)
     tiles = _tiles(page)
     bank = tiles["Banco Atlântico"]
-    assert json.loads(bank["data-counts"])["2024"] == 3  # three documents of Banco Atlântico in 2024
+    assert (
+        json.loads(bank["data-counts"])["2024"] == 3
+    )  # three documents of Banco Atlântico in 2024
     assert bank["href"].startswith("2024/Banco%20Atl%C3%A2ntico/")  # the newest year's page
     assert set(json.loads(bank["data-hrefs"])) >= {"2024"}
     assert 'class="face"' in page and 'class="meta"' in page  # the same tile as the index's
@@ -137,9 +140,14 @@ def test_groups_unrecognized_and_no_review(viewed: Box) -> None:
     tiles = _tiles(page)
     assert tiles["Unrecognized"]["href"] == "Unrecognized/Unrecognized.html"
     assert tiles["Unrecognized"]["data-group"] == "unrecognized"
-    labels = re.findall(r'data-group="(\w+)" aria-pressed="\w+">([A-Za-z]+) <span class="cnt">(\d+)</span>', page)
+    labels = re.findall(
+        r'data-group="(\w+)" aria-pressed="\w+">([A-Za-z]+) <span class="cnt">(\d+)</span>', page
+    )
     assert [(key, label) for key, label, _ in labels] == [
-        ("all", "All"), ("matched", "Matched"), ("unrecognized", "Unrecognized"), ("unassigned", "Unassigned")
+        ("all", "All"),
+        ("matched", "Matched"),
+        ("unrecognized", "Unrecognized"),
+        ("unassigned", "Unassigned"),
     ]
     assert int(labels[0][2]) == len(tiles)
     assert "To review" not in page and "By kind" not in page and 'class="year-block"' not in page
@@ -149,10 +157,15 @@ def test_groups_unrecognized_and_no_review(viewed: Box) -> None:
 def test_one_heat_map_by_month_in_four_steps(viewed: Box) -> None:
     page = _view(viewed)
     assert page.count('class="heatgrid"') == 1
-    cells = re.findall(r'<span class="c(?: l(\d))?" data-year="\d{4}" title="([A-Za-z]+ \d{4}): ([^"]+)"></span>', page)
+    cells = re.findall(
+        r'<span class="c(?: l(\d))?" data-year="\d{4}" title="([A-Za-z]+ \d{4}): ([^"]+)"></span>',
+        page,
+    )
     assert len(cells) % 12 == 0 and cells  # a row for each month, a column for each year
     assert {level for level, *_ in cells if level} <= {"1", "2", "3", "4"}
-    assert any(title == "November 2024" and what == "1 document" for _, title, what in cells) or any(level for level, *_ in cells)
+    assert any(
+        title == "November 2024" and what == "1 document" for _, title, what in cells
+    ) or any(level for level, *_ in cells)
     assert ".l1 { background:#FFE600" in page and ".l4 { background:#FF8800" in page
     # every year is named under its column when even (the first year may be odd: its label waits)
     labels = re.findall(r'<span data-year="(\d{4})">(\d{4})?</span>', page)
@@ -172,11 +185,37 @@ def test_the_tags_wait_in_a_popup(viewed: Box) -> None:
     page = _view(viewed)
     if 'class="pop tags-pop"' in page:
         # Or by default, a switch between Or and And, and no "Match" label beside them
-        assert re.search(r'class="m-or" data-on="true">Or<.*role="switch" aria-checked="false".*class="m-and" data-on="false">And<', page, re.S)
+        assert re.search(
+            r'class="m-or" data-on="true">Or<.*role="switch" aria-checked="false".*class="m-and" data-on="false">And<',
+            page,
+            re.S,
+        )
         assert "Match" not in page.split('class="pop tags-pop"', 1)[1].split("</div>", 3)[1]
 
 
 @needs_ocr
+def test_a_pages_find_box_finds_its_way_to_the_boxs_root(tmp_path: Path) -> None:
+    """The find box is in the sidebar piece; a page in a folder says where the box's root is from it."""
+    from pathlib import PurePosixPath
+
+    from caixa.documents.sidebar import sidebar
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    piece = box.root / ".caixa" / "sidebar.html"
+    piece.parent.mkdir(exist_ok=True)
+    piece.write_text(
+        '<nav class="sidebar"><form class="find" data-home="index.html" hidden></form>'
+        '<a href="#family" data-view="family">Family</a></nav>',
+        encoding="utf-8",
+    )
+    page = sidebar(box, PurePosixPath("Documents/PDF/2024/Banco"))
+    assert (
+        'data-home="../../../../index.html"' in page
+        and 'href="../../../../index.html#family"' in page
+    )
+    assert 'data-home="index.html"' in sidebar(box, PurePosixPath("."))
+
+
 def test_the_page_carries_the_boxs_sidebar_when_it_has_one(viewed: Box) -> None:
     page = _view(viewed)
     if (viewed.root / ".caixa" / "sidebar.html").is_file():

@@ -117,6 +117,7 @@
 </section>
 </main>
 </div></div>
-<script>{% include "document.js" %}</script>
+{% if sidebar %}<script>{% include "find.js" %}</script>
+{% endif %}<script>{% include "document.js" %}</script>
 <script>{% include "documents-index.js" %}</script>
 {% endblock %}

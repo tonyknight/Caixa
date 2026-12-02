@@ -215,12 +215,14 @@ def test_page_script_hashes_are_those_of_the_templates_the_pages_carry() -> None
 
     chattrs = Path(chattr.__file__).resolve().parent / "templates"
     caixas = Path(web.__file__).resolve().parent / "documents" / "templates"
-    for (folder, name), listed in zip(
-        ((chattrs, "lightbox.js"), (chattrs, "index.js"), (chattrs, "conversation.js"),
-         (caixas, "document.js"), (caixas, "documents-index.js"), (caixas, "document-edit.js")),
-        web.page_script_hashes(),
-        strict=True,
-    ):  # fmt: skip
+    folders = {"chattr": chattrs, "caixa": caixas}
+    assert len(web.page_script_hashes()) == len(
+        web.PAGE_SCRIPTS
+    )  # (one hash for each script, in order)
+    for (name, _start, where), listed in zip(
+        web.PAGE_SCRIPTS, web.page_script_hashes(), strict=True
+    ):
+        folder = folders[where]
         text = (folder / name).read_text(encoding="utf-8").removesuffix("\n")
         digest = base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
         assert listed == f"sha256-{digest}"
