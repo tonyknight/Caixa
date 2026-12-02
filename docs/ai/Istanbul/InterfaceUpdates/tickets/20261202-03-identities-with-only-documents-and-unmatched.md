@@ -13,7 +13,7 @@ parent:
 depends_on:
 - 20261202-02-names-match-nothing-is-guessed
 subtasks: []
-current_task: T03
+current_task: T04
 ---
 ## Description
 
@@ -58,7 +58,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T03
+Current task: T04
 
 Spike result (read the code, nothing built): small, no redesign. Chattr plans pages from messages (`Renderer._plan`), but a page with no messages already exists in one case (someone met only in mail), a person's page already draws documents as entries from `page_links`, and the page script does not read the messages. What breaks for an identity with no messages is only `_card` and `_message_page` (both take the first and last message) and the worker processes (they rebuild the plan from the database). So Chattr gets one generic input, `extra_people` (`[{title, handles}]`: identities the program knows that the conversations do not show), added to the plan after the messages' pages and passed to the workers; a title that already has a page is skipped. Documents are counted in each tile and in the page's total, so a tile's number is what its page shows.
 
@@ -81,7 +81,7 @@ Verify: `cd tools/chattr && python -m pytest -q tests`
 ### T03: Caixa passes them: identities with documents and no messages, pending author names as PDF handles, and their documents on their pages
 Files: `caixa/documents/people.py` (`extra_people`, `person_links` for pending names), `caixa/collectors/chattr.py` (`_publish`, `refresh`), `caixa/dashboard.py` as needed, `tests/test_extra_people.py` (new)
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_extra_people.py tests/test_chattr_collectors.py`
-- [ ] done
+- [x] done
 
 ### T04: Naming or merging a PDF name works like a handle: `people.link`, `people.join` and `people.delete` with the service `PDF`
 Files: `caixa/service.py`, `caixa/identities/names.py` (a found name by author name), `tests/test_service_people.py` (new tests only), `web/tests/e2e-names.test.ts`

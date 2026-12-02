@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from caixa.box import Box
+from caixa.documents.people import extra_people, identity_documents
 
 #: The index's view of the names waiting to be matched (shown only when Caixa serves the page).
 NAMES_HREF = "#names"
@@ -203,6 +204,8 @@ def overview(box: Box) -> dict[str, Any]:
         "recent": recent(box),
         "kinds": kinds(box),
         "identity_aliases": identity_aliases(box),
+        "extra_people": extra_people(box),
+        "identity_documents": identity_documents(box),
         "sidebar": str(box.caixa_dir / "sidebar.html"),  # (kept for the document pages)
     }
 

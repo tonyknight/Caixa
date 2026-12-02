@@ -125,9 +125,20 @@ def link_documents(box: Box) -> set[int]:
     return changed
 
 
-def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
-    """For Chattr's person pages: `{person's name: [{group: "Documents", links: [{label, href,
-    note}]}]}`, hrefs relative to the box, newest first."""
+def _day(text: str, last: bool) -> str:
+    """A document's date (YYYY-MM-DD, YYYY-MM or YYYY) as a day: its first, or its last."""
+    parts = text.split("-")
+    if len(parts) >= 3:
+        return text
+    if len(parts) == 2:
+        return f"{text}-28" if last else f"{text}-01"
+    return f"{text}-12-31" if last else f"{text}-01-01"
+
+
+def _links(box: Box) -> dict[str, list[dict[str, Any]]]:
+    """Every identity's documents, and every PDF name nobody has matched yet with the documents it
+    came from: `{name: [{label, href, note, date}]}`, newest first. Everything drawn about
+    documents and identities (a page's entries, a tile's count) is made from this one list."""
     if not box.master_path.exists():
         return {}
     with box.master(read_only=True) as master:
@@ -140,6 +151,13 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
                 "ORDER BY p.name, d.date IS NULL, d.date DESC, d.title",
                 ROLES,
             ).fetchall()
+            rows += master.connection.execute(
+                "SELECT f.name, 'author', d.title, d.date, d.original_filename, i.file_path "
+                "FROM found_names f JOIN found_name_items fi ON fi.found_name_id = f.id "
+                "JOIN documents d ON d.item_id = fi.item_id JOIN items i ON i.id = d.item_id "
+                "WHERE f.source = 'author' AND f.status = 'pending' "
+                "ORDER BY f.name, d.date IS NULL, d.date DESC, d.title"
+            ).fetchall()
         except Exception:  # an older database, before documents
             return {}
     found: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -147,7 +165,56 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
         label = " ".join(filter(None, [f"({date})" if date else "", title or original]))
         note = "by them" if role == "author" else "names them"
         found[str(name)].append({"label": label, "href": str(path), "note": note, "date": str(date or "")})
-    return {name: [{"group": "Documents", "links": links}] for name, links in found.items()}
+    return found
 
 
-__all__ = ["ROLES", "link_documents", "match", "person_links"]
+def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
+    """For Chattr's person pages: `{person's name: [{group: "Documents", links: [{label, href,
+    note}]}]}`, hrefs relative to the box, newest first. A PDF name nobody has matched yet has a
+    page too, with the documents it came from."""
+    return {name: [{"group": "Documents", "links": links}] for name, links in _links(box).items()}
+
+
+def identity_documents(box: Box) -> dict[str, dict[str, Any]]:
+    """What a tile says of an identity's documents: `{name: {items, first, last}}` (days), counted
+    from the same list as the page's entries, so the tile and the page agree."""
+    said: dict[str, dict[str, Any]] = {}
+    for name, links in _links(box).items():
+        dates = [str(link["date"]) for link in links if link["date"]]
+        said[name] = {
+            "items": len(links),
+            "first": min((_day(d, False) for d in dates), default=""),
+            "last": max((_day(d, True) for d in dates), default=""),
+        }
+    return said
+
+
+def extra_people(box: Box) -> list[dict[str, Any]]:
+    """The identities Chattr's conversations do not show, for its index (`extra_people`): each
+    identity with a document, and each PDF name nobody has matched yet, which carries the name as a
+    handle (service `PDF`) so the index names, merges or removes it as it does any other handle."""
+    if not box.master_path.exists():
+        return []
+    with box.master(read_only=True) as master:
+        try:
+            pending = {
+                str(r[0])
+                for r in master.connection.execute(
+                    "SELECT name FROM found_names WHERE source = 'author' AND status = 'pending'"
+                )
+            }
+            people = {
+                str(r[0]) for r in master.connection.execute("SELECT name FROM people")
+            }
+        except Exception:
+            return []
+    told: list[dict[str, Any]] = []
+    for name in sorted(_links(box), key=str.casefold):
+        if name in pending and name not in people:
+            told.append({"title": name, "handles": [{"service": "PDF", "identifier": name}]})
+        else:
+            told.append({"title": name})
+    return told
+
+
+__all__ = ["ROLES", "extra_people", "identity_documents", "link_documents", "match", "person_links"]
