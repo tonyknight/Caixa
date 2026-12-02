@@ -148,3 +148,24 @@ def test_a_long_list_keeps_its_first_screen_and_the_rest_goes_in_pieces(tmp_path
         rows += json.loads(text[len("Caixa.piece(") : text.rindex(")")])["rows"]
     assert len(rows) == 2500 - FIRST_SCREEN
     assert all(r.startswith('<li class="drow"') for r in rows)  # (each row is its own markup)
+
+
+def test_two_thousand_documents_keep_the_page_small(tmp_path: Path) -> None:
+    sys_path = str(Path(__file__).resolve().parent)
+    import sys
+
+    sys.path.insert(0, sys_path)
+    from bigdocs import build
+
+    box = build(tmp_path, 2000)
+    page = box.root / VIEW
+    assert page.stat().st_size < 300 * 1024
+    text = page.read_text(encoding="utf-8")
+    assert len(_rows(text)) == 60  # the first screen; the rest is beside the page
+    pieces = sorted((page.parent / ".data").glob("documents-*.js"))
+    assert pieces and all(p.stat().st_size <= 2 * 1024 * 1024 for p in pieces)
+    inside = sum(p.read_text(encoding="utf-8").count('<li class=\\"drow\\"') for p in pieces)
+    assert inside == 2000 - 60
+    assert 'class="tile"' not in text
+    names = re.search(r'data-pieces="([^"]*)"', text)
+    assert names and all(f".data/{p.name}" in names.group(1) for p in pieces)
