@@ -1,19 +1,19 @@
 ---
 id: 20261202-04-the-pdf-page-as-the-documents-view
-title: "The PDF page as the documents view"
+title: The PDF page as the documents view
 type: feature
 priority: medium
-status: todo
+status: in-progress
+plan_status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261202-03-identities-with-only-documents-and-unmatched
 subtasks: []
 ---
-
 ## Description
 
 The PDF page becomes the documents view (R18): its author tiles and per-year pages go, and the
@@ -54,8 +54,43 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
+Status: in-progress
 Current task:
+
+Design (read from the code, ticket 03 done): the page today is `documents.html` (a filter and the controls) with `documents-index.js` filtering author tiles by group, years, tags and words, and `draw_documents` also writes one page per year and author with cards that carry the correction form and Open. The change keeps the page, its heat map, the year window, Tags and the search and Ask, and replaces the tiles by rows.
+
+- **Rows.** One row per document: date, title (opens the PDF in the overlay), the identity with a dot in its category's colour (a link to the identity's page when the box has Chattr's index; an unmatched name links to its page in Unrecognized), tags. The category of a row is its identity's, by lookup (the author's `person_id`, `people.category`); an unmatched name is `unrecognized`; matched with no category is `unassigned`. The first 60 rows are in the page (scripts off, first screen); every row is in data pieces beside it (`Documents/PDF/.data/documents-<n>.js`, Chattr's `datapieces.write`, the same loader as the index's lists), each row a small object (date, year, category, tags, words, and its HTML), so filtering reads data, not the page. The page draws only the rows near the screen (fixed row height, a spacer, a window), so 2,000 or 20,000 documents cost the same.
+- **Buttons.** All, Family, Friends, Business, Acquaintances, Unassigned, Unrecognized; each count is the number of documents in it (the rows the button shows), so a number is what its click shows.
+- **The author pages go.** `author.html` and its per-year pages are no longer drawn; the old ones are removed through the page record (`_record`). The files stay filed by year and author.
+- **Correct.** The correction form (author, date, title, type) lived on the author pages' cards, so it moves to the row: a Correct button, shown only when served and not read-only, opens the same form under the row; the known values it offers (`candidates`) are asked for when it opens (`documents.candidates`), so they are not in the pieces. Nothing about correcting changes.
+- **Not in this ticket.** Search inside and Ask are unchanged; the sidebar and the identity pages are ticket 03's.
+
+Tests that pin the author tiles and pages (to be listed from the failures and agreed before any is changed, D18): the author-tile tests in `tests/test_documents_view.py`, the per-year page tests in `tests/test_documents_pages.py`, `web/tests/e2e-documents.test.ts`, and any that count pages written.
+
+### T01: The rows and the pieces: `view_context` and `draw_documents` build rows and category counts, write the pieces and the first screen, and stop drawing the author pages
+Files: `caixa/documents/view.py`, `pages.py`, `templates/documents.html`, `templates/rows.html` (new), `tests/test_documents_rows.py` (new)
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_documents_rows.py tests/test_documents_view.py tests/test_documents_pages.py`
+- [ ] done
+
+### T02: The page's script: category buttons, years, Tags and words filter the rows; only the rows near the screen are drawn; a row opens the overlay
+Files: `caixa/documents/templates/documents-index.js`, `documents.html` (CSS for rows), `web/tests/e2e-documents.test.ts` (changes agreed first)
+Verify: `cd web && pnpm exec vitest run tests/e2e-documents.test.ts`
+- [ ] done
+
+### T03: Correct on a row, served only: the form opens under the row and asks for what is known when it opens
+Files: `templates/documents-index.js`, `caixa/service.py` (`documents.candidates` is used as it is), `tests/test_web_server.py` (the page's scripts), `web/tests/e2e-documents.test.ts`, `web/tests/e2e-readonly.test.ts`
+Verify: `cd web && pnpm exec vitest run tests/e2e-documents.test.ts tests/e2e-readonly.test.ts`
+- [ ] done
+
+### T04: Big: 2,000 documents stay light (the page small, pieces under 2 MB, the middle of the list reached by scrolling), scripts off, read-only
+Files: `tests/test_documents_rows.py`, `web/tests/e2e-documents-big.test.ts` (new)
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_documents_rows.py && cd web && pnpm exec vitest run tests/e2e-documents-big.test.ts`
+- [ ] done
+
+### T05: The gate: screenshots, then the maintainer's approval
+Files: none (the screenshots are published as an artifact, D22)
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-names.test.ts`
+- [ ] done
 
 ## Completion report
 
@@ -68,3 +103,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-02
+Plan written (design read from the code). Two things to tell the maintainer at the gate: the category buttons count documents (the rows they show); the Correct form moves from the author cards to the row, served only.
