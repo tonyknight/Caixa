@@ -3,11 +3,11 @@ id: 20261201-10-read-only-and-both-modes-end-to-end
 title: Read-only and both modes, end to end
 type: feature
 priority: medium
-status: in-progress
+status: done
 plan_status: done
 created: 2026-12-01
 updated: 2026-12-02
-closed:
+closed: 2026-12-02
 notes: ''
 parent:
 depends_on:
@@ -25,10 +25,10 @@ read-only, and add Playwright checks of what the gates approved, beside today's 
 
 ## Acceptance criteria
 
-- [ ] `box.status` says `read_only`; with `caixa serve --read-only` no tool shows on any page.
-- [ ] Every page opens from `file://` and served with no script error; with scripts off, links and first screens work.
-- [ ] Playwright checks keep what the gates approved (sizes, colours, what is hidden), added beside today's tests, none of which is changed.
-- [ ] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
+- [x] `box.status` says `read_only`; with `caixa serve --read-only` no tool shows on any page.
+- [x] Every page opens from `file://` and served with no script error; with scripts off, links and first screens work.
+- [x] Playwright checks keep what the gates approved (sizes, colours, what is hidden), added beside today's tests, none of which is changed.
+- [x] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
 
 ## UI review gate
 
@@ -86,11 +86,11 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** box.status says read_only; a box opened with caixa serve --read-only shows no tool on any page (a caixa-mode cookie the page scripts read) while reading and searching still work; every page opens from disk, served and served read-only without a script error; with scripts off first screens and links work; the gates' approved details kept as checks.
+- **Files:** caixa/box.py, web.py, serve.py; tools/chattr index.js, person.js; caixa/documents document.js, document-edit.js; web/tests (e2e-readonly, e2e-pages, e2e-approved, e2e-support); tests (test_web_server, test_serve, test_repository_hygiene).
+- **Errors:** caixa serve lost its link line when a job was running as the box opened (a job takes over sys.stdout); fixed with its own test.
+- **Verify:** Chattr 940 passed; relevant Caixa files 226 passed; browser 51 passed.
+- **UI review gate:** Approved by the maintainer, 2026-12-02.
 
 ## Notes
 
@@ -98,3 +98,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-02
 T01-T04 built: box.status says read_only; the server marks each box file with a caixa-mode cookie that the page scripts read, so a box opened read-only shows no tool (the service refuses every change anyway) while the find box, the search inside an identity's texts and the documents' search and Ask keep working; the how-to hints on sorting, naming and selecting are hidden then. New end-to-end checks beside today's tests (none changed): e2e-readonly, e2e-pages (every page of a box with every kind of page, from disk, served and served read-only: no script error; scripts off: first screens, links reach files that exist), e2e-approved (the orange counts, the ramp, year labels, the Or/And switch, months, chip spacing, the dashboard's omitted years), and a repository check that no screenshot is tracked. Found and fixed on the way: caixa serve lost the link line when a job was running as the box opened (a job takes over sys.stdout); the box start-up in tests now stops a server that will not exit. Gate T05: https://claude.ai/artifact/QKoTgszdDRXvhUqRGNjaoT . Waiting for the maintainer's approval.
+
+### 2026-12-02
+Maintainer approved the gate (2026-12-02). Done.
