@@ -2230,6 +2230,35 @@ class Service:
         handles.sort(key=lambda h: (-h["messages"], h["service"], h["identifier"]))
         return {"handles": handles}
 
+    #: The service a PDF name nobody has matched is given by, as the index's tile hands it back: it is
+    #: handled like a number or address nobody named (`people.link`, `people.join`, `people.delete`).
+    PDF_NAMES = "PDF"
+
+    def _match_pdf_name(self, box: Box, master: Any, name: str, person: int, moves: list[Any]) -> None:
+        """A PDF name that waits is matched to `person` (the files of its documents move with it)."""
+        from caixa.identities.names import decide_match
+
+        row = master.connection.execute(
+            "SELECT id FROM found_names WHERE source = 'author' AND name = ? AND status = 'pending'",
+            (name,),
+        ).fetchone()
+        if row is None:
+            raise ServiceError("not_found", f"No PDF name '{name}' is waiting to be matched.")
+        try:
+            moves.extend(decide_match(box, master, int(row[0]), person))
+        except (KeyError, ValueError) as error:
+            raise ServiceError("conflict", str(error)) from None
+
+    def _documents_after(self, box: Box, moves: list[Any]) -> None:
+        """Draw what matching PDF names changed (in Caixa's window: let it wait), as decisions do."""
+        from caixa.documents.pages import draw_documents
+
+        undo.note_moves(box, [tuple(pair) for pair in moves])
+        if self.batch_pages:
+            self._announce("pages.pending", box.add_pending("pages"))
+        else:
+            draw_documents(box)
+
     def _person(self, master: Any, who: Union[int, str]) -> int:
         """The id of a person given by id, or by name (a new name makes a new person)."""
         if isinstance(who, int) and not isinstance(who, bool):
@@ -2313,6 +2342,12 @@ class Service:
         for handle in handles or []:
             if not isinstance(handle, dict) or not str(handle.get("identifier") or "").strip():
                 raise ServiceError("invalid_params", "A handle needs a service and an identifier.")
+            if handle.get("service") == self.PDF_NAMES:
+                raise ServiceError(
+                    "invalid_params",
+                    "A name found in PDFs has no conversations to delete. Match it, or keep it "
+                    "as a tag, in Names to match.",
+                )
             gone.append(
                 {"identifier": str(handle["identifier"]), "service": handle.get("service") or None}
             )
@@ -2351,8 +2386,18 @@ class Service:
     def people_link(
         self, service: str, identifier: str, person: Union[int, str], move: bool = False
     ) -> dict[str, Any]:
-        """Say who a handle is. A phone or address then names that person on every service."""
+        """Say who a handle is. A phone or address then names that person on every service. A PDF
+        name (service `PDF`) is matched to the person, who is made if the name is new."""
         box = self._require_box()
+        if service == self.PDF_NAMES:
+            moves: list[Any] = []
+            with box.master() as master:
+                who = self._person(master, person)
+                self._match_pdf_name(box, master, identifier, who, moves)
+                master.mark_by_hand(who)
+                done = self._after_people_change(master, who)
+            self._documents_after(box, moves)
+            return done
         with box.master() as master:
             who = self._person(master, person)
             kind, scope = alias_kind(service, identifier)
@@ -2469,12 +2514,16 @@ class Service:
                     "The owner can't be merged into someone else; drop the other person on the "
                     "owner instead.",
                 )
+            moves: list[Any] = []
             try:
                 if target is not None:
                     into = existing(target)
                 else:
                     into = int(master.add_person(str(name).strip()))  # (or the one so named)
                 for service, identifier in [*theirs, *incoming]:
+                    if service == self.PDF_NAMES:  # a name found in PDFs: matched, not a handle
+                        self._match_pdf_name(box, master, identifier, into, moves)
+                        continue
                     kind, scope = alias_kind(service, identifier)
                     master.add_alias(into, identifier, kind, service=scope, move=True)
                 for who in dict.fromkeys(joining):
@@ -2485,6 +2534,8 @@ class Service:
                 raise ServiceError("conflict", str(error)) from None
             master.mark_by_hand(into)
             done = self._after_people_change(master, into)
+        if moves or any(service == self.PDF_NAMES for service, _ in [*theirs, *incoming]):
+            self._documents_after(box, moves)
         return {**done, "joined": len(set(joining) - {into}) + len(incoming)}
 
     @method("people.subcategories")

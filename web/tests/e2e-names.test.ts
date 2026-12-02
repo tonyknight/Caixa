@@ -103,6 +103,40 @@ run('Names to match, in a browser', () => {
     }
   })
 
+  it('shows a name found in PDFs as an Unrecognized tile, named like any handle', async () => {
+    const before = await waiting()
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/index.html`)
+      await page.locator('.sidebar a[data-view="unrecognized"]').click()
+      await page.getByRole('heading', { name: 'Unrecognized' }).waitFor()
+      // every PDF name waiting is a tile here, with its documents counted, and a page of its own
+      const tiles = page.locator('#people .cell:visible')
+      expect(await tiles.count()).toBeGreaterThanOrEqual(before.length)
+      const target = before[before.length - 1]
+      const tile = page.locator('#people .cell:visible', { hasText: target.name }).first()
+      expect(await tile.locator('.meta').textContent()).toMatch(/^\d+ items? · \d{4}/)
+      const href = await tile.locator('a.tile').getAttribute('href')
+      expect(href).toContain('People/')
+      // naming it matches the name (and makes the identity), as naming a number does
+      await tile.hover()
+      const field = tile.getByRole('combobox', { name: 'Name for this person' })
+      await field.fill('Named From A PDF')
+      await tile.getByRole('button', { name: 'Apply' }).click()
+      await expect.poll(async () => ((await running.rpc('people.list')).result.people as { name: string }[]).map(p => p.name), { timeout: 30_000 }).toContain('Named From A PDF')
+      const names = (await running.rpc('identities.names', { every: true })).result.names as { id: number; status: string }[]
+      expect(names.find(n => n.id === target.id)!.status).toBe('matched')
+      // a name still waiting can't be deleted as if it were a conversation: it says where to go
+      const waitingTile = page.locator('#people .cell:visible').first()
+      await waitingTile.locator('a.tile').click()  // (in Unrecognized, a click selects)
+      await page.keyboard.press('Delete')
+      await page.locator('#said', { hasText: "can't be deleted" }).waitFor({ timeout: 10_000 })
+    } finally {
+      await browser.close()
+    }
+  })
+
   it('does not show the view, its entry or its Needs row from disk', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
