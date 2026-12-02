@@ -83,8 +83,9 @@ def _best(
     by_items = sorted(candidates, key=lambda i: (-i["items"], i["name"].casefold()))
 
     def offer(identity: dict[str, Any], reason: str) -> dict[str, Any]:
-        return {"person_id": identity["id"], "name": identity["name"],
-                "kind": identity["kind"], "reason": reason}  # fmt: skip
+        # `sure`: the same name, or the same without a company suffix (what Match all may match)
+        return {"person_id": identity["id"], "name": identity["name"], "kind": identity["kind"],
+                "reason": reason, "sure": reason.startswith("the same name")}  # fmt: skip
 
     key = fold(name)
     for identity in by_items:
@@ -147,6 +148,25 @@ def list_names(
             if pending else None,
         })  # fmt: skip
     return found
+
+
+def match_sure(
+    box: Box, master: Master, source: Optional[str] = None, dry_run: bool = False
+) -> tuple[list[int], list[tuple[str, str]]]:
+    """Match every waiting name (of `source`, or of every source) whose best match is the same name,
+    or the same without a company suffix: never a close one, never one found by shared items.
+    Returns the names matched (their ids) and the files moved; with `dry_run`, the ids it would
+    match and no change."""
+    sure = [
+        n for n in list_names(master, source=source)
+        if n["best"] and n["best"]["sure"]  # fmt: skip
+    ]
+    if dry_run:
+        return [int(n["id"]) for n in sure], []
+    moves: list[tuple[str, str]] = []
+    for n in sure:
+        moves += decide_match(box, master, int(n["id"]), int(n["best"]["person_id"]))
+    return [int(n["id"]) for n in sure], moves
 
 
 def _row(master: Master, found_id: int) -> Any:

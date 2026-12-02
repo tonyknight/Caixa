@@ -402,3 +402,12 @@ def test_a_page_with_an_older_document_script_gets_the_current_one(running, tmp_
     assert status == 200 and old.encode() not in page
     current = dict(web.page_scripts())[b"/* Documents, over the page"]
     assert current in page
+
+
+def test_every_method_can_be_asked_for_over_the_web() -> None:
+    """The web server refuses a method name with an underscore or a digit: none of ours has one."""
+    from caixa import web
+    from caixa.service import Service
+
+    refused = [name for name in Service.METHODS if not web.METHOD_NAME.match(name)]
+    assert refused == []

@@ -137,6 +137,50 @@ run('Names to match, in a browser', () => {
     }
   })
 
+  it('matches all that have a suggestion, asks first, and each can be undone', async () => {
+    // an identity the first waiting name is the same as but for a company suffix, and one that the second
+    // is only close to (its first word)
+    const waitingNow = await waiting()
+    const [one, two] = [waitingNow[0], waitingNow[1]]
+    expect((await running.rpc('people.link', { service: 'WhatsApp', identifier: 'sure-' + one.id, person: `${one.name} SA` })).ok).toBe(true)
+    expect((await running.rpc('people.link', { service: 'WhatsApp', identifier: 'close-' + two.id, person: two.name.split(' ')[0] })).ok).toBe(true)
+    const before = await waiting()
+    const sure = before.filter(n => n.best && n.best.sure)
+    const close = before.filter(n => n.best && !n.best.sure)
+    expect(sure.map(n => n.name)).toContain(one.name)
+    expect(close.map(n => n.name)).toContain(two.name)
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/index.html`)
+      await page.locator('.sidebar a[data-view="names"]').click()
+      await page.locator('.names-grid .row').first().waitFor()
+      const button = page.getByRole('button', { name: /^Match all that have a suggestion/ })
+      expect(await button.textContent()).toContain(`(${sure.length})`)
+      // it asks first, saying how many; Cancel changes nothing
+      await button.click()
+      const dialog = page.locator('dialog[open]')
+      await dialog.getByRole('heading', { name: new RegExp(`Match ${sure.length} name`) }).waitFor()
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      expect((await waiting()).length).toBe(before.length)
+      // then it matches only the sure ones, one count everywhere, each row with its decision and Undo
+      await button.click()
+      await page.locator('dialog[open]').getByRole('button', { name: 'Match', exact: true }).click()
+      await page.locator('.names-grid .row.decided').first().waitFor({ timeout: 30_000 }).catch(async (e: Error) => { throw new Error(`said: ${await page.locator('#said').textContent()}\n${e.message}`) })
+      const after = await waiting()
+      expect(after.length).toBe(before.length - sure.length)
+      expect(after.map(n => n.name)).toContain(two.name)  // close is never matched
+      expect(await page.locator('.names-grid .row.decided').count()).toBe(sure.length)
+      expect(await page.locator('.sidebar a[data-view="names"] .n').textContent()).toContain(String(after.length))
+      expect(await page.locator('.names-sure').isHidden()).toBe(true)  // none left to match
+      const row = page.locator('.names-grid .row.decided').first()
+      await row.getByRole('button', { name: 'Undo' }).click()
+      await page.getByRole('button', { name: /^Match all that have a suggestion \(1\)/ }).waitFor({ timeout: 30_000 })
+    } finally {
+      await browser.close()
+    }
+  })
+
   it('does not show the view, its entry or its Needs row from disk', async () => {
     const browser = await playwright()!.chromium.launch()
     try {

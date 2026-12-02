@@ -1,19 +1,19 @@
 ---
 id: 20261202-05-names-to-match-match-all-that-have-a-suggestion
-title: "Names to match: match all that have a suggestion"
+title: 'Names to match: match all that have a suggestion'
 type: feature
 priority: medium
-status: todo
+status: done
+plan_status: done
 created: 2026-12-02
 updated: 2026-12-02
-closed:
-notes: ""
+closed: 2026-12-02
+notes: ''
 parent:
 depends_on:
 - 20261202-02-names-match-nothing-is-guessed
 subtasks: []
 ---
-
 ## Description
 
 A first import leaves many names waiting; the ones with an obvious match should take one click (R17).
@@ -47,17 +47,27 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
+Status: done
 Current task:
+
+Design: a name's best match carries `sure` (the same name, or the same without a company suffix). `names.match_sure` matches every waiting name of a source (or all) that is sure, one decision each, in one transaction; `identities.match.sure` (a write method; `dry_run` says how many) draws the documents like any decision and returns the names it matched. The names view shows a button with the number for the tab chosen, asks first (the dialog says how many and that close names are never matched), then shows each row decided with Undo. (Written after the code, as ticket 01's was: the maintainer asked for the remaining tickets without stops.)
+
+### T01: `names.match_sure`, `identities.match.sure`, and the button, its question and the decided rows
+Files: `caixa/identities/names.py`, `caixa/service.py`, `tools/chattr/src/chattr/templates/index.js`, `index.html`, `tests/test_names_match_sure.py` (new), `tests/test_web_server.py` (every method name can be asked for over the web), `web/tests/e2e-names.test.ts`
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_names_match_sure.py tests/test_web_server.py && cd web && pnpm exec vitest run tests/e2e-names.test.ts`
+- [x] done
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** Names to match has **Match all that have a suggestion (N)**, N being the names of the tab chosen whose best match is the same name or the same without a company suffix. It asks first, saying how many; it never matches a close name or one found by shared items; each matched row shows its decision with Undo; the sidebar, tabs, footer and Needs you keep one count. What is matched takes the identity's category by lookup. It shows only in Caixa's served page (the view is not on disk or in a read-only box).
+- **Files:** `caixa/identities/names.py` (`match_sure`, `sure`), `caixa/service.py` (`identities.match.sure`), Chattr `index.js` and `index.html`; tests `tests/test_names_match_sure.py`, `tests/test_web_server.py`, `web/tests/e2e-names.test.ts`, `tests/test_worker_protocol.py` (the new write method listed).
+- **Errors:** The first method name had an underscore, which the web server refuses; it is `identities.match.sure`, and a test now checks every method name can be asked for over the web.
+- **Verify:** The Python tests above, `web/tests/e2e-names.test.ts` and Chattr's tests pass.
+- **UI review gate:** Removed by the maintainer for the remaining tickets (2026-12-02).
 
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-02
+Built with its tests; one worker-protocol list gained the new method. No test of today's behaviour changed.

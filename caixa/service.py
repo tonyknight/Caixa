@@ -2134,6 +2134,29 @@ class Service:
 
         return self._decide_name(found, lambda box, m: decide_match(box, m, found, person))
 
+    @method("identities.match.sure", write=True)
+    def identities_match_sure(
+        self, source: Optional[str] = None, dry_run: bool = False
+    ) -> dict[str, Any]:
+        """Match all the waiting names (of one `source`, or all) that have a sure suggestion: the
+        same name as an identity, or the same without a company suffix. Never a close one. With
+        `dry_run` it says how many and changes nothing. Drawn like any decision about names."""
+        from caixa.identities.names import list_names, match_sure
+
+        box = self._require_box()
+        with box.master() as master:
+            try:
+                ids, moves = match_sure(box, master, source, dry_run)
+            except (KeyError, ValueError) as error:
+                raise ServiceError("invalid_params", str(error)) from None
+            master.commit()
+        if dry_run or not ids:
+            return {"count": len(ids), "matched": [], "pending": box.pending()}
+        self._documents_after(box, [tuple(pair) for pair in moves])
+        with box.master(read_only=True) as master:
+            matched = [n for n in list_names(master, source=source, status=None) if n["id"] in ids]
+        return {"count": len(ids), "matched": matched, "pending": box.pending()}
+
     @method("identities.new", write=True)
     def identities_new(
         self, found: int, kind: str = "person", name: Optional[str] = None
