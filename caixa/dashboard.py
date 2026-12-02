@@ -145,12 +145,70 @@ def recent(box: Box) -> list[dict[str, str]]:
     ]  # fmt: skip
 
 
+#: Where the find box sends a tag: the documents' page, which has the tags to choose from.
+PDF_PAGE = "Documents/PDF/PDF.html"
+_SAFE = "/()@"
+
+
+def find(box: Box) -> list[dict[str, Any]]:
+    """What the find box can look for that only the master knows: each document (by its title, with
+    its year and author, and its tags as other names) and each tag. A tag that is the name of an
+    identity has that identity's own row instead."""
+    from urllib.parse import quote
+
+    from caixa.identities import fold
+
+    if not box.master_path.exists():
+        return []
+    found: list[dict[str, Any]] = []
+    with box.master(read_only=True) as master:
+        db = master.connection
+        try:
+            named = {fold(str(r[0])) for r in db.execute("SELECT name FROM people")}
+            named |= {fold(str(r[0])) for r in db.execute("SELECT value FROM aliases WHERE kind = 'name'")}
+            tags: dict[str, list[str]] = {}
+            for item, tag in db.execute("SELECT item_id, tag FROM document_tags ORDER BY tag"):
+                tags.setdefault(str(item), []).append(str(tag))
+            from caixa.identities.tags import organized_tags
+
+            for item, written in organized_tags(master).items():  # the owner's, in file names
+                have = {fold(t) for t in tags.get(item, [])}
+                tags[item] = tags.get(item, []) + [t for t in written if fold(t) not in have]
+            documents = db.execute(
+                "SELECT d.item_id, d.title, d.original_filename, d.date, a.name, i.file_path "
+                "FROM documents d JOIN items i ON i.id = d.item_id "
+                "LEFT JOIN authors a ON a.id = d.author_id ORDER BY d.date, d.title"
+            ).fetchall()
+        except Exception:  # an older database, before these tables
+            return []
+    counts: dict[str, int] = {}
+    shown: dict[str, str] = {}  # a tag as first written, by its folded form
+    for item, title, original, date, author, path in documents:
+        if not path:
+            continue
+        mine = [t for t in tags.get(str(item), []) if fold(t) not in named]
+        line = " \u00b7 ".join(str(part) for part in (str(date or "")[:4], author) if part)
+        found.append({"n": str(title or original), "k": "document", "h": quote(str(path), safe=_SAFE),
+                      "s": line, "a": mine})  # fmt: skip
+        for tag in dict.fromkeys(mine):
+            key = fold(tag)
+            shown.setdefault(key, tag)
+            counts[key] = counts.get(key, 0) + 1
+    found += [
+        {"n": shown[key], "k": "tag", "h": PDF_PAGE,
+         "s": f"{n:,} document{'' if n == 1 else 's'}", "a": []}
+        for key, n in sorted(counts.items())
+    ]  # fmt: skip
+    return found
+
+
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
     return {
         "documents": documents(box),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
+        "find": find(box),
         "recent": recent(box),
         "kinds": kinds(box),
         "identity_kinds": identity_kinds(box),

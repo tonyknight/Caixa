@@ -119,3 +119,26 @@ def test_the_other_names_of_an_identity_are_told_to_the_index(tmp_path: Path) ->
         master.add_alias(ana, "+351 912 345 678", "phone")
         master.commit()
     assert dashboard.identity_aliases(box) == {"Ana Costa": ["ana@example.com", "+351 912 345 678"]}
+
+
+def test_the_find_box_looks_for_documents_by_title_and_tag(tmp_path: Path, pdf_family: Any) -> None:
+    box = _box_with_pdf(tmp_path, pdf_family)
+    with box.master() as master:
+        item = master.connection.execute("SELECT item_id FROM documents").fetchone()[0]
+        master.connection.execute(
+            "INSERT INTO document_tags (item_id, tag) VALUES (?, 'Travel'), (?, 'Ana Costa')",
+            (item, item),
+        )
+        master.add_person("Ana Costa")  # a tag that names an identity has its own row there instead
+        master.commit()
+    rows = dashboard.find(box)
+    (document,) = [r for r in rows if r["k"] == "document"]
+    assert (
+        document["n"] and document["h"].startswith("Documents/PDF/") and document["a"] == ["Travel"]
+    )
+    assert [(r["n"], r["h"], r["s"]) for r in rows if r["k"] == "tag"] == [
+        ("Travel", "Documents/PDF/PDF.html", "1 document")
+    ]
+    assert dashboard.overview(box)["find"] == rows
+    empty = Box.create(tmp_path / "Empty", name="Empty")
+    assert dashboard.find(empty) == []

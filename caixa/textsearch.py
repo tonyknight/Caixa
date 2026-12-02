@@ -47,6 +47,7 @@ def search_text(
         args.extend(str(s) for s in sources)
     sql = (
         "SELECT i.id AS item_id, i.service, i.conversation, substr(i.timestamp_utc, 1, 10) AS date, "
+        "i.file_path, i.anchor, "
         f"snippet(items_fts, 0, '[', ']', '…', {SNIPPET_WORDS}) AS snippet, bm25(items_fts) AS rank "
         "FROM items_fts JOIN items i ON i.id = items_fts.item_id "
         f"WHERE {' AND '.join(where)} ORDER BY rank, i.timestamp_utc DESC LIMIT ?"
