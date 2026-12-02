@@ -86,9 +86,9 @@ run('A box open read-only, in a browser', () => {
       await page.goto(`${running.base}/box/Documents/PDF/PDF.html`)
       await page.getByRole('searchbox', { name: 'Search every page' }).waitFor()
       expect(await page.locator('.sidebar a[data-view="names"]').isVisible()).toBe(false)
-      await page.locator('.authors .tile').first().click()
-      await page.locator('.card').first().waitFor()
-      expect(await page.locator('button.correct:visible, form.edit:visible').count()).toBe(0)
+      await page.locator('.drow').first().waitFor()
+      await page.locator('.drow').first().hover()
+      expect(await page.locator('button.correct:visible, form.edit:visible, dialog.correct-dialog').count()).toBe(0)
       // the find box reads inside everything, as when it is not read-only
       await page.getByLabel('Search everything').fill('Supermercado')
       await page.locator('.find-results h3', { hasText: 'Inside documents' }).waitFor({ timeout: 30_000 })

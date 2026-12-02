@@ -82,8 +82,8 @@ def test_the_index_dashboard_carries_the_documents(
 def test_document_pages_carry_the_index_sidebar(
     tmp_path: Path, pdf_family: Any, fixture_family: Any
 ) -> None:
-    """With Chattr's index there, the PDF page and the author pages carry its sidebar, every link
-    made to land from the page's own folder, the PDF entry marked as the page they are on."""
+    """With Chattr's index there, the PDF page carries its sidebar, every link made to land from the
+    page's own folder, the PDF entry marked as the page it is on. (There are no author pages.)"""
     box = _box_with_pdf(tmp_path, pdf_family)
     chat = fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt"
     discover().get("whatsapp").run(box, chat, {}, lambda step: None)
@@ -92,12 +92,7 @@ def test_document_pages_carry_the_index_sidebar(
     assert 'class="sidebar"' in page and 'href="../../index.html#family"' in page
     assert 'class="out current" href="../../Documents/PDF/PDF.html"' in page
     assert "Collections › Documents › PDF" in page
-    author = next(
-        p for p in (box.root / "Documents" / "PDF").rglob("*.html") if p.name != "PDF.html"
-    )
-    depth = len(author.relative_to(box.root).parts) - 1
-    text = author.read_text(encoding="utf-8")
-    assert 'class="sidebar"' in text and f'href="{"../" * depth}index.html#family"' in text
+    assert not [p for p in (box.root / "Documents" / "PDF").rglob("*.html") if p.name != "PDF.html"]
 
 
 def test_the_kinds_line_counts_identities_and_those_in_business(tmp_path: Path) -> None:

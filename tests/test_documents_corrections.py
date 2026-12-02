@@ -147,12 +147,12 @@ def test_the_service_corrects_and_the_pages_wait_in_the_window(service: Any, box
     )
     assert changed["document"]["file_path"].startswith("Documents/PDF/2024/Águas do Vale/")
     assert changed["pending"]["changes"] >= 1
-    page = box.root / "Documents/PDF/2024/Águas do Vale/Águas do Vale.html"
-    assert not page.exists()  # drawn with Update the pages
+    view = box.root / "Documents/PDF/PDF.html"
+    assert 'data-identity="Águas do Vale"' not in view.read_text(encoding="utf-8")  # drawn with Update the pages
     job = service.call("people.update", {})["job"]
     done = service.wait(job["id"], 300)
     assert done["status"] == "done", done["error"]
-    assert page.is_file()
+    assert 'data-identity="Águas do Vale"' in view.read_text(encoding="utf-8")
 
 
 def test_a_bad_correction_is_refused_by_the_service(service: Any, box: Box) -> None:
@@ -178,9 +178,9 @@ def test_the_commands(box: Box, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["documents", "update", scan["item_id"], "--author", "Águas do Vale",
                      "--date", "2024-03-12", "--box", root]) == 0  # fmt: skip
     assert "Filed as Documents/PDF/2024/Águas do Vale/" in capsys.readouterr().out
-    assert (
-        box.root / "Documents/PDF/2024/Águas do Vale/Águas do Vale.html"
-    ).is_file()  # drawn at once
+    assert 'data-identity="Águas do Vale"' in (box.root / "Documents/PDF/PDF.html").read_text(
+        encoding="utf-8"
+    )  # drawn at once
     assert cli.main(["documents", "review", "--box", root, "--json"]) == 0
     listed = json.loads(capsys.readouterr().out)["documents"]
     assert "scan_00482.pdf" not in {d["original_filename"] for d in listed}

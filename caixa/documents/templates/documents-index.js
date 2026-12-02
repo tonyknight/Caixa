@@ -1,4 +1,4 @@
-/* The documents' page: every document is a row. The category buttons (All, Family, Friends, Business,
+/* The documents' index: every document is a row. The category buttons (All, Family, Friends, Business,
    Acquaintances, Unassigned, Unrecognized), the tags (any of them, or all), the years (five at a time,
    the chevrons opening the earlier and the later ones; more than one may be chosen) and the words typed
    keep the rows that match, each button's count following the other filters, and the heat map shows

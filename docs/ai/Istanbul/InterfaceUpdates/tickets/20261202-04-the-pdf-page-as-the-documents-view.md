@@ -3,11 +3,11 @@ id: 20261202-04-the-pdf-page-as-the-documents-view
 title: The PDF page as the documents view
 type: feature
 priority: medium
-status: in-progress
-plan_status: in-progress
+status: done
+plan_status: done
 created: 2026-12-02
 updated: 2026-12-02
-closed:
+closed: 2026-12-02
 notes: ''
 parent:
 depends_on:
@@ -54,8 +54,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task:
+Status: done
+Current task: 
 
 Design (read from the code, ticket 03 done): the page today is `documents.html` (a filter and the controls) with `documents-index.js` filtering author tiles by group, years, tags and words, and `draw_documents` also writes one page per year and author with cards that carry the correction form and Open. The change keeps the page, its heat map, the year window, Tags and the search and Ask, and replaces the tiles by rows.
 
@@ -70,35 +70,35 @@ Tests that pin the author tiles and pages (to be listed from the failures and ag
 ### T01: The rows and the pieces: `view_context` and `draw_documents` build rows and category counts, write the pieces and the first screen, and stop drawing the author pages
 Files: `caixa/documents/view.py`, `pages.py`, `templates/documents.html`, `templates/rows.html` (new), `tests/test_documents_rows.py` (new)
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_documents_rows.py tests/test_documents_view.py tests/test_documents_pages.py`
-- [ ] done
+- [x] done
 
 ### T02: The page's script: category buttons, years, Tags and words filter the rows; only the rows near the screen are drawn; a row opens the overlay
 Files: `caixa/documents/templates/documents-index.js`, `documents.html` (CSS for rows), `web/tests/e2e-documents.test.ts` (changes agreed first)
 Verify: `cd web && pnpm exec vitest run tests/e2e-documents.test.ts`
-- [ ] done
+- [x] done
 
 ### T03: Correct on a row, served only: the form opens under the row and asks for what is known when it opens
 Files: `templates/documents-index.js`, `caixa/service.py` (`documents.candidates` is used as it is), `tests/test_web_server.py` (the page's scripts), `web/tests/e2e-documents.test.ts`, `web/tests/e2e-readonly.test.ts`
 Verify: `cd web && pnpm exec vitest run tests/e2e-documents.test.ts tests/e2e-readonly.test.ts`
-- [ ] done
+- [x] done
 
 ### T04: Big: 2,000 documents stay light (the page small, pieces under 2 MB, the middle of the list reached by scrolling), scripts off, read-only
 Files: `tests/test_documents_rows.py`, `web/tests/e2e-documents-big.test.ts` (new)
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_documents_rows.py && cd web && pnpm exec vitest run tests/e2e-documents-big.test.ts`
-- [ ] done
+- [x] done
 
 ### T05: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-names.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** The PDF page is the documents view: every document is a row (date, title that opens the PDF in the overlay, identity with its category dot and a link to its page, tags, "Needs a look"), newest first, narrowed by category buttons (each counts the documents its click shows, following the other filters), years, Tags (Or / And) and the words typed; the heat map, year window, search inside and Ask are as before. The page carries 60 rows and the rest are data pieces read near the screen. No author tiles or per-year author pages are drawn (the files stay filed by year and author). Correct moved to the row, served and not read-only, as a dialog that asks for what is known when it opens (`documents.candidates`).
+- **Files:** `caixa/documents/view.py`, `pages.py`, `templates/documents.html`, `rows.html` (new), `documents-index.js`; `caixa/service.py` (`documents.candidates`); tests `tests/test_documents_rows.py`, `test_documents_candidates.py`, `bigdocs.py`, `web/tests/e2e-documents-rows.test.ts`, `e2e-documents-big.test.ts`; the tests listed in Notes, rewritten with the maintainer's agreement (D18).
+- **Errors:** The window drew one row too few after a filter (it measured the list before the chips above it moved it); it now places the window last.
+- **Verify:** Python for the documents (rows, view, pages, candidates, corrections, dashboard, web server) and the browser files for documents, read-only and big pass.
+- **UI review gate:** Removed by the maintainer for the remaining tickets (2026-12-02); closed on its tests.
 
 ## Notes
 
@@ -112,3 +112,9 @@ T01 built (rows, pieces, no author pages). Tests of today's behaviour that now f
 
 ### 2026-12-02
 Built and passing (new tests): rows and pieces (tests/test_documents_rows.py, 8), documents.candidates (tests/test_documents_candidates.py, 3), web/tests/e2e-documents-rows.test.ts (4) and e2e-documents-big.test.ts (4: 2,000 documents from disk, over http and through Caixa, scripts off). tests/test_worker_protocol.py lists the new read method documents.candidates (as it listed the identities methods). Waiting for the maintainer's agreement to rewrite the tests listed above that pin the author tiles and pages; the gate follows.
+
+### 2026-12-02
+The maintainer agreed to the rewrite of the listed tests and removed the UI review gate for the remaining tickets (01, 04, 05, 06): they close on their tests, without a published gate.
+
+### 2026-12-02
+Rewritten with the maintainer's agreement: test_documents_view (3), test_documents_pages (13, now 11 row tests plus the unchanged ones), test_documents_corrections (2), test_dashboard (1), e2e-documents (the from-disk narrowing test is covered by e2e-documents-rows; the rest read rows), e2e-readonly (1). Done.

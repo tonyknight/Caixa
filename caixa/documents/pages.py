@@ -1,18 +1,17 @@
-"""The document pages: one page of cards for each year and author, and one for the documents
-waiting in `Unrecognized/`, drawn by Caixa with its own templates on Chattr's base (the same Nord
-look, light and dark).
+"""The documents' page, drawn by Caixa with its own templates on Chattr's base (the same Nord look,
+light and dark).
 
-    Documents/PDF/<YYYY>/<Author>/<Author>.html        that author's documents of that year
-    Documents/PDF/Unrecognized/Unrecognized.html       those whose author or date is not known yet
+    Documents/PDF/PDF.html                  every document, as a row (see `caixa.documents.view`)
+    Documents/PDF/.data/documents-<n>.js    the rows past the page's first screen
 
-A page sits beside its documents, so every link is relative and the pages work opened from disk.
-Each card shows what is known about one document (title, date at its precision, author, type and
-category, tags, its name in the box and the one it came with, the summary marked as a model's, and
-how it was read and checked) and **Open**, which shows the PDF over the page (`document.js`), or
-links to it without scripts.
+The files stay filed by year and author on disk (`Documents/PDF/<YYYY>/<Author>/`), but no page is
+drawn for an author: a row says what is known about its document (title, date at its precision,
+identity and its category, tags, what needs a look) and opens the PDF over the page (`document.js`),
+or links to it without scripts; Correct, served and not read-only, opens a form for it.
 
-`draw_documents` writes only the pages whose content changed, removes the pages that no longer have
-documents, and remembers what it wrote (`.caixa/documents-pages.json`) so reset and undo find them.
+`draw_documents` writes the page only if its content changed, removes the pages that are no longer
+wanted (the author pages an earlier version drew), and remembers what it wrote
+(`.caixa/documents-pages.json`) so reset and undo find them.
 """
 
 from __future__ import annotations
@@ -23,13 +22,13 @@ import os
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import quote
 
 from caixa import session_log
 from caixa.box import Box
 from caixa.documents import records
-from caixa.documents.archive import DOCUMENTS, UNRECOGNIZED
+from caixa.documents.archive import DOCUMENTS
 from caixa.documents.evidence import TYPE_LABELS
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -88,7 +87,7 @@ def _environment() -> Any:
     )
 
 
-def _when(date: Optional[str]) -> tuple[Optional[str], str]:
+def _when(date: str | None) -> tuple[str | None, str]:
     """(an ISO date for `<time>`, the date as a person reads it, at its precision)."""
     if not date:
         return None, "Undated"
@@ -127,7 +126,7 @@ def card(
     document: dict[str, Any],
     tags: list[str],
     page_dir: PurePosixPath,
-    known: Optional[dict[str, Any]] = None,
+    known: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """What one card shows (paths relative to the page's folder); `known` is what the owner can
     choose from when correcting it (`caixa.documents.corrections.candidates`)."""
@@ -222,7 +221,13 @@ def draw_documents(box: Box) -> Drawn:
     drawn = Drawn()
     wanted: list[str] = []
     if documents:  # the view of them all, Documents/PDF/PDF.html
-        from caixa.documents.view import DATA, VIEW, chattrs_index, view_context, write_pieces
+        from caixa.documents.view import (
+            DATA,
+            VIEW,
+            chattrs_index,
+            view_context,
+            write_pieces,
+        )
 
         context = view_context(documents, tags, identities)
         write_pieces(box.root / PurePosixPath(VIEW).parent / DATA, context["rest"])
@@ -265,4 +270,4 @@ def draw_documents(box: Box) -> Drawn:
     return drawn
 
 
-__all__ = ["Drawn", "RECORD", "card", "draw_documents"]
+__all__ = ["RECORD", "Drawn", "card", "draw_documents"]

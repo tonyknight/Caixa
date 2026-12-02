@@ -105,51 +105,41 @@ def test_the_view_is_drawn_with_the_other_pages(viewed: Box) -> None:
     assert "<title>PDF documents</title>" in page and "documents, from" in page
 
 
-def _tiles(page: str) -> dict[str, dict[str, str]]:
-    """{author: {attribute: value}} for each tile of the authors."""
-    found = {}
-    for tile in re.findall(r'<a class="tile"[^>]*>.*?</a>', page, re.S):
-        name = re.search(r'<span class="name">([^<]+)</span>', tile)
-        assert name
-        found[html.unescape(name.group(1))] = {
-            key: html.unescape(value)
-            for key, value in re.findall(r'(data-[a-z]+|href)="([^"]*)"', tile)
-        }
-    return found
+def _rows(page: str) -> list[dict[str, str]]:
+    """The attributes of each row of the documents."""
+    return [
+        {key: html.unescape(value) for key, value in re.findall(r'data-([a-z]+)="([^"]*)"', attrs)}
+        for attrs in re.findall(r'<li class="drow"([^>]*)>', page)
+    ]
 
 
 @needs_ocr
-def test_authors_are_identity_tiles_with_their_years(viewed: Box) -> None:
+def test_documents_are_rows_with_their_years(viewed: Box) -> None:
     page = _view(viewed)
-    tiles = _tiles(page)
-    bank = tiles["Banco Atlântico"]
-    assert (
-        json.loads(bank["data-counts"])["2024"] == 3
-    )  # three documents of Banco Atlântico in 2024
-    assert bank["href"].startswith("2024/Banco%20Atl%C3%A2ntico/")  # the newest year's page
-    assert set(json.loads(bank["data-hrefs"])) >= {"2024"}
-    assert 'class="face"' in page and 'class="meta"' in page  # the same tile as the index's
+    rows = _rows(page)
+    bank = [r for r in rows if r["identity"] == "Banco Atlântico"]
+    assert len(bank) == 3 and {r["year"] for r in bank} == {"2024"}  # three documents in 2024
+    assert 'class="tile"' not in page  # no author tiles
     # five years at a time are for the script; every year is in its data, oldest first
     strip = re.search(r'class="strip" data-years="([^"]*)" data-window="5"', page)
     assert strip and json.loads(html.unescape(strip.group(1)))[-1] == "2024"
 
 
 @needs_ocr
-def test_groups_unrecognized_and_no_review(viewed: Box) -> None:
+def test_the_buttons_are_the_categories_and_no_review(viewed: Box) -> None:
     page = _view(viewed)
-    tiles = _tiles(page)
-    assert tiles["Unrecognized"]["href"] == "Unrecognized/Unrecognized.html"
-    assert tiles["Unrecognized"]["data-group"] == "unrecognized"
+    rows = _rows(page)
+    assert all(r["category"] == "unrecognized" for r in rows if r["identity"] == "Unrecognized")
     labels = re.findall(
         r'data-group="(\w+)" aria-pressed="\w+">([A-Za-z]+) <span class="cnt">(\d+)</span>', page
     )
     assert [(key, label) for key, label, _ in labels] == [
-        ("all", "All"),
-        ("matched", "Matched"),
+        ("all", "All"), ("family", "Family"), ("friends", "Friends"), ("business", "Business"),
+        ("acquaintance", "Acquaintances"), ("unassigned", "Unassigned"),
         ("unrecognized", "Unrecognized"),
-        ("unassigned", "Unassigned"),
-    ]
-    assert int(labels[0][2]) == len(tiles)
+    ]  # fmt: skip
+    assert int(labels[0][2]) == len(rows)  # All counts the documents
+    assert sum(int(n) for key, _, n in labels if key != "all") == len(rows)  # and each is in one
     assert "To review" not in page and "By kind" not in page and 'class="year-block"' not in page
 
 
@@ -173,10 +163,9 @@ def test_one_heat_map_by_month_in_four_steps(viewed: Box) -> None:
 
 
 @needs_ocr
-def test_the_authors_cover_every_document(viewed: Box) -> None:
+def test_the_rows_cover_every_document(viewed: Box) -> None:
     page = _view(viewed)
-    total = sum(sum(json.loads(t["data-counts"]).values()) for t in _tiles(page).values())
-    assert total == 15
+    assert len(_rows(page)) == 15
     assert 'data-words="' in page
 
 

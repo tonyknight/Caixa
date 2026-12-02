@@ -93,7 +93,7 @@ run('The documents view as rows, served', () => {
   }, 300_000)
   afterAll(async () => { await running?.stop() })
 
-  it('reads the rows from the pieces beside the page, and corrects a document from its row', async () => {
+  it('corrects a document from its row, and offers what is known', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await openCaixa(browser, running)

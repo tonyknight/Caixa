@@ -1,15 +1,17 @@
-"""The Documents ▸ PDF view: the page that shows every document of the box by year and author.
+"""The Documents ▸ PDF view: the page that shows every document of the box as a row.
 
-`Documents/PDF/PDF.html` (named like the other document pages, after its folder) has a heat map
-of the documents' dates, a year range, each year's authors as tiles, Unrecognized and To review,
-and every document as a short entry that a filter box narrows by its words. The box's index links
-to it from its sidebar (`index_links`, given to Chattr's generic slot for links).
+`Documents/PDF/PDF.html` (named like the other document pages, after its folder) has a heat map of
+the documents' dates, a year range, category buttons, tags and, as rows, every document: its date,
+title, identity (with its category) and tags. The page carries the first screen of rows and the rest
+are data pieces beside it (`.data/documents-<n>.js`), so a box of thousands is as light as the
+index's lists. There are no author tiles and no author pages (R18). The box's index links to the
+page from its sidebar (`index_links`, given to Chattr's generic slot for links).
 """
 
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 from caixa.box import Box
 
@@ -47,7 +49,7 @@ _SHOWN = re.compile(
 )
 
 
-def shown_count(index: str) -> Optional[int]:
+def shown_count(index: str) -> int | None:
     """The PDF count an index's text shows, or None when it links no documents."""
     found = _SHOWN.search(index)
     if not found:
@@ -73,19 +75,6 @@ def _plain(text: str) -> str:
     return " ".join(
         "".join(c for c in decomposed if not unicodedata.combining(c)).casefold().split()
     )
-
-
-def _initials(name: str) -> str:
-    words = [
-        w for w in name.replace(",", " ").split() if w[:1].isalpha() and len(w) > 2
-    ] or name.split()
-    return "".join(w[0].upper() for w in words[:2]) or "?"
-
-
-def _hue(name: str) -> str:
-    import zlib
-
-    return f"hsl({zlib.crc32(name.encode('utf-8')) % 360}, 38%, 46%)"
 
 
 #: The four steps of a heat map, from the fewest documents in a month to the most (R7, D19).
@@ -116,7 +105,7 @@ def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], fol
     from urllib.parse import quote
 
     from caixa.documents.evidence import TYPE_LABELS
-    from caixa.documents.pages import _when, CATEGORY_LABELS
+    from caixa.documents.pages import CATEGORY_LABELS, REASONS, _when
 
     path = PurePosixPath(document["file_path"])
     date = document["date"] or ""
@@ -137,7 +126,7 @@ def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], fol
         "identity_href": quote(os.path.relpath(href, folder).replace(os.sep, "/"), safe="/()") if href else "",
         "tags": list(tags),
         "href": quote(os.path.relpath(str(path), folder).replace(os.sep, "/"), safe="/()#"),
-        "attention": "; ".join(document.get("review") or []),
+        "attention": "; ".join(REASONS.get(r, r) for r in document.get("review") or []),
         "words": _plain(" ".join(filter(None, [
             title, identity, TYPE_LABELS.get(document["type"] or "", document["type"] or ""),
             CATEGORY_LABELS.get(document["category"] or "", ""), date, document["summary"],
@@ -149,20 +138,19 @@ def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], fol
 def view_context(
     documents: list[dict[str, Any]],
     tags: dict[str, list[str]],
-    identities: Optional[dict[str, dict[str, Any]]] = None,
+    identities: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """What the view page shows (paths relative to `Documents/PDF/`).
 
     `identities` says, for an author's name, its `category`, whether it is `matched` and its page
     (`href`, relative to the box); an author it does not know is unrecognized."""
+    import os
     from collections import defaultdict
     from pathlib import PurePosixPath
+    from urllib.parse import quote
 
     from caixa.documents.evidence import TYPE_LABELS
     from caixa.documents.pages import _environment, _when
-
-    import os
-    from urllib.parse import quote
 
     folder = PurePosixPath(VIEW).parent
     known = identities or {}
