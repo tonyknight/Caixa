@@ -2179,6 +2179,31 @@ class Service:
                 ]
             }  # fmt: skip
 
+    @method("documents.candidates")
+    def documents_candidates(self, item_id: str) -> dict[str, Any]:
+        """What the correction form of one document needs when it opens: its values now, what is
+        known to choose from (with where each came from), and the types it may be."""
+        from caixa.documents.corrections import candidates
+        from caixa.documents.enrich import TYPES
+        from caixa.documents.evidence import TYPE_LABELS
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            try:
+                document = document_records.get_document(master, item_id)
+            except (KeyError, StopIteration, TypeError):
+                raise ServiceError("not_found", f"There is no document '{item_id}'.") from None
+            known = candidates(master, item_id)
+        shown = {key: document.get(key) for key in ("item_id", "title", "date", "author", "type")}
+        return {
+            "document": shown,
+            "candidates": {
+                name: [{"value": c["value"], "label": c["label"]} for c in values[:8]]
+                for name, values in known.items() if values
+            },
+            "types": [{"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())} for t in TYPES],
+        }  # fmt: skip
+
     @method("documents.reprocess", write=True)
     def documents_reprocess(
         self,

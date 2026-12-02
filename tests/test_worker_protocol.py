@@ -79,6 +79,7 @@ ALL_METHODS = {
     "pages.pending",
     "people.rename",
     "identities.automatic",
+    "documents.candidates",
     "identities.cleanup",
     "browse.list",
     "browse.file",

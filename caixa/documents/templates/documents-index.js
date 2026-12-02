@@ -1,26 +1,35 @@
-/* The documents' index: the groups (All, Matched, Unrecognized, Unassigned), the tags (any of them, or
-   all), the years (five at a time, the chevrons opening the earlier and the later ones; more than one
-   may be chosen) and the words typed keep the authors that match, each author's count and link
-   following the years chosen, and the heat map shows only those years.
+/* The documents' page: every document is a row. The category buttons (All, Family, Friends, Business,
+   Acquaintances, Unassigned, Unrecognized), the tags (any of them, or all), the years (five at a time,
+   the chevrons opening the earlier and the later ones; more than one may be chosen) and the words typed
+   keep the rows that match, each button's count following the other filters, and the heat map shows
+   only the years chosen. The page carries its first screen of rows; the rest are data beside it
+   (`.data/documents-<n>.js`): from disk each piece is a script tag, served each is fetched. Every row is
+   held in memory and only those near the screen are on the page, a spacer standing for the others.
    Opened in Caixa (under /box/), the search form searches every page's words through Caixa
    (documents.search), for the year chosen, and lists the pages found, each opening at its page;
    the Ask box asks the documents (documents.ask) and shows the model's answer, marked as a model's,
-   with the passages it cites, each opening its PDF at its page. Without this script everything
-   shows. */
+   with the passages it cites, each opening its PDF at its page. Without this script every row it
+   carries shows, and every link works. */
 (function () {
   var controls = document.querySelector(".controls"), filters = document.querySelector(".filters");
-  if (!controls || !filters) return;
+  var list = document.querySelector("ol.drows");
+  if (!controls || !filters || !list) return;
   controls.hidden = false;
   filters.hidden = false;
   var filter = controls.querySelector(".doc-filter");
   var strip = filters.querySelector(".strip");
-  var tiles = Array.prototype.slice.call(document.querySelectorAll(".authors .tile"));
-  var headline = document.querySelector(".authors .headline"), none = document.querySelector(".authors .none");
+  var headline = document.querySelector(".docs .headline"), none = document.querySelector(".docs .none");
   var chosenBox = document.querySelector(".chosen");
   var years = JSON.parse(strip.getAttribute("data-years") || "[]");
   var size = parseInt(strip.getAttribute("data-window"), 10) || 5;
   var state = { group: "all", tags: [], mode: "or", years: [], start: Math.max(0, years.length - size), pop: "" };
   var heat = document.querySelector(".heatgrid"), heatYears = document.querySelector(".heatyears");
+  var SERVED = /^https?:$/.test(location.protocol), PREFIX = "Caixa.piece(", MARGIN = 10;
+  var Caixa = window.Caixa = window.Caixa || {}, waiting = Caixa.waiting = Caixa.waiting || {};
+  if (!Caixa.piece) Caixa.piece = function (data) {
+    var resolve = waiting[data.key + "#" + data.n];
+    if (resolve) { delete waiting[data.key + "#" + data.n]; resolve(data); }
+  };
   function plain(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
   function make(tag, className, text) {
     var made = document.createElement(tag);
@@ -39,36 +48,119 @@
     svg.appendChild(path);
     return svg;
   }
+  // --- the rows: the page's own, then the pieces' ---
+  var rows = Array.prototype.slice.call(list.children).filter(function (el) { return el.classList.contains("drow"); });
+  rows.forEach(function (el) { list.removeChild(el); });
+  var shown = [];                                   // the rows that match, in order
+  var above = make("li", "spacer"), below = make("li", "spacer");
+  above.setAttribute("aria-hidden", "true"); below.setAttribute("aria-hidden", "true");
+  var pitch = 0, from = -1, upto = -1, loading = false;
+  function text(el) { return el.getAttribute("data-words") || ""; }
+  function category(el) { return el.getAttribute("data-category") || "unassigned"; }
+  function matches(el, ignoreGroup) {
+    if (!ignoreGroup && state.group !== "all" && category(el) !== state.group) return false;
+    if (state.years.length && state.years.indexOf(el.getAttribute("data-year")) < 0) return false;
+    if (state.tags.length) {
+      var mine = (el.getAttribute("data-tags") || "").split("|").filter(Boolean);
+      var hits = state.tags.filter(function (t) { return mine.indexOf(t) >= 0; }).length;
+      if (state.mode === "and" ? hits !== state.tags.length : hits === 0) return false;
+    }
+    var typed = plain(filter.value).split(/\s+/).filter(Boolean);
+    var words = plain(text(el) + " " + (el.getAttribute("data-identity") || ""));
+    return typed.every(function (word) { return words.indexOf(word) >= 0; });
+  }
+  function measure() {
+    if (pitch) return;
+    var probe = rows[0];
+    if (!probe) return;
+    list.appendChild(probe);
+    pitch = probe.getBoundingClientRect().height || 43;
+    list.removeChild(probe);
+  }
+  // attach only the rows around the screen
+  function place() {
+    if (!shown.length) { list.textContent = ""; from = upto = -1; return; }
+    measure();
+    var top = list.getBoundingClientRect().top + window.pageYOffset;
+    var first = Math.max(0, Math.floor((window.pageYOffset - top) / pitch) - MARGIN);
+    var last = Math.min(shown.length - 1, Math.ceil((window.pageYOffset + window.innerHeight - top) / pitch) + MARGIN);
+    if (last < first) { first = Math.max(0, Math.min(first, shown.length - 1)); last = first; }
+    if (first === from && last === upto) return;
+    from = first; upto = last;
+    above.style.height = (first * pitch) + "px";
+    below.style.height = ((shown.length - 1 - last) * pitch) + "px";
+    var fragment = document.createDocumentFragment();
+    fragment.appendChild(above);
+    for (var i = first; i <= last; i++) fragment.appendChild(shown[i]);
+    fragment.appendChild(below);
+    list.textContent = "";
+    list.appendChild(fragment);
+  }
   function apply() {
-    var words = plain(filter.value).split(/\s+/).filter(Boolean);
-    var shown = 0;
-    tiles.forEach(function (tile) {
-      var counts = JSON.parse(tile.getAttribute("data-counts") || "{}");
-      var mine = (tile.getAttribute("data-tags") || "").split("|").filter(Boolean);
-      var text = tile.getAttribute("data-words") || "";
-      var ok = (state.group === "all" || tile.getAttribute("data-group") === state.group) &&
-        (!state.years.length || state.years.some(function (y) { return counts[y]; })) &&
-        words.every(function (word) { return text.indexOf(word) >= 0; });
-      if (ok && state.tags.length) {
-        var hits = state.tags.filter(function (t) { return mine.indexOf(t) >= 0; }).length;
-        ok = state.mode === "and" ? hits === state.tags.length : hits > 0;
-      }
-      tile.hidden = !ok;
-      if (!ok) return;
-      shown += 1;
-      var total = 0;
-      Object.keys(counts).forEach(function (y) { if (!state.years.length || state.years.indexOf(y) >= 0) total += counts[y]; });
-      var n = tile.querySelector(".n");
-      n.textContent = total.toLocaleString();
-      n.parentNode.lastChild.textContent = total === 1 ? " document" : " documents";
-      var hrefs = JSON.parse(tile.getAttribute("data-hrefs") || "{}");
-      var mine = state.years.filter(function (y) { return hrefs[y]; });
-      if (mine.length) tile.setAttribute("href", hrefs[mine[mine.length - 1]]);  // (the latest year chosen that it has)
+    shown = rows.filter(function (el) { return matches(el, false); });
+    var counts = { all: 0 };
+    rows.forEach(function (el) {
+      if (!matches(el, true)) return;
+      counts.all += 1;
+      counts[category(el)] = (counts[category(el)] || 0) + 1;
     });
-    headline.textContent = (state.years.length ? state.years.slice().sort().join(", ") : "Every year") + " \u00b7 " + shown.toLocaleString() + " author" + (shown === 1 ? "" : "s");
+    Array.prototype.forEach.call(filters.querySelectorAll("[data-group]"), function (button) {
+      var n = button.querySelector(".cnt");
+      if (n) n.textContent = (counts[button.getAttribute("data-group")] || 0).toLocaleString();
+    });
+    headline.textContent = (state.years.length ? state.years.slice().sort().join(", ") : "Every year") + " \u00b7 " + shown.length.toLocaleString() + " document" + (shown.length === 1 ? "" : "s") + (loading ? " (reading the rest\u2026)" : "");
     heatMap();
-    none.hidden = shown !== 0;
+    none.hidden = shown.length !== 0 || loading;
     chosen();
+    from = upto = -1;
+    place();  // (last: the chips and the heat map above may have moved the list)
+  }
+  var scheduled = false;
+  function soon() { if (!scheduled) { scheduled = true; window.requestAnimationFrame(function () { scheduled = false; place(); }); } }
+  window.addEventListener("scroll", soon, { passive: true });
+  window.addEventListener("resize", soon);
+  // the pieces: from disk a script tag each, served a fetch each; one that cannot be read is named
+  function readPiece(body) {
+    if (body.slice(0, PREFIX.length) !== PREFIX) throw new Error("not a piece");
+    return JSON.parse(body.slice(PREFIX.length, body.lastIndexOf(")")));
+  }
+  function onePiece(href, n) {
+    if (SERVED) {
+      return fetch(href, { credentials: "same-origin", cache: "no-store" }).then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.text();
+      }).then(readPiece);
+    }
+    return new Promise(function (resolve, reject) {
+      waiting["documents#" + n] = resolve;
+      var script = document.createElement("script");
+      script.src = href;
+      script.onerror = function () { delete waiting["documents#" + n]; reject(new Error("missing")); };
+      document.head.appendChild(script);
+    });
+  }
+  function problem(href) {
+    var note = document.querySelector(".piece-problem");
+    if (!note) {
+      note = make("p", "piece-problem", "Part of this list could not be read:");
+      note.setAttribute("role", "alert");
+      list.parentNode.insertBefore(note, list);
+    }
+    note.textContent += " " + href.split("/").pop();
+  }
+  var hrefs = [];
+  try { hrefs = JSON.parse(list.getAttribute("data-pieces") || "[]"); } catch (e) { hrefs = []; }
+  if (hrefs.length) {
+    loading = true;
+    Promise.all(hrefs.map(function (href, index) {
+      return onePiece(href, index + 1).then(function (data) { return data.rows || []; }, function () { problem(href); return []; });
+    })).then(function (parts) {
+      var holder = document.createElement("template");
+      holder.innerHTML = [].concat.apply([], parts).join("");
+      rows = rows.concat(Array.prototype.slice.call(holder.content.children));
+      loading = false;
+      apply();
+    });
   }
   // the heat map follows the years chosen (only their columns), and shows every year again with none
   function heatMap() {
@@ -219,6 +311,84 @@
   filter.addEventListener("input", apply);
   years_();
   apply();
+
+  // --- Correct: served, and not read-only, a row's button opens the form for its document ---
+  var WRITABLE = SERVED && location.pathname.indexOf("/box/") === 0 &&
+    !/(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie);
+  function rpc(method, params) {
+    return fetch("/api/caixa/rpc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ method: method, params: params || {} }) })
+      .then(function (response) { return response.json(); })
+      .then(function (reply) {
+        if (!reply.ok) throw new Error((reply.error && reply.error.message) || "Caixa refused.");
+        return reply.result;
+      });
+  }
+  if (WRITABLE) {
+    list.classList.add("can-correct");
+    var dialog = null, counter = 0;
+    var correcting = function (item, title) {
+      if (!dialog) {
+        dialog = make("dialog", "correct-dialog");
+        dialog.innerHTML = '<form method="dialog"><h2></h2>' +
+          '<label>Author<input name="author" autocomplete="off"></label>' +
+          '<label>Date<input name="date" placeholder="YYYY, YYYY-MM or YYYY-MM-DD" autocomplete="off"></label>' +
+          '<label>Title<input name="title" autocomplete="off"></label>' +
+          '<label>Type<select name="type"><option value="">as it is</option></select></label>' +
+          '<div class="actions"><button type="submit" class="primary">Apply</button><button type="button" class="cancel">Cancel</button>' +
+          '<span class="said" role="status"></span></div></form>';
+        document.body.appendChild(dialog);
+        dialog.querySelector(".cancel").addEventListener("click", function () { dialog.close(); });
+        dialog.querySelector("form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          var params = { item_id: dialog.getAttribute("data-item") };
+          Array.prototype.forEach.call(dialog.querySelectorAll("[name]"), function (field) {
+            if (field.value.trim() && field.value.trim() !== (field.getAttribute("data-was") || "")) params[field.name] = field.value.trim();
+          });
+          var said = dialog.querySelector(".said");
+          said.textContent = "Filing\u2026";
+          rpc("documents.update", params).then(function (result) {
+            said.textContent = "Filed as " + result.document.file_path + ". The pages show it after Update the pages.";
+          }, function (error) { said.textContent = error.message; });
+        });
+      }
+      dialog.setAttribute("data-item", item);
+      dialog.querySelector("h2").textContent = "Correct " + title;
+      dialog.querySelector(".said").textContent = "";
+      Array.prototype.forEach.call(dialog.querySelectorAll("datalist"), function (d) { d.parentNode.removeChild(d); });
+      Array.prototype.forEach.call(dialog.querySelectorAll("input[name]"), function (input) { input.value = ""; input.removeAttribute("list"); });
+      var select = dialog.querySelector("select");
+      while (select.options.length > 1) select.remove(1);
+      dialog.showModal();
+      rpc("documents.candidates", { item_id: item }).then(function (told) {
+        Array.prototype.forEach.call(dialog.querySelectorAll("input[name]"), function (input) {
+          var now = told.document[input.name] || "";
+          input.value = now;
+          input.setAttribute("data-was", now);
+          var found = told.candidates[input.name] || [];
+          if (!found.length) return;
+          var options = make("datalist"); options.id = "known-" + (counter += 1);
+          found.forEach(function (one) {
+            var option = make("option"); option.value = one.value; option.label = "from " + one.label;
+            options.appendChild(option);
+          });
+          dialog.querySelector("form").appendChild(options);
+          input.setAttribute("list", options.id);
+        });
+        told.types.forEach(function (kind) {
+          var option = make("option", "", kind.label); option.value = kind.value; select.appendChild(option);
+        });
+        select.value = told.document.type || "";
+        select.setAttribute("data-was", told.document.type || "");
+      }, function (error) { dialog.querySelector(".said").textContent = error.message; });
+    };
+    list.addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest("button.correct") : null;
+      if (!button) return;
+      var row = button.closest(".drow");
+      correcting(row.getAttribute("data-item"), (row.querySelector("a.open-document") || row).textContent);
+    });
+  }
 
   var form = document.querySelector("form.search"), hits = document.querySelector("ol.hits");
   var CAIXA = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0;

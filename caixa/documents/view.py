@@ -127,7 +127,7 @@ def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], fol
     identity = "Unrecognized" if unrecognized else str(document["author"])
     href = about.get("href") if not unrecognized else None
     return {
-        "item": str(document["item_id"]).split(":", 1)[-1][:16],
+        "item": str(document["item_id"]),
         "title": title,
         "iso": date,
         "when": when if iso else "Undated",
