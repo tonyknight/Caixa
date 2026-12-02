@@ -80,11 +80,11 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** A PDF author is a name found for an identity: nothing is created for it, and it waits in Names to match until it matches an identity by exact name or alias, or the owner matches it. Business is only the Business category (or a subcategory); the kind chips, "Is a person / Is a business" and `people.kind` are gone. The identities the first import made automatically are sent back to be matched by `caixa identities cleanup` (asks first; `--dry-run` says how many) or from the banner in Names to match.
+- **Files:** `caixa/identities/authors.py`, `cleanup.py` (new), `caixa/service.py`, `caixa/cli.py`, `caixa/dashboard.py`, `caixa/documents/pages.py`, `view.py`, `caixa/collectors/chattr.py`; Chattr `pages.py`, `templates/index.js`, `index.html`, `tiles.html`, `page.html`, `person.js`; tests as agreed (D18) and listed in the ticket Notes.
+- **Errors:** The clean-up report said "identitys" (fixed, with a test). The dashboard was one import behind after an import (fixed earlier in the round).
+- **Verify:** Python suite, Chattr 940, browser 317, all green after the agreed test changes.
+- **UI review gate:** Published https://claude.ai/artifact/2xv6oyBLmDJEHVWFPXxaoZ; approved by the maintainer.
 
 ## Notes
 
