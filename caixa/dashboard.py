@@ -68,28 +68,18 @@ def documents(box: Box) -> dict[str, Any] | None:
 
 
 def kinds(box: Box) -> str:
-    """"3,402 people · 1,610 businesses", or nothing where the box does not tell people apart."""
-    found = dict(
-        (str(kind), int(n))
-        for kind, n in _rows(box, "SELECT kind, COUNT(*) FROM people WHERE is_owner = 0 GROUP BY kind")
+    """"3,402 identities · 1,610 in Business": Business is a category (D25), so it is counted as one."""
+    found = _rows(
+        box,
+        "SELECT COUNT(*), SUM(CASE WHEN category = 'business' THEN 1 ELSE 0 END) "
+        "FROM people WHERE is_owner = 0",
     )
-    people, businesses = found.get("person", 0), found.get("business", 0) + found.get("organization", 0)
-    return " · ".join(
-        text for text in (
-            f"{people:,} {'person' if people == 1 else 'people'}" if people else "",
-            f"{businesses:,} business{'' if businesses == 1 else 'es'}" if businesses else "",
-        ) if text
-    )  # fmt: skip
-
-
-def identity_kinds(box: Box) -> dict[str, str]:
-    """{name: kind} for the identities that are not people (the index draws their faces square)."""
-    return {
-        str(name): str(kind)
-        for name, kind in _rows(
-            box, "SELECT name, kind FROM people WHERE is_owner = 0 AND kind != 'person'"
-        )
-    }
+    total, business = (int(found[0][0] or 0), int(found[0][1] or 0)) if found else (0, 0)
+    if not total:
+        return ""
+    return f"{total:,} {'identity' if total == 1 else 'identities'}" + (
+        f" · {business:,} in Business" if business else ""
+    )
 
 
 def identity_aliases(box: Box) -> dict[str, list[str]]:
@@ -212,10 +202,9 @@ def overview(box: Box) -> dict[str, Any]:
         "find": find(box),
         "recent": recent(box),
         "kinds": kinds(box),
-        "identity_kinds": identity_kinds(box),
         "identity_aliases": identity_aliases(box),
         "sidebar": str(box.caixa_dir / "sidebar.html"),  # (kept for the document pages)
     }
 
 
-__all__ = ["documents", "identity_aliases", "identity_kinds", "kinds", "needs", "overview", "recent"]
+__all__ = ["documents", "identity_aliases", "kinds", "needs", "overview", "recent"]

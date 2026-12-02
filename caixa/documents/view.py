@@ -156,7 +156,7 @@ def view_context(
     for name, entry in sorted(people.items(), key=lambda item: item[0].casefold()):
         about = known.get(name, {})
         group = "unrecognized" if entry["unrecognized"] else about.get("group", "unrecognized")
-        kind = "" if entry["unrecognized"] else about.get("kind", "Business")
+        kind = "" if entry["unrecognized"] else about.get("kind", "Person")
         counts = dict(entry["counts"])
         dated = sorted(y for y in counts if y != "undated")
         latest = dated[-1] if dated else "undated"

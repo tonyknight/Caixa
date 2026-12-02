@@ -2098,6 +2098,35 @@ class Service:
             name = next(n for n in list_names(master, status=None) if n["id"] == found)
         return {"name": name, "moved": len(moves), "pending": pending}
 
+    @method("identities.automatic")
+    def identities_automatic(self) -> dict[str, Any]:
+        """The identities the first import made automatically from PDF authors and nobody has touched:
+        how many, how many documents, and some names (what `identities.cleanup` would send back)."""
+        from caixa.identities.cleanup import report
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            return report(master)
+
+    @method("identities.cleanup", write=True)
+    def identities_cleanup(self) -> dict[str, Any]:
+        """Send those identities back to Names to match, with their documents (the owner has seen the
+        count: `identities.automatic`). Drawn like any decision about names."""
+        from caixa.documents.pages import draw_documents
+        from caixa.identities.cleanup import send_back
+
+        box = self._require_box()
+        with box.master() as master:
+            done = send_back(master)
+            master.commit()
+        if self.batch_pages:
+            pending = box.add_pending("pages")
+            self._announce("pages.pending", pending)
+        else:
+            draw_documents(box)
+            pending = box.pending()
+        return {**done, "pending": pending}
+
     @method("identities.match", write=True)
     def identities_match(self, found: int, person: int) -> dict[str, Any]:
         """Match a found name to an identity (an author's documents are filed under it)."""
@@ -2350,29 +2379,6 @@ class Service:
             master.mark_by_hand(who)
             self._authors_follow(box, master, who)
             return self._after_people_change(master, who)
-
-    @method("people.kind", write=True)
-    def people_kind(self, people: list[Union[int, str]], kind: str) -> dict[str, Any]:
-        """Say what identities are, by id or by name: a `person`, a `business` (or the stored
-        `organization`). The pages wait for Update the pages, as other changes to people do."""
-        from caixa.identities import KINDS
-
-        if kind not in KINDS:
-            raise ServiceError(
-                "invalid_params", f"An identity is a {', '.join(KINDS[:-1])} or {KINDS[-1]}."
-            )
-        box = self._require_box()
-        with box.master() as master:
-            changed = 0
-            for who in people:
-                found = who if isinstance(who, int) else master.person_id(str(who))
-                if found is None or not any(p.id == found for p in master.people()):
-                    raise ServiceError("not_found", f"There is no person '{who}' in this box.")
-                changed += master.connection.execute(
-                    "UPDATE people SET kind = ? WHERE id = ? AND kind != ?", (kind, found, kind)
-                ).rowcount
-            master.commit()
-        return {"changed": changed, **self._redrawn("index")}
 
     @method("people.categorize", write=True)
     def people_categorize(

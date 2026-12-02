@@ -201,7 +201,7 @@ def draw_documents(box: Box) -> Drawn:
             tags[str(item_id)].append(str(tag))
         identities = {  # how each author stands with the box's identities (the PDF page's groups)
             str(name): {
-                "kind": "Business" if kind == "organization" else "Person",
+                "kind": "Business" if category == "business" else "Person",  # (a category, D25)
                 "group": "unrecognized" if person is None else ("matched" if category else "unassigned"),
             }
             for name, kind, person, category in master.connection.execute(

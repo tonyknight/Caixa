@@ -115,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     _box_argument(merge)
 
     identities = commands.add_parser(
-        "identities", help="the names imports found: list them, match, new, tag, undo"
+        "identities", help="the names imports found: list them, match, new, tag, undo, cleanup"
     )
     identity_commands = identities.add_subparsers(dest="action", metavar="action", required=True)
     names = identity_commands.add_parser(
@@ -132,18 +132,28 @@ def build_parser() -> argparse.ArgumentParser:
     making.add_argument("found", type=int, help="the name's number from 'names'")
     making.add_argument("--kind", default="person", choices=["person", "business", "organization"])
     _box_argument(making)
+    cleaning = identity_commands.add_parser(
+        "cleanup",
+        help="send back the identities made automatically from PDF authors and untouched since",
+    )
+    cleaning.add_argument("--dry-run", action="store_true", help="only say how many")
+    cleaning.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(cleaning)
     for verb, words in (("tag", "keep a found name as a plain tag"),
                         ("undo", "put a decided name back among those waiting")):  # fmt: skip
         deciding = identity_commands.add_parser(verb, help=words)
         deciding.add_argument("found", type=int, help="the name's number from 'names'")
         _box_argument(deciding)
     search = commands.add_parser(
-        "search", help="find messages and mails by the words in their text (documents: 'documents search')"
+        "search",
+        help="find messages and mails by the words in their text (documents: 'documents search')",
     )
     search.add_argument("text", help='the words; "a phrase" in quotes; a prefix ending in *')
     search.add_argument("--person", help="only items of this identity (by name)")
     search.add_argument("--year", action="append", help="only this year (repeat for several)")
-    search.add_argument("--source", action="append", help="only this source: WhatsApp, Mail, … (repeat)")
+    search.add_argument(
+        "--source", action="append", help="only this source: WhatsApp, Mail, … (repeat)"
+    )
     search.add_argument("--limit", type=int, default=20, help="how many to show (default 20)")
     _box_argument(search)
     documents = commands.add_parser("documents", help="the documents (PDFs) filed in the box")
@@ -871,6 +881,8 @@ def _cmd_identities(args: argparse.Namespace) -> int:
             print(f"{name['id']:<5} {name['name']}  {name['source']}, "
                   f"{_plural(name['items'], 'item')}{status}  {state}")  # fmt: skip
         return 0
+    if args.action == "cleanup":
+        return _cmd_identities_cleanup(args)
     service = _open(args)
     if args.action == "match":
         person = args.person
@@ -894,6 +906,33 @@ def _cmd_identities(args: argparse.Namespace) -> int:
         where = f" → {name['person']}" if name["person"] else ""
         moved = f" ({_plural(done['moved'], 'file')} moved)" if done["moved"] else ""
         print(f"{name['name']}: {name['status']}{where}{moved}.")
+    return 0
+
+
+def _cmd_identities_cleanup(args: argparse.Namespace) -> int:
+    """Say how many identities were made automatically and nobody touched; then, unless it is a dry
+    run, send them back to be matched (asking first)."""
+    service = _open(args, read_only=args.dry_run)
+    found = service.identities_automatic()
+    if args.json and args.dry_run:
+        _print_json(found)
+        return 0
+    if not found["count"]:
+        print("No identity was made automatically and left untouched.")
+        return 0
+    shown = ", ".join(found["names"]) + (" …" if found["count"] > len(found["names"]) else "")
+    print(f"{_plural(found['count'], 'identity')} ({_plural(found['documents'], 'document')}), "
+          f"made automatically and untouched since: {shown}")  # fmt: skip
+    if args.dry_run:
+        return 0
+    if not args.yes and input("Send them back to Names to match? [y/N] ").strip().lower() != "y":
+        print("Nothing was changed.")
+        return 0
+    done = service.identities_cleanup()
+    if args.json:
+        _print_json(done)
+    else:
+        print(f"Sent back: {done['count']}.")
     return 0
 
 

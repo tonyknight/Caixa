@@ -1,14 +1,17 @@
-"""Documents' authors as identities (D8).
+"""Documents' authors as names found for identities (D23, D24).
 
-`sync_authors` runs before the document pages are drawn, so at the end of every import, reading and
-correction. Each author with documents and no identity yet gets one, in this order:
+An author is the name a PDF carries; for the box it is a name found for an identity, matched like any
+other source's. `sync_authors` runs before the document pages are drawn, so at the end of every
+import, reading and correction. Each author with documents and no identity yet is linked, in this
+order, to:
 
-1. its found name, when that was matched to an identity (one kept as a tag is left alone);
-2. the identity of the same name or alias, as the box knew it already;
-3. a new identity, a business, when the author is named in one of the owner's organized file names:
-   the owner wrote it, so it is trusted;
-4. otherwise it waits as a found name (`source` `author`, `pending`), with its documents, until the
-   owner matches it, makes it a new identity, or keeps it as a tag.
+1. its found name's identity, when that was matched (one kept as a tag is left alone);
+2. the identity of exactly the same name or alias, as the box knew it already;
+
+and otherwise waits as a found name (`source` `author`, `pending`), with its documents, until the
+owner matches it, makes it a new identity, or keeps it as a tag. **No identity is created here**, and
+none gets a kind or a category: that includes names in the owner's organized file names (they are
+trusted as names, not as identities that exist), which wait with the closest identity offered.
 """
 
 from __future__ import annotations
@@ -25,32 +28,12 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _organized_authors(master: Master) -> set[str]:
-    """The folded authors of the owner's organized file names."""
-    from caixa.documents.organized import read_organized
-
-    found: set[str] = set()
-    for (value,) in master.connection.execute(
-        "SELECT DISTINCT value FROM document_fields WHERE field = 'organized' AND value IS NOT NULL"
-    ):
-        name = read_organized(str(value))
-        if name is not None and name.author:
-            found.add(fold(name.author))
-    return found
-
-
 def _found(master: Master, name: str) -> Optional[tuple[int, str, Optional[int]]]:
     row = master.connection.execute(
         "SELECT id, status, person_id FROM found_names WHERE source = 'author' AND normalized = ?",
         (fold(name),),
     ).fetchone()
     return (int(row[0]), str(row[1]), row[2]) if row else None
-
-
-def _new_identity(master: Master, name: str, kind: str) -> int:
-    person = master.add_person(name)
-    master.connection.execute("UPDATE people SET kind = ? WHERE id = ?", (kind, person))
-    return person
 
 
 def _wait(master: Master, author_id: int, name: str, found: Optional[int]) -> None:
@@ -78,11 +61,10 @@ def _wait(master: Master, author_id: int, name: str, found: Optional[int]) -> No
 
 
 def sync_authors(master: Master) -> None:
-    """Give every author with documents an identity, or let it wait (see the module text)."""
+    """Link every author with documents to the identity it is, or let it wait (see the module text)."""
     from caixa.documents.people import match
 
     db = master.connection
-    organized = _organized_authors(master)
     authors = db.execute(
         "SELECT a.id, a.name FROM authors a WHERE a.person_id IS NULL "
         "AND EXISTS (SELECT 1 FROM documents d WHERE d.author_id = a.id) ORDER BY a.id"
@@ -97,8 +79,6 @@ def sync_authors(master: Master) -> None:
             person = int(found[2])
         if person is None:
             person = match(master, name)
-        if person is None and fold(name) in organized:
-            person = _new_identity(master, name, "business")
         if person is None:
             _wait(master, int(author_id), name, found[0] if found else None)
             continue
