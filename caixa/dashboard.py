@@ -38,7 +38,7 @@ def _day(text: str, last: bool) -> str:
 
 
 def documents(box: Box) -> dict[str, Any] | None:
-    """The PDF documents as a source: items, bytes, months, the authors known. None when
+    """The PDF documents as a source: items, bytes, months, the names found in them. None when
     the box holds none."""
     rows = _rows(box, "SELECT COALESCE(date, ''), size FROM documents WHERE format = 'pdf'")
     if not rows:
@@ -64,7 +64,7 @@ def documents(box: Box) -> dict[str, Any] | None:
         "months": months,
         "first": _day(min(dated), False) if dated else "",
         "last": _day(max(dated), True) if dated else "",
-        "line": "PDF" + (f" · {known:,} author{'' if known == 1 else 's'}" if known else ""),
+        "line": "PDF" + (f" · {known:,} name{'' if known == 1 else 's'}" if known else ""),
     }
 
 

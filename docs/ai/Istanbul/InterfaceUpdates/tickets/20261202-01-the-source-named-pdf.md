@@ -3,11 +3,11 @@ id: 20261202-01-the-source-named-pdf
 title: The source named PDF
 type: feature
 priority: medium
-status: in-progress
-plan_status: in-progress
+status: done
+plan_status: done
 created: 2026-12-02
 updated: 2026-12-02
-closed:
+closed: 2026-12-02
 notes: ''
 parent:
 depends_on: []
@@ -48,8 +48,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 (Written after the change, which was small and started before it: the plan is for the record.)
 
@@ -60,15 +60,15 @@ Verify: `cd tools/chattr && python -m pytest -q tests && cd .. && PYTHONUNBUFFER
 ### T02: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22).
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** The source is named PDF (not Documents) in the All table, the Dashboard card and the chart's legend; the sidebar group stays Documents. The card's line counts the names found in PDFs ("PDF · 7 names"), the identity wording of round two.
+- **Files:** `caixa/dashboard.py`; Chattr `pages.py` (the program using Chattr gives the source's name); `tests/test_dashboard.py`.
+- **Errors:** None found; the card's line said "authors" until the identity work (tickets 02 to 04) changed the word.
+- **Verify:** `tests/test_dashboard.py` and Chattr's tests pass; the browser files for categories, people, browse, documents and names pass.
+- **UI review gate:** https://claude.ai/artifact/CSsCzeWjAdNJSspDqwobnc; the maintainer removed the remaining gates (2026-12-02), and the screens were then seen live on the documents page and the index in rounds 02 to 05.
 
 ## Notes
 
@@ -76,3 +76,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-02
 Built: the Dashboard card, the chart's legend and the All table name the source PDF (the program using Chattr gives the name; Chattr defaults to Documents); the sidebar group stays Documents. One test of today's behaviour changed, for the maintainer to confirm (D18): tests/test_dashboard.py, two assertions that named the source Documents now name it PDF (the point of the ticket). The card's line still says 'PDF · 7 authors': 'authors' goes with the identity work (tickets 02 to 04). Gate: https://claude.ai/artifact/CSsCzeWjAdNJSspDqwobnc . Waiting for the maintainer's approval.
+
+### 2026-12-02
+Closed without a separate approval: the maintainer removed the gates for the remaining tickets. The two assertions that named the source PDF (tests/test_dashboard.py) stand as agreed in the round; the card's line now says names.
