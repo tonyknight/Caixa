@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { canRun, playwright, repository } from './e2e-support.ts'
+import { canRun, openCaixa, playwright, repository, startCaixa } from './e2e-support.ts'
 
 const run = canRun && playwright() ? describe : describe.skip
 vi.setConfig({ testTimeout: 120_000 })
@@ -81,5 +81,19 @@ run('2,000 documents, in a browser', () => {
     expect(await page.locator('.drow a.open-document').first().getAttribute('href')).toMatch(/\.pdf$/)
     expect(await page.locator('.controls').isVisible()).toBe(false)  // (the filters wait for their script)
     await context.close()
+  })
+
+  it('reads the pieces through Caixa itself', async () => {
+    const running = await startCaixa()
+    try {
+      expect((await running.rpc('box.open', { path: box })).ok).toBe(true)
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/Documents/PDF/PDF.html`)
+      await page.locator('.docs .headline', { hasText: '2,000 documents' }).waitFor()
+      expect(await page.locator('.piece-problem').count()).toBe(0)
+      expect(await page.locator('.drow').count()).toBeLessThan(80)
+    } finally {
+      await running.stop()
+    }
   })
 })
