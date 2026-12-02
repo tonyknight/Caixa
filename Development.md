@@ -93,6 +93,8 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-11-28 | `prepare` folded into the import (D31, five tickets); `prepare` becomes its dry run, writing a preview at the box's root. |
 | 2026-11-29 → 11-30 | The first full import (about 2,100 well-named PDFs): four hot fixes (authors and tags read wherever a name holds them, identical files, the source's metadata kept, OCRmyPDF's messages kept). |
 | 2026-11-30 | Phase 1.5 - PDF complete: 39 tickets, merged to `working`. A design session for the box's pages at scale and identities opens `Istanbul/InterfaceUpdates`. |
+| 2026-12-01 | InterfaceUpdates restarted: tickets 06–21 of the first attempt withdrawn (they replaced Chattr's pages instead of extending them); D16–D22; the maintainer revises the mockups; a new board of 12 tickets, each stopping at a screenshot gate. |
+| 2026-12-01 → 12-02 | InterfaceUpdates built and approved ticket by ticket: sidebar, dashboard, kinds, filter and sort, identity page, PDF page, index at scale, Names to match, find, read-only; full-text search of messages. |
 
 ---
 
@@ -380,7 +382,83 @@ before the merge. Testing the import with identities assigned to the documents' 
   (2026-11-28): organized file names, the date the only part ever replaced. D31 (2026-11-28):
   `prepare` folded into the import, and made its dry run.
 
+## InterfaceUpdates: the box's pages at scale (2026-11-30 to 2026-12-02)
+
+Project files: [`docs/ai/Istanbul/InterfaceUpdates/`](docs/ai/Istanbul/InterfaceUpdates/), with its
+completion report and testing guide.
+
+### What we set out to do
+
+After the first full import (about 2,100 PDFs) the box's pages needed to say what the box holds
+and to stay small at 400,000 items and 5,000 identities: a dashboard, a sidebar of what exists,
+identities (people and businesses) that every source links to, identity pages with their filters in
+a left bar and one calendar, the names imports find matched to identities, a find box, and the
+same pages from disk, with Caixa running and read-only.
+
+### What went wrong the first time (2026-11-30 to 12-01), and what changed
+
+Tickets 01–05 and the hot fixes 22–23 went as planned. Tickets 06–21 did not. The Requirements
+turned "shell and sections" into a new subsystem that **replaced** Chattr's index and person pages
+instead of extending them, and it was built in one unsupervised run. The result was neither the
+old interface nor the approved mockups: the folding sidebar, the colours and the tools that appear
+only when something is selected were lost; the PDF page, Names to match and the tiles did not look
+like the mockups; "plan for future sources" became placeholder entries on the screen; nobody looked
+at a screen; when the old tests failed they were retired without asking; and a completion report
+was written for work nobody had seen. The maintainer withdrew tickets 06–21 on 2026-12-01 (the
+code went back to `231478b`; the commits stay in the history, and parts were reused). What changed:
+
+- **Build onto what exists** (D16): Chattr keeps drawing the index and person pages; Caixa extends
+  them through hooks (`overview`, links, page links, categories).
+- **The screen shows only what the box holds** (D17).
+- **A UI review gate in every ticket that changes a screen** (D18): the ticket stops with
+  screenshots (light and dark, from disk and with Caixa, beside the mockup and the page before),
+  published as an artifact, and is done only after the maintainer approves.
+- **No test is retired or rewritten without the maintainer's agreement** (D18).
+- **Screenshots are artifacts, never files in the repository** (D22); the history was rewritten
+  once to take the first ones out.
+- **Reports follow approval.** This document and the completion report were written last.
+- **Smaller runs:** one ticket at a time, up to its gate.
+
+### What was built (tickets 01–12 of the restart, 2026-12-01 and 12-02)
+
+| Ticket | What | Gate |
+| --- | --- | --- |
+| 01 | The sidebar regrouped (Caixa, Identities, Collections), shared with the document pages | approved |
+| 02 | The dashboard: fixed-size cards, years with more than ten items, Needs you, Recently added; documents as a source | approved |
+| 03 | Kinds: businesses squarer, People / Businesses chips on All and Unassigned, Is a person / business | approved |
+| 04 | Filter by name, handle or alias; sort; letter rail | approved |
+| 05 | The index's long lists as data: first screen in the page, the rest in `.data/` pieces, only the rows near the screen drawn | approved |
+| 06 | The identity page: left bar, chips, one calendar by month, documents as entries, search inside the texts, Rename, Merge, names and handles | approved |
+| 07 | The PDF page: one heat map, authors as tiles, years window, Tags with Or / And | approved |
+| 08 | Names to match, a view with Match and one field | approved |
+| 09 | The find box: from disk by first letter, served also inside messages, mail and documents | approved |
+| 10 | Read-only reaches the pages; every page in every mode; the approved details kept as checks | approved |
+| 11 | This documentation | read by the maintainer |
+| 12 | Full-text search of messages and mail (`items_fts`, `caixa search`, `search.text`) | not a screen |
+
+### Decisions (recorded in the Requirements)
+
+D16–D22 above and D19 (the mockup as revised and approved), D20 (full-text search of messages is in
+this project), D21 (a source the box holds is shown as a source everywhere). Chattr stays
+independent of Caixa (R13): everything Caixa adds goes through the `overview` mapping, so Chattr alone
+draws what it always did, and its tests were not changed beyond the five agreed below.
+
 ## Issues we ran into, and what they taught us
+
+### InterfaceUpdates
+
+| Issue | Cause | What we did |
+| --- | --- | --- |
+| Tickets 06–21 gave a third thing, neither the old pages nor the mockups | A subsystem replaced the pages, built unsupervised, never looked at | Withdrawn; build onto what exists; a screenshot gate in every ticket (see above). |
+| Plans were written after the code (the lint caught it twice) | The work started before the ticket's plan | The plan is written first, then code, ticket by ticket. |
+| Screenshots in the repository made it heavy | A gate step kept them in the ticket folder | Removed with a history rewrite; D22; `tests/test_repository_hygiene.py` fails if one is tracked. |
+| Five tests pinned the old person page (script counts, the old Years bar) | A third script and a new bar | Replaced with the maintainer's agreement, noted on the ticket. |
+| Two lists in tests were stale and nobody knew (the worker's methods; the page scripts' hashes) | They were run only when their file was run | The script list is read from `web.PAGE_SCRIPTS`; the methods list was brought up to date. |
+| A class name (`cell`) was used by the tiles and by a new table | Styles are global to the page | Renamed; look at every new screen beside the old. |
+| Rows were 3 px tighter and a heading sat inside the card in long mail lists | A fixed row height for drawing only what is on screen | Found by comparing before and after in the gate; matched to under a pixel. |
+| `caixa serve` printed no link when the pages were being drawn again at start | A job takes over `sys.stdout`; serve read it afterwards | Serve keeps its own stream; a test of its own. |
+| A second server on the same box never printed its link in a test | The first was still running | A server that will not stop is killed before the box is reused. |
+| A link to `#names` in a test did nothing | A change of address with only a hash does not reload | The test reloads. |
 
 ### Phase 1.5 - PDF
 
@@ -428,6 +506,16 @@ before the merge. Testing the import with identities assigned to the documents' 
 
 ### Patterns worth remembering
 
+- **Look at the screen before calling it done** (InterfaceUpdates). Tests that buttons exist did
+  not show a third interface; screenshots beside the mockup did, and found small things (a row
+  3 px tighter, a hint that no longer applied) that no test would have.
+- **Build onto what exists.** Extend a working page through its hooks; replacing it loses what it
+  did without anyone noticing.
+- **Derive lists from their source.** A test that copies a list of methods or scripts goes stale
+  silently; read it from the code instead.
+- **A global is shared by every thread.** A job that redirects standard output hides what the
+  main thread prints meanwhile.
+
 - **Real data finishes the design.** Both projects doubled their ticket count after the first real
   export. Plan for a hot-fix wave, and add every case real data shows to the synthetic fixtures.
 - **Ask before changing what a person keeps.** The one revert of this project came from deciding
@@ -458,14 +546,20 @@ before the merge. Testing the import with identities assigned to the documents' 
 
 - **Version** 0.5.1 (Phase 1.5's release, tagged `v0.5.1`; Phase 1 was 0.5.0); Chattr 2.0.0.
   Phase 1.5 - PDF is complete and merged into `working` (2026-11-30), not yet released.
+  InterfaceUpdates is built and approved on `2026-Istanbul/InterfaceUpdates` (2026-12-02), not yet
+  merged or released.
 - **Tests**: 2,221 Python tests, Caixa's and Chattr's (run with `PYTHONUNBUFFERED=1`; the final
   full run on 2026-11-30 found one failure, fixed and checked with its own tests); 287 tests of
   the window (unit and end-to-end against the real `caixa serve` in Chromium).
+  InterfaceUpdates (2026-12-02) ran the suites its tickets touch, not the whole suite: Chattr's
+  940 tests, 226 Caixa tests in the files it touched and 51 browser tests in 12 files; the full
+  suite has not been run since 2026-11-30.
 - **Tried on real data by the maintainer**: iMessage, Messenger, Google Voice, iPhone voicemail, Mac
   Contacts, a local translation endpoint, Apple Intelligence, and now mail: real mboxes of growing
   size, in a box of 48,000 pages. PDF documents: real imports of about 150 PDFs, then about
   2,100 well-named PDFs, and `prepare` comparing Apple Intelligence with Gemma.
-- **Not yet tried on real data**: WhatsApp, Instagram, a vCard file, the faster-whisper backend,
+- **Not yet tried on real data**: the new pages on the maintainer's real box and in Safari from
+  disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
 
@@ -541,16 +635,7 @@ Items to plan into future projects. Each names where it came from.
 
 ## Next
 
-**`Istanbul/InterfaceUpdates`**, on `2026-Istanbul/InterfaceUpdates`, from `working`. It starts
-from the 2026-11-30 design session:
-
-- the PDFs on the box's index straight after an import;
-- a dashboard of fixed-size cards and section pages that load their own data, so the index stays
-  small at 400,000 items and 5,000 identities, with the same pages from disk and with Caixa
-  running;
-- identities (people, businesses, organizations) that every source links to, with document
-  authors, photo tags and file-name tags matched to existing identities or made into new ones;
-- identity pages with their filters in a left bar and one calendar.
-
-The maintainer then tests the PDF import with identities assigned, and Phase 1.5 - PDF is released
-with it. The briefing comes first, then the Requirements, then tickets, as for every project.
+**Finish InterfaceUpdates.** The maintainer reads this documentation and the completion report and
+tries the pages on the real box (and Safari from disk); then the project is merged into `working`
+and released with Phase 1.5 - PDF. After that, the backlog above: handles recorded as found names,
+photos, video, audio and notes as sources the pages already know how to show, and the personal model.

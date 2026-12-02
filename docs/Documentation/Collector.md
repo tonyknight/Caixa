@@ -913,19 +913,33 @@ link to them there.
 `index.html` at the top of the box is where to start. All the box's pages share one look, the Nord
 colours (light or dark, following your computer), with Caixa's orange for dates and the calendar.
 
-- **On the left, the categories:** All, Family, Friends, Business, Acquaintances, Unrecognized and
-  Unassigned, each with how many people it holds, then Groups and Mail.
-- **On the right, the people as tiles:** each a square with their initials (their face, once photos are
-  imported), their name, how many items and which years. Hover over a tile to see how much came from
-  each source. Click it to open their page; every person's page has an **All people** button at the
+- **On the left, the sidebar**, in groups, each entry with how many it holds (small, in orange):
+  **Dashboard**; **Caixa** (All, with **Unrecognized**, **Names to match** when Caixa serves the page,
+  and **Unassigned** beneath it); **Identities** (Family, Friends, Business and Acquaintances, with
+  their subcategories); **Collections** (Group Texts, Mail with its accounts and labels, and under
+  **Documents**, PDF). A source the box does not hold has no entry. At the very top is the **find
+  box** (see below).
+- **The index opens on the Dashboard.** Cards of fixed size, whatever the box holds: items,
+  identities, size on disk and years; one chart of items across the years (a year with ten items or
+  fewer is left out, and the card says how many); a card for each source the box holds (Messages,
+  Group Texts, Mail, Documents) with its own months; how the
+  identities divide among the categories; **Needs you**; and **Recently added** (the last five
+  imports that added something). Each card links to its view. Documents are a source like the others.
+- **All** shows every identity as a tile, under the box's numbers (items, identities, groups, mail,
+  files and their size, and a table of each source). A **filter** by name, handle or alias narrows
+  the view as you type; **Sort** is by name, most items or latest; a **letter rail** on the right
+  jumps to the first name of a letter. Where the box holds both people and businesses, **People**
+  and **Businesses** chips (with their counts) narrow All and Unassigned; a business has a squarer face than a person's rounded one, and Caixa can say which an identity is (**Is a: Person /
+  Business** in the footer, or on the identity's page). Inside a category the identities are already
+  sorted by who they are to you, so there are no kind chips there.
+- **On the right, the identities as tiles:** each a square with their initials, their name larger than the
+  line beneath it (how many items and which years). Hover over a tile to see how much came from
+  each source. Click it to open their page; every identity's page has an **All people** button at the
   top to come back.
-- **All** shows everyone except the unrecognized, with the box's numbers on top: items, people,
-  groups, mail, files and their size, and a table of each source (items, conversations, files, size,
-  first and last date). The numbers show only under All.
 - **Unrecognized** holds whoever is known only by a phone number, an address or an account that no
   longer has a name ("Facebook user"); they move out when you name them. They are listed busiest first, the
   most items on top, so the ones that matter most come first; every other category is in name order. You can also put anyone there.
-- **The footer** says how many people the category holds, and in Unassigned how many are selected.
+- **The footer** says how many the view holds, and in Unassigned how many are selected.
 
 **Sorting people.** Open **Unassigned**: everyone who has a name and no category yet. There a click
 selects a tile instead of opening it; click more to select more, or Shift-click to select a range.
@@ -992,6 +1006,110 @@ you took part in stays. Removed people stay out of later imports. It cannot be u
 **Opening a page without losing the selection.** In Unassigned and Unrecognized a click selects, so
 hover over a tile and choose the **↗** in its upper right corner to open that person's page in a new
 window; the selection stays as it was.
+
+### The index at scale: `.data/`
+
+A list that is too long to carry in the page (more than 250 identities, groups or mail
+conversations) keeps its first screen in `index.html`, so it and every link in it work with scripts
+off, and the rest goes into a hidden **`.data/`** folder beside the index, in pieces of at most 2 MB
+(`identities-1.js`, `mail-1.js`, `groups-1.js`, written only when they change). The page loads
+them itself: by script tag when opened from the folder (browsers refuse to fetch local files), by
+fetch when Caixa serves it. Only the rows near the screen are on the page, so 5,000 identities and
+20,000 mail conversations scroll smoothly, and selecting, Shift-ranges, dragging and merging work
+on the whole list. With 5,000 identities and 20,000 mail conversations `index.html` is about
+190 KB. If a piece cannot be read the page names it and the rest works. A shorter list is carried
+whole in the page, as before. **Reset** removes `.data/` with the other pages Caixa wrote; do not
+put your own files in it.
+
+### Find
+
+The box at the top of the sidebar, on the index and on the document pages, shows only when scripts
+run. **From the folder** it finds names, other names and addresses, document titles and tags, from a
+find index in `.data/` split by first letter (`find-a-1.js`…): typing "ana" loads only the pieces
+under A. **With Caixa running** the same box is labelled **Search everything** and also reads inside
+messages, mail and documents, each result saying what it is (the source and day with the words found
+marked, or the document and page, which opens at that page). Results are grouped (Identities, Group
+Texts, Documents, Tags); Escape clears the box.
+
+### Names to match
+
+Under Unrecognized in the sidebar, only with Caixa running. Every name an import finds (a
+document's author, a name in a file name; handles when a source records them) waits here to be
+matched to an identity or made into a new one. A table: **Name found** (with how many items),
+**Where**, **Best match** (and why: the same name, the same name without a company suffix such as
+SA, close to it, or, for a document's author only, with it on some items) and **Identity**: a
+**Match** button when there is a best match, and one field. Type a few letters to list the
+identities that contain them and merge into one, or **Create “…” as a new identity** (a business
+if the name ends in a company suffix, otherwise a person; change it later on the identity's page).
+The hint "Or type a few letters of a name…" shows once, on the top row. Tabs by source show only
+sources with names waiting. The one count of names waiting is the same in the sidebar, the tabs, the
+footer and under Needs you. A decided row shows the decision and **Undo**. A match is remembered:
+later imports link the name by themselves, and a document's author's files are filed under the
+identity. A change waits for **Update the pages**, like other changes.
+
+### An identity's page
+
+A left bar holds the identity (name, kind, category), **Years** and **Sources** as toggle buttons
+(each with its count; several can be on: Or within a group, And across them), **How the identity is
+linked** (counts by role: wrote or sent, received, mentioned, documents by or naming them), and
+**Reset filters**; with Caixa running, **Rename**, **Merge into…**, **Names and handles**, and **Is a
+person / business**. The chosen years and sources show as removable chips beside the count, and
+are kept in the address. One calendar above the entries shows a row of twelve months for each year
+chosen (every year when none is); a month goes to its entries; the months are named once, beneath
+the boxes. The ramp runs from yellow `#FFE600` to orange `#FF8800`. With Caixa running, once any
+filter is set, a search field reads inside the texts of this identity's messages, mail and
+documents. The documents by or naming the identity are entries by date under the source **PDF**.
+Without scripts every entry and link works.
+
+### The PDF page
+
+Documents ▸ PDF in the sidebar. One heat map of documents by month across the years (the even years
+named under it); the authors as tiles; filter buttons **All**, **Matched**, **Unrecognized** and
+**Unassigned**; a window of five years with a chevron each side that opens the earlier or later
+years (several years can be chosen, and the heat map follows; **All years** clears them); **Tags**
+opens the known tags with an **Or / And** switch. From the folder a field filters titles, authors and
+tags; with Caixa running it searches inside the documents, with page snippets, and **Ask** answers
+from them with checked citations.
+
+### Opened from the folder, with Caixa, and read-only
+
+| | Opened from the folder | `caixa serve` | `caixa serve --read-only` |
+| --- | --- | --- | --- |
+| Browse, filter, sort, the calendar, the find box (names, titles, tags) | yes | yes | yes |
+| Search inside messages, mail and documents; Ask | no | yes | yes |
+| Select, drag, merge, name, rename, kinds, subcategories, Names to match, corrections | no | yes | no |
+
+A box opened read-only (`box.status` says `read_only`) shows none of the tools in the last row and
+none of the hints on how to use them, and Caixa refuses every change besides; the pages know because
+Caixa marks each box file it serves with a `caixa-mode` cookie. A **screenshot** of any of these is
+never kept in the repository.
+
+### How a source joins the pages
+
+Chattr draws the index and the identity pages and knows nothing of Caixa's sources; a program using
+it (Caixa) adds its own through a mapping it passes in, **`overview`** (see `_overview` in
+`tools/chattr/src/chattr/pages.py`, and `caixa/dashboard.py` for what Caixa gives it). Everything is
+optional, and nothing shows for what the box does not hold:
+
+| Key | What it adds |
+| --- | --- |
+| `documents` | A source with its own card on the Dashboard, a row in the All view's table and a colour in the timeline: `{items, files, bytes, months, first, last, line}`. This is how documents (PDF) joined; a new document format gives a number and a line. |
+| `needs` | Rows under **Needs you**: `{label, count, href, act, served}`; `served` for a row only Caixa running can follow. |
+| `names` | `{count}`: how many names wait to be matched, for the sidebar entry and view. |
+| `recent`, `kinds` | The last imports, and the line "3,402 people · 1,610 businesses". |
+| `identity_kinds`, `identity_aliases` | Which identities are businesses, and the other names and addresses the filter and find look in. |
+| `find` | Rows for the find box beyond Chattr's own: `{n, k (document or tag), h, s, a}`. Given, even empty, the index has a find box and its pieces. |
+| `sidebar` | A file to keep the sidebar in, so the program's own pages carry the same one (with every link made to land from their folder). |
+
+Beside `overview`, `links` adds plain links to the sidebar under a group of its own (that is how
+**Documents ▸ PDF** is there), `page_links` adds entries to an identity's page (the documents by or
+naming them), and `categories` and `subcategories` say where each identity is sorted. A page of the
+program's own carries the sidebar piece, the shared styles (`tiles.css`, `sidebar.css`) and its own
+script; **a script a page carries must be listed in `web.PAGE_SCRIPTS`** (Caixa lets a page run only
+scripts whose hash it knows, which it works out from the template). Before a new screen is called
+done it is looked at, from the folder and with Caixa running, in light and dark, with scripts off
+and read-only; the end-to-end checks `e2e-pages`, `e2e-readonly` and `e2e-approved` in `web/tests`
+keep what was approved.
 
 ## Removing people and the preference file
 

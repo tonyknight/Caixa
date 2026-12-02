@@ -239,10 +239,12 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
 | **Browser interface**: create a box, import wizard, jobs, people, browse, settings, Clean mail and Sort mail | Built, and tested in a real browser against the real `caixa serve` |
+| **The box's pages** (InterfaceUpdates): a dashboard, the index with identities as tiles, filter, sort and kinds, Names to match, find, identity pages with a left bar and one calendar, the PDF page; the same from disk, with Caixa running and read-only; the index small at 5,000 identities and 20,000 mail conversations | Built, each screen approved by the maintainer from screenshots; tested in a real browser; to be tried on the maintainer's real box and in Safari |
 | **Chattr's own browser page** (`chattr-cli serve`) | Built |
 | **Search index and Ask** for documents | Built (full text and meaning, for PDFs) |
-| **Search across every kind of item, personal model, the heirs' "Ask" experience** | Planned |
-| **Presentation mode** (read-only, its own port), **Docker image** | Planned (a read-only service exists) |
+| **Search inside messages and mail** (full text, from the find box and an identity's page) | Built |
+| **Personal model, the heirs' "Ask" experience** | Planned |
+| **Read-only** (`caixa serve --read-only`: no tool on any page, every change refused), **Presentation mode** on its own port, **Docker image** | Read-only built; the rest planned |
 | **More sources** (Slack, Telegram, Google Chat, photos, other document formats) | Planned |
 | **Windows** | Untested |
 
@@ -392,6 +394,8 @@ again and you land where you were; `caixa serve` reopens your last box (or pass 
 wanted, and `caixa doctor` (or **Create a report** in the browser) makes a report you can paste, with
 no names, numbers or messages in it. Details are in
 [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#when-something-does-not-work).
+
+**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, and a page for the PDFs. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
 
 ## Chattr and its mirror
 
