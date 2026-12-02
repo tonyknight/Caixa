@@ -3,11 +3,11 @@ id: 20261201-05-the-index-s-long-lists-as-data
 title: The index's long lists as data
 type: feature
 priority: medium
-status: in-progress
-plan_status: in-progress
+status: done
+plan_status: done
 created: 2026-12-01
-updated: 2026-12-01
-closed:
+updated: 2026-12-02
+closed: 2026-12-02
 notes: ''
 parent:
 depends_on:
@@ -23,13 +23,13 @@ the HTML; only what is on screen is drawn. Nothing looks or behaves differently.
 
 ## Acceptance criteria
 
-- [ ] Pieces of at most 2 MB, each `Caixa.piece({...});`, in a hidden `.data/` folder beside `index.html`, written only when changed.
-- [ ] From disk they load by script tag; served, by fetch, under the box's current policy (`web.PAGE_SCRIPTS` unchanged in spirit).
-- [ ] Each view's first screen is in the HTML; with scripts off, it and every link work.
-- [ ] At most about 500 tiles are in the page; 5,000 scroll smoothly; selection, drag, merge and naming work across the whole list.
-- [ ] `index.html` stays under 300 KB on a synthetic box with 5,000 identities and 20,000 mail conversations.
-- [ ] A missing piece is named on the page; the rest works.
-- [ ] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
+- [x] Pieces of at most 2 MB, each `Caixa.piece({...});`, in a hidden `.data/` folder beside `index.html`, written only when changed.
+- [x] From disk they load by script tag; served, by fetch, under the box's current policy (`web.PAGE_SCRIPTS` unchanged in spirit).
+- [x] Each view's first screen is in the HTML; with scripts off, it and every link work.
+- [x] At most about 500 tiles are in the page; 5,000 scroll smoothly; selection, drag, merge and naming work across the whole list.
+- [x] `index.html` stays under 300 KB on a synthetic box with 5,000 identities and 20,000 mail conversations.
+- [x] A missing piece is named on the page; the rest works.
+- [x] Today's tests pass unchanged: `web/tests/e2e-categories.test.ts`, `e2e-people`, `e2e-browse`, `e2e-documents`, and Chattr's tests (`tools/chattr/tests`). A failing test of today's behaviour means the change broke it; a test is changed only with the maintainer's agreement, noted here (D18).
 
 ## UI review gate
 
@@ -58,8 +58,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T04
+Status: done
+Current task:
 
 Design: a list short enough (`INLINE_LIMIT`, 250) stays whole in the page, as today. A longer one keeps its first `FIRST_SCREEN` rows (60; mail 100) in the HTML and the rest goes to `.data/<list>-<n>.js` pieces of at most 2 MB, each row the HTML of its tile (one markup, from `tiles.html`, for the page and the pieces). The page's script loads the pieces (script tags from disk, fetch when served), makes every row an element held in memory, and attaches only the rows near the screen (never more than about 500), so the selection, the range, merge and naming work on the whole list while the page holds a window of it.
 
@@ -81,15 +81,15 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-big.test.ts`
 ### T04: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** The index's long lists (people, groups, mail) keep their first screen in index.html and the rest in hidden .data/*.js pieces, loaded by script tag from disk and by fetch when served; only the rows near the screen are on the page.
+- **Files:** tools/chattr datapieces.py, pages.py, templates (tiles.html, index.html, index.js); caixa/reset.py; tests (test_data_pieces, e2e-big, bigbox.py).
+- **Errors:** Big mail rows and heading were first drawn differently from the old list and fixed after comparing before/after; the sidebar's mail counts gained thousands separators. e2e 'merges by dropping one person onto another' cannot run in forced-window mode (it drops onto a tile not in the current view).
+- **Verify:** Chattr 933 passed; relevant Caixa files 155 passed; browser 34 passed.
+- **UI review gate:** Approved by the maintainer, 2026-12-02.
 
 ## Notes
 
@@ -100,3 +100,6 @@ T01 and T02 done: pieces beside the index (first 60 rows in the page, the rest i
 
 ### 2026-12-01
 Gate T04: screenshots published as an artifact (https://claude.ai/artifact/Qk3KfFX32sXZkBVVB2KaKX): All, Mail and scripts-off before/after, a 4,875-identity box in the middle, the rail, 20,000 mail, 975 selected across the list. Found and fixed while comparing: big mail lists put the account heading inside the card and were 3 px tighter per row (now matched to under a pixel); the sidebar's mail counts had no thousands separator. Waiting for the maintainer's approval (Safari from disk to be checked by the maintainer).
+
+### 2026-12-02
+Maintainer approved the gate (2026-12-02). Done.
