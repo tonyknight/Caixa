@@ -3,7 +3,6 @@
 {% block head %}<style>
 {{ overlay_css }}
 [hidden] { display:none !important; }
-{% include "tiles.css" %}
 .away { padding-bottom:2rem; }
 .away header, .away main { max-width:none; padding:0 1.8rem; }
 .away header { padding-top:1.4rem; }
@@ -44,8 +43,22 @@
 .l1 { background:#FFE600 !important; } .l2 { background:#FFC700 !important; } .l3 { background:#FFA700 !important; } .l4 { background:#FF8800 !important; }
 .heatyears { display:grid; gap:2px; margin-top:.3rem; }
 .heatyears span { text-align:center; font-size:.68rem; color:var(--muted); white-space:nowrap; overflow:visible; }
-.authors .gallery { margin-top:.6rem; }
-.authors .tile .meta { display:block; }
+.drows { list-style:none; margin:.6rem 0 0; padding:0; position:relative; }
+.drow { display:grid; grid-template-columns:7.2rem minmax(0,2.4fr) minmax(0,1.3fr) minmax(0,1.6fr); gap:.2rem .9rem; align-items:center; height:2.7rem; box-sizing:border-box; padding:0 .3rem; border-bottom:1px solid var(--line); font-size:.9rem; }
+.drow > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.drow .when { color:var(--date); font-weight:600; font-variant-numeric:tabular-nums; }
+.drow a.open-document { color:var(--fg); text-decoration:none; font-weight:600; }
+.drow a.open-document:hover { text-decoration:underline; }
+.drow .who { display:flex; align-items:center; gap:.45rem; color:var(--muted); }
+.drow .who a { color:var(--muted); }
+.cdot { width:.65rem; height:.65rem; border-radius:50%; flex:none; background:var(--muted); display:inline-block; }
+.cdot.c-family { background:#d08770; } .cdot.c-friends { background:#5e81ac; } .cdot.c-business { background:#4c566a; }
+.cdot.c-acquaintance { background:#b48ead; } .cdot.c-unrecognized { background:#bf616a; }
+.cdot.c-unassigned { background:transparent; border:2px solid var(--muted); box-sizing:border-box; }
+.drow .tags { display:flex; gap:.3rem; overflow:hidden; }
+.drow .tag { display:inline-block; font-size:.75rem; padding:0 .5rem; border-radius:.7rem; background:var(--panel); border:1px solid var(--line); color:var(--fg); white-space:nowrap; }
+.drow .tag.attention { color:var(--date); }
+.drows .spacer { height:0; border:0; padding:0; }
 .pop .head .k { white-space:nowrap; }
 .none { padding:1.2rem 0; color:var(--muted); font-size:.9rem; }
 .search { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin:.4rem 0 .8rem; }
@@ -109,11 +122,12 @@
 <div class="strip" data-years="{{ years_list | tojson | forceescape }}" data-window="{{ window }}"></div>
 </div>
 <div class="chosen" hidden></div>
-<section class="box authors" aria-label="Authors">
-<div class="k headline">{{ authors | length }} author{{ '' if authors | length == 1 else 's' }}</div>
-<div class="gallery">{% for a in authors %}<a class="tile" href="{{ a.href }}" data-group="{{ a.group }}" data-tags="{{ a.tags }}" data-counts="{{ a.counts }}" data-hrefs="{{ a.hrefs }}" data-words="{{ a.words }}"><span class="face" aria-hidden="true" style="background:{{ a.face }}{% if a.square %};border-radius:.5rem{% endif %}">{{ a.initials }}</span><span class="name">{{ a.name }}</span><span class="meta">{% if a.kind %}{{ a.kind }} · {% endif %}<span class="n">{{ a.total }}</span> document{{ '' if a.total == 1 else 's' }}</span></a>
-{% endfor %}</div>
-<p class="none" hidden>No authors match these filters.</p>
+<section class="box docs" aria-label="Documents">
+<div class="k headline">{{ total }} document{{ '' if total == 1 else 's' }}</div>
+<ol class="drows" data-total="{{ total }}"{% if pieces %} data-pieces="{{ pieces | tojson | forceescape }}"{% endif %}>
+{% for r in rows %}{{ r | safe }}
+{% endfor %}</ol>
+<p class="none" hidden>No documents match these filters.</p>
 </section>
 </main>
 </div></div>

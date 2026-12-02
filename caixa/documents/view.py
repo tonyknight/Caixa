@@ -94,85 +94,98 @@ HEAT_LEVELS = 4
 WINDOW = 5
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December")  # fmt: skip
-#: How an author stands with the box's identities: matched to one that is sorted, to one that is not
-#: sorted yet, or to none.
-GROUPS = (("matched", "Matched"), ("unrecognized", "Unrecognized"), ("unassigned", "Unassigned"))
+#: The category buttons, in order: what each is called and the key a row's category matches. A row
+#: whose identity has no category yet is `unassigned` (its `data-category` is empty), a name nobody
+#: has matched is `unrecognized`.
+BUTTONS = (("all", "All"), ("family", "Family"), ("friends", "Friends"), ("business", "Business"),
+           ("acquaintance", "Acquaintances"), ("unassigned", "Unassigned"),
+           ("unrecognized", "Unrecognized"))  # fmt: skip
+#: The rows the page itself carries (its first screen); the rest are in pieces of data beside it.
+FIRST_SCREEN = 60
+#: Where the pieces are, beside the page.
+DATA = ".data"
+KEY = "documents"
+
+
+def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], folder: Any) -> dict[str, Any]:
+    """What one document's row shows. `about` is its identity: `category` (a key, "" when it has
+    none yet), `matched` (False for a name nobody has matched) and `href` (its page, when it has
+    one, relative to the box)."""
+    import os
+    from pathlib import PurePosixPath
+    from urllib.parse import quote
+
+    from caixa.documents.evidence import TYPE_LABELS
+    from caixa.documents.pages import _when, CATEGORY_LABELS
+
+    path = PurePosixPath(document["file_path"])
+    date = document["date"] or ""
+    iso, when = _when(document["date"])
+    title = document["title"] or path.stem
+    unrecognized = path.parent.name == "Unrecognized" or not document["author"]
+    category = "unrecognized" if unrecognized or not about.get("matched") else str(about.get("category") or "")
+    identity = "Unrecognized" if unrecognized else str(document["author"])
+    href = about.get("href") if not unrecognized else None
+    return {
+        "item": str(document["item_id"]).split(":", 1)[-1][:16],
+        "title": title,
+        "iso": date,
+        "when": when if iso else "Undated",
+        "year": date[:4] if date[:4].isdigit() else "",
+        "category": category,
+        "identity": identity,
+        "identity_href": quote(os.path.relpath(href, folder).replace(os.sep, "/"), safe="/()") if href else "",
+        "tags": list(tags),
+        "href": quote(os.path.relpath(str(path), folder).replace(os.sep, "/"), safe="/()#"),
+        "attention": "; ".join(document.get("review") or []),
+        "words": _plain(" ".join(filter(None, [
+            title, identity, TYPE_LABELS.get(document["type"] or "", document["type"] or ""),
+            CATEGORY_LABELS.get(document["category"] or "", ""), date, document["summary"],
+            document["original_filename"], *tags,
+        ]))),
+    }  # fmt: skip
 
 
 def view_context(
     documents: list[dict[str, Any]],
     tags: dict[str, list[str]],
-    identities: Optional[dict[str, dict[str, str]]] = None,
+    identities: Optional[dict[str, dict[str, Any]]] = None,
 ) -> dict[str, Any]:
     """What the view page shows (paths relative to `Documents/PDF/`).
 
-    `identities` says, for an author's name, its `kind` ("Business" or "Person") and its `group`
-    (matched, unassigned or unrecognized); an author it does not know is unrecognized."""
-    import json
-    import os
+    `identities` says, for an author's name, its `category`, whether it is `matched` and its page
+    (`href`, relative to the box); an author it does not know is unrecognized."""
     from collections import defaultdict
     from pathlib import PurePosixPath
-    from urllib.parse import quote
 
     from caixa.documents.evidence import TYPE_LABELS
-    from caixa.documents.pages import _when
+    from caixa.documents.pages import _environment, _when
+
+    import os
+    from urllib.parse import quote
 
     folder = PurePosixPath(VIEW).parent
     known = identities or {}
-
-    def rel(path: str) -> str:
-        return quote(os.path.relpath(path, folder).replace(os.sep, "/"), safe="/()#")
-
-    people: dict[str, dict[str, Any]] = {}
     months: dict[tuple[int, int], int] = defaultdict(int)
     tag_counts: dict[str, int] = defaultdict(int)
+    made: list[dict[str, Any]] = []
     for document in documents:
-        path = PurePosixPath(document["file_path"])
         date = document["date"] or ""
-        year = date[:4] if date[:4].isdigit() else ""
-        if len(date) >= 7 and year:
-            months[(int(year), int(date[5:7]))] += 1
+        if len(date) >= 7 and date[:4].isdigit():
+            months[(int(date[:4]), int(date[5:7]))] += 1
         mine = tags.get(document["item_id"], [])
         for tag in mine:
             tag_counts[tag] += 1
-        unrecognized = path.parent.name == "Unrecognized"
-        if not unrecognized and len(path.parts) < 5:
-            continue
-        name = "Unrecognized" if unrecognized else path.parent.name
-        entry = people.setdefault(name, {
-            "name": name, "unrecognized": unrecognized, "counts": defaultdict(int),
-            "hrefs": {}, "tags": set(), "words": set(),
-        })  # fmt: skip
-        entry["counts"][year or "undated"] += 1
-        page = path.parent / f"{path.parent.name}.html"
-        entry["hrefs"][year or "undated"] = rel(str(page))
-        entry["tags"].update(mine)
-        entry["words"].update(filter(None, [
-            _plain(" ".join(filter(None, [document["title"] or path.name, document["author"],
-                                          document["type"], document["category"], date,
-                                          document["summary"], document["original_filename"], *mine])))
-        ]))  # fmt: skip
-    tiles = []
-    for name, entry in sorted(people.items(), key=lambda item: item[0].casefold()):
-        about = known.get(name, {})
-        group = "unrecognized" if entry["unrecognized"] else about.get("group", "unrecognized")
-        kind = "" if entry["unrecognized"] else about.get("kind", "Person")
-        counts = dict(entry["counts"])
-        dated = sorted(y for y in counts if y != "undated")
-        latest = dated[-1] if dated else "undated"
-        face = {"unrecognized": "#bf616a", "unassigned": "#4c566a"}.get(group, _hue(name))
-        tiles.append({
-            "name": name, "initials": "?" if entry["unrecognized"] else _initials(name), "face": face,
-            "square": kind == "Business", "kind": kind, "group": group,
-            "total": sum(counts.values()), "href": entry["hrefs"][latest],
-            "counts": json.dumps(counts, sort_keys=True), "hrefs": json.dumps(entry["hrefs"], sort_keys=True),
-            "tags": "|".join(sorted(entry["tags"])),
-            "words": _plain(" ".join([name, *sorted(entry["words"]), *sorted(entry["tags"])])),
-        })  # fmt: skip
-    group_counts = {key: sum(1 for t in tiles if t["group"] == key) for key, _ in GROUPS}
-    dated_years = sorted({y for y, _ in months} | {int(d["date"][:4]) for d in documents
-                                                  if (d["date"] or "")[:4].isdigit()})
-    heat_years = list(range(dated_years[0], dated_years[-1] + 1)) if dated_years else []
+        made.append(row_of(document, mine, known.get(str(document["author"]), {}), folder))
+    made.sort(key=lambda r: (r["iso"] == "", _newest(r["iso"]), r["title"].casefold()))
+    template = _environment().get_template("rows.html").module.row
+    html = [str(template(r)).strip() for r in made]
+    counts = {key: 0 for key, _ in BUTTONS}
+    for r in made:
+        counts["all"] += 1
+        counts[r["category"] or "unassigned"] += 1
+    dated_years = sorted({r["year"] for r in made if r["year"]})
+    heat_years = list(range(int(dated_years[0]), int(dated_years[-1]) + 1)) if dated_years else []
     busiest = max(months.values(), default=1)
     heat = [
         {"name": MONTHS[m - 1], "cells": [
@@ -188,15 +201,20 @@ def view_context(
     if dated:
         first, last = _when(min(dated))[1], _when(max(dated))[1]
         span = first if first == last else f"from {first} to {last}"
+    rest = html[FIRST_SCREEN:]
+    from chattr import datapieces
+
     return {
         "count": f"{len(documents)} document{'' if len(documents) == 1 else 's'}",
         "span": span,
-        "home": rel("index.html"),
-        "authors": tiles,
-        "groups": [{"key": "all", "label": "All", "n": len(tiles)}]
-        + [{"key": k, "label": label, "n": group_counts[k]} for k, label in GROUPS],
+        "home": quote(os.path.relpath("index.html", folder).replace(os.sep, "/"), safe="/"),
+        "total": len(html),
+        "rows": html[:FIRST_SCREEN],
+        "rest": rest,
+        "pieces": [f"{DATA}/{name}" for name, _ in datapieces.pieces(KEY, rest)] if rest else [],
+        "groups": [{"key": key, "label": label, "n": counts[key]} for key, label in BUTTONS],
         "tags": [{"tag": t, "n": n} for t, n in sorted(tag_counts.items())],
-        "years_list": [str(y) for y in dated_years],
+        "years_list": dated_years,
         "window": WINDOW,
         "heat_years": heat_years,
         "heat": heat,
@@ -207,4 +225,19 @@ def view_context(
     }
 
 
-__all__ = ["VIEW", "chattrs_index", "index_links", "pdf_count", "shown_count", "view_context"]
+def _newest(date: str) -> str:
+    """A sort key that puts the latest date first (an undated one is last, by the caller)."""
+    return "".join(chr(0x10FFFF - ord(c)) for c in date)
+
+
+def write_pieces(folder: Any, rest: list[str]) -> list[str]:
+    """Write the rows past the first screen as data pieces in `folder` (Chattr's, the same the
+    index's long lists use); returns the file names."""
+    from pathlib import Path
+
+    from chattr import datapieces
+
+    return datapieces.write(Path(folder), KEY, rest)
+
+
+__all__ = ["BUTTONS", "DATA", "FIRST_SCREEN", "VIEW", "chattrs_index", "index_links", "pdf_count", "row_of", "shown_count", "view_context", "write_pieces"]

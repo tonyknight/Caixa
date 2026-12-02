@@ -183,89 +183,53 @@ def _tidy(box: Box, folder: Path) -> None:
         folder = folder.parent
 
 
+def _identity_pages(box: Box, names: list[str]) -> dict[str, str]:
+    """Where each name's page is in the box (Chattr draws one for every identity with a document and
+    every name nobody has matched), or nothing when the box has no index of Chattr's."""
+    from chattr.attachment_manager import safe_name
+
+    from caixa.documents.view import chattrs_index
+
+    if not chattrs_index(box):
+        return {}
+    return {name: f"People/{safe_name(name, 'Unknown')}/{safe_name(name, 'Unknown')}.html" for name in names}
+
+
 def draw_documents(box: Box) -> Drawn:
-    """Draw every document page that changed, remove those no longer needed (see the module)."""
-    from caixa.documents.corrections import candidates
-    from caixa.documents.enrich import TYPES
+    """Draw the documents' view if it changed, remove the pages no longer needed (see the module)."""
     from caixa.documents.people import link_documents
     from caixa.documents.sidebar import sidebar
 
     link_documents(box)  # who wrote and who is named, for the person pages
     with box.master(read_only=True) as master:
         documents = records.list_documents(master)
-        known = {d["item_id"]: candidates(master, d["item_id"]) for d in documents}
         tags: dict[str, list[str]] = defaultdict(list)
         for item_id, tag in master.connection.execute(
             "SELECT item_id, tag FROM document_tags ORDER BY tag"
         ):
             tags[str(item_id)].append(str(tag))
-        identities = {  # how each author stands with the box's identities (the PDF page's groups)
-            str(name): {
-                "kind": "Business" if category == "business" else "Person",  # (a category, D25)
-                "group": "unrecognized" if person is None else ("matched" if category else "unassigned"),
-            }
-            for name, kind, person, category in master.connection.execute(
-                "SELECT a.name, a.kind, a.person_id, p.category FROM authors a "
+        identities = {  # how each author stands with the box's identities (a row's category)
+            str(name): {"category": str(category or ""), "matched": person is not None}
+            for name, person, category in master.connection.execute(
+                "SELECT a.name, a.person_id, p.category FROM authors a "
                 "LEFT JOIN people p ON p.id = a.person_id"
             )
         }
-    groups: dict[PurePosixPath, list[dict[str, Any]]] = defaultdict(list)
-    for document in documents:
-        folder = PurePosixPath(document["file_path"]).parent
-        if folder.parts[:1] == (DOCUMENTS,):
-            groups[folder].append(document)
+    for name, page in _identity_pages(box, list(identities)).items():
+        identities[name]["href"] = page
     environment = _environment()
-    template = environment.get_template("author.html")
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     drawn = Drawn()
     wanted: list[str] = []
-    for folder, members in sorted(groups.items()):
-        members.sort(key=lambda d: (d["date"] is None, d["date"] or "", d["title"] or ""))
-        unrecognized = folder.name == UNRECOGNIZED
-        page = folder / f"{folder.name}.html"
-        year = folder.parent.name if not unrecognized else ""
-        heading = "Unrecognized documents" if unrecognized else folder.name
-        title = heading if unrecognized else f"{folder.name}, {year}"
-        dated = [d["date"] for d in members if d["date"]]
-        span = ""
-        if not unrecognized and dated:
-            first, last = _when(min(dated))[1], _when(max(dated))[1]
-            span = first if first == last else f"from {first} to {last}"
-        html = template.render(
-            title=title,
-            heading=heading if unrecognized else f"{folder.name} · {year}",
-            count=f"{len(members)} document{'' if len(members) == 1 else 's'}",
-            span=span,
-            home=quote(os.path.relpath("index.html", folder).replace(os.sep, "/"), safe="/"),
-            cards=[
-                card(d, tags.get(d["item_id"], []), folder, known.get(d["item_id"]))
-                for d in members
-            ],
-            overlay_css=css,
-            sidebar=sidebar(box, folder),
-            unrecognized=unrecognized,
-            types=[
-                {"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())}
-                for t in TYPES
-            ],
-        )
-        target = box.root / page
-        wanted.append(page.as_posix())
-        drawn.pages += 1
-        if target.is_file() and target.read_text(encoding="utf-8") == html:
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_name(target.name + ".part")
-        part.write_text(html, encoding="utf-8")
-        part.replace(target)
-        drawn.written.append(page.as_posix())
     if documents:  # the view of them all, Documents/PDF/PDF.html
-        from caixa.documents.view import VIEW, chattrs_index, view_context
+        from caixa.documents.view import DATA, VIEW, chattrs_index, view_context, write_pieces
 
+        context = view_context(documents, tags, identities)
+        write_pieces(box.root / PurePosixPath(VIEW).parent / DATA, context["rest"])
         html = environment.get_template("documents.html").render(
             overlay_css=css,
             sidebar=sidebar(box, PurePosixPath(VIEW).parent),
-            **view_context(documents, tags, identities),
+            **context,
         )
         wanted.append(VIEW)
         drawn.pages += 1
