@@ -7,9 +7,9 @@ tags:
 hierarchy:
 - Istanbul
 - InterfaceUpdates
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-02
 focus: "The approved design applied onto the box's existing pages (Chattr's index and person pages, Caixa's document pages): a dashboard of fixed-size cards, the sidebar regrouped, identities with kinds, identity pages with their filters in a left bar and one calendar, Names to match, find, and an index that stays small, from disk and with Caixa running"
-status: approved 2026-11-30; refactored 2026-12-01 (built onto Chattr's pages, UI review gates)
+status: approved 2026-11-30; refactored 2026-12-01 (built onto Chattr's pages, UI review gates); reopened 2026-12-02 for round two (one identity system), see R17, R18 and D23–D28
 ---
 
 # InterfaceUpdates Requirements
@@ -272,10 +272,10 @@ pages then show no tools.
 
 ### R9. Identities, authors and tags
 
-- **Kinds:** every identity has a kind; new identities from messages are persons; a business is set by
-  the owner, or by D8.
-- **Authors in organized file names** become identities at once (D8). Model-found authors become
-  found names until matched.
+- **Kinds (superseded 2026-12-02, R17):** identities no longer have a kind that is set or shown;
+  Business is a category (D25).
+- **Authors (superseded 2026-12-02, R17, D24):** a PDF's author is a found name, matched like any
+  other; none becomes an identity automatically.
 - **Matching an author** links its documents with the role `author`. The folder follows the
   identity's name, recorded as a move for undo. Renaming or merging the identity refiles its
   documents.
@@ -355,6 +355,67 @@ pages then show no tools.
   - the ticket stops there. It is marked done only after the maintainer approves, and the approval
     (or the changes asked) is noted in the ticket.
 
+### R17. One identity system *(round two, 2026-12-02)*
+
+Seeing the first full import live, the maintainer found a second system: PDF "authors" on the PDF
+page, with their own tiles, groups, per-year pages and a separate Business kind, beside the
+identities of the index. An author is a notion from PDF metadata; for the box it is **a name found
+for an identity**, the same as any other source's. Everything below follows from that (D23).
+
+- **One list.** The index lists every identity whatever its sources (messages, mail, documents),
+  with its items by source (the hover breaks them down, PDF among them). Sidebar counts, the
+  All, Unassigned and category views, filter, sort and the letter rail include identities that
+  have only documents. An identity with no messages has the same identity page (R8), its
+  documents being its entries.
+- **A name read from a PDF** (its author) is matched like any found name (D24): an exact name or
+  alias of an identity links at once; anything else, including names in the owner's organized file
+  names, waits as Unrecognized with the closest identity and the reason it is offered. No identity
+  is created automatically, and none gets a category or kind automatically.
+- **Unrecognized is for every source** (D26): a name that matches nothing is a tile there, as an
+  unnamed handle is, with the same naming field (type to match an identity or to name a new one),
+  the same drag to merge, and a page listing its documents. Names to match is the table of the
+  same list, with suggestions, and a **Match all that have a suggestion** button (only for names
+  that are the same name, or the same without a company suffix; asked first, with the count).
+- **Business is a category** (D25): an identity is a business when it is in the Business category
+  or one of its subcategories, and for nothing else. The Person/Business setting
+  (`people.kind`) is no longer set, shown or offered: the People and Businesses chips, the "Is a
+  person / business" tools and the business-by-suffix guess in Names to match go; a Business
+  tile keeps its squarer face. The stored kinds stay in the database, ignored.
+- **Category and documents.** A document takes its identity's category; an identity with no
+  category takes one when it is assigned, and its documents follow it. Every view that groups by
+  category (the index, the PDF page) groups documents the same way.
+- **Merging and renaming** an identity with documents refile its documents as today; a merge of
+  two identities, wherever they were found, is one operation (`people.merge`).
+- **Clean-up of what the first import created (D27):** a one-time, recorded step returns to
+  Unrecognized each identity created automatically from a PDF author that is untouched since: no
+  category or subcategory, no messages or mail, never edited or named by hand, with no name or
+  alias given by the owner. It goes back with its documents and its closest match. It reports how
+  many before changing anything (and as a dry run on the command line). Identities the owner sorted
+  or edited stay.
+- **A source is named by what it is** (D28): the All view's table, the Dashboard card and the
+  chart legend say **PDF**, not "Documents"; a later format gets its own name. "Documents" stays
+  only as the sidebar's group.
+
+### R18. The PDF page as the documents view *(round two)*
+
+R7 stands except where it spoke of authors. The page keeps its heat map, the five-year window with
+chevrons, Tags with Or / And, search inside the documents and Ask. It changes so:
+
+- **No author tiles, no author pages.** The tiles and the per-year pages
+  (`Documents/PDF/<year>/<Author>/<Author>.html`) are no longer drawn; the files stay filed by year
+  and author on disk. The count a tile showed and the page it led to could not match; neither
+  exists now.
+- **Category buttons** (All, Family, Friends, Business, Acquaintances, Unassigned, Unrecognized,
+  each with its count) replace Matched / Unrecognized / Unassigned, and count the same as the
+  sidebar.
+- **The documents are rows** (date, title, identity with its category dot, tags), in the order of
+  their dates, narrowed by the category, year, tags and the words typed. They come from data
+  pieces and only the rows near the screen are drawn (R3), so 2,000 documents, and more later, are
+  as light as the index's lists. A row opens the PDF in the overlay, at its page when it came
+  from a search; its identity name links to the identity's page.
+- **From disk** a field filters titles, identities and tags; served, search inside the text and Ask
+  work as before.
+
 ## Acceptance criteria
 
 - [x] After a PDF import, `index.html` links **Documents ▸ PDF** with its count, with no message
@@ -384,6 +445,19 @@ pages then show no tools.
 - [ ] Chattr on its own draws its index and pages, and its tests pass.
 - [ ] Every ticket that changes a screen passed its UI review gate with the maintainer.
 
+### Round two (R17, R18)
+
+- [ ] The index lists identities that have only documents: they are tiles in All, Unassigned and their category, counted in the sidebar, with PDF in the hover's breakdown; their page lists their documents.
+- [ ] The PDF author "Apple", matching the identity Apple that is in Business, is linked at once and its documents are in Business; a name that matches nothing is a tile in Unrecognized with the naming field, drag to merge and a page of its documents.
+- [ ] No identity is created, and none gets a category or kind, from a PDF's author by itself.
+- [ ] Business is the Business category or a subcategory: no People / Businesses chips, no "Is a person / business" tools, no business guessed from a company suffix; a Business tile has a squarer face.
+- [ ] Names to match has **Match all that have a suggestion**, which asks first with the count and links only exact and suffix-only matches.
+- [ ] The clean-up reports its count first, returns only untouched automatic identities to Unrecognized with their documents and closest match, runs once, and leaves identities the owner sorted or edited.
+- [ ] The All table, the Dashboard card and the chart legend name the source PDF.
+- [ ] The PDF page has no author tiles or author pages; category buttons count as the sidebar does; its documents are rows from data pieces, drawn only near the screen; a row opens the overlay; the identity name links to its page.
+- [ ] Every number a screen shows is what the page it leads to shows (an identity's count, the PDF page's).
+- [ ] Today's tests pass; the tests that pin the old author model are changed only with the maintainer's agreement, listed on the ticket (D18).
+
 ## Testing requirements
 
 - **Per ticket:** the ticket's own tests, plus the suites of the code it touches: `python -m pytest
@@ -400,6 +474,13 @@ pages then show no tools.
   --python-version 3.12 caixa`.
 - **Scale:** tests at the full target scale are not part of this project (D14).
 - **Fixtures:** the synthetic family only. No real data is ever committed.
+
+### Round two
+
+- `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_identities_authors.py tests/test_identities_names.py tests/test_documents_view.py tests/test_dashboard.py tests/test_service_people.py` (and the new test files of each ticket).
+- `cd tools/chattr && python -m pytest -q tests` (identities with no messages; the source named PDF).
+- `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-names.test.ts tests/e2e-find.test.ts tests/e2e-readonly.test.ts tests/e2e-pages.test.ts tests/e2e-approved.test.ts tests/e2e-big.test.ts`, with new checks for each screen; the whole suite before the project closes.
+- A synthetic box of 2,000 documents and 300 authors, some matching identities that exist, for the PDF page's size and the clean-up; never real data.
 
 ## Commit criteria
 
@@ -450,6 +531,24 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
     `docs/Documentation/Collector.md` (how a new source joins), Development.md, the completion
     report.
 
+### Round two (from 2026-12-02), each a ticket, in order
+
+Items 1–16 above are done and approved. New:
+
+17. **The source named PDF** in the All table, the Dashboard card and the chart legend (D28).
+    *Gate.*
+18. **Names match, nothing is guessed:** the matching rule for PDF authors (D24), Business as
+    category only with the chips, the kind tools and the suffix guess removed (D25), and the
+    one-time clean-up of the identities created automatically (D27). *Gate (the chips and tools
+    go).*
+19. **Identities with only documents, and unmatched names, on the index:** a spike on how Chattr
+    draws an identity with no messages; then tiles, counts, the identity page and the Unrecognized
+    tiles with their naming field and merge (R17, D23, D26). *Gate.*
+20. **The PDF page as the documents view:** category buttons, document rows from data pieces, no
+    author tiles or pages (R18). *Gate.*
+21. **Names to match: Match all that have a suggestion** (R17). *Gate.*
+22. **Documentation and the completion report's addendum,** after the gates are approved.
+
 ## Risks and assumptions
 
 - **Chattr's index.js is about 1,000 lines of tested behaviour.** Changes go in small steps, each
@@ -460,6 +559,13 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
   Chromium; checked by the maintainer at ticket 10's gate.
 - **Authors at once (D8):** about 1,600 organized-name authors became identities, mostly businesses;
   duplicates are merged in Names to match and on the index.
+  (Superseded 2026-12-02: D24 and D27.)
+- **An identity with no messages** is new to Chattr, whose pages and tiles are drawn from messages.
+  Ticket 19 starts with a spike; if it is not small, the design is brought back to the maintainer.
+- **Tests pinning the old author model** (`test_identities_authors`, `test_documents_view`, parts of
+  `e2e-documents`) need rewriting; each is listed on its ticket and agreed first.
+- **The clean-up changes the master database.** It reports first, runs once, is recorded in the change
+  log, and takes nothing the owner touched.
 
 ## Decisions
 
@@ -532,9 +638,26 @@ From 2026-12-01, each a ticket, in order (tickets `20261201-01` to `-11` are ite
   All view's source table and in the totals, as messaging and mail are; nothing is shown for a
   source the box does not hold.
 
+- **D23 (2026-12-02, the maintainer): one identity system.** A PDF author is a name found for an
+  identity, as any other source's; there is no second list of authors with its own interface. The
+  index lists every identity, whatever its sources. (R17)
+- **D24 (2026-12-02, the maintainer): found names wait, with a suggestion.** An exact name or alias
+  links at once; anything else waits as Unrecognized and in Names to match with the closest identity
+  and why. Nothing is created automatically. (R17)
+- **D25 (2026-12-02, the maintainer): Business is a category.** In the Business category or a
+  subcategory of it, and nothing else; if an identity has no category it takes one when assigned,
+  and its documents follow. The Person/Business kind setting is no longer used. (R17)
+- **D26 (2026-12-02, the maintainer): Unrecognized is for every source.** Unmatched PDF names are
+  tiles there, like unnamed handles, with the same tools; Names to match is the table of the same
+  list. (R17)
+- **D27 (2026-12-02, the maintainer): the identities the first import made automatically go back**
+  to Unrecognized if untouched, once, after a report of how many. (R17)
+- **D28 (2026-12-02, the maintainer): a source is named by what it is.** PDF, not Documents, in the
+  table, card and legend. (R17)
+
 ## Open questions
 
-None at the time of writing.
+None at the time of writing round two. The tests that pin the old author model are listed on their tickets and agreed with the maintainer before they change.
 
 Questions that come up while building are brought to the maintainer, and their answers
 recorded under Decisions.
