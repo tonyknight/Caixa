@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildFullBox, canRun, openCaixa, playwright, startCaixa, type Running } from './e2e-support.ts'
 
 const run = canRun && playwright() ? describe : describe.skip
-vi.setConfig({ testTimeout: 240_000 })
+vi.setConfig({ testTimeout: 240_000, hookTimeout: 120_000 })
 
 run('A box open read-only, in a browser', () => {
   let running: Running
@@ -41,12 +41,12 @@ run('A box open read-only, in a browser', () => {
       expect(await page.locator('#overview .row .btn').evaluateAll((els: HTMLElement[]) => els.filter(e => !e.hidden).length)).toBe(0)
       expect(await page.locator('#overview .row', { hasText: 'Names to match' }).isVisible()).toBe(false)
       await page.locator('.sidebar a[data-view="unassigned"]').click()
-      await page.locator('#people .cell').first().waitFor()
+      await page.locator('#people .cell:visible').first().waitFor()
       expect(await page.locator('#people .cell .tool:not(.window):visible').count()).toBe(0)
       expect(await page.locator('#people .tile[draggable="true"]').count()).toBe(0)
       expect(await page.locator('#people .tile[aria-pressed]').count()).toBe(0)
       expect(await page.locator('.sidebar .add:visible, .sidebar .remove-sub:visible').count()).toBe(0)
-      await page.locator('#people .tile').first().hover()
+      await page.locator('#people .tile:visible').first().hover()
       expect(await page.locator('#people .cell .tool:not(.window):visible').count()).toBe(0)
       // a click does not select: it opens the page, as from disk
       expect(await page.locator('#said').textContent()).toContain('read-only')

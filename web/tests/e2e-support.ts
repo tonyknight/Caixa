@@ -153,6 +153,7 @@ export async function buildFullBox(running: Running): Promise<string> {
   const opened = await running.rpc('box.open', { path: box })
   if (!opened.ok) throw new Error(JSON.stringify(opened))
   await jobDone(running, await running.rpc('import.start', { collector: 'whatsapp', source: join(fixtures.whatsapp!, 'WhatsApp Chat - Ana Costa', '_chat.txt') }))
+  await jobDone(running, await running.rpc('import.start', { collector: 'imessage', source: fixtures.imessage! }))  // (it holds a group chat)
   const read = await jobDone(running, await running.rpc('mail.read', { source: fixtures.mbox!, account: 'Gmail' }))
   const source = read.result.sources[0].source_id
   await running.rpc('mail.choose', { source, addresses: ['joao.costa@example.org', 'ana.costa@example.com'] })
