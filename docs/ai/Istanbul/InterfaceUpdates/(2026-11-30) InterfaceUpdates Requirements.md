@@ -381,9 +381,14 @@ for an identity**, the same as any other source's. Everything below follows from
   (`people.kind`) is no longer set, shown or offered: the People and Businesses chips, the "Is a
   person / business" tools and the business-by-suffix guess in Names to match go; a Business
   tile keeps its squarer face. The stored kinds stay in the database, ignored.
-- **Category and documents.** A document takes its identity's category; an identity with no
-  category takes one when it is assigned, and its documents follow it. Every view that groups by
-  category (the index, the PDF page) groups documents the same way.
+- **Matching gives the category, for every kind of identity, not Business alone.** Whatever is
+  matched to a known identity, from any source (a PDF's author, a handle, a file-name tag), takes
+  that identity's **category and subcategory** if it has them: the PDF whose author is Apple, an
+  identity in Business, is in Business; the one from a family member is in Family, and in the same
+  subcategory. If the identity has none yet, whatever is matched to it takes one when the identity
+  is assigned, and follows it if the identity is moved. So a document has no category of its own,
+  only its identity's, and every view that groups by category (the index, the PDF page) groups
+  documents the same way.
 - **Merging and renaming** an identity with documents refile its documents as today; a merge of
   two identities, wherever they were found, is one operation (`people.merge`).
 - **Clean-up of what the first import created (D27):** a one-time, recorded step returns to
@@ -448,7 +453,7 @@ chevrons, Tags with Or / And, search inside the documents and Ask. It changes so
 ### Round two (R17, R18)
 
 - [ ] The index lists identities that have only documents: they are tiles in All, Unassigned and their category, counted in the sidebar, with PDF in the hover's breakdown; their page lists their documents.
-- [ ] The PDF author "Apple", matching the identity Apple that is in Business, is linked at once and its documents are in Business; a name that matches nothing is a tile in Unrecognized with the naming field, drag to merge and a page of its documents.
+- [ ] The PDF author "Apple", matching the identity Apple that is in Business, is linked at once and its documents are in Business; a document from a family member's identity is in Family, and in that identity's subcategory; matched to an identity with no category, a document has none until the identity is assigned, and then follows it; a name that matches nothing is a tile in Unrecognized with the naming field, drag to merge and a page of its documents.
 - [ ] No identity is created, and none gets a category or kind, from a PDF's author by itself.
 - [ ] Business is the Business category or a subcategory: no People / Businesses chips, no "Is a person / business" tools, no business guessed from a company suffix; a Business tile has a squarer face.
 - [ ] Names to match has **Match all that have a suggestion**, which asks first with the count and links only exact and suffix-only matches.
@@ -537,9 +542,11 @@ Items 1–16 above are done and approved. New:
 
 17. **The source named PDF** in the All table, the Dashboard card and the chart legend (D28).
     *Gate.*
-18. **Names match, nothing is guessed:** the matching rule for PDF authors (D24), Business as
-    category only with the chips, the kind tools and the suffix guess removed (D25), and the
-    one-time clean-up of the identities created automatically (D27). *Gate (the chips and tools
+18. **Names match, nothing is guessed:** the matching rule for PDF authors (D24); what is matched
+    takes the identity's category and subcategory, whatever the category, and follows it when the
+    identity is assigned or moved; Business as the category only, with the chips, the kind tools
+    and the suffix guess removed (D25); and the one-time clean-up of the identities created
+    automatically (D27). *Gate (the chips and tools
     go).*
 19. **Identities with only documents, and unmatched names, on the index:** a spike on how Chattr
     draws an identity with no messages; then tiles, counts, the identity page and the Unrecognized
@@ -644,9 +651,11 @@ Items 1–16 above are done and approved. New:
 - **D24 (2026-12-02, the maintainer): found names wait, with a suggestion.** An exact name or alias
   links at once; anything else waits as Unrecognized and in Names to match with the closest identity
   and why. Nothing is created automatically. (R17)
-- **D25 (2026-12-02, the maintainer): Business is a category.** In the Business category or a
-  subcategory of it, and nothing else; if an identity has no category it takes one when assigned,
-  and its documents follow. The Person/Business kind setting is no longer used. (R17)
+- **D25 (2026-12-02, the maintainer): Business is a category, and a match gives its category.**
+  Business means the Business category or a subcategory of it, and nothing else. This is not a rule
+  for Business alone: whatever is matched to a known identity takes the category and subcategory
+  that identity has, and if it has none, whatever is matched takes one when the identity is
+  assigned. The Person/Business kind setting is no longer used. (R17)
 - **D26 (2026-12-02, the maintainer): Unrecognized is for every source.** Unmatched PDF names are
   tiles there, like unnamed handles, with the same tools; Names to match is the table of the same
   list. (R17)
