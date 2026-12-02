@@ -3,17 +3,16 @@ id: 20261202-02-names-match-nothing-is-guessed
 title: Names match, nothing is guessed
 type: feature
 priority: medium
-status: in-progress
-plan_status: in-progress
+status: done
+plan_status: done
 created: 2026-12-02
 updated: 2026-12-02
-closed:
+closed: 2026-12-02
 notes: ''
 parent:
 depends_on:
 - 20261202-01-the-source-named-pdf
 subtasks: []
-current_task: T04
 ---
 ## Description
 
@@ -54,8 +53,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T04
+Status: done
+Current task: 
 
 Design: what is matched takes its identity's category and subcategory by lookup (a document has none of its own), so it needs no stored copy; the work is to stop creating identities and kinds, to take the kind out of the screens, and to send back what the first import created. The clean-up finds an identity made automatically by what the code leaves: not the owner, no category or subcategory, no aliases, no messages or mail, only links to documents as their author. It is applied from Names to match after the owner sees the count (the service method defaults to a dry run), and recorded.
 
@@ -77,7 +76,7 @@ Verify: `cd tools/chattr && python -m pytest -q tests && cd .. && PYTHONUNBUFFER
 ### T04: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-names.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 
@@ -96,3 +95,6 @@ In progress (committed so the work is not lost): T01-T03 built, tests of the old
 
 ### 2026-12-02
 Gate published (https://claude.ai/artifact/2xv6oyBLmDJEHVWFPXxaoZ): All without chips, footer without kind buttons, Names to match with the clean-up banner, dry-run report. Tests changed (agreed list, D18): authors (5), names (2), dashboard (1 replaced), service_people (2 deleted), worker_protocol (people.kind removed; identities.automatic/cleanup added to the lists), undo (.data allowed), batched_pages (ignores .caixa/.data), Chattr render_pages (2). Added: CLI dry-run test; plural fix 'identities'. Python, Chattr 940, browser 317 green. Awaiting approval.
+
+### 2026-12-02
+Approved by the maintainer at the gate.
