@@ -670,6 +670,9 @@ class _Chattr:
         self, box: Box, settings: Settings, progress: Callable[[Progress], None]
     ) -> RunResult:
         """Draw every page into the box, bring the master up to date, drop pages nobody needs."""
+        from caixa.documents.people import link_documents
+
+        link_documents(box, announce=False)  # (what the pages say of documents is up to date first)
         before = self._page_files(box)
         incoming = box.caixa_dir / INCOMING
 

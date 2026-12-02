@@ -82,3 +82,23 @@ def test_the_dashboard_hands_them_to_the_index(box: Box) -> None:
     told = dashboard.overview(box)
     assert NAMES <= {p["title"] for p in told["extra_people"]}
     assert NAMES <= set(told["identity_documents"])
+
+
+def test_linking_the_documents_for_a_drawing_leaves_nothing_waiting(box: Box) -> None:
+    """The pages job links the documents first, so one Update draws a match, and the change that
+    linking makes is not left waiting for another."""
+    from caixa.documents.people import link_documents
+
+    with box.master() as master:
+        found = master.connection.execute(
+            "SELECT id FROM found_names WHERE source = 'author' AND name = 'Banco Atlântico'"
+        ).fetchone()[0]
+        person = master.add_person("Banco Atlântico")
+        match(box, master, int(found), person)
+        master.commit()
+    work = box.work_dir("chattr") / "Database"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "chattr.sqlite").touch()  # (the box has person pages)
+    assert link_documents(box, announce=False) == {person}
+    assert box.pending()["changes"] == 0
+    assert "Banco Atlântico" in identity_documents(box)

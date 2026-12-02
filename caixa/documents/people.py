@@ -89,9 +89,10 @@ def _has_person_pages(box: Box) -> bool:
     return (box.work_dir("chattr") / "Database" / "chattr.sqlite").is_file()
 
 
-def link_documents(box: Box) -> set[int]:
+def link_documents(box: Box, announce: bool = True) -> set[int]:
     """Bring every document's `author` and `mentioned` links up to date (see the module text);
-    returns the people whose links changed."""
+    returns the people whose links changed. A change waits for Update the pages unless `announce`
+    is False (the pages are being drawn by the caller)."""
     from caixa.identities.authors import sync_authors
     from caixa.identities.tags import sync_tags
 
@@ -120,7 +121,7 @@ def link_documents(box: Box) -> set[int]:
                     (item, person, role),
                 )
                 changed.add(person)
-    if changed and _has_person_pages(box):
+    if changed and announce and _has_person_pages(box):
         box.add_pending("pages")
     return changed
 

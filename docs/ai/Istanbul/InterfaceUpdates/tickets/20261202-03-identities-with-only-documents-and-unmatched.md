@@ -4,7 +4,7 @@ title: Identities with only documents, and unmatched names, on the index
 type: feature
 priority: medium
 status: in-progress
-plan_status: in-progress
+plan_status: done
 created: 2026-12-02
 updated: 2026-12-02
 closed:
@@ -13,7 +13,6 @@ parent:
 depends_on:
 - 20261202-02-names-match-nothing-is-guessed
 subtasks: []
-current_task: T06
 ---
 ## Description
 
@@ -57,8 +56,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T06
+Status: done
+Current task: 
 
 Spike result (read the code, nothing built): small, no redesign. Chattr plans pages from messages (`Renderer._plan`), but a page with no messages already exists in one case (someone met only in mail), a person's page already draws documents as entries from `page_links`, and the page script does not read the messages. What breaks for an identity with no messages is only `_card` and `_message_page` (both take the first and last message) and the worker processes (they rebuild the plan from the database). So Chattr gets one generic input, `extra_people` (`[{title, handles}]`: identities the program knows that the conversations do not show), added to the plan after the messages' pages and passed to the workers; a title that already has a page is skipped. Documents are counted in each tile and in the page's total, so a tile's number is what its page shows.
 
@@ -96,7 +95,7 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashbo
 ### T06: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-names.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 
@@ -112,3 +111,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-02
 Spike done by reading the code: small, no redesign (see the plan). One generic Chattr input, extra_people; an unmatched PDF name is the same input with a PDF handle, so the index's naming field, drag-to-merge and delete work unchanged. Documents are now counted in tiles and page totals, which may touch Chattr tests that count items; they will be listed here for agreement before any is changed.
+
+### 2026-12-02
+Gate published (https://claude.ai/artifact/18kyRoAtyd3enbeTX6zK4i): All before and after with the hover, Business, an identity's page that lists only documents, Unrecognized with a PDF name and its naming field. No existing test was changed. Also fixed while building the gate: matching a PDF name links its documents before the pages are redrawn (one Update the pages is enough, nothing left waiting). Known limits, for the maintainer: an identity with nothing at all is not drawn; a box with no messages or mail at all has no people index to draw these tiles on (a PDF-only box). Python (areas touched) 576, Chattr 950, browser (categories, people, browse, documents, names, find, big) green. Awaiting approval.

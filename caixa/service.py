@@ -2249,6 +2249,13 @@ class Service:
         except (KeyError, ValueError) as error:
             raise ServiceError("conflict", str(error)) from None
 
+    def _after_pdf_names(self, box: Box, person: int, moves: list[Any]) -> dict[str, Any]:
+        """A person as it now stands after PDF names were matched to them: the documents are
+        linked first, then the pages are redrawn (or wait), so the redraw sees the links."""
+        self._documents_after(box, moves)
+        with box.master() as master:
+            return self._after_people_change(master, person)
+
     def _documents_after(self, box: Box, moves: list[Any]) -> None:
         """Draw what matching PDF names changed (in Caixa's window: let it wait), as decisions do."""
         from caixa.documents.pages import draw_documents
@@ -2395,9 +2402,8 @@ class Service:
                 who = self._person(master, person)
                 self._match_pdf_name(box, master, identifier, who, moves)
                 master.mark_by_hand(who)
-                done = self._after_people_change(master, who)
-            self._documents_after(box, moves)
-            return done
+                master.commit()
+            return self._after_pdf_names(box, who, moves)
         with box.master() as master:
             who = self._person(master, person)
             kind, scope = alias_kind(service, identifier)
@@ -2533,9 +2539,13 @@ class Service:
                 master.connection.rollback()
                 raise ServiceError("conflict", str(error)) from None
             master.mark_by_hand(into)
-            done = self._after_people_change(master, into)
-        if moves or any(service == self.PDF_NAMES for service, _ in [*theirs, *incoming]):
-            self._documents_after(box, moves)
+            if any(service == self.PDF_NAMES for service, _ in [*theirs, *incoming]):
+                master.commit()  # (the documents are linked from what is stored)
+                done = None
+            else:
+                done = self._after_people_change(master, into)
+        if done is None:
+            done = self._after_pdf_names(box, into, moves)
         return {**done, "joined": len(set(joining) - {into}) + len(incoming)}
 
     @method("people.subcategories")

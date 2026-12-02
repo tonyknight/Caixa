@@ -98,3 +98,18 @@ def test_a_pdf_name_cannot_be_deleted_as_a_handle(service: Service) -> None:
         service.call("people.delete", {"handles": [{"service": "PDF", "identifier": BANK}]})
     assert "Names to match" in str(error.value)
     assert _found(service, BANK)[0] == "pending"
+
+
+def test_the_documents_are_linked_to_the_identity_before_the_pages_are_redrawn(
+    service: Service,
+) -> None:
+    service.call("people.link", {"service": "PDF", "identifier": BANK, "person": "Atlantic Bank"})
+    with service._require_box().master() as master:
+        linked = {
+            str(r[0])
+            for r in master.connection.execute(
+                "SELECT p.name FROM item_people ip JOIN people p ON p.id = ip.person_id "
+                "WHERE ip.role = 'author'"
+            )
+        }
+    assert "Atlantic Bank" in linked  # the redraw that follows then has them to draw
