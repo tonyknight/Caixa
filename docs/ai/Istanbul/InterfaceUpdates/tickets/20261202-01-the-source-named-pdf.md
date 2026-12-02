@@ -1,18 +1,18 @@
 ---
 id: 20261202-01-the-source-named-pdf
-title: "The source named PDF"
+title: The source named PDF
 type: feature
 priority: medium
-status: todo
+status: in-progress
+plan_status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on: []
 subtasks: []
 ---
-
 ## Description
 
 A source is named by what it is (R17, D28): the All view's table, the Dashboard card and the chart legend
@@ -48,8 +48,19 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+(Written after the change, which was small and started before it: the plan is for the record.)
+
+### T01: The source's own name on the Dashboard card, the chart's legend and the table
+Files: `tools/chattr/src/chattr/pages.py` (`_overview`: the name the program gives the source), `caixa/dashboard.py` (`documents` says `PDF`), `tests/test_dashboard.py` (two assertions that named the source).
+Verify: `cd tools/chattr && python -m pytest -q tests && cd .. && PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_dashboard.py`
+- [x] done
+### T02: The gate: screenshots, then the maintainer's approval
+Files: none (the screenshots are published as an artifact, D22).
+Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts`
+- [ ] done
 
 ## Completion report
 
@@ -62,3 +73,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-02
+Built: the Dashboard card, the chart's legend and the All table name the source PDF (the program using Chattr gives the name; Chattr defaults to Documents); the sidebar group stays Documents. One test of today's behaviour changed, for the maintainer to confirm (D18): tests/test_dashboard.py, two assertions that named the source Documents now name it PDF (the point of the ticket). The card's line still says 'PDF · 7 authors': 'authors' goes with the identity work (tickets 02 to 04). Gate: https://claude.ai/artifact/CSsCzeWjAdNJSspDqwobnc . Waiting for the maintainer's approval.

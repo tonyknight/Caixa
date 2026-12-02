@@ -56,6 +56,7 @@ def documents(box: Box) -> dict[str, Any] | None:
                     "AND author_id IS NOT NULL") or [[0]])[0][0]
     )  # fmt: skip
     return {
+        "name": "PDF",  # (a source is named by what it is; a later format gets its own)
         "items": len(rows),
         "files": len(rows),
         "bytes": sum(int(size or 0) for _, size in rows),

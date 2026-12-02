@@ -72,11 +72,11 @@ def test_the_index_dashboard_carries_the_documents(
     index = (box.root / "index.html").read_text(encoding="utf-8")
     overview = index[index.index('<section class="overview"') :]
     overview = overview[: overview.index("</section>")]
-    assert re.search(r'class="k">Documents</span><b>1</b>', overview)
+    assert re.search(r'class="k">PDF</span><b>1</b>', overview)
     # (an undated document has no place on the timeline yet: Chattr's own test draws its colour)
     assert "Recently added" in overview and "Needs you" in overview
     table = index[index.index('<table class="sources"') : index.index("</table>")]
-    assert ">Documents</span></td>" in table
+    assert ">PDF</span></td>" in table
 
 
 def test_document_pages_carry_the_index_sidebar(
