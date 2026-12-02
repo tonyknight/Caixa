@@ -4,7 +4,7 @@ title: Read-only and both modes, end to end
 type: feature
 priority: medium
 status: in-progress
-plan_status: in-progress
+plan_status: done
 created: 2026-12-01
 updated: 2026-12-02
 closed:
@@ -17,7 +17,6 @@ depends_on:
 - 20261201-08-names-to-match-the-view
 - 20261201-09-find
 subtasks: []
-current_task: T03
 ---
 ## Description
 
@@ -55,8 +54,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 Design: Caixa never trusts the page to refuse a change (a read-only service refuses every write); the pages only stop offering tools. The server marks each box file it sends with a `caixa-mode` cookie (`read-only` or `writable`) that the page scripts read synchronously, so a page served read-only behaves, for its tools, as one opened from disk, while it still reads: the find box, the search inside an identity's texts and the documents' search and Ask keep working. The pages' scripts are not changed otherwise.
 
@@ -73,17 +72,17 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-readonly.test.ts`
 ### T03: Every page opens from disk and served (both modes) with no script error; with scripts off links and first screens work
 Files: `web/tests/e2e-pages.test.ts` (new)
 Verify: `cd web && pnpm exec vitest run tests/e2e-pages.test.ts`
-- [ ] done
+- [x] done
 
 ### T04: What the gates approved, kept as checks: colours, sizes, what is hidden
 Files: `web/tests/e2e-approved.test.ts` (new)
 Verify: `cd web && pnpm exec vitest run tests/e2e-approved.test.ts`
-- [ ] done
+- [x] done
 
 ### T05: The gate: screenshots, then the maintainer's approval
 Files: none (the screenshots are published as an artifact, D22)
 Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-people.test.ts tests/e2e-browse.test.ts tests/e2e-documents.test.ts tests/e2e-sort-mail.test.ts tests/e2e-clean-mail.test.ts tests/e2e-big.test.ts tests/e2e-names.test.ts tests/e2e-find.test.ts tests/e2e-readonly.test.ts tests/e2e-pages.test.ts tests/e2e-approved.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 
@@ -96,3 +95,6 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-02
+T01-T04 built: box.status says read_only; the server marks each box file with a caixa-mode cookie that the page scripts read, so a box opened read-only shows no tool (the service refuses every change anyway) while the find box, the search inside an identity's texts and the documents' search and Ask keep working; the how-to hints on sorting, naming and selecting are hidden then. New end-to-end checks beside today's tests (none changed): e2e-readonly, e2e-pages (every page of a box with every kind of page, from disk, served and served read-only: no script error; scripts off: first screens, links reach files that exist), e2e-approved (the orange counts, the ramp, year labels, the Or/And switch, months, chip spacing, the dashboard's omitted years), and a repository check that no screenshot is tracked. Found and fixed on the way: caixa serve lost the link line when a job was running as the box opened (a job takes over sys.stdout); the box start-up in tests now stops a server that will not exit. Gate T05: https://claude.ai/artifact/QKoTgszdDRXvhUqRGNjaoT . Waiting for the maintainer's approval.

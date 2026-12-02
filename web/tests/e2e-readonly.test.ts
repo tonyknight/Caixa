@@ -42,6 +42,7 @@ run('A box open read-only, in a browser', () => {
       expect(await page.locator('#overview .row', { hasText: 'Names to match' }).isVisible()).toBe(false)
       await page.locator('.sidebar a[data-view="unassigned"]').click()
       await page.locator('#people .cell:visible').first().waitFor()
+      expect(await page.locator('.hint:visible').count()).toBe(0)  // (no hint on how to sort, name or select)
       expect(await page.locator('#people .cell .tool:not(.window):visible').count()).toBe(0)
       expect(await page.locator('#people .tile[draggable="true"]').count()).toBe(0)
       expect(await page.locator('#people .tile[aria-pressed]').count()).toBe(0)
