@@ -3,11 +3,11 @@ id: 20261202-03-identities-with-only-documents-and-unmatched
 title: Identities with only documents, and unmatched names, on the index
 type: feature
 priority: medium
-status: in-progress
+status: done
 plan_status: done
 created: 2026-12-02
 updated: 2026-12-02
-closed:
+closed: 2026-12-02
 notes: ''
 parent:
 depends_on:
@@ -99,11 +99,11 @@ Verify: `cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-p
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
-- **UI review gate:**
+- **Outcome:** Every identity is on the index whatever its source. Chattr draws identities with no messages (`extra_people`): tile, page, documents as entries. Documents are counted in every tile and page total, by source. An unmatched PDF name is an Unrecognized tile that is named, merged or kept like a handle (`people.link`, `people.join` and `people.delete` with the service `PDF`).
+- **Files:** Chattr `render.py` (`Renderer.add_people`), `pages.py` (`_card`, `_message_page`, `_extra_people`, workers), `templates/index.js` (delete guard); Caixa `documents/people.py` (`extra_people`, `identity_documents`, `person_links` for pending names, `link_documents(announce)`), `dashboard.py`, `service.py`, `collectors/chattr.py`; tests `tools/chattr/tests/test_extra_people.py`, `tests/test_extra_people.py`, `tests/test_service_pdf_names.py`, `web/tests/e2e-names.test.ts`.
+- **Errors:** Matching a PDF name left its page undrawn after the first Update and one change waiting (documents were linked after the pages were drawn); the job now links them first.
+- **Verify:** Python (areas touched) 576, Chattr 950, browser (categories, people, browse, documents, names, find, big) all green; no existing test changed.
+- **UI review gate:** Published https://claude.ai/artifact/18kyRoAtyd3enbeTX6zK4i; approved by the maintainer.
 
 ## Notes
 
@@ -114,3 +114,6 @@ Spike done by reading the code: small, no redesign (see the plan). One generic C
 
 ### 2026-12-02
 Gate published (https://claude.ai/artifact/18kyRoAtyd3enbeTX6zK4i): All before and after with the hover, Business, an identity's page that lists only documents, Unrecognized with a PDF name and its naming field. No existing test was changed. Also fixed while building the gate: matching a PDF name links its documents before the pages are redrawn (one Update the pages is enough, nothing left waiting). Known limits, for the maintainer: an identity with nothing at all is not drawn; a box with no messages or mail at all has no people index to draw these tiles on (a PDF-only box). Python (areas touched) 576, Chattr 950, browser (categories, people, browse, documents, names, find, big) green. Awaiting approval.
+
+### 2026-12-02
+Approved by the maintainer at the gate.
