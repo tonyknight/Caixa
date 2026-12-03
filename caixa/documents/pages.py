@@ -208,14 +208,19 @@ def draw_documents(box: Box) -> Drawn:
         ):
             tags[str(item_id)].append(str(tag))
         identities = {  # how each author stands with the box's identities (a row's category)
-            str(name): {"category": str(category or ""), "matched": person is not None}
-            for name, person, category in master.connection.execute(
-                "SELECT a.name, a.person_id, p.category FROM authors a "
+            str(name): {
+                "category": str(category or ""), "matched": person is not None,
+                "name": str(identity) if identity else str(name),  # (the identity's own name)
+            }
+            for name, person, category, identity in master.connection.execute(
+                "SELECT a.name, a.person_id, p.category, p.name FROM authors a "
                 "LEFT JOIN people p ON p.id = a.person_id"
             )
         }
-    for name, page in _identity_pages(box, list(identities)).items():
-        identities[name]["href"] = page
+    for name, page in _identity_pages(box, [i["name"] for i in identities.values()]).items():
+        for about in identities.values():
+            if about["name"] == name:
+                about["href"] = page
     environment = _environment()
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     drawn = Drawn()

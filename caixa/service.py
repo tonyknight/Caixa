@@ -2157,6 +2157,37 @@ class Service:
             matched = [n for n in list_names(master, source=source, status=None) if n["id"] in ids]
         return {"count": len(ids), "matched": matched, "pending": box.pending()}
 
+    @method("identities.refile", write=True)
+    def identities_refile(self, dry_run: bool = False) -> dict[str, Any]:
+        """Refile the documents of identities that others were merged into before their documents
+        followed them: each author takes its identity's name, and the files are filed again (undo
+        follows). With `dry_run`, only how many authors would change."""
+        from caixa.documents.pages import draw_documents
+        from caixa.identities.authors import follow, off_name
+
+        box = self._require_box()
+        moves: list[Any] = []
+        with box.master() as master:
+            count = sum(
+                1 for person in off_name(master)
+                for _ in master.connection.execute(
+                    "SELECT 1 FROM authors a JOIN people p ON p.id = a.person_id "
+                    "WHERE p.id = ? AND a.name <> p.name", (person,)
+                )
+            )  # fmt: skip
+            if not dry_run:
+                for person in off_name(master):
+                    moves += follow(box, master, person)
+                master.commit()
+        if dry_run or not count:
+            return {"authors": count, "moved": 0}
+        undo.note_moves(box, [tuple(pair) for pair in moves])
+        if self.batch_pages:
+            self._announce("pages.pending", box.add_pending("pages"))
+        else:
+            draw_documents(box)
+        return {"authors": count, "moved": len(moves), "pending": box.pending()}
+
     @method("identities.new", write=True)
     def identities_new(
         self, found: int, kind: str = "person", name: Optional[str] = None
@@ -2558,7 +2589,11 @@ class Service:
             def existing(who: Union[int, str]) -> int:
                 found = who if isinstance(who, int) else master.person_id(str(who))
                 if found is None or found not in known:
-                    raise ServiceError("not_found", f"There is no person '{who}' in this box.")
+                    raise ServiceError(
+                        "not_found",
+                        f"There is no person '{who}' in this box. They may have been merged or "
+                        "removed already: Update the pages, and try again from the page it draws.",
+                    )
                 return int(found)
 
             joining = [existing(who) for who in people or []]
@@ -2583,6 +2618,7 @@ class Service:
                 for who in dict.fromkeys(joining):
                     if who != into:
                         master.merge_people(who, into)
+                self._authors_follow(box, master, into)  # (their documents take its name, as in a merge)
             except (KeyError, ValueError) as error:
                 master.connection.rollback()
                 raise ServiceError("conflict", str(error)) from None

@@ -155,4 +155,16 @@ def follow(box: Box, master: Master, person_id: int) -> list[tuple[str, str]]:
     return moves
 
 
-__all__ = ["follow", "match", "sync_authors"]
+def off_name(master: Master) -> list[int]:
+    """The identities that have an author under another name than their own (merged before an
+    identity's documents followed it): each would be refiled by `follow`."""
+    return [
+        int(r[0])
+        for r in master.connection.execute(
+            "SELECT DISTINCT p.id FROM authors a JOIN people p ON p.id = a.person_id "
+            "WHERE a.name <> p.name ORDER BY p.id"
+        )
+    ]
+
+
+__all__ = ["follow", "match", "off_name", "sync_authors"]

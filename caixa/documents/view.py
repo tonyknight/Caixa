@@ -113,7 +113,7 @@ def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], fol
     title = document["title"] or path.stem
     unrecognized = path.parent.name == "Unrecognized" or not document["author"]
     category = "unrecognized" if unrecognized or not about.get("matched") else str(about.get("category") or "")
-    identity = "Unrecognized" if unrecognized else str(document["author"])
+    identity = "Unrecognized" if unrecognized else str(about.get("name") or document["author"])
     href = about.get("href") if not unrecognized else None
     return {
         "item": str(document["item_id"]),

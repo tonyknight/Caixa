@@ -117,7 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
     _box_argument(merge)
 
     identities = commands.add_parser(
-        "identities", help="the names imports found: list them, match, new, tag, undo, cleanup"
+        "identities", help="the names imports found: list them, match, new, tag, undo, cleanup, refile"
     )
     identity_commands = identities.add_subparsers(dest="action", metavar="action", required=True)
     names = identity_commands.add_parser(
@@ -141,6 +141,12 @@ def build_parser() -> argparse.ArgumentParser:
     cleaning.add_argument("--dry-run", action="store_true", help="only say how many")
     cleaning.add_argument("--yes", action="store_true", help="do not ask first")
     _box_argument(cleaning)
+    refiling = identity_commands.add_parser(
+        "refile",
+        help="refile the documents of identities that others were merged into: each author takes its identity's name",
+    )
+    refiling.add_argument("--dry-run", action="store_true", help="only say how many")
+    _box_argument(refiling)
     for verb, words in (("tag", "keep a found name as a plain tag"),
                         ("undo", "put a decided name back among those waiting")):  # fmt: skip
         deciding = identity_commands.add_parser(verb, help=words)
@@ -885,6 +891,17 @@ def _cmd_identities(args: argparse.Namespace) -> int:
         return 0
     if args.action == "cleanup":
         return _cmd_identities_cleanup(args)
+    if args.action == "refile":
+        done = _open(args).identities_refile(dry_run=args.dry_run)
+        if args.json:
+            _print_json(done)
+        elif not done["authors"]:
+            print("Every document is filed under its identity's name.")
+        elif args.dry_run:
+            print(f"{_plural(done['authors'], 'author')} would take their identity's name and be refiled.")
+        else:
+            print(f"{_plural(done['authors'], 'author')} refiled ({_plural(done['moved'], 'file')} moved).")
+        return 0
     service = _open(args)
     if args.action == "match":
         person = args.person
