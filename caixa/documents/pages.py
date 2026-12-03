@@ -22,7 +22,7 @@ import os
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Optional
 from urllib.parse import quote
 
 from caixa import session_log
@@ -207,13 +207,27 @@ def draw_documents(box: Box) -> Drawn:
             "SELECT item_id, tag FROM document_tags ORDER BY tag"
         ):
             tags[str(item_id)].append(str(tag))
+        from caixa.master import SORTED
+
+        subs = {int(r["id"]): r for r in master.subcategories()}
+
+        def path_of(category: str, sub: Optional[int]) -> str:
+            """"Business", or "Business/Vendor" (and under that "…/Local") when it is in a subcategory."""
+            chain: list[str] = []
+            here = sub
+            while here is not None and int(here) in subs and len(chain) < 4:
+                chain.insert(0, str(subs[int(here)]["name"]))
+                here = subs[int(here)]["parent_id"]
+            return "/".join([SORTED.get(category, category.capitalize()) if category else "Unassigned", *chain])
+
         identities = {  # how each author stands with the box's identities (a row's category)
             str(name): {
                 "category": str(category or ""), "matched": person is not None,
                 "name": str(identity) if identity else str(name),  # (the identity's own name)
+                "path": path_of(str(category or ""), sub) if person is not None else "Unrecognized",
             }
-            for name, person, category, identity in master.connection.execute(
-                "SELECT a.name, a.person_id, p.category, p.name FROM authors a "
+            for name, person, category, identity, sub in master.connection.execute(
+                "SELECT a.name, a.person_id, p.category, p.name, p.subcategory_id FROM authors a "
                 "LEFT JOIN people p ON p.id = a.person_id"
             )
         }

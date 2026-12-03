@@ -169,3 +169,21 @@ def test_two_thousand_documents_keep_the_page_small(tmp_path: Path) -> None:
     assert 'class="tile"' not in text
     names = re.search(r'data-pieces="([^"]*)"', text)
     assert names and all(f".data/{p.name}" in names.group(1) for p in pieces)
+
+
+def test_a_row_says_where_its_identity_is_sorted(box: Box) -> None:
+    """Under the identity's name, its category, and "Category/Subcategory" when it is in one."""
+    with box.master() as master:
+        vendor = master.add_subcategory("business", None, "Vendor")
+        person = master.connection.execute("SELECT id FROM people WHERE name = 'Banco Atlântico'").fetchone()[0]
+        master.set_category([person], "business", vendor)
+        master.commit()
+    draw_documents(box)
+    page = _page(box)
+    paths = {}
+    for body in page.split('<li class="drow"')[1:]:
+        who = re.search(r'data-identity="([^"]*)"', body).group(1)
+        paths[who] = re.search(r'<small class="path">([^<]*)</small>', body).group(1)
+    assert paths["Banco Atlântico"] == "Business/Vendor"
+    assert paths["Águas do Vale"] == "Unassigned"  # matched, not sorted yet
+    assert paths["Seguradora Horizonte"] == "Unrecognized"  # a name nobody has matched

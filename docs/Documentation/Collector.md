@@ -951,7 +951,10 @@ colours (light or dark, following your computer), with Caixa's orange for dates 
   there are no People / Businesses chips and no "Is a person / business" tool. **Every identity is
   here, whatever its source**: one with messages, one with only documents (its documents are its
   entries, and the hover says PDF), and a name found in PDFs that nobody has matched, which is a
-  tile in Unrecognized like a number nobody named. The count a tile shows is the count on its page.
+  tile in Unrecognized like a number nobody named. The count a tile shows is the count on its page. **Under each name, a third line says where the identity is sorted**: its category (`Business`), or
+  `Business/Vendor` when it is in a subcategory (and one more level under that), or `Unassigned` before it is
+  sorted; it follows a drag, a rename of the subcategory and a deletion at once, and a document's row on
+  the PDF page carries the same line under its identity.
 - **On the right, the identities as tiles:** each a square with their initials, their name larger than the
   line beneath it (how many items and which years). Hover over a tile to see how much came from
   each source. Click it to open their page; every identity's page has an **All people** button at the

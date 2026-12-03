@@ -336,10 +336,13 @@ run('sorting people on the index page, in a browser', () => {
       await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       // Sara into Friends first
       await index.locator('.sidebar a[data-view="unassigned"]').click()
+      const where = (name: string) => index.locator('#people .tile', { hasText: name }).first().locator('.cat').textContent()
+      expect(await where('Sara Lima')).toBe('Unassigned')  // the line under an identity says where it is sorted
       await index.locator('#people .tile:visible', { hasText: 'Sara Lima' }).click()
       await unlocked(index)
       await index.locator('#actions').getByRole('button', { name: 'Friends' }).click()
       await index.getByText('1 person moved to Friends.').waitFor({ timeout: 30_000 })
+      expect(await where('Sara Lima')).toBe('Friends')
 
       // folded to begin with; the chevron unfolds Friends, with a + at the bottom of its list
       const fold = index.getByRole('button', { name: 'Subcategories of Friends' })
@@ -385,6 +388,18 @@ run('sorting people on the index page, in a browser', () => {
         tile.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: data }))
       }, target!)
       await index.getByText("1 person moved to Class of '98.").waitFor({ timeout: 30_000 })
+      expect(await where('Sara Lima')).toBe("Friends/School/Class of '98")  // the whole path, top down
+      // renaming a subcategory renames it on the line of everyone in it
+      for (const [from, to] of [["Class of '98", 'Class 98'], ['Class 98', "Class of '98"]]) {
+        await unlocked(index)
+        await index.locator('.sidebar a[data-sub]', { hasText: from }).dblclick()
+        const field = index.getByRole('textbox', { name: `Rename ${from}` })
+        await field.fill(to)
+        await field.press('Enter')
+        await index.locator('.sidebar a[data-sub]', { hasText: to }).waitFor({ timeout: 30_000 })
+        expect(await where('Sara Lima')).toBe(`Friends/School/${to}`)
+      }
+      await index.locator('.sidebar a[data-view="friends"]').click()  // (back to the view the rest of the test is in)
       // like folders: each label holds only its own people
       const count = (view: string) => index.locator(`.sidebar a[data-view="${view}"] .n`).textContent()
       const shownNames = () => index.locator('#people .tile:visible .name').allTextContents()
