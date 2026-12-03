@@ -117,6 +117,27 @@ def _best(
     return None
 
 
+def _first_documents(master: Master) -> dict[int, dict[str, Any]]:
+    """For each found name, the first document it came from (the earliest by date, undated last): what
+    the owner opens to see what the name is about before matching it."""
+    try:
+        rows = master.connection.execute(
+            "SELECT fi.found_name_id, d.title, d.original_filename, d.date, i.file_path "
+            "FROM found_name_items fi JOIN documents d ON d.item_id = fi.item_id "
+            "JOIN items i ON i.id = d.item_id WHERE i.file_path IS NOT NULL "
+            "ORDER BY fi.found_name_id, d.date IS NULL, d.date, d.title, i.file_path"
+        ).fetchall()
+    except Exception:  # an older database, before documents
+        return {}
+    first: dict[int, dict[str, Any]] = {}
+    for found_id, title, original, date, path in rows:
+        first.setdefault(int(found_id), {
+            "title": str(title or original or path), "date": str(date) if date else "",
+            "file_path": str(path),
+        })  # fmt: skip
+    return first
+
+
 def list_names(
     master: Master, source: Optional[str] = None, status: Optional[str] = "pending"
 ) -> list[dict[str, Any]]:
@@ -137,6 +158,7 @@ def list_names(
         params.append(status)
     sql += " GROUP BY f.id ORDER BY items DESC, f.name COLLATE NOCASE"
     identities = _identities(master)
+    first = _first_documents(master)
     found = []
     for row in master.connection.execute(sql, params).fetchall():
         pending = row["status"] == "pending"
@@ -146,6 +168,7 @@ def list_names(
             "person_id": row["person_id"], "person": row["person"],
             "best": _best(master, int(row["id"]), str(row["name"]), str(row["source"]), identities)
             if pending else None,
+            "first_document": first.get(int(row["id"])),
         })  # fmt: skip
     return found
 

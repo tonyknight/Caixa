@@ -181,6 +181,50 @@ run('Names to match, in a browser', () => {
     }
   })
 
+  it('shows a name\'s first document over the page, to confirm the match from', async () => {
+    const waitingNow = await waiting()
+    const target = waitingNow[0]
+    const word = target.name.split(' ')[0] + ' Peek'
+    expect((await running.rpc('people.link', { service: 'WhatsApp', identifier: 'peek-' + target.id, person: word })).ok).toBe(true)
+    const fresh = (await waiting()).find(n => n.id === target.id)!
+    expect(fresh.first_document.file_path).toMatch(/\.pdf$/)
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      const refused: string[] = []
+      page.on('console', (m: any) => { if (/Content Security Policy|Refused to/i.test(m.text())) refused.push(m.text()) })
+      await page.goto(`${running.base}/box/index.html`)
+      await page.locator('.sidebar a[data-view="names"]').click()
+      const row = page.locator('.names-grid .row', { hasText: fresh.name }).first()
+      await row.waitFor()
+      await row.getByRole('link', { name: 'View a document' }).click()
+      const overlay = page.locator('dialog.names-peek[open]')
+      await overlay.waitFor()
+      expect(await overlay.locator('iframe').getAttribute('src')).toContain('.pdf')
+      await page.waitForTimeout(800)
+      expect(refused).toEqual([])  // (the box's policy lets its own PDF be framed)
+      expect(await overlay.locator('.what').textContent()).toContain(fresh.name)
+      // closing changes nothing
+      await overlay.getByRole('button', { name: 'Close' }).click()
+      await page.locator('dialog.names-peek[open]').waitFor({ state: 'detached' })
+      expect((await waiting()).some(n => n.id === fresh.id)).toBe(true)
+      // opened again, the best match is confirmed from the overlay
+      await row.getByRole('link', { name: 'View a document' }).click()
+      const best = fresh.best
+      expect(best).toBeTruthy()
+      await overlay.getByRole('button', { name: `Match ${best.name}` }).click()
+      await row.locator('.decision').waitFor({ timeout: 30_000 })
+      expect((await waiting()).some(n => n.id === fresh.id)).toBe(false)
+      // a decided row can still be looked at, with nothing left to confirm
+      await row.getByRole('link', { name: 'View a document' }).click()
+      await overlay.waitFor()
+      expect(await overlay.locator('.confirm').isHidden()).toBe(true)
+      await page.keyboard.press('Escape')
+    } finally {
+      await browser.close()
+    }
+  })
+
   it('does not show the view, its entry or its Needs row from disk', async () => {
     const browser = await playwright()!.chromium.launch()
     try {

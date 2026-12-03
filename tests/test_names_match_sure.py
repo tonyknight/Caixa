@@ -97,3 +97,33 @@ def test_a_decision_can_be_undone_one_by_one(service: Service) -> None:
 def test_it_is_a_write_so_a_box_open_read_only_refuses(service: Service) -> None:
     assert Service.METHODS["identities.match.sure"].write
     assert ServiceError
+
+
+# --- The first document of a name, to look at before matching (2026-12-03) ----------------------------
+
+
+def test_a_name_carries_its_first_document(service: Service) -> None:
+    names = _names(service)
+    first = names["Banco Atlântico"]["first_document"]
+    assert first["file_path"].endswith(".pdf") and first["file_path"].startswith("Documents/PDF/")
+    assert first["title"]
+    # the first is the earliest by date among the documents the name came from
+    with service._require_box().master() as master:
+        dates = [
+            r[0] for r in master.connection.execute(
+                "SELECT d.date FROM found_name_items fi JOIN found_names f ON f.id = fi.found_name_id "
+                "JOIN documents d ON d.item_id = fi.item_id WHERE f.name = 'Banco Atlântico' "
+                "AND d.date IS NOT NULL"
+            )
+        ]
+    assert first["date"] == min(dates)
+
+
+def test_a_name_with_no_document_has_none(service: Service) -> None:
+    with service._require_box().master() as master:
+        master.connection.execute(
+            "INSERT INTO found_names (name, normalized, source, created_at) "
+            "VALUES ('Somebody Else', 'somebody else', 'filename_tag', ?)", (NOW,)
+        )
+        master.commit()
+    assert _names(service)["Somebody Else"]["first_document"] is None

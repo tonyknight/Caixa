@@ -1071,6 +1071,10 @@ a category afterwards, like any identity).
 the same name or the same name without a company suffix. It asks first, saying how many; it never
 matches a name that is only close to one, or found by shared items. Each matched row shows its
 decision with **Undo**.
+
+Each row has **View a document**: the first document the name came from (the earliest by date) opens over
+the page, so you can see what the name is about. If the name has a best match, the overlay offers
+**Match …** to confirm it from there; **Close** (or Escape) changes nothing.
 The hint "Or type a few letters of a name…" shows once, on the top row. Tabs by source show only
 sources with names waiting. The one count of names waiting is the same in the sidebar, the tabs, the
 footer and under Needs you. A decided row shows the decision and **Undo**. A match is remembered:
