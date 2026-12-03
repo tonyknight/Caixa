@@ -1120,6 +1120,13 @@ only what is to change (author, date, title or type) and **Apply** writes exactl
 document, each filed and named as for one document; the empty fields leave each document as it is. From the
 folder, or read-only, there are no boxes and no Correct.
 
+**The Author in Correct is an identity.** The Author field offers the identities the box already has (each with
+where it is sorted), after what the document itself says. A name that is an identity's own name or one of its
+aliases (accents and case aside) files the document under that identity, by its own name; a name that is none
+**makes a new identity** of that name (no kind, no category: it waits as Unassigned, to be sorted), so a
+document never has an author that is not an identity. If two identities share the name typed, nothing is
+changed and Correct says to write the full name of the one meant. The same holds for several chosen documents.
+
 ### Opened from the folder, with Caixa, and read-only
 
 | | Opened from the folder | `caixa serve` | `caixa serve --read-only` |

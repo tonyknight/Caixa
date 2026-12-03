@@ -91,6 +91,48 @@ def sync_authors(master: Master) -> None:
             )
 
 
+def identify(master: Master, name: str, *typed: str) -> tuple[str, int, bool]:
+    """The identity an author typed by the owner is: `(its name, its id, whether it was made)`. An
+    identity of exactly that name or alias (accents and case aside) is the one; otherwise a new
+    identity of that name is made (no kind, no category: it waits as Unassigned). `ValueError` when
+    two identities share the name, as the owner must say which. `typed` are the other ways the owner
+    wrote it (before it was tidied for a file name), tried for an identity first."""
+    from caixa.documents.people import _fold, _names
+
+    named = _names(master)
+    person: Optional[int] = None
+    for way in (*typed, name):
+        key = _fold(way)
+        if key in named and named[key] is None:
+            raise ValueError(
+                f"More than one identity is called '{way}': write the full name of the one you mean."
+            )
+        person = named.get(key)
+        if person is not None:
+            break
+    made = person is None
+    if person is None:
+        person = master.add_person(name)
+    row = master.connection.execute("SELECT name FROM people WHERE id = ?", (person,)).fetchone()
+    return str(row[0]), int(person), made
+
+
+def assign(master: Master, name: str, person_id: int) -> None:
+    """The author called `name` (the identity's own name) belongs to this identity, and its found
+    name, if it waited or was kept as a tag, is matched to it: the owner has said who it is."""
+    from caixa.documents import records
+
+    db = master.connection
+    author = records.find_author(master, name)
+    if author is not None:
+        db.execute("UPDATE authors SET person_id = ? WHERE id = ?", (person_id, author))
+    db.execute(
+        "UPDATE found_names SET status = 'matched', person_id = ?, decided_at = ? "
+        "WHERE source = 'author' AND normalized = ? AND status <> 'matched'",
+        (person_id, _now(), fold(name)),
+    )
+
+
 def match(box: Box, master: Master, found_id: int, person_id: int) -> list[tuple[str, str]]:
     """Match a found author name to an identity: the name becomes `matched`; its author takes the
     identity and its name (renamed, or merged into the author that has that name already), so its
@@ -167,4 +209,4 @@ def off_name(master: Master) -> list[int]:
     ]
 
 
-__all__ = ["follow", "match", "off_name", "sync_authors"]
+__all__ = ["assign", "follow", "identify", "match", "off_name", "sync_authors"]

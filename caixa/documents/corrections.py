@@ -87,8 +87,16 @@ def correct(
 ) -> list[tuple[str, str]]:
     """Record the owner's values, then reconcile and apply; returns the files moved. `KeyError`
     when there is no such document, `CorrectionError` for a value that cannot be used."""
+    from caixa.identities.authors import assign, identify
+
     values = _checked(author, date, title, type)
     document = records.get_document(master, item_id)
+    person: Optional[int] = None
+    if "author" in values:  # (an identity the box knows, by its own name; or a new one: the owner said so)
+        try:
+            values["author"], person, _ = identify(master, values["author"], " ".join(str(author).split()))
+        except ValueError as error:
+            raise CorrectionError(str(error)) from None
     said = next(
         (
             str(field["value"])
@@ -114,12 +122,25 @@ def correct(
         knowledge=author_knowledge.load(box),
     )
     moves = apply_decision(box, master, item_id, decision)
+    if person is not None:
+        assign(master, values["author"], person)
     if "author" in values:
         owner = next((person.name for person in master.people() if person.is_owner), None)
         known = author_knowledge.load(box)
         author_knowledge.learn_correction(known, said, values["author"], kind, owner)
         author_knowledge.save(box, known)
     return moves
+
+
+def identities(master: Any) -> list[dict[str, str]]:
+    """The box's identities, for the Author field to choose from: each by its own name, with where
+    it is sorted (its category, if any); the aliases of a name are not listed."""
+    from caixa.master import SORTED
+
+    return [
+        {"value": person.name, "label": SORTED.get(person.category or "", "Unassigned")}
+        for person in master.people()
+    ]
 
 
 def candidates(master: Any, item_id: str) -> dict[str, list[dict[str, Any]]]:
@@ -150,4 +171,4 @@ def candidates(master: Any, item_id: str) -> dict[str, list[dict[str, Any]]]:
     return found
 
 
-__all__ = ["CorrectionError", "FIELDS", "SOURCES", "candidates", "correct", "pages_of"]
+__all__ = ["CorrectionError", "FIELDS", "SOURCES", "candidates", "correct", "identities", "pages_of"]

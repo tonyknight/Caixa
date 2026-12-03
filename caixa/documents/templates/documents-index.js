@@ -387,7 +387,7 @@
       if (!dialog) {
         dialog = make("dialog", "correct-dialog");
         dialog.innerHTML = '<form method="dialog"><h2></h2><p class="note" hidden></p>' +
-          '<label>Author<input name="author" autocomplete="off"></label>' +
+          '<label>Author<input name="author" placeholder="A known identity, or a new name to make one" autocomplete="off"></label>' +
           '<label>Date<input name="date" placeholder="YYYY, YYYY-MM or YYYY-MM-DD" autocomplete="off"></label>' +
           '<label>Title<input name="title" autocomplete="off"></label>' +
           '<label>Type<select name="type"><option value="">as it is</option></select></label>' +
@@ -440,11 +440,16 @@
           var now = dialog._many ? "" : told.document[input.name] || "";  // (several: nothing is filled in)
           if (!input.getAttribute("data-typed")) input.value = now;  // (what the owner has already typed stays)
           input.setAttribute("data-was", now);
-          var found = told.candidates[input.name] || [];
+          var found = (told.candidates[input.name] || []).map(function (one) { return { value: one.value, label: "from " + one.label }; });
+          if (input.name === "author") {  // (the identities already made come next: one chosen files the document under it)
+            var seen = {};
+            found.forEach(function (one) { seen[one.value] = true; });
+            (told.identities || []).forEach(function (one) { if (!seen[one.value]) found.push({ value: one.value, label: "identity \u00B7 " + one.label }); });
+          }
           if (!found.length) return;
           var options = make("datalist"); options.id = "known-" + (counter += 1);
           found.forEach(function (one) {
-            var option = make("option"); option.value = one.value; option.label = "from " + one.label;
+            var option = make("option"); option.value = one.value; option.label = one.label;
             options.appendChild(option);
           });
           dialog.querySelector("form").appendChild(options);

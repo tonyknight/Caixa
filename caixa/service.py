@@ -2041,6 +2041,7 @@ class Service:
 
         box = self._require_box()
         with box.master() as master:
+            before = len(master.people())
             try:
                 moves = correct(box, master, item_id, author, date, title, type)
             except KeyError:
@@ -2048,7 +2049,9 @@ class Service:
             except CorrectionError as error:
                 raise ServiceError("invalid_params", str(error)) from None
             master.commit()
+            made = len(master.people()) - before
             found = document_records.get_document(master, item_id)
+            self._identities_made(box, master, made)
         undo.note_moves(box, moves)
         if self.batch_pages:
             pending = box.add_pending("pages")
@@ -2087,6 +2090,7 @@ class Service:
         failed: list[dict[str, str]] = []
         done: list[str] = []
         with box.master() as master:
+            before = len(master.people())
             for item in ids:
                 try:
                     moves += correct(box, master, item, author, date, title, type)
@@ -2096,6 +2100,7 @@ class Service:
                 except CorrectionError as error:
                     failed.append({"item_id": item, "error": str(error)})
             master.commit()
+            self._identities_made(box, master, len(master.people()) - before)
         undo.note_moves(box, moves)
         if done:
             if self.batch_pages:
@@ -2287,7 +2292,7 @@ class Service:
     def documents_candidates(self, item_id: str) -> dict[str, Any]:
         """What the correction form of one document needs when it opens: its values now, what is
         known to choose from (with where each came from), and the types it may be."""
-        from caixa.documents.corrections import candidates
+        from caixa.documents.corrections import candidates, identities
         from caixa.documents.enrich import TYPES
         from caixa.documents.evidence import TYPE_LABELS
 
@@ -2298,6 +2303,7 @@ class Service:
             except (KeyError, StopIteration, TypeError):
                 raise ServiceError("not_found", f"There is no document '{item_id}'.") from None
             known = candidates(master, item_id)
+            people = identities(master)
         shown = {key: document.get(key) for key in ("item_id", "title", "date", "author", "type")}
         return {
             "document": shown,
@@ -2305,6 +2311,7 @@ class Service:
                 name: [{"value": c["value"], "label": c["label"]} for c in values[:8]]
                 for name, values in known.items() if values
             },
+            "identities": people,
             "types": [{"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())} for t in TYPES],
         }  # fmt: skip
 
@@ -2384,6 +2391,13 @@ class Service:
         self._documents_after(box, moves)
         with box.master() as master:
             return self._after_people_change(master, person)
+
+    def _identities_made(self, box: Box, master: Any, made: int) -> None:
+        """A correction named an author that was no identity yet, so one was made: it is kept in the
+        owner's file with the others, and undoing the newest import would undo that too."""
+        if made > 0:
+            owner_file.save(box, master)
+            undo.note_people_change(box)
 
     def _documents_after(self, box: Box, moves: list[Any]) -> None:
         """Draw what matching PDF names changed (in Caixa's window: let it wait), as decisions do."""

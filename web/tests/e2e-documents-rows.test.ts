@@ -147,6 +147,50 @@ run('The documents view as rows, served', () => {
       await browser.close()
     }
   }, 120_000)
+  it('Author offers the identities already made, and a name that is none makes one', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/Documents/PDF/PDF.html`)
+      await page.locator('.drow').first().waitFor()
+      const names = async () => ((await running.rpc('people.list', {})).result.people as { name: string }[]).map(p => p.name)
+      // the selection squares: larger, a dark line round a paler inside
+      const square = await page.locator('.drow input.pick').first().evaluate((e: HTMLElement) => {
+        const c = getComputedStyle(e)
+        return { w: c.width, border: c.borderTopColor, bg: c.backgroundColor }
+      })
+      expect(parseFloat(square.w)).toBeGreaterThan(18)  // (larger than the browser's own)
+      expect({ border: square.border, bg: square.bg }).toEqual({ border: 'rgb(59, 66, 83)', bg: 'rgb(67, 77, 94)' })
+      const dialog = page.locator('dialog.correct-dialog')
+      const correct = async (row: number, author: string) => {
+        const one = page.locator('.drow').nth(row)
+        await one.hover()
+        await one.getByRole('button', { name: /^Correct/ }).click()
+        await dialog.waitFor()
+        await expect.poll(async () => await dialog.getByLabel('Author').getAttribute('list')).toBeTruthy()
+        const list = await dialog.getByLabel('Author').getAttribute('list')
+        const offered = await page.locator(`datalist#${list} option`).evaluateAll((options: HTMLOptionElement[]) => options.map(o => o.value))
+        await dialog.getByLabel('Author').fill(author)
+        await dialog.getByRole('button', { name: 'Apply' }).click()
+        await dialog.locator('.said', { hasText: 'Filed as' }).waitFor({ timeout: 30_000 })
+        await dialog.getByRole('button', { name: 'Cancel' }).click()
+        return offered
+      }
+      // a name that is no identity makes one ...
+      expect(await names()).not.toContain('Padaria Estrela Nova')
+      await correct(0, 'Padaria Estrela Nova')
+      expect(await names()).toContain('Padaria Estrela Nova')
+      // ... and the next form offers it, to choose instead of typing another: no second identity is made
+      const before = (await names()).length
+      const offered = await correct(1, 'Padaria Estrela Nova')
+      expect(offered).toContain('Padaria Estrela Nova')
+      expect((await names()).length).toBe(before)
+      const listed = (await running.rpc('documents.list', {})).result.documents as { author: string }[]
+      expect(listed.filter(d => d.author === 'Padaria Estrela Nova').length).toBe(2)
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
   it('selects several rows, and Correct changes only what was typed, in every one', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
