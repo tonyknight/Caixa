@@ -954,7 +954,11 @@ colours (light or dark, following your computer), with Caixa's orange for dates 
   tile in Unrecognized like a number nobody named. The count a tile shows is the count on its page. **Under each name, a third line says where the identity is sorted**: its category (`Business`), or
   `Business/Vendor` when it is in a subcategory (and one more level under that), or `Unassigned` before it is
   sorted; it follows a drag, a rename of the subcategory and a deletion at once, and a document's row on
-  the PDF page carries the same line under its identity.
+  the PDF page carries the same line under its identity. The line is the orange of the item counts.
+- **Unassigned only.** In **All**, a toggle beside Sort narrows the view to the identities not sorted
+  yet (its number is how many). With Caixa running, a click then selects, **Shift-click** selects a range, and
+  the selection is dragged onto a category or subcategory, or moved with the buttons in the footer, as
+  in Unassigned. From the folder it is only a filter. The sidebar's own numbers do not change with it.
 - **On the right, the identities as tiles:** each a square with their initials, their name larger than the
   line beneath it (how many items and which years). Hover over a tile to see how much came from
   each source. Click it to open their page; every identity's page has an **All people** button at the
