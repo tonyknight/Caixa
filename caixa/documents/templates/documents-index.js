@@ -382,6 +382,18 @@
       lastPicked = row;
       selection();
     });
+    var note = null, noteTimer = 0;
+    function noteOnPage(text) {  // a note over the page that goes by itself: the form has closed
+      if (!note) {
+        note = make("div", "page-note"); note.setAttribute("role", "status");
+        note.addEventListener("click", function () { note.classList.remove("on"); });
+        document.body.appendChild(note);
+      }
+      note.textContent = text;
+      note.classList.add("on");
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(function () { note.classList.remove("on"); }, 12000);
+    }
     var dialog = null, counter = 0;
     var correcting = function (item, title, many) {  // `many`: the items of the rows chosen, or null for one
       if (!dialog) {
@@ -412,13 +424,19 @@
           said.textContent = "Filing\u2026";
           if (group) {
             rpc("documents.update.many", params).then(function (result) {
-              said.textContent = result.updated.toLocaleString() + " document" + (result.updated === 1 ? "" : "s") + " filed" +
-                (result.failed.length ? "; " + result.failed.length + " could not be: " + result.failed[0].error : "") + ". The pages show it after Update the pages.";
+              if (!result.updated) { said.textContent = (result.failed[0] && result.failed[0].error) || "No document could be filed."; return; }
+              dialog.close();
+              // the rows chosen were corrected: they are no longer chosen (they show their new values after the update)
+              rows.forEach(function (el) { setPicked(el, false); });
+              selection();
+              noteOnPage(result.updated.toLocaleString() + " document" + (result.updated === 1 ? "" : "s") + " will be shown as corrected at the next Update the pages." +
+                (result.failed.length ? " " + result.failed.length.toLocaleString() + " could not be filed: " + result.failed[0].error : ""));
             }, function (error) { said.textContent = error.message; });
             return;
           }
           rpc("documents.update", params).then(function (result) {
-            said.textContent = "Filed as " + result.document.file_path + ". The pages show it after Update the pages.";
+            dialog.close();
+            noteOnPage("1 document is filed as " + result.document.file_path + ". The pages show it at the next Update the pages.");
           }, function (error) { said.textContent = error.message; });
         });
       }

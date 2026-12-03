@@ -140,7 +140,8 @@ run('The documents view as rows, served', () => {
       await expect.poll(async () => await dialog.locator('input[name="title"]').inputValue()).not.toBe('')
       await dialog.locator('input[name="title"]').fill('Corrected From A Row')
       await dialog.getByRole('button', { name: 'Apply' }).click()
-      await dialog.locator('.said', { hasText: 'Filed as' }).waitFor({ timeout: 30_000 })
+      await page.locator('.page-note.on', { hasText: 'Update the pages' }).waitFor({ timeout: 30_000 })
+      await dialog.waitFor({ state: 'hidden' })
       const titles = ((await running.rpc('documents.list', {})).result.documents as { title: string }[]).map(d => d.title)
       expect(titles).toContain('Corrected From A Row')
     } finally {
@@ -172,8 +173,8 @@ run('The documents view as rows, served', () => {
         const offered = await page.locator(`datalist#${list} option`).evaluateAll((options: HTMLOptionElement[]) => options.map(o => o.value))
         await dialog.getByLabel('Author').fill(author)
         await dialog.getByRole('button', { name: 'Apply' }).click()
-        await dialog.locator('.said', { hasText: 'Filed as' }).waitFor({ timeout: 30_000 })
-        await dialog.getByRole('button', { name: 'Cancel' }).click()
+        await page.locator('.page-note.on', { hasText: 'Update the pages' }).waitFor({ timeout: 30_000 })
+        await dialog.waitFor({ state: 'hidden' })  // (the form closes: the note says when the pages show it)
         return offered
       }
       // a name that is no identity makes one ...
@@ -225,7 +226,9 @@ run('The documents view as rows, served', () => {
       expect(await dialog.locator('input[name="title"]').inputValue()).toBe('')  // nothing is filled in for several
       await dialog.locator('input[name="title"]').fill('Bulk Title')
       await dialog.getByRole('button', { name: 'Apply' }).click()
-      await dialog.getByText(/3 documents filed/).waitFor({ timeout: 30_000 })
+      await page.locator('.page-note.on', { hasText: '3 documents will be shown as corrected at the next Update the pages' }).waitFor({ timeout: 30_000 })
+      await dialog.waitFor({ state: 'hidden' })  // (it closed, and the three are no longer chosen)
+      expect(await page.locator('.selbar .picked').textContent()).toBe('')
       const after = Object.fromEntries(((await running.rpc('documents.list', {})).result.documents as any[]).map(d => [d.item_id, d]))
       for (const id of ids) {
         expect(after[id].title).toBe('Bulk Title')
@@ -234,8 +237,12 @@ run('The documents view as rows, served', () => {
       }
       const others = Object.keys(before).filter(id => !ids.includes(id))
       for (const id of others) expect(after[id].title).toBe(before[id].title)
-      // nothing typed: it says so and writes nothing
-      await dialog.locator('input[name="title"]').fill('')
+      // nothing typed: it says so, stays open and writes nothing
+      await rows.nth(0).locator('input.pick').check()
+      await rows.nth(2).locator('input.pick').click({ modifiers: ['Shift'] })
+      await rows.nth(1).hover()
+      await rows.nth(1).getByRole('button', { name: /^Correct/ }).click()
+      await dialog.getByRole('heading', { name: 'Correct 3 selected documents' }).waitFor()
       await dialog.getByRole('button', { name: 'Apply' }).click()
       await dialog.getByText(/Fill in what is to change/).waitFor()
       await dialog.getByRole('button', { name: 'Cancel' }).click()

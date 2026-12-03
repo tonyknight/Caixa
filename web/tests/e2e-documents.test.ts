@@ -172,12 +172,12 @@ run('Searching documents in Caixa', () => {
       await dialog.getByLabel('Author').fill('Águas do Vale')
       await dialog.getByLabel('Date').fill('2024-03-12')
       await dialog.getByRole('button', { name: 'Apply' }).click()
-      await dialog.getByText(/Filed as Documents\/PDF\/2024\/Águas do Vale\//).waitFor()
+      await page.locator('.page-note.on', { hasText: /filed as Documents\/PDF\/2024\/Águas do Vale\// }).waitFor()
+      await dialog.waitFor({ state: 'hidden' })
       const listed = (await running.rpc('documents.list', {})).result.documents
       const scan = listed.find((d: any) => d.original_filename === 'scan_00482.pdf')
       expect(scan.file_path.startsWith('Documents/PDF/2024/Águas do Vale/(2024-03-12) ')).toBe(true)
       expect(scan.file_path.endsWith(' - Águas do Vale.pdf')).toBe(true)
-      await dialog.getByRole('button', { name: 'Cancel' }).click()
 
       // another document: its form offers what is already known, and says where from
       const statement = page.locator('.drow[data-identity="Banco Atlântico"]').first()

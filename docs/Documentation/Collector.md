@@ -1117,7 +1117,9 @@ buttons' counts follow it. With Caixa running, each row has a box to choose it a
 first row chooses every row the filters leave (Shift-click on a box chooses a range); what a new filter
 leaves out is no longer chosen. **Correct** on one of the chosen rows opens the form for all of them: fill in
 only what is to change (author, date, title or type) and **Apply** writes exactly those fields to every chosen
-document, each filed and named as for one document; the empty fields leave each document as it is. From the
+document, each filed and named as for one document; the empty fields leave each document as it is. The form then
+closes and a note over the page says how many documents will be shown as corrected at the next Update the pages
+(the rows chosen are no longer chosen); the form stays open only to say why nothing was done. From the
 folder, or read-only, there are no boxes and no Correct.
 
 **The Author in Correct is an identity.** The Author field offers the identities the box already has (each with
