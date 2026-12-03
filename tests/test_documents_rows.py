@@ -187,3 +187,10 @@ def test_a_row_says_where_its_identity_is_sorted(box: Box) -> None:
     assert paths["Banco Atlântico"] == "Business/Vendor"
     assert paths["Águas do Vale"] == "Unassigned"  # matched, not sorted yet
     assert paths["Seguradora Horizonte"] == "Unrecognized"  # a name nobody has matched
+
+
+def test_each_row_has_a_box_to_choose_it_and_the_page_has_a_search_and_select_all(box: Box) -> None:
+    text = _page(box)
+    assert len(re.findall(r'<input type="checkbox" class="pick"', text)) == len(_rows(text))
+    assert 'class="pick-all"' in text and 'class="selbar" hidden' in text  # (they wait for their script)
+    assert re.search(r'<form class="rowsearch" hidden.*?<option value="author">Author</option><option value="title">Title</option>', text, re.S)

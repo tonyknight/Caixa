@@ -53,9 +53,12 @@ run('Browse and Settings, in a browser', () => {
       await page.getByRole('button', { name: 'People/' }).click()
       await page.getByRole('button', { name: 'Ana Costa/' }).click()
       // a page opens in the box window, beside Caixa's, not in a frame inside it
+      const asked: string[] = []
+      page.context().on('request', (request: any) => asked.push(request.url()))
       const [frame] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Open Ana Costa.html' }).click()])
       expect(decodeURIComponent(new URL(frame.url()).pathname)).toBe('/box/People/Ana Costa/Ana Costa.html')
-      expect(new URL(frame.url()).search).toMatch(/^\?fresh=\d+$/)  // a fresh copy each time it is opened
+      // a fresh copy each time it is opened: the request carries `?fresh=…` (the page may tidy its own address after loading)
+      expect(asked.some(u => /\/box\/People\/Ana%20Costa\/Ana%20Costa\.html\?fresh=\d+$/.test(u))).toBe(true)
       expect(await page.locator('iframe').count()).toBe(0)
       await page.getByText('Ana Costa.html is open in its own window.', { exact: false }).waitFor()
       await frame.getByText('Que lindo! Buy two.').waitFor({ timeout: 30_000 })

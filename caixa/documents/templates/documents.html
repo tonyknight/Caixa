@@ -43,6 +43,17 @@
 .l1 { background:#FFE600 !important; } .l2 { background:#FFC700 !important; } .l3 { background:#FFA700 !important; } .l4 { background:#FF8800 !important; }
 .heatyears { display:grid; gap:2px; margin-top:.3rem; }
 .heatyears span { text-align:center; font-size:.68rem; color:var(--muted); white-space:nowrap; overflow:visible; }
+.rowsearch { display:flex; gap:.5rem; align-items:center; margin:0 0 .8rem; }
+.rowsearch select, .rowsearch input { font:inherit; padding:.4rem .6rem; border:1px solid var(--line); border-radius:.5rem; background:var(--card); color:var(--fg); }
+.rowsearch input { flex:1; max-width:30rem; min-width:12rem; }
+.selbar { display:flex; gap:.9rem; align-items:center; flex-wrap:wrap; padding:.4rem .3rem; margin-top:.4rem; border-bottom:1px solid var(--line); font-size:.85rem; color:var(--muted); }
+.selbar[hidden] { display:none; }
+.selbar label { display:inline-flex; gap:.4rem; align-items:center; color:var(--fg); cursor:pointer; }
+.selbar .picked { color:var(--accent); font-weight:600; }
+.drow .when { display:flex; gap:.5rem; align-items:center; }
+.drow .pick { display:none; margin:0; cursor:pointer; }
+.can-correct .drow .pick { display:inline-block; }
+.drow.picked { background:color-mix(in srgb, var(--accent) 12%, transparent); }
 .drows { list-style:none; margin:.6rem 0 0; padding:0; position:relative; }
 .drow { display:grid; grid-template-columns:7.2rem minmax(0,2.4fr) minmax(0,1.3fr) minmax(0,1.6fr) auto; gap:.2rem .9rem; align-items:center; height:2.7rem; box-sizing:border-box; padding:0 .3rem; border-bottom:1px solid var(--line); font-size:.9rem; }
 .drow > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -67,6 +78,7 @@
 .correct-dialog h2 { font-size:1.05rem; margin:0 0 .6rem; }
 .correct-dialog label { display:flex; flex-direction:column; gap:.2rem; font-size:.85rem; color:var(--muted); margin:0 0 .6rem; }
 .correct-dialog input, .correct-dialog select { font:inherit; padding:.35rem .5rem; border:1px solid var(--line); border-radius:.4rem; background:var(--bg); color:var(--fg); }
+.correct-dialog .note { margin:0 0 .7rem; font-size:.85rem; color:var(--muted); }
 .correct-dialog .actions { display:flex; gap:.6rem; align-items:center; }
 .correct-dialog .said { font-size:.85rem; color:var(--muted); }
 .correct-dialog button { font:inherit; padding:.25rem .9rem; border-radius:.4rem; border:1px solid var(--accent); background:var(--card); color:var(--fg); cursor:pointer; }
@@ -135,8 +147,13 @@
 <div class="strip" data-years="{{ years_list | tojson | forceescape }}" data-window="{{ window }}"></div>
 </div>
 <div class="chosen" hidden></div>
+<form class="rowsearch" hidden role="search" aria-label="Find a document by its author or title">
+<select class="rs-field" aria-label="Search by"><option value="author">Author</option><option value="title">Title</option></select>
+<input type="search" class="rs-text" placeholder="Find a document by its author or title" aria-label="Find by author or title" autocomplete="off">
+</form>
 <section class="box docs" aria-label="Documents">
 <div class="k headline">{{ total }} document{{ '' if total == 1 else 's' }}</div>
+<div class="selbar" hidden><label><input type="checkbox" class="pick-all"> Select all <span class="shown"></span></label><span class="picked" aria-live="polite"></span><span class="hint">Correct on a selected document changes every selected document.</span></div>
 <ol class="drows" data-total="{{ total }}"{% if pieces %} data-pieces="{{ pieces | tojson | forceescape }}"{% endif %}>
 {% for r in rows %}{{ r | safe }}
 {% endfor %}</ol>

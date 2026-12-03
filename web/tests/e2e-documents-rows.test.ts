@@ -17,7 +17,7 @@ run('The documents view as rows, from disk', () => {
   it('shows every document as a row, and the buttons count the rows a click shows', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
-      const page = await browser.newPage()
+      const page = await browser.newPage({ viewport: { width: 1280, height: 1600 } })  // (tall: every row of this small box is near the screen)
       const errors: string[] = []
       page.on('pageerror', (e: Error) => errors.push(String(e)))
       await page.goto(pathToFileURL(join(box, 'Documents', 'PDF', 'PDF.html')).href)
@@ -67,6 +67,38 @@ run('The documents view as rows, from disk', () => {
     }
   }, 120_000)
 
+  it('finds a document by its author or its title, and offers no selection from disk', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 1600 } })
+      await page.goto(pathToFileURL(join(box, 'Documents', 'PDF', 'PDF.html')).href)
+      await page.locator('.drow').first().waitFor()
+      const total = await page.locator('.drow').count()
+      const search = page.getByRole('searchbox', { name: 'Find by author or title' })
+      const field = page.getByRole('combobox', { name: 'Search by' })
+      expect(await field.locator('option').allTextContents()).toEqual(['Author', 'Title'])
+      await search.fill('atlantico')  // accents and case aside
+      const byAuthor = await page.locator('.drow').count()
+      expect(byAuthor).toBeGreaterThan(0)
+      expect(byAuthor).toBeLessThan(total)
+      expect(await page.locator('.drow').evaluateAll((rows: HTMLElement[]) => [...new Set(rows.map(r => r.getAttribute('data-identity')))])).toEqual(['Banco Atlântico'])
+      // by title the same words find the documents whose title has them, not their author
+      await field.selectOption('title')
+      const byTitle = await page.locator('.drow').count()
+      expect(byTitle).toBeLessThanOrEqual(byAuthor)
+      await field.selectOption('author')
+      // the buttons count what the search leaves
+      expect(Number((await page.getByRole('button', { name: /^All/ }).first().locator('.cnt').textContent())!.replace(/\D/g, ''))).toBe(byAuthor)
+      await search.fill('')
+      expect(await page.locator('.drow').count()).toBe(total)
+      // reading only: no checkboxes, no select all
+      expect(await page.locator('input.pick:visible').count()).toBe(0)
+      expect(await page.locator('.selbar').isHidden()).toBe(true)
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
+
   it('opens a row\'s PDF over the page', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
@@ -111,6 +143,61 @@ run('The documents view as rows, served', () => {
       await dialog.locator('.said', { hasText: 'Filed as' }).waitFor({ timeout: 30_000 })
       const titles = ((await running.rpc('documents.list', {})).result.documents as { title: string }[]).map(d => d.title)
       expect(titles).toContain('Corrected From A Row')
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
+  it('selects several rows, and Correct changes only what was typed, in every one', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/Documents/PDF/PDF.html`)
+      await page.locator('.drow').first().waitFor()
+      const rows = page.locator('.drow')
+      await expect.poll(() => page.locator('.selbar .shown').textContent()).toMatch(/^\(\d+\)$/)
+      const n = Number((await page.locator('.selbar .shown').textContent())!.replace(/\D/g, ''))
+      expect(n).toBeGreaterThanOrEqual(3)
+      const before = Object.fromEntries(((await running.rpc('documents.list', {})).result.documents as any[]).map(d => [d.item_id, d]))
+      // select all, unselect one: the others are chosen
+      const all = page.getByRole('checkbox', { name: /^Select all/ })
+      await all.check()
+      await expect.poll(() => page.locator('.selbar .picked').textContent()).toBe(`${n} selected`)
+      await rows.nth(0).locator('input.pick').uncheck()
+      await expect.poll(() => page.locator('.selbar .picked').textContent()).toBe(`${n - 1} selected`)
+      // a range with Shift
+      await all.check()   // (a click on the half-chosen box chooses all, a second one clears)
+      await all.uncheck()
+      await expect.poll(() => page.locator('.selbar .picked').textContent()).toBe('')
+      await rows.nth(0).locator('input.pick').check()
+      await rows.nth(2).locator('input.pick').click({ modifiers: ['Shift'] })
+      await expect.poll(() => page.locator('.selbar .picked').textContent()).toBe('3 selected')
+      const ids = await rows.evaluateAll((els: HTMLElement[]) => els.filter(e => e.classList.contains('picked')).map(e => e.getAttribute('data-item')!))
+      expect(ids.length).toBe(3)
+      // Correct on one of the selected rows corrects all three: only the title is typed
+      await rows.nth(1).hover()
+      await rows.nth(1).getByRole('button', { name: /^Correct/ }).click()
+      const dialog = page.locator('dialog.correct-dialog')
+      await dialog.getByRole('heading', { name: 'Correct 3 selected documents' }).waitFor()
+      expect(await dialog.locator('input[name="title"]').inputValue()).toBe('')  // nothing is filled in for several
+      await dialog.locator('input[name="title"]').fill('Bulk Title')
+      await dialog.getByRole('button', { name: 'Apply' }).click()
+      await dialog.getByText(/3 documents filed/).waitFor({ timeout: 30_000 })
+      const after = Object.fromEntries(((await running.rpc('documents.list', {})).result.documents as any[]).map(d => [d.item_id, d]))
+      for (const id of ids) {
+        expect(after[id].title).toBe('Bulk Title')
+        expect(after[id].author).toBe(before[id].author)   // not typed: as it was
+        expect(after[id].date).toBe(before[id].date)
+      }
+      const others = Object.keys(before).filter(id => !ids.includes(id))
+      for (const id of others) expect(after[id].title).toBe(before[id].title)
+      // nothing typed: it says so and writes nothing
+      await dialog.locator('input[name="title"]').fill('')
+      await dialog.getByRole('button', { name: 'Apply' }).click()
+      await dialog.getByText(/Fill in what is to change/).waitFor()
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      // changing the search drops the rows that left it from the selection
+      await page.getByRole('searchbox', { name: 'Find by author or title' }).fill('zzz-nothing')
+      await expect.poll(() => page.locator('.selbar .picked').textContent()).toBe('')
     } finally {
       await browser.close()
     }

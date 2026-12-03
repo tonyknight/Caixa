@@ -55,6 +55,20 @@
   var above = make("li", "spacer"), below = make("li", "spacer");
   above.setAttribute("aria-hidden", "true"); below.setAttribute("aria-hidden", "true");
   var pitch = 0, from = -1, upto = -1, loading = false;
+  var rowSearch = document.querySelector("form.rowsearch");
+  var rsField = rowSearch && rowSearch.querySelector(".rs-field"), rsText = rowSearch && rowSearch.querySelector(".rs-text");
+  if (rowSearch) {
+    rowSearch.hidden = false;
+    rowSearch.addEventListener("submit", function (event) { event.preventDefault(); });
+    rsField.addEventListener("change", function () { apply(); });
+    rsText.addEventListener("input", function () { apply(); });
+  }
+  // what a row is searched by (kept on the row, folded once): its identity (the author) or its title
+  function authorOf(el) { if (el._author === undefined) el._author = plain(el.getAttribute("data-identity") || ""); return el._author; }
+  function titleOf(el) {
+    if (el._title === undefined) { var link = el.querySelector("a.open-document"); el._title = plain(link ? link.textContent : ""); }
+    return el._title;
+  }
   function text(el) { return el.getAttribute("data-words") || ""; }
   function category(el) { return el.getAttribute("data-category") || "unassigned"; }
   function matches(el, ignoreGroup) {
@@ -67,7 +81,11 @@
     }
     var typed = plain(filter.value).split(/\s+/).filter(Boolean);
     var words = plain(text(el) + " " + (el.getAttribute("data-identity") || ""));
-    return typed.every(function (word) { return words.indexOf(word) >= 0; });
+    if (!typed.every(function (word) { return words.indexOf(word) >= 0; })) return false;
+    var asked = rsText ? plain(rsText.value).split(/\s+/).filter(Boolean) : [];
+    if (!asked.length) return true;
+    var hay = rsField.value === "title" ? titleOf(el) : authorOf(el);
+    return asked.every(function (word) { return hay.indexOf(word) >= 0; });
   }
   function measure() {
     if (pitch) return;
@@ -96,8 +114,28 @@
     list.textContent = "";
     list.appendChild(fragment);
   }
+  // --- the rows chosen to be corrected together (served, not read-only) ---
+  var selbar = document.querySelector(".selbar"), pickAll = selbar && selbar.querySelector(".pick-all"), lastPicked = null;
+  function isPicked(el) { return el.classList.contains("picked"); }
+  function setPicked(el, on) {
+    el.classList.toggle("picked", on);
+    var box = el.querySelector("input.pick");
+    if (box) box.checked = on;
+  }
+  function pickedRows() { return rows.filter(isPicked); }
+  function selection() {
+    if (!selbar) return;
+    var n = pickedRows().length, all = shown.length > 0 && shown.every(isPicked);
+    selbar.querySelector(".picked").textContent = n ? n.toLocaleString() + " selected" : "";
+    selbar.querySelector(".shown").textContent = "(" + shown.length.toLocaleString() + ")";
+    pickAll.checked = all;
+    pickAll.indeterminate = !all && n > 0;
+  }
   function apply() {
     shown = rows.filter(function (el) { return matches(el, false); });
+    var inView = new Set(shown);
+    rows.forEach(function (el) { if (isPicked(el) && !inView.has(el)) setPicked(el, false); });  // (only what is shown stays chosen)
+    selection();
     var counts = { all: 0 };
     rows.forEach(function (el) {
       if (!matches(el, true)) return;
@@ -326,11 +364,29 @@
   }
   if (WRITABLE) {
     list.classList.add("can-correct");
+    selbar.hidden = false;
+    selection();
+    pickAll.addEventListener("change", function () {
+      shown.forEach(function (el) { setPicked(el, pickAll.checked); });
+      lastPicked = null;
+      selection();
+    });
+    list.addEventListener("click", function (event) {
+      var box = event.target.closest ? event.target.closest("input.pick") : null;
+      if (!box) return;
+      var row = box.closest(".drow"), on = box.checked;
+      if (event.shiftKey && lastPicked && shown.indexOf(lastPicked) >= 0 && shown.indexOf(row) >= 0) {  // a range, as in the index
+        var a = shown.indexOf(lastPicked), b = shown.indexOf(row);
+        shown.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (el) { setPicked(el, on); });
+      } else setPicked(row, on);
+      lastPicked = row;
+      selection();
+    });
     var dialog = null, counter = 0;
-    var correcting = function (item, title) {
+    var correcting = function (item, title, many) {  // `many`: the items of the rows chosen, or null for one
       if (!dialog) {
         dialog = make("dialog", "correct-dialog");
-        dialog.innerHTML = '<form method="dialog"><h2></h2>' +
+        dialog.innerHTML = '<form method="dialog"><h2></h2><p class="note" hidden></p>' +
           '<label>Author<input name="author" autocomplete="off"></label>' +
           '<label>Date<input name="date" placeholder="YYYY, YYYY-MM or YYYY-MM-DD" autocomplete="off"></label>' +
           '<label>Title<input name="title" autocomplete="off"></label>' +
@@ -344,19 +400,34 @@
         });
         dialog.querySelector("form").addEventListener("submit", function (event) {
           event.preventDefault();
-          var params = { item_id: dialog.getAttribute("data-item") };
+          var group = dialog._many, said = dialog.querySelector(".said");
+          var params = group ? { item_ids: group } : { item_id: dialog.getAttribute("data-item") };
+          var typed = 0;
           Array.prototype.forEach.call(dialog.querySelectorAll("[name]"), function (field) {
-            if (field.value.trim() && field.value.trim() !== (field.getAttribute("data-was") || "")) params[field.name] = field.value.trim();
+            // only what was changed in this edit is written: for one document, what differs from what it had; for
+            // several, what was filled in (they have no one value to compare with)
+            if (field.value.trim() && (group || field.value.trim() !== (field.getAttribute("data-was") || ""))) { params[field.name] = field.value.trim(); typed += 1; }
           });
-          var said = dialog.querySelector(".said");
+          if (group && !typed) { said.textContent = "Fill in what is to change: the other fields stay as each document has them."; return; }
           said.textContent = "Filing\u2026";
+          if (group) {
+            rpc("documents.update.many", params).then(function (result) {
+              said.textContent = result.updated.toLocaleString() + " document" + (result.updated === 1 ? "" : "s") + " filed" +
+                (result.failed.length ? "; " + result.failed.length + " could not be: " + result.failed[0].error : "") + ". The pages show it after Update the pages.";
+            }, function (error) { said.textContent = error.message; });
+            return;
+          }
           rpc("documents.update", params).then(function (result) {
             said.textContent = "Filed as " + result.document.file_path + ". The pages show it after Update the pages.";
           }, function (error) { said.textContent = error.message; });
         });
       }
+      dialog._many = many && many.length > 1 ? many : null;
       dialog.setAttribute("data-item", item);
-      dialog.querySelector("h2").textContent = "Correct " + title;
+      dialog.querySelector("h2").textContent = dialog._many ? "Correct " + dialog._many.length.toLocaleString() + " selected documents" : "Correct " + title;
+      var note = dialog.querySelector(".note");
+      note.hidden = !dialog._many;
+      note.textContent = dialog._many ? "Fill in only what is to change in every one of them. The fields you leave empty stay as each document has them." : "";
       dialog.querySelector(".said").textContent = "";
       Array.prototype.forEach.call(dialog.querySelectorAll("datalist"), function (d) { d.parentNode.removeChild(d); });
       Array.prototype.forEach.call(dialog.querySelectorAll("input[name]"), function (input) { input.value = ""; input.removeAttribute("list"); input.removeAttribute("data-typed"); });
@@ -366,7 +437,7 @@
       dialog.showModal();
       rpc("documents.candidates", { item_id: item }).then(function (told) {
         Array.prototype.forEach.call(dialog.querySelectorAll("input[name]"), function (input) {
-          var now = told.document[input.name] || "";
+          var now = dialog._many ? "" : told.document[input.name] || "";  // (several: nothing is filled in)
           if (!input.getAttribute("data-typed")) input.value = now;  // (what the owner has already typed stays)
           input.setAttribute("data-was", now);
           var found = told.candidates[input.name] || [];
@@ -382,15 +453,17 @@
         told.types.forEach(function (kind) {
           var option = make("option", "", kind.label); option.value = kind.value; select.appendChild(option);
         });
-        if (!select.getAttribute("data-typed")) select.value = told.document.type || "";
-        select.setAttribute("data-was", told.document.type || "");
+        var type = dialog._many ? "" : told.document.type || "";
+        if (!select.getAttribute("data-typed")) select.value = type;
+        select.setAttribute("data-was", type);
       }, function (error) { dialog.querySelector(".said").textContent = error.message; });
     };
     list.addEventListener("click", function (event) {
       var button = event.target.closest ? event.target.closest("button.correct") : null;
       if (!button) return;
       var row = button.closest(".drow");
-      correcting(row.getAttribute("data-item"), (row.querySelector("a.open-document") || row).textContent);
+      var chosen = isPicked(row) ? pickedRows().map(function (el) { return el.getAttribute("data-item"); }) : [];
+      correcting(row.getAttribute("data-item"), (row.querySelector("a.open-document") || row).textContent, chosen.length > 1 ? chosen : null);
     });
   }
 

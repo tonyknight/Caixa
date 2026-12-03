@@ -1111,6 +1111,15 @@ documents, with page snippets, and **Ask** answers from them with checked citati
 opens the PDF over the page; its identity links to the identity's page. With scripts off the first
 60 rows and their links work.
 
+**Finding and correcting several documents.** Below the filters, a search bar with a menu (**Author** or
+**Title**) narrows the rows to those whose author, or title, has the words typed (accents and case aside); the
+buttons' counts follow it. With Caixa running, each row has a box to choose it and **Select all** above the
+first row chooses every row the filters leave (Shift-click on a box chooses a range); what a new filter
+leaves out is no longer chosen. **Correct** on one of the chosen rows opens the form for all of them: fill in
+only what is to change (author, date, title or type) and **Apply** writes exactly those fields to every chosen
+document, each filed and named as for one document; the empty fields leave each document as it is. From the
+folder, or read-only, there are no boxes and no Correct.
+
 ### Opened from the folder, with Caixa, and read-only
 
 | | Opened from the folder | `caixa serve` | `caixa serve --read-only` |

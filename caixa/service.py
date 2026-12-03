@@ -2058,6 +2058,56 @@ class Service:
             pending = box.pending()
         return {"document": found, "moved": len(moves), "pending": pending}
 
+    @method("documents.update.many", write=True)
+    def documents_update_many(
+        self,
+        item_ids: list[str],
+        author: Optional[str] = None,
+        date: Optional[str] = None,
+        title: Optional[str] = None,
+        type: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """The owner corrects several documents at once: each value given (and only those) is
+        written to every document named, as `documents.update` does for one. A value that cannot
+        be used refuses the whole request before anything changes; a document that is not there
+        is told in `failed` and the others are done."""
+        from caixa.documents.corrections import CorrectionError, _checked, correct
+        from caixa.documents.pages import draw_documents
+
+        box = self._require_box()
+        ids = list(dict.fromkeys(str(i) for i in item_ids or []))
+        if not ids:
+            raise ServiceError("invalid_params", "No document was chosen.")
+        try:
+            if not _checked(author, date, title, type):
+                raise CorrectionError("Nothing was changed: give an author, a date, a title or a type.")
+        except CorrectionError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        moves: list[tuple[str, str]] = []
+        failed: list[dict[str, str]] = []
+        done: list[str] = []
+        with box.master() as master:
+            for item in ids:
+                try:
+                    moves += correct(box, master, item, author, date, title, type)
+                    done.append(item)
+                except KeyError:
+                    failed.append({"item_id": item, "error": f"There is no document {item}."})
+                except CorrectionError as error:
+                    failed.append({"item_id": item, "error": str(error)})
+            master.commit()
+        undo.note_moves(box, moves)
+        if done:
+            if self.batch_pages:
+                pending = box.add_pending("pages")
+                self._announce("pages.pending", pending)
+            else:
+                draw_documents(box)
+                pending = box.pending()
+        else:
+            pending = box.pending()
+        return {"updated": len(done), "failed": failed, "moved": len(moves), "pending": pending}
+
     # --- Identities: the names imports found (InterfaceUpdates R10) -------------------------
 
     @method("identities.names")
