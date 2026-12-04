@@ -5,7 +5,10 @@ case, spacing and accents aside (`match`); a name that would match two people ma
 
 `link_documents` records, in `item_people`, every document's author that is a person of the box
 as `author`, and every person the model found named in it (its `person` fields) as `mentioned`.
-The owner is never linked: every document in the box is theirs. Only those two roles of a
+The owner is linked as the author of the documents they wrote (a document they only name is not
+linked to them: they are named in everything). `mentioned` links are made only when the setting
+`documents.mentions` is on (it is off: a name the model found written in a document is often not who
+it is about); an identity the owner's tags name is linked as `named` either way. Only those roles of a
 document are kept up to date here; any other is left as it is. It runs before the document pages
 are drawn, so an import, a reading, a correction or a renamed author keeps the links current; when
 they change and the box has person pages, a change waits for **Update the pages**.
@@ -57,7 +60,9 @@ def match(master: Master, name: str) -> Optional[int]:
     return _names(master).get(_fold(name))
 
 
-def _wanted(master: Master, named: dict[str, set[int]]) -> dict[str, set[tuple[int, str]]]:
+def _wanted(
+    master: Master, named: dict[str, set[int]], mentions: bool = False
+) -> dict[str, set[tuple[int, str]]]:
     names = _names(master)
     owner = master.owner_id()
     db = master.connection
@@ -68,11 +73,12 @@ def _wanted(master: Master, named: dict[str, set[int]]) -> dict[str, set[tuple[i
         "SELECT d.item_id, a.name, a.person_id FROM documents d JOIN authors a ON a.id = d.author_id"
     ):  # the author's identity first (`caixa.identities.authors`), else a person of that name
         person = int(identity) if identity is not None else names.get(_fold(str(author)))
-        if person is not None and person != owner:
-            wanted[str(item)].add((person, "author"))
+        if person is not None:
+            wanted[str(item)].add((person, "author"))  # (the owner too: documents they wrote)
     for item, value in db.execute(
         "SELECT DISTINCT item_id, value FROM document_fields "
-        "WHERE field = 'person' AND state != 'rejected' AND value IS NOT NULL"
+        "WHERE field = 'person' AND state != 'rejected' AND value IS NOT NULL AND ?",
+        (1 if mentions else 0,),
     ):
         person = names.get(_fold(str(value)))
         if person is None or person == owner or str(item) not in wanted:
@@ -108,7 +114,10 @@ def link_documents(box: Box, announce: bool = True) -> set[int]:
             ROLES,
         ):
             have[str(item)].add((int(person), str(role)))
-        for item, links in _wanted(master, named).items():
+        from caixa import settings as box_settings
+
+        mentions = bool(box_settings.load(box).get("documents.mentions"))
+        for item, links in _wanted(master, named, mentions).items():
             for person, role in have.get(item, set()) - links:
                 db.execute(
                     "DELETE FROM item_people WHERE item_id = ? AND person_id = ? AND role = ?",
@@ -148,7 +157,7 @@ def _links(box: Box) -> dict[str, list[dict[str, Any]]]:
                 "SELECT p.name, ip.role, d.title, d.date, d.original_filename, i.file_path "
                 "FROM item_people ip JOIN people p ON p.id = ip.person_id "
                 "JOIN documents d ON d.item_id = ip.item_id JOIN items i ON i.id = d.item_id "
-                f"WHERE ip.role IN ({_ROLE_MARKS}) AND p.is_owner = 0 "
+                f"WHERE ip.role IN ({_ROLE_MARKS}) AND (p.is_owner = 0 OR ip.role = 'author') "
                 "ORDER BY p.name, d.date IS NULL, d.date DESC, d.title",
                 ROLES,
             ).fetchall()

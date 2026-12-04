@@ -181,6 +181,17 @@ SCHEMA: dict[str, Any] = {
                 "on the internet, whatever the summaries allow."
             ),
         },
+        "documents.mentions": {
+            "type": "boolean",
+            "default": False,
+            "title": "Link a document to the people it names",
+            "description": (
+                "Off: a document belongs to the identity of its author, and to the identities "
+                "your own tags name. On: it is also linked to every identity whose name the model "
+                "found written in it (an addressee, a signatory, a name in a list), shown as "
+                "\"names them\". Those matches are often not who the document is about."
+            ),
+        },
         "documents.embedding_model": {
             "type": "string",
             "default": "",

@@ -627,9 +627,13 @@ caixa documents authors --box ~/Our\ Box                       # list, rename ID
 **People.** A document's author is a **name found for an identity**, handled like a name from any
 other source (see *Naming the people* and *Names to match* below): nothing is made for it. If the
 name is the name of an identity (or one of its names), or you match it in Names to match, the
-document is that identity's and takes its category; until then the name waits. The people the
-model found named in a document are linked to it too. The owner is not linked: every document is
-theirs. With **Update the pages**, the identities' pages list their documents with **Open**.
+document is that identity's and takes its category; until then the name waits. That includes the
+owner: a document whose author is the owner's identity is listed on their page and counted in their tile
+(a document that only names them is not, as they are named in everything). The people the model found
+written in a document are **not** linked to it unless the setting *Link a document to the people it names*
+is on (`documents.mentions`; off by default, because a name found in a document, such as an addressee or a
+signatory, is often not who it is about); what you tag a document with, if a tag names an identity, still
+links it. With **Update the pages**, the identities' pages list their documents with **Open**.
 
 **Names the first import made by itself.** An early version made an identity of every author it
 found, with no category. They are told in Names to match ("… identities were made automatically …")
