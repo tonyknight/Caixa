@@ -2202,9 +2202,15 @@ class Service:
         if busy:
             raise ServiceError("busy", "An import is running. Wait for it to finish, then remove the PDFs.")
         done = clear_documents(box)
-        draw_documents(box)  # (a box of PDFs alone: its small index and no PDF page)
-        job = self._refresh_job("pages") if self._people_aware() else None
-        return {**done, "job": job}
+        waiting = box.pending()
+        if self._people_aware():
+            # drawn now, not queued: the command line has no worker to run a job, and the sidebar and the
+            # tiles must stop pointing at pages that are gone
+            self._refresh_all(box, lambda step: None, "pages")
+        else:
+            draw_documents(box)  # (a box of PDFs alone: its small index and no PDF page)
+        box.take_pending(waiting)
+        return {**done, "pending": box.pending()}
 
     # --- Identities: the names imports found (InterfaceUpdates R10) -------------------------
 

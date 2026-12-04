@@ -76,3 +76,28 @@ def test_it_waits_for_a_running_import(service: Service, tmp_path: Path) -> None
         assert error.kind == "busy"
     finally:
         service.wait(job["id"], 120)
+
+
+def test_the_index_and_its_sidebar_are_drawn_again_in_a_box_with_messages(tmp_path: Path, fixture_family: object) -> None:
+    """A maintainer's report (2026-12-04): after `caixa documents clear` the PDF entry stayed in the sidebar
+    and led nowhere. The CLI's service has no worker to run a queued redraw, so it is drawn at once."""
+    from fixtures import family
+
+    family_pdfs = build_organized(tmp_path / "organized")
+    made = Service(roots=[tmp_path])
+    try:
+        made.box_create(str(tmp_path / "Box"), name="Our box", owner=family.OWNER.name)
+        made.call("settings.set", {"values": {"documents.ocr": False, "documents.enrich": False}})
+        chat = str(fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt")  # type: ignore[attr-defined]
+        assert made.wait(made.import_start("whatsapp", chat)["id"], 120)["status"] == "done"
+        assert made.wait(made.import_start("pdf", str(family_pdfs.root), {"organized": True})["id"], 120)["status"] == "done"
+        index = tmp_path / "Box" / "index.html"
+        assert "Documents/PDF/PDF.html" in index.read_text(encoding="utf-8")  # (the sidebar leads to the PDF page)
+        made.call("documents.clear", {})
+        assert not (tmp_path / "Box" / "Documents").exists()
+        assert "Documents/PDF/PDF.html" not in index.read_text(encoding="utf-8")
+        assert made._require_box().pending()["changes"] == 0
+        again = made.call("documents.clear", {})  # (run again on a box already cleared: it draws what is stale)
+        assert again["documents"] == 0
+    finally:
+        made.close()
