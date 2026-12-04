@@ -2113,6 +2113,65 @@ class Service:
             pending = box.pending()
         return {"updated": len(done), "failed": failed, "moved": len(moves), "pending": pending}
 
+    @method("documents.ungroup", write=True)
+    def documents_ungroup(
+        self, item_ids: Optional[list[str]] = None, authors: Optional[list[str]] = None
+    ) -> dict[str, Any]:
+        """Documents have no author after all (a generic name such as Cover or Misc grouped
+        documents that have nothing to do with each other): the documents named in `item_ids`, and
+        every document of the authors named in `authors` (an identity's own name, or a name found
+        in PDFs), are filed in Unrecognized, to be corrected one by one or in groups. An author
+        left with no document is forgotten, and an identity nobody touched that was made for it."""
+        from caixa.documents.corrections import forget_empty, ungroup
+        from caixa.documents.pages import draw_documents
+
+        box = self._require_box()
+        if not item_ids and not authors:
+            raise ServiceError("invalid_params", "Name the documents, or the authors, to ungroup.")
+        moves: list[tuple[str, str]] = []
+        failed: list[dict[str, str]] = []
+        done: list[str] = []
+        with box.master() as master:
+            ids = [str(i) for i in item_ids or []]
+            for name in authors or []:
+                author = document_records.find_author(master, str(name))
+                if author is None:
+                    failed.append({"item_id": str(name), "error": f"There is no author '{name}'."})
+                    continue
+                ids += [
+                    str(r[0]) for r in master.connection.execute(
+                        "SELECT item_id FROM documents WHERE author_id = ?", (author,)
+                    )
+                ]  # fmt: skip
+            touched = [
+                int(r[0]) for item in dict.fromkeys(ids)
+                for r in master.connection.execute(
+                    "SELECT author_id FROM documents WHERE item_id = ? AND author_id IS NOT NULL", (item,)
+                )
+            ]  # fmt: skip
+            for item in dict.fromkeys(ids):
+                try:
+                    moves += ungroup(box, master, item)
+                    done.append(item)
+                except KeyError:
+                    failed.append({"item_id": item, "error": f"There is no document {item}."})
+            gone = forget_empty(master, touched)
+            master.commit()
+            if gone:
+                owner_file.save(box, master)
+                undo.note_people_change(box)
+        undo.note_moves(box, moves)
+        if done:
+            if self.batch_pages:
+                pending = box.add_pending("pages")
+                self._announce("pages.pending", pending)
+            else:
+                draw_documents(box)
+                pending = box.pending()
+        else:
+            pending = box.pending()
+        return {"ungrouped": len(done), "failed": failed, "moved": len(moves), "forgotten": gone, "pending": pending}
+
     # --- Identities: the names imports found (InterfaceUpdates R10) -------------------------
 
     @method("identities.names")

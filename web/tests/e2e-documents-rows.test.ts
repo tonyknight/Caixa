@@ -99,6 +99,38 @@ run('The documents view as rows, from disk', () => {
     }
   }, 120_000)
 
+  it('groups the documents by identity with the toggle, and offers nothing to change from disk', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 3000 } })
+      await page.goto(pathToFileURL(join(box, 'Documents', 'PDF', 'PDF.html')).href)
+      await page.locator('.drow').first().waitFor()
+      await expect.poll(() => page.locator('.selbar .shown').textContent()).toMatch(/^\(\d+\)$/)
+      const total = Number((await page.locator('.selbar .shown').textContent())!.replace(/\D/g, ''))
+      const names = new Set(await page.locator('.drow').evaluateAll((els: HTMLElement[]) => els.map(e => e.getAttribute('data-identity'))))
+      expect(await page.locator('.vm-list').getAttribute('data-on')).toBe('true')
+      await page.getByRole('button', { name: /Group the documents by identity/ }).click()
+      await page.locator('.ptile').first().waitFor()
+      expect(await page.locator('.drows').isHidden()).toBe(true)
+      expect(await page.locator('.vm-people').getAttribute('data-on')).toBe('true')
+      expect(await page.locator('.ptile').count()).toBe(names.size)
+      const counts = (await page.locator('.ptile .pcount').allTextContents()).map(t => Number(t.replace(/\D/g, '')))
+      expect(counts.reduce((a, b) => a + b, 0)).toBe(total)
+      expect(await page.locator('.headline').textContent()).toContain(`${names.size} ${names.size === 1 ? 'identity' : 'identities'}`)
+      expect(await page.locator('.ptile .pname[readonly]').count()).toBe(names.size)   // nothing to change from disk
+      expect(await page.locator('.ptile .pungroup').count()).toBe(0)
+      // a tile's face lists its documents
+      const named = page.locator('.ptile', { hasNot: page.locator('.pname[value="Unrecognized"]') }).first()
+      const who = (await named.getAttribute('data-name'))!
+      await named.locator('.pface').click()
+      await page.locator('.drow').first().waitFor()
+      expect(await page.locator('.drows').isVisible()).toBe(true)
+      expect(await page.locator('.rs-text').inputValue()).toBe(who)
+      for (const identity of await page.locator('.drow').evaluateAll((els: HTMLElement[]) => els.map(e => e.getAttribute('data-identity')))) expect(identity!.toLowerCase()).toContain(who.toLowerCase().split(' ')[0])
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
   it('opens a row\'s PDF over the page', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
@@ -249,6 +281,69 @@ run('The documents view as rows, served', () => {
       // changing the search drops the rows that left it from the selection
       await page.getByRole('searchbox', { name: 'Find by author or title' }).fill('zzz-nothing')
       await expect.poll(() => page.locator('.selbar .picked').textContent()).toBe('')
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
+  it('shows the people, corrects whose documents they are, merges by dropping, and ungroups', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/Documents/PDF/PDF.html`)
+      await page.locator('.drow').first().waitFor()
+      const docs = async () => (await running.rpc('documents.list', {})).result.documents as { item_id: string; author: string | null }[]
+      const tiles = page.locator('.ptile')
+      const named = () => page.locator('.ptile:not([data-name="Unrecognized"])')
+      await page.getByRole('button', { name: /Group the documents by identity/ }).click()
+      await tiles.first().waitFor()
+      // the field: a name that is no identity makes one, and the tile follows
+      const first = named().first()
+      const was = (await first.getAttribute('data-name'))!
+      const n = Number((await first.locator('.pcount').textContent())!.replace(/\D/g, ''))
+      const field = first.locator('.pname')
+      await field.fill('Mercearia Nova')
+      await field.press('Enter')
+      await page.locator('.page-note.on', { hasText: 'Mercearia Nova' }).waitFor()
+      await page.locator('.ptile[data-name="Mercearia Nova"]').waitFor()
+      expect((await docs()).filter(d => d.author === 'Mercearia Nova').length).toBe(n)
+      expect(await page.locator(`.ptile[data-name="${was}"]`).count() + (await docs()).filter(d => d.author === was).length).toBe(0)
+      expect(((await running.rpc('people.list', {})).result.people as { name: string }[]).map(p => p.name)).toContain('Mercearia Nova')
+      // the lookup offers the identities
+      const offered = await page.locator('datalist#people-known option').evaluateAll((os: HTMLOptionElement[]) => os.map(o => o.value))
+      expect(offered).toContain('Mercearia Nova')
+      // dropping a tile on another merges them
+      const others = (await named().evaluateAll((els: HTMLElement[]) => els.map(e => e.getAttribute('data-name')!))).filter(x => x !== 'Mercearia Nova')
+      expect(others.length).toBeGreaterThan(0)
+      const into = others[0]
+      const before = (await docs()).filter(d => d.author === into).length
+      await page.locator('.ptile[data-name="Mercearia Nova"] .pface').dragTo(page.locator(`.ptile[data-name="${into}"]`))
+      await page.locator('.page-note.on', { hasText: `Mercearia Nova is now part of ${into}` }).waitFor()
+      await expect.poll(async () => await page.locator('.ptile[data-name="Mercearia Nova"]').count()).toBe(0)
+      const after = await docs()
+      expect(after.filter(d => d.author === into).length).toBe(before + n)
+      expect(after.filter(d => d.author === 'Mercearia Nova').length).toBe(0)
+      expect(Number((await page.locator(`.ptile[data-name="${into}"] .pcount`).textContent())!.replace(/\D/g, ''))).toBe(before + n)
+      // Unrecognized cannot be dragged or dropped on, and cannot be edited
+      expect(await page.locator('.ptile[data-name="Unrecognized"] .pface[draggable="true"]').count()).toBe(0)
+      // Ungroup: the documents have no author and wait in Unrecognized
+      const unrecognized = async () => (await docs()).filter(d => !d.author).length
+      const freed = await unrecognized()
+      await page.locator(`.ptile[data-name="${into}"] .pungroup`).click()
+      await page.locator('.page-note.on', { hasText: 'ungrouped' }).waitFor()
+      await page.locator('.ptile[data-name="Unrecognized"]').waitFor()
+      expect(await unrecognized()).toBe(freed + before + n)
+      expect(await page.locator(`.ptile[data-name="${into}"]`).count()).toBe(0)
+      const loose = Number((await page.locator('.ptile[data-name="Unrecognized"] .pcount').textContent())!.replace(/\D/g, ''))
+      expect(loose).toBe(await unrecognized())
+      // the list: chosen rows are ungrouped too
+      await page.getByRole('button', { name: /Group the documents by identity/ }).click()
+      await page.locator('.drow').first().waitFor()
+      const row = page.locator('.drow:not([data-identity="Unrecognized"])').first()
+      const item = (await row.getAttribute('data-item'))!
+      await row.locator('input.pick').check()
+      await page.getByRole('button', { name: 'Ungroup', exact: true }).click()
+      await page.locator('.page-note.on', { hasText: '1 document ungrouped' }).waitFor()
+      expect((await docs()).find(d => d.item_id === item)!.author).toBeFalsy()
     } finally {
       await browser.close()
     }

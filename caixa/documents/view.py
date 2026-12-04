@@ -123,6 +123,7 @@ def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], fol
         "year": date[:4] if date[:4].isdigit() else "",
         "category": category,
         "identity": identity,
+        "matched": bool(about.get("matched")) and not unrecognized,
         "path": "Unrecognized" if unrecognized else str(about.get("path") or "Unrecognized"),
         "identity_href": quote(os.path.relpath(href, folder).replace(os.sep, "/"), safe="/()") if href else "",
         "tags": list(tags),

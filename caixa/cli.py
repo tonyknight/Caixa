@@ -182,6 +182,13 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--title", help="what it is, in a few words")
     fix.add_argument("--type", help="statement, bill, invoice, insurance, tax, …")
     _box_argument(fix)
+    loose = document_commands.add_parser(
+        "ungroup",
+        help="documents have no author after all: file them in Unrecognized (--author NAME for all of an author's)",
+    )
+    loose.add_argument("item_ids", nargs="*", help="the documents' ids")
+    loose.add_argument("--author", action="append", default=[], help="every document of this author (repeat)")
+    _box_argument(loose)
     waiting = document_commands.add_parser("review", help="the documents waiting for you, and why")
     _box_argument(waiting)
     tags = document_commands.add_parser(
@@ -1000,6 +1007,16 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         )
         print(json.dumps(changed, indent=2) if args.json else
               f"Filed as {changed['document']['file_path']}.")  # fmt: skip
+        return 0
+    if args.action == "ungroup":
+        done = _open(args).documents_ungroup(args.item_ids or None, args.author or None)
+        if args.json:
+            _print_json(done)
+        else:
+            print(f"{_plural(done['ungrouped'], 'document')} ungrouped, filed in Unrecognized"
+                  f" ({_plural(done['moved'], 'file')} moved).")  # fmt: skip
+            for one in done["failed"]:
+                print(f"  {one['item_id']}: {one['error']}")
         return 0
     if args.action == "review":
         listing = _open(args, read_only=True).documents_review()

@@ -22,7 +22,7 @@
   var chosenBox = document.querySelector(".chosen");
   var years = JSON.parse(strip.getAttribute("data-years") || "[]");
   var size = parseInt(strip.getAttribute("data-window"), 10) || 5;
-  var state = { group: "all", tags: [], mode: "or", years: [], start: Math.max(0, years.length - size), pop: "" };
+  var state = { group: "all", tags: [], mode: "or", years: [], start: Math.max(0, years.length - size), pop: "", view: "list" };
   var heat = document.querySelector(".heatgrid"), heatYears = document.querySelector(".heatyears");
   var SERVED = /^https?:$/.test(location.protocol), PREFIX = "Caixa.piece(", MARGIN = 10;
   var Caixa = window.Caixa = window.Caixa || {}, waiting = Caixa.waiting = Caixa.waiting || {};
@@ -97,6 +97,7 @@
   }
   // attach only the rows around the screen
   function place() {
+    if (state.view === "people") return;
     if (!shown.length) { list.textContent = ""; from = upto = -1; return; }
     measure();
     var top = list.getBoundingClientRect().top + window.pageYOffset;
@@ -130,6 +131,8 @@
     selbar.querySelector(".shown").textContent = "(" + shown.length.toLocaleString() + ")";
     pickAll.checked = all;
     pickAll.indeterminate = !all && n > 0;
+    var loose = selbar.querySelector(".ungroup-picked");
+    if (loose) loose.hidden = !n;
   }
   function apply() {
     shown = rows.filter(function (el) { return matches(el, false); });
@@ -146,12 +149,19 @@
       var n = button.querySelector(".cnt");
       if (n) n.textContent = (counts[button.getAttribute("data-group")] || 0).toLocaleString();
     });
-    headline.textContent = (state.years.length ? state.years.slice().sort().join(", ") : "Every year") + " \u00b7 " + shown.length.toLocaleString() + " document" + (shown.length === 1 ? "" : "s") + (loading ? " (reading the rest\u2026)" : "");
+    var who = "";
+    if (state.view === "people") {
+      var seen = new Set();
+      shown.forEach(function (el) { seen.add(el.getAttribute("data-identity")); });
+      who = " in " + seen.size.toLocaleString() + (seen.size === 1 ? " identity" : " identities");
+    }
+    headline.textContent = (state.years.length ? state.years.slice().sort().join(", ") : "Every year") + " \u00b7 " + shown.length.toLocaleString() + " document" + (shown.length === 1 ? "" : "s") + who + (loading ? " (reading the rest\u2026)" : "");
     heatMap();
     none.hidden = shown.length !== 0 || loading;
     chosen();
     from = upto = -1;
-    place();  // (last: the chips and the heat map above may have moved the list)
+    if (state.view === "people") drawPeople();
+    else place();  // (last: the chips and the heat map above may have moved the list)
   }
   var scheduled = false;
   function soon() { if (!scheduled) { scheduled = true; window.requestAnimationFrame(function () { scheduled = false; place(); }); } }
@@ -350,6 +360,188 @@
   years_();
   apply();
 
+  // --- People: the same documents, grouped by the identity each belongs to ---
+  // An identity's tile shows its documents' count and where it is sorted. Served, a tile's field corrects
+  // whose they are (an identity known, or a new name that makes one) and a tile dropped on another merges them;
+  // what is done shows at once, and the pages show it after Update the pages.
+  var peopleBox = document.querySelector(".people");
+  var viewSwitch = rowSearch && rowSearch.querySelector(".view-switch");
+  var TILES = 120, tileLimit = TILES, dragging = "", knownNames = [];
+  var LOOSE = "Unrecognized";
+  function canEdit() { return SERVED && location.pathname.indexOf("/box/") === 0 && !/(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie); }
+  function itemOf(el) { return el.getAttribute("data-item"); }
+  function identityOf(el) { return el.getAttribute("data-identity") || LOOSE; }
+  function profileOf(el) { return { category: el.getAttribute("data-category") || "", matched: !!el.getAttribute("data-matched"), path: (el.querySelector(".path") || {}).textContent || "" }; }
+  var NEW = { category: "", matched: true, path: "Unassigned" }, NOBODY = { category: "unrecognized", matched: false, path: LOOSE };
+  function firstOf(name) { var key = plain(name); return rows.filter(function (el) { return plain(identityOf(el)) === key; })[0]; }
+  // rows now belong to `name` (what the page will say after the next update, said now)
+  function recast(group, name, profile) {
+    group.forEach(function (el) {
+      el.setAttribute("data-identity", name); el.setAttribute("data-category", profile.category); el.setAttribute("data-matched", profile.matched ? "1" : "");
+      el._author = undefined;
+      var dot = el.querySelector(".cdot"); if (dot) dot.className = "cdot c-" + (profile.category || "unassigned");
+      var link = el.querySelector(".identity"); if (link) link.parentNode.replaceChild(make("span", "identity", name), link);
+      var path = el.querySelector(".path"); if (path) path.textContent = profile.path;
+    });
+  }
+  function initials(name) {
+    var words = name.replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
+    if (!words.length) return "?";
+    return (words[0].charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : words[0].charAt(1))).toUpperCase();
+  }
+  function groups() {
+    var by = Object.create(null), order = [];
+    shown.forEach(function (el) {
+      var name = identityOf(el), one = by[name];
+      if (!one) { one = by[name] = Object.assign({ name: name, rows: [] }, profileOf(el)); one.category = category(el); order.push(one); }
+      one.rows.push(el);
+    });
+    order.sort(function (a, b) {
+      if (a.name === LOOSE) return 1;
+      if (b.name === LOOSE) return -1;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    });
+    return order;
+  }
+  function openList(name) {  // a tile's face: its documents, as the list
+    var all = filters.querySelector('[data-group="all"]');
+    state.group = "all";
+    Array.prototype.forEach.call(filters.querySelectorAll("[data-group]"), function (b) { b.setAttribute("aria-pressed", b === all ? "true" : "false"); });
+    rsField.value = "author"; rsText.value = name;
+    setView("list");
+  }
+  function tile(group) {
+    var loose = group.name === LOOSE, edit = canEdit() && !loose, n = group.rows.length;
+    var box = make("div", "ptile"); box.setAttribute("data-name", group.name);
+    var face = make("div", "pface c-" + (group.category || "unassigned"), initials(group.name));
+    face.setAttribute("role", "button"); face.tabIndex = 0; face.title = "Show the documents as a list";
+    face.setAttribute("aria-label", "List the documents of " + group.name);
+    face.addEventListener("click", function () { openList(group.name); });
+    face.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openList(group.name); } });
+    box.appendChild(face);
+    box.appendChild(make("span", "pcount", n.toLocaleString() + " document" + (n === 1 ? "" : "s")));
+    var field = make("input", "pname"); field.value = group.name; field.autocomplete = "off"; field.readOnly = !edit;
+    field.setAttribute("aria-label", "Identity of the documents of " + group.name);
+    if (edit) {
+      field.setAttribute("list", "people-known");
+      field.addEventListener("change", function () { retarget(group, field); });
+      field.addEventListener("keydown", function (event) { if (event.key === "Escape") { field.value = group.name; field.blur(); } });
+    }
+    box.appendChild(field);
+    box.appendChild(make("small", "ppath", loose ? "" : group.path));
+    if (edit) {
+      var out = make("button", "pungroup", "Ungroup"); out.type = "button";
+      out.title = "They have no author after all: file them in Unrecognized";
+      out.addEventListener("click", function () { ungroup(group.rows, group.name); });
+      box.appendChild(out);
+      face.draggable = true;
+      face.addEventListener("dragstart", function (event) {
+        dragging = group.name; box.classList.add("dragging");
+        event.dataTransfer.setData("text/plain", group.name); event.dataTransfer.effectAllowed = "move";
+      });
+      face.addEventListener("dragend", function () { dragging = ""; box.classList.remove("dragging"); });
+    }
+    if (canEdit() && !loose) {
+      box.addEventListener("dragover", function (event) { if (dragging && dragging !== group.name) { event.preventDefault(); box.classList.add("over"); } });
+      box.addEventListener("dragleave", function () { box.classList.remove("over"); });
+      box.addEventListener("drop", function (event) {
+        event.preventDefault(); box.classList.remove("over");
+        var from = dragging; dragging = "";
+        if (from && from !== group.name) mergeInto(from, group.name);
+      });
+    }
+    return box;
+  }
+  function drawPeople() {
+    var all = groups(), fragment = document.createDocumentFragment();
+    all.slice(0, tileLimit).forEach(function (one) { fragment.appendChild(tile(one)); });
+    if (all.length > tileLimit) {
+      var more = make("button", "people-more", "Show " + Math.min(TILES, all.length - tileLimit).toLocaleString() + " more of " + (all.length - tileLimit).toLocaleString()); more.type = "button";
+      more.addEventListener("click", function () { tileLimit += TILES; drawPeople(); });
+      fragment.appendChild(more);
+    }
+    peopleBox.textContent = "";
+    peopleBox.appendChild(fragment);
+  }
+  function known() {  // the identities to look up (those of the rows, and, served, every one of the box)
+    var names = {};
+    rows.forEach(function (el) { if (el.getAttribute("data-matched")) names[identityOf(el)] = true; });
+    var fill = function () {
+      var holder = document.getElementById("people-known");
+      if (!holder) { holder = make("datalist"); holder.id = "people-known"; document.body.appendChild(holder); }
+      holder.textContent = "";
+      Object.keys(names).sort(function (a, b) { return a.localeCompare(b, undefined, { sensitivity: "base" }); }).forEach(function (name) {
+        var option = make("option"); option.value = name; holder.appendChild(option);
+      });
+    };
+    fill();
+    if (canEdit()) rpc("people.list", {}).then(function (told) { (told.people || []).forEach(function (one) { names[one.name] = true; }); fill(); }, function () {});
+  }
+  function setView(view) {
+    state.view = view;
+    var people = view === "people";
+    if (viewSwitch) viewSwitch.setAttribute("aria-pressed", people ? "true" : "false");
+    rowSearch.querySelector(".vm-list").setAttribute("data-on", people ? "false" : "true");
+    rowSearch.querySelector(".vm-people").setAttribute("data-on", people ? "true" : "false");
+    list.hidden = people; peopleBox.hidden = !people;
+    if (selbar) selbar.hidden = people || !canEdit();
+    tileLimit = TILES;
+    if (people) known();
+    apply();
+  }
+  if (viewSwitch) viewSwitch.addEventListener("click", function () { setView(state.view === "people" ? "list" : "people"); });
+  function counted(n, what) { return n.toLocaleString() + " " + what + (n === 1 ? "" : "s"); }
+  function mergeInto(from, into) {  // an identity dropped on another: all of its documents, whatever the filters
+    var mine = rows.filter(function (el) { return identityOf(el) === from; }), target = firstOf(into);
+    if (!mine.length || !target) return;
+    var both = !!mine[0].getAttribute("data-matched") && !!target.getAttribute("data-matched");
+    var asked = both ? rpc("people.join", { target: into, people: [from] })
+      : rpc("documents.update.many", { item_ids: mine.map(itemOf), author: into });
+    asked.then(function () {
+      recast(mine, identityOf(target), target.getAttribute("data-matched") ? profileOf(target) : NEW);
+      noteOnPage(from + " is now part of " + into + " (" + counted(mine.length, "document") + "). The pages show it at the next Update the pages.");
+      apply();
+    }, function (error) { noteOnPage(error.message); });
+  }
+  function retarget(group, field) {  // a tile's field: whose these documents are
+    var typed = field.value.trim().replace(/\s+/g, " ");
+    if (!typed || typed === group.name) { field.value = group.name; return; }
+    if (plain(typed) === plain(LOOSE)) { field.value = group.name; noteOnPage("To make documents unrecognized, use Ungroup."); return; }
+    var other = firstOf(typed), mine = group.rows;
+    rpc("documents.update.many", { item_ids: mine.map(itemOf), author: typed }).then(function (result) {
+      if (!result.updated) { noteOnPage((result.failed[0] && result.failed[0].error) || "No document could be changed."); field.value = group.name; return; }
+      recast(mine, other ? identityOf(other) : typed, other && other.getAttribute("data-matched") ? profileOf(other) : NEW);
+      known();
+      noteOnPage(counted(result.updated, "document") + " now belong" + (result.updated === 1 ? "s" : "") + " to " + typed + (other ? "" : ", a new identity") + ". The pages show it at the next Update the pages.");
+      apply();
+    }, function (error) { noteOnPage(error.message); field.value = group.name; });
+  }
+  function ungroup(group, name) {
+    rpc("documents.ungroup", { item_ids: group.map(itemOf) }).then(function (result) {
+      recast(group, LOOSE, NOBODY);
+      group.forEach(function (el) { setPicked(el, false); });
+      noteOnPage(counted(result.ungrouped, "document") + " ungrouped" + (name ? " from " + name : "") + ": filed in Unrecognized, to correct one by one. The pages show it at the next Update the pages.");
+      apply();
+    }, function (error) { noteOnPage(error.message); });
+  }
+  if (selbar) {
+    var looseButton = selbar.querySelector(".ungroup-picked");
+    if (looseButton) looseButton.addEventListener("click", function () { ungroup(pickedRows(), ""); });
+  }
+
+  var note = null, noteTimer = 0;
+  function noteOnPage(text) {  // a note over the page that goes by itself: the form has closed
+    if (!note) {
+      note = make("div", "page-note"); note.setAttribute("role", "status");
+      note.addEventListener("click", function () { note.classList.remove("on"); });
+      document.body.appendChild(note);
+    }
+    note.textContent = text;
+    note.classList.add("on");
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { note.classList.remove("on"); }, 12000);
+  }
+
   // --- Correct: served, and not read-only, a row's button opens the form for its document ---
   var WRITABLE = SERVED && location.pathname.indexOf("/box/") === 0 &&
     !/(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie);
@@ -382,18 +574,6 @@
       lastPicked = row;
       selection();
     });
-    var note = null, noteTimer = 0;
-    function noteOnPage(text) {  // a note over the page that goes by itself: the form has closed
-      if (!note) {
-        note = make("div", "page-note"); note.setAttribute("role", "status");
-        note.addEventListener("click", function () { note.classList.remove("on"); });
-        document.body.appendChild(note);
-      }
-      note.textContent = text;
-      note.classList.add("on");
-      clearTimeout(noteTimer);
-      noteTimer = setTimeout(function () { note.classList.remove("on"); }, 12000);
-    }
     var dialog = null, counter = 0;
     var correcting = function (item, title, many) {  // `many`: the items of the rows chosen, or null for one
       if (!dialog) {

@@ -1122,6 +1122,24 @@ closes and a note over the page says how many documents will be shown as correct
 (the rows chosen are no longer chosen); the form stays open only to say why nothing was done. From the
 folder, or read-only, there are no boxes and no Correct.
 
+**By list, or by people.** To the right of the search bar a switch, with a list icon on its left and a people icon
+on its right, changes how the same documents are shown. In **people** mode they are grouped by the identity each
+belongs to: a tile for each, with its initials (coloured as its category), the number of documents (the filters above
+still apply, and the headline says how many identities), where it is sorted, and a field with its name. The face of a
+tile lists its documents. With Caixa running (not read-only):
+
+- **Drag a tile's face onto another tile** to merge them. Two identities are merged as in the people page (all of the
+  dragged one's documents, whatever the filters, follow the other); a name no one has matched yet is given to the
+  other identity, which is made if it is new.
+- **The field under the face** corrects whose the tile's documents are: choose an identity it offers, or write a new
+  name and one is made (the same as the Author in Correct).
+- **Ungroup** (on a tile, or on the rows chosen in the list) says the documents have no author after all: each is
+  filed in `Unrecognized/`, nothing read from it gives it an author again, and the author name that no document has
+  now is forgotten, with the identity made for it if nobody has touched it. Correct them one by one, or in groups
+  that belong together; `caixa documents ungroup ID… [--author NAME]` does the same from the command line.
+
+Unrecognized has a tile that can only be opened. What is done shows at once; the pages show it after Update the pages.
+
 **The Author in Correct is an identity.** The Author field offers the identities the box already has (each with
 where it is sorted), after what the document itself says. A name that is an identity's own name or one of its
 aliases (accents and case aside) files the document under that identity, by its own name; a name that is none
