@@ -189,6 +189,12 @@ def build_parser() -> argparse.ArgumentParser:
     loose.add_argument("item_ids", nargs="*", help="the documents' ids")
     loose.add_argument("--author", action="append", default=[], help="every document of this author (repeat)")
     _box_argument(loose)
+    clearing = document_commands.add_parser(
+        "clear",
+        help="take every PDF out of the box: files, pages, records, tags (originals you imported are not touched)",
+    )
+    clearing.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(clearing)
     waiting = document_commands.add_parser("review", help="the documents waiting for you, and why")
     _box_argument(waiting)
     tags = document_commands.add_parser(
@@ -1007,6 +1013,26 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         )
         print(json.dumps(changed, indent=2) if args.json else
               f"Filed as {changed['document']['file_path']}.")  # fmt: skip
+        return 0
+    if args.action == "clear":
+        service = _open(args)
+        if not args.yes and not args.json:
+            count = len(service.documents_list().get("documents", []))
+            answer = input(
+                f"Take {_plural(count, 'PDF')} (and every tag) out of this box? The originals you imported "
+                "from are not touched. [y/N] "
+            )
+            if answer.strip().lower() not in ("y", "yes"):
+                print("Nothing was removed.")
+                return 1
+        done = service.documents_clear()
+        if args.json:
+            _print_json(done)
+        else:
+            print(f"{_plural(done['documents'], 'document')} removed ({_plural(done['files'], 'file')}), "
+                  f"{_plural(done['tags'], 'tag')}, {_plural(done['identities'], 'identity')} made for them.")  # fmt: skip
+            for left in done["left"]:
+                print(f"  left, not written by Caixa: {left}")
         return 0
     if args.action == "ungroup":
         done = _open(args).documents_ungroup(args.item_ids or None, args.author or None)

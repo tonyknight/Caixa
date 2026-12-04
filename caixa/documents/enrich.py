@@ -743,9 +743,17 @@ def _chosen(master: Any, item_ids: Optional[Sequence[str]], every: bool) -> list
         "SELECT item_id, ai_status, review FROM documents ORDER BY created_at, item_id"
     ).fetchall()
     wanted = set(item_ids or [])
+    named = {  # imported as organized: its name is the whole truth, and no model reads it unless asked
+        str(r[0])
+        for r in master.connection.execute(
+            "SELECT DISTINCT item_id FROM document_fields WHERE field = 'named_only'"
+        )
+    }
     chosen = []
     for row in rows:
         if any(reason in json.loads(row["review"] or "[]") for reason in UNREADABLE):
+            continue
+        if row["item_id"] in named and row["item_id"] not in wanted:
             continue
         if wanted:
             if row["item_id"] in wanted:

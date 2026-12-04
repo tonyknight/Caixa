@@ -669,6 +669,15 @@ Items 1–16 above are done and approved. Round two (17–22) is built, with its
   listed on ticket 20261202-04, and the author-page check in `e2e-pages`) was agreed. Correct moved
   from the author cards to the row, and the category buttons count documents.
 
+- **D30a (2026-12-04, the maintainer): organized PDFs are the owner's word.** For files organized with an author
+  and tags, the name alone assigns the date, the identity and the tags. The import's organized checkbox imports
+  only PDFs that start with a date in brackets, `(YYYY)` or `(YYYY-MM-DD)`, and have an author in brackets after
+  it; uses no OCR and no model; clears the tags a model made before it imports and makes only the tags of the
+  names; and deletes each original from its folder once its copy in the box is checked. Such an import cannot
+  be undone. **Remove the PDFs** (Settings, `caixa documents clear`) takes every PDF, its records and every tag
+  out of the box. Built 2026-12-04 as `organized_only`; the older `organized` option (D30, with models) stays for
+  the dry run.
+
 ## Open questions
 
 None at the time of writing round two. The tests that pin the old author model are listed on their tickets and agreed with the maintainer before they change.

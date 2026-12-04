@@ -777,6 +777,8 @@ class Service:
         latest = undo.latest(box)
         if latest is None:
             return {"job": None, "reason": "There is no import to undo."}
+        if latest.get("blocked"):
+            return {"job": None, "reason": str(latest["blocked"])}
         return {
             "job": latest["job"],
             "collector": latest["collector"],
@@ -794,6 +796,8 @@ class Service:
         latest = undo.latest(box)
         if latest is None:
             raise ServiceError("conflict", "There is no import to undo.")
+        if latest.get("blocked"):
+            raise ServiceError("conflict", str(latest["blocked"]))
         busy = [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
         if busy:
             raise ServiceError("busy", "Wait for the import that is running to finish, then undo.")
@@ -1072,6 +1076,13 @@ class Service:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
+            if result.get("originals_removed"):
+                undo.forbid(
+                    box, job["id"],
+                    f"This import deleted {result['originals_removed']} original files once they "
+                    "were in the box, so the box holds the only copy of them. Undoing it would "
+                    "take them out. To start again, use Remove the PDFs in Settings.",
+                )
             try:
                 self._index_follows_documents(box, progress)
             except Cancelled:
@@ -2177,6 +2188,23 @@ class Service:
         else:
             pending = box.pending()
         return {"ungrouped": len(done), "failed": failed, "moved": len(moves), "forgotten": gone, "pending": pending}
+
+    @method("documents.clear", write=True)
+    def documents_clear(self) -> dict[str, Any]:
+        """Take every PDF out of the box: their files, their pages, everything the master knew of them,
+        every tag, and the identities nobody touched that were made for them (see
+        `caixa.documents.clear`). The pages and the index are drawn again."""
+        from caixa.documents.clear import clear_documents
+        from caixa.documents.pages import draw_documents
+
+        box = self._require_box()
+        busy = [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
+        if busy:
+            raise ServiceError("busy", "An import is running. Wait for it to finish, then remove the PDFs.")
+        done = clear_documents(box)
+        draw_documents(box)  # (a box of PDFs alone: its small index and no PDF page)
+        job = self._refresh_job("pages") if self._people_aware() else None
+        return {**done, "job": job}
 
     # --- Identities: the names imports found (InterfaceUpdates R10) -------------------------
 

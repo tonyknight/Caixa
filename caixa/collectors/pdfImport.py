@@ -59,13 +59,29 @@ OPTIONS_SCHEMA: dict[str, Any] = {
             "title": "Workers",
             "description": "PDFs read at once (default: the box's Workers setting).",
         },
+        "organized_only": {
+            "type": "boolean",
+            "default": False,
+            "title": "My PDFs are organized: (YYYY) or (YYYY-MM-DD) first, then (Author), with [Tags]",
+            "description": (
+                "Only PDFs named that way are imported: a date in brackets at the start, "
+                "(YYYY) or (YYYY-MM-DD), and an author in brackets after it; the others are "
+                "skipped and left where they are. What the name says is the whole truth: its date, "
+                "its author (the identity) and its [Tags] are used as written. No OCR and no model "
+                "touch them. Each file is DELETED from its folder once it is filed in the box "
+                "(one inside a .zip stays), so keep a copy of the folder, and an import like this "
+                "cannot be undone."
+            ),
+        },
         "organized": {
             "type": "boolean",
             "default": False,
-            "title": "My PDFs are named (date) Subject (Author) [Tag]",
+            "title": "My PDFs are named (date) Subject (Author) [Tag] (read by a model too)",
+            "x-hidden": True,
             "description": (
                 "Your names are kept: each goes under its year and author, and your tags become "
-                "its tags. Only a date that cannot be, or that the page contradicts, is replaced."
+                "its tags. Only a date that cannot be, or that the page contradicts, is replaced. "
+                "(Used by caixa documents prepare; the import's own choice is organized_only.)"
             ),
         },
     },
@@ -241,6 +257,40 @@ def _examine_all(
         return found
 
 
+def _named(files: list[Path]) -> tuple[list[Path], dict[str, list[str]]]:
+    """The files named the organized way (`organized.read_strict`), and why each of the others is not:
+    `{reason: [file names]}`."""
+    from caixa.documents.organized import read_strict
+
+    keep: list[Path] = []
+    skipped: dict[str, list[str]] = {}
+    for file in files:
+        name, why = read_strict(file.name)
+        if name is not None:
+            keep.append(file)
+        else:
+            skipped.setdefault(str(why), []).append(file.name)
+    return keep, skipped
+
+
+def _skipped_lines(skipped: dict[str, list[str]], most: int = 3) -> list[str]:
+    return [
+        f"{_plural(len(names), 'PDF', 'PDFs')} skipped, left where they are: {why} "
+        f"(for example {', '.join(sorted(names)[:most])})"
+        for why, names in sorted(skipped.items(), key=lambda item: -len(item[1]))
+    ]
+
+
+def _clear_tags(box: Box) -> None:
+    """Before an organized import: the tags a model made, and every tag nothing uses (the starter
+    set too), go; the tags of the file names are the only ones made."""
+    with box.master() as master:
+        db = master.connection
+        db.execute("DELETE FROM document_tags WHERE source = 'ai_inference'")
+        db.execute("DELETE FROM tags WHERE name NOT IN (SELECT tag FROM document_tags)")
+        master.commit()
+
+
 def _stopped(stage: str, error: Exception, command: str) -> str:
     return (
         f"{stage} stopped ({type(error).__name__}: {error}). The documents are filed; "
@@ -262,7 +312,8 @@ class PdfCollector:
             "Choose a PDF, a folder of PDFs (the folders inside it are searched too) or a .zip of "
             "them, such as your Downloads folder or a folder of scans. The files stay where they "
             "are: Caixa files a copy of each in the box's Documents/PDF folder, with its text "
-            "made searchable, and never changes or moves the originals."
+            "made searchable, and never changes or moves the originals (unless you say your PDFs "
+            "are organized: then each is deleted from its folder once it is filed)."
         ),
         options_schema=OPTIONS_SCHEMA,
     )
@@ -307,6 +358,9 @@ class PdfCollector:
     ) -> Preview:
         requirements.check("read PDFs")
         files = self.locate(source, self._workdir(box, source))
+        skipped: dict[str, list[str]] = {}
+        if options.get("organized_only"):
+            files, skipped = _named(files)
         seen = _examine_all(files, self._workers(box, options), progress or (lambda step: None))
         known: set[str] = set()
         if box is not None and box.master_path.exists():
@@ -333,7 +387,14 @@ class PdfCollector:
             f"{_plural(len(new), 'new document', 'new documents')}, "
             f"{_plural(pages, 'page', 'pages')}, {size / 1_000_000:.1f} MB",
         ]
-        if ocr:
+        if options.get("organized_only"):
+            warnings.append(
+                "Organized PDFs only: each is filed by the date, author and tags in its name, "
+                "with no OCR and no model, and DELETED from its folder once it is filed "
+                "(one inside a .zip stays)"
+            )
+            warnings += _skipped_lines(skipped)
+        elif ocr:
             warnings.append(
                 f"{_plural(ocr, 'page may', 'pages may')} need OCR (scanned, or text that "
                 "cannot be read)"
@@ -361,6 +422,8 @@ class PdfCollector:
         requirements.check("read PDFs")
         workdir = self._workdir(box, source)
         files = self.locate(source, workdir)
+        if options.get("organized_only"):
+            return self._run_named(box, source, files, options, progress)
         saved = settings.load(box)
         ocr = {
             "enabled": bool(saved.get("documents.ocr", True)),
@@ -402,6 +465,48 @@ class PdfCollector:
             result.warnings.append(_stopped("Embedding for search by meaning", error, "embed"))
         from caixa.documents.pages import draw_documents
 
+        progress(Progress("rendering", message="Drawing the document pages"))
+        with log.stage("draw"):
+            result.pages += len(draw_documents(box).written)
+        return result
+
+    def _run_named(
+        self,
+        box: Box,
+        source: Path,
+        files: list[Path],
+        options: Mapping[str, Any],
+        progress: Callable[[Progress], None],
+    ) -> RunResult:
+        """An import of the owner's organized PDFs (`organized_only`): only those named with a date in
+        brackets, (YYYY) or (YYYY-MM-DD), and an author in brackets after it; each filed by its name
+        (the date, the author and the tags as written), with no OCR and no model, and then deleted from
+        where it was found. The others stay where they are, and are told."""
+        from caixa.documents.importing import import_examined
+        from caixa.documents.pages import draw_documents
+
+        keep, skipped = _named(files)
+        workers = self._workers(box, options)
+        log = session_log.current()
+        log.event(
+            "locate", "found", message=f"{len(files)} PDF files in {source}, {len(keep)} organized",
+            files=len(files), organized=len(keep), workers=workers, ocr=False,
+        )  # fmt: skip
+        _clear_tags(box)
+        with log.stage("examine"):
+            seen = _examine_all(keep, workers, progress)  # (no OCR)
+        with log.stage("file"):
+            result = import_examined(
+                box, source, seen, progress, FORMAT, self._workdir(box, source),
+                organized=True, named_only=True,
+                remove_originals=True,
+            )  # fmt: skip
+        result.warnings += _skipped_lines(skipped)
+        if result.originals_removed:
+            result.warnings.append(
+                f"{_plural(result.originals_removed, 'original', 'originals')} deleted from "
+                "where found, now that each is in the box. This import cannot be undone."
+            )
         progress(Progress("rendering", message="Drawing the document pages"))
         with log.stage("draw"):
             result.pages += len(draw_documents(box).written)

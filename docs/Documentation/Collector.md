@@ -717,7 +717,29 @@ The command prints the same report. A file the box already has is shown where it
 the box". A model that can't run here (no Mac, no endpoint) is "not run". Only the preview is
 written into the box, plus, with `--organized`, what your names teach (below).
 
-**PDFs you have already named well.** If your files are named like
+**Organized PDFs only (the wizard's checkbox).** If your PDFs are named with a date, an author and tags,
+tick **My PDFs are organized: (YYYY) or (YYYY-MM-DD) first, then (Author), with [Tags]** in the import wizard
+(on the command line: `--option organized_only=true`). Then:
+
+- **Only files that qualify are imported**: the name starts with a date in brackets, `(YYYY)` or
+  `(YYYY-MM-DD)` (a real day), and has an author in brackets after it. `(2024-03)`, an impossible date, no
+  author, or no date at the start: the file is skipped, left where it is, and told with the reason.
+- **What the name says is the whole truth.** The date is the document's date; the author, the name found for an
+  identity (it links at once to an identity of exactly that name or alias, as always, and otherwise waits in
+  Names to match); the `[Tags]` are its only tags. Before the import every tag a model made, and every tag
+  nothing uses (the starter set too), is removed.
+- **No OCR and no model.** The documents are not read by a model now or by a later import; the text of the
+  pages that have text is still indexed for search.
+- **Each file is deleted from its folder once it is filed**: the copy in the box is recorded, then checked
+  byte for byte, then the original goes. A file the box already holds (the same bytes) is deleted too. A file
+  inside a `.zip` is imported and the zip left whole. So work on a copy of your library.
+- **Such an import cannot be undone** (the box then holds the only copy). **Settings, Remove the PDFs** (or
+  `caixa documents clear`) takes every PDF out of the box, its page, its records, every tag and the identities
+  nobody touched that were made for their authors, and leaves messages, mail, the people you sorted or named,
+  and the originals; it also forgets the undo snapshots.
+
+**PDFs you have already named well, read by a model too.** (Used by the dry run below; the wizard no longer
+shows it.) If your files are named like
 `(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf`, tick **My PDFs are named (date)
 Subject (Author) [Tag]** in the import wizard, or give the option on the command line:
 

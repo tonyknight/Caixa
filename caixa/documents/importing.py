@@ -73,6 +73,35 @@ def _taught(known: Any, filed: Optional[Facts]) -> Optional[Facts]:
     return filed if author == filed.author else replace(filed, author=author)
 
 
+def _holds_same(box: Box, master: Any, item_id: str, sha256: str) -> bool:
+    """Whether the box holds this document's file, byte for byte (so a copy elsewhere is spare)."""
+    from caixa.documents.archive import _sha256
+
+    path = records.get_document(master, item_id).get("file_path")
+    try:
+        return bool(path) and _sha256(box.root / str(path)) == sha256
+    except OSError:
+        return False
+
+
+def _remove_original(box: Box, path: Path, where: str, sha256: str) -> int:
+    """Delete the file a document was filed from, 1 if it went. Only a plain file that still holds
+    the bytes that were filed, found in a folder (not inside a zip); anything else stays."""
+    from caixa.documents.archive import _sha256
+
+    if "!/" in where:
+        return 0  # a member of a zip: the zip is the owner's, and stays whole
+    try:
+        if path.is_symlink() or not path.is_file() or path.resolve().is_relative_to(box.root.resolve()):
+            return 0  # (never a file of the box itself)
+        if _sha256(path) != sha256:
+            return 0
+        path.unlink()
+        return 1
+    except OSError:
+        return 0
+
+
 def import_examined(
     box: Box,
     source: Path,
@@ -82,12 +111,17 @@ def import_examined(
     workdir: Optional[Path] = None,
     facts: Optional[Callable[["Examined"], Optional[Facts]]] = None,
     organized: bool = False,
+    named_only: bool = False,
+    remove_originals: bool = False,
 ) -> RunResult:
     """Record every examined file (see the module text). A new file is filed by what its filename
     and properties say (`caixa.documents.evidence.provisional_facts`), or by `facts` when given,
     its author put through the owner's lessons (D31). With `organized`, a file named the organized
     way (D30) keeps its name, under its year and author; its tags are the owner's, and its author
-    and tags join the whitelist."""
+    and tags join the whitelist. With `named_only`, what the names say is the whole truth: each
+    document is marked as never to be read by a model. With `remove_originals`, a file is deleted
+    from where it was found once its copy in the box is recorded and checked (and so is one the
+    box already holds, when the box's copy is the same bytes); one inside a zip is left."""
     from caixa.documents import author_knowledge
     from caixa.documents.organized import read_organized
 
@@ -115,6 +149,8 @@ def import_examined(
                     records.add_source(master, known, where, one.size, one.modified, import_id)
                     master.commit()
                     result.unchanged += 1
+                    if remove_originals and _holds_same(box, master, known, one.sha256):
+                        result.originals_removed += _remove_original(box, Path(one.path), where, one.sha256)
                     log.event("import", "known", doc, "already in the box (the same bytes)")
                     log.outcome(doc, "already in the box")
                     continue
@@ -225,8 +261,13 @@ def import_examined(
                         master, item_id, "import", "ok", tool="caixa", version=__version__,
                         report={"locked": one.locked, "pages": one.pages},
                     )  # fmt: skip
+                    if named_only:
+                        records.add_field(master, item_id, "named_only", "1", "original_filename",
+                                          state="applied")  # fmt: skip
                     master.commit()
                     result.inserted += 1
+                    if remove_originals:
+                        result.originals_removed += _remove_original(box, Path(one.path), where, one.sha256)
                     _log_filing(
                         log, doc, item_id, relative, named, stated, filed, facts is None, review
                     )

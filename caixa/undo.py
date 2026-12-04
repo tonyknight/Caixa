@@ -142,6 +142,16 @@ def finish(box: Box, job: int) -> None:
         _write(meta, data)
 
 
+def forbid(box: Box, job: int, reason: str) -> None:
+    """Import `job` can no longer be undone, and `reason` says why (its originals were deleted: the
+    box holds the only copy, and undoing would take it out)."""
+    meta = _snapshot(box, job) / "meta.json"
+    data = _read(meta)
+    if data:
+        data["blocked"] = reason
+        _write(meta, data)
+
+
 def latest(box: Box) -> Optional[dict[str, Any]]:
     """The newest snapshot's record (the import that can be undone), or None."""
     home = _home(box)
