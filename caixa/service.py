@@ -43,6 +43,7 @@ from caixa import apple_intelligence, session_log, settings, summaries, translat
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
+from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
 from caixa.documents import records as document_records
 from caixa.collectors.messages import alias_kind
 from caixa.collectors.options import OptionsError, validate
@@ -354,6 +355,11 @@ class Service:
         chattr_db = box.caixa_dir / "work" / "chattr" / "Database" / "chattr.sqlite"
         if chattr_db.is_file():
             self._enqueue("refresh", None, None, {"pages": "redrawn with this version of Caixa"})
+            return
+        from caixa.documents.pages import draw_documents
+
+        draw_documents(box)  # (a box of PDFs alone has no messages to draw: its documents' page is all)
+        box.mark_pages(templates_fingerprint())
 
     def _move_files(self, box: Box) -> None:
         """A box built before every source had an Attachments folder: draw its pages again, which

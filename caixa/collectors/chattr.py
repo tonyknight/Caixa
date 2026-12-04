@@ -37,6 +37,7 @@ from chattr.translation import TranslationError, translate_archive
 from caixa import owner as owner_file
 from caixa import settings as box_settings
 from caixa import translation
+from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
 from caixa.box import Box
 from caixa.collectors import inputs
 from caixa.collectors.base import CollectorInfo, Preview, Progress, RunResult

@@ -111,8 +111,8 @@ run('Browse and Settings, in a browser', () => {
         const refused = await page.context().request.get(`${running.base}/api/caixa/box?path=${encodeURIComponent(path)}`)
         expect([403, 404], path).toContain(refused.status())
       }
-      const noCookie = await fetch(`${running.base}/box/index.html`)
-      expect(noCookie.status).toBe(401) // owner-only, like every Caixa route
+      const elsewhere = await fetch(`${running.base}/box/index.html`, { headers: { 'sec-fetch-site': 'cross-site' } })
+      expect(elsewhere.status).toBe(403) // a page of another site cannot read the box
     } finally {
       await browser.close()
     }

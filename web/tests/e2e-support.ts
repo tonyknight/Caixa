@@ -26,7 +26,7 @@ export interface Running {
   readonly rpc: (method: string, params?: Record<string, unknown>) => Promise<{ ok: boolean; result?: any; error?: any }>
 }
 
-/** Start `caixa serve` (no browser of its own) in a fresh Caixa home, and sign in. */
+/** Start `caixa serve` (no browser of its own) in a fresh Caixa home, and open its address (it needs no signing in). */
 export async function startCaixa(options: { caixaHome?: string; args?: string[]; work?: string } = {}): Promise<Running> {
   const home = mkdtempSync(join(tmpdir(), 'caixa-home-'))
   const work = options.work ?? mkdtempSync(join(tmpdir(), 'caixa-work-'))  // (a work folder given is the caller's to remove)
@@ -34,19 +34,17 @@ export async function startCaixa(options: { caixaHome?: string; args?: string[];
   const env = { ...process.env, CAIXA_HOME: options.caixaHome ?? join(home, 'caixa-home'), PYTHONUNBUFFERED: '1' }
   const server: ChildProcess = spawn('caixa', ['serve', '--no-browser', '--port', '0', ...(options.args ?? [])], { env, cwd: work, stdio: ['ignore', 'pipe', 'inherit'] })
   const link = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('caixa serve did not print its link')), 60_000)
+    const timer = setTimeout(() => reject(new Error('caixa serve did not print its address')), 60_000)
     let seen = ''
     server.stdout!.on('data', (chunk: Buffer) => {
       seen += chunk.toString()
-      const found = /http:\/\/127\.0\.0\.1:\d+\/sign-in\?ticket=[\w-]+/.exec(seen)
+      const found = /http:\/\/127\.0\.0\.1:\d+\//.exec(seen)
       if (found) { clearTimeout(timer); resolve(found[0]) }
     })
     server.on('exit', code => { clearTimeout(timer); reject(new Error(`caixa serve stopped (exit ${code})`)) })
   })
   const base = new URL(link).origin
-  const entry = await fetch(link, { redirect: 'manual' })
-  const cookie = entry.headers.getSetCookie().map(c => c.split(';')[0]).join('; ')
-  if (!cookie) throw new Error('no sign-in cookie')
+  const cookie = ''  // (no sign-in: any browser on this computer is answered)
   return {
     base, link, cookie, work,
     rpc: async (method, params = {}) => await (await fetch(`${base}/api/caixa/rpc`, {
@@ -63,7 +61,7 @@ export async function startCaixa(options: { caixaHome?: string; args?: string[];
   }
 }
 
-/** Open Caixa's window in a browser, signed in. */
+/** Open Caixa's window in a browser. */
 export async function openCaixa(browser: any, running: Running, viewport = { width: 1280, height: 1000 }): Promise<any> {
   const page = await browser.newPage({ viewport })
   await page.goto(running.link, { waitUntil: 'networkidle' })

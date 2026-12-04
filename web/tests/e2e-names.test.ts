@@ -240,4 +240,38 @@ run('Names to match, in a browser', () => {
       await browser.close()
     }
   })
+
+  it('ungroups the documents of names found in PDFs, from Unrecognized, and says what it does first', async () => {
+    const docs = async () => (await running.rpc('documents.list', {})).result.documents as { author: string | null }[]
+    const waitingNow = await waiting()
+    expect(waitingNow.length).toBeGreaterThan(0)
+    const target = waitingNow[0]
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/index.html`)
+      await page.locator('.sidebar a[data-view="unrecognized"]').click()
+      await page.getByRole('heading', { name: 'Unrecognized' }).waitFor()
+      expect(await page.locator('#ungroup').isVisible()).toBe(false)  // (nothing chosen)
+      const tile = page.locator('#people .cell:visible', { hasText: target.name }).first()
+      const documents = Number(await tile.locator('a.tile').getAttribute('data-documents'))
+      expect(documents).toBeGreaterThan(0)
+      await tile.locator('a.tile').click()  // (in Unrecognized, a click selects)
+      await page.locator('#ungroup').waitFor()
+      const before = (await docs()).filter(d => d.author === target.name).length
+      expect(before).toBe(documents)
+      await page.locator('#ungroup').click()
+      const dialog = page.locator('dialog.confirm')
+      await dialog.getByText(new RegExp(`${documents} documents? will have no author`)).waitFor()
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      expect((await docs()).filter(d => d.author === target.name).length).toBe(before)  // (cancelled: nothing changed)
+      await page.locator('#ungroup').click()
+      await dialog.getByRole('button', { name: 'Ungroup', exact: true }).click()
+      await page.locator('#said', { hasText: 'ungrouped' }).waitFor({ timeout: 30_000 })
+      expect((await docs()).filter(d => d.author === target.name).length).toBe(0)
+      expect((await waiting()).some(n => n.id === target.id)).toBe(false)  // (the name is forgotten)
+    } finally {
+      await browser.close()
+    }
+  })
 })

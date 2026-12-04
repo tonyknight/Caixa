@@ -42,11 +42,6 @@ class Browser:
         connection.close()
         return reply.status, found, data
 
-    def sign_in(self, ticket: str) -> None:
-        status, headers, _ = self.ask("GET", f"/sign-in?ticket={ticket}", cookie=False)
-        assert status == 303 and headers["location"] == "/"
-        self.cookie = headers["set-cookie"].split(";")[0]
-
     def rpc(self, method: str, params: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         body = json.dumps({"method": method, "params": params or {}}).encode()
         status, _, data = self.ask(
@@ -63,37 +58,34 @@ def running(tmp_path: Path) -> Iterator[tuple[web.CaixaServer, Browser, Service]
     server = web.CaixaServer(service, 0, inbox_poll=0.2)
     server.start()
     browser = Browser(server.port)
-    browser.sign_in(server.ticket)
     yield server, browser, service
     server.stop()
     service.close()
 
 
-def test_it_listens_on_this_computer_only_and_the_link_carries_a_ticket(running) -> None:
+def test_it_listens_on_this_computer_only_and_its_address_opens_in_any_browser(running) -> None:
     server, _, _ = running
     assert server.server_address[0] == "127.0.0.1"
-    assert server.link.startswith(f"http://127.0.0.1:{server.port}/sign-in?ticket=")
+    assert server.link == f"http://127.0.0.1:{server.port}/"
 
 
-def test_nothing_answers_without_signing_in(running) -> None:
+def test_there_is_no_sign_in_any_browser_on_this_computer_is_answered(running) -> None:
     server, browser, _ = running
-    for path in ("/", "/app/app.js", "/api/caixa/status", "/box/index.html"):
-        status, _, page = browser.ask("GET", path, cookie=False)
-        assert status == 401, path
-        assert b"caixa serve" in page
-    status, _, _ = browser.ask("POST", "/api/caixa/rpc", b"{}", {"Content-Type": "application/json"}, cookie=False)  # fmt: skip
-    assert status == 401
-    status, _, _ = browser.ask("GET", "/sign-in?ticket=wrong", cookie=False)
-    assert status == 403
-    status, _, _ = browser.ask("GET", "/", headers={"Cookie": "caixa_session=guess"}, cookie=False)
-    assert status == 401
+    for path in ("/", "/app/app.js", "/api/caixa/status"):
+        status, _, _ = browser.ask("GET", path)
+        assert status == 200, path
+    status, _, _ = browser.ask("POST", "/api/caixa/rpc", b'{"method": "box.status", "params": {}}', {"Content-Type": "application/json"})  # fmt: skip
+    assert status == 200
+    assert browser.ask("GET", "/sign-in?ticket=old")[0] == 404  # (the old link opens nothing: the address does)
 
 
-def test_the_session_cookie_is_http_only_and_same_site(running) -> None:
-    server, browser, _ = running
-    _, headers, _ = browser.ask("GET", f"/sign-in?ticket={server.ticket}", cookie=False)
-    cookie = headers["set-cookie"]
-    assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Path=/" in cookie
+def test_a_page_of_another_site_is_not_answered(running) -> None:
+    _, browser, _ = running
+    for how in ("same-origin", "none"):  # (the window itself, or an address typed or bookmarked)
+        assert browser.ask("GET", "/", headers={"Sec-Fetch-Site": how})[0] == 200
+    for how in ("cross-site", "same-site"):
+        assert browser.ask("GET", "/", headers={"Sec-Fetch-Site": how})[0] == 403, how
+        assert browser.ask("GET", "/box/index.html", headers={"Sec-Fetch-Site": how})[0] == 403, how
 
 
 def test_another_host_name_is_refused_even_signed_in(running) -> None:
@@ -243,7 +235,6 @@ def test_a_box_file_says_whether_the_box_is_open_read_only(tmp_path: Path) -> No
         server.start()
         try:
             browser = Browser(server.port)
-            browser.sign_in(server.ticket)
             _, headers, _ = browser.ask("GET", "/box/page.html")
             assert f"caixa-mode={mode};" in headers["set-cookie"]
             status = browser.rpc("box.status")

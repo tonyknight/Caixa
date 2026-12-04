@@ -1138,6 +1138,11 @@ tile lists its documents. With Caixa running (not read-only):
   now is forgotten, with the identity made for it if nobody has touched it. Correct them one by one, or in groups
   that belong together; `caixa documents ungroup ID… [--author NAME]` does the same from the command line.
 
+**From the people page.** In Unassigned and in Unrecognized (and in All with *Unassigned only*), tiles of identities
+and names that have documents show **Ungroup documents** in the footer when chosen: it says how many documents
+will have no author, asks first, and files them in Unrecognized, as above. This is where a generic name such as
+Cover or Misc shows up as one tile for documents that have nothing to do with each other.
+
 Unrecognized has a tile that can only be opened. What is done shows at once; the pages show it after Update the pages.
 
 **The Author in Correct is an identity.** The Author field offers the identities the box already has (each with

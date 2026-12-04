@@ -192,8 +192,8 @@ small web server, and opens the browser on it. Nothing else needs to be installe
 
 ```
  browser ──► caixa serve (Python, 127.0.0.1 only) ──► service layer ──► collectors, master database, box
-           sign-in link, session cookie,            the same calls the command line and
-           Host and Origin checks                   `caixa worker` use
+           Host and Origin checks,                  the same calls the command line and
+           no other site answered                   `caixa worker` use
 ```
 
 The window is the Caixa page: create or open a box, then Import, Jobs, People, Browse and Settings,
@@ -222,9 +222,9 @@ is planned.
 - **Updating a box is just importing.** Importing a newer export adds only what is new, and the pages are
   redrawn; there is no "upgrade the archive" step.
 
-**Privacy of the window.** It listens on this computer only; the sign-in link carries a secret
-ticket, shown only in the terminal (and in Caixa's own folder, readable only by you); requests are not
-logged. A read-only mode (`caixa worker --read-only`) already exists as the groundwork for a
+**Privacy of the window.** It listens on this computer only, answers only requests that name its own
+address, and does not answer a page of another site; there is no sign-in, so its address opens in any
+browser on this computer. Requests are not logged. A read-only mode (`caixa worker --read-only`) already exists as the groundwork for a
 **presentation mode**: a box opened for reading, on a port of its own, in which nothing can be changed.
 
 ## Where the project is
@@ -374,7 +374,8 @@ caixa serve --stop               # stops it (from any terminal; Control-C works 
 ```
 
 `caixa serve` listens on `127.0.0.1` only, on any free port unless you give `--port`. It opens the
-browser with a sign-in link; a browser without it sees only a page saying to use the link. Run
+browser on its address (the printed `http://127.0.0.1:…/`, which any browser on this computer can open: paste it
+into another to try the window there; `--no-browser` only prints it). Run
 `caixa serve` again while it runs and it opens the same window instead of starting another; it
 remembers what is running in its own folder (`~/.local/share/caixa`, or `~/Library/Application
 Support/Caixa` on a Mac). Progress of each import is shown in the terminal as it goes.

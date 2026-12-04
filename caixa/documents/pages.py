@@ -32,6 +32,11 @@ from caixa.documents.archive import DOCUMENTS
 from caixa.documents.evidence import TYPE_LABELS
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
+# the documents' templates draw the box's pages: a box drawn with others is redrawn when it is opened
+from chattr import pages as _chattr_pages  # noqa: E402
+
+if TEMPLATES not in _chattr_pages.EXTRA_TEMPLATES:
+    _chattr_pages.EXTRA_TEMPLATES.append(TEMPLATES)
 RECORD = "documents-pages.json"
 
 CATEGORY_LABELS = {
