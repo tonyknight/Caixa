@@ -1041,6 +1041,10 @@ class Service:
             return self._mail_reduce(box, job, progress)
         if job["kind"] == "mail-summarize":
             return self._mail_summarize(box, progress)
+        if job["kind"] == "library-scan":
+            from caixa.library.scan import scan as scan_library
+
+            return scan_library(box, Path(job["source"]), progress)
         if job["kind"] == "documents-embed":
             from caixa.documents.embeddings import embed_documents
 
@@ -2242,6 +2246,50 @@ class Service:
         else:
             pending = box.pending()
         return {"ungrouped": len(done), "failed": failed, "moved": len(moves), "forgotten": gone, "pending": pending}
+
+    @method("library.scan", write=True)
+    def library_scan(self, folder: str) -> dict[str, Any]:
+        """Scan a folder of PDFs outside the box (a job): which are named for the organized import
+        and why each of the others is not (see `caixa.library.scan`). Nothing is opened or changed."""
+        from caixa.library.scan import LibraryError, check_folder
+
+        box = self._require_box()
+        try:
+            where = check_folder(box, Path(folder))
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        return self._enqueue("library-scan", "pdf", str(where), {})
+
+    @method("library.status")
+    def library_status(
+        self,
+        folder: Optional[str] = None,
+        status: Optional[str] = None,
+        reason: Optional[str] = None,
+        limit: int = 200,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """What the last scan of a folder (the newest scanned, when none is named) found: counts by
+        status and reason, and a page of its files. Reads only; empty before any scan."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        empty: dict[str, Any] = {"folders": [], "folder": None, "counts": {"ready": 0, "leftover": 0, "reasons": {}}, "files": []}
+        if not Library.exists(box):
+            return empty
+        with Library.open(box, read_only=True) as library:
+            folders = library.folders()
+            chosen = None
+            if folder is not None:
+                chosen = next((f for f in folders if f["path"] == str(Path(folder).expanduser().resolve())), None)
+            elif folders:
+                chosen = max(folders, key=lambda f: f["scanned_at"] or "")
+            if chosen is None:
+                return {**empty, "folders": folders}
+            return {
+                "folders": folders, "folder": chosen, "counts": library.counts(chosen["id"]),
+                "files": library.files(chosen["id"], status=status, reason=reason, limit=int(limit), offset=int(offset)),
+            }  # fmt: skip
 
     @method("maintenance.documents")
     def maintenance_documents(

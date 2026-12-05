@@ -68,6 +68,15 @@ describe('the jobs page', () => {
     expect(within(screen.getByRole('region', { name: 'Details of job 8' })).getByText('0 done, 3 left for the next run (not run: no model could be used)')).toBeTruthy()
   })
 
+  it('says what a scan of a folder of PDFs found', async () => {
+    const scan = job({ id: 9, kind: 'library-scan', collector: 'pdf', source: '/library', options: {}, result: { seen: 8, ready: 3, leftover: 5, new: 8, changed: 0, gone: 0 } as never })
+    await renderWith(<JobsPage selected={9} onSelect={() => undefined} />, (api) => { api.jobList = [scan] })
+    const row = screen.getAllByRole('row')[1]!
+    expect(within(row).getByText('Library scanned')).toBeTruthy()
+    const details = screen.getByRole('region', { name: 'Details of job 9' })
+    expect(within(details).getByText('8 PDFs: 3 ready for the organized import, 5 left over (8 new, 0 changed, 0 gone)')).toBeTruthy()
+  })
+
   it('names a mail reading and says how many mails it read', async () => {
     const reading = job({ id: 4, kind: 'mail-read', collector: null, source: '/exports/takeout.zip', options: { account: 'Gmail' }, result: { mails: 60, sources: [] } as never })
     await renderWith(<JobsPage selected={4} onSelect={() => undefined} />, (api) => { api.jobList = [reading] })

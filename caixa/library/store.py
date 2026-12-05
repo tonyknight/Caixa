@@ -70,7 +70,17 @@ class Library:
         self.db = db
 
     @classmethod
-    def open(cls, box: Box) -> "Library":
+    def exists(cls, box: Box) -> bool:
+        """Whether the box has a sidecar yet (asking for the status of none makes none)."""
+        return (box.caixa_dir / "work" / "library" / "library.sqlite").is_file()
+
+    @classmethod
+    def open(cls, box: Box, read_only: bool = False) -> "Library":
+        if read_only:  # (a box open read-only is only looked at: nothing is made or changed)
+            sidecar = (box.caixa_dir / "work" / "library" / "library.sqlite").resolve()
+            db = sqlite3.connect(f"{sidecar.as_uri()}?mode=ro", uri=True)
+            db.row_factory = sqlite3.Row
+            return cls(db)
         folder = box.work_dir("library")
         try:
             folder.chmod(0o700)

@@ -46,18 +46,25 @@ def _pdfs(folder: Path, box_root: Path) -> Iterator[Path]:
             yield path
 
 
+def check_folder(box: Box, folder: Path) -> Path:
+    """The folder to scan, resolved; `LibraryError` when it is not a folder or is inside the box."""
+    where = Path(folder).expanduser()
+    if not where.is_dir():
+        raise LibraryError(f"{where} is not a folder.")
+    resolved = where.resolve()
+    root = box.root.resolve()
+    if resolved == root or resolved.is_relative_to(root):
+        raise LibraryError(f"{where} is inside the box: the workbench is for PDFs outside it.")
+    return resolved
+
+
 def scan(
     box: Box, folder: Path, progress: Callable[[Progress], None] = lambda step: None
 ) -> dict[str, Any]:
     """Scan `folder` (see the module text); returns what was found: `seen`, `new`, `changed`,
     `unchanged`, `gone`, and how many are `ready` and `leftover`. `LibraryError` when it cannot be scanned."""
-    where = Path(folder).expanduser()
-    if not where.is_dir():
-        raise LibraryError(f"{where} is not a folder.")
+    resolved = check_folder(box, folder)
     root = box.root.resolve()
-    resolved = where.resolve()
-    if resolved == root or resolved.is_relative_to(root):
-        raise LibraryError(f"{where} is inside the box: the workbench is for PDFs outside it.")
     result = {"folder": str(resolved), "seen": 0, "new": 0, "changed": 0, "unchanged": 0, "gone": 0}
     with Library.open(box) as library:
         folder_id = library.folder(str(resolved))
@@ -91,4 +98,4 @@ def scan(
     return result
 
 
-__all__ = ["LibraryError", "scan"]
+__all__ = ["LibraryError", "check_folder", "scan"]

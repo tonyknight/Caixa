@@ -741,6 +741,16 @@ would cost, and starts either when you ask. Nothing runs by itself.
 - A document's summary shows in the overlay ("Summary by <model>") and as the title's tooltip.
 - A read-only box shows the numbers and nothing to start.
 
+**The library workbench: what is left after an organized import.** A folder of PDFs outside the box is *scanned*
+(`caixa library scan FOLDER`, a job; `caixa library status [FOLDER] [--status ready|leftover] [--reason …]` says what
+it found; read-only boxes can look). Only the **names** decide: a PDF whose name starts with a date in brackets,
+`(YYYY)` or `(YYYY-MM-DD)`, and has an author in brackets after it is `ready` for the organized import; any other is a
+`leftover` with the reason (no date at the start, `(YYYY-MM)`, an impossible date, no author). The files are not
+opened and not hashed; links, hidden and system files, zips and the box itself are left alone, and a folder inside
+the box is refused. A rescan looks only at what changed (size or time), at new files and at vanished ones (a renamed
+file is one of each). What it knows is kept in a sidecar, `.caixa/work/library/library.sqlite` (the folder 0700, the file
+0600: names, sizes and times, never page text).
+
 **Organized PDFs only (the wizard's checkbox).** If your PDFs are named with a date, an author and tags,
 tick **My PDFs are organized: (YYYY) or (YYYY-MM-DD) first, then (Author), with [Tags]** in the import wizard
 (on the command line: `--option organized_only=true`). Then:

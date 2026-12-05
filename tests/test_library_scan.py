@@ -155,3 +155,84 @@ def test_links_are_not_followed(box: Box, library: Path, tmp_path: Path) -> None
     (library / "file-link.pdf").symlink_to(outside / "(2024) Private (Somebody).pdf")
     scan(box, library)
     assert not {"(2024) Private (Somebody).pdf", "file-link.pdf"} & set(_by_name(box, library))
+
+
+# --- The service, the commands and the Jobs page (T03) ------------------------------------------------------------
+
+
+def _service(box: Box, read_only: bool = False) -> Any:
+    from caixa.service import Service
+
+    service = Service(read_only=read_only)
+    service.box_open(str(box.root))
+    return service
+
+
+def test_the_scan_is_a_job_and_the_status_says_what_it_found(box: Box, library: Path) -> None:
+    service = _service(box)
+    try:
+        job = service.call("library.scan", {"folder": str(library)})
+        done = service.wait(job["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert done["result"]["new"] == 8 and done["result"]["ready"] == 3 and done["result"]["leftover"] == 5
+        told = service.call("library.status", {})
+        assert told["folder"]["path"] == str(library.resolve()) and told["counts"]["ready"] == 3
+        assert told["counts"]["reasons"] and sum(told["counts"]["reasons"].values()) == 5
+        assert len(told["files"]) == 8 and {f["name"] for f in told["files"]} >= {READY, "SCAN0001.PDF"}
+        only = service.call("library.status", {"status": "leftover", "reason": next(iter(told["counts"]["reasons"])), "limit": 1})
+        assert len(only["files"]) == 1 and only["files"][0]["status"] == "leftover"
+    finally:
+        service.close()
+
+
+def test_a_folder_that_cannot_be_scanned_is_refused_before_a_job_is_made(box: Box, tmp_path: Path) -> None:
+    from caixa.service import ServiceError
+
+    service = _service(box)
+    try:
+        for bad in (str(tmp_path / "nowhere"), str(box.root)):
+            with pytest.raises(ServiceError) as refused:
+                service.call("library.scan", {"folder": bad})
+            assert refused.value.kind == "invalid_params"
+        assert service.call("jobs.list", {}) == []
+    finally:
+        service.close()
+
+
+def test_the_status_is_read_only_safe_and_empty_before_a_scan(box: Box, library: Path) -> None:
+    quiet = _service(box, read_only=True)
+    try:
+        assert quiet.call("library.status", {}) == {"folders": [], "folder": None, "counts": {"ready": 0, "leftover": 0, "reasons": {}}, "files": []}
+        assert not (box.work_dir("library") / "library.sqlite").exists()  # (asking made nothing)
+    finally:
+        quiet.close()
+    service = _service(box)
+    try:
+        service.wait(service.call("library.scan", {"folder": str(library)})["id"], 120)
+    finally:
+        service.close()
+    reader = _service(box, read_only=True)
+    try:
+        assert reader.call("library.status", {})["counts"]["ready"] == 3
+    finally:
+        reader.close()
+
+
+def test_the_commands(box: Box, library: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from caixa import cli
+
+    root = str(box.root)
+    assert cli.main(["library", "scan", str(library), "--box", root]) == 0
+    said = capsys.readouterr().out
+    assert "8 PDFs" in said and "3 ready" in said and "5 left over" in said
+    assert cli.main(["library", "status", "--box", root]) == 0
+    said = capsys.readouterr().out
+    assert "does not start" in said and "no author" in said and SKIPPED_HINT in said
+    assert cli.main(["library", "status", "--reason", "has no author in brackets after the date", "--box", root, "--json"]) == 0
+    files = json.loads(capsys.readouterr().out)["files"]
+    assert {f["name"] for f in files} == {"(2021-05-10) Notes.pdf"}
+
+
+SKIPPED_HINT = "(2021-05-10) Notes.pdf"

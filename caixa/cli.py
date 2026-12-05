@@ -176,6 +176,19 @@ def build_parser() -> argparse.ArgumentParser:
         deciding = identity_commands.add_parser(verb, help=words)
         deciding.add_argument("found", type=int, help="the name's number from 'names'")
         _box_argument(deciding)
+    library = commands.add_parser(
+        "library", help="the library workbench, for a folder of PDFs outside the box: scan it (see what is ready to import)"
+    )
+    library_commands = library.add_subparsers(dest="action", metavar="action", required=True)
+    scanning = library_commands.add_parser("scan", help="scan a folder: which PDFs are named for the organized import, and why the others are not")
+    scanning.add_argument("folder", help="the folder of PDFs (the folders inside it are scanned too)")
+    _box_argument(scanning)
+    looking = library_commands.add_parser("status", help="what the last scan found")
+    looking.add_argument("folder", nargs="?", help="the folder (default: the one scanned last)")
+    looking.add_argument("--status", choices=["ready", "leftover"], help="only these files")
+    looking.add_argument("--reason", help="only leftovers left for this reason")
+    looking.add_argument("--limit", type=int, default=20, help="how many files to list (default 20)")
+    _box_argument(looking)
     search = commands.add_parser(
         "search",
         help="find messages and mails by the words in their text (documents: 'documents search')",
@@ -1032,6 +1045,41 @@ def _cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_library(args: argparse.Namespace) -> int:
+    if args.action == "scan":
+        service = _open(args)
+        try:
+            job = service.library_scan(args.folder)
+            done = service.wait(job["id"])
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['seen'], 'PDF')} in {found['folder']}: {found['ready']} ready for the organized import, "
+              f"{found['leftover']} left over ({found['new']} new, {found['changed']} changed, {found['gone']} gone).")  # fmt: skip
+        return 0
+    service = _open(args, read_only=True)
+    told = service.library_status(args.folder, args.status, args.reason, limit=args.limit)
+    if args.json:
+        _print_json(told)
+        return 0
+    if told["folder"] is None:
+        print("Nothing has been scanned yet: caixa library scan FOLDER")
+        return 0
+    counts = told["counts"]
+    print(f"{told['folder']['path']}: {counts['ready']} ready, {counts['leftover']} left over.")
+    for why, n in sorted(counts["reasons"].items(), key=lambda item: -item[1]):
+        print(f"  {n:>6}  {why}")
+    for one in told["files"]:
+        print(f"  {one['status']:<8} {one['name']}" + (f"  ({one['reason']})" if one["reason"] else ""))
+    return 0
+
+
 def _cmd_documents(args: argparse.Namespace) -> int:
     if args.action == "prepare":
         from caixa.documents.prepare import prepare
@@ -1410,6 +1458,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "jobs": _cmd_jobs,
         "mail": _cmd_mail,
         "documents": _cmd_documents,
+        "library": _cmd_library,
         "search": _cmd_search,
         "identities": _cmd_identities,
         "benchmark": _cmd_benchmark,

@@ -11,8 +11,7 @@ notes: ''
 parent:
 depends_on: []
 subtasks: []
-current_task: T03
-plan_status: in-progress
+plan_status: done
 ---
 ## Description
 
@@ -37,8 +36,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 Design: the Library workbench keeps what it knows of a folder of PDFs in a sidecar SQLite file, `.caixa/work/library/library.sqlite` (the folder 0700, the file 0600; no page text, only names, sizes and times). `caixa/library/store.py` is the one place that reads and writes it (`folders`, `files`, `proposals`, `renames`; the last two are for tickets 07 and 08). `caixa/library/scan.py` walks a chosen folder (every `.pdf`, any case, in the folders inside it; not zips, not hidden or system files, no links followed; a folder inside the box is refused), classifies each file by its *name* with `organized.read_strict` (`ready`, or `leftover` with the reason), and records path, size and modification time; the SHA-256 is left until it is needed. A rescan looks only at files whose size or time changed, and at new and vanished ones (`gone`). `library.scan` is a job (kind `library-scan`); `library.status` (read-only) returns counts by status and reason and a page of files. `caixa library scan FOLDER` and `caixa library status [FOLDER] [--reason R]`. Jobs page names the new kind.
 
@@ -56,13 +55,13 @@ Verify: `python -m pytest tests/test_library_scan.py -q`
 Files: `caixa/service.py`, `caixa/cli.py`, `tests/test_worker_protocol.py`, `web/src/client/locales.ts`, `tests/test_library_scan.py`
 Verify: `python -m pytest tests/test_library_scan.py tests/test_worker_protocol.py tests/test_web_server.py -q && cd web && npx vitest run tests/page.test.tsx tests/jobs-page.test.tsx`
 - [ ] todo
-
+- [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `caixa/library/store.py` keeps, in a sidecar `.caixa/work/library/library.sqlite` (folder 0700, file 0600, never created wider, a read-only open for a read-only box), the folders scanned, their files (path, name, size, modification time, the SHA-256 once it is needed, `ready` or `leftover` with the reason) and the tables the next tickets use (`proposals`, `renames`). `caixa/library/scan.py` walks a folder (any-case `.pdf`, the folders inside it; no links, no hidden or system files, no zips, never the box, a folder inside the box refused), classifies each file by its name with `organized.read_strict`, and rescans incrementally: a file with the same size and time keeps its record, a new one is classified, a changed one is again, a vanished one is forgotten. `library.scan` (a job `library-scan`; the folder is checked first, a bad one is refused before a job is made) and `library.status` (counts by status and reason, a page of files, filters; empty before any scan, and asking makes nothing); `caixa library scan|status`. The Jobs page names the new job kinds (library scan, and the documents jobs, which had no names) and says what a scan found. The bundle was rebuilt.
+- **Files:** `caixa/library/__init__.py`, `store.py`, `scan.py` (new), `caixa/box.py` (`library` is a private work folder), `caixa/service.py`, `caixa/cli.py`, `web/src/client/pages/JobsPage.tsx`, `locales.ts`, `caixa/data/web/*`, `docs/Documentation/Collector.md`, `tests/test_library_scan.py` (new), `tests/test_worker_protocol.py`, `web/tests/jobs-page.test.tsx`
+- **Errors:** none unexpected; the built-window test caught that the bundle needed rebuilding after the locale change, as it should.
+- **Verify:** `python -m pytest tests/test_library_scan.py tests/test_worker_protocol.py tests/test_web_server.py -q`, `cd web && npx vitest run tests/jobs-page.test.tsx tests/page.test.tsx`, `npm run build`; the whole suites before the ticket was closed
 
 ## Notes
 
