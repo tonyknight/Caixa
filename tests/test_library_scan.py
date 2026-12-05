@@ -76,3 +76,82 @@ def test_the_store_keeps_folders_and_files_and_forgets_nothing_it_was_not_told(b
         assert library.counts(folder) == {"ready": 0, "leftover": 1, "reasons": {"no author": 1}}
         library.mark_gone(folder, keep=set())
         assert library.files(folder) == [] and library.counts(folder)["leftover"] == 0
+
+
+# --- Scanning and classifying (T02) -----------------------------------------------------------------------------
+
+
+def _by_name(box: Box, folder: Path) -> dict[str, dict[str, Any]]:
+    from caixa.library.store import Library
+
+    with Library.open(box) as library:
+        return {f["name"]: f for f in library.files(library.folder(str(folder)), limit=1000)}
+
+
+def test_every_pdf_is_classified_by_its_name(box: Box, library: Path) -> None:
+    from caixa.library.scan import scan
+
+    done = scan(box, library)
+    files = _by_name(box, library)
+    assert done["new"] == len(files) == 8 and done["changed"] == 0 and done["gone"] == 0
+    assert files[READY]["status"] == "ready" and files[YEAR]["status"] == "ready"
+    assert files["(2020-01-02) Return (Finanças).pdf"]["status"] == "ready"  # (in a folder inside it)
+    assert files["SCAN0001.PDF"]["status"] == "leftover" and "does not start" in files["SCAN0001.PDF"]["reason"]
+    for name, reason in LEFT.items():
+        assert files[name]["status"] == "leftover" and reason in files[name]["reason"], name
+    assert not {"notes.txt", ".hidden.pdf"} & set(files)  # (not a PDF; hidden)
+    assert files[READY]["size"] == (library / READY).stat().st_size and files[READY]["sha256"] is None  # (not hashed yet)
+
+
+def test_a_rescan_only_looks_at_what_changed(box: Box, library: Path) -> None:
+    from caixa.library.scan import scan
+
+    scan(box, library)
+    again = scan(box, library)
+    assert (again["new"], again["changed"], again["gone"], again["unchanged"]) == (0, 0, 0, 8)
+    (library / YEAR).write_bytes((library / YEAR).read_bytes() + b"\n%changed")  # (a file that changed)
+    (library / LEFT_NAME_TO_REMOVE).unlink()  # (a file that went)
+    _pdf(library / "(2019) Insurance (Seguradora Horizonte).pdf")  # (a file that came)
+    third = scan(box, library)
+    assert (third["new"], third["changed"], third["gone"], third["unchanged"]) == (1, 1, 1, 6)
+    files = _by_name(box, library)
+    assert LEFT_NAME_TO_REMOVE not in files and files["(2019) Insurance (Seguradora Horizonte).pdf"]["status"] == "ready"
+
+
+LEFT_NAME_TO_REMOVE = "(2021-05-10) Notes.pdf"
+
+
+def test_a_renamed_file_is_reclassified_the_new_name_being_all_that_decides(box: Box, library: Path) -> None:
+    from caixa.library.scan import scan
+
+    scan(box, library)
+    (library / "Statement 2024 (Banco Atlântico).pdf").rename(library / "(2024) Statement (Banco Atlântico).pdf")
+    scan(box, library)
+    files = _by_name(box, library)
+    assert files["(2024) Statement (Banco Atlântico).pdf"]["status"] == "ready" and "Statement 2024 (Banco Atlântico).pdf" not in files
+
+
+def test_a_folder_that_is_not_one_or_is_inside_the_box_is_refused(box: Box, library: Path, tmp_path: Path) -> None:
+    from caixa.library.scan import LibraryError, scan
+
+    with pytest.raises(LibraryError):
+        scan(box, tmp_path / "nowhere")
+    with pytest.raises(LibraryError):
+        scan(box, library / READY)  # (a file)
+    inside = box.root / "Documents"
+    inside.mkdir(exist_ok=True)
+    with pytest.raises(LibraryError):
+        scan(box, inside)
+    with pytest.raises(LibraryError):
+        scan(box, box.root)
+
+
+def test_links_are_not_followed(box: Box, library: Path, tmp_path: Path) -> None:
+    from caixa.library.scan import scan
+
+    outside = tmp_path / "outside"
+    _pdf(outside / "(2024) Private (Somebody).pdf")
+    (library / "link").symlink_to(outside, target_is_directory=True)
+    (library / "file-link.pdf").symlink_to(outside / "(2024) Private (Somebody).pdf")
+    scan(box, library)
+    assert not {"(2024) Private (Somebody).pdf", "file-link.pdf"} & set(_by_name(box, library))

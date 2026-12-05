@@ -8,8 +8,8 @@ OCR and local-model reading done later, on request, outside the import; and a li
 
 ## In progress (1)
 
-- **20261205-05-library-scan** Library scan [medium] — plan in-progress · T02/T03
-  - checkboxes: 1/9
+- **20261205-05-library-scan** Library scan [medium] — plan in-progress · T03/T03
+  - checkboxes: 2/10
 
 ## Blocked (3)
 

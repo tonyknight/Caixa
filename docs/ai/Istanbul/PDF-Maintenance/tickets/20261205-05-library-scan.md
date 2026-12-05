@@ -11,7 +11,7 @@ notes: ''
 parent:
 depends_on: []
 subtasks: []
-current_task: T02
+current_task: T03
 plan_status: in-progress
 ---
 ## Description
@@ -38,7 +38,7 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 Design: the Library workbench keeps what it knows of a folder of PDFs in a sidecar SQLite file, `.caixa/work/library/library.sqlite` (the folder 0700, the file 0600; no page text, only names, sizes and times). `caixa/library/store.py` is the one place that reads and writes it (`folders`, `files`, `proposals`, `renames`; the last two are for tickets 07 and 08). `caixa/library/scan.py` walks a chosen folder (every `.pdf`, any case, in the folders inside it; not zips, not hidden or system files, no links followed; a folder inside the box is refused), classifies each file by its *name* with `organized.read_strict` (`ready`, or `leftover` with the reason), and records path, size and modification time; the SHA-256 is left until it is needed. A rescan looks only at files whose size or time changed, and at new and vanished ones (`gone`). `library.scan` is a job (kind `library-scan`); `library.status` (read-only) returns counts by status and reason and a page of files. `caixa library scan FOLDER` and `caixa library status [FOLDER] [--reason R]`. Jobs page names the new kind.
 
@@ -51,7 +51,7 @@ Verify: `python -m pytest tests/test_library_scan.py -q -k store`
 Files: `caixa/library/scan.py` (new), `tests/test_library_scan.py`
 Verify: `python -m pytest tests/test_library_scan.py -q`
 - [ ] todo
-
+- [x] done
 ### T03: `library.scan`, `library.status`, the commands and the Jobs label
 Files: `caixa/service.py`, `caixa/cli.py`, `tests/test_worker_protocol.py`, `web/src/client/locales.ts`, `tests/test_library_scan.py`
 Verify: `python -m pytest tests/test_library_scan.py tests/test_worker_protocol.py tests/test_web_server.py -q && cd web && npx vitest run tests/page.test.tsx tests/jobs-page.test.tsx`
