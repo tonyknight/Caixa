@@ -48,6 +48,7 @@ from caixa.documents import evidence, records
 from caixa.documents import types as document_types
 from caixa.documents.tags import normalize_tags, starter_tags
 from caixa.naming import NamingDate, NamingError
+from caixa.documents.limits import Limits
 from caixa.parallel import in_parallel
 from caixa.session_log import Document, Quote, Reply
 
@@ -768,10 +769,14 @@ def enrich_documents(
     item_ids: Optional[Sequence[str]] = None,
     every: bool = False,
     progress: Callable[[Progress], None] = lambda step: None,
+    limits: Optional[Limits] = None,
 ) -> dict[str, Any]:
     """Read documents with the model: those named, every one (`every`), or those still waiting.
     Each is committed as it is read, so a stopped run carries on where it stopped. Without a
-    model, nothing is read and `reason` and `message` say why."""
+    model, nothing is read and `reason` and `message` say why. With `limits`, no document starts
+    once they are reached; the result says `done`, `remaining` and `stopped_by`."""
+    limits = limits or Limits()
+    limits.start()
     with box.master() as master:
         chosen = _chosen(master, item_ids, every)
     result: dict[str, Any] = {
@@ -846,8 +851,8 @@ def enrich_documents(
             errors.clear()
 
     try:
-        in_parallel(prepared(), asked, save, workers, ordered=True,  # (names given in order)
-                    stop=lambda: state["in_a_row"] >= FAILURES_IN_A_ROW)  # fmt: skip
+        in_parallel(limits.draw(prepared()), asked, save, workers, ordered=True,  # (names given in order)
+                    stop=lambda: state["in_a_row"] >= FAILURES_IN_A_ROW or limits.reached() is not None)  # fmt: skip
     finally:
         close(client)
     if state["in_a_row"] >= FAILURES_IN_A_ROW:
@@ -857,6 +862,9 @@ def enrich_documents(
             "documents wait to be read later."
         )
         log.event("read", "stopped", message=result["stopped"], errors=errors, waiting=waiting)
+    result.update(limits.outcome(len(chosen)))
+    if state["in_a_row"] >= FAILURES_IN_A_ROW:
+        result["stopped_by"] = "failures"
     return result  # (a document left `processing` is read again by the next run)
 
 

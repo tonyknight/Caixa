@@ -26,6 +26,7 @@ from caixa.collectors.base import Progress
 from caixa.documents import records
 from caixa.documents.archive import copy_into
 from caixa.documents.importing import log_examination, ocr_effort
+from caixa.documents.limits import Limits
 from caixa.parallel import in_parallel
 from caixa.session_log import Document
 
@@ -63,10 +64,14 @@ def reprocess(
     languages: Optional[str] = None,
     progress: Callable[[Progress], None] = lambda step: None,
     keep: Optional[Callable[[str], None]] = None,
+    limits: Optional[Limits] = None,
 ) -> dict[str, Any]:
     """Reprocess the documents named, or (`failed_only`) every one OCR could still improve, as many
-    at once as the Workers setting (D15), in processes of their own."""
+    at once as the Workers setting (D15), in processes of their own. With `limits`, no document starts
+    once they are reached; the result says `done`, `remaining` and `stopped_by`."""
     log = session_log.current()
+    limits = limits or Limits()
+    limits.start()
     chosen = _candidates(box, item_ids, failed_only)
     saved = settings.load(box)
     language = languages or str(saved.get("documents.ocr_languages") or "eng")
@@ -95,8 +100,10 @@ def reprocess(
         _save(box, result, log, keep, item_id, record, seen, Document(number, len(chosen),
               record.original_filename))  # fmt: skip
 
-    in_parallel(items(), _examine_item, save, workers=workers, processes=True)
-    return result
+    in_parallel(
+        limits.draw(items()), _examine_item, save, workers=workers, processes=True, stop=limits.reached
+    )  # fmt: skip
+    return {**result, **limits.outcome(len(chosen))}
 
 
 def _examine_item(item: tuple[str, int, str, dict[str, Any]]) -> Any:
