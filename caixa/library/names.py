@@ -118,19 +118,119 @@ def _dates(text: str) -> tuple[list[dict[str, str]], list[str], str]:
     return found, maybe, rest
 
 
+def _fold(text: str) -> str:
+    return " ".join(_plain(text).split())
+
+
+def _not_an_author(text: str) -> bool:
+    plain = _plain(text).strip(" .")
+    return plain in MONTHS or not any(character.isalpha() for character in plain) or len(re.findall(r"[^\W\d_]", plain)) < 3
+
+
+def identity_names(box: Any) -> dict[str, str]:
+    """Every identity's name and aliases (folded: accents, case and spacing aside) to the identity's own
+    name; a name two identities share is left out, as it names neither."""
+    from caixa.documents.people import _names
+
+    with box.master(read_only=True) as master:
+        owners = {int(r[0]): str(r[1]) for r in master.connection.execute("SELECT id, name FROM people")}
+        return {key: owners[person] for key, person in _names(master).items() if person is not None}
+
+
 def read(name: str, identities: Optional[Mapping[str, str]] = None) -> Reading:
-    """What a file name says (see the module text). `identities` maps an identity's folded name or alias
-    to its own name (`identity_names`)."""
+    """What a file name says: the best date (`_dates`), the authors (in brackets, an identity named
+    anywhere in the name, or after a dash; the identity first, then the last in brackets, then the dash form),
+    the tags in square brackets, the subject that is left, and a trailing copy number; `sources` says what
+    each part was read from. `identities` maps an identity's folded name or alias to its own name."""
+    known = dict(identities or {})
     stem = unicodedata.normalize("NFC", Path(name).stem).strip()
     reading = Reading(name=name)
-    dates, maybe, _ = _dates(stem)
+    dates, maybe, rest = _dates(stem)
     reading.dates = dates
     reading.ambiguous = maybe
     if dates:
         best = max(dates, key=lambda d: _ORDER[d["precision"]])
         reading.date, reading.precision = best["value"], best["precision"]
         reading.sources.append({"part": "date", "value": best["value"], "from": best["from"], "how": best["how"]})
+
+    def blank(span: tuple[int, int]) -> None:
+        nonlocal rest
+        rest = rest[: span[0]] + " " * (span[1] - span[0]) + rest[span[1] :]
+
+    for match in list(re.finditer(r"\[([^\[\]]+)\]", rest)):  # the tags, each once
+        tag = match.group(1).strip()
+        inner = re.fullmatch(r"\(([^()]+)\)", tag)
+        tag = inner.group(1).strip() if inner else tag
+        if tag and tag not in reading.tags:
+            reading.tags.append(tag)
+            reading.sources.append({"part": "tag", "value": tag, "from": match.group(0), "how": "in square brackets"})
+        blank(match.span())
+    tail = re.search(r"\s*\((\d{1,3})\)\s*$", rest)  # a copy number: Receipt (2)
+    if tail:
+        reading.copy = f"({tail.group(1)})"
+        blank(tail.span())
+    groups: list[tuple[str, tuple[int, int]]] = []
+    for match in list(re.finditer(r"\(([^()]+)\)", rest)):  # the brackets: authors, notes, months
+        text = match.group(1).strip()
+        if _plain(text).strip(" .") in MONTHS:
+            blank(match.span())  # (a month in brackets is a date, not a name)
+        elif not _not_an_author(text) or known.get(_fold(text)):  # (an identity's alias may be short: Zé)
+            groups.append((text, match.span()))
+    chosen: Optional[tuple[int, tuple[int, int]]] = None
+    for text, span in groups:
+        who = known.get(_fold(text))
+        value = who or text
+        if any(a["value"] == value for a in reading.authors):
+            continue
+        reading.authors.append({"value": value, "identity": who, "how": "in brackets"})
+        if who is not None and chosen is None:
+            chosen = (len(reading.authors) - 1, span)
+        reading.sources.append({"part": "author", "value": value, "from": f"({text})", "how": "in brackets, an identity" if who else "in brackets"})
+    bracket_spans = {a["value"]: span for (text, span), a in zip(groups, reading.authors, strict=False)}
+    if chosen is None and reading.authors:
+        chosen = (len(reading.authors) - 1, bracket_spans.get(reading.authors[-1]["value"], (0, 0)))
+    if chosen is None or reading.authors[chosen[0]]["identity"] is None:  # an identity named anywhere in the name
+        spaced = rest.replace("_", " ").replace("-", " ")
+        for key in sorted((k for k in known if len(k) >= 4), key=len, reverse=True):
+            span = _find_words(spaced, key)
+            if span:
+                who = known[key]
+                reading.authors.append({"value": who, "identity": who, "how": "an identity named in the name"})
+                reading.sources.append({"part": "author", "value": who, "from": rest[span[0] : span[1]], "how": "an identity named in the name"})
+                blank(span)
+                chosen = (len(reading.authors) - 1, (0, 0))
+                break
+    if chosen is None:  # after a dash, the weakest reading
+        parts = [p for p in re.split(r"\s+[-–—]\s+", rest.strip(" -–—_")) if p.strip()]
+        if len(parts) > 1 and _wordy(parts[-1]):
+            text = parts[-1].strip()
+            who = known.get(_fold(text))
+            reading.authors.append({"value": who or text, "identity": who, "how": "after a dash"})
+            reading.sources.append({"part": "author", "value": who or text, "from": text, "how": "after a dash"})
+            rest = rest.replace(parts[-1], " ", 1)
+            chosen = (len(reading.authors) - 1, (0, 0))
+    if chosen is not None:
+        reading.author = reading.authors[chosen[0]]["value"]
+        if reading.authors[chosen[0]]["how"] == "in brackets":
+            blank(chosen[1])
+    subject = rest.replace("_", " ")
+    subject = re.sub(r"\(\s*\)|\[\s*\]", " ", subject)
+    subject = re.sub(r"\s+", " ", subject)
+    reading.subject = subject.strip(" -–—_.,;:")
     return reading
 
 
-__all__ = ["Reading", "read"]
+def _wordy(part: str) -> bool:
+    words = re.findall(r"[^\W\d_]+", _plain(part))
+    from caixa.documents.evidence import TYPE_WORDS
+
+    return sum(len(w) for w in words) >= 3 and not all(w in TYPE_WORDS for w in words)
+
+
+def _find_words(text: str, needle: str) -> Optional[tuple[int, int]]:
+    from caixa.documents.evidence import _find
+
+    return _find(text, needle)
+
+
+__all__ = ["Reading", "identity_names", "read"]
