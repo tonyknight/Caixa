@@ -12,7 +12,7 @@ parent:
 depends_on:
 - 20261205-07-library-analysis
 subtasks: []
-current_task: T03
+current_task: T04
 plan_status: in-progress
 ---
 ## Description
@@ -39,7 +39,7 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 ## Implementation plan
 
 Status: in-progress
-Current task: T03
+Current task: T04
 
 Design: `caixa/library/rename.py` holds the decisions and the renames. `decide(box, file_ids, state, name)` sets a proposal `accepted` (its name), `edited` (a name a person typed; it is checked as a file name: no separators, not hidden, not empty, at most 200 bytes) or `skipped`; `accept_confident(box, folder, minimum)` accepts every `proposed` one with no missing part and at least that confidence. `rename(box, file_ids)` renames each accepted or edited file in place: the file must still be in the sidecar, under its scanned folder, with the recorded size and time and the recorded SHA-256 (a file never hashed, or whose hash differs, is refused); the new name is the proposal plus the file's own extension, in the same folder, and never overwrites: a name taken gets ` (2)`, ` (3)`…, made with a hard link and then an unlink so a file that appears meanwhile is never replaced. The sidecar then follows the file (new path and name, status reclassified by `read_strict`), the proposal is dropped and a `renames` row keeps old path, new path, hash and time. `undo(box, rename_id)` renames back only when the file still has the new name and the recorded hash and nothing is at the old name; the file is a leftover again and can be analysed again. Renaming is a job (`library-rename`: hashing a big library takes time) with a result of `renamed` and the `refused` with why; undo is immediate. Methods: `library.decide`, `library.rename` (job), `library.undo`, `library.renames` (read), `library.file` (read: what the route serves). The route `GET /library/<id>` serves a PDF only when the sidecar lists that file, under a scanned folder, and the file is still there, through the same same-site checks and ranged reading as the box's files; every other id or path is 404. The Maintenance tab gets a Library card: scan, analyse with limits, counts, and a review table (current name, a name box holding the proposal, confidence, evidence in a disclosure with quote and page, **Open**, **Accept**, **Save edit**, **Skip**, **Accept all confident**, **Rename accepted**, **Undo last**); read-only shows no button that changes anything.
 
@@ -57,6 +57,7 @@ Verify: `python -m pytest tests/test_library_rename.py tests/test_web_server.py 
 Files: `web/src/client/pages/LibraryCard.tsx` (new), `web/src/client/pages/MaintenancePage.tsx`, `web/src/client/api.ts`, `web/src/client/locales.ts`, `web/src/client/pages/JobsPage.tsx`, `web/tests/library-card.test.tsx` (new), `caixa/data/web`
 Verify: `cd web && npx vitest run tests/library-card.test.tsx tests/maintenance-page.test.tsx tests/jobs-page.test.tsx`
 - [ ] todo
+- [x] done
 ### T04: Playwright in the browser, documentation
 Files: `web/tests/e2e-library.test.ts` (new), `docs/Documentation/Collector.md`
 Verify: `cd web && npx vitest run tests/e2e-library.test.ts`

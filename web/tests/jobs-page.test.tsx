@@ -75,6 +75,13 @@ describe('the jobs page', () => {
     expect(within(screen.getByRole('region', { name: 'Details of job 10' })).getByText('5 done, 12 left for the next run (stopped by the limit on documents)')).toBeTruthy()
   })
 
+  it('says how many PDFs a rename in place renamed and how many it would not', async () => {
+    const renamed = job({ id: 11, kind: 'library-rename', collector: 'pdf', source: 'library', options: {}, result: { renamed: 4, renames: [1, 2, 3, 4], refused: [{ file_id: 9, name: 'x.pdf', why: 'it changed' }] } as never })
+    await renderWith(<JobsPage selected={11} onSelect={() => undefined} />, (api) => { api.jobList = [renamed] })
+    expect(within(screen.getAllByRole('row')[1]!).getByText('Library renamed')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Details of job 11' })).getByText('4 PDFs renamed, 1 not renamed')).toBeTruthy()
+  })
+
   it('says what a scan of a folder of PDFs found', async () => {
     const scan = job({ id: 9, kind: 'library-scan', collector: 'pdf', source: '/library', options: {}, result: { seen: 8, ready: 3, leftover: 5, new: 8, changed: 0, gone: 0 } as never })
     await renderWith(<JobsPage selected={9} onSelect={() => undefined} />, (api) => { api.jobList = [scan] })

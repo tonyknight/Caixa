@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Job } from '../api.ts'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
 import css from '../caixa.module.css'
+import { LibraryCard } from './LibraryCard.tsx'
 
 interface Totals { readonly documents: number; readonly pages: number; readonly characters: number; readonly seconds: number; readonly organized: number }
 interface Candidate { readonly item_id: string; readonly filename: string; readonly title: string | null; readonly identity: string; readonly why: string; readonly pages: number }
@@ -139,6 +140,8 @@ export function MaintenancePage({ onShowJob }: { onShowJob: (id: number) => void
           </>
         )}
       </div>
+
+      <LibraryCard onShowJob={onShowJob} />
 
       {report && (
         <div className={css.card} role="region" aria-label={t('maint.ready.heading')}>
