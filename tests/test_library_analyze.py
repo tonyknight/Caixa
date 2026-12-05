@@ -207,3 +207,81 @@ def test_several_workers_share_the_reading(box: Box, library: Path) -> None:
     settings.save(box, {"workers": 2})
     assert analyze(box, library)["analyzed"] == 2
     assert set(_proposals(box)) == {INSURANCE, RECEIPT}
+
+
+# --- The service, the commands and the Jobs page (T03) --------------------------------------------------------
+
+
+def _service(box: Box, read_only: bool = False) -> Any:
+    from caixa.service import Service
+
+    service = Service(read_only=read_only)
+    service.box_open(str(box.root))
+    return service
+
+
+def test_the_analysis_is_a_job_and_the_proposals_can_be_listed(box: Box, library: Path) -> None:
+    service = _service(box)
+    try:
+        job = service.call("library.analyze", {"folder": str(library), "max_documents": 5})
+        done = service.wait(job["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert done["result"]["analyzed"] == 2 and done["result"]["stopped_by"] == "finished"
+        told = service.call("library.proposals", {})
+        assert told["folder"]["path"] == str(library.resolve())
+        assert told["counts"] == {"proposed": 2, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0}
+        found = {p["name"]: p for p in told["proposals"]}
+        assert found[INSURANCE]["proposed"] == "(2023-05-17) Insurance (Banco Atlântico)"
+        assert found[INSURANCE]["confidence"] == 0.9 and found[INSURANCE]["state"] == "proposed" and found[RECEIPT]["missing"] == ["date", "author"]
+        assert found[INSURANCE]["evidence"][0]["part"] and found[INSURANCE]["path"].endswith(INSURANCE)
+        assert len(service.call("library.proposals", {"min_confidence": 0.5})["proposals"]) == 1
+        assert len(service.call("library.proposals", {"limit": 1})["proposals"]) == 1
+    finally:
+        service.close()
+
+
+def test_a_folder_that_was_never_scanned_is_refused_before_a_job_is_made(box: Box, tmp_path: Path) -> None:
+    from caixa.service import ServiceError
+
+    (tmp_path / "other").mkdir()
+    service = _service(box)
+    try:
+        for bad in (str(tmp_path / "other"), str(tmp_path / "nowhere")):
+            with pytest.raises(ServiceError) as refused:
+                service.call("library.analyze", {"folder": bad})
+            assert refused.value.kind == "invalid_params"
+        with pytest.raises(ServiceError):
+            service.call("library.analyze", {})  # (nothing has been scanned: no folder to take)
+        assert service.call("jobs.list", {}) == []
+    finally:
+        service.close()
+
+
+def test_the_proposals_are_empty_before_any_and_read_only_safe(box: Box, library: Path) -> None:
+    quiet = _service(box, read_only=True)
+    try:
+        assert quiet.call("library.proposals", {})["proposals"] == []
+    finally:
+        quiet.close()
+    service = _service(box, read_only=True)
+    try:
+        assert service.call("library.proposals", {})["folder"]["path"] == str(library.resolve())
+        assert service.call("library.proposals", {})["counts"]["waiting"] == 2  # (leftovers with no proposal yet)
+    finally:
+        service.close()
+
+
+def test_the_commands(box: Box, library: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from caixa import cli
+
+    root = str(box.root)
+    assert cli.main(["library", "analyze", str(library), "--max-documents", "1", "--box", root]) == 0
+    said = capsys.readouterr().out
+    assert "1 PDF analysed" in said and "Stopped by documents: 1 left" in said
+    assert cli.main(["library", "analyze", "--box", root]) == 0  # (the folder scanned last)
+    assert "1 PDF analysed" in capsys.readouterr().out
+    assert cli.main(["library", "proposals", "--box", root]) == 0
+    said = capsys.readouterr().out
+    assert "(2023-05-17) Insurance (Banco Atlântico)" in said and "0.9" in said and "missing date, author" in said
+    assert cli.main(["library", "proposals", "--min-confidence", "0.5", "--box", root, "--json"]) == 0
+    assert [p["name"] for p in json.loads(capsys.readouterr().out)["proposals"]] == [INSURANCE]

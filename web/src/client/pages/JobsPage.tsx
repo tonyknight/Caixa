@@ -13,7 +13,7 @@ const STOPS: Readonly<Record<string, CaixaKey>> = { documents: 'jobs.stop.docume
 /** What a scan of a folder of PDFs reports (see `caixa.library.scan`). */
 interface LibraryScan { readonly seen: number; readonly ready: number; readonly leftover: number; readonly new: number; readonly changed: number; readonly gone: number }
 const scanText = (r: LibraryScan) => ({ seen: r.seen, ready: r.ready, left: r.leftover, fresh: r.new, changed: r.changed, gone: r.gone })
-const boxed = (job: Job): boolean => (job.kind === 'documents-reprocess' || job.kind === 'documents-enrich') && typeof (job.result as unknown as TimeBoxed | null)?.remaining === 'number'
+const boxed = (job: Job): boolean => (job.kind === 'documents-reprocess' || job.kind === 'documents-enrich' || job.kind === 'library-analyze') && typeof (job.result as unknown as TimeBoxed | null)?.remaining === 'number'
 const boxedLine = (t: ReturnType<typeof useT>, run: TimeBoxed): string => {
   const why = t(STOPS[run.stopped_by] ?? STOPS['finished']!)
   return run.remaining > 0 ? t('jobs.timeBoxed', { done: run.done, left: run.remaining, why }) : t('jobs.timeBoxedNone', { done: run.done, why })

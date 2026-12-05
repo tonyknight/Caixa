@@ -68,6 +68,13 @@ describe('the jobs page', () => {
     expect(within(screen.getByRole('region', { name: 'Details of job 8' })).getByText('0 done, 3 left for the next run (not run: no model could be used)')).toBeTruthy()
   })
 
+  it('says how far an analysis of a library got, as the other time-boxed runs do', async () => {
+    const analysed = job({ id: 10, kind: 'library-analyze', collector: 'pdf', source: '/library', options: { max_documents: 5 }, result: { done: 5, remaining: 12, stopped_by: 'documents' } as never })
+    await renderWith(<JobsPage selected={10} onSelect={() => undefined} />, (api) => { api.jobList = [analysed] })
+    expect(within(screen.getAllByRole('row')[1]!).getByText('Library analysed')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Details of job 10' })).getByText('5 done, 12 left for the next run (stopped by the limit on documents)')).toBeTruthy()
+  })
+
   it('says what a scan of a folder of PDFs found', async () => {
     const scan = job({ id: 9, kind: 'library-scan', collector: 'pdf', source: '/library', options: {}, result: { seen: 8, ready: 3, leftover: 5, new: 8, changed: 0, gone: 0 } as never })
     await renderWith(<JobsPage selected={9} onSelect={() => undefined} />, (api) => { api.jobList = [scan] })

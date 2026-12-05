@@ -1045,6 +1045,15 @@ class Service:
             from caixa.library.scan import scan as scan_library
 
             return scan_library(box, Path(job["source"]), progress)
+        if job["kind"] == "library-analyze":
+            from caixa.library.analyze import analyze as analyze_library
+
+            return analyze_library(
+                box, Path(job["source"]), progress,
+                limits=Limits(job["options"].get("max_minutes"), job["options"].get("max_documents")),
+                redo=bool(job["options"].get("redo")), model=job["options"].get("model", True) is not False,
+                ocr=job["options"].get("ocr", True) is not False,
+            )  # fmt: skip
         if job["kind"] == "documents-embed":
             from caixa.documents.embeddings import embed_documents
 
@@ -2260,6 +2269,14 @@ class Service:
             raise ServiceError("invalid_params", str(error)) from None
         return self._enqueue("library-scan", "pdf", str(where), {})
 
+    @staticmethod
+    def _library_folder(library: Any, folder: Optional[str]) -> Optional[dict[str, Any]]:
+        """The scanned folder named (or the newest scanned, when none is named), or None."""
+        folders = library.folders()
+        if folder is not None:
+            return next((f for f in folders if f["path"] == str(Path(folder).expanduser().resolve())), None)
+        return max(folders, key=lambda f: f["scanned_at"] or "") if folders else None
+
     @method("library.status")
     def library_status(
         self,
@@ -2278,17 +2295,62 @@ class Service:
         if not Library.exists(box):
             return empty
         with Library.open(box, read_only=True) as library:
-            folders = library.folders()
-            chosen = None
-            if folder is not None:
-                chosen = next((f for f in folders if f["path"] == str(Path(folder).expanduser().resolve())), None)
-            elif folders:
-                chosen = max(folders, key=lambda f: f["scanned_at"] or "")
+            chosen = self._library_folder(library, folder)
             if chosen is None:
-                return {**empty, "folders": folders}
+                return {**empty, "folders": library.folders()}
             return {
-                "folders": folders, "folder": chosen, "counts": library.counts(chosen["id"]),
+                "folders": library.folders(), "folder": chosen, "counts": library.counts(chosen["id"]),
                 "files": library.files(chosen["id"], status=status, reason=reason, limit=int(limit), offset=int(offset)),
+            }  # fmt: skip
+
+    @method("library.analyze", write=True)
+    def library_analyze(
+        self,
+        folder: Optional[str] = None,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        redo: bool = False,
+        model: bool = True,
+        ocr: bool = True,
+    ) -> dict[str, Any]:
+        """Propose a name for each leftover of a scanned folder (the newest scanned, when none is named): a job,
+        time-boxed like the other long ones (see `caixa.library.analyze`). Nothing is applied or changed."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet: scan a folder first.")
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+        if chosen is None:
+            raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned: scan it first.")
+        options = {**_limits(max_minutes, max_documents, None), "redo": bool(redo), "model": bool(model), "ocr": bool(ocr)}
+        return self._enqueue("library-analyze", "pdf", str(chosen["path"]), options)
+
+    @method("library.proposals")
+    def library_proposals(
+        self,
+        folder: Optional[str] = None,
+        state: Optional[str] = None,
+        min_confidence: Optional[float] = None,
+        limit: int = 200,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """The proposed names for the leftovers of a scanned folder (the newest scanned, when none is named), with
+        their evidence, and how many proposals are in each state. Reads only; empty before any."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        empty: dict[str, Any] = {"folder": None, "proposals": [], "counts": {"proposed": 0, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0}}
+        if not Library.exists(box):
+            return empty
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+            if chosen is None:
+                return empty
+            return {
+                "folder": chosen, "counts": library.proposal_counts(chosen["id"]),
+                "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset)),
             }  # fmt: skip
 
     @method("maintenance.documents")

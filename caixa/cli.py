@@ -183,6 +183,20 @@ def build_parser() -> argparse.ArgumentParser:
     scanning = library_commands.add_parser("scan", help="scan a folder: which PDFs are named for the organized import, and why the others are not")
     scanning.add_argument("folder", help="the folder of PDFs (the folders inside it are scanned too)")
     _box_argument(scanning)
+    analysing = library_commands.add_parser("analyze", help="propose a name for each leftover: from its name, its pages and, if one is set, a model on this computer (nothing is renamed)")
+    analysing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    analysing.add_argument("--max-minutes", type=float, help="stop after the file in progress when this many minutes have passed")
+    analysing.add_argument("--max-documents", type=int, help="start no more than this many files")
+    analysing.add_argument("--redo", action="store_true", help="propose again for every leftover, not only those without a proposal")
+    analysing.add_argument("--no-model", dest="model", action="store_false", help="do not ask the model")
+    analysing.add_argument("--no-ocr", dest="ocr", action="store_false", help="do not read scans by OCR")
+    _box_argument(analysing)
+    proposing = library_commands.add_parser("proposals", help="the proposed names, with what each was read from")
+    proposing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    proposing.add_argument("--state", choices=["proposed", "accepted", "edited", "skipped"], help="only these")
+    proposing.add_argument("--min-confidence", type=float, help="only proposals at least this sure of (0 to 1)")
+    proposing.add_argument("--limit", type=int, default=20, help="how many to list (default 20)")
+    _box_argument(proposing)
     looking = library_commands.add_parser("status", help="what the last scan found")
     looking.add_argument("folder", nargs="?", help="the folder (default: the one scanned last)")
     looking.add_argument("--status", choices=["ready", "leftover"], help="only these files")
@@ -1062,6 +1076,40 @@ def _cmd_library(args: argparse.Namespace) -> int:
             return 0
         print(f"{_plural(found['seen'], 'PDF')} in {found['folder']}: {found['ready']} ready for the organized import, "
               f"{found['leftover']} left over ({found['new']} new, {found['changed']} changed, {found['gone']} gone).")  # fmt: skip
+        return 0
+    if args.action == "analyze":
+        service = _open(args)
+        try:
+            job = service.library_analyze(args.folder, args.max_minutes, args.max_documents, args.redo, args.model, args.ocr)
+            done = service.wait(job["id"])
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['analyzed'], 'PDF')} analysed ({found['confident']} with a date and an author, "
+              f"{found['unreadable']} that could not be read, {found['ocr']} read by OCR).")  # fmt: skip
+        _left_line(found)
+        return 0
+    if args.action == "proposals":
+        service = _open(args, read_only=True)
+        told = service.library_proposals(args.folder, args.state, args.min_confidence, limit=args.limit)
+        if args.json:
+            _print_json(told)
+            return 0
+        if told["folder"] is None:
+            print("Nothing has been scanned yet: caixa library scan FOLDER")
+            return 0
+        counts = told["counts"]
+        print(f"{told['folder']['path']}: {counts['proposed']} proposed, {counts['accepted']} accepted, "
+              f"{counts['edited']} edited, {counts['skipped']} skipped, {counts['waiting']} waiting for a proposal.")  # fmt: skip
+        for one in told["proposals"]:
+            lacks = f"  (missing {', '.join(one['missing'])})" if one["missing"] else ""
+            print(f"  {one['confidence']:.1f}  {one['name']}\n        -> {one['proposed']}{lacks}")
         return 0
     service = _open(args, read_only=True)
     told = service.library_status(args.folder, args.status, args.reason, limit=args.limit)

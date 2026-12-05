@@ -224,4 +224,48 @@ class Library:
         )  # fmt: skip
 
 
+    def proposals(
+        self, folder: int, state: Optional[str] = None, min_confidence: Optional[float] = None, limit: int = 200,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """The proposals for the folder's files (path order): the file's `name` and `path`, and the `proposed` name,
+        its `parts`, `evidence`, `confidence`, `missing` (what no source gave) and `state`."""
+        import json
+
+        where, args = ["f.folder_id = ?", "f.status = 'leftover'"], [folder]  # type: list[str], list[Any]
+        if state:
+            where.append("p.state = ?")
+            args.append(state)
+        if min_confidence is not None:
+            where.append("p.confidence >= ?")
+            args.append(float(min_confidence))
+        rows = self.db.execute(
+            "SELECT f.id AS file_id, f.path, f.name, f.sha256, p.name AS proposed, p.parts, p.evidence, p.confidence, "
+            f"p.state, p.made_at FROM proposals p JOIN files f ON f.id = p.file_id WHERE {' AND '.join(where)} "
+            "ORDER BY f.path LIMIT ? OFFSET ?",
+            (*args, int(limit), int(offset)),
+        )
+        found = []
+        for row in rows:
+            one = dict(row)
+            one["parts"] = json.loads(one["parts"] or "{}")
+            one["evidence"] = json.loads(one["evidence"] or "[]")
+            one["missing"] = [part for part in ("date", "author") if not one["parts"].get(part)]
+            found.append(one)
+        return found
+
+    def proposal_counts(self, folder: int) -> dict[str, int]:
+        """How many proposals are in each state, and how many leftovers are `waiting` for one (none, or a stale one)."""
+        found = {"proposed": 0, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0}
+        for row in self.db.execute(
+            "SELECT p.state, COUNT(*) AS n FROM proposals p JOIN files f ON f.id = p.file_id "
+            "WHERE f.folder_id = ? AND f.status = 'leftover' AND p.size IS f.size AND p.mtime_ns IS f.mtime_ns "
+            "GROUP BY p.state",
+            (folder,),
+        ):
+            found[str(row["state"])] = int(row["n"])
+        found["waiting"] = len(self.to_analyze(folder))
+        return found
+
+
 __all__ = ["Library"]
