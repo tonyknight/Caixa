@@ -43,6 +43,7 @@ from caixa import apple_intelligence, session_log, settings, summaries, translat
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
+from caixa.documents.limits import Limits
 from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
 from caixa.documents import records as document_records
 from caixa.collectors.messages import alias_kind
@@ -221,6 +222,36 @@ class _Terminal:
 
 
 Listener = Callable[[str, dict[str, Any]], None]
+
+
+def _limits(
+    max_minutes: Optional[float], max_documents: Optional[int], filter: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """The limits and the filter of a time-boxed job, as options (only those given)."""
+    found: dict[str, Any] = {}
+    if max_minutes:
+        found["max_minutes"] = float(max_minutes)
+    if max_documents:
+        found["max_documents"] = int(max_documents)
+    if filter:
+        found["filter"] = {k: v for k, v in dict(filter).items() if v not in (None, "")}
+    return found
+
+
+def _filtered(box: Box, queue: str, filter: dict[str, Any]) -> list[str]:
+    """The item ids a filter names among the documents of a queue (see `caixa.documents.maintenance`).
+    Organized documents are left out of the reading queue: only an advisory reading may touch them."""
+    from caixa.documents import maintenance
+
+    low, high = filter.get("year_from"), filter.get("year_to")
+    years = None
+    if low is not None or high is not None:
+        years = (int(low if low is not None else 0), int(high if high is not None else 9999))
+    found = maintenance.candidates(
+        box, queue, years=years, identity=filter.get("identity"), category=filter.get("category"),
+        tag=filter.get("tag"), item_ids=filter.get("item_ids"), limit=10**9,
+    )  # fmt: skip
+    return [c["item_id"] for c in found["candidates"] if queue == "text" or not c["organized"]]
 
 
 class Service:
@@ -1018,14 +1049,22 @@ class Service:
             from caixa.documents.enrich import enrich_documents
 
             options = job.get("options") or {}
+            ids = options.get("item_ids") or None
+            if options.get("filter") and not ids:
+                ids = _filtered(box, "reading", options["filter"])
             undo.begin(box, job["id"], "pdf", "enrich")
             try:
-                read = enrich_documents(
-                    box,
-                    item_ids=options.get("item_ids") or None,
-                    every=bool(options.get("all")),
-                    progress=progress,
-                )
+                if options.get("filter") and not ids:  # (a filter that names nothing reads nothing)
+                    read = {"enriched": 0, "needs_review": 0, "failed": 0, "waiting": 0, "moved": [],
+                            "done": 0, "remaining": 0, "stopped_by": "finished"}  # fmt: skip
+                else:
+                    read = enrich_documents(
+                        box,
+                        item_ids=ids,
+                        every=bool(options.get("all")) and not options.get("filter"),
+                        progress=progress,
+                        limits=Limits(options.get("max_minutes"), options.get("max_documents")),
+                    )
             finally:
                 undo.finish(box, job["id"])
             undo.note_moves(box, read.pop("moved", []))  # the files filed by their new names
@@ -1037,15 +1076,19 @@ class Service:
             from caixa.documents.reprocess import reprocess
 
             options = job.get("options") or {}
+            ids = options.get("item_ids") or None
+            if options.get("filter") and not ids:
+                ids = _filtered(box, "text", options["filter"])
             undo.begin(box, job["id"], "pdf", "reprocess")
             try:
                 done = reprocess(
                     box,
-                    item_ids=options.get("item_ids") or None,
-                    failed_only=bool(options.get("failed")),
+                    item_ids=ids if ids is not None and (ids or options.get("filter")) else None,
+                    failed_only=bool(options.get("failed")) and not options.get("filter"),
                     languages=options.get("languages") or None,
                     progress=progress,
                     keep=lambda relative: undo.keep_file(box, job["id"], relative),
+                    limits=Limits(options.get("max_minutes"), options.get("max_documents")),
                 )
             finally:
                 undo.finish(box, job["id"])
@@ -1956,11 +1999,18 @@ class Service:
 
     @method("documents.enrich", write=True)
     def documents_enrich(
-        self, item_ids: Optional[list[str]] = None, all: bool = False
+        self,
+        item_ids: Optional[list[str]] = None,
+        all: bool = False,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        filter: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         """Read documents with the model, as a job: those named, every one (`all`), or those
-        still waiting to be read."""
-        options = {"item_ids": list(item_ids or []), "all": bool(all)}
+        still waiting to be read. `max_minutes` and `max_documents` stop it between documents (the
+        result says what is `remaining`); `filter` (`year_from`, `year_to`, `identity`, `category`,
+        `tag`) narrows it to the unread documents it names."""
+        options = {"item_ids": list(item_ids or []), "all": bool(all), **_limits(max_minutes, max_documents, filter)}
         return self._enqueue("documents-enrich", "pdf", "enrich", options)
 
     @method("documents.authors")
@@ -2453,14 +2503,19 @@ class Service:
         item_ids: Optional[list[str]] = None,
         failed: bool = False,
         languages: Optional[str] = None,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        filter: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         """OCR documents again, as a job that can be undone: those named, or (`failed`) every one
-        whose OCR failed, was partial or could not run."""
-        if not item_ids and not failed:
+        whose OCR failed, was partial or could not run, or those a `filter` (`year_from`, `year_to`,
+        `identity`, `category`, `tag`) names among them. `max_minutes` and `max_documents` stop it
+        between documents; the result says what is `remaining`."""
+        if not item_ids and not failed and not filter:
             raise ServiceError(
                 "invalid_params", "Name the documents to reprocess, or ask for the failed ones."
             )
-        options = {"item_ids": list(item_ids or []), "failed": bool(failed)}
+        options = {"item_ids": list(item_ids or []), "failed": bool(failed), **_limits(max_minutes, max_documents, filter)}
         if languages:
             options["languages"] = str(languages)
         return self._enqueue("documents-reprocess", "pdf", "reprocess", options)

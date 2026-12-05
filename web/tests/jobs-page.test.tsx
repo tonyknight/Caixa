@@ -52,6 +52,18 @@ describe('the jobs page', () => {
     expect(onSelect).toHaveBeenLastCalledWith(undefined) // choosing the open one closes it
   })
 
+  it('says how far a time-boxed OCR or reading run got, and what it left for the next one', async () => {
+    const boxed = job({ id: 6, kind: 'documents-reprocess', collector: 'pdf', source: 'reprocess', options: { max_documents: 1 }, result: { done: 1, remaining: 2, stopped_by: 'documents' } as never })
+    await renderWith(<JobsPage selected={6} onSelect={() => undefined} />, (api) => { api.jobList = [boxed] })
+    const details = screen.getByRole('region', { name: 'Details of job 6' })
+    expect(within(details).getByText('1 done, 2 left for the next run (stopped by the limit on documents)')).toBeTruthy()
+    expect(within(details).queryByText(/new, .* updated/)).toBeNull()  // (not the import's counts)
+    cleanup()
+    const read = job({ id: 7, kind: 'documents-enrich', collector: 'pdf', source: 'enrich', options: {}, result: { done: 3, remaining: 0, stopped_by: 'finished' } as never })
+    await renderWith(<JobsPage selected={7} onSelect={() => undefined} />, (api) => { api.jobList = [read] })
+    expect(within(screen.getByRole('region', { name: 'Details of job 7' })).getByText('3 done, none left (finished)')).toBeTruthy()
+  })
+
   it('names a mail reading and says how many mails it read', async () => {
     const reading = job({ id: 4, kind: 'mail-read', collector: null, source: '/exports/takeout.zip', options: { account: 'Gmail' }, result: { mails: 60, sources: [] } as never })
     await renderWith(<JobsPage selected={4} onSelect={() => undefined} />, (api) => { api.jobList = [reading] })

@@ -36,6 +36,30 @@ def _box_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
 
 
+def _limit_arguments(parser: argparse.ArgumentParser) -> None:
+    """The limits and the filter of a time-boxed run (OCR, reading)."""
+    parser.add_argument("--max-minutes", type=float, help="stop after the document in progress when this many minutes have passed")
+    parser.add_argument("--max-documents", type=int, help="start no more than this many documents")
+    parser.add_argument("--year", nargs=2, type=int, metavar=("FROM", "TO"), help="only documents of these years")
+    parser.add_argument("--identity", help="only documents of this identity (author's name)")
+    parser.add_argument("--category", help="only this category (family, friends, business, acquaintance, unassigned, unrecognized)")
+    parser.add_argument("--tag", help="only documents with this tag")
+
+
+def _limits_of(args: argparse.Namespace) -> dict[str, Any]:
+    """The limits and the filter a command was given, as the service takes them."""
+    chosen = {"year_from": args.year[0] if args.year else None, "year_to": args.year[1] if args.year else None,
+              "identity": args.identity, "category": args.category, "tag": args.tag}  # fmt: skip
+    chosen = {k: v for k, v in chosen.items() if v is not None}
+    return {"max_minutes": args.max_minutes, "max_documents": args.max_documents, "filter": chosen or None}
+
+
+def _left_line(result: dict[str, Any]) -> None:
+    """Say what a limit left, when one stopped the run."""
+    if result.get("stopped_by") in ("minutes", "documents") and result.get("remaining"):
+        print(f"Stopped by {result['stopped_by']}: {result['remaining']} left for the next run.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="caixa",
@@ -235,6 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     read.add_argument("item_ids", nargs="*", help="documents' ids, as `caixa documents list` shows")
     read.add_argument("--all", action="store_true", help="every document, read again")
+    _limit_arguments(read)
     _box_argument(read)
     again = document_commands.add_parser(
         "reprocess",
@@ -245,6 +270,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     again.add_argument("--failed", action="store_true", help="every document OCR could improve")
     again.add_argument("--languages", help="Tesseract languages for this run, such as eng+por")
+    _limit_arguments(again)
     _box_argument(again)
     ready = document_commands.add_parser(
         "prepare",
@@ -1144,7 +1170,7 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         return 0
     if args.action == "enrich":
         service = _open(args)
-        job = service.documents_enrich(item_ids=args.item_ids, all=args.all)
+        job = service.documents_enrich(item_ids=args.item_ids, all=args.all, **_limits_of(args))
         try:
             done = service.wait(job["id"])
         finally:
@@ -1162,12 +1188,13 @@ def _cmd_documents(args: argparse.Namespace) -> int:
                 f"{result['enriched']} read, {result['needs_review']} need review, "
                 f"{result['failed']} failed."
             )
+        _left_line(result)
         _session_line(result)
         return 0
     if args.action == "reprocess":
         service = _open(args)
         job = service.documents_reprocess(
-            item_ids=args.item_ids, failed=args.failed, languages=args.languages
+            item_ids=args.item_ids, failed=args.failed, languages=args.languages, **_limits_of(args)
         )
         try:
             done = service.wait(job["id"])
@@ -1183,6 +1210,7 @@ def _cmd_documents(args: argparse.Namespace) -> int:
             f"{result['reprocessed']} reprocessed: {result['improved']} improved, "
             f"{result['failed']} still failing (languages {result['languages']})."
         )
+        _left_line(result)
         _session_line(result)
         return 0
     service = _open(args, read_only=True)

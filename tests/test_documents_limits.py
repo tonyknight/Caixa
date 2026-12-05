@@ -134,3 +134,68 @@ def test_reading_stops_after_the_documents_asked_for_and_the_next_run_takes_the_
     second = enrich_documents(waiting)
     assert (second["done"], second["remaining"], second["stopped_by"]) == (2, 0, "finished")
     assert "pending" not in _statuses(waiting, "ai_status")
+
+
+# --- The job options, the filter and the commands (T03) -----------------------------------------------------
+
+
+@pytest.fixture
+def service(waiting: Box) -> Iterator[Any]:
+    from caixa.service import Service
+
+    made = Service()
+    made.box_open(str(waiting.root))
+    yield made
+    made.close()
+
+
+def _wait(service: Any, job: dict[str, Any]) -> dict[str, Any]:
+    done = service.wait(job["id"], 180)
+    assert done["status"] == "done", done["error"]
+    return dict(done["result"])
+
+
+@needs_ocr
+def test_the_ocr_job_takes_limits_and_says_what_is_left(service: Any) -> None:
+    result = _wait(service, service.call("documents.reprocess", {"failed": True, "max_documents": 1}))
+    assert (result["done"], result["remaining"], result["stopped_by"]) == (1, 1, "documents")
+    result = _wait(service, service.call("documents.reprocess", {"failed": True}))
+    assert (result["done"], result["remaining"], result["stopped_by"]) == (1, 0, "finished")
+
+
+@needs_ocr
+def test_a_filter_narrows_the_ocr_job_to_the_candidates_it_names(service: Any, waiting: Box) -> None:
+    with waiting.master() as master:  # (one of the two scans gets a tag)
+        item = next(d["item_id"] for d in records.list_documents(master) if d["original_filename"] == "download.pdf")
+        records.set_tags(master, item, ["tickets"], "user_verified")
+        master.commit()
+    result = _wait(service, service.call("documents.reprocess", {"filter": {"tag": "tickets"}}))
+    assert result["done"] == 1 and result["remaining"] == 0
+    assert _statuses(waiting, "ocr_status").count("needs_ocr") == 1  # (the other scan was not touched)
+    nobody = _wait(service, service.call("documents.reprocess", {"filter": {"identity": "Nobody At All"}}))
+    assert nobody["done"] == 0
+
+
+def test_the_reading_job_takes_limits_and_a_filter(service: Any, waiting: Box, model: Any) -> None:
+    settings.save(waiting, {"documents.enrich": True, "summaries.provider": "endpoint",
+                            "summaries.endpoint": model.endpoint, "summaries.model": "stand-in"})  # fmt: skip
+    result = _wait(service, service.call("documents.enrich", {"max_documents": 1}))
+    assert (result["done"], result["remaining"], result["stopped_by"]) == (1, 2, "documents")
+    with waiting.master() as master:
+        item = next(d["item_id"] for d in records.list_documents(master) if d["ai_status"] == "pending")
+        records.set_tags(master, item, ["chosen"], "user_verified")
+        master.commit()
+    result = _wait(service, service.call("documents.enrich", {"filter": {"tag": "chosen"}}))
+    assert result["done"] == 1 and _statuses(waiting, "ai_status").count("pending") == 1
+
+
+def test_the_commands_take_the_limits(waiting: Box, model: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    from caixa import cli
+
+    settings.save(waiting, {"documents.enrich": True, "summaries.provider": "endpoint",
+                            "summaries.endpoint": model.endpoint, "summaries.model": "stand-in"})  # fmt: skip
+    root = str(waiting.root)
+    assert cli.main(["documents", "enrich", "--max-documents", "1", "--box", root]) == 0
+    said = capsys.readouterr().out
+    assert "Stopped by documents: 2 left" in said
+    assert cli.main(["documents", "enrich", "--max-minutes", "5", "--tag", "nothing", "--box", root]) == 0

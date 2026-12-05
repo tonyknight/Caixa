@@ -12,8 +12,7 @@ parent:
 depends_on:
 - 20261205-01-maintenance-candidates-and-estimates
 subtasks: []
-current_task: T03
-plan_status: in-progress
+plan_status: done
 ---
 ## Description
 
@@ -38,8 +37,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 Design: a small `Limits` (`caixa/documents/limits.py`) holds `max_minutes`, `max_documents` and a clock (a fake one in tests). `draw(items)` wraps a job's lazily drawn items and counts those started; `reached()` says `documents` when that many have started, `minutes` when the time has passed, else nothing. It is the `stop` callback of `parallel.in_parallel`, which asks it before each new item, so a limit never cuts a document short and the ones already running are saved. `reprocess` and `enrich_documents` take `limits`, and their results gain `done` (this run), `remaining` (chosen and never started) and `stopped_by` (`minutes`, `documents` or `finished`). What is left keeps its status, so the next run takes it. The service builds `Limits` from the job options `max_minutes` and `max_documents`, and resolves a `filter` (years, identity, category, tag) to item ids through `maintenance.candidates`; for reading, organized documents are left out of a filter until the advisory reading exists (ticket 03). The two commands take `--max-minutes`, `--max-documents` and the filter flags; the Jobs page shows done and remaining.
 
@@ -57,7 +56,7 @@ Verify: `python -m pytest tests/test_documents_limits.py tests/test_pdf_reproces
 Files: `caixa/service.py`, `caixa/cli.py`, `web/src/client/pages/JobsPage.tsx`, `web/src/client/locales.ts`, `tests/test_documents_limits.py`, `web/tests/jobs-page.test.tsx`
 Verify: `python -m pytest tests/test_documents_limits.py tests/test_worker_protocol.py tests/test_web_server.py -q && cd web && npx vitest run tests/jobs-page.test.tsx`
 - [ ] todo
-
+- [x] done
 ## Completion report
 
 - **Outcome:**
