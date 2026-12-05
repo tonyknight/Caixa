@@ -3,10 +3,10 @@ id: 20261205-08-review-and-rename-in-place
 title: Review and rename in place
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-05
 updated: 2026-12-05
-closed:
+closed: 2026-12-05
 notes: ''
 parent:
 depends_on:
@@ -72,3 +72,6 @@ Verify: `cd web && npx vitest run tests/e2e-library.test.ts`
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-05
+Full Python suite (2571 passed) and web suite (364 passed, including the Playwright library tests) green at close.
