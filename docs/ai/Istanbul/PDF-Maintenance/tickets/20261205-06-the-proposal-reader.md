@@ -1,18 +1,19 @@
 ---
 id: 20261205-06-the-proposal-reader
-title: "The proposal reader"
+title: The proposal reader
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-05
 updated: 2026-12-05
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on: []
 subtasks: []
+current_task: T02
+plan_status: in-progress
 ---
-
 ## Description
 
 A kinder filename reader used to *propose* names for leftovers (never by the strict import): more date forms, a `(Author)` and `[Tag]` read from any name, authors matched against identities and aliases. Requirement R9.
@@ -35,8 +36,25 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+Design: `caixa/library/names.py` reads a file name kindly, to *propose* a name, and is never used by the strict import (`organized.read_strict` and the import do not change). `read(name, identities)` returns a `Reading`: the best `date` and its precision (day over month over year, the first in the name when equal) with every date found and where each came from; `ambiguous` candidates when a day and month cannot be told (`03-12-2024`: the year stands, both days are listed, nothing is guessed); the `authors` found (in brackets, an identity named anywhere in the name, or after a dash) with the identity each is, the best `author` being an identity first, then the last in brackets, then the dash form; the `tags` in square brackets; the `subject` left; a trailing copy number; and `sources`, one line for each part saying what it was read from. Dates read: ISO with `-`, `_` or `.`; compact `YYYYMMDD`; `DD-MM-YYYY` and `MM-DD-YYYY` with `-`, `_` or `.` (settled when one number is over 12); written months in English and Portuguese with the day before or after (`March 12, 2024`, `12 March 2024`, `12 de março de 2024`); `YYYY-MM`; a lone year. `identity_names(box)` is the map of every identity's name and aliases (folded) to the identity's own name, a name two identities share left out.
+
+### T01: dates
+Files: `caixa/library/names.py` (new), `tests/test_library_names.py` (new)
+Verify: `python -m pytest tests/test_library_names.py -q -k date`
+- [ ] todo
+- [x] done
+### T02: authors, tags, subject and the identities
+Files: `caixa/library/names.py`, `tests/test_library_names.py`
+Verify: `python -m pytest tests/test_library_names.py -q`
+- [ ] todo
+
+### T03: the strict import is unchanged
+Files: `tests/test_library_names.py`
+Verify: `python -m pytest tests/test_library_names.py tests/test_organized_names.py tests/test_organized_import.py tests/test_documents_named_import.py tests/test_documents_evidence.py -q`
+- [ ] todo
 
 ## Completion report
 
