@@ -62,6 +62,10 @@ describe('the jobs page', () => {
     const read = job({ id: 7, kind: 'documents-enrich', collector: 'pdf', source: 'enrich', options: {}, result: { done: 3, remaining: 0, stopped_by: 'finished' } as never })
     await renderWith(<JobsPage selected={7} onSelect={() => undefined} />, (api) => { api.jobList = [read] })
     expect(within(screen.getByRole('region', { name: 'Details of job 7' })).getByText('3 done, none left (finished)')).toBeTruthy()
+    cleanup()
+    const unable = job({ id: 8, kind: 'documents-enrich', collector: 'pdf', source: 'enrich', options: {}, result: { done: 0, remaining: 3, stopped_by: 'unavailable' } as never })
+    await renderWith(<JobsPage selected={8} onSelect={() => undefined} />, (api) => { api.jobList = [unable] })
+    expect(within(screen.getByRole('region', { name: 'Details of job 8' })).getByText('0 done, 3 left for the next run (not run: no model could be used)')).toBeTruthy()
   })
 
   it('names a mail reading and says how many mails it read', async () => {

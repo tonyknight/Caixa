@@ -1,18 +1,20 @@
 ---
 id: 20261205-03-advisory-reading-and-the-value-report
-title: "Advisory reading and the value report"
+title: Advisory reading and the value report
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-05
 updated: 2026-12-05
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261205-02-time-boxed-jobs]
+depends_on:
+- 20261205-02-time-boxed-jobs
 subtasks: []
+current_task: T02
+plan_status: in-progress
 ---
-
 ## Description
 
 Advisory reading of organized (`named_only`) documents, a value report, and the summary shown. The model records a summary, type, category, people and organizations, and its own date and author beside the name's; it never changes the name's date, author, identity, tags or filing. `maintenance.value` reports how often it agrees with the names. The overlay and the row tooltip show the summary, marked as a model's. Requirements R3, R4, R6, D3.
@@ -36,8 +38,30 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+Design: reading a `named_only` document is always advisory, however it is asked for (by id, `--all`, or `advisory`): the model's answer is recorded as the model's and nothing of the name moves. `enrich_documents(advisory=True)` chooses the organized documents with no `enrich` run; without it, organized documents are left alone (as an unnamed `documents enrich` does today). In `_save_reading` an advisory document records its summary, type and category (the columns, not the name), its people and organizations as `model_person` and `model_organization`, and the model's date and author as `model_date` and `model_author` beside the name's; it writes no tags, no title, no `author`/`date` field, runs no reconciliation and moves nothing; `ai_status` becomes completed and the run's report says `advisory: true`. `maintenance.value` compares `model_date` and `model_author` with the name's. The row carries the summary (`data-summary`, `data-summary-by`), the overlay shows "Summary by <model>" and the title link carries a short tooltip. Also: a reading that cannot start (no model, none chosen) reports `done`, `remaining` and `stopped_by` like the others.
+
+### T01: advisory selection, and the early returns of `enrich_documents`
+Files: `caixa/documents/enrich.py`, `web/src/client/pages/JobsPage.tsx`, `web/src/client/locales.ts`, `tests/test_documents_advisory.py` (new)
+Verify: `python -m pytest tests/test_documents_advisory.py tests/test_documents_limits.py -q -k "select or early or plain or advisory_reads or unavailable"`
+- [ ] todo
+- [x] done
+### T02: advisory recording
+Files: `caixa/documents/enrich.py`, `tests/test_documents_advisory.py`
+Verify: `python -m pytest tests/test_documents_advisory.py tests/test_documents_enrich.py tests/test_organized_import.py -q`
+- [ ] todo
+
+### T03: `maintenance.value`, the service option and the commands
+Files: `caixa/documents/maintenance.py`, `caixa/service.py`, `caixa/cli.py`, `tests/test_worker_protocol.py`, `tests/test_documents_advisory.py`
+Verify: `python -m pytest tests/test_documents_advisory.py tests/test_worker_protocol.py tests/test_web_server.py -q`
+- [ ] todo
+
+### T04: the summary shown in the overlay and as a tooltip
+Files: `caixa/documents/view.py`, `caixa/documents/templates/rows.html`, `caixa/documents/templates/document.js`, `tests/test_documents_rows.py`, `web/tests/e2e-documents-rows.test.ts`
+Verify: `python -m pytest tests/test_documents_rows.py tests/test_documents_view.py -q && cd web && npx vitest run tests/e2e-documents-rows.test.ts`
+- [ ] todo
 
 ## Completion report
 

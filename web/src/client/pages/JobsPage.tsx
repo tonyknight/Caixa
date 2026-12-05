@@ -9,7 +9,7 @@ const ACTIVE = new Set(['queued', 'running'])
 
 /** What a time-boxed OCR or reading run reports (see `caixa.documents.limits`). */
 interface TimeBoxed { readonly done: number; readonly remaining: number; readonly stopped_by: string }
-const STOPS: Readonly<Record<string, CaixaKey>> = { documents: 'jobs.stop.documents', minutes: 'jobs.stop.minutes', failures: 'jobs.stop.failures', finished: 'jobs.stop.finished' }
+const STOPS: Readonly<Record<string, CaixaKey>> = { documents: 'jobs.stop.documents', minutes: 'jobs.stop.minutes', failures: 'jobs.stop.failures', unavailable: 'jobs.stop.unavailable', finished: 'jobs.stop.finished' }
 const boxed = (job: Job): boolean => (job.kind === 'documents-reprocess' || job.kind === 'documents-enrich') && typeof (job.result as unknown as TimeBoxed | null)?.remaining === 'number'
 const boxedLine = (t: ReturnType<typeof useT>, run: TimeBoxed): string => {
   const why = t(STOPS[run.stopped_by] ?? STOPS['finished']!)

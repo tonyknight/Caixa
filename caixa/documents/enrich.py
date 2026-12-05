@@ -739,28 +739,41 @@ def _set_status(master: Any, item_id: str, status: str) -> None:
     records.save_document(master, replace(record, ai_status=status), None)
 
 
-def _chosen(master: Any, item_ids: Optional[Sequence[str]], every: bool) -> list[str]:
+def _chosen(
+    master: Any, item_ids: Optional[Sequence[str]], every: bool, advisory: bool = False
+) -> list[str]:
+    """The documents to read: those named; with `advisory`, the organized ones not yet read (or every
+    organized one, with `every`); otherwise those still waiting (or every one, with `every`) except the
+    organized, whose name is the whole truth and which only an advisory reading or an id may touch."""
     rows = master.connection.execute(
         "SELECT item_id, ai_status, review FROM documents ORDER BY created_at, item_id"
     ).fetchall()
     wanted = set(item_ids or [])
-    named = {  # imported as organized: its name is the whole truth, and no model reads it unless asked
+    named = {
         str(r[0])
         for r in master.connection.execute(
             "SELECT DISTINCT item_id FROM document_fields WHERE field = 'named_only'"
         )
     }
+    read = {
+        str(r[0])
+        for r in master.connection.execute("SELECT DISTINCT item_id FROM document_runs WHERE stage = 'enrich'")
+    }
     chosen = []
     for row in rows:
+        item = row["item_id"]
         if any(reason in json.loads(row["review"] or "[]") for reason in UNREADABLE):
             continue
-        if row["item_id"] in named and row["item_id"] not in wanted:
-            continue
         if wanted:
-            if row["item_id"] in wanted:
-                chosen.append(row["item_id"])
+            if item in wanted:
+                chosen.append(item)
+        elif advisory:
+            if item in named and (every or item not in read):
+                chosen.append(item)
+        elif item in named:
+            continue
         elif every or row["ai_status"] in ("pending", "processing"):
-            chosen.append(row["item_id"])
+            chosen.append(item)
     return chosen
 
 
@@ -770,21 +783,23 @@ def enrich_documents(
     every: bool = False,
     progress: Callable[[Progress], None] = lambda step: None,
     limits: Optional[Limits] = None,
+    advisory: bool = False,
 ) -> dict[str, Any]:
-    """Read documents with the model: those named, every one (`every`), or those still waiting.
+    """Read documents with the model: those named, every one (`every`), or those still waiting; with
+    `advisory`, the organized documents, whose name stays the truth (see `_save_reading`).
     Each is committed as it is read, so a stopped run carries on where it stopped. Without a
     model, nothing is read and `reason` and `message` say why. With `limits`, no document starts
     once they are reached; the result says `done`, `remaining` and `stopped_by`."""
     limits = limits or Limits()
     limits.start()
     with box.master() as master:
-        chosen = _chosen(master, item_ids, every)
+        chosen = _chosen(master, item_ids, every, advisory)
     result: dict[str, Any] = {
         "enriched": 0, "needs_review": 0, "failed": 0, "waiting": len(chosen), "moved": [],
     }  # fmt: skip
     moved: list[tuple[str, str]] = result["moved"]
     if not chosen:
-        return result
+        return {**result, "done": 0, "remaining": 0, "stopped_by": "finished"}
     log = session_log.current()
     values = settings.load(box)
     try:
@@ -794,7 +809,10 @@ def enrich_documents(
             "read", "provider", message=f"Nothing is read: {unavailable.message}",
             reason=unavailable.reason, waiting=len(chosen),
         )  # fmt: skip
-        return {**result, "reason": unavailable.reason, "message": unavailable.message}
+        return {
+            **result, "reason": unavailable.reason, "message": unavailable.message,
+            "done": 0, "remaining": len(chosen), "stopped_by": "unavailable",
+        }  # fmt: skip
     log.event(
         "read", "provider", provider=info["provider"], model=info["model"],
         budget=info["budget"], why=_why(values, info), waiting=len(chosen),
