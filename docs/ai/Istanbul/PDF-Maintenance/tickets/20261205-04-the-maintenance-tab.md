@@ -14,7 +14,7 @@ depends_on:
 - 20261205-02-time-boxed-jobs
 - 20261205-03-advisory-reading-and-the-value-report
 subtasks: []
-current_task: T03
+current_task: T04
 plan_status: in-progress
 ---
 ## Description
@@ -42,7 +42,7 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 ## Implementation plan
 
 Status: in-progress
-Current task: T03
+Current task: T04
 
 Design: a **Maintenance** tab (after Import in the navigation) draws what `maintenance.documents` and `maintenance.value` return: a Text card and a Reading card (candidates, pages, an estimated time, a filter of years, identity and tag, "Run for N minutes" and "N documents"), Phase 2 readiness with an Embed button, tool status (`maintenance.tools`: OCR tools with their versions or what is missing, and whether a local model can be used), and the value report. A run starts `documents.reprocess` or `documents.enrich` (advisory for the organized, or the ordinary reading of the others) with the limits and filter, and takes you to the job; read-only boxes see the numbers and no buttons. On the PDF page the selection bar gains **Read text** and **Read with model** for the rows chosen. English and Chinese strings; the bundle is rebuilt.
 
@@ -60,7 +60,7 @@ Verify: `cd web && npx vitest run tests/maintenance-page.test.tsx tests/page.tes
 Files: `caixa/documents/templates/documents.html`, `caixa/documents/templates/documents-index.js`, `web/tests/e2e-documents-rows.test.ts`
 Verify: `cd web && npx vitest run tests/e2e-documents-rows.test.ts`
 - [ ] todo
-
+- [x] done
 ### T04: the tab in a real browser, and the bundle
 Files: `web/tests/e2e-maintenance.test.ts` (new), `caixa/data/web/*`
 Verify: `cd web && npm run build && npx vitest run tests/e2e-maintenance.test.ts`

@@ -131,8 +131,7 @@
     selbar.querySelector(".shown").textContent = "(" + shown.length.toLocaleString() + ")";
     pickAll.checked = all;
     pickAll.indeterminate = !all && n > 0;
-    var loose = selbar.querySelector(".ungroup-picked");
-    if (loose) loose.hidden = !n;
+    Array.prototype.forEach.call(selbar.querySelectorAll(".ungroup-picked, .read-text-picked, .read-model-picked"), function (button) { button.hidden = !n; });
   }
   function apply() {
     shown = rows.filter(function (el) { return matches(el, false); });
@@ -527,6 +526,19 @@
   if (selbar) {
     var looseButton = selbar.querySelector(".ungroup-picked");
     if (looseButton) looseButton.addEventListener("click", function () { ungroup(pickedRows(), ""); });
+    // the rows chosen are read later, as a job: their text (OCR), or by a model on this computer
+    var start = function (method, button, said) {
+      if (!button) return;
+      button.addEventListener("click", function () {
+        var chosen = pickedRows().map(itemOf);
+        if (!chosen.length) return;
+        rpc(method, { item_ids: chosen }).then(function (job) {
+          noteOnPage("Started job " + job.id + ": " + said(counted(chosen.length, "document")) + " The Jobs page in Caixa shows how it goes.");
+        }, function (error) { noteOnPage(error.message); });
+      });
+    };
+    start("documents.reprocess", selbar.querySelector(".read-text-picked"), function (n) { return "the text of " + n + " is being read (a searchable PDF replaces each file)."; });
+    start("documents.enrich", selbar.querySelector(".read-model-picked"), function (n) { return "reading with the model, " + n + " (an organized document only gets a summary, a type and a category)."; });
   }
 
   var note = null, noteTimer = 0;

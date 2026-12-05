@@ -230,6 +230,29 @@ run('The documents view as rows, served', () => {
       await browser.close()
     }
   }, 120_000)
+  it('starts reading text and reading with the model for the rows chosen', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/Documents/PDF/PDF.html`)
+      await page.locator('.drow').first().waitFor()
+      const text = page.getByRole('button', { name: 'Read text', exact: true })
+      const model = page.getByRole('button', { name: 'Read with model', exact: true })
+      expect(await text.isVisible()).toBe(false)  // (nothing chosen)
+      await page.locator('.drow input.pick').nth(0).check()
+      await page.locator('.drow input.pick').nth(1).check()
+      await text.waitFor()
+      const before = ((await running.rpc('jobs.list', {})).result as unknown[]).length
+      await text.click()
+      await page.locator('.page-note.on', { hasText: 'Started job' }).waitFor({ timeout: 30_000 })
+      expect(await page.locator('.page-note.on').textContent()).toContain('2 documents')
+      await model.click()
+      await page.locator('.page-note.on', { hasText: 'reading with the model' }).waitFor({ timeout: 30_000 })
+      expect(((await running.rpc('jobs.list', {})).result as unknown[]).length).toBe(before + 2)
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
   it('selects several rows, and Correct changes only what was typed, in every one', async () => {
     const browser = await playwright()!.chromium.launch()
     try {

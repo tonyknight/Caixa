@@ -86,8 +86,8 @@
 .correct-dialog input, .correct-dialog select { font:inherit; padding:.35rem .5rem; border:1px solid var(--line); border-radius:.4rem; background:var(--bg); color:var(--fg); }
 .viewmode { display:inline-flex; align-items:center; gap:.45rem; margin-left:.4rem; color:var(--muted); flex:none; }
 .viewmode .vm-ico { display:inline-flex; opacity:.55; } .viewmode .vm-ico[data-on="true"] { opacity:1; color:var(--accent); }
-.ungroup-picked { font:inherit; font-size:.8rem; padding:.1rem .6rem; border:1px solid var(--accent); border-radius:.4rem; background:var(--card); color:var(--fg); cursor:pointer; }
-.ungroup-picked[hidden] { display:none; }
+.ungroup-picked, .read-text-picked, .read-model-picked { font:inherit; font-size:.8rem; padding:.1rem .6rem; border:1px solid var(--accent); border-radius:.4rem; background:var(--card); color:var(--fg); cursor:pointer; }
+.ungroup-picked[hidden], .read-text-picked[hidden], .read-model-picked[hidden] { display:none; }
 .people { display:grid; grid-template-columns:repeat(auto-fill, minmax(10.5rem, 1fr)); gap:.8rem; margin:.8rem 0 0; }
 .people[hidden], .people-more[hidden] { display:none; }
 .ptile { position:relative; display:flex; flex-direction:column; align-items:center; gap:.3rem; padding:.7rem .5rem .55rem; border:1px solid var(--line); border-radius:.8rem; background:var(--card); text-align:center; }
@@ -183,7 +183,7 @@
 </form>
 <section class="box docs" aria-label="Documents">
 <div class="k headline">{{ total }} document{{ '' if total == 1 else 's' }}</div>
-<div class="selbar" hidden><label><input type="checkbox" class="pick-all"> Select all <span class="shown"></span></label><span class="picked" aria-live="polite"></span><button type="button" class="ungroup-picked" hidden title="They have no author after all: file them in Unrecognized">Ungroup</button><span class="hint">Correct on a selected document changes every selected document.</span></div>
+<div class="selbar" hidden><label><input type="checkbox" class="pick-all"> Select all <span class="shown"></span></label><span class="picked" aria-live="polite"></span><button type="button" class="ungroup-picked" hidden title="They have no author after all: file them in Unrecognized">Ungroup</button><button type="button" class="read-text-picked" hidden title="Read the text of the scanned pages (OCR) of these documents, as a job">Read text</button><button type="button" class="read-model-picked" hidden title="Read these documents with a model on this computer, as a job (an organized document only gets a summary, a type and a category)">Read with model</button><span class="hint">Correct on a selected document changes every selected document.</span></div>
 <ol class="drows" data-total="{{ total }}"{% if pieces %} data-pieces="{{ pieces | tojson | forceescape }}"{% endif %}>
 {% for r in rows %}{{ r | safe }}
 {% endfor %}</ol>
