@@ -1,18 +1,21 @@
 ---
 id: 20261205-07-library-analysis
-title: "Library analysis"
+title: Library analysis
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-05
 updated: 2026-12-05
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261205-05-library-scan, 20261205-06-the-proposal-reader]
+depends_on:
+- 20261205-05-library-scan
+- 20261205-06-the-proposal-reader
 subtasks: []
+current_task: T02
+plan_status: in-progress
 ---
-
 ## Description
 
 `library.analyze`: a time-boxed job that, for each leftover, inspects it, reads its text (OCR into the sidecar only), gathers evidence, optionally asks the local model, verifies quotes, and stores a proposed name `(date) Subject (Author) [Tags]` with evidence and a confidence. Applies nothing. Requirement R10.
@@ -36,8 +39,24 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+Design: `caixa/library/propose.py` composes a proposal from evidence (pure, no I/O) and `caixa/library/analyze.py` is the time-boxed job that gathers it. A proposal is `(date) Subject (Author) [Tag]` where each part has a source: the **date** is the file name's (day precision over month over year); a month-precision or ambiguous name date stands as its year, unless exactly one distinct full day in the same year (or month) is written on the pages, which then completes it, quoted with its page; the model's date is used only when verified on its page and the name has none. The **author** is the name's (an identity preferred), else the model's if verified on its page and matched to an identity, else missing. **Tags** come only from the file name. The **subject** is what the name leaves, else the properties' title, else the model's title. Missing parts are listed in `missing`; a name is composed from what is known (a partial proposal), never invented. **Confidence** is Caixa's rule, not a model score: 0 when the date or the author is missing; otherwise 0.5, +0.2 when the date is a full day, +0.2 when the author is an identity of the box, +0.1 when a second source agrees with the date (page or model, verified). Evidence rows are `{part, source, quote, page}`; quotes are at most 80 characters from the page and the page text itself is never stored. Page text is read from the library file by PyMuPDF; a scan is OCR'd into the sidecar's own working folder (`work/library/ocr`) and the library file is never written. The model is optional and local only (`enrich.provider`, `enrich.read`, `verify_quote`); if none is set the analysis runs on the name and the pages alone. `Limits` (`max_minutes`, `max_documents`) box the job; workers share the reading by `in_parallel` with the sidecar written on one thread; a proposal already made for the file as it is (same size and mtime) is kept, so a run resumes.
+
+### T01: composing a proposal
+Files: `caixa/library/propose.py` (new), `tests/test_library_propose.py` (new)
+Verify: `python -m pytest tests/test_library_propose.py -q`
+- [ ] todo
+- [x] done
+### T02: the analysis job
+Files: `caixa/library/analyze.py` (new), `caixa/library/store.py` (proposals: put, get, resume), `tests/test_library_analyze.py` (new)
+Verify: `python -m pytest tests/test_library_analyze.py tests/test_library_scan.py -q`
+- [ ] todo
+### T03: service, command, protocol and Jobs
+Files: `caixa/service.py`, `caixa/cli.py`, `tests/test_worker_protocol.py`, `web/src/client/pages/JobsPage.tsx`, `web/src/client/locales.ts`, `caixa/data/web`, `docs/Documentation/Collector.md`
+Verify: `python -m pytest tests/test_library_analyze.py tests/test_worker_protocol.py -q` and `cd web && npx vitest run src/client/pages`
+- [ ] todo
 
 ## Completion report
 
