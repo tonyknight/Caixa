@@ -717,6 +717,30 @@ The command prints the same report. A file the box already has is shown where it
 the box". A model that can't run here (no Mac, no endpoint) is "not run". Only the preview is
 written into the box, plus, with `--organized`, what your names teach (below).
 
+**Maintenance: OCR and a model, later.** The window's **Maintenance** tab (after Import; the same as
+`caixa documents maintenance [--queue text|reading] [--year FROM TO] [--identity NAME] [--category KEY] [--tag TAG]
+[--tools] [--value]`) says what OCR and a model on this computer could still add to the PDFs in the box, and what it
+would cost, and starts either when you ask. Nothing runs by itself.
+
+- **Text** lists the documents whose OCR never ran, failed, was partial or left the unchanged copy, with their pages
+  and an estimated time (the median seconds per page of earlier OCR runs; 6 seconds a page before any). **Read text**
+  runs `documents reprocess`: a searchable PDF replaces the archived file, checked first and undoable.
+- **Reading** lists the organized documents not yet read (read *advisorily*: a summary, a type and a category, and the
+  model's own date and author kept beside the name's; the name, tags and filing never change) and the others (read in
+  full and filed by what the model finds), with an estimate (the median seconds per document of earlier readings; 25
+  before any). **Read with the model** runs `documents enrich` (`--advisory` for the organized ones).
+- A run takes **Stop after N minutes** and/or **N documents** (`--max-minutes`, `--max-documents`), narrowed by the
+  years, identity, category or tag typed (`--year`, `--identity`, `--category`, `--tag`). It stops cleanly after the
+  document in progress, says how many are `remaining`, and the next run takes them. The Jobs page shows "N done, M left
+  for the next run (why)".
+- **Ready for Phase 2** counts the documents with text, with a summary and with embeddings, and starts
+  `documents embed`. **Tools** says whether OCRmyPDF and Tesseract are ready and whether a model can be used (and what
+  is missing). **What reading organized documents was worth** is how often the model's date and author agree with your
+  names (`--value`), with the disagreements to look at.
+- On the PDF page, with Caixa running, the rows chosen can be sent to **Read text** or **Read with model**.
+- A document's summary shows in the overlay ("Summary by <model>") and as the title's tooltip.
+- A read-only box shows the numbers and nothing to start.
+
 **Organized PDFs only (the wizard's checkbox).** If your PDFs are named with a date, an author and tags,
 tick **My PDFs are organized: (YYYY) or (YYYY-MM-DD) first, then (Author), with [Tags]** in the import wizard
 (on the command line: `--option organized_only=true`). Then:
