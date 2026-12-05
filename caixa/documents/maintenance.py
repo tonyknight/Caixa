@@ -1,0 +1,198 @@
+"""What OCR and a local model could still add to the documents in a box, what it would cost, and how
+ready the box is for Phase 2 (PDF-Maintenance, R1 and R5). It only reads the master.
+
+- **Text** candidates: documents whose OCR never ran, failed, was partial, or left the unchanged copy
+  (`ocr_status` needs_ocr, failed, partial; `validation_status` unchanged_copy). Their pages are those
+  classed needs_ocr or broken_text, or a poor OCR layer.
+- **Reading** candidates: an organized document (`named_only`) with no `enrich` run yet (it can be read
+  advisorily, never changing its name), and an ordinary one whose `ai_status` is pending, processing,
+  failed or needs_review. Documents that cannot be read (locked, a probable duplicate) are left out.
+- **Estimates** rest on the seconds earlier `ocr`, `reprocess` and `enrich` runs recorded (the median
+  per page and per document), and on `DEFAULT_*` before any run has been measured.
+- A filter narrows either queue: a range of years, an identity (the author's name), a category key
+  (family, friends, business, acquaintance, unassigned, unrecognized), a tag, or item ids.
+"""
+
+from __future__ import annotations
+
+import json
+import statistics
+from typing import Any, Optional, Sequence
+
+from caixa.box import Box
+
+DEFAULT_SECONDS_PER_PAGE = 6.0
+DEFAULT_SECONDS_PER_DOCUMENT = 25.0
+#: How many candidates a call lists (the totals count them all).
+LISTED = 200
+QUEUES = ("text", "reading")
+#: The review reasons that keep a document from being read at all (see `enrich.UNREADABLE`).
+_UNREADABLE = ("locked", "probable_duplicate")
+
+
+def _median(values: Sequence[float], default: float) -> float:
+    return float(statistics.median(values)) if values else default
+
+
+def _basis(master: Any) -> dict[str, Any]:
+    """The seconds per page of OCR and per document of reading that earlier runs measured."""
+    per_page: list[float] = []
+    per_document: list[float] = []
+    for stage, report in master.connection.execute(
+        "SELECT stage, report FROM document_runs WHERE stage IN ('ocr', 'reprocess', 'enrich') AND report IS NOT NULL"
+    ):
+        try:
+            said = json.loads(report)
+        except ValueError:
+            continue
+        seconds = float(said.get("seconds") or 0)
+        if seconds <= 0:
+            continue
+        if stage == "enrich":
+            per_document.append(seconds)
+        elif int(said.get("pages") or 0) > 0:
+            per_page.append(seconds / int(said["pages"]))
+    return {
+        "per_page": _median(per_page, DEFAULT_SECONDS_PER_PAGE),
+        "per_document": _median(per_document, DEFAULT_SECONDS_PER_DOCUMENT),
+        "measured": {"ocr": len(per_page), "enrich": len(per_document)},
+    }
+
+
+def _category(key: Optional[str], has_identity: bool) -> str:
+    if not has_identity:
+        return "unrecognized"
+    return key or "unassigned"
+
+
+def _rows(master: Any) -> list[dict[str, Any]]:
+    """Every document with what both queues need to know of it."""
+    rows = master.connection.execute(
+        "SELECT d.item_id, d.original_filename, d.title, d.date, d.ocr_status, d.validation_status, d.ai_status, "
+        "d.review, d.pages, a.name AS author, a.person_id AS person, p.category AS category, "
+        "(SELECT COUNT(*) FROM document_pages g WHERE g.item_id = d.item_id AND (g.class IN ('needs_ocr', 'broken_text') "
+        "  OR json_extract(g.quality, '$.poor') = 1)) AS ocr_pages, "
+        "(SELECT COALESCE(SUM(LENGTH(g.text)), 0) FROM document_pages g WHERE g.item_id = d.item_id) AS characters, "
+        "EXISTS (SELECT 1 FROM document_fields f WHERE f.item_id = d.item_id AND f.field = 'named_only') AS named, "
+        "EXISTS (SELECT 1 FROM document_runs r WHERE r.item_id = d.item_id AND r.stage = 'enrich') AS read, "
+        "(SELECT GROUP_CONCAT(t.tag, '|') FROM document_tags t WHERE t.item_id = d.item_id) AS tags "
+        "FROM documents d LEFT JOIN authors a ON a.id = d.author_id LEFT JOIN people p ON p.id = a.person_id "
+        "ORDER BY d.date IS NULL, d.date DESC, d.title"
+    ).fetchall()
+    found = []
+    for row in rows:
+        data = dict(row)
+        data["review"] = json.loads(data["review"] or "[]")
+        data["tags"] = [t for t in (data["tags"] or "").split("|") if t]
+        data["year"] = str(data["date"] or "")[:4] if str(data["date"] or "")[:4].isdigit() else ""
+        data["category_key"] = _category(data["category"], data["person"] is not None)
+        found.append(data)
+    return found
+
+
+def _why_text(row: dict[str, Any]) -> Optional[str]:
+    status, checked = row["ocr_status"], row["validation_status"]
+    if status == "failed":
+        return "OCR failed; the unchanged copy is kept"
+    if status == "partial":
+        return "OCR read only some pages"
+    if status == "needs_ocr":
+        return "needs OCR (scanned pages, not yet read)"
+    if checked == "unchanged_copy":
+        return "OCR's file failed its checks; the unchanged copy is kept"
+    return None
+
+
+def _why_reading(row: dict[str, Any]) -> Optional[str]:
+    if any(reason in _UNREADABLE for reason in row["review"]):
+        return None
+    if row["named"]:
+        return None if row["read"] else "organized: not read yet (advisory, the name is kept)"
+    return {
+        "pending": "not read by a model yet",
+        "processing": "not read by a model yet (a run was interrupted)",
+        "failed": "the model failed on it",
+        "needs_review": "the model's answer needs another reading",
+    }.get(row["ai_status"])
+
+
+def _keeps(
+    row: dict[str, Any],
+    years: Optional[tuple[int, int]],
+    identity: Optional[str],
+    category: Optional[str],
+    tag: Optional[str],
+    item_ids: Optional[Sequence[str]],
+) -> bool:
+    if item_ids is not None and row["item_id"] not in set(item_ids):
+        return False
+    if years is not None and not (row["year"] and years[0] <= int(row["year"]) <= years[1]):
+        return False
+    if identity is not None and (row["author"] or "").casefold() != identity.casefold():
+        return False
+    if category is not None and row["category_key"] != category:
+        return False
+    if tag is not None and tag.casefold() not in {t.casefold() for t in row["tags"]}:
+        return False
+    return True
+
+
+def candidates(
+    box: Box,
+    queue: str,
+    *,
+    years: Optional[tuple[int, int]] = None,
+    identity: Optional[str] = None,
+    category: Optional[str] = None,
+    tag: Optional[str] = None,
+    item_ids: Optional[Sequence[str]] = None,
+    limit: int = LISTED,
+) -> dict[str, Any]:
+    """The documents `queue` (`text` or `reading`) could still be run on, under a filter: each with its
+    pages, characters and why; the totals over all of them; and the seconds a run would take."""
+    if queue not in QUEUES:
+        raise ValueError(f"The queue is one of {', '.join(QUEUES)}, not '{queue}'.")
+    with box.master(read_only=True) as master:
+        basis = _basis(master)
+        rows = _rows(master)
+    chosen = []
+    for row in rows:
+        why = _why_text(row) if queue == "text" else _why_reading(row)
+        if why is None or not _keeps(row, years, identity, category, tag, item_ids):
+            continue
+        pages = (row["ocr_pages"] or row["pages"] or 0) if queue == "text" else int(row["pages"] or 0)
+        chosen.append({
+            "item_id": row["item_id"], "filename": row["original_filename"], "title": row["title"],
+            "identity": row["author"] or "", "category": row["category_key"], "year": row["year"],
+            "pages": int(pages), "characters": int(row["characters"] or 0), "why": why,
+            "organized": bool(row["named"]),
+        })  # fmt: skip
+    pages = sum(c["pages"] for c in chosen)
+    seconds = pages * basis["per_page"] if queue == "text" else len(chosen) * basis["per_document"]
+    return {
+        "queue": queue,
+        "candidates": chosen[: max(0, limit)],
+        "totals": {
+            "documents": len(chosen), "pages": pages,
+            "characters": sum(c["characters"] for c in chosen), "seconds": float(seconds),
+        },
+        "basis": basis,
+    }  # fmt: skip
+
+
+def readiness(box: Box) -> dict[str, Any]:
+    """How much of the box Phase 2 can already use: documents with text, with a summary, with embeddings."""
+    with box.master(read_only=True) as master:
+        db = master.connection
+        count = lambda sql: int(db.execute(sql).fetchone()[0])  # noqa: E731
+        return {
+            "documents": count("SELECT COUNT(*) FROM documents"),
+            "with_text": count(
+                "SELECT COUNT(DISTINCT item_id) FROM document_pages WHERE TRIM(text) <> ''"
+            ),
+            "with_summary": count("SELECT COUNT(*) FROM documents WHERE summary IS NOT NULL AND TRIM(summary) <> ''"),
+            "with_embeddings": count("SELECT COUNT(DISTINCT item_id) FROM chunks"),
+        }
+
+
+__all__ = ["DEFAULT_SECONDS_PER_DOCUMENT", "DEFAULT_SECONDS_PER_PAGE", "QUEUES", "candidates", "readiness"]

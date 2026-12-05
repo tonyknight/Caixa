@@ -71,3 +71,102 @@ def test_a_reading_run_records_how_long_it_took(scans: Path, tmp_path: Path, mod
     _read(box, scans, model)
     runs = _runs(box, "enrich")
     assert runs and all(isinstance(r["report"]["seconds"], float) and r["report"]["seconds"] >= 0 for r in runs)
+
+
+# --- The candidates, the estimates and the readiness (T02) ------------------------------------------------
+
+
+def _named_pdf(path: Path, line: str) -> None:
+    import pymupdf
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    document = pymupdf.open()
+    document.new_page().insert_text((72, 72), line)
+    document.save(path)
+    document.close()
+
+
+@pytest.fixture
+def mixed(pdf_family: PdfFamily, tmp_path: Path) -> Box:
+    """Scans waiting for OCR (OCR is off), ordinary documents not read by a model, and two organized ones."""
+    from caixa import settings
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    settings.save(box, {"documents.ocr": False, "documents.enrich": False, "workers": 1})
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    for name in ("scan_00482.pdf", "2024-11 Banco Atlântico Checking Statement.pdf"):
+        shutil.copyfile(pdf_family.root / name, plain / name)
+    PdfCollector().run(box, plain, {"workers": 1}, lambda step: None)
+    named = tmp_path / "named"
+    _named_pdf(named / "(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf", "Water bill")
+    _named_pdf(named / "(2021) Lease (Rui Pereira).pdf", "Lease")
+    PdfCollector().run(box, named, {"workers": 1, "organized_only": True}, lambda step: None)
+    return box
+
+
+def test_text_candidates_are_the_documents_whose_pages_still_need_ocr(mixed: Box) -> None:
+    from caixa.documents import maintenance
+
+    found = maintenance.candidates(mixed, "text")
+    names = {c["title"] or c["filename"] for c in found["candidates"]}
+    assert found["queue"] == "text" and any("scan_00482" in n for n in names)
+    assert not any("Checking Statement" in n for n in names)  # (its text is already text)
+    scan = next(c for c in found["candidates"] if "scan_00482" in c["filename"])
+    assert scan["pages"] >= 1 and "needs OCR" in scan["why"]
+    assert found["totals"]["documents"] == len(found["candidates"]) and found["totals"]["pages"] >= scan["pages"]
+
+
+def test_reading_candidates_are_the_unread_and_the_organized_not_yet_read_advisorily(mixed: Box) -> None:
+    from caixa.documents import maintenance
+
+    found = maintenance.candidates(mixed, "reading")
+    why = {c["filename"]: c["why"] for c in found["candidates"]}
+    assert "organized" in why["(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf"]
+    assert "not read" in why["scan_00482.pdf"]
+    with mixed.master() as master:  # (an advisory reading leaves an enrich run: it is no longer a candidate)
+        item = next(d["item_id"] for d in records.list_documents(master) if d["original_filename"].startswith("(2021)"))
+        records.add_run(master, item, "enrich", "completed", report={"advisory": True, "seconds": 3.0})
+        master.commit()
+    again = {c["filename"] for c in maintenance.candidates(mixed, "reading")["candidates"]}
+    assert "(2021) Lease (Rui Pereira).pdf" not in again
+
+
+def test_filters_narrow_the_candidates(mixed: Box) -> None:
+    from caixa.documents import maintenance
+
+    everything = maintenance.candidates(mixed, "reading")["candidates"]
+    only_2024 = maintenance.candidates(mixed, "reading", years=(2024, 2024))["candidates"]
+    assert 0 < len(only_2024) < len(everything)
+    assert all(c["year"] == "2024" for c in only_2024)
+    chosen = [everything[0]["item_id"]]
+    assert [c["item_id"] for c in maintenance.candidates(mixed, "reading", item_ids=chosen)["candidates"]] == chosen
+    tagged = maintenance.candidates(mixed, "reading", tag="utilities")["candidates"]
+    assert [c["filename"] for c in tagged] == ["(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf"]
+    assert maintenance.candidates(mixed, "reading", identity="Rui Pereira")["candidates"][0]["filename"].startswith("(2021)")
+
+
+def test_the_estimate_rests_on_earlier_runs_and_on_defaults_before_any(mixed: Box) -> None:
+    from caixa.documents import maintenance
+
+    first = maintenance.candidates(mixed, "text")
+    assert first["basis"]["per_page"] == maintenance.DEFAULT_SECONDS_PER_PAGE and first["basis"]["measured"]["ocr"] == 0
+    assert first["totals"]["seconds"] == pytest.approx(first["totals"]["pages"] * maintenance.DEFAULT_SECONDS_PER_PAGE)
+    with mixed.master() as master:
+        item = records.list_documents(master)[0]["item_id"]
+        for seconds, pages in ((10.0, 2), (30.0, 3), (400.0, 4)):  # (the median is 10 s per page: 5, 10, 100)
+            records.add_run(master, item, "ocr", "done", report={"seconds": seconds, "pages": pages})
+        records.add_run(master, item, "enrich", "completed", report={"seconds": 8.0})
+        records.add_run(master, item, "enrich", "completed", report={"seconds": 12.0})
+        master.commit()
+    second = maintenance.candidates(mixed, "text")
+    assert second["basis"]["per_page"] == pytest.approx(10.0) and second["basis"]["measured"]["ocr"] == 3
+    assert maintenance.candidates(mixed, "reading")["basis"]["per_document"] == pytest.approx(10.0)
+
+
+def test_readiness_counts_text_summaries_and_embeddings(mixed: Box) -> None:
+    from caixa.documents import maintenance
+
+    ready = maintenance.readiness(mixed)
+    assert ready["documents"] == 4 and ready["with_text"] >= 3  # (the scans have no text until OCR)
+    assert ready["with_summary"] == 0 and ready["with_embeddings"] == 0
