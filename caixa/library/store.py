@@ -45,7 +45,9 @@ CREATE TABLE IF NOT EXISTS proposals (
     evidence TEXT,
     confidence REAL,
     state TEXT NOT NULL DEFAULT 'proposed' CHECK (state IN ('proposed', 'accepted', 'edited', 'skipped')),
-    made_at TEXT NOT NULL
+    made_at TEXT NOT NULL,
+    size INTEGER,
+    mtime_ns INTEGER
 );
 CREATE TABLE IF NOT EXISTS renames (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,6 +99,10 @@ class Library:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         db.executescript(SCHEMA)
+        columns = {r["name"] for r in db.execute("PRAGMA table_info(proposals)")}
+        for column in ("size", "mtime_ns"):  # (a sidecar made before proposals knew which file they were of)
+            if column not in columns:
+                db.execute(f"ALTER TABLE proposals ADD COLUMN {column} INTEGER")
         return cls(db)
 
     def __enter__(self) -> "Library":
@@ -178,6 +184,44 @@ class Library:
             if row["status"] == "leftover":
                 found["reasons"][str(row["reason"])] = int(row["n"])
         return found
+
+
+    # --- Proposals -------------------------------------------------------------------------------
+
+    def set_hash(self, file_id: int, sha256: str) -> None:
+        self.db.execute("UPDATE files SET sha256 = ? WHERE id = ?", (sha256, file_id))
+
+    def to_analyze(self, folder: Optional[int] = None, redo: bool = False) -> list[dict[str, Any]]:
+        """The leftovers that have no proposal yet, or one made of the file before it changed (every leftover
+        with `redo`), in path order."""
+        where = ["f.status = 'leftover'"]
+        args: list[Any] = []
+        if folder is not None:
+            where.append("f.folder_id = ?")
+            args.append(folder)
+        if not redo:
+            where.append("(p.file_id IS NULL OR p.size IS NOT f.size OR p.mtime_ns IS NOT f.mtime_ns)")
+        rows = self.db.execute(
+            "SELECT f.id, f.path, f.name, f.size, f.mtime_ns FROM files f LEFT JOIN proposals p ON p.file_id = f.id "
+            f"WHERE {' AND '.join(where)} ORDER BY f.path",
+            args,
+        )
+        return [dict(r) for r in rows]
+
+    def put_proposal(self, file_id: int, proposal: dict[str, Any], size: int, mtime_ns: int) -> None:
+        """Record a proposal for a file as it is now (an earlier one, whatever its state, is replaced)."""
+        import json
+
+        self.db.execute(
+            "INSERT INTO proposals (file_id, name, parts, evidence, confidence, state, made_at, size, mtime_ns) "
+            "VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?, ?) ON CONFLICT (file_id) DO UPDATE SET name = excluded.name, "
+            "parts = excluded.parts, evidence = excluded.evidence, confidence = excluded.confidence, "
+            "state = 'proposed', made_at = excluded.made_at, size = excluded.size, mtime_ns = excluded.mtime_ns",
+            (
+                file_id, proposal["name"], json.dumps(proposal["parts"], ensure_ascii=False),
+                json.dumps(proposal["evidence"], ensure_ascii=False), proposal["confidence"], _now(), size, mtime_ns,
+            ),
+        )  # fmt: skip
 
 
 __all__ = ["Library"]
