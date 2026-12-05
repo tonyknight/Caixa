@@ -4,6 +4,8 @@
 html.do-open { overflow:hidden; }
 .do-panel { display:flex; flex-direction:column; width:min(1100px, 94vw); height:92vh; background:var(--bg, #eceff4); border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.35); overflow:hidden; }
 .do-bar { display:flex; align-items:center; gap:1rem; padding:.5rem .8rem; border-bottom:1px solid var(--line, #d8dee9); }
+.do-summary { margin:0; padding:.45rem .8rem; font-size:.85rem; color:var(--muted, #4c566a); border-bottom:1px solid var(--line, #d8dee9); }
+.do-summary[hidden] { display:none; }
 .do-title { flex:1; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .do-away { font-size:.9rem; }
 .do-close { font-size:1.6rem; line-height:1; border:0; background:none; cursor:pointer; color:inherit; }

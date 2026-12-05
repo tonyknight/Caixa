@@ -139,6 +139,12 @@ run('The documents view as rows, from disk', () => {
       await page.locator('.drow a.open-document').first().click()
       await page.getByRole('dialog', { name: 'Document' }).waitFor()
       expect(await page.locator('.document-overlay iframe').getAttribute('src')).toMatch(/\.pdf/)
+      const said = await page.locator('.drow a.open-document').first().getAttribute('data-summary')
+      {  // (a document the model read: its summary shows over the page, marked as the model's, and as a tooltip)
+        expect(said).toBeTruthy()
+        expect(await page.locator('.document-overlay .do-summary').textContent()).toMatch(/^Summary by .+: /)
+        expect(await page.locator('.drow a.open-document').first().getAttribute('title')).toBe(said)
+      }
       await page.keyboard.press('Escape')
       await page.locator('.document-overlay.open').waitFor({ state: 'detached' })
     } finally {

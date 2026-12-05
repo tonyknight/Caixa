@@ -128,6 +128,8 @@ def row_of(document: dict[str, Any], tags: list[str], about: dict[str, Any], fol
         "identity_href": quote(os.path.relpath(href, folder).replace(os.sep, "/"), safe="/()") if href else "",
         "tags": list(tags),
         "href": quote(os.path.relpath(str(path), folder).replace(os.sep, "/"), safe="/()#"),
+        "summary": str(document.get("summary") or ""),
+        "summary_by": str(document.get("summary_model") or "a model") if document.get("summary") else "",
         "attention": "; ".join(REASONS.get(r, r) for r in document.get("review") or []),
         "words": _plain(" ".join(filter(None, [
             title, identity, TYPE_LABELS.get(document["type"] or "", document["type"] or ""),

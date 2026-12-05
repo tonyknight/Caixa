@@ -3,7 +3,7 @@
    closes it, and Open in its own window shows it in a tab of its own. The page works without this:
    each card links to its PDF. */
 (function () {
-  var box = null, frame = null, away = null, title = null, last = null;
+  var box = null, frame = null, away = null, title = null, summary = null, last = null;
   function open() { return box !== null && box.classList.contains("open"); }
   function key(event) {
     if (open() && event.key === "Escape") { event.preventDefault(); close(); }
@@ -17,10 +17,11 @@
     box.innerHTML = '<div class="do-panel"><div class="do-bar"><span class="do-title"></span>' +
       '<a class="do-away" target="_blank" rel="noopener">Open in its own window</a>' +
       '<button type="button" class="do-close" aria-label="Close">&times;</button></div>' +
-      '<iframe title="Document"></iframe></div>';
+      '<p class="do-summary" hidden></p><iframe title="Document"></iframe></div>';
     frame = box.querySelector("iframe");
     away = box.querySelector(".do-away");
     title = box.querySelector(".do-title");
+    summary = box.querySelector(".do-summary");
     document.body.appendChild(box);
   }
   function show(link) {
@@ -29,6 +30,9 @@
     frame.src = link.href;
     away.href = link.href;
     title.textContent = link.getAttribute("data-title") || "";
+    var said = link.getAttribute("data-summary") || "";  // a model's summary, marked as the model's
+    summary.hidden = !said;
+    summary.textContent = said ? "Summary by " + (link.getAttribute("data-summary-by") || "a model") + ": " + said : "";
     box.classList.add("open");
     document.documentElement.classList.add("do-open");
     box.querySelector(".do-close").focus();

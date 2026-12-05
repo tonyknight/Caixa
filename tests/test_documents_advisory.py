@@ -221,3 +221,28 @@ def test_the_commands(box: Box, capsys: pytest.CaptureFixture[str]) -> None:
     assert "Read by the model: 3" in said and "date 1 of 3" in said and "author 3 of 3" in said
     assert cli.main(["documents", "maintenance", "--value", "--box", root, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["value"]["read"] == 3
+
+
+# --- The summary shown (T04) -----------------------------------------------------------------------------------
+
+
+def test_a_row_carries_the_summary_for_the_overlay_and_a_tooltip(box: Box) -> None:
+    from caixa.documents.enrich import enrich_documents
+    from caixa.documents.pages import draw_documents
+
+    page = box.root / "Documents" / "PDF" / "PDF.html"
+    draw_documents(box)
+    assert "data-summary=" not in page.read_text(encoding="utf-8")  # (nothing read yet: nothing to show)
+    enrich_documents(box, advisory=True)
+    draw_documents(box)
+    html = page.read_text(encoding="utf-8")
+    assert html.count('data-summary-by="stand-in"') == 3
+    assert 'data-summary="A document of the synthetic family, read by a stand-in model' in html
+    assert 'title="A document of the synthetic family' in html  # (the tooltip of the title link)
+
+
+def test_the_overlay_shows_the_summary_marked_as_a_models() -> None:
+    script = (Path(__file__).resolve().parent.parent / "caixa/documents/templates/document.js").read_text(encoding="utf-8")
+    assert 'class="do-summary"' in script and "data-summary-by" in script and "Summary by " in script
+    style = (Path(__file__).resolve().parent.parent / "caixa/documents/templates/document.css").read_text(encoding="utf-8")
+    assert ".do-summary" in style
