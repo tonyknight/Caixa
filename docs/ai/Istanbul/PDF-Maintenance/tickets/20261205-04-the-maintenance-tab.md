@@ -3,10 +3,10 @@ id: 20261205-04-the-maintenance-tab
 title: The Maintenance tab
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-05
 updated: 2026-12-05
-closed:
+closed: 2026-12-05
 notes: ''
 parent:
 depends_on:
