@@ -3,10 +3,10 @@ id: 20261205-07-library-analysis
 title: Library analysis
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-05
 updated: 2026-12-05
-closed:
+closed: 2026-12-05
 notes: ''
 parent:
 depends_on:
@@ -68,3 +68,6 @@ Verify: `python -m pytest tests/test_library_analyze.py tests/test_worker_protoc
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-05
+Full Python suite (2539 passed) and web suite (351 passed) green at close.
