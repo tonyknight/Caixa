@@ -879,6 +879,7 @@ class _Answers:
     typed: Optional[Classified]
     problem: Optional[str]
     type_problem: Optional[str]
+    seconds: float = 0.0  # what the model's calls took, for estimates (`caixa.documents.maintenance`)
 
 
 def _organized(master: Any, item_id: str) -> Optional[Any]:
@@ -899,6 +900,7 @@ def _ask_model(
 
     An organized name names the document already, so the type's call is left out, and so is the
     second look when the name gives the author and a date that can be."""
+    began = time.monotonic()
     found: Optional[Classified] = None
     typed: Optional[Classified] = None
     problem: Optional[str] = None
@@ -914,7 +916,7 @@ def _ask_model(
             typed = classify_type(client, document, kind, int(info["budget"]))
         except TranslationError as failure:
             type_problem = str(failure)
-    return _Answers(found, typed, problem, type_problem)
+    return _Answers(found, typed, problem, type_problem, round(time.monotonic() - began, 2))
 
 
 def _why(values: Mapping[str, Any], info: Mapping[str, Any]) -> str:
@@ -957,6 +959,7 @@ def _save_reading(
                 "error": problem,
                 "type_attempts": typed.attempts if typed else 0,
                 "type_error": typed.error if typed and not typed.ok else type_problem,
+                "seconds": answers.seconds,
             },
         )  # fmt: skip
         if found is not None and found.ok:

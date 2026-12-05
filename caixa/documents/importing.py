@@ -73,6 +73,14 @@ def _taught(known: Any, filed: Optional[Facts]) -> Optional[Facts]:
     return filed if author == filed.author else replace(filed, author=author)
 
 
+def ocr_effort(done: Any) -> dict[str, Any]:
+    """What an OCR run cost, kept with it so a later estimate can rest on it: the seconds it took and
+    the pages it worked on (those given a text layer and those read without rewriting the file)."""
+    settings = done.get("settings") or {}
+    pages = len(settings.get("pages") or []) + len(settings.get("read_only_pages") or [])
+    return {"seconds": float(done.get("seconds") or 0.0), "pages": pages}
+
+
 def _holds_same(box: Box, master: Any, item_id: str, sha256: str) -> bool:
     """Whether the box holds this document's file, byte for byte (so a copy elsewhere is spare)."""
     from caixa.documents.archive import _sha256
@@ -242,7 +250,8 @@ def import_examined(
                             report={
                                 **({"error": done["error"]} if done.get("error") else {}),
                                 **({"notes": done["notes"]} if done.get("notes") else {}),
-                            } or None,
+                                **ocr_effort(done),
+                            },
                         )  # fmt: skip
                     _record_evidence(master, item_id, named, stated, one, texts, filed)
                     if name is not None:

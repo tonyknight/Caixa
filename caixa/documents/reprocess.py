@@ -25,7 +25,7 @@ from caixa.box import Box
 from caixa.collectors.base import Progress
 from caixa.documents import records
 from caixa.documents.archive import copy_into
-from caixa.documents.importing import log_examination
+from caixa.documents.importing import log_examination, ocr_effort
 from caixa.parallel import in_parallel
 from caixa.session_log import Document
 
@@ -179,7 +179,7 @@ def _save(
             tool=done.get("tool") or "caixa",
             version=(done.get("versions") or {}).get("ocrmypdf") or __version__,
             settings={**(done.get("settings") or {}), "versions": done.get("versions")},
-            report={"error": done.get("error"), "validation": done.get("validation")},
+            report={"error": done.get("error"), "validation": done.get("validation"), **ocr_effort(done)},
         )  # fmt: skip
     result["reprocessed"] += 1
 
