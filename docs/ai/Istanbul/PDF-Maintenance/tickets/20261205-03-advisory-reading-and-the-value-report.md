@@ -3,10 +3,10 @@ id: 20261205-03-advisory-reading-and-the-value-report
 title: Advisory reading and the value report
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-05
 updated: 2026-12-05
-closed:
+closed: 2026-12-05
 notes: ''
 parent:
 depends_on:
@@ -64,10 +64,10 @@ Verify: `python -m pytest tests/test_documents_rows.py tests/test_documents_view
 - [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Reading an organized (`named_only`) document with the model is now always advisory, however it is asked for (an id, `--all`, or `advisory`): the answer is recorded as the model's and the name is left exactly as it was. `enrich_documents(advisory=True)` chooses the organized documents not yet read; an unnamed `documents enrich` leaves them alone. An advisory reading records the summary, the type and the category (on the document), the people and organizations named (`model_person`, `model_organization`), and the model's date and author beside the name's (`model_date`, `model_author`); it writes no tag, no title and no `author` or `date` field, runs no reconciliation, moves nothing, and marks the run `advisory`. `maintenance.value` (service method and `caixa documents maintenance --value`) reports how often the model's date (the same, or a coarser or finer form) and author (the same name, or one containing the other as words) agree with the names, and lists the disagreements without page text. `caixa documents enrich --advisory` and the service option `advisory` start it. A reading that cannot start, or has nothing to read, now reports `done`, `remaining` and `stopped_by` too (the Jobs page says "not run: no model could be used"). The row carries the summary (`data-summary`, `data-summary-by`, and the title link's tooltip), and the document overlay shows "Summary by <model>: …".
+- **Files:** `caixa/documents/enrich.py`, `caixa/documents/maintenance.py` (`value`), `caixa/service.py`, `caixa/cli.py`, `caixa/documents/view.py`, `caixa/documents/templates/rows.html`, `document.js`, `document.css`, `web/src/client/pages/JobsPage.tsx`, `locales.ts`, `caixa/data/web/*`, `tests/test_documents_advisory.py` (new), `tests/test_worker_protocol.py`, `web/tests/jobs-page.test.tsx`, `web/tests/e2e-documents-rows.test.ts`
+- **Errors:** none unexpected; the stand-in model offers a tag on purpose, and a test shows it is never kept.
+- **Verify:** `python -m pytest tests/test_documents_advisory.py tests/test_documents_enrich.py tests/test_organized_import.py tests/test_documents_limits.py -q` (99 passed), `tests/test_worker_protocol.py tests/test_web_server.py`, `tests/test_documents_rows.py tests/test_documents_view.py tests/test_documents_pages.py`, `cd web && npx vitest run tests/jobs-page.test.tsx tests/page.test.tsx tests/e2e-documents-rows.test.ts`, `npm run build`; the whole suites before the ticket was closed
 
 ## Notes
 
