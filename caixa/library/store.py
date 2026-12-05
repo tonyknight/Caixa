@@ -1,0 +1,173 @@
+"""The library's sidecar: what the workbench knows of the folders of PDFs it was pointed at.
+
+One SQLite file, `.caixa/work/library/library.sqlite`, in a folder only the owner can open (0700) and itself
+0600. It keeps names, sizes, times, the reason a file was left over, proposals and renames: never page text.
+
+- `folders`: a folder that was scanned;
+- `files`: each PDF found in it: path, name, size, modification time (ns), the SHA-256 once it was needed,
+  `status` (`ready` for the organized import, or `leftover` with its `reason`);
+- `proposals`: a proposed name for a leftover, with its evidence (ticket 07);
+- `renames`: what was renamed in place, to undo it (ticket 08).
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+from caixa.box import Box
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    path TEXT NOT NULL UNIQUE,
+    scanned_at TEXT
+);
+CREATE TABLE IF NOT EXISTS files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    folder_id INTEGER NOT NULL REFERENCES folders (id) ON DELETE CASCADE,
+    path TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    mtime_ns INTEGER NOT NULL,
+    sha256 TEXT,
+    status TEXT NOT NULL CHECK (status IN ('ready', 'leftover')),
+    reason TEXT,
+    seen_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS files_by_folder ON files (folder_id, status);
+CREATE TABLE IF NOT EXISTS proposals (
+    file_id INTEGER PRIMARY KEY REFERENCES files (id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    parts TEXT,
+    evidence TEXT,
+    confidence REAL,
+    state TEXT NOT NULL DEFAULT 'proposed' CHECK (state IN ('proposed', 'accepted', 'edited', 'skipped')),
+    made_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS renames (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_id INTEGER REFERENCES files (id) ON DELETE SET NULL,
+    old_path TEXT NOT NULL,
+    new_path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    at TEXT NOT NULL,
+    undone_at TEXT
+);
+"""
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Library:
+    """The sidecar, open. Use `Library.open(box)` as a context manager."""
+
+    def __init__(self, db: sqlite3.Connection) -> None:
+        self.db = db
+
+    @classmethod
+    def open(cls, box: Box) -> "Library":
+        folder = box.work_dir("library")
+        try:
+            folder.chmod(0o700)
+        except OSError:  # (a file system without permissions)
+            pass
+        path = folder / "library.sqlite"
+        handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)  # (never created wider than its owner)
+        os.close(handle)
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
+        db = sqlite3.connect(path)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.executescript(SCHEMA)
+        return cls(db)
+
+    def __enter__(self) -> "Library":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.db.commit()
+        self.db.close()
+
+    # --- Folders ---------------------------------------------------------------------------------
+
+    def folder(self, path: str) -> int:
+        """The id of the folder with this path, made if it is new."""
+        row = self.db.execute("SELECT id FROM folders WHERE path = ?", (path,)).fetchone()
+        if row:
+            return int(row["id"])
+        return int(self.db.execute("INSERT INTO folders (path) VALUES (?)", (path,)).lastrowid or 0)
+
+    def folders(self) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.db.execute("SELECT id, path, scanned_at FROM folders ORDER BY path")]
+
+    def scanned(self, folder: int) -> None:
+        self.db.execute("UPDATE folders SET scanned_at = ? WHERE id = ?", (_now(), folder))
+
+    # --- Files -----------------------------------------------------------------------------------
+
+    def put_file(
+        self, folder: int, path: str, name: str, size: int, mtime_ns: int, status: str, reason: Optional[str]
+    ) -> None:
+        """Record a file as it is now (a changed file keeps its record, and loses its hash)."""
+        self.db.execute(
+            "INSERT INTO files (folder_id, path, name, size, mtime_ns, status, reason, seen_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (path) DO UPDATE SET folder_id = excluded.folder_id, name = excluded.name, "
+            "size = excluded.size, mtime_ns = excluded.mtime_ns, sha256 = CASE WHEN files.size = excluded.size "
+            "AND files.mtime_ns = excluded.mtime_ns THEN files.sha256 ELSE NULL END, "
+            "status = excluded.status, reason = excluded.reason, seen_at = excluded.seen_at",
+            (folder, path, name, size, mtime_ns, status, reason, _now()),
+        )
+
+    def known(self, folder: int) -> dict[str, tuple[int, int]]:
+        """Every file of the folder as last seen: path to (size, mtime_ns)."""
+        return {
+            str(r["path"]): (int(r["size"]), int(r["mtime_ns"]))
+            for r in self.db.execute("SELECT path, size, mtime_ns FROM files WHERE folder_id = ?", (folder,))
+        }
+
+    def mark_gone(self, folder: int, keep: set[str]) -> int:
+        """Forget the files of the folder that are not in `keep` (they are no longer there); how many."""
+        gone = [p for p in self.known(folder) if p not in keep]
+        for path in gone:
+            self.db.execute("DELETE FROM files WHERE path = ?", (path,))
+        return len(gone)
+
+    def files(
+        self, folder: int, status: Optional[str] = None, reason: Optional[str] = None, limit: int = 200, offset: int = 0
+    ) -> list[dict[str, Any]]:
+        where, args = ["folder_id = ?"], [folder]  # type: list[str], list[Any]
+        if status:
+            where.append("status = ?")
+            args.append(status)
+        if reason:
+            where.append("reason = ?")
+            args.append(reason)
+        rows = self.db.execute(
+            f"SELECT id, path, name, size, mtime_ns, sha256, status, reason FROM files WHERE {' AND '.join(where)} "
+            "ORDER BY path LIMIT ? OFFSET ?",
+            (*args, int(limit), int(offset)),
+        )
+        return [dict(r) for r in rows]
+
+    def counts(self, folder: int) -> dict[str, Any]:
+        """How many files are `ready`, how many `leftover`, and the leftovers by `reason`."""
+        found = {"ready": 0, "leftover": 0, "reasons": {}}  # type: dict[str, Any]
+        for row in self.db.execute(
+            "SELECT status, reason, COUNT(*) AS n FROM files WHERE folder_id = ? GROUP BY status, reason", (folder,)
+        ):
+            found[str(row["status"])] += int(row["n"])
+            if row["status"] == "leftover":
+                found["reasons"][str(row["reason"])] = int(row["n"])
+        return found
+
+
+__all__ = ["Library"]

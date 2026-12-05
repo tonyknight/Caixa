@@ -69,7 +69,7 @@ STATE_LOCK = threading.RLock()
 
 
 #: Working folders no one but the box's owner may open (`Box.work_dir`).
-PRIVATE_WORK = frozenset({"documents"})
+PRIVATE_WORK = frozenset({"documents", "library"})
 
 
 class BoxError(Exception):
