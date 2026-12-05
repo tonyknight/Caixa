@@ -3,10 +3,10 @@ id: 20261205-01-maintenance-candidates-and-estimates
 title: Maintenance candidates and estimates
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-05
 updated: 2026-12-05
-closed:
+closed: 2026-12-05
 notes: ''
 parent:
 depends_on: []
@@ -59,10 +59,10 @@ Verify: `python -m pytest tests/test_documents_maintenance.py tests/test_worker_
 - [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `caixa/documents/maintenance.py` answers what OCR and a model could still add: `candidates(box, queue, filter)` for `text` (OCR never run, failed, partial or left as the unchanged copy; pages classed needs_ocr, broken_text or poor) and `reading` (organized documents not yet read advisorily; others pending, processing, failed or needing another reading; locked and probable duplicates left out), with pages, characters, why and an estimated duration; `readiness(box)` (documents with text, a summary, embeddings). Estimates rest on the seconds earlier OCR (`ocr`, `reprocess`) and reading (`enrich`) runs now record, the median per page and per document, and on defaults (6 s/page, 25 s/document) before any. The service method `maintenance.documents` (both queues, or one, under a filter of years, identity, category, tag or item ids; read-only safe) and `caixa documents maintenance [--queue] [--year FROM TO] [--identity] [--category] [--tag] [--json]`.
+- **Files:** `caixa/documents/maintenance.py` (new), `caixa/documents/importing.py` (`ocr_effort`), `caixa/documents/reprocess.py`, `caixa/documents/enrich.py` (`seconds` on the run), `caixa/service.py`, `caixa/cli.py`, `tests/test_documents_maintenance.py` (new), `tests/test_worker_protocol.py`
+- **Errors:** none unexpected. The first full run of the suite spanned edits to ticket 02's code, so it was run again on the final code.
+- **Verify:** `python -m pytest tests/test_documents_maintenance.py tests/test_worker_protocol.py tests/test_web_server.py -q` (61 passed); the OCR, reading, privacy and collector files (98 passed); the whole suite, see ticket 02's report
 
 ## Notes
 

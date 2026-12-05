@@ -3,10 +3,10 @@ id: 20261205-02-time-boxed-jobs
 title: Time-boxed jobs
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-05
 updated: 2026-12-05
-closed:
+closed: 2026-12-05
 notes: ''
 parent:
 depends_on:
@@ -59,10 +59,10 @@ Verify: `python -m pytest tests/test_documents_limits.py tests/test_worker_proto
 - [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `caixa/documents/limits.py` (`Limits`: `max_minutes`, `max_documents`, a clock; `draw` counts started documents, `reached` says `documents` or `minutes`, `outcome` gives `done`, `remaining`, `stopped_by`). It is the `stop` of `parallel.in_parallel`, which asks before each new document, so a limit never cuts a document short. `reprocess` and `enrich_documents` take `limits` and report `done`, `remaining` and `stopped_by` (`enrich` also `failures` when the model failed several times in a row); what is left keeps its status for the next run. The service takes `max_minutes`, `max_documents` and a `filter` (`year_from`, `year_to`, `identity`, `category`, `tag`) on `documents.reprocess` and `documents.enrich`, resolving the filter to the item ids of the maintenance queue at run time (organized documents are left out of a reading filter until ticket 03); a filter that names nothing reads nothing. The two commands take `--max-minutes`, `--max-documents`, `--year`, `--identity`, `--category`, `--tag` and say what a limit left; the Jobs page shows "N done, M left for the next run (why)". The bundle was rebuilt.
+- **Files:** `caixa/documents/limits.py` (new), `caixa/documents/reprocess.py`, `caixa/documents/enrich.py`, `caixa/service.py`, `caixa/cli.py`, `web/src/client/pages/JobsPage.tsx`, `web/src/client/locales.ts`, `caixa/data/web/*`, `tests/test_documents_limits.py` (new), `web/tests/jobs-page.test.tsx`
+- **Errors:** the locale test refuses a key it cannot find used literally, so the page maps the stop reasons through a table of literal keys; `-q` output of a first CLI test failed on wording of my own test only.
+- **Verify:** `python -m pytest tests/test_documents_limits.py tests/test_pdf_reprocess.py tests/test_documents_enrich.py -q` (73 passed), `tests/test_worker_protocol.py tests/test_web_server.py`, `cd web && npx vitest run tests/jobs-page.test.tsx tests/page.test.tsx` (35 passed), `npm run build`; the whole Python suite and the web suite before the ticket was closed
 
 ## Notes
 
