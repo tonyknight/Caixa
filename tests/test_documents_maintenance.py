@@ -122,6 +122,7 @@ def test_reading_candidates_are_the_unread_and_the_organized_not_yet_read_adviso
 
     found = maintenance.candidates(mixed, "reading")
     why = {c["filename"]: c["why"] for c in found["candidates"]}
+    assert found["totals"]["organized"] == 2  # (the two organized ones; the others are read in full)
     assert "organized" in why["(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf"]
     assert "not read" in why["scan_00482.pdf"]
     with mixed.master() as master:  # (an advisory reading leaves an enrich run: it is no longer a candidate)

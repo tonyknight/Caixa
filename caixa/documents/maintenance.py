@@ -175,6 +175,7 @@ def candidates(
         "totals": {
             "documents": len(chosen), "pages": pages,
             "characters": sum(c["characters"] for c in chosen), "seconds": float(seconds),
+            "organized": sum(1 for c in chosen if c["organized"]),
         },
         "basis": basis,
     }  # fmt: skip
