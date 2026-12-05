@@ -5,7 +5,7 @@ what the name says, and the value report says how often it agrees."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Optional
 
 import pytest
 
@@ -52,12 +52,14 @@ def _snapshot(box: Box) -> dict[str, dict[str, Any]]:
     return found
 
 
-def _fields(box: Box, name: str) -> dict[str, list[str]]:
+def _fields(box: Box, name: str, source: Optional[str] = None) -> dict[str, list[str]]:
+    """A document's facts by name (only those from `source` when given, such as the model's `ai_inference`)."""
     with box.master() as master:
         item = next(d["item_id"] for d in records.list_documents(master) if d["original_filename"] == name)
         found: dict[str, list[str]] = {}
         for row in records.get_document(master, item)["fields"]:
-            found.setdefault(row["field"], []).append(row["value"])
+            if source is None or row["source"] == source:
+                found.setdefault(row["field"], []).append(row["value"])
         return found
 
 
@@ -90,3 +92,69 @@ def test_a_reading_that_cannot_start_still_says_done_and_remaining(box: Box) -> 
     settings.save(box, {"documents.enrich": False})
     told = enrich_documents(box, advisory=True)
     assert told["reason"] == "off" and (told["done"], told["remaining"], told["stopped_by"]) == (0, 3, "unavailable")
+
+
+# --- What an advisory reading records, and what it leaves alone (T02) ------------------------------------------
+
+
+def test_an_advisory_reading_changes_nothing_of_the_name(box: Box) -> None:
+    from caixa.documents.enrich import enrich_documents
+
+    before = _snapshot(box)
+    enrich_documents(box, advisory=True)
+    assert _snapshot(box) == before  # title, date, author, file, tags, links, review: all as the name had them
+    for name in before:
+        fields = _fields(box, name, "ai_inference")
+        for forbidden in ("author", "date", "title", "tag", "date_kind"):
+            assert forbidden not in fields, (name, forbidden)  # (nothing the reconciliation could take for a fact)
+    with box.master() as master:
+        assert master.connection.execute("SELECT COUNT(*) FROM document_tags WHERE source = 'ai_inference'").fetchone()[0] == 0
+    root = box.root
+    assert all((root / d["file_path"]).is_file() for d in _documents(box))
+
+
+def _documents(box: Box) -> list[dict[str, Any]]:
+    with box.master() as master:
+        return records.list_documents(master)
+
+
+def test_it_records_the_summary_the_type_the_category_and_the_models_own_date_and_author(box: Box) -> None:
+    from caixa.documents.enrich import enrich_documents
+
+    enrich_documents(box, advisory=True)
+    insurance = next(d for d in _documents(box) if d["original_filename"] == INSURANCE)
+    assert insurance["summary"] and insurance["summary_model"] == "stand-in" and insurance["ai_status"] == "completed"
+    assert insurance["type"] == "insurance" and insurance["category"] == "financial"
+    fields = _fields(box, INSURANCE)
+    assert fields["model_date"] == ["2022-05-10"] and fields["model_author"] == ["Seguradora Horizonte"]
+    assert insurance["date"] == "2021-05-10"  # (the name's date stays, whatever the model said)
+    with box.master() as master:
+        runs = records.get_document(master, insurance["item_id"])["runs"]
+    assert [r["report"]["advisory"] for r in runs if r["stage"] == "enrich"] == [True]
+
+
+def test_reading_an_organized_document_by_its_id_is_advisory_too(box: Box) -> None:
+    from caixa.documents.enrich import enrich_documents
+
+    before = _snapshot(box)
+    water = next(d["item_id"] for d in _documents(box) if d["original_filename"] == WATER)
+    done = enrich_documents(box, item_ids=[water])
+    assert done["enriched"] == 1 and _snapshot(box) == before
+    assert _fields(box, WATER)["model_date"] == ["2024-03-12"]
+
+
+def test_an_ordinary_document_is_still_read_in_full(tmp_path: Path, model: StubServer) -> None:
+    """The advisory rule is for organized documents only: a leftover read by the model is filed by it, as before."""
+    from caixa.documents.enrich import enrich_documents
+
+    family = build_organized(tmp_path / "organized")
+    plain = Box.create(tmp_path / "Plain", name="Plain")
+    settings.save(plain, {"workers": 1, "documents.ocr": False, "documents.enrich": False, "summaries.provider": "endpoint",
+                          "summaries.endpoint": model.endpoint, "summaries.model": "stand-in"})  # fmt: skip
+    PdfCollector().run(plain, family.root, {"workers": 1}, lambda step: None)  # (not organized: the model decides)
+    settings.save(plain, {"documents.enrich": True})
+    done = enrich_documents(plain)
+    assert done["enriched"] >= 1
+    with plain.master() as master:
+        assert master.connection.execute("SELECT COUNT(*) FROM document_tags WHERE source = 'ai_inference'").fetchone()[0] > 0
+        assert master.connection.execute("SELECT COUNT(*) FROM document_fields WHERE field = 'model_date'").fetchone()[0] == 0

@@ -706,6 +706,43 @@ def _record(master: Any, item_id: str, answer: Mapping[str, Any], run: int) -> N
     add("summary", answer.get("summary"))
 
 
+def _record_advisory(master: Any, item_id: str, answer: Mapping[str, Any], run: int, model: str, status: str) -> None:
+    """An organized document read by a model (its name is the whole truth, so this only advises): the
+    summary, the type and the category join the document; the people and organizations it names, and
+    the model's own date and author (beside the name's, for `caixa.documents.maintenance.value`),
+    are kept as the model's. No tag, no title, no `author` or `date` field a reconciliation could take
+    for a fact, and nothing moves."""
+    from dataclasses import replace
+
+    def add(name: str, value: Any, **extra: Any) -> None:
+        if value not in (None, "", []):
+            records.add_field(master, item_id, name, str(value), "ai_inference", run_id=run, **extra)
+
+    author = answer.get("author") or {}
+    add("model_author", author.get("name"), evidence=author.get("evidence"), page=author.get("page"),
+        verified=author.get("verified"))  # fmt: skip
+    date = answer.get("date") or {}
+    add("model_date", date.get("value"), evidence=date.get("evidence"), page=date.get("page"),
+        verified=date.get("verified"))  # fmt: skip
+    for name, key in (("model_person", "people"), ("model_organization", "organizations")):
+        for value in answer.get(key) or []:
+            add(name, value)
+    record = records.load_record(master, item_id)
+    summary = " ".join(str(answer.get("summary") or "").split())
+    records.save_document(
+        master,
+        replace(
+            record,
+            summary=summaries._cut(summary) if summary else record.summary,
+            summary_model=model if summary else record.summary_model,
+            type=str(answer.get("type") or record.type or "") or None,
+            category=str(answer.get("category") or record.category or "") or None,
+            ai_status=status,
+        ),
+        None,
+    )
+
+
 def _record_type(master: Any, item_id: str, answer: Mapping[str, Any], run: int) -> None:
     """A type's fields as proposals, amounts with the number Caixa read."""
     for name, value in answer.items():
@@ -976,6 +1013,9 @@ def _save_reading(
             status = "completed"
         else:
             status, problem = "needs_review", found.error
+        advisory = master.connection.execute(
+            "SELECT 1 FROM document_fields WHERE item_id = ? AND field = 'named_only'", (item_id,)
+        ).fetchone() is not None  # (an organized document: its name is the truth, the model only advises)
         run = records.add_run(
             master, item_id, "enrich", status, tool=info["provider"],
             model=info["model"], provider=info["provider"],
@@ -986,8 +1026,16 @@ def _save_reading(
                 "type_attempts": typed.attempts if typed else 0,
                 "type_error": typed.error if typed and not typed.ok else type_problem,
                 "seconds": answers.seconds,
+                **({"advisory": True} if advisory else {}),
             },
         )  # fmt: skip
+        if advisory:
+            records.clear_fields(master, item_id, "ai_inference")
+            if found is not None and found.ok:
+                _record_advisory(master, item_id, found.answer, run, str(info["model"]), status)
+            else:
+                _set_status(master, item_id, status)
+            return status, problem
         if found is not None and found.ok:
             records.clear_fields(master, item_id, "ai_inference")
             _record(master, item_id, found.answer, run)
