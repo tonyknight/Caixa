@@ -220,6 +220,28 @@ def rename(
     return result
 
 
+def listed_file(box: Box, file_id: Any) -> dict[str, Any]:
+    """What the file route may serve of the file with this id (`absolute`, `name`, `size`, `mime`): only a PDF the
+    sidecar lists, under the folder that was scanned, that is not a link and is still there. `LibraryError` otherwise."""
+    try:
+        wanted = int(file_id)
+    except (TypeError, ValueError):
+        raise LibraryError("That is not a file of the library.") from None
+    if not Library.exists(box):
+        raise LibraryError("That is not a file of the library.")
+    with Library.open(box, read_only=True) as library:
+        row = library.db.execute(
+            "SELECT f.path, f.name, d.path AS folder FROM files f JOIN folders d ON d.id = f.folder_id WHERE f.id = ?",
+            (wanted,),
+        ).fetchone()
+    if row is None:
+        raise LibraryError("That is not a file of the library.")
+    path = Path(row["path"])
+    if path.suffix.lower() != ".pdf" or path.is_symlink() or not _inside(path, Path(row["folder"])) or not path.is_file():
+        raise LibraryError("That is not a file of the library.")
+    return {"absolute": str(path), "name": path.name, "size": path.stat().st_size, "mime": "application/pdf"}
+
+
 def renames(box: Box, limit: int = 50) -> list[dict[str, Any]]:
     """The renames made, newest first (each with `id`, `old_path`, `new_path`, `sha256`, `at`, `undone_at`)."""
     if not Library.exists(box):
@@ -262,4 +284,4 @@ def undo(box: Box, rename_id: Optional[int] = None) -> dict[str, Any]:
     return {"restored": str(old), "rename": int(row["id"])}
 
 
-__all__ = ["accept_confident", "decide", "rename", "renames", "undo"]
+__all__ = ["accept_confident", "decide", "listed_file", "rename", "renames", "undo"]

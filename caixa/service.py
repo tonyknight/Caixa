@@ -1054,6 +1054,11 @@ class Service:
                 redo=bool(job["options"].get("redo")), model=job["options"].get("model", True) is not False,
                 ocr=job["options"].get("ocr", True) is not False,
             )  # fmt: skip
+        if job["kind"] == "library-rename":
+            from caixa.library.rename import rename as rename_library
+
+            ids = job["options"].get("file_ids")
+            return rename_library(box, None if ids is None else [int(i) for i in ids], progress)
         if job["kind"] == "documents-embed":
             from caixa.documents.embeddings import embed_documents
 
@@ -2352,6 +2357,74 @@ class Service:
                 "folder": chosen, "counts": library.proposal_counts(chosen["id"]),
                 "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset)),
             }  # fmt: skip
+
+    @method("library.decide", write=True)
+    def library_decide(self, file_ids: list[int], state: str, name: Optional[str] = None) -> dict[str, Any]:
+        """Accept, edit (with the name typed), skip, or put back to proposed the proposals for these files (see
+        `caixa.library.rename`). Nothing is renamed."""
+        from caixa.library.rename import decide
+        from caixa.library.scan import LibraryError
+
+        box = self._require_box()
+        try:
+            return decide(box, [int(i) for i in file_ids], state, name)
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+
+    @method("library.accept", write=True)
+    def library_accept(self, min_confidence: float = 0.9, folder: Optional[str] = None) -> dict[str, Any]:
+        """Accept every proposal still only proposed with a date, an author and at least this confidence."""
+        from caixa.library.rename import accept_confident
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        chosen: Optional[int] = None
+        if folder is not None:
+            with Library.open(box) as library:
+                found = self._library_folder(library, folder)
+            if found is None:
+                raise ServiceError("invalid_params", f"{folder} has not been scanned.")
+            chosen = int(found["id"])
+        return {"accepted": accept_confident(box, chosen, float(min_confidence))}
+
+    @method("library.rename", write=True)
+    def library_rename(self, file_ids: Optional[list[int]] = None) -> dict[str, Any]:
+        """Rename the accepted and edited files (or those named) in place (a job): same folder, never over another
+        file, only files unchanged since they were read. See `caixa.library.rename`."""
+        self._require_box()
+        options = {} if file_ids is None else {"file_ids": [int(i) for i in file_ids]}
+        return self._enqueue("library-rename", "pdf", "library", options)
+
+    @method("library.undo", write=True)
+    def library_undo(self, rename: Optional[int] = None) -> dict[str, Any]:
+        """Put a renamed file's name back (the latest not yet undone, when none is named), while it is as it was."""
+        from caixa.library.rename import undo
+        from caixa.library.scan import LibraryError
+
+        box = self._require_box()
+        try:
+            return undo(box, rename)
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+
+    @method("library.renames")
+    def library_renames(self, limit: int = 50) -> dict[str, Any]:
+        """The renames made in place, newest first, each with the old and new path and whether it was undone."""
+        from caixa.library.rename import renames
+
+        return {"renames": renames(self._require_box(), int(limit))}
+
+    @method("library.file")
+    def library_file(self, id: Any) -> dict[str, Any]:
+        """The PDF of the library with this id as the file route may serve it: only one the sidecar lists, under
+        the folder that was scanned (`not_found` for anything else)."""
+        from caixa.library.rename import listed_file
+        from caixa.library.scan import LibraryError
+
+        try:
+            return listed_file(self._require_box(), id)
+        except LibraryError as error:
+            raise ServiceError("not_found", str(error)) from None
 
     @method("maintenance.documents")
     def maintenance_documents(

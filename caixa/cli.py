@@ -197,6 +197,30 @@ def build_parser() -> argparse.ArgumentParser:
     proposing.add_argument("--min-confidence", type=float, help="only proposals at least this sure of (0 to 1)")
     proposing.add_argument("--limit", type=int, default=20, help="how many to list (default 20)")
     _box_argument(proposing)
+    accepting = library_commands.add_parser("accept", help="accept every proposal that has a date and an author and is at least this sure (nothing is renamed yet)")
+    accepting.add_argument("folder", nargs="?", help="the scanned folder (default: every one)")
+    accepting.add_argument("--min-confidence", type=float, default=0.9, help="how sure, 0 to 1 (default 0.9)")
+    _box_argument(accepting)
+    deciding_files = library_commands.add_parser("decide", help="accept, skip, or put back the proposals for some files")
+    deciding_files.add_argument("file_ids", nargs="+", type=int, help="the numbers 'proposals' shows (#N)")
+    deciding_files.add_argument("--state", required=True, choices=["accepted", "skipped", "proposed"])
+    _box_argument(deciding_files)
+    editing = library_commands.add_parser("edit", help="give a file's proposal the name you type (it is then accepted for renaming)")
+    editing.add_argument("file_id", type=int)
+    editing.add_argument("name", help="the new name, without .pdf")
+    _box_argument(editing)
+    renaming = library_commands.add_parser("rename", help="rename the accepted and edited files in their own folder (never over another file)")
+    renaming.add_argument("file_ids", nargs="*", type=int, help="only these (default: every accepted or edited one)")
+    _box_argument(renaming)
+    undoing = library_commands.add_parser("undo", help="put a renamed file's name back, while it is as it was")
+    undoing.add_argument("rename_id", nargs="?", type=int, help="the rename's number (default: the latest)")
+    _box_argument(undoing)
+    renamed = library_commands.add_parser("renames", help="the renames made, newest first")
+    renamed.add_argument("--limit", type=int, default=20)
+    _box_argument(renamed)
+    pathing = library_commands.add_parser("file", help="where a file of the library is (by its number)")
+    pathing.add_argument("file_id", type=int)
+    _box_argument(pathing)
     looking = library_commands.add_parser("status", help="what the last scan found")
     looking.add_argument("folder", nargs="?", help="the folder (default: the one scanned last)")
     looking.add_argument("--status", choices=["ready", "leftover"], help="only these files")
@@ -1095,6 +1119,64 @@ def _cmd_library(args: argparse.Namespace) -> int:
               f"{found['unreadable']} that could not be read, {found['ocr']} read by OCR).")  # fmt: skip
         _left_line(found)
         return 0
+    if args.action in ("accept", "decide", "edit", "undo"):
+        service = _open(args)
+        try:
+            if args.action == "accept":
+                said = service.library_accept(args.min_confidence, args.folder)
+                print(f"{_plural(said['accepted'], 'proposal')} accepted.")
+            elif args.action == "undo":
+                said = service.library_undo(args.rename_id)
+                print(f"Restored {said['restored']}")
+            else:
+                state, name = ("edited", args.name) if args.action == "edit" else (args.state, None)
+                files = [args.file_id] if args.action == "edit" else args.file_ids
+                said = service.library_decide(files, state, name)
+                for refused in said["refused"]:
+                    print(f"caixa: #{refused['file_id']}: {refused['why']}", file=sys.stderr)
+                print(f"{_plural(said['changed'], 'proposal')} {state}.")
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        return 0
+    if args.action == "rename":
+        service = _open(args)
+        try:
+            job = service.library_rename(args.file_ids or None)
+            done = service.wait(job["id"])
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['renamed'], 'PDF')} renamed.")
+        for refused in found["refused"]:
+            print(f"  not renamed: #{refused['file_id']} {refused['name'] or ''}: {refused['why']}")
+        return 0
+    if args.action in ("renames", "file"):
+        service = _open(args, read_only=True)
+        try:
+            if args.action == "file":
+                print(service.library_file(args.file_id)["absolute"])
+                return 0
+            told = service.library_renames(args.limit)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            _print_json(told)
+            return 0
+        if not told["renames"]:
+            print("Nothing has been renamed.")
+        for one in told["renames"]:
+            print(f"  #{one['id']}  {one['old_path']}\n        -> {one['new_path']}" + ("  (undone)" if one["undone_at"] else ""))
+        return 0
     if args.action == "proposals":
         service = _open(args, read_only=True)
         told = service.library_proposals(args.folder, args.state, args.min_confidence, limit=args.limit)
@@ -1109,7 +1191,7 @@ def _cmd_library(args: argparse.Namespace) -> int:
               f"{counts['edited']} edited, {counts['skipped']} skipped, {counts['waiting']} waiting for a proposal.")  # fmt: skip
         for one in told["proposals"]:
             lacks = f"  (missing {', '.join(one['missing'])})" if one["missing"] else ""
-            print(f"  {one['confidence']:.1f}  {one['name']}\n        -> {one['proposed']}{lacks}")
+            print(f"  {one['confidence']:.1f}  #{one['file_id']} {one['state']:<9} {one['name']}\n        -> {one['proposed']}{lacks}")
         return 0
     service = _open(args, read_only=True)
     told = service.library_status(args.folder, args.status, args.reason, limit=args.limit)

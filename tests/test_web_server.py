@@ -402,3 +402,52 @@ def test_every_method_can_be_asked_for_over_the_web() -> None:
 
     refused = [name for name in Service.METHODS if not web.METHOD_NAME.match(name)]
     assert refused == []
+
+
+def _library(running, tmp_path: Path) -> Path:
+    """A folder of leftover PDFs, scanned: the sidecar lists them."""
+    import pymupdf
+
+    _, _, service = running
+    folder = tmp_path / "pdfs"
+    folder.mkdir()
+    for name in ("Receipt.pdf", "(2024-03-12) Bill (Rui Pereira).pdf"):
+        document = pymupdf.open()
+        document.new_page().insert_text((72, 72), name)
+        document.save(folder / name)
+        document.close()
+    job = service.call("library.scan", {"folder": str(folder)})
+    assert service.wait(job["id"], 60)["status"] == "done"
+    return folder
+
+
+def test_library_pdfs_are_served_by_number_only_while_the_sidecar_lists_them(running, tmp_path: Path) -> None:
+    _, browser, service = running
+    folder = _library(running, tmp_path)
+    files = {f["name"]: f["id"] for f in service.call("library.status", {})["files"]}
+    status, headers, body = browser.ask("GET", f"/library/{files['Receipt.pdf']}")
+    assert status == 200 and body == (folder / "Receipt.pdf").read_bytes()
+    assert headers["content-type"] == "application/pdf" and "content-disposition" not in headers
+    status, headers, part = browser.ask("GET", f"/library/{files['Receipt.pdf']}", headers={"Range": "bytes=0-3"})
+    assert status == 206 and part == b"%PDF"
+    for path in ("/library/", "/library/999", "/library/abc", "/library/1/../2", "/library/-1", f"/library/{files['Receipt.pdf']}x"):
+        status, _, _ = browser.ask("GET", path)
+        assert status == 404, path
+
+
+def test_a_library_pdf_is_refused_to_another_site_and_when_it_is_no_longer_in_its_folder(running, tmp_path: Path) -> None:
+    _, browser, service = running
+    folder = _library(running, tmp_path)
+    number = service.call("library.status", {})["files"][0]["id"]
+    status, _, _ = browser.ask("GET", f"/library/{number}", headers={"Sec-Fetch-Site": "cross-site"})
+    assert status == 403
+    status, _, _ = browser.ask("GET", f"/library/{number}", headers={"Host": "evil.example"})
+    assert status in (403, 421)
+    first = service.call("library.status", {})["files"][0]
+    (folder / first["name"]).unlink()  # (gone from the folder: nothing to serve)
+    status, _, _ = browser.ask("GET", f"/library/{number}")
+    assert status == 404
+    link = folder / first["name"]
+    link.symlink_to(tmp_path / "Box" / ".caixa" / "owner.json")  # (a link to the box's own data)
+    status, _, body = browser.ask("GET", f"/library/{number}")
+    assert status == 404 and b"owner" not in body

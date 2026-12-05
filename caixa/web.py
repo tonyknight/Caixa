@@ -368,6 +368,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._events()
         if url.path == "/box" or url.path.startswith("/box/"):
             return self._box_file(unquote(url.path[5:]) or "index.html")
+        if url.path.startswith("/library/"):
+            return self._library_file(url.path[9:])
         self._text(404, "Not found.")
 
     def do_POST(self) -> None:
@@ -446,6 +448,20 @@ class _Handler(BaseHTTPRequestHandler):
         except ServiceError as error:
             status = {"not_found": 404, "outside_roots": 403, "no_box": 404}.get(error.kind, 400)
             return self._text(status, str(error))
+        self._send_file(info)
+
+    def _library_file(self, name: str) -> None:
+        """A PDF of the library workbench, by the number the sidecar gave it, to show it over the review: only one
+        the sidecar lists under the folder that was scanned (anything else is 404, whatever the reason)."""
+        if not name.isdigit():
+            return self._text(404, "Not found.")
+        try:
+            info = self.server.service.call("library.file", {"id": int(name)})
+        except ServiceError:
+            return self._text(404, "Not found.")
+        self._send_file(info)
+
+    def _send_file(self, info: dict[str, Any]) -> None:
         file = Path(info["absolute"])
         mime = str(
             info.get("mime") or mimetypes.guess_type(file.name)[0] or "application/octet-stream"

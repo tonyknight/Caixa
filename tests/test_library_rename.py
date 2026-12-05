@@ -271,3 +271,138 @@ def test_a_rename_is_undone_once(box: Box, library: Path) -> None:
     undo(box, done)
     with pytest.raises(LibraryError, match="already undone"):
         undo(box, done)
+
+
+# --- The service and the commands (T02) -------------------------------------------------------------------------
+
+
+def _service(box: Box, read_only: bool = False) -> Any:
+    from caixa.service import Service
+
+    service = Service(read_only=read_only)
+    service.box_open(str(box.root))
+    return service
+
+
+def test_the_review_is_a_set_of_calls_and_the_rename_is_a_job(box: Box, library: Path) -> None:
+    first, second = _id(box, INSURANCE), _id(box, RECEIPT)
+    service = _service(box)
+    try:
+        assert service.call("library.decide", {"file_ids": [second], "state": "skipped"})["changed"] == 1
+        assert service.call("library.decide", {"file_ids": [first], "state": "edited", "name": "(2023) Policy (Banco Atlântico)"})["changed"] == 1
+        job = service.call("library.rename", {})
+        done = service.wait(job["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert done["result"]["renamed"] == 1 and done["result"]["refused"] == []
+        assert (library / "(2023) Policy (Banco Atlântico).pdf").is_file()
+        told = service.call("library.renames", {})
+        assert len(told["renames"]) == 1 and told["renames"][0]["undone_at"] is None
+        assert service.call("library.undo", {})["restored"].endswith(INSURANCE)
+        assert (library / INSURANCE).is_file()
+        assert service.call("library.renames", {})["renames"][0]["undone_at"] is not None
+    finally:
+        service.close()
+
+
+def test_every_confident_proposal_is_accepted_by_one_call(box: Box, library: Path) -> None:
+    service = _service(box)
+    try:
+        assert service.call("library.accept", {"min_confidence": 0.9})["accepted"] == 1
+        assert service.call("library.proposals", {})["counts"]["accepted"] == 1
+    finally:
+        service.close()
+
+
+def test_a_bad_call_is_refused_as_invalid_params(box: Box, library: Path) -> None:
+    from caixa.service import ServiceError
+
+    service = _service(box)
+    try:
+        for call, params in (
+            ("library.decide", {"file_ids": [1], "state": "maybe"}),
+            ("library.decide", {"file_ids": [1], "state": "edited", "name": "a/b"}),
+            ("library.undo", {"rename": 123}),
+        ):
+            with pytest.raises(ServiceError) as refused:
+                service.call(call, params)
+            assert refused.value.kind == "invalid_params", call
+    finally:
+        service.close()
+
+
+def test_a_box_open_read_only_changes_nothing(box: Box, library: Path) -> None:
+    from caixa.service import ServiceError
+
+    quiet = _service(box, read_only=True)
+    try:
+        for call, params in (
+            ("library.decide", {"file_ids": [1], "state": "accepted"}),
+            ("library.accept", {}),
+            ("library.rename", {}),
+            ("library.undo", {}),
+        ):
+            with pytest.raises(ServiceError) as refused:
+                quiet.call(call, params)
+            assert refused.value.kind == "read_only", call
+        assert quiet.call("library.renames", {})["renames"] == []
+    finally:
+        quiet.close()
+
+
+def test_the_file_is_told_only_when_the_sidecar_lists_it(box: Box, library: Path, tmp_path: Path) -> None:
+    from caixa.service import ServiceError
+
+    file_id = _id(box, INSURANCE)
+    service = _service(box)
+    try:
+        told = service.call("library.file", {"id": file_id})
+        assert told["absolute"] == str((library / INSURANCE).resolve()) and told["mime"] == "application/pdf"
+        assert told["size"] == (library / INSURANCE).stat().st_size
+        for bad in (424242, "x"):
+            with pytest.raises(ServiceError) as refused:
+                service.call("library.file", {"id": bad})
+            assert refused.value.kind == "not_found"
+        outside = tmp_path / "elsewhere" / "x.pdf"
+        _pdf(outside, "x")
+        with Library.open(box) as lib:
+            lib.db.execute("UPDATE files SET path = ? WHERE id = ?", (str(outside), file_id))
+        with pytest.raises(ServiceError) as refused:
+            service.call("library.file", {"id": file_id})
+        assert refused.value.kind == "not_found"  # (outside the folder that was scanned)
+        with Library.open(box) as lib:
+            lib.db.execute("UPDATE files SET path = ? WHERE id = ?", (str(library / "notes.txt"), file_id))
+        (library / "notes.txt").write_text("not a pdf", encoding="utf-8")
+        with pytest.raises(ServiceError):
+            service.call("library.file", {"id": file_id})  # (only a PDF)
+    finally:
+        service.close()
+
+
+def test_the_commands(box: Box, library: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from caixa import cli
+
+    root = str(box.root)
+    first = _id(box, INSURANCE)
+    assert cli.main(["library", "accept", "--min-confidence", "0.9", "--box", root]) == 0
+    assert "1 proposal accepted" in capsys.readouterr().out
+    assert cli.main(["library", "proposals", "--state", "accepted", "--box", root]) == 0
+    assert f"#{first}" in capsys.readouterr().out
+    assert cli.main(["library", "edit", str(first), "(2023-05-17) Policy (Banco Atlântico)", "--box", root]) == 0
+    capsys.readouterr()
+    assert cli.main(["library", "rename", "--box", root]) == 0
+    assert "1 PDF renamed" in capsys.readouterr().out
+    assert (library / "(2023-05-17) Policy (Banco Atlântico).pdf").is_file()
+    assert cli.main(["library", "renames", "--box", root]) == 0
+    assert "(2023-05-17) Policy (Banco Atlântico).pdf" in capsys.readouterr().out
+    assert cli.main(["library", "undo", "--box", root]) == 0
+    assert INSURANCE in capsys.readouterr().out
+    assert cli.main(["library", "file", str(first), "--box", root]) == 0
+    assert capsys.readouterr().out.strip() == str((library / INSURANCE).resolve())
+    assert cli.main(["library", "decide", str(_id(box, RECEIPT)), "--state", "skipped", "--box", root]) == 0
+    assert "1 proposal skipped" in capsys.readouterr().out
+    assert cli.main(["library", "undo", "--box", root]) == 1  # (nothing left to undo: said, not a crash)
+    assert "nothing to undo" in capsys.readouterr().err.lower()
+    assert cli.main(["library", "renames", "--box", root, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["renames"][0]["undone_at"]
