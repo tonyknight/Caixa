@@ -155,3 +155,17 @@ def test_identity_names_map_every_name_and_alias_to_the_identitys_own_name(tmp_p
     found = identity_names(box)
     assert found["jose costa"] == "José Costa" and found["ze"] == "José Costa" and found["rui pereira"] == "Rui Pereira"
     assert "aurora" not in found  # (a name two identities share names neither)
+
+
+# --- The strict import is unchanged (T03) ---------------------------------------------------------------------------
+
+
+def test_the_strict_import_still_refuses_what_the_kind_reader_reads() -> None:
+    """The reader proposes; only a name in the owner's own form is imported as the owner's word."""
+    from caixa.documents.organized import read_strict
+
+    for name in ("2024-03-12 Checking Statement (Banco Atlântico).pdf", "Lease 2024 (Rui Pereira).pdf",
+                 "12.03.2024 Electric Bill.pdf", "(2024-03) Statement (Banco Atlântico).pdf"):  # fmt: skip
+        assert read_strict(name)[0] is None, name
+    assert read("2024-03-12 Checking Statement (Banco Atlântico).pdf", IDENTITIES).author == "Banco Atlântico"
+    assert read_strict("(2024-03-12) Checking Statement (Banco Atlântico).pdf")[0] is not None

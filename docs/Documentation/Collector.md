@@ -751,6 +751,15 @@ the box is refused. A rescan looks only at what changed (size or time), at new f
 file is one of each). What it knows is kept in a sidecar, `.caixa/work/library/library.sqlite` (the folder 0700, the file
 0600: names, sizes and times, never page text).
 
+**Reading a leftover's name kindly.** To propose a name for a PDF the strict import left behind, `caixa.library.names`
+reads what people really write, and says where each part came from; it is never used by the strict import. Dates:
+`2024-03-12` (also with `_` or `.`), `20240312`, `13.03.2024` or `03-25-2024` (the day or the month settled when one
+number is over 12), `March 12, 2024`, `12 March 2024`, `12 de março de 2024`, `2024-03`, `March 2024` and a lone year;
+`03-12-2024` can be either, so the year stands, both days are listed and nothing is guessed. An author in brackets is
+read whether or not an identity has that name (an identity's name or alias, accents aside, gives the identity's own name
+and is preferred); an identity named anywhere in the name counts; after a dash is the weakest reading. `[Tags]` are read
+from any position, `[(Name)]` is `Name`, and a month, a number or a copy number in brackets is not an author.
+
 **Organized PDFs only (the wizard's checkbox).** If your PDFs are named with a date, an author and tags,
 tick **My PDFs are organized: (YYYY) or (YYYY-MM-DD) first, then (Author), with [Tags]** in the import wizard
 (on the command line: `--option organized_only=true`). Then:
