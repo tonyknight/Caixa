@@ -11,8 +11,7 @@ notes: ''
 parent:
 depends_on: []
 subtasks: []
-current_task: T02
-plan_status: in-progress
+plan_status: done
 ---
 ## Description
 
@@ -38,8 +37,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 Design: `caixa/documents/maintenance.py` reads the master (read-only) and answers three questions: `candidates(box, queue, filter)` for `text` and `reading`, `readiness(box)`, and `estimate` (median seconds per page of earlier `ocr` runs and per document of earlier `enrich` runs, from a `seconds` the two runs now record; 6 s/page and 25 s/document before any). A Text candidate is a document with `ocr_status` in needs_ocr/failed/partial or `validation_status` unchanged_copy, its pages being those classed needs_ocr, broken_text or poor. A Reading candidate is a `named_only` document with no `enrich` run (the advisory kind), or an ordinary one with `ai_status` pending, processing, failed or needs_review. The filter is a year range, an identity name or a category key, a tag, or item ids. The service method `maintenance.documents` and `caixa documents maintenance` only read.
 
@@ -52,12 +51,12 @@ Verify: `python -m pytest tests/test_documents_maintenance.py -q -k took`
 Files: `caixa/documents/maintenance.py` (new), `tests/test_documents_maintenance.py`
 Verify: `python -m pytest tests/test_documents_maintenance.py -q`
 - [ ] todo
-
+- [x] done
 ### T03: `maintenance.documents` and `caixa documents maintenance`
 Files: `caixa/service.py`, `caixa/cli.py`, `tests/test_worker_protocol.py`, `tests/test_web_server.py`, `tests/test_documents_maintenance.py`
 Verify: `python -m pytest tests/test_documents_maintenance.py tests/test_worker_protocol.py tests/test_web_server.py -q`
 - [ ] todo
-
+- [x] done
 ## Completion report
 
 - **Outcome:**

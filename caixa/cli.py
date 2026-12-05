@@ -182,6 +182,16 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--title", help="what it is, in a few words")
     fix.add_argument("--type", help="statement, bill, invoice, insurance, tax, …")
     _box_argument(fix)
+    upkeep = document_commands.add_parser(
+        "maintenance",
+        help="what OCR and a model could still add to the documents, and what it would cost (reads only)",
+    )
+    upkeep.add_argument("--queue", choices=["text", "reading"], help="only this queue (default: both)")
+    upkeep.add_argument("--year", nargs=2, type=int, metavar=("FROM", "TO"), help="only documents of these years")
+    upkeep.add_argument("--identity", help="only documents of this identity (author's name)")
+    upkeep.add_argument("--category", help="only this category (family, friends, business, acquaintance, unassigned, unrecognized)")
+    upkeep.add_argument("--tag", help="only documents with this tag")
+    _box_argument(upkeep)
     loose = document_commands.add_parser(
         "ungroup",
         help="documents have no author after all: file them in Unrecognized (--author NAME for all of an author's)",
@@ -1013,6 +1023,28 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         )
         print(json.dumps(changed, indent=2) if args.json else
               f"Filed as {changed['document']['file_path']}.")  # fmt: skip
+        return 0
+    if args.action == "maintenance":
+        told = _open(args, read_only=True).maintenance_documents(
+            args.queue, year_from=args.year[0] if args.year else None,
+            year_to=args.year[1] if args.year else None, identity=args.identity,
+            category=args.category, tag=args.tag,
+        )  # fmt: skip
+        if args.json:
+            _print_json(told)
+            return 0
+        for name, label in (("text", "Text"), ("reading", "Reading")):
+            if name not in told:
+                continue
+            totals = told[name]["totals"]
+            minutes = totals["seconds"] / 60
+            print(f"{label}: {_plural(totals['documents'], 'document')}, {_plural(totals['pages'], 'page')}, "
+                  f"about {minutes:.0f} minute{'' if round(minutes) == 1 else 's'}")  # fmt: skip
+            for one in told[name]["candidates"][:10]:
+                print(f"  {one['filename']}: {one['why']}")
+        ready = told["readiness"]
+        print(f"Ready for Phase 2: {ready['with_text']} of {ready['documents']} documents have text, "
+              f"{ready['with_summary']} a summary, {ready['with_embeddings']} embeddings.")  # fmt: skip
         return 0
     if args.action == "clear":
         service = _open(args)

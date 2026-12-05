@@ -170,3 +170,41 @@ def test_readiness_counts_text_summaries_and_embeddings(mixed: Box) -> None:
     ready = maintenance.readiness(mixed)
     assert ready["documents"] == 4 and ready["with_text"] >= 3  # (the scans have no text until OCR)
     assert ready["with_summary"] == 0 and ready["with_embeddings"] == 0
+
+
+# --- The service method and the command (T03) --------------------------------------------------------------
+
+
+def test_the_service_answers_both_queues_and_the_readiness_even_when_read_only(mixed: Box) -> None:
+    from caixa.service import Service
+
+    service = Service(read_only=True)
+    try:
+        service.box_open(str(mixed.root))
+        told = service.call("maintenance.documents", {})
+        assert set(told) == {"text", "reading", "readiness"} and told["readiness"]["documents"] == 4
+        assert told["text"]["totals"]["documents"] >= 1 and told["reading"]["totals"]["documents"] >= 3
+        only = service.call("maintenance.documents", {"queue": "reading", "year_from": 2024, "year_to": 2024})
+        assert set(only) == {"reading", "readiness"}
+        assert all(c["year"] == "2024" for c in only["reading"]["candidates"])
+        from caixa.service import ServiceError
+
+        with pytest.raises(ServiceError) as refused:
+            service.call("maintenance.documents", {"queue": "everything"})
+        assert refused.value.kind == "invalid_params"
+    finally:
+        service.close()
+
+
+def test_the_command_says_it_in_words_and_in_json(mixed: Box, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from caixa import cli
+
+    root = str(mixed.root)
+    assert cli.main(["documents", "maintenance", "--box", root]) == 0
+    said = capsys.readouterr().out
+    assert "Text:" in said and "Reading:" in said and "ready for Phase 2" in said.lower() or "Phase 2" in said
+    assert cli.main(["documents", "maintenance", "--queue", "text", "--tag", "nothing", "--box", root, "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["text"]["totals"]["documents"] == 0 and "reading" not in data

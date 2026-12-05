@@ -2189,6 +2189,39 @@ class Service:
             pending = box.pending()
         return {"ungrouped": len(done), "failed": failed, "moved": len(moves), "forgotten": gone, "pending": pending}
 
+    @method("maintenance.documents")
+    def maintenance_documents(
+        self,
+        queue: Optional[str] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        identity: Optional[str] = None,
+        category: Optional[str] = None,
+        tag: Optional[str] = None,
+        item_ids: Optional[list[str]] = None,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """What OCR (`text`) and a model (`reading`) could still add to the box's documents: the
+        candidates of each queue (both when none is named) under a filter, with pages, characters, why
+        and an estimated time, and how ready the box is for Phase 2. Reads only, so a read-only box
+        answers too."""
+        from caixa.documents import maintenance
+
+        box = self._require_box()
+        if queue is not None and queue not in maintenance.QUEUES:
+            raise ServiceError("invalid_params", f"The queue is one of {', '.join(maintenance.QUEUES)}.")
+        years = None
+        if year_from is not None or year_to is not None:
+            years = (int(year_from if year_from is not None else 0), int(year_to if year_to is not None else 9999))
+        done: dict[str, Any] = {}
+        for name in (queue,) if queue else maintenance.QUEUES:
+            done[name] = maintenance.candidates(
+                box, name, years=years, identity=identity, category=category, tag=tag,
+                item_ids=item_ids, limit=int(limit),
+            )  # fmt: skip
+        done["readiness"] = maintenance.readiness(box)
+        return done
+
     @method("documents.clear", write=True)
     def documents_clear(self) -> dict[str, Any]:
         """Take every PDF out of the box: their files, their pages, everything the master knew of them,
