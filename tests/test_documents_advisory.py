@@ -158,3 +158,66 @@ def test_an_ordinary_document_is_still_read_in_full(tmp_path: Path, model: StubS
     with plain.master() as master:
         assert master.connection.execute("SELECT COUNT(*) FROM document_tags WHERE source = 'ai_inference'").fetchone()[0] > 0
         assert master.connection.execute("SELECT COUNT(*) FROM document_fields WHERE field = 'model_date'").fetchone()[0] == 0
+
+
+# --- The value report, the service option and the commands (T03) -----------------------------------------------
+
+
+def test_the_value_report_counts_agreement_and_lists_the_disagreements(box: Box) -> None:
+    from caixa.documents import maintenance
+    from caixa.documents.enrich import enrich_documents
+
+    assert maintenance.value(box) == {"read": 0, "date": {"agree": 0, "of": 0}, "author": {"agree": 0, "of": 0},
+                                      "disagreements": []}  # fmt: skip
+    enrich_documents(box, advisory=True)
+    told = maintenance.value(box)
+    assert told["read"] == 3 and told["date"] == {"agree": 1, "of": 3} and told["author"] == {"agree": 3, "of": 3}
+    assert {(d["field"], d["name"], d["model"]) for d in told["disagreements"]} == {
+        ("date", "2021-05-10", "2022-05-10"), ("date", "2024-04-02", "2024-03-12"),
+    }
+    assert all(d["filename"] and d["item_id"] for d in told["disagreements"])  # (to find them again; no page text)
+
+
+def test_a_coarser_date_agrees_and_an_author_agrees_by_its_words(box: Box) -> None:
+    from caixa.documents import maintenance
+
+    with box.master() as master:  # (the model said only the year; and the author with a company suffix)
+        item = next(d["item_id"] for d in records.list_documents(master) if d["original_filename"] == WATER)
+        records.add_field(master, item, "model_date", "2024-03", "ai_inference")
+        records.add_field(master, item, "model_author", "Águas do Vale SA", "ai_inference")
+        master.commit()
+    told = maintenance.value(box)
+    assert told["read"] == 1 and told["date"] == {"agree": 1, "of": 1} and told["author"] == {"agree": 1, "of": 1}
+
+
+def test_the_service_reads_advisorily_and_reports_the_value(box: Box) -> None:
+    from caixa.service import Service
+
+    service = Service()
+    try:
+        service.box_open(str(box.root))
+        job = service.call("documents.enrich", {"advisory": True, "max_documents": 2})
+        done = service.wait(job["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert (done["result"]["done"], done["result"]["remaining"], done["result"]["stopped_by"]) == (2, 1, "documents")
+        told = service.call("maintenance.value", {})
+        assert told["read"] == 2
+        filtered = service.call("documents.enrich", {"advisory": True, "filter": {"identity": "Nobody"}})
+        assert service.wait(filtered["id"], 120)["result"]["done"] == 0
+    finally:
+        service.close()
+
+
+def test_the_commands(box: Box, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from caixa import cli
+
+    root = str(box.root)
+    assert cli.main(["documents", "enrich", "--advisory", "--box", root]) == 0
+    assert "3 read" in capsys.readouterr().out
+    assert cli.main(["documents", "maintenance", "--value", "--box", root]) == 0
+    said = capsys.readouterr().out
+    assert "Read by the model: 3" in said and "date 1 of 3" in said and "author 3 of 3" in said
+    assert cli.main(["documents", "maintenance", "--value", "--box", root, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["value"]["read"] == 3

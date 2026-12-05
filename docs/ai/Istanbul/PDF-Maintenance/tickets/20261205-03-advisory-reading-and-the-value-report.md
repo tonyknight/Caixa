@@ -12,7 +12,7 @@ parent:
 depends_on:
 - 20261205-02-time-boxed-jobs
 subtasks: []
-current_task: T03
+current_task: T04
 plan_status: in-progress
 ---
 ## Description
@@ -39,7 +39,7 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 ## Implementation plan
 
 Status: in-progress
-Current task: T03
+Current task: T04
 
 Design: reading a `named_only` document is always advisory, however it is asked for (by id, `--all`, or `advisory`): the model's answer is recorded as the model's and nothing of the name moves. `enrich_documents(advisory=True)` chooses the organized documents with no `enrich` run; without it, organized documents are left alone (as an unnamed `documents enrich` does today). In `_save_reading` an advisory document records its summary, type and category (the columns, not the name), its people and organizations as `model_person` and `model_organization`, and the model's date and author as `model_date` and `model_author` beside the name's; it writes no tags, no title, no `author`/`date` field, runs no reconciliation and moves nothing; `ai_status` becomes completed and the run's report says `advisory: true`. `maintenance.value` compares `model_date` and `model_author` with the name's. The row carries the summary (`data-summary`, `data-summary-by`), the overlay shows "Summary by <model>" and the title link carries a short tooltip. Also: a reading that cannot start (no model, none chosen) reports `done`, `remaining` and `stopped_by` like the others.
 
@@ -57,7 +57,7 @@ Verify: `python -m pytest tests/test_documents_advisory.py tests/test_documents_
 Files: `caixa/documents/maintenance.py`, `caixa/service.py`, `caixa/cli.py`, `tests/test_worker_protocol.py`, `tests/test_documents_advisory.py`
 Verify: `python -m pytest tests/test_documents_advisory.py tests/test_worker_protocol.py tests/test_web_server.py -q`
 - [ ] todo
-
+- [x] done
 ### T04: the summary shown in the overlay and as a tooltip
 Files: `caixa/documents/view.py`, `caixa/documents/templates/rows.html`, `caixa/documents/templates/document.js`, `tests/test_documents_rows.py`, `web/tests/e2e-documents-rows.test.ts`
 Verify: `python -m pytest tests/test_documents_rows.py tests/test_documents_view.py -q && cd web && npx vitest run tests/e2e-documents-rows.test.ts`

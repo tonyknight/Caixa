@@ -238,9 +238,9 @@ def _limits(
     return found
 
 
-def _filtered(box: Box, queue: str, filter: dict[str, Any]) -> list[str]:
+def _filtered(box: Box, queue: str, filter: dict[str, Any], advisory: bool = False) -> list[str]:
     """The item ids a filter names among the documents of a queue (see `caixa.documents.maintenance`).
-    Organized documents are left out of the reading queue: only an advisory reading may touch them."""
+    In the reading queue, only the organized documents with `advisory`, and only the others without."""
     from caixa.documents import maintenance
 
     low, high = filter.get("year_from"), filter.get("year_to")
@@ -251,7 +251,7 @@ def _filtered(box: Box, queue: str, filter: dict[str, Any]) -> list[str]:
         box, queue, years=years, identity=filter.get("identity"), category=filter.get("category"),
         tag=filter.get("tag"), item_ids=filter.get("item_ids"), limit=10**9,
     )  # fmt: skip
-    return [c["item_id"] for c in found["candidates"] if queue == "text" or not c["organized"]]
+    return [c["item_id"] for c in found["candidates"] if queue == "text" or c["organized"] == advisory]
 
 
 class Service:
@@ -1051,7 +1051,7 @@ class Service:
             options = job.get("options") or {}
             ids = options.get("item_ids") or None
             if options.get("filter") and not ids:
-                ids = _filtered(box, "reading", options["filter"])
+                ids = _filtered(box, "reading", options["filter"], bool(options.get("advisory")))
             undo.begin(box, job["id"], "pdf", "enrich")
             try:
                 if options.get("filter") and not ids:  # (a filter that names nothing reads nothing)
@@ -1064,6 +1064,7 @@ class Service:
                         every=bool(options.get("all")) and not options.get("filter"),
                         progress=progress,
                         limits=Limits(options.get("max_minutes"), options.get("max_documents")),
+                        advisory=bool(options.get("advisory")),
                     )
             finally:
                 undo.finish(box, job["id"])
@@ -2005,12 +2006,15 @@ class Service:
         max_minutes: Optional[float] = None,
         max_documents: Optional[int] = None,
         filter: Optional[dict[str, Any]] = None,
+        advisory: bool = False,
     ) -> dict[str, Any]:
         """Read documents with the model, as a job: those named, every one (`all`), or those
-        still waiting to be read. `max_minutes` and `max_documents` stop it between documents (the
+        still waiting to be read; with `advisory`, the organized documents, whose names stay the
+        truth (the model adds a summary, a type and a category, and nothing else). `max_minutes` and `max_documents` stop it between documents (the
         result says what is `remaining`); `filter` (`year_from`, `year_to`, `identity`, `category`,
         `tag`) narrows it to the unread documents it names."""
-        options = {"item_ids": list(item_ids or []), "all": bool(all), **_limits(max_minutes, max_documents, filter)}
+        options = {"item_ids": list(item_ids or []), "all": bool(all), "advisory": bool(advisory),
+                   **_limits(max_minutes, max_documents, filter)}  # fmt: skip
         return self._enqueue("documents-enrich", "pdf", "enrich", options)
 
     @method("documents.authors")
@@ -2271,6 +2275,14 @@ class Service:
             )  # fmt: skip
         done["readiness"] = maintenance.readiness(box)
         return done
+
+    @method("maintenance.value")
+    def maintenance_value(self) -> dict[str, Any]:
+        """What reading organized documents with a model was worth: how often its date and author
+        agree with the names, and the disagreements (see `caixa.documents.maintenance.value`)."""
+        from caixa.documents import maintenance
+
+        return maintenance.value(self._require_box())
 
     @method("documents.clear", write=True)
     def documents_clear(self) -> dict[str, Any]:

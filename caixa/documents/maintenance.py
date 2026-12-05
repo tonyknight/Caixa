@@ -195,4 +195,41 @@ def readiness(box: Box) -> dict[str, Any]:
         }
 
 
-__all__ = ["DEFAULT_SECONDS_PER_DOCUMENT", "DEFAULT_SECONDS_PER_PAGE", "QUEUES", "candidates", "readiness"]
+def value(box: Box) -> dict[str, Any]:
+    """What reading organized documents with a model was worth: for the documents it has read advisorily,
+    how often its date (`model_date`) and author (`model_author`) agree with the name's (a date agrees
+    when it is the same or a coarser or finer form of it; an author when it is the same name, or one
+    contains the other as words), and the disagreements to look at. Names and dates only, no page text."""
+    from caixa.documents.organized import compatible
+    from caixa.documents.reconcile import _same_author
+
+    told: dict[str, Any] = {"read": 0, "date": {"agree": 0, "of": 0}, "author": {"agree": 0, "of": 0}, "disagreements": []}
+    with box.master(read_only=True) as master:
+        rows = master.connection.execute(
+            "SELECT d.item_id, d.original_filename, d.date, a.name AS author, "
+            "(SELECT value FROM document_fields f WHERE f.item_id = d.item_id AND f.field = 'model_date' LIMIT 1) AS model_date, "
+            "(SELECT value FROM document_fields f WHERE f.item_id = d.item_id AND f.field = 'model_author' LIMIT 1) AS model_author "
+            "FROM documents d LEFT JOIN authors a ON a.id = d.author_id "
+            "WHERE EXISTS (SELECT 1 FROM document_fields f WHERE f.item_id = d.item_id "
+            "AND f.field IN ('model_date', 'model_author')) ORDER BY d.original_filename"
+        ).fetchall()
+    for row in rows:
+        told["read"] += 1
+        if row["model_date"] and row["date"]:
+            told["date"]["of"] += 1
+            if compatible(str(row["date"]), str(row["model_date"])):
+                told["date"]["agree"] += 1
+            else:
+                told["disagreements"].append({"item_id": row["item_id"], "filename": row["original_filename"],
+                                              "field": "date", "name": row["date"], "model": row["model_date"]})  # fmt: skip
+        if row["model_author"] and row["author"]:
+            told["author"]["of"] += 1
+            if _same_author(str(row["author"]), str(row["model_author"])):
+                told["author"]["agree"] += 1
+            else:
+                told["disagreements"].append({"item_id": row["item_id"], "filename": row["original_filename"],
+                                              "field": "author", "name": row["author"], "model": row["model_author"]})  # fmt: skip
+    return told
+
+
+__all__ = ["DEFAULT_SECONDS_PER_DOCUMENT", "DEFAULT_SECONDS_PER_PAGE", "QUEUES", "candidates", "readiness", "value"]

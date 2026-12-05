@@ -215,6 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
     upkeep.add_argument("--identity", help="only documents of this identity (author's name)")
     upkeep.add_argument("--category", help="only this category (family, friends, business, acquaintance, unassigned, unrecognized)")
     upkeep.add_argument("--tag", help="only documents with this tag")
+    upkeep.add_argument("--value", action="store_true", help="what reading organized documents with a model was worth: its agreement with the names")
     _box_argument(upkeep)
     loose = document_commands.add_parser(
         "ungroup",
@@ -259,6 +260,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     read.add_argument("item_ids", nargs="*", help="documents' ids, as `caixa documents list` shows")
     read.add_argument("--all", action="store_true", help="every document, read again")
+    read.add_argument("--advisory", action="store_true", help="read the organized documents: the model adds a summary, a type and a category, and nothing of their names changes")
     _limit_arguments(read)
     _box_argument(read)
     again = document_commands.add_parser(
@@ -1056,6 +1058,8 @@ def _cmd_documents(args: argparse.Namespace) -> int:
             year_to=args.year[1] if args.year else None, identity=args.identity,
             category=args.category, tag=args.tag,
         )  # fmt: skip
+        if args.value:
+            told["value"] = _open(args, read_only=True).maintenance_value()
         if args.json:
             _print_json(told)
             return 0
@@ -1071,6 +1075,12 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         ready = told["readiness"]
         print(f"Ready for Phase 2: {ready['with_text']} of {ready['documents']} documents have text, "
               f"{ready['with_summary']} a summary, {ready['with_embeddings']} embeddings.")  # fmt: skip
+        if args.value:
+            said = told["value"]
+            print(f"Read by the model: {said['read']} (its date {said['date']['agree']} of {said['date']['of']} "
+                  f"agree with the names, author {said['author']['agree']} of {said['author']['of']}).")  # fmt: skip
+            for one in said["disagreements"][:10]:
+                print(f"  {one['filename']}: {one['field']} {one['name']} (the model: {one['model']})")
         return 0
     if args.action == "clear":
         service = _open(args)
@@ -1170,7 +1180,7 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         return 0
     if args.action == "enrich":
         service = _open(args)
-        job = service.documents_enrich(item_ids=args.item_ids, all=args.all, **_limits_of(args))
+        job = service.documents_enrich(item_ids=args.item_ids, all=args.all, advisory=args.advisory, **_limits_of(args))
         try:
             done = service.wait(job["id"])
         finally:

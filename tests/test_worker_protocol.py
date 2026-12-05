@@ -83,6 +83,7 @@ ALL_METHODS = {
     "identities.refile",
     "documents.candidates",
     "maintenance.documents",
+    "maintenance.value",
     "documents.clear",
     "documents.ungroup",
     "documents.update.many",
