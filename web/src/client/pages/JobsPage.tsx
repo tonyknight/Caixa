@@ -55,6 +55,7 @@ function Details({ job }: { job: Job }) {
       {job.result && job.kind === 'library-rename' && <><h3>{t('jobs.result')}</h3><p>{t('jobs.libraryRenamed', { renamed: (job.result as unknown as LibraryRenamed).renamed, refused: (job.result as unknown as LibraryRenamed).refused.length })}</p></>}
       {job.result && boxed(job) && <><h3>{t('jobs.result')}</h3><p>{boxedLine(t, job.result as unknown as TimeBoxed)}</p></>}
       {job.result && !boxed(job) && job.kind !== 'library-scan' && job.kind !== 'library-rename' && job.kind !== 'mail-read' && job.kind !== 'mail-clean' && job.kind !== 'mail-reduce' && job.kind !== 'mail-summarize' && <><h3>{t('jobs.result')}</h3><p>{t('import.report.counts', { inserted: job.result.inserted, updated: job.result.updated, unchanged: job.result.unchanged })}</p></>}
+      {job.result && job.kind === 'import' && (job.result as unknown as { library?: { leftover: number; ready: number } }).library && <p>{t('jobs.libraryLeft', { left: (job.result as unknown as { library: { leftover: number } }).library.leftover, ready: (job.result as unknown as { library: { ready: number } }).library.ready })}</p>}
       {job.kind === 'mail-import' && (() => {
         const said = (job.result as unknown as { summaries?: { written: number; reason?: string | null } } | null)?.summaries
         return said && !said.written && said.reason && said.reason !== 'nothing_new' ? <p>{t(`mail.summaries.${said.reason}` as never)}</p> : null

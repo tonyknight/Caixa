@@ -42,6 +42,7 @@ export function LibraryCard({ onShowJob }: { onShowJob: (id: number) => void }) 
   const [viewing, setViewing] = useState<Proposal | undefined>()
   const [failure, setFailure] = useState<string | undefined>()
   const [said, setSaid] = useState<string | undefined>()
+  const [importing, setImporting] = useState(false)
 
   const load = useCallback(async () => {
     const [found, proposals, done] = await Promise.all([
@@ -78,6 +79,10 @@ export function LibraryCard({ onShowJob }: { onShowJob: (id: number) => void }) 
     const reply = await store.api.call<{ restored: string }>('library.undo', {})
     if (reply.ok) { setFailure(undefined); setSaid(t('lib.restored', { name: baseName(reply.result.restored) })) } else setFailure(reply.error.message)
     await load()
+  }
+  const handOff = async () => {
+    setImporting(false)
+    await start('library.import', { confirm: true })
   }
   const latest = renames.find(r => !r.undone_at)
   const counts = review?.counts
@@ -170,6 +175,17 @@ export function LibraryCard({ onShowJob }: { onShowJob: (id: number) => void }) 
             </p>
           )}
         </>
+      )}
+      {status?.folder && status.counts.ready > 0 && !readOnly && (
+        importing
+          ? (
+            <div className={css.banner} role="alertdialog" aria-label={t('lib.importConfirm', { count: status.counts.ready, folder: status.folder.path })}>
+              <p>{t('lib.importConfirm', { count: status.counts.ready, folder: status.folder.path })}</p>
+              <button type="button" className={`${css.button} ${css.primary}`} onClick={() => void handOff()}>{t('lib.importDo')}</button>
+              {' '}<button type="button" className={css.button} onClick={() => setImporting(false)}>{t('people.cancel')}</button>
+            </div>
+            )
+          : <p><button type="button" className={`${css.button} ${css.primary}`} onClick={() => setImporting(true)}>{t('lib.import', { count: status.counts.ready })}</button></p>
       )}
       {latest && (
         <p>

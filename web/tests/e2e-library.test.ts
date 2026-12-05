@@ -39,7 +39,7 @@ run('the library workbench, in a browser', () => {
   }, 120_000)
   afterAll(async () => { await running?.stop() })
 
-  it('scans, proposes, reviews, renames in place and undoes', async () => {
+  it('scans, proposes, reviews, renames in place, undoes and hands the ready ones to the import', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await openCaixa(browser, running)
@@ -97,6 +97,20 @@ run('the library workbench, in a browser', () => {
       await card.getByText(/has its old name back\./).waitFor()
       expect(readdirSync(library).filter(name => !name.startsWith('('))).toHaveLength(1)
       expect(existsSync(join(library, '(2024-03-12) Water bill (Águas do Vale).pdf'))).toBe(true)
+      // the hand-off: the two named ones are filed and deleted; what is left is what was never named
+      await card.getByRole('button', { name: 'Import the ready ones (2)' }).click()
+      const sure = page.getByRole('alertdialog')
+      await sure.getByText(/cannot be undone/).waitFor()
+      await sure.getByRole('button', { name: 'Import and delete the originals' }).click()
+      await expect.poll(async () => (await jobs('import')).length, { timeout: 30_000 }).toBe(1)
+      const imported = await jobDone(running, { ok: true, result: (await jobs('import'))[0] }, 180_000)
+      expect(imported.result.inserted).toBe(2)
+      expect(imported.result.library.leftover).toBe(1)
+      expect(readdirSync(library)).toEqual(['Receipt.pdf'])
+      expect(((await running.rpc('documents.list', {})).result.documents as unknown[]).length).toBe(2)
+      await back()
+      await card.getByText('0 ready for the organized import, 1 left over').waitFor()
+      expect(await card.getByRole('button', { name: /^Import the ready ones/ }).count()).toBe(0)
     } finally {
       await browser.close()
     }
@@ -126,6 +140,7 @@ run('the library workbench, read-only', () => {
       const card = page.getByRole('region', { name: 'Library: name the PDFs that were left over' })
       await card.getByText('1 ready for the organized import, 2 left over').waitFor()
       for (const name of ['Scan', 'Propose names', 'Accept all confident', 'Undo last rename']) expect(await card.getByRole('button', { name, exact: true }).count()).toBe(0)
+      expect(await card.getByRole('button', { name: /^Import the ready ones/ }).count()).toBe(0)
     } finally {
       await browser.close()
     }

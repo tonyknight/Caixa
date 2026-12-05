@@ -102,6 +102,28 @@ describe('the library card', () => {
     await within(card()).findByText('Lease.pdf has its old name back.')
   })
 
+  it('hands the ready ones to the organized import only after being told the originals are deleted', async () => {
+    const onShowJob = vi.fn()
+    const view = await show((api) => { api.generic['library.import'] = () => ok(job({ id: 51, kind: 'import', status: 'queued', stage: null, result: null })) }, { onShowJob })
+    fireEvent.click(await within(card()).findByRole('button', { name: 'Import the ready ones (3)' }))
+    const sure = screen.getByRole('alertdialog')
+    expect(within(sure).getByText(/each original is DELETED from the folder once it is filed, and this cannot be undone/)).toBeTruthy()
+    expect(calls(view, 'library.import')).toHaveLength(0)  // (not yet)
+    fireEvent.click(within(sure).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(calls(view, 'library.import')).toHaveLength(0)
+    fireEvent.click(within(card()).getByRole('button', { name: 'Import the ready ones (3)' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Import and delete the originals' }))
+    await waitFor(() => expect(onShowJob).toHaveBeenCalledWith(51))
+    expect(calls(view, 'library.import')[0]![2]).toEqual({ confirm: true })
+  })
+
+  it('offers no hand-off when nothing is ready', async () => {
+    await show((api) => { api.generic['library.status'] = () => ok({ ...STATUS, counts: { ready: 0, leftover: 3, reasons: {} } }) })
+    await within(card()).findByText('/library')
+    expect(within(card()).queryByRole('button', { name: /^Import the ready ones/ })).toBeNull()
+  })
+
   it('scans a folder and proposes names with the limits typed, each as a job', async () => {
     const onShowJob = vi.fn()
     const view = await show((api) => {
@@ -142,7 +164,7 @@ describe('the library card', () => {
     await show((api) => { api.readOnly = true })
     const row = (await within(card()).findByDisplayValue('Receipt')).closest('tr')!
     for (const name of ['Accept', 'Skip', 'Save edit']) expect(within(row).queryByRole('button', { name })).toBeNull()
-    for (const name of ['Scan', 'Propose names', 'Accept all confident', /^Rename accepted/, 'Undo last rename']) expect(within(card()).queryByRole('button', { name })).toBeNull()
+    for (const name of ['Scan', 'Propose names', 'Accept all confident', /^Rename accepted/, /^Import the ready ones/, 'Undo last rename']) expect(within(card()).queryByRole('button', { name })).toBeNull()
     expect((within(row).getByLabelText('Proposed name for Receipt.pdf') as HTMLInputElement).disabled).toBe(true)
     expect(within(row).getByRole('button', { name: 'Open' })).toBeTruthy()
   })

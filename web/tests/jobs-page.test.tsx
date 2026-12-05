@@ -82,6 +82,12 @@ describe('the jobs page', () => {
     expect(within(screen.getByRole('region', { name: 'Details of job 11' })).getByText('4 PDFs renamed, 1 not renamed')).toBeTruthy()
   })
 
+  it('says what is left in a library folder after the organized import', async () => {
+    const imported = job({ id: 12, kind: 'import', collector: 'pdf', source: '/library', options: {}, result: { inserted: 2, updated: 0, unchanged: 0, library: { folder: '/library', ready: 0, leftover: 1 } } as never })
+    await renderWith(<JobsPage selected={12} onSelect={() => undefined} />, (api) => { api.jobList = [imported] })
+    expect(within(screen.getByRole('region', { name: 'Details of job 12' })).getByText('1 PDFs left in the folder, 0 ready')).toBeTruthy()
+  })
+
   it('says what a scan of a folder of PDFs found', async () => {
     const scan = job({ id: 9, kind: 'library-scan', collector: 'pdf', source: '/library', options: {}, result: { seen: 8, ready: 3, leftover: 5, new: 8, changed: 0, gone: 0 } as never })
     await renderWith(<JobsPage selected={9} onSelect={() => undefined} />, (api) => { api.jobList = [scan] })
