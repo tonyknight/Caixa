@@ -11,7 +11,7 @@ const run = canRun && playwright() ? describe : describe.skip
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 120_000 })
 
 const ORANGE = 'rgb(255, 136, 1)'  // #FF8801: counts are small, plain and orange
-// The heat maps' seven blues, fewest to most (2026-12-04, the maintainer's values): in the light theme the busiest is the darkest
+// The heat maps' seven blues, fewest to most (2026-12-04, the maintainer's values): lighter for fewer, darker for more, in both themes
 const RAMP = ['#C3D7E6', '#B4CBDE', '#A3BBD0', '#8AA6BF', '#7191B6', '#5E81AC', '#526883'].map(hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`)
 
 run('What the gates approved', () => {
@@ -65,6 +65,9 @@ run('What the gates approved', () => {
       const page = await open(browser, 'Documents/PDF/PDF.html')
       const ramp = await page.locator('.ramp i').evaluateAll((els: HTMLElement[]) => els.map(e => getComputedStyle(e).backgroundColor))
       expect(ramp).toEqual(RAMP)
+      await page.emulateMedia({ colorScheme: 'dark' })  // (the same order in the dark theme)
+      expect(await page.locator('.ramp i').evaluateAll((els: HTMLElement[]) => els.map(e => getComputedStyle(e).backgroundColor))).toEqual(RAMP)
+      await page.emulateMedia({ colorScheme: 'light' })
       const labels: string[] = await page.locator('.heatyears span').allTextContents()
       expect(labels.length).toBeGreaterThan(0)
       expect(labels.every(l => l === '' || /^\d{4}$/.test(l))).toBe(true)

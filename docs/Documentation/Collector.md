@@ -1127,7 +1127,7 @@ Without scripts every entry and link works.
 ### The PDF page
 
 Documents ▸ PDF in the sidebar. One heat map of documents by month across the years (the even years
-named under it, in seven blues: the shades are spread by how this box's months are distributed, half by a month's rank among them and half by its size on a log scale, so a few very busy months do not turn the quiet ones into one colour; the same on an identity's month map; busier is lighter in the dark theme and darker in the light one); **category buttons** (All, Family, Friends, Business, Acquaintances, Unassigned,
+named under it, in seven blues: the shades are spread by how this box's months are distributed, half by a month's rank among them and half by its size on a log scale, so a few very busy months do not turn the quiet ones into one colour; the same on an identity's month map; lighter for fewer, darker for more, in both themes); **category buttons** (All, Family, Friends, Business, Acquaintances, Unassigned,
 Unrecognized), each counting the documents it shows; a window of five years with a chevron each
 side that opens the earlier or later years (several years can be chosen, and the heat map follows;
 **All years** clears them); **Tags** opens the known tags with an **Or / And** switch; and the
