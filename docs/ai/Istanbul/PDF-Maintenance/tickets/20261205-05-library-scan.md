@@ -66,3 +66,6 @@ Verify: `python -m pytest tests/test_library_scan.py tests/test_worker_protocol.
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-05
+One web test failed once in a full run (349 of 350) right after the Python suite ended, and the suite then passed twice in a row (350 of 350). The failing test was not captured, so this is an unidentified timing flake; capture the name if it happens again.
