@@ -232,4 +232,30 @@ def value(box: Box) -> dict[str, Any]:
     return told
 
 
-__all__ = ["DEFAULT_SECONDS_PER_DOCUMENT", "DEFAULT_SECONDS_PER_PAGE", "QUEUES", "candidates", "readiness", "value"]
+def tools(box: Box) -> dict[str, Any]:
+    """What a run could use here: whether OCR is ready (OCRmyPDF and Tesseract, their versions and
+    languages, or what is missing and how to get it) and whether a model on this computer can be used
+    (which, or why not)."""
+    from caixa import settings
+    from caixa.documents import enrich
+    from caixa.documents.pdf import ocr
+
+    found = ocr.tools()
+    done: dict[str, Any] = {
+        "ocr": {
+            "ready": bool(found.ready), "versions": dict(found.versions),
+            "languages": list(found.languages), "missing": list(found.missing),
+            "advice": "" if found.ready else ocr.ADVICE,
+        }
+    }
+    try:
+        client, info = enrich.provider(settings.load(box))
+    except enrich.EnrichUnavailable as unavailable:
+        done["model"] = {"available": False, "reason": unavailable.reason, "message": unavailable.message}
+    else:
+        enrich.close(client)
+        done["model"] = {"available": True, "provider": info["provider"], "model": info["model"]}
+    return done
+
+
+__all__ = ["DEFAULT_SECONDS_PER_DOCUMENT", "DEFAULT_SECONDS_PER_PAGE", "QUEUES", "candidates", "readiness", "tools", "value"]

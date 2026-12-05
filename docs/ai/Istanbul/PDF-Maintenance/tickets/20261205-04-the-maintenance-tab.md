@@ -1,18 +1,22 @@
 ---
 id: 20261205-04-the-maintenance-tab
-title: "The Maintenance tab"
+title: The Maintenance tab
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-05
 updated: 2026-12-05
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261205-01-maintenance-candidates-and-estimates, 20261205-02-time-boxed-jobs, 20261205-03-advisory-reading-and-the-value-report]
+depends_on:
+- 20261205-01-maintenance-candidates-and-estimates
+- 20261205-02-time-boxed-jobs
+- 20261205-03-advisory-reading-and-the-value-report
 subtasks: []
+current_task: T02
+plan_status: in-progress
 ---
-
 ## Description
 
 The Maintenance tab beside Import: Text and Reading cards (candidates, estimate, filter, Run for N minutes or N documents), Phase 2 readiness with an Embed button, tool status and the value report; and on the PDF page the selection bar's Read text and Read with model. Requirements R7, D4.
@@ -37,8 +41,30 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+Design: a **Maintenance** tab (after Import in the navigation) draws what `maintenance.documents` and `maintenance.value` return: a Text card and a Reading card (candidates, pages, an estimated time, a filter of years, identity and tag, "Run for N minutes" and "N documents"), Phase 2 readiness with an Embed button, tool status (`maintenance.tools`: OCR tools with their versions or what is missing, and whether a local model can be used), and the value report. A run starts `documents.reprocess` or `documents.enrich` (advisory for the organized, or the ordinary reading of the others) with the limits and filter, and takes you to the job; read-only boxes see the numbers and no buttons. On the PDF page the selection bar gains **Read text** and **Read with model** for the rows chosen. English and Chinese strings; the bundle is rebuilt.
+
+### T01: `maintenance.tools`, the service method and its command line
+Files: `caixa/documents/maintenance.py`, `caixa/service.py`, `caixa/cli.py`, `tests/test_worker_protocol.py`, `tests/test_documents_maintenance.py`
+Verify: `python -m pytest tests/test_documents_maintenance.py tests/test_worker_protocol.py tests/test_web_server.py -q`
+- [ ] todo
+- [x] done
+### T02: the API, the page and the navigation
+Files: `web/src/client/api.ts`, `web/src/client/pages/MaintenancePage.tsx` (new), `CaixaPage.tsx`, `locales.ts`, `caixa.module.css`, `web/tests/fake-api.ts`, `web/tests/maintenance-page.test.tsx` (new)
+Verify: `cd web && npx vitest run tests/maintenance-page.test.tsx tests/page.test.tsx`
+- [ ] todo
+
+### T03: Read text and Read with model on the PDF page
+Files: `caixa/documents/templates/documents.html`, `caixa/documents/templates/documents-index.js`, `web/tests/e2e-documents-rows.test.ts`
+Verify: `cd web && npx vitest run tests/e2e-documents-rows.test.ts`
+- [ ] todo
+
+### T04: the tab in a real browser, and the bundle
+Files: `web/tests/e2e-maintenance.test.ts` (new), `caixa/data/web/*`
+Verify: `cd web && npm run build && npx vitest run tests/e2e-maintenance.test.ts`
+- [ ] todo
 
 ## Completion report
 

@@ -208,3 +208,39 @@ def test_the_command_says_it_in_words_and_in_json(mixed: Box, capsys: pytest.Cap
     assert cli.main(["documents", "maintenance", "--queue", "text", "--tag", "nothing", "--box", root, "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["text"]["totals"]["documents"] == 0 and "reading" not in data
+
+
+# --- The tools the tab shows (ticket 04, T01) --------------------------------------------------------------------
+
+
+def test_the_tools_say_whether_ocr_and_a_model_can_be_used(mixed: Box, model: Any) -> None:
+    from caixa import settings
+    from caixa.documents import maintenance
+
+    told = maintenance.tools(mixed)
+    assert set(told) == {"ocr", "model"}
+    assert told["ocr"]["ready"] is OCR and isinstance(told["ocr"]["versions"], dict) and "languages" in told["ocr"]
+    assert told["model"]["available"] is False and told["model"]["reason"]  # (documents.enrich is off in this box)
+    settings.save(mixed, {"documents.enrich": True, "summaries.provider": "endpoint",
+                          "summaries.endpoint": model.endpoint, "summaries.model": "stand-in"})  # fmt: skip
+    ready = maintenance.tools(mixed)["model"]
+    assert ready == {"available": True, "provider": "endpoint", "model": "stand-in"}
+
+
+def test_the_service_and_the_command_give_the_tools(mixed: Box, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from caixa import cli
+    from caixa.service import Service
+
+    service = Service(read_only=True)
+    try:
+        service.box_open(str(mixed.root))
+        assert set(service.call("maintenance.tools", {})) == {"ocr", "model"}
+    finally:
+        service.close()
+    assert cli.main(["documents", "maintenance", "--tools", "--box", str(mixed.root), "--json"]) == 0
+    assert set(json.loads(capsys.readouterr().out)["tools"]) == {"ocr", "model"}
+    assert cli.main(["documents", "maintenance", "--tools", "--box", str(mixed.root)]) == 0
+    said = capsys.readouterr().out
+    assert "OCR:" in said and "Model:" in said

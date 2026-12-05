@@ -215,6 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
     upkeep.add_argument("--identity", help="only documents of this identity (author's name)")
     upkeep.add_argument("--category", help="only this category (family, friends, business, acquaintance, unassigned, unrecognized)")
     upkeep.add_argument("--tag", help="only documents with this tag")
+    upkeep.add_argument("--tools", action="store_true", help="whether OCR and a model on this computer can be used")
     upkeep.add_argument("--value", action="store_true", help="what reading organized documents with a model was worth: its agreement with the names")
     _box_argument(upkeep)
     loose = document_commands.add_parser(
@@ -1060,6 +1061,8 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         )  # fmt: skip
         if args.value:
             told["value"] = _open(args, read_only=True).maintenance_value()
+        if args.tools:
+            told["tools"] = _open(args, read_only=True).maintenance_tools()
         if args.json:
             _print_json(told)
             return 0
@@ -1075,6 +1078,13 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         ready = told["readiness"]
         print(f"Ready for Phase 2: {ready['with_text']} of {ready['documents']} documents have text, "
               f"{ready['with_summary']} a summary, {ready['with_embeddings']} embeddings.")  # fmt: skip
+        if args.tools:
+            found = told["tools"]
+            ocr = found["ocr"]
+            print("OCR: " + ("ready (" + ", ".join(f"{k} {v}" for k, v in ocr["versions"].items()) + ")" if ocr["ready"]
+                             else f"missing {', '.join(ocr['missing'])}: {ocr['advice']}"))  # fmt: skip
+            model = found["model"]
+            print("Model: " + (f"{model['provider']}, {model['model']}" if model["available"] else f"not available: {model['message']}"))
         if args.value:
             said = told["value"]
             print(f"Read by the model: {said['read']} (its date {said['date']['agree']} of {said['date']['of']} "

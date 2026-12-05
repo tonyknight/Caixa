@@ -2276,6 +2276,13 @@ class Service:
         done["readiness"] = maintenance.readiness(box)
         return done
 
+    @method("maintenance.tools")
+    def maintenance_tools(self) -> dict[str, Any]:
+        """Whether OCR and a model on this computer can be used now, and what is missing if not."""
+        from caixa.documents import maintenance
+
+        return maintenance.tools(self._require_box())
+
     @method("maintenance.value")
     def maintenance_value(self) -> dict[str, Any]:
         """What reading organized documents with a model was worth: how often its date and author

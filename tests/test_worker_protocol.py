@@ -84,6 +84,7 @@ ALL_METHODS = {
     "documents.candidates",
     "maintenance.documents",
     "maintenance.value",
+    "maintenance.tools",
     "documents.clear",
     "documents.ungroup",
     "documents.update.many",
