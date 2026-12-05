@@ -3,10 +3,10 @@ id: 20261205-05-library-scan
 title: Library scan
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-05
 updated: 2026-12-05
-closed:
+closed: 2026-12-05
 notes: ''
 parent:
 depends_on: []
