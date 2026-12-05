@@ -141,25 +141,25 @@ value report), `documents.summary`/`summary_model`, `document_runs` (stage `enri
 
 ## Acceptance criteria
 
-- [ ] **R1/R2:** with the synthetic family imported, the Text card lists the scanned documents with pages and an
+- [x] **R1/R2:** with the synthetic family imported, the Text card lists the scanned documents with pages and an
   estimate; a run with `max_documents: 1` does one, reports `remaining`, and a second run does the next.
-- [ ] **R2:** a run with `max_minutes` stops after the document in progress when the limit passes (tested with a
+- [x] **R2:** a run with `max_minutes` stops after the document in progress when the limit passes (tested with a
   fake clock), and an unfinished document is read again.
-- [ ] **R3/R4:** after an advisory run over organized documents, a snapshot of every name field, tag, link and file
+- [x] **R3/R4:** after an advisory run over organized documents, a snapshot of every name field, tag, link and file
   path is identical to before; the summary and type are recorded; the value report counts agreements and lists
   disagreements (a stand-in model that disagrees on purpose).
-- [ ] **R5/R6:** readiness numbers match the master; the overlay shows the summary with its model's name.
-- [ ] **R7:** the tab runs Text and Reading from the browser (Playwright, `caixa serve`), and offers nothing when
+- [x] **R5/R6:** readiness numbers match the master; the overlay shows the summary with its model's name.
+- [x] **R7:** the tab runs Text and Reading from the browser (Playwright, `caixa serve`), and offers nothing when
   read-only.
-- [ ] **R8:** a folder with qualifying and non-qualifying names is scanned; counts by reason are right; a rescan
+- [x] **R8:** a folder with qualifying and non-qualifying names is scanned; counts by reason are right; a rescan
   reads only what changed.
-- [ ] **R9/R10:** the proposal reader gets the listed date forms and parenthesised authors and tags, matches an
+- [x] **R9/R10:** the proposal reader gets the listed date forms and parenthesised authors and tags, matches an
   identity by alias, and every proposal carries evidence; no file is changed by analysis.
-- [ ] **R11/R12:** rename is refused on a clash (it adds ` (2)`), on a changed hash, and outside the folder; undo
+- [x] **R11/R12:** rename is refused on a clash (it adds ` (2)`), on a changed hash, and outside the folder; undo
   restores the name; the route refuses unlisted paths and other-site requests.
-- [ ] **R13:** after review and rename, **Import the ready ones** files the renamed PDFs, deletes their originals,
+- [x] **R13:** after review and rename, **Import the ready ones** files the renamed PDFs, deletes their originals,
   and the panel shows what is left.
-- [ ] **R14:** every new method is in the protocol list and has a command; the web-server method-name guard passes.
+- [x] **R14:** every new method is in the protocol list and has a command; the web-server method-name guard passes.
 
 ## Testing requirements
 
