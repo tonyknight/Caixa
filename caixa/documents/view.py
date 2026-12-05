@@ -78,7 +78,7 @@ def _plain(text: str) -> str:
 
 
 #: The four steps of a heat map, from the fewest documents in a month to the most (R7, D19).
-HEAT_LEVELS = 4
+HEAT_LEVELS = 7  # the shades of the heat map (`chattr.pages.heat_levels` spreads the months over them)
 #: The years the page shows at once; the chevrons open the rest.
 WINDOW = 5
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
@@ -176,11 +176,13 @@ def view_context(
         counts[r["category"] or "unassigned"] += 1
     dated_years = sorted({r["year"] for r in made if r["year"]})
     heat_years = list(range(int(dated_years[0]), int(dated_years[-1]) + 1)) if dated_years else []
-    busiest = max(months.values(), default=1)
+    from chattr.pages import heat_levels
+
+    shade = heat_levels(dict(months), HEAT_LEVELS)  # (spread by how this box's months are distributed)
     heat = [
         {"name": MONTHS[m - 1], "cells": [
             {"year": y,
-             "level": 0 if not months.get((y, m)) else max(1, min(HEAT_LEVELS, -(-months[(y, m)] * HEAT_LEVELS // busiest))),
+             "level": shade.get((y, m), 0),
              "title": f"{MONTHS[m - 1]} {y}: {months[(y, m)]} document{'' if months[(y, m)] == 1 else 's'}"
              if months.get((y, m)) else f"{MONTHS[m - 1]} {y}: none"}
             for y in heat_years]}

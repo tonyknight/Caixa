@@ -144,7 +144,7 @@ def test_the_buttons_are_the_categories_and_no_review(viewed: Box) -> None:
 
 
 @needs_ocr
-def test_one_heat_map_by_month_in_four_steps(viewed: Box) -> None:
+def test_one_heat_map_by_month_in_seven_blue_steps(viewed: Box) -> None:
     page = _view(viewed)
     assert page.count('class="heatgrid"') == 1
     cells = re.findall(
@@ -152,11 +152,12 @@ def test_one_heat_map_by_month_in_four_steps(viewed: Box) -> None:
         page,
     )
     assert len(cells) % 12 == 0 and cells  # a row for each month, a column for each year
-    assert {level for level, *_ in cells if level} <= {"1", "2", "3", "4"}
+    assert {level for level, *_ in cells if level} <= {"1", "2", "3", "4", "5", "6", "7"}
     assert any(
         title == "November 2024" and what == "1 document" for _, title, what in cells
     ) or any(level for level, *_ in cells)
-    assert ".l1 { background:#FFE600" in page and ".l4 { background:#FF8800" in page
+    assert all(f".l{n} {{ background:var(--heatmap-{n}) !important; }}" in page for n in range(1, 8))
+    assert page.count('<i class="l') == 7  # the legend's seven steps
     # every year is named under its column when even (the first year may be odd: its label waits)
     labels = re.findall(r'<span data-year="(\d{4})">(\d{4})?</span>', page)
     assert labels and all((int(y) % 2 == 0) == bool(name) for y, name in labels)

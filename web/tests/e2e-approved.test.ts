@@ -11,7 +11,8 @@ const run = canRun && playwright() ? describe : describe.skip
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 120_000 })
 
 const ORANGE = 'rgb(255, 136, 1)'  // #FF8801: counts are small, plain and orange
-const RAMP = ['rgb(255, 230, 0)', 'rgb(255, 199, 0)', 'rgb(255, 167, 0)', 'rgb(255, 136, 0)']  // #FFE600 to #FF8800
+// The heat maps' seven blues, fewest to most (2026-12-04, the maintainer's values): in the light theme the busiest is the darkest
+const RAMP = ['#C3D7E6', '#B4CBDE', '#A3BBD0', '#8AA6BF', '#7191B6', '#5E81AC', '#526883'].map(hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`)
 
 run('What the gates approved', () => {
   const work = mkdtempSync(join(tmpdir(), 'caixa-approved-'))
@@ -94,6 +95,12 @@ run('What the gates approved', () => {
         .toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
       expect(await calendar.locator('.legend').count()).toBe(1)  // named once, under the boxes
       expect(await rows.count()).toBeGreaterThan(0)
+      // the months are shaded in the seven blues, the busiest the most (a month's shade is its place among the months drawn)
+      const shaded = await calendar.locator('.months button[data-n]').evaluateAll((els: HTMLElement[]) => els.map(e => ({ n: Number(e.getAttribute('data-n')), level: Number(e.className.replace(/\D/g, '')), colour: getComputedStyle(e).backgroundColor })))
+      expect(shaded.length).toBeGreaterThan(0)
+      for (const month of shaded) { expect(month.level).toBeGreaterThanOrEqual(1); expect(month.level).toBeLessThanOrEqual(7); expect(month.colour).toBe(RAMP[month.level - 1]) }
+      const most = Math.max(...shaded.map(m => m.n)), fewest = Math.min(...shaded.map(m => m.n))
+      expect(Math.max(...shaded.filter(m => m.n === most).map(m => m.level))).toBeGreaterThanOrEqual(Math.max(...shaded.filter(m => m.n === fewest).map(m => m.level)))
       const gap = await page.locator('.filter-row .chips').evaluate((c: HTMLElement) => getComputedStyle(c).columnGap)
       expect(gap).toBe('8px')
     } finally { await browser.close() }
