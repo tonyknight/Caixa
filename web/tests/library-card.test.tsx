@@ -69,10 +69,21 @@ describe('the library card', () => {
     expect(calls(view, 'library.decide')[2]![2]).toEqual({ file_ids: [7], state: 'edited', name: '(2023) Home insurance (Banco Atlântico)' })
   })
 
+  it('keeps a name typed in one row when another row changes and the review is read again', async () => {
+    const view = await show((api) => { api.generic['library.decide'] = () => ok({ changed: 1, refused: [] }) })
+    const receipt = (await within(card()).findByDisplayValue('Receipt')).closest('tr')!
+    fireEvent.change(within(receipt).getByLabelText('Proposed name for Receipt.pdf'), { target: { value: '(2024-03-12) Receipt (Maria Costa)' } })
+    const insurance = within(card()).getByDisplayValue('(2023-05-17) Insurance (Banco Atlântico)').closest('tr')!
+    fireEvent.click(within(insurance).getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(calls(view, 'library.proposals').length).toBeGreaterThan(1))  // (it was read again)
+    expect((within(card()).getByLabelText('Proposed name for Receipt.pdf') as HTMLInputElement).value).toBe('(2024-03-12) Receipt (Maria Costa)')
+    expect(within(receipt).getByRole('button', { name: 'Save edit' })).toBeTruthy()
+  })
+
   it('accepts all the confident ones, and says how many', async () => {
     const view = await show((api) => { api.generic['library.accept'] = () => ok({ accepted: 4 }) })
     fireEvent.click(await within(card()).findByRole('button', { name: 'Accept all confident' }))
-    await within(card()).findByText('4 proposals accepted.')
+    await within(card()).findByText('Accepted: 4.')
     expect(calls(view, 'library.accept')[0]![2]).toEqual({ min_confidence: 0.9 })
   })
 

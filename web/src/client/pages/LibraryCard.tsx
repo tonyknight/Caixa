@@ -50,7 +50,11 @@ export function LibraryCard({ onShowJob }: { onShowJob: (id: number) => void }) 
       store.api.call<{ renames: readonly Rename[] }>('library.renames', { limit: 5 }),
     ])
     if (found.ok) setStatus(found.result)
-    if (proposals.ok) { setReview(proposals.result); setDrafts({}) }
+    if (proposals.ok) {
+      setReview(proposals.result)
+      // a name being typed in a row stays through a reload, unless it is now the stored one
+      setDrafts(typed => Object.fromEntries(Object.entries(typed).filter(([id, text]) => proposals.result.proposals.some(p => p.file_id === Number(id) && p.proposed !== text))))
+    }
     if (done.ok) setRenames(done.result.renames)
   }, [store])
   useEffect(() => { void load() }, [load])
