@@ -187,7 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     analysing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
     analysing.add_argument("--max-minutes", type=float, help="stop after the file in progress when this many minutes have passed")
     analysing.add_argument("--max-documents", type=int, help="start no more than this many files")
-    analysing.add_argument("--redo", action="store_true", help="propose again for every leftover, not only those without a proposal")
+    analysing.add_argument("--redo", action="store_true", help="propose again where the proposal is still only a proposal (what you accepted, edited or skipped is kept)")
     analysing.add_argument("--no-model", dest="model", action="store_false", help="do not ask the model")
     analysing.add_argument("--no-ocr", dest="ocr", action="store_false", help="do not read scans by OCR")
     _box_argument(analysing)

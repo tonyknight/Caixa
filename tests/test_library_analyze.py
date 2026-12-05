@@ -113,7 +113,19 @@ def test_a_run_resumes_and_a_changed_file_is_read_again(box: Box, library: Path)
     _pdf(library / RECEIPT, "Banco Atlântico", "Receipt 30 June 2025", "A new page text")
     scan(box, library)
     assert analyze(box, library)["analyzed"] == 1
-    assert analyze(box, library, redo=True)["analyzed"] == 2
+    assert analyze(box, library, redo=True)["analyzed"] == 2  # (both only proposed)
+
+
+def test_redo_leaves_what_a_person_has_decided(box: Box, library: Path) -> None:
+    analyze(box, library)
+    with Library.open(box) as lib:
+        lib.db.execute("UPDATE proposals SET state = 'accepted' WHERE file_id = (SELECT id FROM files WHERE name = ?)", (INSURANCE,))
+    assert analyze(box, library, redo=True)["analyzed"] == 1  # (only the receipt, still only proposed)
+    assert _proposals(box)[INSURANCE]["state"] == "accepted"
+    _pdf(library / INSURANCE, "Policy issued 18 May 2023")  # (the file itself changed: its old proposal is stale)
+    scan(box, library)
+    assert analyze(box, library)["analyzed"] == 1
+    assert _proposals(box)[INSURANCE]["state"] == "proposed"
 
 
 def test_a_run_is_boxed_in_documents_and_the_rest_wait(box: Box, library: Path) -> None:

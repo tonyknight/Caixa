@@ -192,15 +192,16 @@ class Library:
         self.db.execute("UPDATE files SET sha256 = ? WHERE id = ?", (sha256, file_id))
 
     def to_analyze(self, folder: Optional[int] = None, redo: bool = False) -> list[dict[str, Any]]:
-        """The leftovers that have no proposal yet, or one made of the file before it changed (every leftover
-        with `redo`), in path order."""
+        """The leftovers that have no proposal yet, or one made of the file before it changed (with `redo`, those
+        only proposed too: what a person accepted, edited or skipped is left), in path order."""
         where = ["f.status = 'leftover'"]
         args: list[Any] = []
         if folder is not None:
             where.append("f.folder_id = ?")
             args.append(folder)
-        if not redo:
-            where.append("(p.file_id IS NULL OR p.size IS NOT f.size OR p.mtime_ns IS NOT f.mtime_ns)")
+        stale = "p.file_id IS NULL OR p.size IS NOT f.size OR p.mtime_ns IS NOT f.mtime_ns"
+        # (`redo` reads again what is only proposed: what a person accepted, edited or skipped is theirs)
+        where.append(f"({stale} OR p.state = 'proposed')" if redo else f"({stale})")
         rows = self.db.execute(
             "SELECT f.id, f.path, f.name, f.size, f.mtime_ns FROM files f LEFT JOIN proposals p ON p.file_id = f.id "
             f"WHERE {' AND '.join(where)} ORDER BY f.path",

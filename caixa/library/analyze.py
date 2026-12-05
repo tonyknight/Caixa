@@ -130,7 +130,11 @@ def analyze(
     limits = limits or Limits()
     limits.start()
     values = settings.load(box)
-    _, _, kind = _model(values, model)  # (which model there is: asked in each worker, never here)
+    client, _, kind = _model(values, model)  # (which model there is: each worker asks it for itself)
+    if client is not None:
+        from caixa.documents import enrich
+
+        enrich.close(client)
     options = {
         "ocr": (
             {"enabled": True, "languages": str(values.get("documents.ocr_languages") or "eng"),
