@@ -197,6 +197,10 @@ def build_parser() -> argparse.ArgumentParser:
     proposing.add_argument("--min-confidence", type=float, help="only proposals at least this sure of (0 to 1)")
     proposing.add_argument("--limit", type=int, default=20, help="how many to list (default 20)")
     _box_argument(proposing)
+    importing = library_commands.add_parser("import", help="import the files named for the organized import: each original is deleted once it is filed, and this cannot be undone")
+    importing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    importing.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(importing)
     accepting = library_commands.add_parser("accept", help="accept every proposal that has a date and an author and is at least this sure (nothing is renamed yet)")
     accepting.add_argument("folder", nargs="?", help="the scanned folder (default: every one)")
     accepting.add_argument("--min-confidence", type=float, default=0.9, help="how sure, 0 to 1 (default 0.9)")
@@ -1140,6 +1144,37 @@ def _cmd_library(args: argparse.Namespace) -> int:
             return 1
         finally:
             service.close()
+        return 0
+    if args.action == "import":
+        service = _open(args)
+        try:
+            if not args.yes:
+                told = service.library_status(args.folder, limit=0)
+                ready = told["counts"]["ready"] if told["folder"] else 0
+                answer = input(
+                    f"Import {_plural(ready, 'PDF')} into this box? Each original is DELETED from its folder once it is "
+                    "filed, and this cannot be undone. [y/N] "
+                )
+                if answer.strip().lower() not in ("y", "yes"):
+                    print("Nothing was imported: the originals are deleted once filed, and that cannot be undone.")
+                    return 1
+            job = service.library_import(args.folder, True)
+            done = service.wait(job["id"])
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['inserted'], 'PDF')} imported, {_plural(found.get('originals_removed', 0), 'original')} deleted.")
+        if found.get("library"):
+            print(f"Left in {found['library']['folder']}: {found['library']['leftover']} not yet named, {found['library']['ready']} ready.")
         return 0
     if args.action == "rename":
         service = _open(args)

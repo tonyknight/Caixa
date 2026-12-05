@@ -1145,6 +1145,8 @@ class Service:
                     "were in the box, so the box holds the only copy of them. Undoing it would "
                     "take them out. To start again, use Remove the PDFs in Settings.",
                 )
+            if job["collector"] == "pdf" and job["options"].get("organized_only"):
+                self._library_follows_import(box, Path(job["source"]), result, progress)
             try:
                 self._index_follows_documents(box, progress)
             except Cancelled:
@@ -1157,6 +1159,27 @@ class Service:
                 )
         undo.note_moves(box, result.pop("moved", []))
         return result
+
+    @staticmethod
+    def _library_follows_import(box: Box, source: Path, result: dict[str, Any], progress: Callable[[Progress], None]) -> None:
+        """After an organized import of a folder the library workbench has scanned, scan it again, so the
+        sidecar says what is left now that the files that were filed are gone from it (`result["library"]`)."""
+        from caixa.library.scan import LibraryError, scan
+        from caixa.library.store import Library
+
+        if not Library.exists(box):
+            return
+        here = str(source.expanduser().resolve())
+        with Library.open(box, read_only=True) as library:
+            known = any(f["path"] == here for f in library.folders())
+        if not known:
+            return
+        try:
+            again = scan(box, source, progress)
+        except (LibraryError, OSError) as error:  # (the import is done and kept; only the count waits)
+            result.setdefault("warnings", []).append(f"The library was not scanned again ({error}).")
+            return
+        result["library"] = {"folder": again["folder"], "ready": again["ready"], "leftover": again["leftover"]}
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
@@ -2357,6 +2380,33 @@ class Service:
                 "folder": chosen, "counts": library.proposal_counts(chosen["id"]),
                 "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset)),
             }  # fmt: skip
+
+    @method("library.import", write=True)
+    def library_import(self, folder: Optional[str] = None, confirm: bool = False) -> dict[str, Any]:
+        """Hand the files of a scanned folder that are named for the organized import to it (a job: the ordinary
+        PDF import with `organized_only`). Each original is DELETED from the folder once it is filed in the box and
+        the import cannot be undone, so `confirm` must be true. When it ends the folder is scanned again, and the
+        job's result says what is left (`library`)."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not confirm:
+            raise ServiceError(
+                "invalid_params",
+                "Importing deletes each original once it is filed in the box, and cannot be undone: "
+                "say so with confirm=true.",
+            )
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet: scan a folder first.")
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+            counts = library.counts(int(chosen["id"])) if chosen else None
+        if chosen is None or counts is None:
+            raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned: scan it first.")
+        if not counts["ready"]:
+            raise ServiceError("invalid_params", f"No PDF in {chosen['path']} is named for the organized import yet.")
+        options = self._options(self._collector("pdf"), {"organized_only": True})
+        return self._enqueue("import", "pdf", str(chosen["path"]), options)
 
     @method("library.decide", write=True)
     def library_decide(self, file_ids: list[int], state: str, name: Optional[str] = None) -> dict[str, Any]:
