@@ -3,6 +3,8 @@ hierarchy:
 - Istanbul
 - PDF-Maintenance
 last_reviewed: 2026-12-05
+worktree: false
+origin_branch: working
 focus: "OCR and local-model reading done later, on request, outside the import; and a library workbench to name the PDFs an organized import leaves behind"
 ---
 
