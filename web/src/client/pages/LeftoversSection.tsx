@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CaixaKey } from '../locales.ts'
+import type { Job } from '../api.ts'
+import { useCaixa, useStore, useT } from '../hooks.tsx'
+import { JobProgress } from './JobProgress.tsx'
+import css from '../caixa.module.css'
+
+interface Folder { readonly id: number; readonly path: string }
+interface Left { readonly id: number; readonly name: string; readonly reason: string | null }
+interface Status { readonly folder: Folder | null; readonly counts: { readonly ready: number; readonly leftover: number }; readonly files: readonly Left[] }
+interface Evidence { readonly part: string; readonly source: string; readonly quote: string | null; readonly page: number | null; readonly note: string }
+type Group = 'ready' | 'partial' | 'none'
+interface Proposal {
+  readonly file_id: number
+  readonly name: string
+  readonly proposed: string
+  readonly confidence: number
+  readonly group: Group
+  readonly missing: readonly string[]
+  readonly evidence: readonly Evidence[]
+}
+interface Review { readonly folder: Folder | null; readonly counts: { readonly groups: Readonly<Record<Group, number>> }; readonly proposals: readonly Proposal[] }
+interface Tools { readonly model: { readonly available: boolean; readonly model?: string } }
+/** What a look and a hand-off report (see `caixa.library.analyze.look` and `Service._library_handoff`). */
+interface Result {
+  readonly scan?: { readonly seen: number }
+  readonly ready?: number
+  readonly leftover?: number
+  readonly analyzed?: number
+  readonly renamed?: number
+  readonly inserted?: number
+  readonly refused?: readonly { readonly name: string | null; readonly why: string }[]
+  readonly library?: { readonly leftover: number; readonly ready: number }
+}
+
+/** The groups, their tab and their help (a table, so each key is written out). */
+const GROUPS: readonly { readonly group: Group; readonly tab: CaixaKey; readonly help: CaixaKey }[] = [
+  { group: 'ready', tab: 'mt.l.group.ready', help: 'mt.l.group.ready.help' },
+  { group: 'partial', tab: 'mt.l.group.partial', help: 'mt.l.group.partial.help' },
+  { group: 'none', tab: 'mt.l.group.none', help: 'mt.l.group.none.help' },
+]
+/** How sure a proposal must be to be ticked for the person. */
+const CONFIDENT = 0.9
+const MOST = 300
+/** Whether a name is one the organized import takes: (YYYY) or (YYYY-MM-DD), then a subject, then an author in brackets. */
+const looksReady = (name: string): boolean => /^\((\d{4}|\d{4}-\d{2}-\d{2})\)\s+\S.*\([^()]+\)/.test(name.trim())
+
+/** Name the PDFs an import left behind: look at a folder, see what was found in three groups, rename and import the
+ * ones ticked in one step, and see what is left. */
+export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => void }) {
+  const t = useT()
+  const store = useStore()
+  const { readOnly } = useCaixa()
+  const [folder, setFolder] = useState('')
+  const [group, setGroup] = useState<Group>('ready')
+  const [status, setStatus] = useState<Status | undefined>()
+  const [review, setReview] = useState<Review | undefined>()
+  const [tools, setTools] = useState<Tools | undefined>()
+  const [ticks, setTicks] = useState<Record<number, boolean>>({})
+  const [names, setNames] = useState<Record<number, string>>({})
+  const [jobId, setJobId] = useState<number | undefined>()
+  const [asking, setAsking] = useState(false)
+  const [outcome, setOutcome] = useState<string | undefined>()
+  const [refused, setRefused] = useState<readonly string[]>([])
+  const [handedOff, setHandedOff] = useState(false)
+  const [viewing, setViewing] = useState<Proposal | undefined>()
+  const [failure, setFailure] = useState<string | undefined>()
+  const seen = useRef(new Set<number>())
+  const kind = useRef<'look' | 'handoff'>('look')
+
+  const load = useCallback(async (which: Group) => {
+    const [found, proposals] = await Promise.all([
+      store.api.call<Status>('library.status', { status: 'leftover', limit: 50 }),
+      store.api.call<Review>('library.proposals', { group: which, limit: MOST }),
+    ])
+    if (found.ok) setStatus(found.result)
+    if (proposals.ok) {
+      setReview(proposals.result)
+      const fresh = proposals.result.proposals.filter(p => !seen.current.has(p.file_id))
+      for (const p of fresh) seen.current.add(p.file_id)
+      setTicks(old => ({ ...old, ...Object.fromEntries(fresh.filter(p => p.group === 'ready' && p.confidence >= CONFIDENT).map(p => [p.file_id, true])) }))
+    }
+  }, [store])
+  useEffect(() => { void load(group) }, [group, load])
+  useEffect(() => { void store.api.call<Tools>('maintenance.tools').then(reply => { if (reply.ok) setTools(reply.result) }) }, [store])
+  useEffect(() => { if (status?.folder && folder === '') setFolder(status.folder.path) }, [status, folder])
+
+  const start = async (method: string, params: Record<string, unknown>, what: 'look' | 'handoff') => {
+    const reply = await store.api.call<Job>(method, params)
+    if (reply.ok) { setFailure(undefined); setOutcome(undefined); kind.current = what; setJobId(reply.result.id) } else setFailure(reply.error.message)
+  }
+  const done = useCallback((job: Job) => {
+    if (job.status !== 'done') return
+    const result = (job.result ?? {}) as unknown as Result
+    if (kind.current === 'look') {
+      setOutcome(t('mt.l.looked', { seen: result.scan?.seen ?? 0, proposed: result.analyzed ?? 0, ready: result.ready ?? 0, left: result.leftover ?? 0 }))
+    } else {
+      setOutcome(t('mt.l.handed', { renamed: result.renamed ?? 0, imported: result.inserted ?? 0, left: result.library?.leftover ?? 0 }))
+      setRefused((result.refused ?? []).map(r => t('mt.l.refused', { name: r.name ?? '', why: r.why })))
+      setTicks({}); setNames({}); seen.current = new Set(); setHandedOff(true)
+    }
+    void load(group)
+  }, [group, load, t])
+
+  const nameOf = (p: Proposal): string => names[p.file_id] ?? p.proposed
+  const ticked = Object.entries(ticks).filter(([, on]) => on).map(([id]) => Number(id))
+  const named = status?.counts.ready ?? 0
+  const look = () => void start('library.look', { folder: folder.trim() }, 'look')
+  const handOff = async () => {
+    setAsking(false)
+    const edited = Object.fromEntries(ticked.filter(id => names[id] !== undefined).map(id => [id, names[id]]))
+    await start('library.handoff', { file_ids: ticked, names: edited, confirm: true }, 'handoff')
+  }
+  const counts = review?.counts.groups
+  const shown = review?.proposals ?? []
+  const modelLine = tools?.model.available
+    ? t('mt.l.model.ready', { model: tools.model.model ?? '' })
+    : tools ? t('mt.l.model.none') : ''
+
+  return (
+    <div>
+      {failure && <p className={css.error} role="alert">{t('common.error', { message: failure })}</p>}
+      <div className={css.card} role="region" aria-label={t('mt.l.step1')}>
+        <h3>{t('mt.l.step1')}</h3>
+        <p className={css.muted}>{t('mt.l.explain')}</p>
+        {modelLine && <p className={css.muted}>{modelLine}</p>}
+        <label className={css.field}>{t('mt.l.folder')}
+          <input className={css.input} value={folder} onChange={event => setFolder(event.target.value)} disabled={readOnly} />
+        </label>
+        {!readOnly && (
+          <p><button type="button" className={`${css.button} ${css.primary}`} disabled={!folder.trim()} onClick={look}>{t('mt.l.look')}</button></p>
+        )}
+        <JobProgress jobId={kind.current === 'look' ? jobId : undefined} onDone={done} onShowJob={onShowJob} />
+        {outcome && kind.current === 'look' && <p role="status">{outcome}</p>}
+      </div>
+
+      <div className={css.card} role="region" aria-label={t('mt.l.step2')}>
+        <h3>{t('mt.l.step2')}</h3>
+        {!status?.folder && <p>{t('mt.l.none')}</p>}
+        {status?.folder && counts && (
+          <>
+            <div className={css.nav} role="tablist" aria-label={t('mt.l.step2')}>
+              {GROUPS.map(g => (
+                <button key={g.group} type="button" role="tab" aria-selected={group === g.group} className={`${css.tab} ${group === g.group ? css.tabActive : ''}`} onClick={() => setGroup(g.group)}>
+                  {t(g.tab, { count: counts[g.group] })}
+                </button>
+              ))}
+            </div>
+            <p className={css.muted}>{t(GROUPS.find(g => g.group === group)!.help)}</p>
+            {shown.length > 0 && (
+              <table className={css.table}>
+                <thead><tr><th /><th>{t('mt.l.col.file')}</th><th>{t('mt.l.col.name')}</th><th>{t('mt.l.col.sure')}</th><th>{t('mt.l.col.why')}</th><th /></tr></thead>
+                <tbody>
+                  {shown.map(p => {
+                    const ready = looksReady(nameOf(p))
+                    return (
+                      <tr key={p.file_id}>
+                        <td><input type="checkbox" aria-label={t('mt.l.tick', { name: p.name })} checked={ticks[p.file_id] === true} disabled={readOnly || !ready}
+                          onChange={event => setTicks({ ...ticks, [p.file_id]: event.target.checked })} /></td>
+                        <td>{p.name}</td>
+                        <td>
+                          <input className={css.input} aria-label={t('mt.l.nameFor', { name: p.name })} value={nameOf(p)} disabled={readOnly}
+                            onChange={event => setNames({ ...names, [p.file_id]: event.target.value })} />
+                          {p.missing.length > 0 && <><br /><span className={css.badge}>{t('mt.l.missing', { parts: p.missing.join(', ') })}</span></>}
+                          {!ready && <><br /><span className={css.muted}>{t('mt.l.notReady')}</span></>}
+                        </td>
+                        <td>{Math.round(p.confidence * 100)}%</td>
+                        <td>
+                          <details>
+                            <summary>{t('mt.l.col.why')}</summary>
+                            <ul>{p.evidence.map((row, at) => <li key={at}>{row.quote ? t('mt.l.evidence.quote', { part: row.part, source: row.source, quote: row.quote, page: row.page ?? '-', note: row.note }) : t('mt.l.evidence.note', { part: row.part, source: row.source, note: row.note })}</li>)}</ul>
+                          </details>
+                        </td>
+                        <td><button type="button" className={css.link} onClick={() => setViewing(p)}>{t('mt.l.open')}</button></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+            {counts[group] > shown.length && <p className={css.muted}>{t('mt.l.more', { shown: shown.length, count: counts[group] })}</p>}
+          </>
+        )}
+      </div>
+
+      <div className={css.card} role="region" aria-label={t('mt.l.step3')}>
+        <h3>{t('mt.l.step3')}</h3>
+        {!readOnly && status?.folder && (
+          asking
+            ? (
+              <div className={css.banner} role="alertdialog" aria-label={t('mt.l.confirm', { renamed: ticked.length, folder: status.folder.path, named })}>
+                <p>{t('mt.l.confirm', { renamed: ticked.length, folder: status.folder.path, named })}</p>
+                <button type="button" className={`${css.button} ${css.primary}`} onClick={() => void handOff()}>{t('mt.l.confirmDo')}</button>
+                {' '}<button type="button" className={css.button} onClick={() => setAsking(false)}>{t('people.cancel')}</button>
+              </div>
+              )
+            : (
+              <p>
+                <button type="button" className={`${css.button} ${css.primary}`} disabled={ticked.length === 0 && named === 0} onClick={() => setAsking(true)}>{t('mt.l.go', { count: ticked.length })}</button>
+                {named > 0 && <> <span className={css.muted}>{t('mt.l.goNamed', { count: named })}</span></>}
+              </p>
+              )
+        )}
+        <JobProgress jobId={kind.current === 'handoff' ? jobId : undefined} onDone={done} onShowJob={onShowJob} />
+      </div>
+
+      {handedOff && (
+        <div className={css.card} role="region" aria-label={t('mt.l.step4')}>
+          <h3>{t('mt.l.step4')}</h3>
+          {outcome && <p role="status">{outcome}</p>}
+          {refused.length > 0 && <ul>{refused.map(line => <li key={line}>{line}</li>)}</ul>}
+          <p className={css.muted}>{t('mt.l.left.lead')}</p>
+          <ul>{(status?.files ?? []).map(file => <li key={file.id}><strong>{file.name}</strong>{file.reason && <><br /><span className={css.muted}>{file.reason}</span></>}</li>)}</ul>
+          {!readOnly && <p><button type="button" className={css.button} disabled={!folder.trim()} onClick={look}>{t('mt.l.lookAgain')}</button></p>}
+        </div>
+      )}
+
+      {viewing && (
+        <div className={css.overlay} role="dialog" aria-label={t('mt.l.viewing', { name: viewing.name })}>
+          <p><button type="button" className={css.button} onClick={() => setViewing(undefined)}>{t('mt.l.close')}</button> <strong>{viewing.name}</strong></p>
+          <iframe title={viewing.name} src={`/library/${viewing.file_id}`} />
+        </div>
+      )}
+    </div>
+  )
+}
