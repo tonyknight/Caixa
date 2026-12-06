@@ -282,6 +282,25 @@ def build_parser() -> argparse.ArgumentParser:
     upkeep.add_argument("--tools", action="store_true", help="whether OCR and a model on this computer can be used")
     upkeep.add_argument("--value", action="store_true", help="what reading organized documents with a model was worth: its agreement with the names")
     _box_argument(upkeep)
+    trying = document_commands.add_parser(
+        "summary-try",
+        help="try a model on up to 100 documents' summaries; nothing is saved to the documents until summary-keep",
+    )
+    trying.add_argument("item_ids", nargs="*", help="the documents (default: the first 100 of --identity without a summary)")
+    trying.add_argument("--identity", action="append", help="the documents of this identity (repeat for several)")
+    trying.add_argument("--provider", choices=["apple", "endpoint"], help="Apple Intelligence, or the endpoint in Settings (default: Settings)")
+    trying.add_argument("--model", help="the endpoint's model for this trial")
+    trying.add_argument("--max-minutes", type=float, help="stop after the document in progress when this many minutes have passed")
+    _box_argument(trying)
+    judging = document_commands.add_parser("summary-trials", help="the summary trials; with a number, that trial's summaries")
+    judging.add_argument("trial", nargs="?", type=int, help="the trial's number")
+    _box_argument(judging)
+    keeping = document_commands.add_parser(
+        "summary-keep", help="add a trial's summaries to its documents (only the summary; no model is asked)"
+    )
+    keeping.add_argument("trial", type=int, help="the trial's number")
+    keeping.add_argument("item_ids", nargs="*", help="only these documents (default: every one the trial summarised)")
+    _box_argument(keeping)
     loose = document_commands.add_parser(
         "ungroup",
         help="documents have no author after all: file them in Unrecognized (--author NAME for all of an author's)",
@@ -1331,6 +1350,62 @@ def _cmd_documents(args: argparse.Namespace) -> int:
                   f"agree with the names, author {said['author']['agree']} of {said['author']['of']}).")  # fmt: skip
             for one in said["disagreements"][:10]:
                 print(f"  {one['filename']}: {one['field']} {one['name']} (the model: {one['model']})")
+        return 0
+    if args.action == "summary-try":
+        service = _open(args)
+        try:
+            job = service.documents_summaries_try(args.item_ids or None, args.identity, args.provider, args.model, args.max_minutes)
+            done = service.wait(job["id"])
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        if "trial" not in found:
+            print(f"caixa: no model could be used: {found.get('message')}", file=sys.stderr)
+            return 1
+        print(f"trial {found['trial']}: {_plural(found['done'], 'document')} read by {found['model']} ({found['provider']}), "
+              f"{_plural(found['workers'], 'worker')}, {found['seconds']:.0f} s. Nothing is saved to the documents: "
+              f"caixa documents summary-trials {found['trial']}, then summary-keep {found['trial']}.")  # fmt: skip
+        _left_line(found)
+        return 0
+    if args.action == "summary-trials":
+        service = _open(args, read_only=True)
+        try:
+            told = service.documents_summaries_trials(args.trial)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            _print_json(told)
+            return 0
+        for one in told["trials"]:
+            said = one["agreement"]
+            print(f"trial {one['id']}: {one['model']} ({one['provider']}), {_plural(one['rows'], 'document')}, {one['kept']} kept; "
+                  f"its date agrees with the name {said['date']['agree']} of {said['date']['of']}, "
+                  f"its author {said['author']['agree']} of {said['author']['of']}.")  # fmt: skip
+        for row in told.get("rows", []):
+            print(f"  {row['filename']}: " + (row["summary"] or f"({row['error']})"))
+        if not told["trials"]:
+            print("No trial yet: caixa documents summary-try")
+        return 0
+    if args.action == "summary-keep":
+        service = _open(args)
+        try:
+            said = service.documents_summaries_keep(args.trial, args.item_ids or None)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        print(f"{_plural(said['kept'], 'summary')} kept, written by {said['model']}. Nothing else of a document changed.")
         return 0
     if args.action == "clear":
         service = _open(args)

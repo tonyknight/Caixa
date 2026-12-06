@@ -1,5 +1,5 @@
 """Advisory reading of organized documents (PDF-Maintenance ticket 20261205-03, R3, R4 and R6, D3): the model
-adds a summary, a type and a category, and its own date and author beside the name's; it never changes
+adds a summary, and its own date and author beside the name's; it never changes
 what the name says, and the value report says how often it agrees."""
 
 from __future__ import annotations
@@ -118,13 +118,13 @@ def _documents(box: Box) -> list[dict[str, Any]]:
         return records.list_documents(master)
 
 
-def test_it_records_the_summary_the_type_the_category_and_the_models_own_date_and_author(box: Box) -> None:
+def test_it_records_the_summary_and_the_models_own_date_and_author(box: Box) -> None:
     from caixa.documents.enrich import enrich_documents
 
     enrich_documents(box, advisory=True)
     insurance = next(d for d in _documents(box) if d["original_filename"] == INSURANCE)
     assert insurance["summary"] and insurance["summary_model"] == "stand-in" and insurance["ai_status"] == "completed"
-    assert insurance["type"] == "insurance" and insurance["category"] == "financial"
+    assert not insurance["type"] and not insurance["category"]  # (a summary only: PDF-Maintenance D5, 2026-12-06)
     fields = _fields(box, INSURANCE)
     assert fields["model_date"] == ["2022-05-10"] and fields["model_author"] == ["Seguradora Horizonte"]
     assert insurance["date"] == "2021-05-10"  # (the name's date stays, whatever the model said)

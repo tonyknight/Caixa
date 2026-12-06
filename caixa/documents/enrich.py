@@ -707,8 +707,8 @@ def _record(master: Any, item_id: str, answer: Mapping[str, Any], run: int) -> N
 
 
 def _record_advisory(master: Any, item_id: str, answer: Mapping[str, Any], run: int, model: str, status: str) -> None:
-    """An organized document read by a model (its name is the whole truth, so this only advises): the
-    summary, the type and the category join the document; the people and organizations it names, and
+    """An organized document read by a model (its name is the whole truth, so this only advises): only the
+    summary joins the document (not its type or category, D5); the people and organizations it names, and
     the model's own date and author (beside the name's, for `caixa.documents.maintenance.value`),
     are kept as the model's. No tag, no title, no `author` or `date` field a reconciliation could take
     for a fact, and nothing moves."""
@@ -735,8 +735,6 @@ def _record_advisory(master: Any, item_id: str, answer: Mapping[str, Any], run: 
             record,
             summary=summaries._cut(summary) if summary else record.summary,
             summary_model=model if summary else record.summary_model,
-            type=str(answer.get("type") or record.type or "") or None,
-            category=str(answer.get("category") or record.category or "") or None,
             ai_status=status,
         ),
         None,

@@ -1054,6 +1054,14 @@ class Service:
                 redo=bool(job["options"].get("redo")), model=job["options"].get("model", True) is not False,
                 ocr=job["options"].get("ocr", True) is not False,
             )  # fmt: skip
+        if job["kind"] == "documents-summaries-try":
+            from caixa.documents.trials import run_trial
+
+            options = job.get("options") or {}
+            return run_trial(
+                box, options["item_ids"], options.get("provider"), options.get("model"), progress,
+                Limits(options.get("max_minutes"), options.get("max_documents")),
+            )  # fmt: skip
         if job["kind"] == "library-rename":
             from caixa.library.rename import rename as rename_library
 
@@ -2498,6 +2506,87 @@ class Service:
             return listed_file(self._require_box(), id)
         except LibraryError as error:
             raise ServiceError("not_found", str(error)) from None
+
+    @method("documents.summaries.try", write=True)
+    def documents_summaries_try(
+        self,
+        item_ids: Optional[list[str]] = None,
+        identities: Optional[list[str]] = None,
+        provider: Optional[str] = None,
+        model: Optional[str] = None,
+        max_minutes: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Try a model on up to 100 documents, a job: the documents named, or the first 100 of the `identities`
+        named that have no summary. Nothing is written to the documents; `documents.summaries.trials` shows what
+        came back and `documents.summaries.keep` adds the summaries chosen. `provider` is `apple` or `endpoint`
+        (default: Settings); `model` names the endpoint's model for this trial."""
+        from caixa.documents import maintenance, trials
+
+        box = self._require_box()
+        if provider and provider not in trials.PROVIDERS:
+            raise ServiceError("invalid_params", f"The provider is one of {', '.join(trials.PROVIDERS)}.")
+        chosen = [str(i) for i in (item_ids or [])]
+        if not chosen and identities:
+            chosen = maintenance.item_ids(box, "summary", identities)[: trials.MOST]
+        if not chosen:
+            raise ServiceError("invalid_params", "Choose the documents to try the model on.")
+        if len(chosen) > trials.MOST:
+            raise ServiceError("invalid_params", f"A trial reads at most {trials.MOST} documents; {len(chosen)} were chosen.")
+        options: dict[str, Any] = {"item_ids": chosen, **_limits(max_minutes, None, None)}
+        if provider:
+            options["provider"] = provider
+        if model:
+            options["model"] = str(model)
+        return self._enqueue("documents-summaries-try", "pdf", "summaries", options)
+
+    @method("documents.summaries.trials")
+    def documents_summaries_trials(self, trial: Optional[int] = None) -> dict[str, Any]:
+        """The summary trials, newest first, each with its model, how many documents, how many were kept and how
+        often the model's date and author agreed with the names; with `trial`, that trial's rows too (the document,
+        its name's date and author, the summary and the model's own date and author). Reads only."""
+        from caixa.documents.trials import Trials
+
+        box = self._require_box()
+        with Trials.open(box, read_only=True) as found:
+            listed = found.trials()
+            if trial is None:
+                return {"trials": listed}
+            one = next((t for t in listed if t["id"] == int(trial)), None)
+            if one is None:
+                raise ServiceError("invalid_params", f"There is no such trial ({trial}).")
+            rows = found.rows(int(trial))
+        with box.master(read_only=True) as master:
+            for row in rows:
+                try:
+                    doc = document_records.get_document(master, row["item_id"])
+                except KeyError:
+                    row.update(filename=None, name_date=None, name_author=None)
+                else:
+                    row.update(filename=doc["original_filename"], name_date=doc.get("date") or None, name_author=doc.get("author") or None)
+        return {"trials": [one], "trial": one, "rows": rows}
+
+    @method("documents.summaries.keep", write=True)
+    def documents_summaries_keep(self, trial: int, item_ids: Optional[list[str]] = None) -> dict[str, Any]:
+        """Add the summaries of a trial to its documents (those named, or all it wrote): only the summary and the
+        model's name, from the trial, with no model asked. Nothing else of a document changes."""
+        from caixa.documents.trials import TrialError, keep
+
+        box = self._require_box()
+        from caixa.documents.pages import draw_documents
+
+        try:
+            done = keep(box, int(trial), item_ids)
+        except TrialError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        if not done["kept"]:
+            return {**done, "pending": box.pending()}
+        if self.batch_pages:  # (the summaries show on the pages: drawn with the next Update of the pages)
+            pending = box.add_pending("pages")
+            self._announce("pages.pending", pending)
+        else:
+            draw_documents(box)
+            pending = box.pending()
+        return {**done, "pending": pending}
 
     @method("maintenance.groups")
     def maintenance_groups(self, task: str, identities: Optional[list[str]] = None) -> dict[str, Any]:

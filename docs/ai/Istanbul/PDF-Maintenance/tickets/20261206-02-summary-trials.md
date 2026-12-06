@@ -1,18 +1,19 @@
 ---
 id: 20261206-02-summary-trials
-title: "Summary trials"
+title: Summary trials
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-06
 updated: 2026-12-06
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261206-01-per-identity-counts-and-honest-estimates]
+depends_on:
+- 20261206-01-per-identity-counts-and-honest-estimates
 subtasks: []
+plan_status: done
 ---
-
 ## Description
 
 Summaries are a trial first: `documents.summaries.try` reads at most 100 chosen documents with the model chosen for the run and keeps the results in a private trial store; `documents.summaries.keep` saves only the summary of the rows kept; advisory reading stops writing type and category. Requirements R19, R20, D5, D6.
@@ -36,9 +37,21 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: done
+Current task: 
 
+Design: `caixa/documents/trials.py` keeps trials in a private sidecar (`.caixa/work/documents/trials.sqlite`): a trial (provider, model, time, status) and its rows (summary, the model's own date and author only when their quotes were found on the page, whether each agrees with the name, seconds, error, kept). `run_trial(box, item_ids, provider, model, progress, limits)` asks the model chosen for the run (settings with `summaries.provider` and the endpoint's `summaries.model` overridden for it; a model on the internet is refused as in every reading) for at most 100 documents, with the Workers setting through `in_parallel`, and writes nothing to the master. No trial is made when no model can be used; five failures in a row end one. `keep(box, trial, item_ids)` adds only `summary` and `summary_model`, from the stored words, asking nobody. The advisory reading (`caixa documents enrich --advisory`) stops writing type and category (D5). Service `documents.summaries.try` (job; documents named, or the first 100 of chosen identities that have no summary), `.trials` (read) and `.keep` (the pages are redrawn or marked pending as other edits do), commands `summary-try`, `summary-trials`, `summary-keep`.
+
+### T01: the trial store, the run and keep
+Files: `caixa/documents/trials.py` (new), `caixa/documents/enrich.py` (advisory writes no type or category), `tests/test_documents_trials.py` (new), `tests/test_documents_advisory.py` (the pinned type and category, changed with the maintainer's D5)
+Verify: `python -m pytest tests/test_documents_trials.py tests/test_documents_advisory.py -q`
+- [ ] todo
+- [x] done
+### T02: service, commands, protocol
+Files: `caixa/service.py`, `caixa/cli.py`, `tests/test_documents_trials.py`, `tests/test_worker_protocol.py`
+Verify: `python -m pytest tests/test_documents_trials.py tests/test_worker_protocol.py -q`
+- [ ] todo
+- [x] done
 ## Completion report
 
 - **Outcome:**
