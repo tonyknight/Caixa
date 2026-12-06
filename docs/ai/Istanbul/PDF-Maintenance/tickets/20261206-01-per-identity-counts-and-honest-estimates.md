@@ -3,10 +3,10 @@ id: 20261206-01-per-identity-counts-and-honest-estimates
 title: Per-identity counts and honest estimates
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-06
 updated: 2026-12-06
-closed:
+closed: 2026-12-06
 notes: ''
 parent:
 depends_on: []
@@ -52,10 +52,10 @@ Verify: `python -m pytest tests/test_documents_groups.py tests/test_worker_proto
 - [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `caixa/documents/maintenance.py` gains `groups(box, task, identities)` (who needs OCR, a summary or an embedding, one group per identity with documents, pages, seconds and the seconds divided by the Workers setting, totals, the workers and the basis) and `item_ids`; `candidates` and the filter take several `identities` (`""` is the documents with none). `documents.reprocess` and `documents.embed` take `identities` (and `item_ids`) and run only those documents with the Workers setting; an empty list is refused. Service `maintenance.groups`, command `caixa documents maintenance --groups text|summary|embed`.
+- **Files:** `caixa/documents/maintenance.py`, `caixa/service.py`, `caixa/cli.py`, `tests/test_documents_groups.py` (new), `tests/test_worker_protocol.py`
+- **Errors:** no scan in the box has an identity at import here, so the identity tests give one scan an author directly; the first summary-count test wrongly equalled the documents with text (a locked file or a probable duplicate cannot be read, so they are left out of summaries, not of embeddings)
+- **Verify:** `python -m pytest tests/test_documents_groups.py tests/test_worker_protocol.py -q`; full Python suite (2621) and web suite (367) green at close
 
 ## Notes
 

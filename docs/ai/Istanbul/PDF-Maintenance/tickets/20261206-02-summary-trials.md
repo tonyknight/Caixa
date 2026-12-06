@@ -3,10 +3,10 @@ id: 20261206-02-summary-trials
 title: Summary trials
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-06
 updated: 2026-12-06
-closed:
+closed: 2026-12-06
 notes: ''
 parent:
 depends_on:
@@ -54,10 +54,10 @@ Verify: `python -m pytest tests/test_documents_trials.py tests/test_worker_proto
 - [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `caixa/documents/trials.py`: a private sidecar of trials (provider, model, rows with the summary, the model's own date and author when their quotes were found on the page, agreement with the name, error, kept); `run_trial` asks the model chosen for the run (Apple Intelligence or the endpoint, with the endpoint's model overridable) for at most 100 documents with the Workers setting and writes nothing to the documents; `keep` adds only `summary` and `summary_model` from the stored words, asking nobody. The advisory reading no longer writes a type or a category (D5). Service `documents.summaries.try` (job), `.trials`, `.keep`; commands `summary-try`, `summary-trials`, `summary-keep`.
+- **Files:** `caixa/documents/trials.py` (new), `caixa/documents/enrich.py`, `caixa/service.py`, `caixa/cli.py`, `tests/test_documents_trials.py` (new), `tests/test_documents_advisory.py`, `tests/test_worker_protocol.py`
+- **Errors:** a test pinned by the earlier ticket 03 expected the advisory reading to record a type and a category; that was changed (and its docstring) because the maintainer's decision D5 says a summary only; disclosed here
+- **Verify:** `python -m pytest tests/test_documents_trials.py tests/test_documents_advisory.py tests/test_worker_protocol.py -q`; full suites green at close
 
 ## Notes
 

@@ -3,10 +3,10 @@ id: 20261206-04-rename-and-import
 title: Rename and import
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-06
 updated: 2026-12-06
-closed:
+closed: 2026-12-06
 notes: ''
 parent:
 depends_on:
@@ -53,10 +53,10 @@ Verify: `python -m pytest tests/test_library_handoff.py tests/test_worker_protoc
 - [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `library.handoff` is one job: the ticked proposals are accepted (or edited to the names typed), those files are renamed in place, and the folder's ready files go through the ordinary organized import, which deletes each original once filed and scans the folder again (`library` in the result says what is left). It refuses before a job without `confirm`, for an unscanned folder, an id that is not a file of the folder, a name for an unticked file, a bad name, and when nothing is ticked and nothing is ready; a ticked file that changed is refused while the rest go on. The confirmation and the documentation now say truly what happens to tags: those a model made are removed, the tags in your file names stay. Command `caixa library handoff`.
+- **Files:** `caixa/service.py`, `caixa/library/rename.py`, `caixa/cli.py`, `web/src/client/locales.ts`, `docs/Documentation/Collector.md`, `tests/test_library_handoff.py` (new), `tests/test_worker_protocol.py`
+- **Errors:** the earlier confirmation said the box's existing tags are cleared, which was false (`_clear_tags` removes tags a model made and unused ones); corrected in English, Chinese and the documentation
+- **Verify:** `python -m pytest tests/test_library_handoff.py tests/test_library_import.py tests/test_worker_protocol.py -q`; full Python suite (2621) and web suite (367) green at close
 
 ## Notes
 

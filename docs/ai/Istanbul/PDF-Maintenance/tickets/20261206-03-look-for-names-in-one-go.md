@@ -3,10 +3,10 @@ id: 20261206-03-look-for-names-in-one-go
 title: Look for names in one go
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-06
 updated: 2026-12-06
-closed:
+closed: 2026-12-06
 notes: ''
 parent:
 depends_on: []
@@ -52,10 +52,10 @@ Verify: `python -m pytest tests/test_library_analyze.py tests/test_worker_protoc
 - [x] done
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `propose.compose` takes the PDF's properties as the weakest evidence: an Author property counts only when it names an identity of the box and after the name and the model; a creation date is used only when nothing else gives a date, is labelled as when the PDF was made, and caps the confidence at 0.6 (never 'confident', 0.9); each proposal says where its date and author came from. `analyze.look` scans and proposes as one run; `library.proposals` gives each proposal a group (ready, partial, none) and counts them. Service `library.look` (job), commands `caixa library look` and `proposals --group`.
+- **Files:** `caixa/library/propose.py`, `analyze.py`, `store.py`, `caixa/service.py`, `caixa/cli.py`, `tests/test_library_propose.py`, `tests/test_library_analyze.py`, `tests/test_library_import.py`, `tests/test_worker_protocol.py`
+- **Errors:** two pinned tests were updated because the new rules require it: the proposals' counts now carry `groups`, and the R14 guard now lists `library.look`, `library.handoff` and `maintenance.groups` (it exists to fail when a method has no command)
+- **Verify:** `python -m pytest tests/test_library_propose.py tests/test_library_analyze.py -q`; full suites green at close
 
 ## Notes
 
