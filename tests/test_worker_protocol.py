@@ -94,6 +94,7 @@ ALL_METHODS = {
     "library.import",
     "library.status",
     "maintenance.documents",
+    "maintenance.groups",
     "maintenance.value",
     "maintenance.tools",
     "documents.clear",

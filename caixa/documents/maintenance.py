@@ -9,6 +9,9 @@ ready the box is for Phase 2 (PDF-Maintenance, R1 and R5). It only reads the mas
   failed or needs_review. Documents that cannot be read (locked, a probable duplicate) are left out.
 - **Estimates** rest on the seconds earlier `ocr`, `reprocess` and `enrich` runs recorded (the median
   per page and per document), and on `DEFAULT_*` before any run has been measured.
+- **Groups** (`groups`) say who needs OCR (`text`), a summary (`summary`) or an embedding (`embed`): one row per
+  identity with its documents, pages and the seconds a run would take, and the same divided by the Workers
+  setting, which every run uses. `item_ids` gives the documents of the identities chosen.
 - A filter narrows either queue: a range of years, an identity (the author's name), a category key
   (family, friends, business, acquaintance, unassigned, unrecognized), a tag, or item ids.
 """
@@ -19,6 +22,7 @@ import json
 import statistics
 from typing import Any, Optional, Sequence
 
+from caixa import settings
 from caixa.box import Box
 
 DEFAULT_SECONDS_PER_PAGE = 6.0
@@ -26,6 +30,10 @@ DEFAULT_SECONDS_PER_DOCUMENT = 25.0
 #: How many candidates a call lists (the totals count them all).
 LISTED = 200
 QUEUES = ("text", "reading")
+#: What a document can be given later: OCR, a summary, or the passages' embeddings.
+TASKS = ("text", "summary", "embed")
+#: A guess until runs are measured (embedding is quick).
+DEFAULT_SECONDS_PER_EMBED = 2.0
 #: The review reasons that keep a document from being read at all (see `enrich.UNREADABLE`).
 _UNREADABLE = ("locked", "probable_duplicate")
 
@@ -73,6 +81,8 @@ def _rows(master: Any) -> list[dict[str, Any]]:
         "(SELECT COUNT(*) FROM document_pages g WHERE g.item_id = d.item_id AND (g.class IN ('needs_ocr', 'broken_text') "
         "  OR json_extract(g.quality, '$.poor') = 1)) AS ocr_pages, "
         "(SELECT COALESCE(SUM(LENGTH(g.text)), 0) FROM document_pages g WHERE g.item_id = d.item_id) AS characters, "
+        "d.summary AS summary, "
+        "EXISTS (SELECT 1 FROM chunks c WHERE c.item_id = d.item_id AND c.embedding IS NOT NULL) AS embedded, "
         "EXISTS (SELECT 1 FROM document_fields f WHERE f.item_id = d.item_id AND f.field = 'named_only') AS named, "
         "EXISTS (SELECT 1 FROM document_runs r WHERE r.item_id = d.item_id AND r.stage = 'enrich') AS read, "
         "(SELECT GROUP_CONCAT(t.tag, '|') FROM document_tags t WHERE t.item_id = d.item_id) AS tags "
@@ -123,9 +133,12 @@ def _keeps(
     category: Optional[str],
     tag: Optional[str],
     item_ids: Optional[Sequence[str]],
+    identities: Optional[Sequence[str]] = None,
 ) -> bool:
     if item_ids is not None and row["item_id"] not in set(item_ids):
         return False
+    if identities is not None and (row["author"] or "").casefold() not in {i.casefold() for i in identities}:
+        return False  # ("" is the documents with no identity)
     if years is not None and not (row["year"] and years[0] <= int(row["year"]) <= years[1]):
         return False
     if identity is not None and (row["author"] or "").casefold() != identity.casefold():
@@ -147,6 +160,7 @@ def candidates(
     tag: Optional[str] = None,
     item_ids: Optional[Sequence[str]] = None,
     limit: int = LISTED,
+    identities: Optional[Sequence[str]] = None,
 ) -> dict[str, Any]:
     """The documents `queue` (`text` or `reading`) could still be run on, under a filter: each with its
     pages, characters and why; the totals over all of them; and the seconds a run would take."""
@@ -158,7 +172,7 @@ def candidates(
     chosen = []
     for row in rows:
         why = _why_text(row) if queue == "text" else _why_reading(row)
-        if why is None or not _keeps(row, years, identity, category, tag, item_ids):
+        if why is None or not _keeps(row, years, identity, category, tag, item_ids, identities):
             continue
         pages = (row["ocr_pages"] or row["pages"] or 0) if queue == "text" else int(row["pages"] or 0)
         chosen.append({
@@ -179,6 +193,74 @@ def candidates(
         },
         "basis": basis,
     }  # fmt: skip
+
+
+def _needs(row: dict[str, Any], task: str) -> Optional[tuple[str, int]]:
+    """Why a document needs `task` and the pages it would take, or None when it does not."""
+    if task == "text":
+        why = _why_text(row)
+        return None if why is None else (why, int(row["ocr_pages"] or row["pages"] or 0))
+    if not row["characters"]:
+        return None  # (nothing to summarise or embed until it has text)
+    if task == "summary":
+        if any(reason in _UNREADABLE for reason in row["review"]):
+            return None  # (a model cannot read a locked file or a probable duplicate)
+        return None if (row["summary"] or "").strip() else ("has no summary", int(row["pages"] or 0))
+    return None if row["embedded"] else ("cannot be found by meaning yet", int(row["pages"] or 0))
+
+
+def _wanted(
+    box: Box, task: str, identities: Optional[Sequence[str]], item_ids: Optional[Sequence[str]] = None
+) -> tuple[list[tuple[dict[str, Any], int]], dict[str, Any]]:
+    if task not in TASKS:
+        raise ValueError(f"The task is one of {', '.join(TASKS)}, not '{task}'.")
+    with box.master(read_only=True) as master:
+        basis = _basis(master)
+        rows = _rows(master)
+    chosen = []
+    for row in rows:
+        need = _needs(row, task)
+        if need is not None and _keeps(row, None, None, None, None, item_ids, identities):
+            chosen.append((row, need[1]))
+    return chosen, basis
+
+
+def _seconds(task: str, documents: int, pages: int, basis: dict[str, Any]) -> float:
+    if task == "text":
+        return float(pages * basis["per_page"])
+    return float(documents * (basis["per_document"] if task == "summary" else DEFAULT_SECONDS_PER_EMBED))
+
+
+def groups(box: Box, task: str, identities: Optional[Sequence[str]] = None) -> dict[str, Any]:
+    """Who needs `task` (`text`, `summary` or `embed`): one group per identity (`""` for the documents with
+    none), biggest first, each with its `documents`, `pages`, `seconds` and `seconds_with_workers` (the same
+    divided by the Workers setting), and the `totals`, the `workers` and the `basis` of the estimates."""
+    chosen, basis = _wanted(box, task, identities)
+    workers = max(1, int(settings.load(box).get("workers") or 1))
+    found: dict[str, dict[str, Any]] = {}
+    for row, pages in chosen:
+        name = row["author"] or ""
+        one = found.setdefault(name, {"identity": name, "category": row["category_key"], "documents": 0, "pages": 0})
+        one["documents"] += 1
+        one["pages"] += pages
+    rows = sorted(found.values(), key=lambda g: (-g["documents"], g["identity"]))
+    for one in rows:
+        one["seconds"] = _seconds(task, one["documents"], one["pages"], basis)
+        one["seconds_with_workers"] = one["seconds"] / workers
+    documents, pages = sum(g["documents"] for g in rows), sum(g["pages"] for g in rows)
+    seconds = _seconds(task, documents, pages, basis)
+    return {
+        "task": task, "groups": rows, "workers": workers, "basis": basis,
+        "totals": {"documents": documents, "pages": pages, "seconds": seconds, "seconds_with_workers": seconds / workers},
+    }  # fmt: skip
+
+
+def item_ids(
+    box: Box, task: str, identities: Optional[Sequence[str]] = None, only: Optional[Sequence[str]] = None
+) -> list[str]:
+    """The documents that need `task`, of these identities (every one when none are named; `""` is those with
+    no identity), and among `only` when given."""
+    return [row["item_id"] for row, _ in _wanted(box, task, identities, only)[0]]
 
 
 def readiness(box: Box) -> dict[str, Any]:

@@ -54,6 +54,14 @@ def _limits_of(args: argparse.Namespace) -> dict[str, Any]:
     return {"max_minutes": args.max_minutes, "max_documents": args.max_documents, "filter": chosen or None}
 
 
+def _minutes(seconds: float) -> str:
+    """A time a person reads: under a minute, minutes, or hours."""
+    minutes = round(seconds / 60)
+    if minutes < 1:
+        return "less than a minute"
+    return f"{minutes / 60:.1f} hours" if minutes >= 120 else f"{minutes} minute{'' if minutes == 1 else 's'}"
+
+
 def _left_line(result: dict[str, Any]) -> None:
     """Say what a limit left, when one stopped the run."""
     if result.get("stopped_by") in ("minutes", "documents") and result.get("remaining"):
@@ -270,6 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
     upkeep.add_argument("--identity", help="only documents of this identity (author's name)")
     upkeep.add_argument("--category", help="only this category (family, friends, business, acquaintance, unassigned, unrecognized)")
     upkeep.add_argument("--tag", help="only documents with this tag")
+    upkeep.add_argument("--groups", choices=["text", "summary", "embed"], help="who needs OCR, a summary or search by meaning: one line per identity, with the time for your Workers")
     upkeep.add_argument("--tools", action="store_true", help="whether OCR and a model on this computer can be used")
     upkeep.add_argument("--value", action="store_true", help="what reading organized documents with a model was worth: its agreement with the names")
     _box_argument(upkeep)
@@ -1265,6 +1274,24 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         )
         print(json.dumps(changed, indent=2) if args.json else
               f"Filed as {changed['document']['file_path']}.")  # fmt: skip
+        return 0
+    if args.action == "maintenance" and args.groups:
+        try:
+            told = _open(args, read_only=True).maintenance_groups(args.groups)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            _print_json(told)
+            return 0
+        said = {"text": "OCR", "summary": "a summary", "embed": "search by meaning"}[args.groups]
+        total = told["totals"]
+        print(f"Waiting for {said}: {_plural(total['documents'], 'document')}, {_plural(total['pages'], 'page')}, "
+              f"about {_minutes(total['seconds_with_workers'])} with {_plural(told['workers'], 'worker')} "
+              f"({_minutes(total['seconds'])} with one).")  # fmt: skip
+        for one in told["groups"][:40]:
+            print(f"  {one['identity'] or '(no identity)'} ({one['category']}): {_plural(one['documents'], 'document')}, "
+                  f"{_plural(one['pages'], 'page')}, about {_minutes(one['seconds_with_workers'])}")  # fmt: skip
         return 0
     if args.action == "maintenance":
         told = _open(args, read_only=True).maintenance_documents(

@@ -1062,7 +1062,15 @@ class Service:
         if job["kind"] == "documents-embed":
             from caixa.documents.embeddings import embed_documents
 
-            return embed_documents(box, progress=progress)
+            options = job.get("options") or {}
+            ids = options.get("item_ids") or None
+            if options.get("identities") is not None:  # the identities chosen: only their documents that wait
+                from caixa.documents import maintenance
+
+                ids = maintenance.item_ids(box, "embed", options["identities"], ids)
+                if not ids:
+                    return {"embedded": 0, "failed": 0, "documents": []}
+            return embed_documents(box, ids, progress=progress)
         if job["kind"] == "documents-enrich":
             from caixa.documents.enrich import enrich_documents
 
@@ -1096,14 +1104,19 @@ class Service:
 
             options = job.get("options") or {}
             ids = options.get("item_ids") or None
-            if options.get("filter") and not ids:
+            named = options.get("identities")
+            if named is not None:  # the identities chosen: only their documents that wait for OCR
+                from caixa.documents import maintenance
+
+                ids = maintenance.item_ids(box, "text", named, ids)
+            elif options.get("filter") and not ids:
                 ids = _filtered(box, "text", options["filter"])
             undo.begin(box, job["id"], "pdf", "reprocess")
             try:
                 done = reprocess(
                     box,
-                    item_ids=ids if ids is not None and (ids or options.get("filter")) else None,
-                    failed_only=bool(options.get("failed")) and not options.get("filter"),
+                    item_ids=ids if ids is not None and (ids or options.get("filter") or named is not None) else None,
+                    failed_only=bool(options.get("failed")) and not options.get("filter") and named is None,
                     languages=options.get("languages") or None,
                     progress=progress,
                     keep=lambda relative: undo.keep_file(box, job["id"], relative),
@@ -1941,10 +1954,20 @@ class Service:
         return ask_documents(self._require_box(), question)
 
     @method("documents.embed", write=True)
-    def documents_embed(self) -> dict[str, Any]:
+    def documents_embed(
+        self, item_ids: Optional[list[str]] = None, identities: Optional[list[str]] = None
+    ) -> dict[str, Any]:
         """Embed the documents' passages, as a job, so search finds them by meaning too: the
-        documents with no vectors yet from the embedding model in Settings."""
-        return self._enqueue("documents-embed", "pdf", "embed", {})
+        documents with no vectors yet from the embedding model in Settings, or only those named by
+        `item_ids` or of the `identities` (`""` is the documents with none)."""
+        if identities is not None and not identities:
+            raise ServiceError("invalid_params", "Name at least one identity, or none to embed every document.")
+        options: dict[str, Any] = {}
+        if item_ids:
+            options["item_ids"] = [str(i) for i in item_ids]
+        if identities is not None:
+            options["identities"] = [str(i) for i in identities]
+        return self._enqueue("documents-embed", "pdf", "embed", options)
 
     @method("search.text")
     def search_text(
@@ -2476,6 +2499,18 @@ class Service:
         except LibraryError as error:
             raise ServiceError("not_found", str(error)) from None
 
+    @method("maintenance.groups")
+    def maintenance_groups(self, task: str, identities: Optional[list[str]] = None) -> dict[str, Any]:
+        """Who needs OCR (`text`), a summary (`summary`) or an embedding (`embed`): one group per identity with its
+        documents, pages and the time a run would take, divided by the Workers setting. Reads only."""
+        from caixa.documents import maintenance
+
+        box = self._require_box()
+        try:
+            return maintenance.groups(box, task, identities)
+        except ValueError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+
     @method("maintenance.documents")
     def maintenance_documents(
         self,
@@ -2758,16 +2793,22 @@ class Service:
         max_minutes: Optional[float] = None,
         max_documents: Optional[int] = None,
         filter: Optional[dict[str, Any]] = None,
+        identities: Optional[list[str]] = None,
     ) -> dict[str, Any]:
         """OCR documents again, as a job that can be undone: those named, or (`failed`) every one
         whose OCR failed, was partial or could not run, or those a `filter` (`year_from`, `year_to`,
-        `identity`, `category`, `tag`) names among them. `max_minutes` and `max_documents` stop it
+        `identity`, `category`, `tag`) names among them, or those of the `identities` named (`""` is the
+        documents with none) that wait for OCR. `max_minutes` and `max_documents` stop it
         between documents; the result says what is `remaining`."""
-        if not item_ids and not failed and not filter:
+        if identities is not None and not identities:
+            raise ServiceError("invalid_params", "Name at least one identity.")
+        if not item_ids and not failed and not filter and identities is None:
             raise ServiceError(
                 "invalid_params", "Name the documents to reprocess, or ask for the failed ones."
             )
         options = {"item_ids": list(item_ids or []), "failed": bool(failed), **_limits(max_minutes, max_documents, filter)}
+        if identities is not None:
+            options["identities"] = [str(i) for i in identities]
         if languages:
             options["languages"] = str(languages)
         return self._enqueue("documents-reprocess", "pdf", "reprocess", options)
