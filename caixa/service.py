@@ -1045,6 +1045,15 @@ class Service:
             from caixa.library.scan import scan as scan_library
 
             return scan_library(box, Path(job["source"]), progress)
+        if job["kind"] == "library-look":
+            from caixa.library.analyze import look as look_library
+
+            return look_library(
+                box, Path(job["source"]), progress,
+                limits=Limits(job["options"].get("max_minutes"), job["options"].get("max_documents")),
+                redo=bool(job["options"].get("redo")), model=job["options"].get("model", True) is not False,
+                ocr=job["options"].get("ocr", True) is not False,
+            )  # fmt: skip
         if job["kind"] == "library-analyze":
             from caixa.library.analyze import analyze as analyze_library
 
@@ -2386,6 +2395,28 @@ class Service:
         options = {**_limits(max_minutes, max_documents, None), "redo": bool(redo), "model": bool(model), "ocr": bool(ocr)}
         return self._enqueue("library-analyze", "pdf", str(chosen["path"]), options)
 
+    @method("library.look", write=True)
+    def library_look(
+        self,
+        folder: str,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        redo: bool = False,
+        model: bool = True,
+        ocr: bool = True,
+    ) -> dict[str, Any]:
+        """Scan a folder of PDFs and propose a name for each leftover, as one job (see `caixa.library.analyze.look`);
+        time-boxed like the other long ones. Looking again finds what was renamed by hand. Nothing is changed."""
+        from caixa.library.scan import LibraryError, check_folder
+
+        box = self._require_box()
+        try:
+            where = check_folder(box, Path(folder))
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        options = {**_limits(max_minutes, max_documents, None), "redo": bool(redo), "model": bool(model), "ocr": bool(ocr)}
+        return self._enqueue("library-look", "pdf", str(where), options)
+
     @method("library.proposals")
     def library_proposals(
         self,
@@ -2394,13 +2425,19 @@ class Service:
         min_confidence: Optional[float] = None,
         limit: int = 200,
         offset: int = 0,
+        group: Optional[str] = None,
     ) -> dict[str, Any]:
         """The proposed names for the leftovers of a scanned folder (the newest scanned, when none is named), with
         their evidence, and how many proposals are in each state. Reads only; empty before any."""
         from caixa.library.store import Library
 
         box = self._require_box()
-        empty: dict[str, Any] = {"folder": None, "proposals": [], "counts": {"proposed": 0, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0}}
+        from caixa.library.store import GROUPS
+
+        if group is not None and group not in GROUPS:
+            raise ServiceError("invalid_params", f"The group is one of {', '.join(GROUPS)}.")
+        zero = {"proposed": 0, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0, "groups": {"ready": 0, "partial": 0, "none": 0}}
+        empty: dict[str, Any] = {"folder": None, "proposals": [], "counts": zero}
         if not Library.exists(box):
             return empty
         with Library.open(box, read_only=True) as library:
@@ -2408,8 +2445,9 @@ class Service:
             if chosen is None:
                 return empty
             return {
-                "folder": chosen, "counts": library.proposal_counts(chosen["id"]),
-                "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset)),
+                "folder": chosen,
+                "counts": {**library.proposal_counts(chosen["id"]), "groups": library.proposal_groups(chosen["id"])},
+                "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset), group),
             }  # fmt: skip
 
     @method("library.import", write=True)

@@ -241,7 +241,7 @@ def test_the_analysis_is_a_job_and_the_proposals_can_be_listed(box: Box, library
         assert done["result"]["analyzed"] == 2 and done["result"]["stopped_by"] == "finished"
         told = service.call("library.proposals", {})
         assert told["folder"]["path"] == str(library.resolve())
-        assert told["counts"] == {"proposed": 2, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0}
+        assert told["counts"] == {"proposed": 2, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0, "groups": {"ready": 1, "partial": 0, "none": 1}}
         found = {p["name"]: p for p in told["proposals"]}
         assert found[INSURANCE]["proposed"] == "(2023-05-17) Insurance (Banco Atlântico)"
         assert found[INSURANCE]["confidence"] == 0.9 and found[INSURANCE]["state"] == "proposed" and found[RECEIPT]["missing"] == ["date", "author"]
@@ -297,3 +297,90 @@ def test_the_commands(box: Box, library: Path, capsys: pytest.CaptureFixture[str
     assert "(2023-05-17) Insurance (Banco Atlântico)" in said and "0.9" in said and "missing date, author" in said
     assert cli.main(["library", "proposals", "--min-confidence", "0.5", "--box", root, "--json"]) == 0
     assert [p["name"] for p in json.loads(capsys.readouterr().out)["proposals"]] == [INSURANCE]
+
+
+# --- Look for names in one go, and the groups (ticket 20261206-03, R21, R22) -------------------------------------
+
+
+def _group(told: dict[str, Any]) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for one in told["proposals"]:
+        found.setdefault(one["group"], set()).add(one["name"])
+    return found
+
+
+def test_proposals_are_grouped_ready_partial_or_none(box: Box, library: Path) -> None:
+    _pdf(library / "Lease 2023.pdf", "A lease")  # (a year, but nobody)
+    service = _service(box)
+    try:
+        service.wait(service.call("library.scan", {"folder": str(library)})["id"], 60)
+        service.wait(service.call("library.analyze", {})["id"], 120)
+        told = service.call("library.proposals", {})
+        assert _group(told) == {"ready": {INSURANCE}, "partial": {"Lease 2023.pdf"}, "none": {RECEIPT}}
+        assert told["counts"]["groups"] == {"ready": 1, "partial": 1, "none": 1}
+        assert [p["name"] for p in service.call("library.proposals", {"group": "partial"})["proposals"]] == ["Lease 2023.pdf"]
+        assert service.call("library.proposals", {"group": "ready"})["counts"]["groups"]["none"] == 1  # (the counts are of the folder)
+        from caixa.service import ServiceError
+
+        with pytest.raises(ServiceError) as refused:
+            service.call("library.proposals", {"group": "most"})
+        assert refused.value.kind == "invalid_params"
+    finally:
+        service.close()
+
+
+def test_a_pdfs_own_properties_help_where_the_rest_cannot(box: Box, library: Path) -> None:
+    import pymupdf
+
+    document = pymupdf.open()
+    document.new_page().insert_text((72, 72), "Quarterly figures")
+    document.set_metadata({"author": "Banco Atlântico", "creationDate": "D:20230517103000"})
+    document.save(library / "Figures.pdf")
+    document.close()
+    scan(box, library)
+    analyze(box, library)
+    found = _proposals(box)["Figures.pdf"]
+    assert found["proposed"] == "(2023-05-17) Figures (Banco Atlântico)" and found["parts"]["date_from"] == "properties"
+    assert found["confidence"] <= 0.6  # (it says when the file was made: never confident)
+    assert {row["source"] for row in found["evidence"]} >= {"properties"}
+
+
+def test_look_scans_and_proposes_in_one_job_and_look_again_finds_what_was_renamed_by_hand(box: Box, library: Path) -> None:
+    service = _service(box)
+    try:
+        done = service.wait(service.call("library.look", {"folder": str(library)})["id"], 180)
+        assert done["status"] == "done", done["error"]
+        assert done["result"]["scan"]["leftover"] == 2 and done["result"]["analyzed"] == 2
+        assert done["result"]["ready"] == 1 and done["result"]["leftover"] == 2
+        (library / RECEIPT).rename(library / "(2024-03-12) Receipt (Maria Costa).pdf")  # (named by hand, in Finder)
+        again = service.wait(service.call("library.look", {"folder": str(library)})["id"], 180)["result"]
+        assert again["scan"]["new"] == 1 and again["scan"]["gone"] == 1 and again["analyzed"] == 0  # (the insurance keeps its proposal)
+        assert again["ready"] == 2 and again["leftover"] == 1
+        told = service.call("library.proposals", {})
+        assert [p["name"] for p in told["proposals"]] == [INSURANCE]
+    finally:
+        service.close()
+
+
+def test_look_refuses_a_folder_that_is_not_one_or_is_inside_the_box(box: Box, library: Path, tmp_path: Path) -> None:
+    from caixa.service import ServiceError
+
+    service = _service(box)
+    try:
+        for bad in (str(tmp_path / "nowhere"), str(box.root)):
+            with pytest.raises(ServiceError) as refused:
+                service.call("library.look", {"folder": bad})
+            assert refused.value.kind == "invalid_params"
+        assert not [j for j in service.call("jobs.list", {}) if j["kind"] == "library-look"]
+    finally:
+        service.close()
+
+
+def test_the_look_command(box: Box, library: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from caixa import cli
+
+    assert cli.main(["library", "look", str(library), "--box", str(box.root)]) == 0
+    said = capsys.readouterr().out
+    assert "3 PDFs" in said and "1 ready" in said and "2 proposals" in said
+    assert cli.main(["library", "proposals", "--group", "ready", "--box", str(box.root)]) == 0
+    assert INSURANCE in capsys.readouterr().out

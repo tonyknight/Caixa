@@ -61,6 +61,17 @@ CREATE TABLE IF NOT EXISTS renames (
 """
 
 
+#: The groups of proposals, as a condition on the proposal's parts: `ready` has a date and an author, `partial` has
+#: one of them, `none` has neither.
+_DATE = "json_extract(p.parts, '$.date') IS NOT NULL"
+_AUTHOR = "json_extract(p.parts, '$.author') IS NOT NULL"
+GROUPS = {
+    "ready": f"({_DATE} AND {_AUTHOR})",
+    "partial": f"(({_DATE}) <> ({_AUTHOR}))",
+    "none": f"(NOT {_DATE} AND NOT {_AUTHOR})",
+}
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -227,7 +238,7 @@ class Library:
 
     def proposals(
         self, folder: int, state: Optional[str] = None, min_confidence: Optional[float] = None, limit: int = 200,
-        offset: int = 0,
+        offset: int = 0, group: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         """The proposals for the folder's files (path order): the file's `name` and `path`, and the `proposed` name,
         its `parts`, `evidence`, `confidence`, `missing` (what no source gave) and `state`."""
@@ -240,6 +251,8 @@ class Library:
         if min_confidence is not None:
             where.append("p.confidence >= ?")
             args.append(float(min_confidence))
+        if group:
+            where.append(GROUPS[group])
         rows = self.db.execute(
             "SELECT f.id AS file_id, f.path, f.name, f.sha256, p.name AS proposed, p.parts, p.evidence, p.confidence, "
             f"p.state, p.made_at FROM proposals p JOIN files f ON f.id = p.file_id WHERE {' AND '.join(where)} "
@@ -252,6 +265,7 @@ class Library:
             one["parts"] = json.loads(one["parts"] or "{}")
             one["evidence"] = json.loads(one["evidence"] or "[]")
             one["missing"] = [part for part in ("date", "author") if not one["parts"].get(part)]
+            one["group"] = "ready" if not one["missing"] else "none" if len(one["missing"]) == 2 else "partial"
             found.append(one)
         return found
 
@@ -266,6 +280,17 @@ class Library:
         ):
             found[str(row["state"])] = int(row["n"])
         found["waiting"] = len(self.to_analyze(folder))
+        return found
+
+    def proposal_groups(self, folder: int) -> dict[str, int]:
+        """How many of the folder's current proposals are `ready` (a date and an author), `partial` or `none`."""
+        found: dict[str, int] = {}
+        for name, condition in GROUPS.items():
+            (found[name],) = self.db.execute(
+                "SELECT COUNT(*) FROM proposals p JOIN files f ON f.id = p.file_id WHERE f.folder_id = ? AND "
+                f"f.status = 'leftover' AND p.size IS f.size AND p.mtime_ns IS f.mtime_ns AND {condition}",
+                (folder,),
+            ).fetchone()
         return found
 
 

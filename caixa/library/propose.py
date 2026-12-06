@@ -8,6 +8,9 @@ checked on its page. Pure: nothing here reads a file, asks a model or applies an
   verified date is used; the pages alone are not (they hold many dates);
 - **author**: the name's (an identity of the box preferred), else the model's if its quote was found on its page;
 - **tags**: only the name's. A model's tags are never used;
+- **the PDF's properties** (D8): an Author property counts only when it names an identity of the box, and after
+  the name and the model; a creation date is used only when nothing else gives a date, is said to be when the PDF
+  was made, and keeps a proposal under "confident";
 - **subject**: what the name leaves, else the PDF's title, else the model's, else `Document`.
 
 What is missing is listed in `missing`; a name is composed from what is known, never invented. **Confidence** is
@@ -24,6 +27,8 @@ from typing import Any, Iterable, Mapping, Optional
 from caixa.documents.evidence import TextDate
 from caixa.library.names import Reading, _fold
 
+#: The most a proposal that rests on the PDF's creation date can be sure of (under "confident", 0.9).
+MOST_FROM_PROPERTIES = 0.6
 #: The longest quote kept as evidence (characters).
 QUOTE = 80
 _UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
@@ -54,13 +59,13 @@ def _from_the_name(reading: Reading, part: str) -> list[dict[str, Any]]:
 
 def _the_date(
     reading: Reading, days: Iterable[TextDate], model: Mapping[str, Any]
-) -> tuple[Optional[str], list[dict[str, Any]], bool]:
-    """The date to propose, its evidence, and whether a second source agrees with it."""
+) -> tuple[Optional[str], list[dict[str, Any]], bool, Optional[str]]:
+    """The date to propose, its evidence, whether a second source agrees with it, and where it came from."""
     asked = model.get("date") if isinstance(model.get("date"), dict) else None
     said = str(asked["value"]) if asked and asked.get("verified") and asked.get("value") else None
     if reading.date and reading.precision == "day":
         agrees = any(d.value == reading.date for d in days) or bool(said and said == reading.date)
-        return reading.date, _from_the_name(reading, "date"), agrees
+        return reading.date, _from_the_name(reading, "date"), agrees, "name"
     if reading.date:  # a month, or a year (alone or of a day that could be either way)
         evidence = _from_the_name(reading, "date")
         year = reading.date[:4]
@@ -74,29 +79,32 @@ def _the_date(
         if len(within) == 1:
             found = next(d for d in days if d.value in within)
             evidence.append(_row("date", "page", found.text, found.page, "the only day written on the pages within it"))
-            return found.value, evidence, False
-        return year, evidence, bool(said and said.startswith(year))
+            return found.value, evidence, False, "page"
+        return year, evidence, bool(said and said.startswith(year)), "name"
     if said:
         precision = str(asked.get("precision") or "") if asked else ""
         value = said if precision == "day" and len(said) == 10 else said[:4]
-        return value, [_row("date", "model", asked.get("evidence"), asked.get("page"), "read by the local model, found on its page")], False  # fmt: skip
-    return None, [], False
+        return value, [_row("date", "model", asked.get("evidence"), asked.get("page"), "read by the local model, found on its page")], False, "model"  # fmt: skip
+    return None, [], False, None
 
 
 def _the_author(
-    reading: Reading, model: Mapping[str, Any], known: frozenset[str]
-) -> tuple[Optional[str], list[dict[str, Any]], bool]:
-    """The author to propose, its evidence, and whether it is an identity of the box."""
+    reading: Reading, model: Mapping[str, Any], known: frozenset[str], properties: Mapping[str, Any]
+) -> tuple[Optional[str], list[dict[str, Any]], bool, Optional[str]]:
+    """The author to propose, its evidence, whether it is an identity of the box, and where it came from."""
     folded = {_fold(name): name for name in known}
     if reading.author:
         own = folded.get(_fold(reading.author))
-        return own or reading.author, _from_the_name(reading, "author"), own is not None
+        return own or reading.author, _from_the_name(reading, "author"), own is not None, "name"
     asked = model.get("author") if isinstance(model.get("author"), dict) else None
     if asked and asked.get("verified") and asked.get("name"):
         who = str(asked["name"])
         own = folded.get(_fold(who))
-        return own or who, [_row("author", "model", asked.get("evidence"), asked.get("page"), "read by the local model, found on its page")], own is not None  # fmt: skip
-    return None, [], False
+        return own or who, [_row("author", "model", asked.get("evidence"), asked.get("page"), "read by the local model, found on its page")], own is not None, "model"  # fmt: skip
+    said = str(properties.get("author") or "").strip()  # the weakest: only an identity of the box counts
+    if said and _fold(said) in folded:
+        return folded[_fold(said)], [_row("author", "properties", said, None, "the PDF's Author property names an identity of the box")], True, "properties"  # fmt: skip
+    return None, [], False, None
 
 
 def compose(
@@ -105,13 +113,19 @@ def compose(
     model: Optional[Mapping[str, Any]] = None,
     title: Optional[str] = None,
     identities: frozenset[str] = frozenset(),
+    properties: Optional[Mapping[str, Any]] = None,
 ) -> Proposal:
     """The proposal for one file (see the module text). `days` are the dates written on its pages, `model` a
-    checked model answer (`enrich._checked`), `title` the PDF's own, `identities` the box's identities' names."""
+    checked model answer (`enrich._checked`), `title` the PDF's own, `identities` the box's identities' names and
+    `properties` what the PDF's own properties say (`author`, and `created` as YYYY-MM-DD): weak evidence (D8)."""
     days = list(days)
     asked = model or {}
-    date, date_evidence, agrees = _the_date(reading, days, asked)
-    author, author_evidence, known = _the_author(reading, asked, frozenset(identities))
+    given = properties or {}
+    date, date_evidence, agrees, date_from = _the_date(reading, days, asked)
+    if date is None and given.get("created"):  # when nothing else gives a date: when the file was made
+        date, date_from = str(given["created"]), "properties"
+        date_evidence = [_row("date", "properties", date, None, "when the PDF was made (not necessarily the date of the document)")]
+    author, author_evidence, known, author_from = _the_author(reading, asked, frozenset(identities), given)
     subject = reading.subject or _safe(title or "") or _safe(str(asked.get("title") or "")) or "Document"
     evidence = date_evidence + author_evidence
     evidence += _from_the_name(reading, "tag")
@@ -123,9 +137,12 @@ def compose(
     confidence = 0.0
     if not missing:
         confidence = 0.5 + (0.2 if date and len(date) == 10 else 0.0) + (0.2 if known else 0.0) + (0.1 if agrees else 0.0)
+        if date_from == "properties":
+            confidence = min(confidence, MOST_FROM_PROPERTIES)  # (never confident: it says when the file was made)
     return Proposal(
         name=" ".join(piece for piece in pieces if piece),
-        parts={"date": date, "author": author, "subject": _safe(subject), "tags": list(reading.tags)},
+        parts={"date": date, "author": author, "subject": _safe(subject), "tags": list(reading.tags),
+               "date_from": date_from, "author_from": author_from},
         evidence=evidence,
         confidence=round(min(confidence, 1.0), 2),
         missing=missing,

@@ -94,7 +94,10 @@ def _read(item: Item) -> dict[str, Any]:
                 model_note = "the local model could not be reached"
             finally:
                 enrich.close(client)
-    proposal = propose.compose(reading, days, answer, title, frozenset(options["identities"].values()))
+    props = read_properties(seen.properties)
+    proposal = propose.compose(
+        reading, days, answer, title, frozenset(options["identities"].values()), {"author": props.author, "created": props.created}
+    )  # fmt: skip
     result = propose_to_dict(proposal)
     if seen.error or seen.locked:
         why = seen.error or "it needs a password"
@@ -182,4 +185,23 @@ def analyze(
     return {**result, **limits.outcome(total)}
 
 
-__all__ = ["analyze"]
+def look(
+    box: Box,
+    folder: Path,
+    progress: Callable[[Progress], None] = lambda step: None,
+    limits: Optional[Limits] = None,
+    redo: bool = False,
+    model: bool = True,
+    ocr: bool = True,
+) -> dict[str, Any]:
+    """Scan `folder` and propose a name for each leftover that has none, as one run (R21): what `analyze` returns,
+    with `scan` (what the scan found) and the `ready` and `leftover` counts after it. Looking again after files were
+    renamed by hand finds them (they are ready now) and proposes only for what still has no proposal."""
+    from caixa.library.scan import scan
+
+    scanned = scan(box, folder, progress)
+    found = analyze(box, folder, progress, limits, redo, model, ocr)
+    return {**found, "scan": scanned, "ready": scanned["ready"], "leftover": scanned["leftover"]}
+
+
+__all__ = ["analyze", "look"]

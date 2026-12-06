@@ -141,7 +141,7 @@ def test_the_command_asks_first_and_takes_a_yes(box: Box, library: Path, capsys:
 COMMANDS = {
     "library.scan": "scan", "library.status": "status", "library.analyze": "analyze", "library.proposals": "proposals",
     "library.accept": "accept", "library.decide": "decide", "library.rename": "rename", "library.undo": "undo",
-    "library.renames": "renames", "library.file": "file", "library.import": "import",
+    "library.renames": "renames", "library.file": "file", "library.import": "import", "library.look": "look",
 }
 
 
@@ -157,4 +157,4 @@ def test_every_library_method_has_a_command_and_every_maintenance_one_a_flag() -
     library = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices["library"]  # noqa: SLF001
     actions = next(a for a in library._actions if isinstance(a, argparse._SubParsersAction)).choices  # noqa: SLF001
     assert set(COMMANDS.values()) <= set(actions)
-    assert {name for name in METHODS if name.startswith("maintenance.")} == {"maintenance.documents", "maintenance.value", "maintenance.tools"}
+    assert {name for name in METHODS if name.startswith("maintenance.")} == {"maintenance.documents", "maintenance.groups", "maintenance.value", "maintenance.tools"}

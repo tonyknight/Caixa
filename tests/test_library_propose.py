@@ -12,8 +12,8 @@ IDENTITIES = {"banco atlantico": "Banco Atlântico", "rui pereira": "Rui Pereira
 KNOWN = frozenset(IDENTITIES.values())
 
 
-def _compose(name: str, days: tuple[TextDate, ...] = (), model: dict | None = None, title: str | None = None):
-    return compose(read(name, IDENTITIES), days, model, title, KNOWN)
+def _compose(name: str, days: tuple[TextDate, ...] = (), model: dict | None = None, title: str | None = None, properties: dict | None = None):
+    return compose(read(name, IDENTITIES), days, model, title, KNOWN, properties)
 
 
 def _evidence(proposal, part: str) -> list[dict]:
@@ -139,3 +139,46 @@ def test_a_quote_is_short_and_a_name_is_safe_to_write() -> None:
     proposal = _compose("2024-03-12 Bill.pdf", model=model)
     assert all(len(row["quote"] or "") <= 80 for row in proposal.evidence)
     assert not set("/\\:*?\"<>|") & set(proposal.name)
+
+
+# --- The PDF's own properties are weak evidence (PDF-Maintenance R22, D8) ------------------------------------------
+
+
+def test_an_author_property_that_names_an_identity_is_an_author_when_nothing_better_does() -> None:
+    proposal = _compose("2024-03-12 Statement.pdf", properties={"author": "banco atlântico", "created": None})
+    assert proposal.name == "(2024-03-12) Statement (Banco Atlântico)"
+    row = _evidence(proposal, "author")[0]
+    assert row["source"] == "properties" and "Author property" in row["note"]
+    assert proposal.parts["author_from"] == "properties" and proposal.confidence == 0.9
+
+
+def test_an_author_property_that_names_no_identity_is_ignored() -> None:
+    proposal = _compose("2024-03-12 Statement.pdf", properties={"author": "Microsoft Word", "created": None})
+    assert proposal.missing == ["author"] and proposal.parts["author_from"] is None
+
+
+def test_the_name_and_the_model_come_before_the_property() -> None:
+    by_name = _compose("2024-03-12 Statement (Rui Pereira).pdf", properties={"author": "Banco Atlântico", "created": None})
+    assert by_name.name.endswith("(Rui Pereira)") and by_name.parts["author_from"] == "name"
+    model = {"author": {"name": "Rui Pereira", "evidence": "Rui Pereira", "page": 1, "verified": True}, "date": None}
+    by_model = _compose("2024-03-12 Statement.pdf", model=model, properties={"author": "Banco Atlântico", "created": None})
+    assert by_model.name.endswith("(Rui Pereira)") and by_model.parts["author_from"] == "model"
+
+
+def test_a_creation_date_is_used_only_when_nothing_else_gives_a_date_and_is_never_confident() -> None:
+    proposal = _compose("Statement (Banco Atlântico).pdf", properties={"author": None, "created": "2023-05-17"})
+    assert proposal.name == "(2023-05-17) Statement (Banco Atlântico)" and not proposal.missing
+    row = _evidence(proposal, "date")[0]
+    assert row["source"] == "properties" and "when the PDF was made" in row["note"]
+    assert proposal.parts["date_from"] == "properties" and proposal.confidence <= 0.6  # (below "confident", 0.9)
+    named = _compose("2024-03-12 Statement (Banco Atlântico).pdf", properties={"author": None, "created": "2023-05-17"})
+    assert named.name.startswith("(2024-03-12)") and named.parts["date_from"] == "name"
+    year = _compose("Statement 2022 (Banco Atlântico).pdf", properties={"author": None, "created": "2023-05-17"})
+    assert year.name.startswith("(2022)")  # (a year the name gives is not replaced by when the file was made)
+    page = _compose("Statement (Banco Atlântico).pdf", days=(TextDate("2021-01-02", 1, "2 January 2021", "pdf"),), properties={"author": None, "created": "2023-05-17"})
+    assert page.parts["date_from"] == "properties" and page.parts["date"] == "2023-05-17"  # (the pages alone never give one)
+
+
+def test_the_sources_of_the_parts_are_told() -> None:
+    proposal = _compose("2024-03-12 Statement (Banco Atlântico).pdf")
+    assert proposal.parts["date_from"] == "name" and proposal.parts["author_from"] == "name"
