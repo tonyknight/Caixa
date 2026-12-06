@@ -128,12 +128,15 @@ people of the box show the documents on their person pages. See
 
 A library you have named well (`(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf`) is the preferred
 way to bring in many PDFs: the name is the truth, no OCR or model touches the file, and each original is
-deleted once it is filed. What is left is what was never named. The **Maintenance** tab (and `caixa library`)
-helps with it: it scans the folder, proposes a name for each leftover from its name, its pages and, if you
-set one, a model on this computer, shows what each was read from, renames in place only what you accept
-(never over another file, and it can be undone), and hands the ready ones to the import; later, on your
-schedule, it can run OCR and the model over the box's PDFs for Phase 2, time-boxed, and report what the model
-was worth.
+deleted once it is filed. What is left is what was never named. The **Maintenance** tab (and `caixa library`) has
+two jobs. **Name leftover PDFs**: point it at the folder, press *Look for names*, and Caixa proposes a name for each
+leftover from its name, the dates and names written inside it, the PDF's own properties and, if you set one, a model on
+this computer; you see what was found in three groups with the evidence, tick the ones you trust, and *Rename and
+import* does both in one step (renaming in place never overwrites another file); what is left is shown, and you name
+those by hand and look again. **Improve PDFs already in Caixa**: see by identity who needs OCR, a summary or search by
+meaning, with the time for your Workers setting, and run it for the identities you choose; summaries are tried on up
+to 100 documents first and kept only when you like them. Neither changes a document's name, date, author, tags or
+folder.
 
 **Two databases, on purpose.** Chattr keeps its own working store (`chattr.sqlite`), so it can run
 standalone and iterate quickly. Caixa's **master database** (`caixa.sqlite`) is the source of truth: one
@@ -245,7 +248,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **Message collectors** (iMessage, WhatsApp, Messenger/Instagram, mail, Google Voice, voicemail) | Built and tested against synthetic exports in every format; iMessage, Messenger, Google Voice, iPhone voicemail and mail also tried by the maintainer on real exports |
 | **Mail without the noise** (Phase 1.5): read an mbox, Clean mail, Sort mail, import the chosen conversations, summaries (Apple Intelligence first), the Reduced mbox; changes on the people page drawn together with **Update the pages** | Built, tested on a synthetic noisy mailbox and in a real browser, and used by the maintainer on real mailboxes in a box of 48,000 pages |
 | **PDF documents** (Phase 1.5 - PDF): import, OCR of scans, validation, archival names by year and author, reading by a local model with checked evidence, review and corrections, tags, search by words and by meaning, Ask with checked citations, documents on person pages | Built, tested on a synthetic family of PDFs and in a real browser; to be tried by the maintainer on a Mac with real documents |
-| **PDF maintenance** (Istanbul/PDF-Maintenance): a Maintenance tab with OCR and model runs over the box's PDFs (time-boxed, resumable), advisory reading of organized documents with a value report, and the library workbench: scan, propose names with evidence, review, rename in place, undo, import the ready ones | Built, tested on synthetic PDFs and in a real browser; to be tried by the maintainer on a copy of the real library |
+| **PDF maintenance** (Istanbul/PDF-Maintenance): a Maintenance tab with two jobs: name leftover PDFs (look for names, review in groups with evidence, rename and import in one step) and improve the PDFs already in Caixa (OCR, summaries tried before kept, search by meaning, by identity, with every worker) | Built, tested on synthetic PDFs and in a real browser; to be tried by the maintainer on a copy of the real library |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
 | **Browser interface**: create a box, import wizard, jobs, people, browse, settings, Clean mail and Sort mail | Built, and tested in a real browser against the real `caixa serve` |

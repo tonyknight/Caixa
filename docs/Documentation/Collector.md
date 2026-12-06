@@ -717,29 +717,43 @@ The command prints the same report. A file the box already has is shown where it
 the box". A model that can't run here (no Mac, no endpoint) is "not run". Only the preview is
 written into the box, plus, with `--organized`, what your names teach (below).
 
-**Maintenance: OCR and a model, later.** The window's **Maintenance** tab (after Import; the same as
-`caixa documents maintenance [--queue text|reading] [--year FROM TO] [--identity NAME] [--category KEY] [--tag TAG]
-[--tools] [--value]`) says what OCR and a model on this computer could still add to the PDFs in the box, and what it
-would cost, and starts either when you ask. Nothing runs by itself.
+**The Maintenance tab: two jobs.** The window's **Maintenance** tab (after Import) has two sections, each a guided
+path. Starting a job never leaves the tab: its progress (what it is on, "37 of 201", Cancel, Details in Jobs) shows
+under the button, and the section reads again when the job ends. Nothing runs by itself.
 
-- **Text** lists the documents whose OCR never ran, failed, was partial or left the unchanged copy, with their pages
-  and an estimated time (the median seconds per page of earlier OCR runs; 6 seconds a page before any). **Read text**
-  runs `documents reprocess`: a searchable PDF replaces the archived file, checked first and undoable.
-- **Reading** lists the organized documents not yet read (read *advisorily*: a summary, a type and a category, and the
-  model's own date and author kept beside the name's; the name, tags and filing never change) and the others (read in
-  full and filed by what the model finds), with an estimate (the median seconds per document of earlier readings; 25
-  before any). **Read with the model** runs `documents enrich` (`--advisory` for the organized ones).
-- A run takes **Stop after N minutes** and/or **N documents** (`--max-minutes`, `--max-documents`), narrowed by the
-  years, identity, category or tag typed (`--year`, `--identity`, `--category`, `--tag`). It stops cleanly after the
-  document in progress, says how many are `remaining`, and the next run takes them. The Jobs page shows "N done, M left
-  for the next run (why)".
-- **Ready for Phase 2** counts the documents with text, with a summary and with embeddings, and starts
-  `documents embed`. **Tools** says whether OCRmyPDF and Tesseract are ready and whether a model can be used (and what
-  is missing). **What reading organized documents was worth** is how often the model's date and author agree with your
-  names (`--value`), with the disagreements to look at.
-- On the PDF page, with Caixa running, the rows chosen can be sent to **Read text** or **Read with model**.
+- **Name leftover PDFs** is for a folder outside Caixa: what an import left behind. Four steps on one page: **1.
+  Folder** and **Look for names** (`caixa library look FOLDER`: it scans the folder, reads each leftover's name, the dates
+  and names written inside it and the PDF's own properties, asks the model on this computer if one is set, and proposes
+  a name; nothing is renamed); **2. What was found**, in three groups with counts, *Can be named* (a date and an author;
+  the ones Caixa is sure of, 90% and over, are ticked), *Partly named* (finish the name as `(date) Subject (Author)`,
+  then tick it; a name the import would not take cannot be ticked) and *Nothing found*, each row with an editable name,
+  how sure Caixa is, *Why* (each quote with its page and where it came from) and *Open* (the PDF over the page);
+  **3. Rename and import N** (`caixa library handoff`), behind a confirmation that says each original is deleted once
+  it is filed, that this cannot be undone, and that tags a model made are removed while the tags in your file names
+  stay; and **4. What is left**, with the naming convention and *Look again* for after you name some by hand. The
+  groups, the review, the rename and the hand-off are described below.
+- **Improve PDFs already in Caixa** adds text, a summary, or a search index to documents that are already in the box,
+  for the identities you choose, and never changes a document's name, date, author, tags or folder. A header says how
+  many PDFs have searchable text, a summary, and can be found by meaning. Three tasks, each saying what you get, what
+  changes and what never changes: **Make scans searchable** (OCR: the stored PDF gains an invisible text layer, checked
+  against the original, undoable from Jobs), **Write summaries** and **Find by meaning** (a search index made on this
+  computer by the embedding model in Settings). Each shows **who needs it, by identity** (`caixa documents maintenance
+  --groups text|summary|embed`): documents, pages and the time for the **Workers** setting (every run uses all of
+  them; the time is the measured speed divided by the workers, and 6 seconds a page, 25 a document or 2 for an embedding
+  before anything was measured). Tick identities (search, select all), see the total, and run: **Read the scans**
+  (`documents reprocess`, `--max-minutes` through *Stop after*) or **Build the search index** (`documents embed`); the
+  table recounts when the run ends.
+- **Summaries are a trial first** (`caixa documents summary-try`, `summary-trials`, `summary-keep`). Choose identities
+  and a model, **Apple Intelligence** or the **local model** in Settings, and **Try on up to 100 documents**: the model
+  writes the summaries with every worker, and nothing is saved to your documents. The trial shows each summary and
+  whether the model's own date and author agree with the name (only what its quotes found on the page count). Untick
+  any, **Keep the ticked summaries** adds only the summary (and which model wrote it) without asking the model again,
+  or **Try again with** the other model on the same documents and compare the two trials side by side. Trials are
+  kept in a private file of the box's working folder.
 - A document's summary shows in the overlay ("Summary by <model>") and as the title's tooltip.
-- A read-only box shows the numbers and nothing to start.
+- A read-only box shows the numbers and the review and nothing to start.
+- The reading that can rename and refile documents the import did not name (`caixa documents enrich`) is not in the tab;
+  with `--advisory` it adds a summary and the model's own date and author to organized documents, nothing else.
 
 **The library workbench: what is left after an organized import.** A folder of PDFs outside the box is *scanned*
 (`caixa library scan FOLDER`, a job; `caixa library status [FOLDER] [--status ready|leftover] [--reason …]` says what
@@ -762,7 +776,7 @@ from any position, `[(Name)]` is `Name`, and a month, a number or a copy number 
 
 **Proposing names for the leftovers (`caixa library analyze`).** After `caixa library scan FOLDER`, `caixa library analyze [FOLDER]` proposes a name, `(date) Subject (Author) [Tag]`, for each leftover that has none (`--redo` for those only proposed, never what a person decided; `--max-minutes` and `--max-documents` box the run, and the rest wait for the next). Each file is read by a worker (as many as the Workers setting): its name kindly, the dates written on its pages (a scan is read by OCR into the sidecar's working folder, and that copy is removed at once) and, when a model on this computer is set in Settings, what it says, used only where its quote is found on the page it cites (`--no-model`, `--no-ocr` leave either out; a model on the internet is never asked). The date is the name's; a month, or a day that could be either way, stands as its year unless exactly one full day is written on the pages within it. The author is the name's (an identity of the box preferred), else the model's verified one. Tags come from the name alone. What no source gave is listed as missing, and the name is composed from what is known. Confidence is Caixa's rule (0 when the date or the author is missing; else 0.5, +0.2 for a full day, +0.2 for an identity of the box, +0.1 when a second source agrees with the date), never a model's score. `caixa library proposals [--min-confidence N] [--state S]` lists them with the evidence. Nothing is renamed or changed; the sidecar keeps names, short quotes with their page and numbers, never page text, and no log holds any.
 
-**Reviewing and renaming in place (Maintenance tab, Library card; `caixa library accept|decide|edit|rename|undo|renames`).** The Library card scans a folder, proposes names and lists each proposal with the current name, a name box holding the proposal, how sure Caixa is, what is missing and, under *Evidence*, each quote with its page and where it came from. **Accept**, **Save edit** (after typing a name) and **Skip** record your decision; **Accept all confident** accepts the proposals that have a date and an author and are at least 90% sure; **Open** shows the PDF over the page, served only while the sidecar lists it under the scanned folder (`/library/<number>`, same-site, anything else is 404). **Rename accepted** is a job: each accepted or edited file is renamed in its own folder, never over another file (a name that is taken gets ` (2)`, ` (3)`…, and a file that appears at the new name meanwhile is never replaced), and only while it is still the file that was read: not a link, still under the scanned folder, with the size, time and SHA-256 recorded when it was analysed (otherwise it is refused with the reason). The old and new names are kept, so **Undo last rename** (or `caixa library undo [N]`) puts the name back while the file still has the new name and that hash and nothing is at the old name. Nothing is ever deleted. A box open read-only shows the review but offers nothing that changes anything.
+**Reviewing and renaming in place (Name leftover PDFs; `caixa library accept|decide|edit|rename|undo|renames`).** The section looks at a folder, proposes names and lists each proposal with the current name, a name box holding the proposal, how sure Caixa is, what is missing and, under *Evidence*, each quote with its page and where it came from. **Accept**, **Save edit** (after typing a name) and **Skip** record your decision; **Accept all confident** accepts the proposals that have a date and an author and are at least 90% sure; **Open** shows the PDF over the page, served only while the sidecar lists it under the scanned folder (`/library/<number>`, same-site, anything else is 404). **Rename accepted** is a job: each accepted or edited file is renamed in its own folder, never over another file (a name that is taken gets ` (2)`, ` (3)`…, and a file that appears at the new name meanwhile is never replaced), and only while it is still the file that was read: not a link, still under the scanned folder, with the size, time and SHA-256 recorded when it was analysed (otherwise it is refused with the reason). The old and new names are kept, so **Undo last rename** (or `caixa library undo [N]`) puts the name back while the file still has the new name and that hash and nothing is at the old name. Nothing is ever deleted. A box open read-only shows the review but offers nothing that changes anything.
 
 **Handing the ready ones to the import (`caixa library import`, the card's *Import the ready ones*).** When the names are right, the files whose names are a strict `(YYYY)` or `(YYYY-MM-DD)` plus `(Author)` are the ready ones. *Import the ready ones* is the organized import above (D30a) for the scanned folder: the tags a model made (and tags nothing uses) are removed first and the tags in your file names stay, each file is filed by its name with no OCR and no model, and each original is **deleted** from the folder once it is filed and checked, so it asks first (the command takes `--yes`; the service call needs `confirm: true`), and the import cannot be undone. When it ends the folder is scanned again, and the job and the card say what is left: the files not named yet. The loop, start to finish, on a copy of your library: `caixa library scan FOLDER`, `caixa library analyze`, `caixa library accept` (or review in the tab), `caixa library rename`, `caixa library import`, and again with what is left. Every `library` method has a command, and nothing logs or stores page text.
 

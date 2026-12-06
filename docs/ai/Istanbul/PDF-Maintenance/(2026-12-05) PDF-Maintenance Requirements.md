@@ -195,12 +195,12 @@ value report), `documents.summary`/`summary_model`, `document_runs` (stage `enri
   and the panel shows what is left.
 - [x] **R14:** every new method is in the protocol list and has a command; the web-server method-name guard passes.
 
-- [ ] **R16-R18:** the Improve section lists who needs OCR by identity, with the time divided by workers. Ticking
+- [x] **R16-R18:** the Improve section lists who needs OCR by identity, with the time divided by workers. Ticking
   two identities and running does only their documents. The list recounts when the job ends, without going to Jobs.
-- [ ] **R19/R20:** a summary trial writes nothing to the master. Keeping changes only `summary` and `summary_model`:
+- [x] **R19/R20:** a summary trial writes nothing to the master. Keeping changes only `summary` and `summary_model`:
   a snapshot of names, dates, authors, tags, type, category, links and paths is unchanged. A second trial with
   another provider covers the same documents.
-- [ ] **R21-R23:** Look for names on the synthetic leftovers gives ready, partial and none groups. Property evidence
+- [x] **R21-R23:** Look for names on the synthetic leftovers gives ready, partial and none groups. Property evidence
   is never confident. Rename and import files the ticked ones, deletes their originals and shows what is left. Look
   again finds files renamed by hand.
 
