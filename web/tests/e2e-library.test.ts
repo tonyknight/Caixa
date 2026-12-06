@@ -53,6 +53,20 @@ run('naming leftover PDFs, in a browser', () => {
       await folder.getByText(/^4 PDFs looked at: 3 new proposals, 1 already named for the import, 3 not yet\.$/).waitFor()
       await found.getByRole('tab', { name: 'Can be named (1)' }).waitFor()
       await found.getByRole('tab', { name: 'Nothing found (2)' }).waitFor()
+      // the name column can be widened by dragging its edge, and the box in it grows with it; the list sorts by sureness
+      const sureHeader = found.getByRole('columnheader', { name: /Sure/ })
+      expect(await sureHeader.getAttribute('aria-sort')).toBe('descending')  // (the surest first)
+      await sureHeader.getByRole('button').click()
+      await found.getByRole('columnheader', { name: /Sure/ }).and(page.locator('[aria-sort="ascending"]')).waitFor()
+      await found.getByRole('columnheader', { name: /Sure/ }).getByRole('button').click()
+      const nameBox = found.getByLabel('Proposed name for Insurance_2023-05 (Maria Costa).pdf')
+      const narrow = (await nameBox.boundingBox())!.width
+      const edge = (await found.getByRole('separator', { name: 'Resize the proposed name column' }).boundingBox())!
+      await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(edge.x + edge.width / 2 + 300, edge.y + edge.height / 2, { steps: 5 })
+      await page.mouse.up()
+      expect((await nameBox.boundingBox())!.width).toBeGreaterThan(narrow + 250)
       // the sure one is ticked, with the page's day as its evidence
       const insurance = found.getByRole('row').filter({ hasText: 'Insurance_2023-05 (Maria Costa).pdf' })
       expect(await insurance.getByRole('checkbox').isChecked()).toBe(true)

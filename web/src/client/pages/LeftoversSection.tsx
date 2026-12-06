@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import type { CaixaKey } from '../locales.ts'
 import type { Job } from '../api.ts'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
@@ -39,6 +39,21 @@ const GROUPS: readonly { readonly group: Group; readonly tab: CaixaKey; readonly
   { group: 'partial', tab: 'mt.l.group.partial', help: 'mt.l.group.partial.help' },
   { group: 'none', tab: 'mt.l.group.none', help: 'mt.l.group.none.help' },
 ]
+/** How the proposals are put in order, as `library.proposals` takes it: the surest first, the least sure first, or by file. */
+type Sort = 'confidence' | 'confidence_asc' | 'name'
+/** The proposed-name column: where it starts, the least and the most it can be, how a key moves it, and what is
+ * remembered. The other columns are fixed (px) so the table is as wide as its columns and scrolls when it must. */
+const WIDTH_START = 440
+const WIDTH_LEAST = 160
+const WIDTH_MOST = 2400
+const WIDTH_KEY = 24
+const WIDTH_PER_CHARACTER = 8
+const WIDTH_STORED = 'caixa.leftovers.nameWidth'
+const OTHER_COLUMNS = { tick: 48, file: 260, sure: 80, why: 180, open: 80 } as const
+const clampWidth = (value: number): number => Math.min(WIDTH_MOST, Math.max(WIDTH_LEAST, Math.round(value)))
+const storedWidth = (): number => {
+  try { const stored = Number(localStorage.getItem(WIDTH_STORED)); return stored > 0 ? clampWidth(stored) : WIDTH_START } catch { return WIDTH_START }
+}
 /** How sure a proposal must be to be ticked for the person. */
 const CONFIDENT = 0.9
 const MOST = 300
@@ -53,6 +68,8 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   const { readOnly } = useCaixa()
   const [folder, setFolder] = useState('')
   const [group, setGroup] = useState<Group>('ready')
+  const [sort, setSort] = useState<Sort>('confidence')
+  const [nameWidth, setNameWidth] = useState(storedWidth)
   const [status, setStatus] = useState<Status | undefined>()
   const [review, setReview] = useState<Review | undefined>()
   const [tools, setTools] = useState<Tools | undefined>()
@@ -68,10 +85,10 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   const seen = useRef(new Set<number>())
   const kind = useRef<'look' | 'handoff'>('look')
 
-  const load = useCallback(async (which: Group) => {
+  const load = useCallback(async (which: Group, order: Sort) => {
     const [found, proposals] = await Promise.all([
       store.api.call<Status>('library.status', { status: 'leftover', limit: 50 }),
-      store.api.call<Review>('library.proposals', { group: which, limit: MOST }),
+      store.api.call<Review>('library.proposals', { group: which, limit: MOST, sort: order }),
     ])
     if (found.ok) setStatus(found.result)
     if (proposals.ok) {
@@ -81,7 +98,8 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
       setTicks(old => ({ ...old, ...Object.fromEntries(fresh.filter(p => p.group === 'ready' && p.confidence >= CONFIDENT).map(p => [p.file_id, true])) }))
     }
   }, [store])
-  useEffect(() => { void load(group) }, [group, load])
+  useEffect(() => { void load(group, sort) }, [group, sort, load])
+  useEffect(() => { try { localStorage.setItem(WIDTH_STORED, String(nameWidth)) } catch { /* (nothing to remember it in) */ } }, [nameWidth])
   useEffect(() => { void store.api.call<Tools>('maintenance.tools').then(reply => { if (reply.ok) setTools(reply.result) }) }, [store])
   useEffect(() => { if (status?.folder && folder === '') setFolder(status.folder.path) }, [status, folder])
 
@@ -99,8 +117,8 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
       setRefused((result.refused ?? []).map(r => t('mt.l.refused', { name: r.name ?? '', why: r.why })))
       setTicks({}); setNames({}); seen.current = new Set(); setHandedOff(true)
     }
-    void load(group)
-  }, [group, load, t])
+    void load(group, sort)
+  }, [group, sort, load, t])
 
   const nameOf = (p: Proposal): string => names[p.file_id] ?? p.proposed
   const ticked = Object.entries(ticks).filter(([, on]) => on).map(([id]) => Number(id))
@@ -111,6 +129,18 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
     const edited = Object.fromEntries(ticked.filter(id => names[id] !== undefined).map(id => [id, names[id]]))
     await start('library.handoff', { file_ids: ticked, names: edited, confirm: true }, 'handoff')
   }
+  const drag = (event: ReactMouseEvent) => {
+    event.preventDefault()
+    const from = event.clientX
+    const began = nameWidth
+    const move = (later: MouseEvent) => setNameWidth(clampWidth(began + later.clientX - from))
+    const stop = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', stop) }
+    document.addEventListener('mousemove', move)
+    document.addEventListener('mouseup', stop)
+  }
+  const fit = () => setNameWidth(clampWidth(Math.max(0, ...(review?.proposals ?? []).map(p => nameOf(p).length)) * WIDTH_PER_CHARACTER + 40))
+  const sorted = (column: 'name' | 'confidence'): 'ascending' | 'descending' | 'none' =>
+    column === 'name' ? (sort === 'name' ? 'ascending' : 'none') : sort === 'name' ? 'none' : sort === 'confidence' ? 'descending' : 'ascending'
   const counts = review?.counts.groups
   const shown = review?.proposals ?? []
   const modelLine = tools?.model.available
@@ -148,8 +178,34 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
             </div>
             <p className={css.muted}>{t(GROUPS.find(g => g.group === group)!.help)}</p>
             {shown.length > 0 && (
-              <table className={css.table}>
-                <thead><tr><th /><th>{t('mt.l.col.file')}</th><th>{t('mt.l.col.name')}</th><th>{t('mt.l.col.sure')}</th><th>{t('mt.l.col.why')}</th><th /></tr></thead>
+              <div className={css.wide}>
+              <table className={`${css.table} ${css.fixed}`}>
+                <colgroup>
+                  <col style={{ width: OTHER_COLUMNS.tick }} />
+                  <col style={{ width: OTHER_COLUMNS.file }} />
+                  <col data-column="name" style={{ width: nameWidth }} />
+                  <col style={{ width: OTHER_COLUMNS.sure }} />
+                  <col style={{ width: OTHER_COLUMNS.why }} />
+                  <col style={{ width: OTHER_COLUMNS.open }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th />
+                    <th aria-sort={sorted('name')}><button type="button" className={css.link} onClick={() => setSort('name')}>{t('mt.l.col.file')}{sort === 'name' && <span aria-hidden="true"> ▲</span>}</button></th>
+                    <th className={css.resizable}>
+                      {t('mt.l.col.name')}
+                      <div role="separator" aria-orientation="vertical" aria-label={t('mt.l.resize')} aria-valuenow={nameWidth} aria-valuemin={WIDTH_LEAST} aria-valuemax={WIDTH_MOST} tabIndex={0} className={css.handle}
+                        onMouseDown={drag} onDoubleClick={fit}
+                        onKeyDown={event => {
+                          if (event.key === 'ArrowRight') { event.preventDefault(); setNameWidth(clampWidth(nameWidth + WIDTH_KEY)) }
+                          if (event.key === 'ArrowLeft') { event.preventDefault(); setNameWidth(clampWidth(nameWidth - WIDTH_KEY)) }
+                        }} />
+                    </th>
+                    <th aria-sort={sorted('confidence')}><button type="button" className={css.link} onClick={() => setSort(sort === 'confidence' ? 'confidence_asc' : 'confidence')}>{t('mt.l.col.sure')}{sort !== 'name' && <span aria-hidden="true">{sort === 'confidence' ? ' ▼' : ' ▲'}</span>}</button></th>
+                    <th>{t('mt.l.col.why')}</th>
+                    <th />
+                  </tr>
+                </thead>
                 <tbody>
                   {shown.map(p => {
                     const ready = looksReady(nameOf(p))
@@ -157,9 +213,9 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
                       <tr key={p.file_id}>
                         <td><input type="checkbox" aria-label={t('mt.l.tick', { name: p.name })} checked={ticks[p.file_id] === true} disabled={readOnly || !ready}
                           onChange={event => setTicks({ ...ticks, [p.file_id]: event.target.checked })} /></td>
-                        <td>{p.name}</td>
+                        <td className={css.breakAll}>{p.name}</td>
                         <td>
-                          <input className={css.input} aria-label={t('mt.l.nameFor', { name: p.name })} value={nameOf(p)} disabled={readOnly}
+                          <input className={`${css.input} ${css.nameBox}`} aria-label={t('mt.l.nameFor', { name: p.name })} value={nameOf(p)} disabled={readOnly}
                             onChange={event => setNames({ ...names, [p.file_id]: event.target.value })} />
                           {p.missing.length > 0 && <><br /><span className={css.badge}>{t('mt.l.missing', { parts: p.missing.join(', ') })}</span></>}
                           {!ready && <><br /><span className={css.muted}>{t('mt.l.notReady')}</span></>}
@@ -177,6 +233,7 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
                   })}
                 </tbody>
               </table>
+              </div>
             )}
             {counts[group] > shown.length && <p className={css.muted}>{t('mt.l.more', { shown: shown.length, count: counts[group] })}</p>}
           </>

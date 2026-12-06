@@ -2452,14 +2452,19 @@ class Service:
         limit: int = 200,
         offset: int = 0,
         group: Optional[str] = None,
+        sort: str = "confidence",
     ) -> dict[str, Any]:
         """The proposed names for the leftovers of a scanned folder (the newest scanned, when none is named), with
-        their evidence, and how many proposals are in each state. Reads only; empty before any."""
+        their evidence, and how many proposals are in each state. `sort` is `confidence` (the surest first, the
+        default), `confidence_asc` or `name` (the folder's own order), applied before a page is cut. Reads only;
+        empty before any."""
         from caixa.library.store import Library
 
         box = self._require_box()
-        from caixa.library.store import GROUPS
+        from caixa.library.store import GROUPS, SORTS
 
+        if sort not in SORTS:
+            raise ServiceError("invalid_params", f"The sort is one of {', '.join(SORTS)}.")
         if group is not None and group not in GROUPS:
             raise ServiceError("invalid_params", f"The group is one of {', '.join(GROUPS)}.")
         zero = {"proposed": 0, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0, "groups": {"ready": 0, "partial": 0, "none": 0}}
@@ -2473,7 +2478,7 @@ class Service:
             return {
                 "folder": chosen,
                 "counts": {**library.proposal_counts(chosen["id"]), "groups": library.proposal_groups(chosen["id"])},
-                "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset), group),
+                "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset), group, sort),
             }  # fmt: skip
 
     @method("library.import", write=True)

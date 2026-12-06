@@ -123,6 +123,13 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **Errors:** none beyond those of ticket 05; the PDF page's selection bar still has *Read text* and *Read with model* from the earlier project: the second can read, rename and refile a document that is not organized, so it is the one place a model can still change a document from the window, which D5 says the Maintenance tab never does; left for the maintainer to decide whether it should become a summary trial there
 - **Verify:** `python -m pytest -q` (2621 passed) and `cd web && npx vitest run` (383 passed); `bora dev lint` and `bora dev report build --force`
 
+### 20261206-07-sort-leftovers-by-confidence-and-a-wider-proposed — Sort leftovers by confidence and a wider proposed-name column
+
+- **Outcome:** `library.proposals` takes `sort` (`confidence`, the surest first, by default; `confidence_asc`; `name`), applied before a page is cut, and `caixa library proposals --sort`. In *Name leftover PDFs* the *Sure* and *File* headers sort the list (`aria-sort`, an arrow shows the order), and typed names and ticks survive a change of order. The proposed-name column starts at 440 px and is resized by dragging its edge, by the arrow keys, or fitted to the longest name by a double-click, between 160 and 2400 px, and the width is remembered; the name box fills the column (it was held to the 32 rem form width), and the table scrolls sideways when it is wider than the window.
+- **Files:** `caixa/library/store.py`, `caixa/service.py`, `caixa/cli.py`, `web/src/client/pages/LeftoversSection.tsx`, `caixa.module.css`, `locales.ts`, `caixa/data/web`, `tests/test_library_analyze.py`, `web/tests/leftovers-section.test.tsx`, `web/tests/e2e-library.test.ts`
+- **Errors:** none. The default order of `library.proposals` changed from the folder's order to the surest first, as asked; the store's own default is still the folder's order, so the rename and hand-off code is unaffected.
+- **Verify:** `python -m pytest -q` (2623 passed) and `cd web && npx vitest run` (388 passed, including a real browser dragging the edge and the box growing) green at close.
+
 ---
 
 ## Errors and deviations
@@ -142,6 +149,7 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **20261206-04-rename-and-import**: the earlier confirmation said the box's existing tags are cleared, which was false (`_clear_tags` removes tags a model made and unused ones); corrected in English, Chinese and the documentation
 - **20261206-05-the-new-tab**: the old page's unit tests and two browser tests described cards that no longer exist and were replaced, not patched (disclosed); one web test (`e2e-people`, the People section) failed once in a full run, passed alone and in the next full run, and is not touched by this work (the same kind of one-off recorded on an earlier ticket)
 - **20261206-06-browser-tests-and-documentation**: none beyond those of ticket 05; the PDF page's selection bar still has *Read text* and *Read with model* from the earlier project: the second can read, rename and refile a document that is not organized, so it is the one place a model can still change a document from the window, which D5 says the Maintenance tab never does; left for the maintainer to decide whether it should become a summary trial there
+- **20261206-07-sort-leftovers-by-confidence-and-a-wider-proposed**: none. The default order of `library.proposals` changed from the folder's order to the surest first, as asked; the store's own default is still the folder's order, so the rename and hand-off code is unaffected.
 
 ---
 
@@ -264,6 +272,14 @@ ticket below by hand.
 - Try: Playwright: look, review, rename and import, what is left, look again
 - Try: Playwright: pick identities, OCR, the list updates; summary trial, keep
 - Try: `Collector.md`, the README and the Completion report are updated
+
+### 20261206-07-sort-leftovers-by-confidence-and-a-wider-proposed — Sort leftovers by confidence and a wider proposed-name column
+
+- Try: `library.proposals` takes `sort` (`confidence` by default, `confidence_asc`, `name`), applied before a page is cut, and `caixa library proposals --sort`
+- Try: The *Sure* and *File* headers sort the list (with `aria-sort`), and ticks and typed names survive a change of order
+- Try: The proposed-name column starts wide, is resized by dragging its edge, by the arrow keys, or fitted to the longest name by a double-click; it keeps a least and a most width and remembers the width
+- Try: The name box fills its column (the narrow form width no longer applies), and the table scrolls sideways when it is wider than the window
+- Try: Shown in a real browser: dragging the edge makes the box wider
 
 ---
 

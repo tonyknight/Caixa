@@ -72,6 +72,14 @@ GROUPS = {
 }
 
 
+#: How proposals can be put in order (a name, then what the SQL sorts by); the file's path settles a tie.
+SORTS = {
+    "name": "f.path",
+    "confidence": "p.confidence DESC, f.path",
+    "confidence_asc": "p.confidence ASC, f.path",
+}
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -238,9 +246,10 @@ class Library:
 
     def proposals(
         self, folder: int, state: Optional[str] = None, min_confidence: Optional[float] = None, limit: int = 200,
-        offset: int = 0, group: Optional[str] = None,
+        offset: int = 0, group: Optional[str] = None, sort: str = "name",
     ) -> list[dict[str, Any]]:
-        """The proposals for the folder's files (path order): the file's `name` and `path`, and the `proposed` name,
+        """The proposals for the folder's files (in `sort` order: `name` is the folder's own order, `confidence` the
+        surest first, `confidence_asc` the least sure first; cut to a page after sorting): the file's `name` and `path`, and the `proposed` name,
         its `parts`, `evidence`, `confidence`, `missing` (what no source gave) and `state`."""
         import json
 
@@ -256,7 +265,7 @@ class Library:
         rows = self.db.execute(
             "SELECT f.id AS file_id, f.path, f.name, f.sha256, p.name AS proposed, p.parts, p.evidence, p.confidence, "
             f"p.state, p.made_at FROM proposals p JOIN files f ON f.id = p.file_id WHERE {' AND '.join(where)} "
-            "ORDER BY f.path LIMIT ? OFFSET ?",
+            f"ORDER BY {SORTS[sort]} LIMIT ? OFFSET ?",
             (*args, int(limit), int(offset)),
         )
         found = []

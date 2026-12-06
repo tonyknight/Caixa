@@ -384,3 +384,52 @@ def test_the_look_command(box: Box, library: Path, capsys: pytest.CaptureFixture
     assert "3 PDFs" in said and "1 ready" in said and "2 proposals" in said
     assert cli.main(["library", "proposals", "--group", "ready", "--box", str(box.root)]) == 0
     assert INSURANCE in capsys.readouterr().out
+
+
+# --- Sorted by confidence (ticket 20261206-07) --------------------------------------------------------------------
+
+
+def test_proposals_can_be_sorted_by_confidence_or_by_file_name(box: Box, library: Path) -> None:
+    _pdf(library / "Lease 2023.pdf", "A lease")  # (0%, a year but nobody)
+    _pdf(library / "Policy 2022 (Banco Atlântico).pdf", "A policy")  # (70%: a year and an identity: 0.5 + 0.2)
+    service = _service(box)
+    try:
+        service.wait(service.call("library.scan", {"folder": str(library)})["id"], 60)
+        service.wait(service.call("library.analyze", {})["id"], 120)
+
+        def order(sort: str | None) -> list[str]:
+            params = {} if sort is None else {"sort": sort}
+            return [p["name"] for p in service.call("library.proposals", params)["proposals"]]
+
+        by_path = order("name")
+        assert by_path == sorted(by_path, key=str.casefold) or by_path == sorted(by_path)  # (the folder's own order)
+        high = order("confidence")
+        confidences = [p["confidence"] for p in service.call("library.proposals", {"sort": "confidence"})["proposals"]]
+        assert confidences == sorted(confidences, reverse=True) and confidences[0] > confidences[-1]
+        assert order("confidence_asc") == list(reversed(high)) or [p["confidence"] for p in service.call("library.proposals", {"sort": "confidence_asc"})["proposals"]] == sorted(confidences)
+        assert order(None) == high  # (the most sure first, unless asked otherwise)
+        # sorted before the page is cut: the first of a short page is the surest of all, not of the first few by name
+        top = service.call("library.proposals", {"sort": "confidence", "limit": 1})["proposals"][0]
+        assert top["confidence"] == max(confidences)
+        from caixa.service import ServiceError
+
+        with pytest.raises(ServiceError) as refused:
+            service.call("library.proposals", {"sort": "luck"})
+        assert refused.value.kind == "invalid_params"
+    finally:
+        service.close()
+
+
+def test_the_proposals_command_sorts_too(box: Box, library: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from caixa import cli
+
+    root = str(box.root)
+    assert cli.main(["library", "look", str(library), "--box", root]) == 0
+    capsys.readouterr()
+    assert cli.main(["library", "proposals", "--sort", "confidence_asc", "--box", root, "--json"]) == 0
+    low = [p["confidence"] for p in json.loads(capsys.readouterr().out)["proposals"]]
+    assert low == sorted(low) and low[0] < low[-1]
+    assert cli.main(["library", "proposals", "--box", root, "--json"]) == 0
+    assert [p["confidence"] for p in json.loads(capsys.readouterr().out)["proposals"]] == sorted(low, reverse=True)

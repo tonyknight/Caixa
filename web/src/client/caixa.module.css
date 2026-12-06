@@ -75,3 +75,11 @@
 
 .overlay { position: fixed; inset: 2rem; z-index: 20; display: flex; flex-direction: column; padding: 0.75rem 1rem; background: var(--nord-card, Canvas); color: inherit; border: 1px solid currentColor; border-radius: 0.6rem; box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.4); }
 .overlay iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+
+.wide { overflow-x: auto; }
+.fixed { table-layout: fixed; width: max-content; min-width: 100%; }
+.resizable { position: relative; }
+.handle { position: absolute; top: 0; right: 0; width: 0.5rem; height: 100%; cursor: col-resize; user-select: none; touch-action: none; }
+.handle:hover, .handle:focus-visible { background: color-mix(in srgb, currentColor 30%, transparent); outline: none; }
+.nameBox { width: 100%; max-width: none; box-sizing: border-box; text-overflow: ellipsis; }
+.breakAll { overflow-wrap: anywhere; }

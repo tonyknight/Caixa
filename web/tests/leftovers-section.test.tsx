@@ -20,7 +20,12 @@ const ROWS = [
 const TOOLS = { ocr: { ready: true, versions: {}, languages: [], missing: [], advice: '' }, model: { available: true, provider: 'apple', model: 'Apple Intelligence' } }
 const proposals = (params: Record<string, unknown>) => {
   const group = params.group as string | undefined
-  return ok({ folder: FOLDER, counts: { proposed: 4, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 2, partial: 1, none: 1 } }, proposals: ROWS.filter(r => !group || r.group === group) })
+  const sort = params.sort as string | undefined
+  const kept = ROWS.filter(r => !group || r.group === group)
+  const ordered = sort === 'confidence_asc' ? [...kept].sort((a, b) => a.confidence - b.confidence)
+    : sort === 'confidence' ? [...kept].sort((a, b) => b.confidence - a.confidence)
+    : [...kept].sort((a, b) => a.name.localeCompare(b.name))
+  return ok({ folder: FOLDER, counts: { proposed: 4, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 2, partial: 1, none: 1 } }, proposals: ordered })
 }
 const status = (counts = { ready: 1, leftover: 4 }) => ok({ folders: [FOLDER], folder: FOLDER, counts: { ...counts, reasons: {} }, files: [{ id: 10, name: 'Receipt.pdf', status: 'leftover', reason: 'does not start with a date in brackets, (YYYY) or (YYYY-MM-DD)' }] })
 
@@ -177,5 +182,92 @@ describe('naming the leftover PDFs', () => {
       api.generic['library.proposals'] = () => ok({ folder: null, counts: { proposed: 0, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 0, partial: 0, none: 0 } }, proposals: [] })
     })
     await within(region('2. What was found')).findByText('Nothing has been looked at yet.')
+  })
+
+  describe('sorting and the width of the name column', () => {
+    const names = () => within(region('2. What was found')).getAllByRole('row').slice(1).map(r => within(r).getAllByRole('textbox')[0]!.getAttribute('aria-label'))
+    const header = (name: string) => within(region('2. What was found')).getByRole('columnheader', { name: new RegExp(name) })
+
+    it('lists the surest first, and sorts by confidence either way or by file name from the headers', async () => {
+      const view = await show()
+      const found = region('2. What was found')
+      await within(found).findByText('Insurance_2023-05 (Maria Costa).pdf')
+      expect(calls(view, 'library.proposals')[0]![2]).toMatchObject({ group: 'ready', sort: 'confidence' })
+      expect(names()).toEqual(['Proposed name for Insurance_2023-05 (Maria Costa).pdf', 'Proposed name for Water.pdf'])  // (90% before 70%)
+      expect(header('Sure').getAttribute('aria-sort')).toBe('descending')
+      expect(header('File').getAttribute('aria-sort')).toBe('none')
+      fireEvent.click(within(header('Sure')).getByRole('button'))
+      await waitFor(() => expect(names()[0]).toBe('Proposed name for Water.pdf'))  // (70% before 90%)
+      expect(header('Sure').getAttribute('aria-sort')).toBe('ascending')
+      expect(calls(view, 'library.proposals').some(c => (c[2] as Record<string, unknown>).sort === 'confidence_asc')).toBe(true)
+      fireEvent.click(within(header('File')).getByRole('button'))
+      await waitFor(() => expect(header('File').getAttribute('aria-sort')).toBe('ascending'))
+      expect(calls(view, 'library.proposals').some(c => (c[2] as Record<string, unknown>).sort === 'name')).toBe(true)
+      expect(header('Sure').getAttribute('aria-sort')).toBe('none')
+      fireEvent.click(within(header('Sure')).getByRole('button'))  // (back to confidence: the surest first)
+      await waitFor(() => expect(header('Sure').getAttribute('aria-sort')).toBe('descending'))
+    })
+
+    it('keeps the ticks and the names typed when the order changes', async () => {
+      await show()
+      const found = region('2. What was found')
+      const water = (await within(found).findByText('Water.pdf')).closest('tr')!
+      fireEvent.change(within(water).getByLabelText('Proposed name for Water.pdf'), { target: { value: '(2024-03-12) Water (Aguas)' } })
+      fireEvent.click(within(water).getByRole('checkbox'))
+      fireEvent.click(within(header('Sure')).getByRole('button'))
+      await waitFor(() => expect(names()[0]).toBe('Proposed name for Water.pdf'))
+      const again = within(found).getByText('Water.pdf').closest('tr')!
+      expect((within(again).getByLabelText('Proposed name for Water.pdf') as HTMLInputElement).value).toBe('(2024-03-12) Water (Aguas)')
+      expect((within(again).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+    })
+
+    const nameColumn = () => region('2. What was found').querySelector('col[data-column="name"]') as HTMLElement
+    const width = () => parseInt(nameColumn().style.width, 10)
+    const handle = () => within(region('2. What was found')).getByRole('separator', { name: 'Resize the proposed name column' })
+
+    it('has a name column that is wide to start with, and a name box that fills it', async () => {
+      await show()
+      const found = region('2. What was found')
+      const box = await within(found).findByLabelText('Proposed name for Water.pdf')
+      expect(width()).toBeGreaterThanOrEqual(400)
+      expect(box.className).toMatch(/nameBox/)  // (not the narrow input every other form uses)
+    })
+
+    it('is resized by dragging its edge, stops at a minimum, and remembers the width', async () => {
+      localStorage.clear()
+      const view = await show()
+      await within(region('2. What was found')).findByText('Water.pdf')
+      const start = width()
+      fireEvent.mouseDown(handle(), { clientX: 500 })
+      fireEvent.mouseMove(document, { clientX: 700 })
+      expect(width()).toBe(start + 200)
+      fireEvent.mouseMove(document, { clientX: 100 })
+      expect(width()).toBe(160)  // (never narrower than a few words)
+      fireEvent.mouseMove(document, { clientX: 640 })
+      fireEvent.mouseUp(document)
+      const settled = width()
+      fireEvent.mouseMove(document, { clientX: 900 })
+      expect(width()).toBe(settled)  // (the drag is over)
+      view.unmount()
+      cleanup()
+      await show()
+      await within(region('2. What was found')).findByText('Water.pdf')
+      expect(width()).toBe(settled)  // (remembered)
+    })
+
+    it('is resized from the keyboard, and fits the longest name when the edge is double-clicked', async () => {
+      localStorage.clear()
+      await show()
+      await within(region('2. What was found')).findByText('Water.pdf')
+      const start = width()
+      fireEvent.keyDown(handle(), { key: 'ArrowRight' })
+      expect(width()).toBeGreaterThan(start)
+      fireEvent.keyDown(handle(), { key: 'ArrowLeft' })
+      expect(width()).toBe(start)
+      fireEvent.doubleClick(handle())
+      const longest = Math.max(...['(2023-05-17) Insurance (Maria Costa)', '(2024-03-12) Water (Águas do Vale)'].map(n => n.length))
+      expect(width()).toBeGreaterThanOrEqual(longest * 7)  // (room for every name shown)
+      expect(width()).toBeLessThan(2400)
+    })
   })
 })

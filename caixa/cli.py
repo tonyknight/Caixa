@@ -209,6 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
     proposing = library_commands.add_parser("proposals", help="the proposed names, with what each was read from")
     proposing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
     proposing.add_argument("--group", choices=["ready", "partial", "none"], help="only those with a date and an author (ready), one of them (partial), or neither (none)")
+    proposing.add_argument("--sort", choices=["confidence", "confidence_asc", "name"], default="confidence", help="the surest first (default), the least sure first, or by file name")
     proposing.add_argument("--state", choices=["proposed", "accepted", "edited", "skipped"], help="only these")
     proposing.add_argument("--min-confidence", type=float, help="only proposals at least this sure of (0 to 1)")
     proposing.add_argument("--limit", type=int, default=20, help="how many to list (default 20)")
@@ -1317,7 +1318,7 @@ def _cmd_library(args: argparse.Namespace) -> int:
         return 0
     if args.action == "proposals":
         service = _open(args, read_only=True)
-        told = service.library_proposals(args.folder, args.state, args.min_confidence, limit=args.limit, group=args.group)
+        told = service.library_proposals(args.folder, args.state, args.min_confidence, limit=args.limit, group=args.group, sort=args.sort)
         if args.json:
             _print_json(told)
             return 0

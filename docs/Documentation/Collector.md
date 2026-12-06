@@ -727,7 +727,7 @@ under the button, and the section reads again when the job ends. Nothing runs by
   a name; nothing is renamed); **2. What was found**, in three groups with counts, *Can be named* (a date and an author;
   the ones Caixa is sure of, 90% and over, are ticked), *Partly named* (finish the name as `(date) Subject (Author)`,
   then tick it; a name the import would not take cannot be ticked) and *Nothing found*, each row with an editable name,
-  how sure Caixa is, *Why* (each quote with its page and where it came from) and *Open* (the PDF over the page);
+  how sure Caixa is, *Why* (each quote with its page and where it came from) and *Open* (the PDF over the page); the list shows the surest first, and the *Sure* and *File* headers sort it (`caixa library proposals --sort`); the proposed-name column is as wide as you drag it (its edge, or the arrow keys; a double-click fits the longest name) and the name box grows with it;
   **3. Rename and import N** (`caixa library handoff`), behind a confirmation that says each original is deleted once
   it is filed, that this cannot be undone, and that tags a model made are removed while the tags in your file names
   stay; and **4. What is left**, with the naming convention and *Look again* for after you name some by hand. The
