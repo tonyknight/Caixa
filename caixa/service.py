@@ -1045,6 +1045,8 @@ class Service:
             from caixa.library.scan import scan as scan_library
 
             return scan_library(box, Path(job["source"]), progress)
+        if job["kind"] == "library-handoff":
+            return self._library_handoff(box, job, progress)
         if job["kind"] == "library-look":
             from caixa.library.analyze import look as look_library
 
@@ -1189,6 +1191,30 @@ class Service:
                 )
         undo.note_moves(box, result.pop("moved", []))
         return result
+
+    def _library_handoff(self, box: Box, job: dict[str, Any], progress: Callable[[Progress], None]) -> dict[str, Any]:
+        """The hand-off: the ticked proposals are accepted (or edited to the names typed), those files are renamed
+        in their folder, and then the folder's ready files go through the organized import, which deletes each
+        original once it is filed and scans the folder again (`library` in the result says what is left)."""
+        from caixa.library.rename import decide, rename
+
+        options = job.get("options") or {}
+        ticked = [int(i) for i in options.get("file_ids") or []]
+        names = {int(k): str(v) for k, v in (options.get("names") or {}).items()}
+        edited = 0
+        refused: list[dict[str, Any]] = []
+        for file_id in ticked:
+            said = decide(box, [file_id], "edited", names[file_id]) if file_id in names else decide(box, [file_id], "accepted")
+            edited += said["changed"] if file_id in names else 0
+            refused += [{"file_id": r["file_id"], "name": None, "why": r["why"]} for r in said["refused"]]
+        renamed = rename(box, [i for i in ticked if i not in {r["file_id"] for r in refused}], progress) if ticked else {"renamed": 0, "renames": [], "refused": []}
+        imported = self._execute_job(
+            box,
+            {"id": job["id"], "kind": "import", "collector": "pdf", "source": job["source"],
+             "options": self._options(self._collector("pdf"), {"organized_only": True})},
+            progress,
+        )  # fmt: skip
+        return {**imported, "renamed": renamed["renamed"], "edited": edited, "renames": renamed["renames"], "refused": refused + renamed["refused"]}
 
     @staticmethod
     def _library_follows_import(box: Box, source: Path, result: dict[str, Any], progress: Callable[[Progress], None]) -> None:
@@ -2489,6 +2515,54 @@ class Service:
             return decide(box, [int(i) for i in file_ids], state, name)
         except LibraryError as error:
             raise ServiceError("invalid_params", str(error)) from None
+
+    @method("library.handoff", write=True)
+    def library_handoff(
+        self,
+        folder: Optional[str] = None,
+        file_ids: Optional[list[int]] = None,
+        names: Optional[dict[str, str]] = None,
+        confirm: bool = False,
+    ) -> dict[str, Any]:
+        """Rename the ticked files and import the folder's ready ones, as one job: each of `file_ids` is accepted
+        (or edited to the name given for it in `names`, a map from the file's number) and renamed in its folder, then
+        the organized import files every ready file of the folder and DELETES each original once it is filed (it
+        cannot be undone, so `confirm` must be true); the folder is then scanned again and the result says what
+        was renamed, imported and is left (`library`)."""
+        from caixa.library.rename import check_name
+        from caixa.library.scan import LibraryError
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not confirm:
+            raise ServiceError(
+                "invalid_params",
+                "Renaming and importing deletes each original once it is filed in the box, and cannot be undone: "
+                "say so with confirm=true.",
+            )
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet: look at a folder first.")
+        ticked = [int(i) for i in (file_ids or [])]
+        typed = {int(k): v for k, v in (names or {}).items()}
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+            if chosen is None:
+                raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned: look at it first.")
+            counts = library.counts(int(chosen["id"]))
+            mine = {int(r["id"]) for r in library.db.execute("SELECT id FROM files WHERE folder_id = ?", (chosen["id"],))}
+        for number in ticked:
+            if number not in mine:
+                raise ServiceError("invalid_params", f"{number} is not a file of this folder.")
+        if set(typed) - set(ticked):
+            raise ServiceError("invalid_params", "A name was given for a file that is not ticked.")
+        try:
+            clean = {str(k): check_name(v) for k, v in typed.items()}
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        if not ticked and not counts["ready"]:
+            raise ServiceError("invalid_params", f"Nothing is ticked, and no PDF in {chosen['path']} is named for the import yet.")
+        options: dict[str, Any] = {"file_ids": ticked, "names": clean}
+        return self._enqueue("library-handoff", "pdf", str(chosen["path"]), options)
 
     @method("library.accept", write=True)
     def library_accept(self, min_confidence: float = 0.9, folder: Optional[str] = None) -> dict[str, Any]:

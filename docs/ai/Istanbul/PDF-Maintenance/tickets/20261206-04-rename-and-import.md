@@ -1,18 +1,19 @@
 ---
 id: 20261206-04-rename-and-import
-title: "Rename and import"
+title: Rename and import
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-06
 updated: 2026-12-06
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261206-03-look-for-names-in-one-go]
+depends_on:
+- 20261206-03-look-for-names-in-one-go
 subtasks: []
+plan_status: done
 ---
-
 ## Description
 
 `library.handoff` renames the ticked files (with edits), imports the folder's ready files with the organized import, scans again and reports what was renamed, imported and left; the import's warning says truly what happens to tags. Requirements R23, R24, D9.
@@ -35,9 +36,21 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: done
+Current task: 
 
+Design: `library.handoff(folder, file_ids, names, confirm)` is one job (`library-handoff`). Before a job is made it refuses without `confirm`, for a folder never scanned, a ticked number that is not a file of the folder, a name for a file that is not ticked, a name that cannot be a file name, and when nothing is ticked and no file of the folder is ready. The job accepts each ticked proposal (or edits it to the name given), renames those files in place (`rename`, with every refusal reported and the others going on), then runs the ordinary organized import of the folder (the import branch of the job runner, so undo records, the index and the rescan that says what is left all stay as they are). The result is the import's with `renamed`, `edited`, `renames` and `refused`. The truthful tags wording (tags a model made are removed, the tags in your file names stay) replaces "the box's existing tags are cleared" in the confirmation and the documentation. Command `caixa library handoff`.
+
+### T01: the job, the checks and the wording
+Files: `caixa/service.py`, `caixa/library/rename.py` (`check_name`), `web/src/client/locales.ts`, `docs/Documentation/Collector.md`, `tests/test_library_handoff.py` (new)
+Verify: `python -m pytest tests/test_library_handoff.py -q`
+- [ ] todo
+- [x] done
+### T02: command and protocol
+Files: `caixa/cli.py`, `tests/test_worker_protocol.py`, `tests/test_library_import.py`, `tests/test_library_handoff.py`
+Verify: `python -m pytest tests/test_library_handoff.py tests/test_worker_protocol.py tests/test_library_import.py -q`
+- [ ] todo
+- [x] done
 ## Completion report
 
 - **Outcome:**

@@ -213,6 +213,12 @@ def build_parser() -> argparse.ArgumentParser:
     proposing.add_argument("--min-confidence", type=float, help="only proposals at least this sure of (0 to 1)")
     proposing.add_argument("--limit", type=int, default=20, help="how many to list (default 20)")
     _box_argument(proposing)
+    handing = library_commands.add_parser("handoff", help="rename the files you tick (--name ID=NAME to edit a name) and import the folder's ready ones: each original is deleted once filed, and this cannot be undone")
+    handing.add_argument("file_ids", nargs="*", type=int, help="the numbers 'proposals' shows (#N) to rename (default: none, only import)")
+    handing.add_argument("--name", action="append", default=[], metavar="ID=NAME", help="the name to give a ticked file, without .pdf")
+    handing.add_argument("--folder", help="the scanned folder (default: the one scanned last)")
+    handing.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(handing)
     importing = library_commands.add_parser("import", help="import the files named for the organized import: each original is deleted once it is filed, and this cannot be undone")
     importing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
     importing.add_argument("--yes", action="store_true", help="do not ask first")
@@ -1202,6 +1208,45 @@ def _cmd_library(args: argparse.Namespace) -> int:
             return 1
         finally:
             service.close()
+        return 0
+    if args.action == "handoff":
+        service = _open(args)
+        try:
+            typed = {}
+            for pair in args.name:
+                number, _, text = pair.partition("=")
+                typed[number.strip()] = text
+            if not args.yes:
+                told = service.library_status(args.folder, limit=0)
+                ready = told["counts"]["ready"] if told["folder"] else 0
+                answer = input(
+                    f"Rename {_plural(len(args.file_ids), 'PDF')} and import them with the {ready} already named? Each original is "
+                    "DELETED from its folder once it is filed and this cannot be undone; tags a model made are removed, "
+                    "the tags in your file names stay. [y/N] "
+                )
+                if answer.strip().lower() not in ("y", "yes"):
+                    print("Nothing was renamed or imported: the originals are deleted once filed, and that cannot be undone (tags in your file names stay).")
+                    return 1
+            job = service.library_handoff(args.folder, args.file_ids, typed, True)
+            done = service.wait(job["id"])
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['renamed'], 'PDF')} renamed.")
+        for refused in found["refused"]:
+            print(f"  not renamed: #{refused['file_id']} {refused.get('name') or ''}: {refused['why']}")
+        print(f"{_plural(found['inserted'], 'PDF')} imported, {_plural(found.get('originals_removed', 0), 'original')} deleted.")
+        if found.get("library"):
+            print(f"Left in {found['library']['folder']}: {found['library']['leftover']} not named yet, {found['library']['ready']} ready.")
         return 0
     if args.action == "import":
         service = _open(args)

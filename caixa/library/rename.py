@@ -52,6 +52,9 @@ def _name(text: str) -> str:
     return name
 
 
+check_name = _name  # (the service checks a typed name before it makes a job)
+
+
 def decide(box: Box, file_ids: Sequence[int], state: str, name: Optional[str] = None) -> dict[str, Any]:
     """Set the state of the proposals of these files; `edited` takes the name typed (for one file). Returns
     `changed` and the `refused` (a file with no proposal)."""
@@ -284,4 +287,4 @@ def undo(box: Box, rename_id: Optional[int] = None) -> dict[str, Any]:
     return {"restored": str(old), "rename": int(row["id"])}
 
 
-__all__ = ["accept_confident", "decide", "listed_file", "rename", "renames", "undo"]
+__all__ = ["accept_confident", "check_name", "decide", "listed_file", "rename", "renames", "undo"]
