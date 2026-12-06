@@ -246,7 +246,7 @@ def run_trial(
                 return {"answer": found.answer, "seconds": round(time.monotonic() - began_one, 2)}
 
             def save(item: Item, future: Any) -> None:
-                item_id, _, name_date, name_author, _ = item
+                item_id, document, name_date, name_author, _ = item
                 seen = future.result()
                 state["done"] += 1
                 if "answer" not in seen:
@@ -265,7 +265,7 @@ def run_trial(
                         model_date=model_date, model_author=model_author, date_agrees=agrees[0],
                         author_agrees=agrees[1], seconds=seen["seconds"],
                     )  # fmt: skip
-                progress(Progress("trying", state["done"], len(chosen), item_id))
+                progress(Progress("trying", state["done"], len(chosen), document.filename if document else item_id))
                 if state["in_a_row"] >= FAILURES:
                     state["stopped"] = True
 
