@@ -2708,7 +2708,7 @@ class Service:
 
         box = self._require_box()
         try:
-            return maintenance.groups(box, task, identities)
+            return {**maintenance.groups(box, task, identities), "readiness": maintenance.readiness(box)}
         except ValueError as error:
             raise ServiceError("invalid_params", str(error)) from None
 

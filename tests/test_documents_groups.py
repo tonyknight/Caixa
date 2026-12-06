@@ -146,6 +146,7 @@ def test_the_groups_are_a_read_only_call_with_a_refusal_for_an_unknown_task(box:
     try:
         told = quiet.call("maintenance.groups", {"task": "summary"})
         assert told["totals"]["documents"] > 0
+        assert set(told["readiness"]) == {"documents", "with_text", "with_summary", "with_embeddings"}  # (the header's numbers)
         with pytest.raises(ServiceError) as refused:
             quiet.call("maintenance.groups", {"task": "dream"})
         assert refused.value.kind == "invalid_params"
