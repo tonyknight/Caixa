@@ -137,6 +137,13 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **Errors:** I could not see the maintainer's box, so the black window is explained by what I could reproduce (links to people pages that were not drawn), not by the window itself; if a document still will not open after **Update the pages**, that is something else and needs the file's path. The same missing-page links exist after any PDF import that finds a new author (the earlier project's), and are covered here only for organized imports from this tab; the tile of a person whose page is missing still opens a blank page until the pages are updated.
 - **Verify:** `python -m pytest -q` (2630 passed) and `cd web && npx vitest run` (396 passed, including a real browser doing Shift-click and Start over) green at close.
 
+### 20261207-02-a-new-look-clears-the-old-results — A new look clears the old results
+
+- **Outcome:** Starting a look now empties step 2 at once, when the worker has accepted it: what was found, the ticks, the names typed, what was said and the Update the pages offer all go, and a line says Caixa is looking; nothing of an earlier run is read or shown while it runs. When the look ends, however it ends (done, cancelled or failed part way), step 2 shows what that look found, for that folder only. A look the worker refuses (a folder that is not one) leaves the page as it was. Every read and action in the section (status, proposals, hand-off, start over) now names the folder last looked at, where it used to take the newest scanned, which is what let an old folder's results show.
+- **Files:** `web/src/client/pages/LeftoversSection.tsx`, `web/src/client/locales.ts`, `caixa/data/web`, `web/tests/leftovers-section.test.tsx`
+- **Errors:** none. Only the front end changed, so the Python suite was not re-run in full: the tests that check the built window, the web server and the protocol passed (54), and the whole web suite passed (401, including the real-browser tests).
+- **Verify:** `cd web && npx vitest run` (401 passed).
+
 ---
 
 ## Errors and deviations
@@ -158,6 +165,7 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **20261206-06-browser-tests-and-documentation**: none beyond those of ticket 05; the PDF page's selection bar still has *Read text* and *Read with model* from the earlier project: the second can read, rename and refile a document that is not organized, so it is the one place a model can still change a document from the window, which D5 says the Maintenance tab never does; left for the maintainer to decide whether it should become a summary trial there
 - **20261206-07-sort-leftovers-by-confidence-and-a-wider-proposed**: none. The default order of `library.proposals` changed from the folder's order to the surest first, as asked; the store's own default is still the folder's order, so the rename and hand-off code is unaffected.
 - **20261207-01-start-over-update-the-pages-after-an-import-and**: I could not see the maintainer's box, so the black window is explained by what I could reproduce (links to people pages that were not drawn), not by the window itself; if a document still will not open after **Update the pages**, that is something else and needs the file's path. The same missing-page links exist after any PDF import that finds a new author (the earlier project's), and are covered here only for organized imports from this tab; the tile of a person whose page is missing still opens a blank page until the pages are updated.
+- **20261207-02-a-new-look-clears-the-old-results**: none. Only the front end changed, so the Python suite was not re-run in full: the tests that check the built window, the web server and the protocol passed (54), and the whole web suite passed (401, including the real-browser tests).
 
 ---
 
@@ -296,6 +304,13 @@ ticket below by hand.
 - Try: A box with no people pages is offered nothing; a finished hand-off has the box read again like an import
 - Try: Shift-click ticks or unticks the run from the file clicked before to this one, skipping names the import would not take; a Shift-click with no start ticks one; the start is forgotten when the list changes
 - Try: Shown in a real browser
+
+### 20261207-02-a-new-look-clears-the-old-results — A new look clears the old results
+
+- Try: Starting a look empties step 2 at once (what was found, the ticks, the names typed, what was said, the Update the pages offer) and says it is looking; the old results are not read or shown meanwhile
+- Try: When the look ends, whatever its outcome (done, cancelled or failed part way), step 2 shows what that look found for that folder only
+- Try: A look that could not start leaves step 2 as it was
+- Try: Everything the section reads or does (status, proposals, hand-off, start over) is for the folder last looked at, not the newest scanned
 
 ---
 

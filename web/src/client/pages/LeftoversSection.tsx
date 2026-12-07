@@ -88,12 +88,18 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   const seen = useRef(new Set<number>())
   const kind = useRef<'look' | 'handoff' | 'update'>('look')
   const anchor = useRef<number | undefined>(undefined)  // (where a run to tick with Shift began)
+  const scope = useRef<string | undefined>(undefined)  // (the folder shown: the one last looked at; none yet means the newest scanned)
+  const looking = useRef(false)  // (a look is running: nothing of an earlier run is read or shown meanwhile)
+  const [lookingNow, setLookingNow] = useState(false)
 
   const load = useCallback(async (which: Group, order: Sort) => {
+    if (looking.current) return
+    const where = scope.current ? { folder: scope.current } : {}
     const [found, proposals] = await Promise.all([
-      store.api.call<Status>('library.status', { status: 'leftover', limit: 50 }),
-      store.api.call<Review>('library.proposals', { group: which, limit: MOST, sort: order }),
+      store.api.call<Status>('library.status', { status: 'leftover', limit: 50, ...where }),
+      store.api.call<Review>('library.proposals', { group: which, limit: MOST, sort: order, ...where }),
     ])
+    if (looking.current) return
     if (found.ok) setStatus(found.result)
     if (proposals.ok) {
       setReview(proposals.result)
@@ -107,12 +113,24 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   useEffect(() => { void store.api.call<Tools>('maintenance.tools').then(reply => { if (reply.ok) setTools(reply.result) }) }, [store])
   useEffect(() => { if (status?.folder && folder === '') setFolder(status.folder.path) }, [status, folder])
 
+  /** Nothing of an earlier run stays on the page: what was found, the ticks, the names typed and what was said. */
+  const clearResults = () => {
+    setStatus(undefined); setReview(undefined); setTicks({}); setNames({}); seen.current = new Set(); anchor.current = undefined
+    setOutcome(undefined); setRefused([]); setHandedOff(false); setPagesWaiting(false); setPagesNote(undefined); setGroup('ready')
+  }
   const start = async (method: string, params: Record<string, unknown>, what: 'look' | 'handoff') => {
     const reply = await store.api.call<Job>(method, params)
-    if (reply.ok) { setFailure(undefined); setOutcome(undefined); kind.current = what; setJobId(reply.result.id) } else setFailure(reply.error.message)
+    if (!reply.ok) return void setFailure(reply.error.message)
+    setFailure(undefined); setOutcome(undefined); kind.current = what; setJobId(reply.result.id)
+    if (what === 'look') {  // a new pass: step 2 is emptied first, and shows only what this look finds
+      looking.current = true; setLookingNow(true)
+      scope.current = String(params.folder)
+      clearResults()
+    }
   }
   const done = useCallback((job: Job) => {
-    if (job.status !== 'done') return
+    if (kind.current === 'look') { looking.current = false; setLookingNow(false) }  // (however it ended: what it found is shown)
+    if (job.status !== 'done') { if (kind.current === 'look') void load(group, sort); return }
     const result = (job.result ?? {}) as unknown as Result
     if (kind.current === 'update') { setPagesNote(t('mt.l.pages.done')); setPagesWaiting(false); return }
     if (kind.current === 'look') {
@@ -133,10 +151,10 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
     if (reply.result.job) { kind.current = 'update'; setJobId(reply.result.job.id) } else { setPagesNote(t('mt.l.pages.upToDate')); setPagesWaiting(false) }
   }
   const startOver = async () => {
-    const reply = await store.api.call('library.forget', {})
+    const reply = await store.api.call('library.forget', scope.current ? { folder: scope.current } : {})
     if (!reply.ok) return void setFailure(reply.error.message)
-    setFailure(undefined); setTicks({}); setNames({}); seen.current = new Set(); anchor.current = undefined
-    setOutcome(undefined); setRefused([]); setHandedOff(false); setJobId(undefined); setPagesWaiting(false); setPagesNote(undefined); setGroup('ready')
+    setFailure(undefined); setJobId(undefined)
+    clearResults()
     await load('ready', sort)
   }
   /** Tick one file; with Shift held, tick or untick the whole run from the one clicked before to this one (the files
@@ -158,7 +176,7 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   const handOff = async () => {
     setAsking(false)
     const edited = Object.fromEntries(ticked.filter(id => names[id] !== undefined).map(id => [id, names[id]]))
-    await start('library.handoff', { file_ids: ticked, names: edited, confirm: true }, 'handoff')
+    await start('library.handoff', { file_ids: ticked, names: edited, confirm: true, ...(scope.current ? { folder: scope.current } : {}) }, 'handoff')
   }
   const drag = (event: ReactMouseEvent) => {
     event.preventDefault()
@@ -204,8 +222,9 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
 
       <div className={css.card} role="region" aria-label={t('mt.l.step2')}>
         <h3>{t('mt.l.step2')}</h3>
-        {!status?.folder && <p>{t('mt.l.none')}</p>}
-        {status?.folder && counts && (
+        {lookingNow && <p role="status">{t('mt.l.looking')}</p>}
+        {!lookingNow && !status?.folder && <p>{t('mt.l.none')}</p>}
+        {!lookingNow && status?.folder && counts && (
           <>
             <div className={css.nav} role="tablist" aria-label={t('mt.l.step2')}>
               {GROUPS.map(g => (

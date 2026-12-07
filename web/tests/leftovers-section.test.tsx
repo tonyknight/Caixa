@@ -379,4 +379,94 @@ describe('naming the leftover PDFs', () => {
       expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([true, false, false, true, false])
     })
   })
+
+  describe('a new look starts from nothing', () => {
+    const OTHER = { id: 2, path: '/other', scanned_at: '2026-12-08T10:00:00+00:00' }
+    const NEW_ROWS = [row(31, 'Fresh.pdf', '(2025-01-02) Fresh (Maria Costa)', 0.9, 'ready')]
+    const byFolder = (api: import('./fake-api.ts').FakeApi, scanned: { value: boolean }) => {
+      api.generic['library.proposals'] = (params) => {
+        if (params.folder === '/other') return ok({ folder: OTHER, counts: { proposed: 1, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: scanned.value ? 1 : 0, partial: 0, none: 0 } }, proposals: scanned.value ? NEW_ROWS : [] })
+        return proposals(params)
+      }
+      api.generic['library.status'] = (params) => params.folder === '/other'
+        ? ok({ folders: [FOLDER, OTHER], folder: scanned.value ? OTHER : null, counts: { ready: 0, leftover: 1, reasons: {} }, files: [] })
+        : status()
+    }
+    const lookAt = async (path: string) => {
+      const folder = region('1. Folder')
+      fireEvent.change(await within(folder).findByLabelText('Folder of PDFs to name'), { target: { value: path } })
+      fireEvent.click(within(folder).getByRole('button', { name: 'Look for names' }))
+    }
+
+    it('clears step 2 at once when a look starts, says it is looking, and shows only the new folder when it ends', async () => {
+      const scanned = { value: false }
+      const view = await show((api) => { byFolder(api, scanned) })
+      const found = region('2. What was found')
+      const old = (await within(found).findByText('Water.pdf')).closest('tr')!
+      fireEvent.click(within(old).getByRole('checkbox'))  // (a tick from the old run)
+      await lookAt('/other')
+      await waitFor(() => expect(calls(view, 'library.look')).toHaveLength(1))
+      expect(calls(view, 'library.look')[0]![2]).toEqual({ folder: '/other' })
+      expect(within(found).queryByText('Water.pdf')).toBeNull()  // (nothing of the old run)
+      expect(within(found).queryByRole('tab')).toBeNull()
+      expect(within(found).getByText('Looking at the folder. What it finds will appear here.')).toBeTruthy()
+      expect((within(region('3. Rename and import')).queryByRole('button', { name: /^Rename and import/ }) as HTMLButtonElement | null)?.disabled ?? true).toBe(true)
+      scanned.value = true
+      await view.emit('job.finished', { ...job({ id: 41, kind: 'library-look', status: 'done', result: { scan: { seen: 1 }, ready: 0, leftover: 1, analyzed: 1 } as never }), job: 41 })
+      await within(found).findByText('Fresh.pdf')
+      expect(within(found).queryByText('Water.pdf')).toBeNull()
+      expect(calls(view, 'library.proposals').some(c => (c[2] as Record<string, unknown>).folder === '/other')).toBe(true)  // (asked for this folder, not the newest)
+      expect(within(found).queryByText('Looking at the folder. What it finds will appear here.')).toBeNull()
+      const fresh = within(found).getByText('Fresh.pdf').closest('tr')!
+      expect((within(fresh).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)  // (ticked afresh: sure, and nothing carried over)
+    })
+
+    it('leaves step 2 as it was when the look could not start', async () => {
+      await show((api) => { api.generic['library.look'] = () => ({ ok: false, error: { code: -32000, message: '/nowhere is not a folder.', kind: 'invalid_params' } }) })
+      const found = region('2. What was found')
+      await within(found).findByText('Water.pdf')
+      await lookAt('/nowhere')
+      await screen.findByText('Something went wrong: /nowhere is not a folder.')
+      expect(within(found).getByText('Water.pdf')).toBeTruthy()
+      expect(within(found).queryByText(/Looking at the folder/)).toBeNull()
+    })
+
+    it('clears it for the same folder too, and reads what the look found when it ends', async () => {
+      const view = await show()
+      const found = region('2. What was found')
+      const typed = (await within(found).findByText('Water.pdf')).closest('tr')!
+      fireEvent.change(within(typed).getByLabelText('Proposed name for Water.pdf'), { target: { value: '(2024-03-12) Typed (Aguas)' } })
+      await lookAt('/library')
+      await waitFor(() => expect(calls(view, 'library.look')).toHaveLength(1))
+      expect(within(found).queryByText('Water.pdf')).toBeNull()
+      await view.emit('job.finished', { ...job({ id: 41, kind: 'library-look', status: 'done', result: { scan: { seen: 4 }, ready: 1, leftover: 4, analyzed: 0 } as never }), job: 41 })
+      const again = (await within(found).findByText('Water.pdf')).closest('tr')!
+      expect((within(again).getByLabelText('Proposed name for Water.pdf') as HTMLInputElement).value).toBe('(2024-03-12) Water (Águas do Vale)')  // (what was typed is gone)
+    })
+
+    it('shows what a look found even when it was cancelled part way', async () => {
+      const view = await show()
+      const found = region('2. What was found')
+      await within(found).findByText('Water.pdf')
+      await lookAt('/library')
+      await waitFor(() => expect(calls(view, 'library.look')).toHaveLength(1))
+      const before = calls(view, 'library.proposals').length
+      await view.emit('job.finished', { ...job({ id: 41, kind: 'library-look', status: 'cancelled', result: null }), job: 41 })
+      await waitFor(() => expect(calls(view, 'library.proposals').length).toBeGreaterThan(before))
+      expect(await within(found).findByText('Water.pdf')).toBeTruthy()
+      expect(within(found).queryByText(/Looking at the folder/)).toBeNull()
+    })
+
+    it('hands off and starts over for the folder it is showing', async () => {
+      const scanned = { value: true }
+      const view = await show((api) => { byFolder(api, scanned); api.generic['library.forget'] = () => ok({ forgotten: 1, folder: '/other' }) })
+      await lookAt('/other')
+      await waitFor(() => expect(calls(view, 'library.look')).toHaveLength(1))
+      await view.emit('job.finished', { ...job({ id: 41, kind: 'library-look', status: 'done', result: { scan: { seen: 1 }, ready: 0, leftover: 1, analyzed: 1 } as never }), job: 41 })
+      await within(region('2. What was found')).findByText('Fresh.pdf')
+      fireEvent.click(within(region('1. Folder')).getByRole('button', { name: 'Start over' }))
+      await waitFor(() => expect(calls(view, 'library.forget')).toHaveLength(1))
+      expect(calls(view, 'library.forget')[0]![2]).toEqual({ folder: '/other' })
+    })
+  })
 })
