@@ -344,6 +344,81 @@ MIGRATION_7 = """
 ALTER TABLE document_fields ADD COLUMN verified INTEGER CHECK (verified IN (0, 1));
 """
 
+# Version 8: identities (InterfaceUpdates). Every person of the box is an identity with a kind:
+# a person, a business or an organization. An item's links gain `author` (who wrote a document;
+# a document's `sender` link becomes its `author`) and `named` (a name in a file name or a tag);
+# SQLite cannot change a CHECK, so `item_people` is made again. `found_names` holds every name an
+# import found that could be an identity, until it is matched to one, made into one, or kept as a
+# tag; `found_name_items` says which items each came from, so one decision links them all.
+MIGRATION_8 = """
+ALTER TABLE people ADD COLUMN kind TEXT NOT NULL DEFAULT 'person'
+    CHECK (kind IN ('person', 'business', 'organization'));
+
+CREATE TABLE item_people_8 (
+    item_id TEXT NOT NULL REFERENCES items (id),
+    person_id INTEGER NOT NULL REFERENCES people (id),
+    role TEXT NOT NULL CHECK (role IN ('sender', 'recipient', 'participant', 'depicted',
+        'mentioned', 'author', 'named')),
+    PRIMARY KEY (item_id, person_id, role)
+);
+INSERT OR IGNORE INTO item_people_8 (item_id, person_id, role)
+    SELECT item_id, person_id,
+        CASE WHEN role = 'sender' AND item_id IN (SELECT item_id FROM documents) THEN 'author'
+        ELSE role END
+    FROM item_people;
+DROP TABLE item_people;
+ALTER TABLE item_people_8 RENAME TO item_people;
+CREATE INDEX item_people_by_person ON item_people (person_id, role);
+
+CREATE TABLE found_names (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    normalized TEXT NOT NULL,
+    source TEXT NOT NULL
+        CHECK (source IN ('author', 'filename_tag', 'photo_tag', 'video_tag', 'handle')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'matched', 'tag')),
+    person_id INTEGER REFERENCES people (id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    UNIQUE (source, normalized)
+);
+CREATE INDEX found_names_by_status ON found_names (status, source);
+
+CREATE TABLE found_name_items (
+    found_name_id INTEGER NOT NULL REFERENCES found_names (id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    PRIMARY KEY (found_name_id, item_id, role)
+);
+CREATE INDEX found_name_items_by_item ON found_name_items (item_id);
+"""
+
+# Version 9: full-text search of messages and mail (InterfaceUpdates D20). `items_fts` holds its own
+# copy of each item's text (the documents have `documents_fts`) with the item's rowid as its own, so a
+# change is kept by triggers and a delete is by rowid. (An index over `items` itself is not safe: its
+# key is text, so its rowids may change if the database is ever compacted.) The documents' own items
+# are left out: their pages are indexed by `documents_fts`. Items already in the box are indexed now.
+MIGRATION_9 = """
+CREATE VIRTUAL TABLE items_fts USING fts5(
+    text, item_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER items_indexed AFTER INSERT ON items
+WHEN new.type != 'document' AND new.text IS NOT NULL AND new.text != '' BEGIN
+    INSERT INTO items_fts (rowid, text, item_id) VALUES (new.rowid, new.text, new.id);
+END;
+CREATE TRIGGER items_unindexed AFTER DELETE ON items BEGIN
+    DELETE FROM items_fts WHERE rowid = old.rowid;
+END;
+CREATE TRIGGER items_reindexed AFTER UPDATE OF text, type ON items BEGIN
+    DELETE FROM items_fts WHERE rowid = old.rowid;
+    INSERT INTO items_fts (rowid, text, item_id)
+        SELECT new.rowid, new.text, new.id
+        WHERE new.type != 'document' AND new.text IS NOT NULL AND new.text != '';
+END;
+INSERT INTO items_fts (rowid, text, item_id)
+    SELECT rowid, text, id FROM items WHERE type != 'document' AND text IS NOT NULL AND text != '';
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -352,6 +427,8 @@ MIGRATIONS: list[tuple[int, str]] = [
     (5, MIGRATION_5),
     (6, MIGRATION_6),
     (7, MIGRATION_7),
+    (8, MIGRATION_8),
+    (9, MIGRATION_9),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
 

@@ -4,7 +4,7 @@ Caixa serves its own window (see `caixa.web`): one Python process holds the serv
 web server, so nothing else needs to be installed or started. The box that was open last time
 opens again unless another is named.
 
-What a running Caixa is (its process, port and sign-in link) is kept in `serve.json` in Caixa's
+What a running Caixa is (its process, port and address) is kept in `serve.json` in Caixa's
 per-user folder, readable only by its owner, so that `caixa serve` run again opens the same window
 and `caixa serve --stop` can end it from another terminal.
 """
@@ -160,8 +160,10 @@ def run(options: Options, until: Callable[[], bool] = _never, out: Any = None) -
     `caixa serve --stop`) ends it too."""
     from caixa.web import CaixaServer
 
+    shown = out or sys.stdout  # (taken now: a job running while the box opens takes over sys.stdout)
+
     def say(text: str) -> None:
-        print(text, file=out or sys.stdout, flush=True)
+        print(text, file=shown, flush=True)
 
     home = caixa_home()
     if options.stop:

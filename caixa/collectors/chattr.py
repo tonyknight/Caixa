@@ -37,6 +37,7 @@ from chattr.translation import TranslationError, translate_archive
 from caixa import owner as owner_file
 from caixa import settings as box_settings
 from caixa import translation
+from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
 from caixa.box import Box
 from caixa.collectors import inputs
 from caixa.collectors.base import CollectorInfo, Preview, Progress, RunResult
@@ -44,6 +45,7 @@ from caixa.collectors.inputs import InputError
 from caixa.collectors.messages import alias_kind, sync_chattr
 from caixa.collectors.options import defaults
 from caixa.documents.people import person_links
+from caixa.dashboard import overview
 from caixa.documents.view import index_links
 
 #: Importers put the files they extract in a working folder inside `.caixa/` (one per kind).
@@ -669,6 +671,9 @@ class _Chattr:
         self, box: Box, settings: Settings, progress: Callable[[Progress], None]
     ) -> RunResult:
         """Draw every page into the box, bring the master up to date, drop pages nobody needs."""
+        from caixa.documents.people import link_documents
+
+        link_documents(box, announce=False)  # (what the pages say of documents is up to date first)
         before = self._page_files(box)
         incoming = box.caixa_dir / INCOMING
 
@@ -706,12 +711,14 @@ class _Chattr:
             summaries=summaries,
             subcategories=subcategories,
             links=index_links(box),
+            overview=overview(box),
             page_links=person_links(box),  # the documents by or naming each person
             workers=workers,
             page_progress=lambda done, total: progress(
                 Progress("rendering", done, total, f"Writing the pages ({_workers(workers)})")
             ),
         )
+        self._document_pages(box)  # (they carry the index's sidebar, counts and all)
         if published and published.drawn:
             d = published.drawn
             progress(Progress(
@@ -733,6 +740,9 @@ class _Chattr:
             synced = sync_chattr(master, commands.central_database(settings), pages)
         self._remove_stale(box, before - self._page_files(box))
         progress(Progress("syncing", message=f"Box updated · {_took(started)}", summary=True))
+        # The index was drawn before the master knew this import: what it shows from the master
+        # (recently added, the kinds, the names waiting) is drawn again now.
+        self._draw_index(box, box.work_dir("chattr"))
         unresolved = [f"{h.service}: {h.identifier}" for h in synced.unresolved]
         progress(Progress("done", synced.inserted + synced.updated + synced.unchanged))
         return RunResult(
@@ -817,6 +827,16 @@ class _Chattr:
         ]
 
     @staticmethod
+    def _document_pages(box: Box) -> None:
+        """Draw the document pages again once the index is drawn: they carry its sidebar."""
+        from caixa.documents.view import pdf_count
+
+        if pdf_count(box):
+            from caixa.documents.pages import draw_documents
+
+            draw_documents(box)
+
+    @staticmethod
     def _sorting(
         box: Box,
     ) -> tuple[dict[str, str], dict[str, Any], dict[str, tuple[str, str]]]:
@@ -841,6 +861,23 @@ class _Chattr:
             }
         return categories, subcategories, summaries
 
+    def _draw_index(self, box: Box, root: Path) -> None:
+        """Draw the index alone, and the document pages that carry its sidebar, from what the
+        master holds now."""
+        categories, subcategories, summaries = self._sorting(box)
+        commands.publish_index(
+            self._settings(root),
+            out=box.root,
+            attachments_dirs=[box.caixa_dir / INCOMING / stage for stage in STAGES],
+            categories=categories,
+            title=box.name,
+            summaries=summaries,
+            subcategories=subcategories,
+            links=index_links(box),
+            overview=overview(box),
+        )
+        self._document_pages(box)
+
     def refresh(
         self, box: Box, progress: Callable[[Progress], None], scope: str = "pages"
     ) -> RunResult:
@@ -853,17 +890,7 @@ class _Chattr:
         if scope == "index":
             progress(Progress("rendering", message="Writing the people page"))
             started = time.monotonic()
-            categories, subcategories, summaries = self._sorting(box)
-            commands.publish_index(
-                self._settings(root),
-                out=box.root,
-                attachments_dirs=[box.caixa_dir / INCOMING / stage for stage in STAGES],
-                categories=categories,
-                title=box.name,
-                summaries=summaries,
-                subcategories=subcategories,
-                links=index_links(box),
-            )
+            self._draw_index(box, root)
             progress(
                 Progress(
                     "rendering", message=f"People page written · {_took(started)}", summary=True

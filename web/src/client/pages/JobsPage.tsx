@@ -7,6 +7,20 @@ import css from '../caixa.module.css'
 
 const ACTIVE = new Set(['queued', 'running'])
 
+/** What a time-boxed OCR or reading run reports (see `caixa.documents.limits`). */
+interface TimeBoxed { readonly done: number; readonly remaining: number; readonly stopped_by: string }
+const STOPS: Readonly<Record<string, CaixaKey>> = { documents: 'jobs.stop.documents', minutes: 'jobs.stop.minutes', failures: 'jobs.stop.failures', unavailable: 'jobs.stop.unavailable', finished: 'jobs.stop.finished' }
+/** What a scan of a folder of PDFs reports (see `caixa.library.scan`). */
+interface LibraryScan { readonly seen: number; readonly ready: number; readonly leftover: number; readonly new: number; readonly changed: number; readonly gone: number }
+/** What renaming in place reports (see `caixa.library.rename`). */
+interface LibraryRenamed { readonly renamed: number; readonly refused: readonly unknown[] }
+const scanText = (r: LibraryScan) => ({ seen: r.seen, ready: r.ready, left: r.leftover, fresh: r.new, changed: r.changed, gone: r.gone })
+const boxed = (job: Job): boolean => (job.kind === 'documents-reprocess' || job.kind === 'documents-enrich' || job.kind === 'library-analyze') && typeof (job.result as unknown as TimeBoxed | null)?.remaining === 'number'
+const boxedLine = (t: ReturnType<typeof useT>, run: TimeBoxed): string => {
+  const why = t(STOPS[run.stopped_by] ?? STOPS['finished']!)
+  return run.remaining > 0 ? t('jobs.timeBoxed', { done: run.done, left: run.remaining, why }) : t('jobs.timeBoxedNone', { done: run.done, why })
+}
+
 function Log({ job }: { job: Job }) {
   const store = useStore()
   const t = useT()
@@ -37,7 +51,11 @@ function Details({ job }: { job: Job }) {
       {job.result && job.kind === 'mail-read' && <><h3>{t('jobs.result')}</h3><p>{t('jobs.mailRead', { mails: (job.result as unknown as MailReadResult).mails })}</p></>}
       {job.result && (job.kind === 'mail-clean' || job.kind === 'mail-reduce') && <><h3>{t('jobs.result')}</h3><p>{t('jobs.mailClean', { mails: (job.result as unknown as CleanWritten).mails, left: (job.result as unknown as CleanWritten).left_out })}</p></>}
       {job.result && job.kind === 'mail-summarize' && <><h3>{t('jobs.result')}</h3><p>{t('jobs.summaries', { written: (job.result as unknown as { written: number }).written, left: (job.result as unknown as { left: number }).left })}</p></>}
-      {job.result && job.kind !== 'mail-read' && job.kind !== 'mail-clean' && job.kind !== 'mail-reduce' && job.kind !== 'mail-summarize' && <><h3>{t('jobs.result')}</h3><p>{t('import.report.counts', { inserted: job.result.inserted, updated: job.result.updated, unchanged: job.result.unchanged })}</p></>}
+      {job.result && job.kind === 'library-scan' && <><h3>{t('jobs.result')}</h3><p>{t('jobs.libraryScan', scanText(job.result as unknown as LibraryScan))}</p></>}
+      {job.result && job.kind === 'library-rename' && <><h3>{t('jobs.result')}</h3><p>{t('jobs.libraryRenamed', { renamed: (job.result as unknown as LibraryRenamed).renamed, refused: (job.result as unknown as LibraryRenamed).refused.length })}</p></>}
+      {job.result && boxed(job) && <><h3>{t('jobs.result')}</h3><p>{boxedLine(t, job.result as unknown as TimeBoxed)}</p></>}
+      {job.result && !boxed(job) && job.kind !== 'library-scan' && job.kind !== 'library-rename' && job.kind !== 'mail-read' && job.kind !== 'mail-clean' && job.kind !== 'mail-reduce' && job.kind !== 'mail-summarize' && <><h3>{t('jobs.result')}</h3><p>{t('import.report.counts', { inserted: job.result.inserted, updated: job.result.updated, unchanged: job.result.unchanged })}</p></>}
+      {job.result && job.kind === 'import' && (job.result as unknown as { library?: { leftover: number; ready: number } }).library && <p>{t('jobs.libraryLeft', { left: (job.result as unknown as { library: { leftover: number } }).library.leftover, ready: (job.result as unknown as { library: { ready: number } }).library.ready })}</p>}
       {job.kind === 'mail-import' && (() => {
         const said = (job.result as unknown as { summaries?: { written: number; reason?: string | null } } | null)?.summaries
         return said && !said.written && said.reason && said.reason !== 'nothing_new' ? <p>{t(`mail.summaries.${said.reason}` as never)}</p> : null

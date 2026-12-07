@@ -1,18 +1,17 @@
-"""The document pages: one page of cards for each year and author, and one for the documents
-waiting in `Unrecognized/`, drawn by Caixa with its own templates on Chattr's base (the same Nord
-look, light and dark).
+"""The documents' page, drawn by Caixa with its own templates on Chattr's base (the same Nord look,
+light and dark).
 
-    Documents/PDF/<YYYY>/<Author>/<Author>.html        that author's documents of that year
-    Documents/PDF/Unrecognized/Unrecognized.html       those whose author or date is not known yet
+    Documents/PDF/PDF.html                  every document, as a row (see `caixa.documents.view`)
+    Documents/PDF/.data/documents-<n>.js    the rows past the page's first screen
 
-A page sits beside its documents, so every link is relative and the pages work opened from disk.
-Each card shows what is known about one document (title, date at its precision, author, type and
-category, tags, its name in the box and the one it came with, the summary marked as a model's, and
-how it was read and checked) and **Open**, which shows the PDF over the page (`document.js`), or
-links to it without scripts.
+The files stay filed by year and author on disk (`Documents/PDF/<YYYY>/<Author>/`), but no page is
+drawn for an author: a row says what is known about its document (title, date at its precision,
+identity and its category, tags, what needs a look) and opens the PDF over the page (`document.js`),
+or links to it without scripts; Correct, served and not read-only, opens a form for it.
 
-`draw_documents` writes only the pages whose content changed, removes the pages that no longer have
-documents, and remembers what it wrote (`.caixa/documents-pages.json`) so reset and undo find them.
+`draw_documents` writes the page only if its content changed, removes the pages that are no longer
+wanted (the author pages an earlier version drew), and remembers what it wrote
+(`.caixa/documents-pages.json`) so reset and undo find them.
 """
 
 from __future__ import annotations
@@ -29,10 +28,15 @@ from urllib.parse import quote
 from caixa import session_log
 from caixa.box import Box
 from caixa.documents import records
-from caixa.documents.archive import DOCUMENTS, UNRECOGNIZED
+from caixa.documents.archive import DOCUMENTS
 from caixa.documents.evidence import TYPE_LABELS
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
+# the documents' templates draw the box's pages: a box drawn with others is redrawn when it is opened
+from chattr import pages as _chattr_pages  # noqa: E402
+
+if TEMPLATES not in _chattr_pages.EXTRA_TEMPLATES:
+    _chattr_pages.EXTRA_TEMPLATES.append(TEMPLATES)
 RECORD = "documents-pages.json"
 
 CATEGORY_LABELS = {
@@ -88,7 +92,7 @@ def _environment() -> Any:
     )
 
 
-def _when(date: Optional[str]) -> tuple[Optional[str], str]:
+def _when(date: str | None) -> tuple[str | None, str]:
     """(an ISO date for `<time>`, the date as a person reads it, at its precision)."""
     if not date:
         return None, "Undated"
@@ -127,7 +131,7 @@ def card(
     document: dict[str, Any],
     tags: list[str],
     page_dir: PurePosixPath,
-    known: Optional[dict[str, Any]] = None,
+    known: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """What one card shows (paths relative to the page's folder); `known` is what the owner can
     choose from when correcting it (`caixa.documents.corrections.candidates`)."""
@@ -183,75 +187,78 @@ def _tidy(box: Box, folder: Path) -> None:
         folder = folder.parent
 
 
+def _identity_pages(box: Box, names: list[str]) -> dict[str, str]:
+    """Where each name's page is in the box (Chattr draws one for every identity with a document and
+    every name nobody has matched), or nothing when the box has no index of Chattr's."""
+    from chattr.attachment_manager import safe_name
+
+    from caixa.documents.view import chattrs_index
+
+    if not chattrs_index(box):
+        return {}
+    return {name: f"People/{safe_name(name, 'Unknown')}/{safe_name(name, 'Unknown')}.html" for name in names}
+
+
 def draw_documents(box: Box) -> Drawn:
-    """Draw every document page that changed, remove those no longer needed (see the module)."""
-    from caixa.documents.corrections import candidates
-    from caixa.documents.enrich import TYPES
+    """Draw the documents' view if it changed, remove the pages no longer needed (see the module)."""
     from caixa.documents.people import link_documents
+    from caixa.documents.sidebar import sidebar
 
     link_documents(box)  # who wrote and who is named, for the person pages
     with box.master(read_only=True) as master:
         documents = records.list_documents(master)
-        known = {d["item_id"]: candidates(master, d["item_id"]) for d in documents}
         tags: dict[str, list[str]] = defaultdict(list)
         for item_id, tag in master.connection.execute(
             "SELECT item_id, tag FROM document_tags ORDER BY tag"
         ):
             tags[str(item_id)].append(str(tag))
-    groups: dict[PurePosixPath, list[dict[str, Any]]] = defaultdict(list)
-    for document in documents:
-        folder = PurePosixPath(document["file_path"]).parent
-        if folder.parts[:1] == (DOCUMENTS,):
-            groups[folder].append(document)
+        from caixa.master import SORTED
+
+        subs = {int(r["id"]): r for r in master.subcategories()}
+
+        def path_of(category: str, sub: Optional[int]) -> str:
+            """"Business", or "Business/Vendor" (and under that "…/Local") when it is in a subcategory."""
+            chain: list[str] = []
+            here = sub
+            while here is not None and int(here) in subs and len(chain) < 4:
+                chain.insert(0, str(subs[int(here)]["name"]))
+                here = subs[int(here)]["parent_id"]
+            return "/".join([SORTED.get(category, category.capitalize()) if category else "Unassigned", *chain])
+
+        identities = {  # how each author stands with the box's identities (a row's category)
+            str(name): {
+                "category": str(category or ""), "matched": person is not None,
+                "name": str(identity) if identity else str(name),  # (the identity's own name)
+                "path": path_of(str(category or ""), sub) if person is not None else "Unrecognized",
+            }
+            for name, person, category, identity, sub in master.connection.execute(
+                "SELECT a.name, a.person_id, p.category, p.name, p.subcategory_id FROM authors a "
+                "LEFT JOIN people p ON p.id = a.person_id"
+            )
+        }
+    for name, page in _identity_pages(box, [i["name"] for i in identities.values()]).items():
+        for about in identities.values():
+            if about["name"] == name:
+                about["href"] = page
     environment = _environment()
-    template = environment.get_template("author.html")
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     drawn = Drawn()
     wanted: list[str] = []
-    for folder, members in sorted(groups.items()):
-        members.sort(key=lambda d: (d["date"] is None, d["date"] or "", d["title"] or ""))
-        unrecognized = folder.name == UNRECOGNIZED
-        page = folder / f"{folder.name}.html"
-        year = folder.parent.name if not unrecognized else ""
-        heading = "Unrecognized documents" if unrecognized else folder.name
-        title = heading if unrecognized else f"{folder.name}, {year}"
-        dated = [d["date"] for d in members if d["date"]]
-        span = ""
-        if not unrecognized and dated:
-            first, last = _when(min(dated))[1], _when(max(dated))[1]
-            span = first if first == last else f"from {first} to {last}"
-        html = template.render(
-            title=title,
-            heading=heading if unrecognized else f"{folder.name} · {year}",
-            count=f"{len(members)} document{'' if len(members) == 1 else 's'}",
-            span=span,
-            home=quote(os.path.relpath("index.html", folder).replace(os.sep, "/"), safe="/"),
-            cards=[
-                card(d, tags.get(d["item_id"], []), folder, known.get(d["item_id"]))
-                for d in members
-            ],
-            overlay_css=css,
-            unrecognized=unrecognized,
-            types=[
-                {"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())}
-                for t in TYPES
-            ],
-        )
-        target = box.root / page
-        wanted.append(page.as_posix())
-        drawn.pages += 1
-        if target.is_file() and target.read_text(encoding="utf-8") == html:
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_name(target.name + ".part")
-        part.write_text(html, encoding="utf-8")
-        part.replace(target)
-        drawn.written.append(page.as_posix())
     if documents:  # the view of them all, Documents/PDF/PDF.html
-        from caixa.documents.view import VIEW, view_context
+        from caixa.documents.view import (
+            DATA,
+            VIEW,
+            chattrs_index,
+            view_context,
+            write_pieces,
+        )
 
+        context = view_context(documents, tags, identities)
+        write_pieces(box.root / PurePosixPath(VIEW).parent / DATA, context["rest"])
         html = environment.get_template("documents.html").render(
-            overlay_css=css, **view_context(documents, tags)
+            overlay_css=css,
+            sidebar=sidebar(box, PurePosixPath(VIEW).parent),
+            **context,
         )
         wanted.append(VIEW)
         drawn.pages += 1
@@ -261,14 +268,15 @@ def draw_documents(box: Box) -> Drawn:
             target.write_text(html, encoding="utf-8")
             drawn.written.append(VIEW)
         index = box.root / "index.html"
-        if not index.exists() and not (box.caixa_dir / "pages.json").exists():
-            # no conversations yet, so Chattr has drawn no index: a small one leads to the documents
-            index.write_text(
-                environment.get_template("box-index.html").render(
-                    title=box.name, view=VIEW, count=len(documents)
-                ),
-                encoding="utf-8",
+        if not chattrs_index(box) and not (box.caixa_dir / "pages.json").exists():
+            # no conversations yet, so Chattr has drawn no index: a small one leads to the documents,
+            # kept to the current count. It is never recorded, so Chattr's index, once there, is
+            # never taken for a stale page of the documents'.
+            small = environment.get_template("box-index.html").render(
+                title=box.name, view=VIEW, count=len(documents)
             )
+            if not index.is_file() or index.read_text(encoding="utf-8") != small:
+                index.write_text(small, encoding="utf-8")
     for old in _record(box):
         if old not in wanted:
             gone = box.root / old
@@ -286,4 +294,4 @@ def draw_documents(box: Box) -> Drawn:
     return drawn
 
 
-__all__ = ["Drawn", "RECORD", "card", "draw_documents"]
+__all__ = ["RECORD", "Drawn", "card", "draw_documents"]

@@ -26,12 +26,14 @@ import shutil
 import sqlite3
 import tempfile
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from caixa.box import Box
+from caixa.parallel import in_parallel
 
 #: The preview's name at the box's root.
 PREVIEW = "({day}) PDF Import Preview.json"
@@ -274,16 +276,27 @@ def prepare(
     states: dict[str, dict[str, Any]] = {}
     seen: dict[str, dict[str, Any]] = {}
     for label in LABELS:
-        values = chosen.get(label)
-        if values is None:
+        if chosen.get(label) is None:
             runs[label] = None
             states[label] = {"state": "not run"}
-            continue
-        places, found, seconds = _run(real, folder, values, organized, already)
+    found_by: dict[str, dict[str, Any]] = {}
+
+    def save(label: str, future: "Future[Any]") -> None:
+        values = chosen[label] or {}
+        places, found, seconds = future.result()
         runs[label] = places
-        seen = seen or found
+        found_by[label] = found
         states[label] = {"state": "ran", "seconds": round(seconds, 1),
                          "model": values.get("summaries.model") or values.get("summaries.provider")}  # fmt: skip
+
+    # the two imports at the same time (D15): different models, throwaway boxes of their own
+    in_parallel(
+        [label for label in LABELS if chosen.get(label) is not None],
+        lambda label: _run(real, folder, chosen[label] or {}, organized, already),
+        save, workers=len(LABELS),
+    )  # fmt: skip
+    for label in LABELS:  # the preprocessing as the first model's run found it
+        seen = seen or found_by.get(label, {})
     files = []
     counts = {"same": 0, "different": 0, "one": 0}
     for path in _pdfs(folder):

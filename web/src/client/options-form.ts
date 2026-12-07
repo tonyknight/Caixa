@@ -4,7 +4,7 @@
  *
  * Supported (what the worker validates): string, integer, number, boolean, `enum`, `minimum`,
  * `maximum`, `default`, `title`, `description`; and `x-labels` (words for a choice) and
- * `x-unavailable` (choices that cannot be picked now, and why).
+ * `x-unavailable` (choices that cannot be picked now, and why); `x-hidden` (an option for other tools: not shown).
  */
 
 import type { OptionSpec, OptionsSchema } from './api.ts'
@@ -33,7 +33,7 @@ export interface Field {
 export type FormValues = Record<string, string | boolean>
 
 export function fields(schema: OptionsSchema): Field[] {
-  return Object.entries(schema.properties).map(([name, spec]) => field(name, spec))
+  return Object.entries(schema.properties).filter(([, spec]) => !spec['x-hidden']).map(([name, spec]) => field(name, spec))
 }
 
 function field(name: string, spec: OptionSpec): Field {

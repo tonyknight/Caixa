@@ -96,6 +96,8 @@ export interface OptionSpec {
   readonly description?: string
   /** The option is a file on this computer: the form offers to browse for it. */
   readonly 'x-picker'?: 'file'
+  /** The option is for other tools (kept for them): the form does not show it. */
+  readonly 'x-hidden'?: boolean
   /** Words for each choice of an `enum` (the value is shown when a choice has none). */
   readonly 'x-labels'?: Readonly<Record<string, string>>
   /** Choices that cannot be picked now, and why. */
@@ -292,6 +294,16 @@ export interface ResetResult {
   readonly names_kept: number
 }
 
+/** What taking every PDF out of a box did. */
+export interface ClearDocumentsResult {
+  readonly documents: number
+  readonly files: number
+  readonly tags: number
+  readonly identities: number
+  /** Files under Documents/ that Caixa did not write, left in place. */
+  readonly left: readonly string[]
+}
+
 /** What trying the translation endpoint with one sample sentence came to. */
 export type TranslationTest =
   | { readonly ok: true; readonly sample: string; readonly translation: string; readonly seconds: number; readonly local: boolean; readonly used_key: boolean }
@@ -356,6 +368,7 @@ export interface Api {
   saveSettings(values: Record<string, unknown>): Promise<CaixaResult<SettingsReply>>
   /** Take everything imported out of the box, keeping its settings (and, unless asked, the names given). */
   resetBox(forgetNames: boolean): Promise<CaixaResult<ResetResult>>
+  clearDocuments(): Promise<CaixaResult<ClearDocumentsResult>>
   /** How many people the saved contacts settings can name (this Mac's Contacts, the vCard file). */
   checkContacts(): Promise<CaixaResult<ContactsCheck>>
   /** Save the translation key for this endpoint's host (an empty key forgets it). */
@@ -405,6 +418,7 @@ export function makeApi(fetcher: typeof fetch = fetch, makeSource?: (url: string
     saveSettings: values => run('settings.set', { values }),
     checkContacts: () => run('contacts.check'),
     resetBox: forgetNames => run('box.reset', { forget_names: forgetNames }),
+    clearDocuments: () => run('documents.clear', {}),
     saveTranslationKey: (endpoint, key) => run('translation.key', { endpoint, key }),
     testTranslation: (values, key) => run('translation.test', { values, key }),
     info: () => run('worker.info'),

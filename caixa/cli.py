@@ -26,12 +26,46 @@ ENVIRONMENT = "CAIXA_BOX"
 
 
 def _plural(count: int, word: str) -> str:
-    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+    if count == 1:
+        return f"{count} {word}"
+    return f"{count} {word[:-1]}ies" if word.endswith("y") else f"{count} {word}s"
 
 
 def _box_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--box", help=f"the box folder (or set {ENVIRONMENT}, or run inside it)")
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
+
+
+def _limit_arguments(parser: argparse.ArgumentParser) -> None:
+    """The limits and the filter of a time-boxed run (OCR, reading)."""
+    parser.add_argument("--max-minutes", type=float, help="stop after the document in progress when this many minutes have passed")
+    parser.add_argument("--max-documents", type=int, help="start no more than this many documents")
+    parser.add_argument("--year", nargs=2, type=int, metavar=("FROM", "TO"), help="only documents of these years")
+    parser.add_argument("--identity", help="only documents of this identity (author's name)")
+    parser.add_argument("--category", help="only this category (family, friends, business, acquaintance, unassigned, unrecognized)")
+    parser.add_argument("--tag", help="only documents with this tag")
+
+
+def _limits_of(args: argparse.Namespace) -> dict[str, Any]:
+    """The limits and the filter a command was given, as the service takes them."""
+    chosen = {"year_from": args.year[0] if args.year else None, "year_to": args.year[1] if args.year else None,
+              "identity": args.identity, "category": args.category, "tag": args.tag}  # fmt: skip
+    chosen = {k: v for k, v in chosen.items() if v is not None}
+    return {"max_minutes": args.max_minutes, "max_documents": args.max_documents, "filter": chosen or None}
+
+
+def _minutes(seconds: float) -> str:
+    """A time a person reads: under a minute, minutes, or hours."""
+    minutes = round(seconds / 60)
+    if minutes < 1:
+        return "less than a minute"
+    return f"{minutes / 60:.1f} hours" if minutes >= 120 else f"{minutes} minute{'' if minutes == 1 else 's'}"
+
+
+def _left_line(result: dict[str, Any]) -> None:
+    """Say what a limit left, when one stopped the run."""
+    if result.get("stopped_by") in ("minutes", "documents") and result.get("remaining"):
+        print(f"Stopped by {result['stopped_by']}: {result['remaining']} left for the next run.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -114,6 +148,127 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("target", type=int, help="the person who stays")
     _box_argument(merge)
 
+    identities = commands.add_parser(
+        "identities", help="the names imports found: list them, match, new, tag, undo, cleanup, refile"
+    )
+    identity_commands = identities.add_subparsers(dest="action", metavar="action", required=True)
+    names = identity_commands.add_parser(
+        "names", help="the names waiting for an identity, with their best match"
+    )
+    names.add_argument("--source", choices=["author", "filename_tag"], help="only these names")
+    names.add_argument("--all", action="store_true", help="the decided names too")
+    _box_argument(names)
+    matching = identity_commands.add_parser("match", help="match a found name to an identity")
+    matching.add_argument("found", type=int, help="the name's number from 'names'")
+    matching.add_argument("person", help="the identity: its number or its name")
+    _box_argument(matching)
+    making = identity_commands.add_parser("new", help="make a new identity of a found name")
+    making.add_argument("found", type=int, help="the name's number from 'names'")
+    making.add_argument("--kind", default="person", choices=["person", "business", "organization"])
+    _box_argument(making)
+    cleaning = identity_commands.add_parser(
+        "cleanup",
+        help="send back the identities made automatically from PDF authors and untouched since",
+    )
+    cleaning.add_argument("--dry-run", action="store_true", help="only say how many")
+    cleaning.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(cleaning)
+    refiling = identity_commands.add_parser(
+        "refile",
+        help="refile the documents of identities that others were merged into: each author takes its identity's name",
+    )
+    refiling.add_argument("--dry-run", action="store_true", help="only say how many")
+    _box_argument(refiling)
+    for verb, words in (("tag", "keep a found name as a plain tag"),
+                        ("undo", "put a decided name back among those waiting")):  # fmt: skip
+        deciding = identity_commands.add_parser(verb, help=words)
+        deciding.add_argument("found", type=int, help="the name's number from 'names'")
+        _box_argument(deciding)
+    library = commands.add_parser(
+        "library", help="the library workbench, for a folder of PDFs outside the box: scan it (see what is ready to import)"
+    )
+    library_commands = library.add_subparsers(dest="action", metavar="action", required=True)
+    scanning = library_commands.add_parser("scan", help="scan a folder: which PDFs are named for the organized import, and why the others are not")
+    scanning.add_argument("folder", help="the folder of PDFs (the folders inside it are scanned too)")
+    _box_argument(scanning)
+    looking_for = library_commands.add_parser("look", help="scan a folder and propose a name for each leftover, in one run (nothing is renamed); run it again after renaming by hand")
+    looking_for.add_argument("folder", help="the folder of PDFs")
+    looking_for.add_argument("--max-minutes", type=float, help="stop after the file in progress when this many minutes have passed")
+    looking_for.add_argument("--max-documents", type=int, help="start no more than this many files")
+    looking_for.add_argument("--no-model", dest="model", action="store_false", help="do not ask the model")
+    looking_for.add_argument("--no-ocr", dest="ocr", action="store_false", help="do not read scans by OCR")
+    _box_argument(looking_for)
+    analysing = library_commands.add_parser("analyze", help="propose a name for each leftover: from its name, its pages and, if one is set, a model on this computer (nothing is renamed)")
+    analysing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    analysing.add_argument("--max-minutes", type=float, help="stop after the file in progress when this many minutes have passed")
+    analysing.add_argument("--max-documents", type=int, help="start no more than this many files")
+    analysing.add_argument("--redo", action="store_true", help="propose again where the proposal is still only a proposal (what you accepted, edited or skipped is kept)")
+    analysing.add_argument("--no-model", dest="model", action="store_false", help="do not ask the model")
+    analysing.add_argument("--no-ocr", dest="ocr", action="store_false", help="do not read scans by OCR")
+    _box_argument(analysing)
+    proposing = library_commands.add_parser("proposals", help="the proposed names, with what each was read from")
+    proposing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    proposing.add_argument("--group", choices=["ready", "partial", "none"], help="only those with a date and an author (ready), one of them (partial), or neither (none)")
+    proposing.add_argument("--sort", choices=["confidence", "confidence_asc", "name"], default="confidence", help="the surest first (default), the least sure first, or by file name")
+    proposing.add_argument("--state", choices=["proposed", "accepted", "edited", "skipped"], help="only these")
+    proposing.add_argument("--min-confidence", type=float, help="only proposals at least this sure of (0 to 1)")
+    proposing.add_argument("--limit", type=int, default=20, help="how many to list (default 20)")
+    _box_argument(proposing)
+    handing = library_commands.add_parser("handoff", help="rename the files you tick (--name ID=NAME to edit a name) and import the folder's ready ones: each original is deleted once filed, and this cannot be undone")
+    handing.add_argument("file_ids", nargs="*", type=int, help="the numbers 'proposals' shows (#N) to rename (default: none, only import)")
+    handing.add_argument("--name", action="append", default=[], metavar="ID=NAME", help="the name to give a ticked file, without .pdf")
+    handing.add_argument("--folder", help="the scanned folder (default: the one scanned last)")
+    handing.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(handing)
+    importing = library_commands.add_parser("import", help="import the files named for the organized import: each original is deleted once it is filed, and this cannot be undone")
+    importing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    importing.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(importing)
+    forgetting = library_commands.add_parser("forget", help="forget the pass over a folder (its proposals and your decisions on them) so a later look starts fresh; files and the box are not touched")
+    forgetting.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    _box_argument(forgetting)
+    accepting = library_commands.add_parser("accept", help="accept every proposal that has a date and an author and is at least this sure (nothing is renamed yet)")
+    accepting.add_argument("folder", nargs="?", help="the scanned folder (default: every one)")
+    accepting.add_argument("--min-confidence", type=float, default=0.9, help="how sure, 0 to 1 (default 0.9)")
+    _box_argument(accepting)
+    deciding_files = library_commands.add_parser("decide", help="accept, skip, or put back the proposals for some files")
+    deciding_files.add_argument("file_ids", nargs="+", type=int, help="the numbers 'proposals' shows (#N)")
+    deciding_files.add_argument("--state", required=True, choices=["accepted", "skipped", "proposed"])
+    _box_argument(deciding_files)
+    editing = library_commands.add_parser("edit", help="give a file's proposal the name you type (it is then accepted for renaming)")
+    editing.add_argument("file_id", type=int)
+    editing.add_argument("name", help="the new name, without .pdf")
+    _box_argument(editing)
+    renaming = library_commands.add_parser("rename", help="rename the accepted and edited files in their own folder (never over another file)")
+    renaming.add_argument("file_ids", nargs="*", type=int, help="only these (default: every accepted or edited one)")
+    _box_argument(renaming)
+    undoing = library_commands.add_parser("undo", help="put a renamed file's name back, while it is as it was")
+    undoing.add_argument("rename_id", nargs="?", type=int, help="the rename's number (default: the latest)")
+    _box_argument(undoing)
+    renamed = library_commands.add_parser("renames", help="the renames made, newest first")
+    renamed.add_argument("--limit", type=int, default=20)
+    _box_argument(renamed)
+    pathing = library_commands.add_parser("file", help="where a file of the library is (by its number)")
+    pathing.add_argument("file_id", type=int)
+    _box_argument(pathing)
+    looking = library_commands.add_parser("status", help="what the last scan found")
+    looking.add_argument("folder", nargs="?", help="the folder (default: the one scanned last)")
+    looking.add_argument("--status", choices=["ready", "leftover"], help="only these files")
+    looking.add_argument("--reason", help="only leftovers left for this reason")
+    looking.add_argument("--limit", type=int, default=20, help="how many files to list (default 20)")
+    _box_argument(looking)
+    search = commands.add_parser(
+        "search",
+        help="find messages and mails by the words in their text (documents: 'documents search')",
+    )
+    search.add_argument("text", help='the words; "a phrase" in quotes; a prefix ending in *')
+    search.add_argument("--person", help="only items of this identity (by name)")
+    search.add_argument("--year", action="append", help="only this year (repeat for several)")
+    search.add_argument(
+        "--source", action="append", help="only this source: WhatsApp, Mail, … (repeat)"
+    )
+    search.add_argument("--limit", type=int, default=20, help="how many to show (default 20)")
+    _box_argument(search)
     documents = commands.add_parser("documents", help="the documents (PDFs) filed in the box")
     document_commands = documents.add_subparsers(dest="action", metavar="action", required=True)
     listing = document_commands.add_parser("list", help="every document, by date")
@@ -132,6 +287,51 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--title", help="what it is, in a few words")
     fix.add_argument("--type", help="statement, bill, invoice, insurance, tax, …")
     _box_argument(fix)
+    upkeep = document_commands.add_parser(
+        "maintenance",
+        help="what OCR and a model could still add to the documents, and what it would cost (reads only)",
+    )
+    upkeep.add_argument("--queue", choices=["text", "reading"], help="only this queue (default: both)")
+    upkeep.add_argument("--year", nargs=2, type=int, metavar=("FROM", "TO"), help="only documents of these years")
+    upkeep.add_argument("--identity", help="only documents of this identity (author's name)")
+    upkeep.add_argument("--category", help="only this category (family, friends, business, acquaintance, unassigned, unrecognized)")
+    upkeep.add_argument("--tag", help="only documents with this tag")
+    upkeep.add_argument("--groups", choices=["text", "summary", "embed"], help="who needs OCR, a summary or search by meaning: one line per identity, with the time for your Workers")
+    upkeep.add_argument("--tools", action="store_true", help="whether OCR and a model on this computer can be used")
+    upkeep.add_argument("--value", action="store_true", help="what reading organized documents with a model was worth: its agreement with the names")
+    _box_argument(upkeep)
+    trying = document_commands.add_parser(
+        "summary-try",
+        help="try a model on up to 100 documents' summaries; nothing is saved to the documents until summary-keep",
+    )
+    trying.add_argument("item_ids", nargs="*", help="the documents (default: the first 100 of --identity without a summary)")
+    trying.add_argument("--identity", action="append", help="the documents of this identity (repeat for several)")
+    trying.add_argument("--provider", choices=["apple", "endpoint"], help="Apple Intelligence, or the endpoint in Settings (default: Settings)")
+    trying.add_argument("--model", help="the endpoint's model for this trial")
+    trying.add_argument("--max-minutes", type=float, help="stop after the document in progress when this many minutes have passed")
+    _box_argument(trying)
+    judging = document_commands.add_parser("summary-trials", help="the summary trials; with a number, that trial's summaries")
+    judging.add_argument("trial", nargs="?", type=int, help="the trial's number")
+    _box_argument(judging)
+    keeping = document_commands.add_parser(
+        "summary-keep", help="add a trial's summaries to its documents (only the summary; no model is asked)"
+    )
+    keeping.add_argument("trial", type=int, help="the trial's number")
+    keeping.add_argument("item_ids", nargs="*", help="only these documents (default: every one the trial summarised)")
+    _box_argument(keeping)
+    loose = document_commands.add_parser(
+        "ungroup",
+        help="documents have no author after all: file them in Unrecognized (--author NAME for all of an author's)",
+    )
+    loose.add_argument("item_ids", nargs="*", help="the documents' ids")
+    loose.add_argument("--author", action="append", default=[], help="every document of this author (repeat)")
+    _box_argument(loose)
+    clearing = document_commands.add_parser(
+        "clear",
+        help="take every PDF out of the box: files, pages, records, tags (originals you imported are not touched)",
+    )
+    clearing.add_argument("--yes", action="store_true", help="do not ask first")
+    _box_argument(clearing)
     waiting = document_commands.add_parser("review", help="the documents waiting for you, and why")
     _box_argument(waiting)
     tags = document_commands.add_parser(
@@ -162,6 +362,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     read.add_argument("item_ids", nargs="*", help="documents' ids, as `caixa documents list` shows")
     read.add_argument("--all", action="store_true", help="every document, read again")
+    read.add_argument("--advisory", action="store_true", help="read the organized documents: the model adds a summary, a type and a category, and nothing of their names changes")
+    _limit_arguments(read)
     _box_argument(read)
     again = document_commands.add_parser(
         "reprocess",
@@ -172,6 +374,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     again.add_argument("--failed", action="store_true", help="every document OCR could improve")
     again.add_argument("--languages", help="Tesseract languages for this run, such as eng+por")
+    _limit_arguments(again)
     _box_argument(again)
     ready = document_commands.add_parser(
         "prepare",
@@ -820,6 +1023,346 @@ def _cmd_people(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_identities(args: argparse.Namespace) -> int:
+    if args.action == "names":
+        listing = _open(args, read_only=True).identities_names(source=args.source, every=args.all)
+        if args.json:
+            _print_json(listing)
+            return 0
+        if not listing["names"]:
+            print("No names wait for an identity.")
+        for name in listing["names"]:
+            best = name["best"]
+            state = (
+                f"best match: {best['name']} ({best['reason']})" if best
+                else f"→ {name['person']}" if name["person"]
+                else name["status"] if name["status"] != "pending" else "no match yet"
+            )  # fmt: skip
+            status = "" if name["status"] == "pending" else f" [{name['status']}]"
+            print(f"{name['id']:<5} {name['name']}  {name['source']}, "
+                  f"{_plural(name['items'], 'item')}{status}  {state}")  # fmt: skip
+        return 0
+    if args.action == "cleanup":
+        return _cmd_identities_cleanup(args)
+    if args.action == "refile":
+        done = _open(args).identities_refile(dry_run=args.dry_run)
+        if args.json:
+            _print_json(done)
+        elif not done["authors"]:
+            print("Every document is filed under its identity's name.")
+        elif args.dry_run:
+            print(f"{_plural(done['authors'], 'author')} would take their identity's name and be refiled.")
+        else:
+            print(f"{_plural(done['authors'], 'author')} refiled ({_plural(done['moved'], 'file')} moved).")
+        return 0
+    service = _open(args)
+    if args.action == "match":
+        person = args.person
+        if not person.isdigit():
+            found = [p for p in service.people_list()["people"]
+                     if p["name"].casefold() == person.casefold()]  # fmt: skip
+            if len(found) != 1:
+                raise ServiceError("not_found", f"No one in the box is named '{person}'.")
+            person = str(found[0]["id"])
+        done = service.identities_match(args.found, int(person))
+    elif args.action == "new":
+        done = service.identities_new(args.found, args.kind)
+    elif args.action == "tag":
+        done = service.identities_tag(args.found)
+    else:
+        done = service.identities_undo(args.found)
+    if args.json:
+        _print_json(done)
+    else:
+        name = done["name"]
+        where = f" → {name['person']}" if name["person"] else ""
+        moved = f" ({_plural(done['moved'], 'file')} moved)" if done["moved"] else ""
+        print(f"{name['name']}: {name['status']}{where}{moved}.")
+    return 0
+
+
+def _cmd_identities_cleanup(args: argparse.Namespace) -> int:
+    """Say how many identities were made automatically and nobody touched; then, unless it is a dry
+    run, send them back to be matched (asking first)."""
+    service = _open(args, read_only=args.dry_run)
+    found = service.identities_automatic()
+    if args.json and args.dry_run:
+        _print_json(found)
+        return 0
+    if not found["count"]:
+        print("No identity was made automatically and left untouched.")
+        return 0
+    shown = ", ".join(found["names"]) + (" …" if found["count"] > len(found["names"]) else "")
+    print(f"{_plural(found['count'], 'identity')} ({_plural(found['documents'], 'document')}), "
+          f"made automatically and untouched since: {shown}")  # fmt: skip
+    if args.dry_run:
+        return 0
+    if not args.yes and input("Send them back to Names to match? [y/N] ").strip().lower() != "y":
+        print("Nothing was changed.")
+        return 0
+    done = service.identities_cleanup()
+    if args.json:
+        _print_json(done)
+    else:
+        print(f"Sent back: {done['count']}.")
+    return 0
+
+
+def _cmd_search(args: argparse.Namespace) -> int:
+    service = _open(args, read_only=True)
+    person = None
+    if args.person:
+        with service._require_box().master(read_only=True) as master:
+            found = master.connection.execute(
+                "SELECT id FROM people WHERE name = ? COLLATE NOCASE", (args.person,)
+            ).fetchone()
+        if found is None:
+            raise ServiceError("invalid_params", f"No identity named {args.person} in the box.")
+        person = int(found[0])
+    found_items = service.search_text(
+        args.text, person=person, years=args.year, sources=args.source, limit=args.limit
+    )
+    if args.json:
+        _print_json(found_items)
+        return 0
+    if not found_items["hits"]:
+        print("Nothing found.")
+    for hit in found_items["hits"]:
+        print(f"{hit['date']}  {hit['service'] or '—'}  {hit['conversation'] or ''}".rstrip())
+        print(f"            {hit['snippet']}")
+    return 0
+
+
+def _cmd_library(args: argparse.Namespace) -> int:
+    if args.action == "scan":
+        service = _open(args)
+        try:
+            job = service.library_scan(args.folder)
+            done = service.wait(job["id"])
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['seen'], 'PDF')} in {found['folder']}: {found['ready']} ready for the organized import, "
+              f"{found['leftover']} left over ({found['new']} new, {found['changed']} changed, {found['gone']} gone).")  # fmt: skip
+        return 0
+    if args.action == "look":
+        service = _open(args)
+        try:
+            job = service.library_look(args.folder, args.max_minutes, args.max_documents, False, args.model, args.ocr)
+            done = service.wait(job["id"])
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['scan']['seen'], 'PDF')} in {found['scan']['folder']}: {found['ready']} ready for the import, "
+              f"{found['leftover']} left over; {_plural(found['analyzed'], 'proposal')} made "
+              f"({found['confident']} with a date and an author).")  # fmt: skip
+        _left_line(found)
+        return 0
+    if args.action == "analyze":
+        service = _open(args)
+        try:
+            job = service.library_analyze(args.folder, args.max_minutes, args.max_documents, args.redo, args.model, args.ocr)
+            done = service.wait(job["id"])
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['analyzed'], 'PDF')} analysed ({found['confident']} with a date and an author, "
+              f"{found['unreadable']} that could not be read, {found['ocr']} read by OCR).")  # fmt: skip
+        _left_line(found)
+        return 0
+    if args.action in ("accept", "decide", "edit", "undo"):
+        service = _open(args)
+        try:
+            if args.action == "accept":
+                said = service.library_accept(args.min_confidence, args.folder)
+                print(f"{_plural(said['accepted'], 'proposal')} accepted.")
+            elif args.action == "undo":
+                said = service.library_undo(args.rename_id)
+                print(f"Restored {said['restored']}")
+            else:
+                state, name = ("edited", args.name) if args.action == "edit" else (args.state, None)
+                files = [args.file_id] if args.action == "edit" else args.file_ids
+                said = service.library_decide(files, state, name)
+                for refused in said["refused"]:
+                    print(f"caixa: #{refused['file_id']}: {refused['why']}", file=sys.stderr)
+                print(f"{_plural(said['changed'], 'proposal')} {state}.")
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        return 0
+    if args.action == "forget":
+        service = _open(args)
+        try:
+            said = service.library_forget(args.folder)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        print(f"{_plural(said['forgotten'], 'proposal')} forgotten for {said['folder']}. Its files and the box are untouched; look again starts fresh.")
+        return 0
+    if args.action == "handoff":
+        service = _open(args)
+        try:
+            typed = {}
+            for pair in args.name:
+                number, _, text = pair.partition("=")
+                typed[number.strip()] = text
+            if not args.yes:
+                told = service.library_status(args.folder, limit=0)
+                ready = told["counts"]["ready"] if told["folder"] else 0
+                answer = input(
+                    f"Rename {_plural(len(args.file_ids), 'PDF')} and import them with the {ready} already named? Each original is "
+                    "DELETED from its folder once it is filed and this cannot be undone; tags a model made are removed, "
+                    "the tags in your file names stay. [y/N] "
+                )
+                if answer.strip().lower() not in ("y", "yes"):
+                    print("Nothing was renamed or imported: the originals are deleted once filed, and that cannot be undone (tags in your file names stay).")
+                    return 1
+            job = service.library_handoff(args.folder, args.file_ids, typed, True)
+            done = service.wait(job["id"])
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['renamed'], 'PDF')} renamed.")
+        for refused in found["refused"]:
+            print(f"  not renamed: #{refused['file_id']} {refused.get('name') or ''}: {refused['why']}")
+        print(f"{_plural(found['inserted'], 'PDF')} imported, {_plural(found.get('originals_removed', 0), 'original')} deleted.")
+        if found.get("library"):
+            print(f"Left in {found['library']['folder']}: {found['library']['leftover']} not named yet, {found['library']['ready']} ready.")
+        return 0
+    if args.action == "import":
+        service = _open(args)
+        try:
+            if not args.yes:
+                told = service.library_status(args.folder, limit=0)
+                ready = told["counts"]["ready"] if told["folder"] else 0
+                answer = input(
+                    f"Import {_plural(ready, 'PDF')} into this box? Each original is DELETED from its folder once it is "
+                    "filed, and this cannot be undone. [y/N] "
+                )
+                if answer.strip().lower() not in ("y", "yes"):
+                    print("Nothing was imported: the originals are deleted once filed, and that cannot be undone.")
+                    return 1
+            job = service.library_import(args.folder, True)
+            done = service.wait(job["id"])
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['inserted'], 'PDF')} imported, {_plural(found.get('originals_removed', 0), 'original')} deleted.")
+        if found.get("library"):
+            print(f"Left in {found['library']['folder']}: {found['library']['leftover']} not yet named, {found['library']['ready']} ready.")
+        return 0
+    if args.action == "rename":
+        service = _open(args)
+        try:
+            job = service.library_rename(args.file_ids or None)
+            done = service.wait(job["id"])
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        print(f"{_plural(found['renamed'], 'PDF')} renamed.")
+        for refused in found["refused"]:
+            print(f"  not renamed: #{refused['file_id']} {refused['name'] or ''}: {refused['why']}")
+        return 0
+    if args.action in ("renames", "file"):
+        service = _open(args, read_only=True)
+        try:
+            if args.action == "file":
+                print(service.library_file(args.file_id)["absolute"])
+                return 0
+            told = service.library_renames(args.limit)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            _print_json(told)
+            return 0
+        if not told["renames"]:
+            print("Nothing has been renamed.")
+        for one in told["renames"]:
+            print(f"  #{one['id']}  {one['old_path']}\n        -> {one['new_path']}" + ("  (undone)" if one["undone_at"] else ""))
+        return 0
+    if args.action == "proposals":
+        service = _open(args, read_only=True)
+        told = service.library_proposals(args.folder, args.state, args.min_confidence, limit=args.limit, group=args.group, sort=args.sort)
+        if args.json:
+            _print_json(told)
+            return 0
+        if told["folder"] is None:
+            print("Nothing has been scanned yet: caixa library scan FOLDER")
+            return 0
+        counts = told["counts"]
+        print(f"{told['folder']['path']}: {counts['proposed']} proposed, {counts['accepted']} accepted, "
+              f"{counts['edited']} edited, {counts['skipped']} skipped, {counts['waiting']} waiting for a proposal.")  # fmt: skip
+        for one in told["proposals"]:
+            lacks = f"  (missing {', '.join(one['missing'])})" if one["missing"] else ""
+            print(f"  {one['confidence']:.1f}  #{one['file_id']} {one['state']:<9} {one['name']}\n        -> {one['proposed']}{lacks}")
+        return 0
+    service = _open(args, read_only=True)
+    told = service.library_status(args.folder, args.status, args.reason, limit=args.limit)
+    if args.json:
+        _print_json(told)
+        return 0
+    if told["folder"] is None:
+        print("Nothing has been scanned yet: caixa library scan FOLDER")
+        return 0
+    counts = told["counts"]
+    print(f"{told['folder']['path']}: {counts['ready']} ready, {counts['leftover']} left over.")
+    for why, n in sorted(counts["reasons"].items(), key=lambda item: -item[1]):
+        print(f"  {n:>6}  {why}")
+    for one in told["files"]:
+        print(f"  {one['status']:<8} {one['name']}" + (f"  ({one['reason']})" if one["reason"] else ""))
+    return 0
+
+
 def _cmd_documents(args: argparse.Namespace) -> int:
     if args.action == "prepare":
         from caixa.documents.prepare import prepare
@@ -840,6 +1383,149 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         )
         print(json.dumps(changed, indent=2) if args.json else
               f"Filed as {changed['document']['file_path']}.")  # fmt: skip
+        return 0
+    if args.action == "maintenance" and args.groups:
+        try:
+            told = _open(args, read_only=True).maintenance_groups(args.groups)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            _print_json(told)
+            return 0
+        said = {"text": "OCR", "summary": "a summary", "embed": "search by meaning"}[args.groups]
+        total = told["totals"]
+        print(f"Waiting for {said}: {_plural(total['documents'], 'document')}, {_plural(total['pages'], 'page')}, "
+              f"about {_minutes(total['seconds_with_workers'])} with {_plural(told['workers'], 'worker')} "
+              f"({_minutes(total['seconds'])} with one).")  # fmt: skip
+        for one in told["groups"][:40]:
+            print(f"  {one['identity'] or '(no identity)'} ({one['category']}): {_plural(one['documents'], 'document')}, "
+                  f"{_plural(one['pages'], 'page')}, about {_minutes(one['seconds_with_workers'])}")  # fmt: skip
+        return 0
+    if args.action == "maintenance":
+        told = _open(args, read_only=True).maintenance_documents(
+            args.queue, year_from=args.year[0] if args.year else None,
+            year_to=args.year[1] if args.year else None, identity=args.identity,
+            category=args.category, tag=args.tag,
+        )  # fmt: skip
+        if args.value:
+            told["value"] = _open(args, read_only=True).maintenance_value()
+        if args.tools:
+            told["tools"] = _open(args, read_only=True).maintenance_tools()
+        if args.json:
+            _print_json(told)
+            return 0
+        for name, label in (("text", "Text"), ("reading", "Reading")):
+            if name not in told:
+                continue
+            totals = told[name]["totals"]
+            minutes = totals["seconds"] / 60
+            print(f"{label}: {_plural(totals['documents'], 'document')}, {_plural(totals['pages'], 'page')}, "
+                  f"about {minutes:.0f} minute{'' if round(minutes) == 1 else 's'}")  # fmt: skip
+            for one in told[name]["candidates"][:10]:
+                print(f"  {one['filename']}: {one['why']}")
+        ready = told["readiness"]
+        print(f"Ready for Phase 2: {ready['with_text']} of {ready['documents']} documents have text, "
+              f"{ready['with_summary']} a summary, {ready['with_embeddings']} embeddings.")  # fmt: skip
+        if args.tools:
+            found = told["tools"]
+            ocr = found["ocr"]
+            print("OCR: " + ("ready (" + ", ".join(f"{k} {v}" for k, v in ocr["versions"].items()) + ")" if ocr["ready"]
+                             else f"missing {', '.join(ocr['missing'])}: {ocr['advice']}"))  # fmt: skip
+            model = found["model"]
+            print("Model: " + (f"{model['provider']}, {model['model']}" if model["available"] else f"not available: {model['message']}"))
+        if args.value:
+            said = told["value"]
+            print(f"Read by the model: {said['read']} (its date {said['date']['agree']} of {said['date']['of']} "
+                  f"agree with the names, author {said['author']['agree']} of {said['author']['of']}).")  # fmt: skip
+            for one in said["disagreements"][:10]:
+                print(f"  {one['filename']}: {one['field']} {one['name']} (the model: {one['model']})")
+        return 0
+    if args.action == "summary-try":
+        service = _open(args)
+        try:
+            job = service.documents_summaries_try(args.item_ids or None, args.identity, args.provider, args.model, args.max_minutes)
+            done = service.wait(job["id"])
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        found = done["result"]
+        if args.json:
+            _print_json(found)
+            return 0
+        if "trial" not in found:
+            print(f"caixa: no model could be used: {found.get('message')}", file=sys.stderr)
+            return 1
+        print(f"trial {found['trial']}: {_plural(found['done'], 'document')} read by {found['model']} ({found['provider']}), "
+              f"{_plural(found['workers'], 'worker')}, {found['seconds']:.0f} s. Nothing is saved to the documents: "
+              f"caixa documents summary-trials {found['trial']}, then summary-keep {found['trial']}.")  # fmt: skip
+        _left_line(found)
+        return 0
+    if args.action == "summary-trials":
+        service = _open(args, read_only=True)
+        try:
+            told = service.documents_summaries_trials(args.trial)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            _print_json(told)
+            return 0
+        for one in told["trials"]:
+            said = one["agreement"]
+            print(f"trial {one['id']}: {one['model']} ({one['provider']}), {_plural(one['rows'], 'document')}, {one['kept']} kept; "
+                  f"its date agrees with the name {said['date']['agree']} of {said['date']['of']}, "
+                  f"its author {said['author']['agree']} of {said['author']['of']}.")  # fmt: skip
+        for row in told.get("rows", []):
+            print(f"  {row['filename']}: " + (row["summary"] or f"({row['error']})"))
+        if not told["trials"]:
+            print("No trial yet: caixa documents summary-try")
+        return 0
+    if args.action == "summary-keep":
+        service = _open(args)
+        try:
+            said = service.documents_summaries_keep(args.trial, args.item_ids or None)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        print(f"{_plural(said['kept'], 'summary')} kept, written by {said['model']}. Nothing else of a document changed.")
+        return 0
+    if args.action == "clear":
+        service = _open(args)
+        if not args.yes and not args.json:
+            count = len(service.documents_list().get("documents", []))
+            answer = input(
+                f"Take {_plural(count, 'PDF')} (and every tag) out of this box? The originals you imported "
+                "from are not touched. [y/N] "
+            )
+            if answer.strip().lower() not in ("y", "yes"):
+                print("Nothing was removed.")
+                return 1
+        done = service.documents_clear()
+        if args.json:
+            _print_json(done)
+        else:
+            print(f"{_plural(done['documents'], 'document')} removed ({_plural(done['files'], 'file')}), "
+                  f"{_plural(done['tags'], 'tag')}, {_plural(done['identities'], 'identity')} made for them.")  # fmt: skip
+            for left in done["left"]:
+                print(f"  left, not written by Caixa: {left}")
+        return 0
+    if args.action == "ungroup":
+        done = _open(args).documents_ungroup(args.item_ids or None, args.author or None)
+        if args.json:
+            _print_json(done)
+        else:
+            print(f"{_plural(done['ungrouped'], 'document')} ungrouped, filed in Unrecognized"
+                  f" ({_plural(done['moved'], 'file')} moved).")  # fmt: skip
+            for one in done["failed"]:
+                print(f"  {one['item_id']}: {one['error']}")
         return 0
     if args.action == "review":
         listing = _open(args, read_only=True).documents_review()
@@ -909,7 +1595,7 @@ def _cmd_documents(args: argparse.Namespace) -> int:
         return 0
     if args.action == "enrich":
         service = _open(args)
-        job = service.documents_enrich(item_ids=args.item_ids, all=args.all)
+        job = service.documents_enrich(item_ids=args.item_ids, all=args.all, advisory=args.advisory, **_limits_of(args))
         try:
             done = service.wait(job["id"])
         finally:
@@ -927,12 +1613,13 @@ def _cmd_documents(args: argparse.Namespace) -> int:
                 f"{result['enriched']} read, {result['needs_review']} need review, "
                 f"{result['failed']} failed."
             )
+        _left_line(result)
         _session_line(result)
         return 0
     if args.action == "reprocess":
         service = _open(args)
         job = service.documents_reprocess(
-            item_ids=args.item_ids, failed=args.failed, languages=args.languages
+            item_ids=args.item_ids, failed=args.failed, languages=args.languages, **_limits_of(args)
         )
         try:
             done = service.wait(job["id"])
@@ -948,6 +1635,7 @@ def _cmd_documents(args: argparse.Namespace) -> int:
             f"{result['reprocessed']} reprocessed: {result['improved']} improved, "
             f"{result['failed']} still failing (languages {result['languages']})."
         )
+        _left_line(result)
         _session_line(result)
         return 0
     service = _open(args, read_only=True)
@@ -1127,6 +1815,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "jobs": _cmd_jobs,
         "mail": _cmd_mail,
         "documents": _cmd_documents,
+        "library": _cmd_library,
+        "search": _cmd_search,
+        "identities": _cmd_identities,
         "benchmark": _cmd_benchmark,
         "people": _cmd_people,
         "serve": _cmd_serve,

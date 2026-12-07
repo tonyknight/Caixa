@@ -75,6 +75,14 @@ def _one(
     return None
 
 
+def ungrouped(fields: Sequence[Mapping[str, Any]]) -> bool:
+    """The owner has said this document has no author (`ungroup`): an empty author of theirs, which
+    nothing read from the document replaces."""
+    return any(
+        r["field"] == "author" and r["source"] == "user_verified" and not r["value"] for r in fields
+    )
+
+
 def _all(fields: Sequence[Mapping[str, Any]], name: str, source: str) -> list[Mapping[str, Any]]:
     return [r for r in fields if r["field"] == name and r["source"] == source and r["value"]]
 
@@ -176,6 +184,9 @@ def _decide_organized(
         decision.author = str(owner_author["value"])
         decision.applied.add(int(owner_author["id"]))
         trail.append(f"author: the owner's {decision.author}")
+    elif ungrouped(fields):
+        reasons.append("no_author")
+        trail.append("author: none, the owner ungrouped it")
     elif name.author:
         decision.author = name.author
         trail.append(f"author: the name's {name.author}")
@@ -378,6 +389,9 @@ def decide(
         decision.author = str(owner_author["value"])
         decision.applied.add(int(owner_author["id"]))
         trail.append(f"author: the owner's {decision.author}")
+    elif ungrouped(fields):
+        reasons.append("no_author")
+        trail.append("author: none, the owner ungrouped it")
     elif model_author is not None and _lesson(knowledge, model_author, decision.type) is None:
         reasons.append("rejected_author")  # the model's field is left as it is, not applied
         trail.append(f"author: the model's {model_author['value']} is a rejected name")

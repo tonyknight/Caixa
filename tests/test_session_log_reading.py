@@ -135,7 +135,7 @@ def test_a_failing_provider_logs_each_failure_and_the_stop(
     server: StubServer, family: Path, tmp_path: Path
 ) -> None:
     server.status = 500
-    events = _import(_box(tmp_path, server), family)
+    events = _import(_box(tmp_path, server, workers=1), family)  # one at a time: the exact count
     failed = [e for e in events if e["event"] == "read" and e.get("error")]
     assert len(failed) == 2
     stopped = next(e for e in events if e["event"] == "stopped")

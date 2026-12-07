@@ -52,6 +52,51 @@ describe('the jobs page', () => {
     expect(onSelect).toHaveBeenLastCalledWith(undefined) // choosing the open one closes it
   })
 
+  it('says how far a time-boxed OCR or reading run got, and what it left for the next one', async () => {
+    const boxed = job({ id: 6, kind: 'documents-reprocess', collector: 'pdf', source: 'reprocess', options: { max_documents: 1 }, result: { done: 1, remaining: 2, stopped_by: 'documents' } as never })
+    await renderWith(<JobsPage selected={6} onSelect={() => undefined} />, (api) => { api.jobList = [boxed] })
+    const details = screen.getByRole('region', { name: 'Details of job 6' })
+    expect(within(details).getByText('1 done, 2 left for the next run (stopped by the limit on documents)')).toBeTruthy()
+    expect(within(details).queryByText(/new, .* updated/)).toBeNull()  // (not the import's counts)
+    cleanup()
+    const read = job({ id: 7, kind: 'documents-enrich', collector: 'pdf', source: 'enrich', options: {}, result: { done: 3, remaining: 0, stopped_by: 'finished' } as never })
+    await renderWith(<JobsPage selected={7} onSelect={() => undefined} />, (api) => { api.jobList = [read] })
+    expect(within(screen.getByRole('region', { name: 'Details of job 7' })).getByText('3 done, none left (finished)')).toBeTruthy()
+    cleanup()
+    const unable = job({ id: 8, kind: 'documents-enrich', collector: 'pdf', source: 'enrich', options: {}, result: { done: 0, remaining: 3, stopped_by: 'unavailable' } as never })
+    await renderWith(<JobsPage selected={8} onSelect={() => undefined} />, (api) => { api.jobList = [unable] })
+    expect(within(screen.getByRole('region', { name: 'Details of job 8' })).getByText('0 done, 3 left for the next run (not run: no model could be used)')).toBeTruthy()
+  })
+
+  it('says how far an analysis of a library got, as the other time-boxed runs do', async () => {
+    const analysed = job({ id: 10, kind: 'library-analyze', collector: 'pdf', source: '/library', options: { max_documents: 5 }, result: { done: 5, remaining: 12, stopped_by: 'documents' } as never })
+    await renderWith(<JobsPage selected={10} onSelect={() => undefined} />, (api) => { api.jobList = [analysed] })
+    expect(within(screen.getAllByRole('row')[1]!).getByText('Library analysed')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Details of job 10' })).getByText('5 done, 12 left for the next run (stopped by the limit on documents)')).toBeTruthy()
+  })
+
+  it('says how many PDFs a rename in place renamed and how many it would not', async () => {
+    const renamed = job({ id: 11, kind: 'library-rename', collector: 'pdf', source: 'library', options: {}, result: { renamed: 4, renames: [1, 2, 3, 4], refused: [{ file_id: 9, name: 'x.pdf', why: 'it changed' }] } as never })
+    await renderWith(<JobsPage selected={11} onSelect={() => undefined} />, (api) => { api.jobList = [renamed] })
+    expect(within(screen.getAllByRole('row')[1]!).getByText('Library renamed')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Details of job 11' })).getByText('4 PDFs renamed, 1 not renamed')).toBeTruthy()
+  })
+
+  it('says what is left in a library folder after the organized import', async () => {
+    const imported = job({ id: 12, kind: 'import', collector: 'pdf', source: '/library', options: {}, result: { inserted: 2, updated: 0, unchanged: 0, library: { folder: '/library', ready: 0, leftover: 1 } } as never })
+    await renderWith(<JobsPage selected={12} onSelect={() => undefined} />, (api) => { api.jobList = [imported] })
+    expect(within(screen.getByRole('region', { name: 'Details of job 12' })).getByText('1 PDFs left in the folder, 0 ready')).toBeTruthy()
+  })
+
+  it('says what a scan of a folder of PDFs found', async () => {
+    const scan = job({ id: 9, kind: 'library-scan', collector: 'pdf', source: '/library', options: {}, result: { seen: 8, ready: 3, leftover: 5, new: 8, changed: 0, gone: 0 } as never })
+    await renderWith(<JobsPage selected={9} onSelect={() => undefined} />, (api) => { api.jobList = [scan] })
+    const row = screen.getAllByRole('row')[1]!
+    expect(within(row).getByText('Library scanned')).toBeTruthy()
+    const details = screen.getByRole('region', { name: 'Details of job 9' })
+    expect(within(details).getByText('8 PDFs: 3 ready for the organized import, 5 left over (8 new, 0 changed, 0 gone)')).toBeTruthy()
+  })
+
   it('names a mail reading and says how many mails it read', async () => {
     const reading = job({ id: 4, kind: 'mail-read', collector: null, source: '/exports/takeout.zip', options: { account: 'Gmail' }, result: { mails: 60, sources: [] } as never })
     await renderWith(<JobsPage selected={4} onSelect={() => undefined} />, (api) => { api.jobList = [reading] })

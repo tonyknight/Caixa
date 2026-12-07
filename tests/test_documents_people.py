@@ -43,7 +43,8 @@ def _import(box: Box, pdf_family: Any, model: StubServer, base: Path) -> None:
     source = base / "pdfs"
     shutil.copytree(pdf_family.root, source)
     settings.save(box, {"documents.ocr": False, "summaries.provider": "endpoint",
-                        "summaries.endpoint": model.endpoint, "summaries.model": "stand-in"})  # fmt: skip
+                        "summaries.endpoint": model.endpoint, "summaries.model": "stand-in",
+                        "documents.mentions": True})  # fmt: skip  (on: these tests are of that rule)
     PdfCollector().run(box, source, {"workers": 1}, lambda step: None)
 
 
@@ -72,8 +73,8 @@ def _item(box: Box, name: str) -> str:
         )
 
 
-def test_an_author_of_the_box_is_linked_as_sender(box: Box) -> None:
-    assert (LETTER, "João Costa", "sender") in _links(box)
+def test_an_author_of_the_box_is_linked_as_author(box: Box) -> None:
+    assert (LETTER, "João Costa", "author") in _links(box)
 
 
 def test_people_named_are_linked_as_mentioned(box: Box) -> None:
@@ -81,8 +82,38 @@ def test_people_named_are_linked_as_mentioned(box: Box) -> None:
     assert named and all(role == "mentioned" for _, role in named)
 
 
-def test_the_owner_is_not_linked(box: Box) -> None:
-    assert not any(p == "Maria Costa" for _, p, _ in _links(box))
+def test_the_owner_is_not_linked_for_being_named(box: Box) -> None:
+    assert not any(p == "Maria Costa" for _, p, _ in _links(box))  # (they are named in everything)
+
+
+def test_the_owner_is_linked_as_the_author_of_what_they_wrote(box: Box) -> None:
+    """A maintainer's report (2026-12-04): documents assigned to the owner's own identity never
+    reached it, because the owner was never linked."""
+    from caixa.documents.corrections import correct
+    from caixa.documents.people import identity_documents, person_links
+
+    letter = _item(box, LETTER)
+    with box.master() as master:
+        correct(box, master, letter, author="Maria Costa")
+    link_documents(box)
+    assert (LETTER, "Maria Costa", "author") in _links(box)
+    assert (LETTER, "Maria Costa", "mentioned") not in _links(box)
+    assert identity_documents(box)["Maria Costa"]["items"] == 1
+    assert person_links(box)["Maria Costa"][0]["links"][0]["note"] == "by them"
+
+
+def test_names_found_in_a_document_link_nobody_unless_the_setting_is_on(box: Box) -> None:
+    """A maintainer's report (2026-12-04): matching a document to whoever the model found written
+    in it was wrong more often than right, so it is off until asked for."""
+    assert any(r == "mentioned" for _, _, r in _links(box))  # (on, in these tests)
+    settings.save(box, {"documents.mentions": False})
+    link_documents(box)
+    assert not any(r == "mentioned" for _, _, r in _links(box))
+    assert (LETTER, "João Costa", "author") in _links(box)  # (who wrote it stays)
+    assert settings.load(Box.open(box.root))["documents.mentions"] is False
+    settings.save(box, {"documents.mentions": True})
+    link_documents(box)
+    assert any(r == "mentioned" for _, _, r in _links(box))
 
 
 def test_an_author_is_not_also_mentioned(box: Box) -> None:
@@ -114,8 +145,8 @@ def test_a_correction_of_the_author_moves_the_link(box: Box) -> None:
         correct(box, master, letter, author="Rui Pereira")
     link_documents(box)
     links = _links(box)
-    assert (LETTER, "Rui Pereira", "sender") in links
-    assert (LETTER, "João Costa", "sender") not in links
+    assert (LETTER, "Rui Pereira", "author") in links
+    assert (LETTER, "João Costa", "author") not in links
     assert (LETTER, "João Costa", "mentioned") in links  # still named in it
 
 
@@ -137,7 +168,7 @@ def test_people_added_later_are_linked(pdf_family: Any, model: StubServer, tmp_p
     assert _links(made) == set()
     _people(made)
     changed = link_documents(made)
-    assert changed and (LETTER, "João Costa", "sender") in _links(made)
+    assert changed and (LETTER, "João Costa", "author") in _links(made)
     assert link_documents(made) == set()  # nothing more to do
 
 
@@ -202,7 +233,7 @@ def test_update_the_pages_puts_documents_on_person_pages(family_box: Box) -> Non
     assert target == (family_box.root / letter["file_path"]).resolve()
 
 
-def test_person_links_are_newest_first_and_never_the_owner(box: Box) -> None:
+def test_person_links_are_newest_first_and_not_the_owners_when_they_only_name_them(box: Box) -> None:
     from caixa.documents.people import person_links
 
     found = person_links(box)

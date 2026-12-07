@@ -31,7 +31,8 @@ import time
 import traceback
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping, Optional, Sequence
+from concurrent.futures import Future
+from typing import Any, Callable, Iterator, Mapping, Optional, Sequence
 
 from chattr.translation import (
     OpenAICompatibleTranslator,
@@ -47,6 +48,8 @@ from caixa.documents import evidence, records
 from caixa.documents import types as document_types
 from caixa.documents.tags import normalize_tags, starter_tags
 from caixa.naming import NamingDate, NamingError
+from caixa.documents.limits import Limits
+from caixa.parallel import in_parallel
 from caixa.session_log import Document, Quote, Reply
 
 PROMPT_VERSION = "2"  # 2: the sender named on the page, never a program (D31)
@@ -562,7 +565,7 @@ def _absent(answer: Mapping[str, Any], fact: str) -> bool:
     return not isinstance(value, dict) or not value.get(key)
 
 
-def read(client: Any, document: DocumentInput, budget: int) -> Classified:
+def read(client: Any, document: DocumentInput, budget: int, second_look: bool = True) -> Classified:
     """`classify`, and a second look at the bottom of the last page when the answer has no author
     or no date (D31). The second look fills only what is missing, its quotes checked as the
     first's; `looks` says which look found each fact."""
@@ -573,7 +576,7 @@ def read(client: Any, document: DocumentInput, budget: int) -> Classified:
         return found
     missing = [fact for fact in ("author", "date") if _absent(found.answer, fact)]
     found.looks = {fact: "first" for fact in ("author", "date") if fact not in missing}
-    if not missing:
+    if not missing or not second_look:
         return found
     again = ask(client, INSTRUCTION, second_prompt(document, budget), SCHEMA, problems)
     for one in again.tries:
@@ -703,6 +706,41 @@ def _record(master: Any, item_id: str, answer: Mapping[str, Any], run: int) -> N
     add("summary", answer.get("summary"))
 
 
+def _record_advisory(master: Any, item_id: str, answer: Mapping[str, Any], run: int, model: str, status: str) -> None:
+    """An organized document read by a model (its name is the whole truth, so this only advises): only the
+    summary joins the document (not its type or category, D5); the people and organizations it names, and
+    the model's own date and author (beside the name's, for `caixa.documents.maintenance.value`),
+    are kept as the model's. No tag, no title, no `author` or `date` field a reconciliation could take
+    for a fact, and nothing moves."""
+    from dataclasses import replace
+
+    def add(name: str, value: Any, **extra: Any) -> None:
+        if value not in (None, "", []):
+            records.add_field(master, item_id, name, str(value), "ai_inference", run_id=run, **extra)
+
+    author = answer.get("author") or {}
+    add("model_author", author.get("name"), evidence=author.get("evidence"), page=author.get("page"),
+        verified=author.get("verified"))  # fmt: skip
+    date = answer.get("date") or {}
+    add("model_date", date.get("value"), evidence=date.get("evidence"), page=date.get("page"),
+        verified=date.get("verified"))  # fmt: skip
+    for name, key in (("model_person", "people"), ("model_organization", "organizations")):
+        for value in answer.get(key) or []:
+            add(name, value)
+    record = records.load_record(master, item_id)
+    summary = " ".join(str(answer.get("summary") or "").split())
+    records.save_document(
+        master,
+        replace(
+            record,
+            summary=summaries._cut(summary) if summary else record.summary,
+            summary_model=model if summary else record.summary_model,
+            ai_status=status,
+        ),
+        None,
+    )
+
+
 def _record_type(master: Any, item_id: str, answer: Mapping[str, Any], run: int) -> None:
     """A type's fields as proposals, amounts with the number Caixa read."""
     for name, value in answer.items():
@@ -736,20 +774,41 @@ def _set_status(master: Any, item_id: str, status: str) -> None:
     records.save_document(master, replace(record, ai_status=status), None)
 
 
-def _chosen(master: Any, item_ids: Optional[Sequence[str]], every: bool) -> list[str]:
+def _chosen(
+    master: Any, item_ids: Optional[Sequence[str]], every: bool, advisory: bool = False
+) -> list[str]:
+    """The documents to read: those named; with `advisory`, the organized ones not yet read (or every
+    organized one, with `every`); otherwise those still waiting (or every one, with `every`) except the
+    organized, whose name is the whole truth and which only an advisory reading or an id may touch."""
     rows = master.connection.execute(
         "SELECT item_id, ai_status, review FROM documents ORDER BY created_at, item_id"
     ).fetchall()
     wanted = set(item_ids or [])
+    named = {
+        str(r[0])
+        for r in master.connection.execute(
+            "SELECT DISTINCT item_id FROM document_fields WHERE field = 'named_only'"
+        )
+    }
+    read = {
+        str(r[0])
+        for r in master.connection.execute("SELECT DISTINCT item_id FROM document_runs WHERE stage = 'enrich'")
+    }
     chosen = []
     for row in rows:
+        item = row["item_id"]
         if any(reason in json.loads(row["review"] or "[]") for reason in UNREADABLE):
             continue
         if wanted:
-            if row["item_id"] in wanted:
-                chosen.append(row["item_id"])
+            if item in wanted:
+                chosen.append(item)
+        elif advisory:
+            if item in named and (every or item not in read):
+                chosen.append(item)
+        elif item in named:
+            continue
         elif every or row["ai_status"] in ("pending", "processing"):
-            chosen.append(row["item_id"])
+            chosen.append(item)
     return chosen
 
 
@@ -758,18 +817,24 @@ def enrich_documents(
     item_ids: Optional[Sequence[str]] = None,
     every: bool = False,
     progress: Callable[[Progress], None] = lambda step: None,
+    limits: Optional[Limits] = None,
+    advisory: bool = False,
 ) -> dict[str, Any]:
-    """Read documents with the model: those named, every one (`every`), or those still waiting.
+    """Read documents with the model: those named, every one (`every`), or those still waiting; with
+    `advisory`, the organized documents, whose name stays the truth (see `_save_reading`).
     Each is committed as it is read, so a stopped run carries on where it stopped. Without a
-    model, nothing is read and `reason` and `message` say why."""
+    model, nothing is read and `reason` and `message` say why. With `limits`, no document starts
+    once they are reached; the result says `done`, `remaining` and `stopped_by`."""
+    limits = limits or Limits()
+    limits.start()
     with box.master() as master:
-        chosen = _chosen(master, item_ids, every)
+        chosen = _chosen(master, item_ids, every, advisory)
     result: dict[str, Any] = {
         "enriched": 0, "needs_review": 0, "failed": 0, "waiting": len(chosen), "moved": [],
     }  # fmt: skip
     moved: list[tuple[str, str]] = result["moved"]
     if not chosen:
-        return result
+        return {**result, "done": 0, "remaining": 0, "stopped_by": "finished"}
     log = session_log.current()
     values = settings.load(box)
     try:
@@ -779,7 +844,10 @@ def enrich_documents(
             "read", "provider", message=f"Nothing is read: {unavailable.message}",
             reason=unavailable.reason, waiting=len(chosen),
         )  # fmt: skip
-        return {**result, "reason": unavailable.reason, "message": unavailable.message}
+        return {
+            **result, "reason": unavailable.reason, "message": unavailable.message,
+            "done": 0, "remaining": len(chosen), "stopped_by": "unavailable",
+        }  # fmt: skip
     log.event(
         "read", "provider", provider=info["provider"], model=info["model"],
         budget=info["budget"], why=_why(values, info), waiting=len(chosen),
@@ -788,44 +856,128 @@ def enrich_documents(
     from caixa.documents import author_knowledge
 
     known = author_knowledge.load(box)  # the owner's lessons, told to the model (D31)
-    in_a_row = 0
+    workers = max(1, int(values.get("workers") or 1))  # D15: as many at once as Workers
+    log.event("read", "workers", workers=workers)
+    state = {"in_a_row": 0, "done": 0, "started": 0}
     errors: list[str] = []  # of the failures in a row
-    try:
+
+    def prepared() -> Iterator[_Reading]:
+        """Each document's input, made on this thread as a worker comes free."""
         for number, item_id in enumerate(chosen, start=1):
-            if in_a_row >= FAILURES_IN_A_ROW:
-                result["stopped"] = (
-                    f"The model failed {in_a_row} times in a row; {len(chosen) - number + 1} "
-                    "documents wait to be read later."
-                )
-                log.event(
-                    "read", "stopped", message=result["stopped"], errors=errors,
-                    waiting=len(chosen) - number + 1,
-                )  # fmt: skip
-                break
+            state["started"] = number
             doc = Document(number, len(chosen), item_id)
             try:
                 with box.master() as master:
                     document = _input(master, item_id, known)
+                    organized = _organized(master, item_id)
                     _set_status(master, item_id, "processing")
-                doc = Document(number, len(chosen), document.filename)
-                progress(Progress("enriching", number, len(chosen), document.filename))
-                status, problem = _read_one(box, client, info, item_id, document, moved, doc)
-            except Cancelled:
-                raise
             except Exception as error:  # one document's surprise must not cost the others
-                traceback.print_exc()
-                log.error("read", error, doc)
-                status, problem = "failed", f"{type(error).__name__}: {error}"
-                _record_failure(box, info, item_id, error)
-            result["enriched" if status == "completed" else status] += 1
-            if status == "failed":
-                in_a_row += 1
-                errors.append(str(problem))
-            else:
-                in_a_row, errors = 0, []
+                yield _Reading(item_id, doc, None, None, error)
+                continue
+            yield _Reading(item_id, Document(number, len(chosen), document.filename),
+                           document, organized, None)  # fmt: skip
+
+    def asked(reading: _Reading) -> _Answers:
+        if reading.error is not None or reading.document is None:
+            raise reading.error or ValueError("no input")
+        return _ask_model(client, info, reading.document, reading.organized)
+
+    def save(reading: _Reading, future: "Future[_Answers]") -> None:
+        state["done"] += 1
+        progress(Progress("enriching", state["done"], len(chosen), reading.doc.name))
+        try:
+            answers = future.result()
+            status, problem = _save_reading(box, info, reading, answers, moved)
+        except Cancelled:
+            raise
+        except Exception as error:  # one document's surprise must not cost the others
+            traceback.print_exc()
+            log.error("read", error, reading.doc)
+            status, problem = "failed", f"{type(error).__name__}: {error}"
+            _record_failure(box, info, reading.item_id, error)
+        result["enriched" if status == "completed" else status] += 1
+        if status == "failed":
+            state["in_a_row"] += 1
+            errors.append(str(problem))
+        else:
+            state["in_a_row"] = 0
+            errors.clear()
+
+    try:
+        in_parallel(limits.draw(prepared()), asked, save, workers, ordered=True,  # (names given in order)
+                    stop=lambda: state["in_a_row"] >= FAILURES_IN_A_ROW or limits.reached() is not None)  # fmt: skip
     finally:
         close(client)
-    return result
+    if state["in_a_row"] >= FAILURES_IN_A_ROW:
+        waiting = len(chosen) - state["done"]
+        result["stopped"] = (
+            f"The model failed {state['in_a_row']} times in a row; {waiting} "
+            "documents wait to be read later."
+        )
+        log.event("read", "stopped", message=result["stopped"], errors=errors, waiting=waiting)
+    result.update(limits.outcome(len(chosen)))
+    if state["in_a_row"] >= FAILURES_IN_A_ROW:
+        result["stopped_by"] = "failures"
+    return result  # (a document left `processing` is read again by the next run)
+
+
+@dataclass
+class _Reading:
+    """One document on its way to the model: its input, made on the saving thread."""
+
+    item_id: str
+    doc: Document
+    document: Optional[DocumentInput]
+    organized: Optional[Any]  # its organized name (`organized.OrganizedName`), when it has one
+    error: Optional[Exception]
+
+
+@dataclass
+class _Answers:
+    """What the model said of one document (asked on a worker's thread)."""
+
+    found: Optional[Classified]
+    typed: Optional[Classified]
+    problem: Optional[str]
+    type_problem: Optional[str]
+    seconds: float = 0.0  # what the model's calls took, for estimates (`caixa.documents.maintenance`)
+
+
+def _organized(master: Any, item_id: str) -> Optional[Any]:
+    """The document's organized name (D30), when it was imported with one."""
+    from caixa.documents.organized import read_organized
+
+    row = master.connection.execute(
+        "SELECT value FROM document_fields WHERE item_id = ? AND field = 'organized' LIMIT 1",
+        (item_id,),
+    ).fetchone()
+    return read_organized(str(row[0])) if row and row[0] else None
+
+
+def _ask_model(
+    client: Any, info: Mapping[str, Any], document: DocumentInput, organized: Optional[Any]
+) -> _Answers:
+    """The model's calls for one document, with nothing written: `read`, then the type's fields.
+
+    An organized name names the document already, so the type's call is left out, and so is the
+    second look when the name gives the author and a date that can be."""
+    began = time.monotonic()
+    found: Optional[Classified] = None
+    typed: Optional[Classified] = None
+    problem: Optional[str] = None
+    type_problem: Optional[str] = None
+    complete = organized is not None and organized.author and not organized.impossible
+    try:
+        found = read(client, document, int(info["budget"]), second_look=not complete)
+    except TranslationError as failure:
+        problem = str(failure)
+    kind = str(found.answer.get("type")) if found is not None and found.ok else ""
+    if kind in TYPE_FIELDS and organized is None:
+        try:
+            typed = classify_type(client, document, kind, int(info["budget"]))
+        except TranslationError as failure:
+            type_problem = str(failure)
+    return _Answers(found, typed, problem, type_problem, round(time.monotonic() - began, 2))
 
 
 def _why(values: Mapping[str, Any], info: Mapping[str, Any]) -> str:
@@ -838,31 +990,19 @@ def _why(values: Mapping[str, Any], info: Mapping[str, Any]) -> str:
     return "Automatic: Apple Intelligence is not available here, so the endpoint in Settings"
 
 
-def _read_one(
+def _save_reading(
     box: Box,
-    client: Any,
     info: Mapping[str, Any],
-    item_id: str,
-    document: DocumentInput,
+    reading: _Reading,
+    answers: _Answers,
     moved: list[tuple[str, str]],
-    doc: Document,
 ) -> tuple[str, Optional[str]]:
-    """Read one document, record what the model proposed and reconcile it; returns its status
-    and what went wrong."""
-    found: Optional[Classified] = None
-    typed: Optional[Classified] = None
-    problem: Optional[str] = None
-    type_problem: Optional[str] = None
-    try:
-        found = read(client, document, int(info["budget"]))
-    except TranslationError as failure:
-        problem = str(failure)
-    kind = str(found.answer.get("type")) if found is not None and found.ok else ""
-    if kind in TYPE_FIELDS:
-        try:
-            typed = classify_type(client, document, kind, int(info["budget"]))
-        except TranslationError as failure:
-            type_problem = str(failure)
+    """Record what the model proposed for one document and reconcile it (on the saving thread);
+    returns its status and what went wrong."""
+    assert reading.document is not None
+    item_id, document, doc = reading.item_id, reading.document, reading.doc
+    found, typed = answers.found, answers.typed
+    problem, type_problem = answers.problem, answers.type_problem
     _log_reading(doc, info, found, typed, problem or type_problem)
     with box.master() as master:
         if found is None:
@@ -871,6 +1011,9 @@ def _read_one(
             status = "completed"
         else:
             status, problem = "needs_review", found.error
+        advisory = master.connection.execute(
+            "SELECT 1 FROM document_fields WHERE item_id = ? AND field = 'named_only'", (item_id,)
+        ).fetchone() is not None  # (an organized document: its name is the truth, the model only advises)
         run = records.add_run(
             master, item_id, "enrich", status, tool=info["provider"],
             model=info["model"], provider=info["provider"],
@@ -880,8 +1023,17 @@ def _read_one(
                 "error": problem,
                 "type_attempts": typed.attempts if typed else 0,
                 "type_error": typed.error if typed and not typed.ok else type_problem,
+                "seconds": answers.seconds,
+                **({"advisory": True} if advisory else {}),
             },
         )  # fmt: skip
+        if advisory:
+            records.clear_fields(master, item_id, "ai_inference")
+            if found is not None and found.ok:
+                _record_advisory(master, item_id, found.answer, run, str(info["model"]), status)
+            else:
+                _set_status(master, item_id, status)
+            return status, problem
         if found is not None and found.ok:
             records.clear_fields(master, item_id, "ai_inference")
             _record(master, item_id, found.answer, run)

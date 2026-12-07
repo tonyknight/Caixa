@@ -43,6 +43,8 @@ from caixa import apple_intelligence, session_log, settings, summaries, translat
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
+from caixa.documents.limits import Limits
+from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
 from caixa.documents import records as document_records
 from caixa.collectors.messages import alias_kind
 from caixa.collectors.options import OptionsError, validate
@@ -222,6 +224,36 @@ class _Terminal:
 Listener = Callable[[str, dict[str, Any]], None]
 
 
+def _limits(
+    max_minutes: Optional[float], max_documents: Optional[int], filter: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """The limits and the filter of a time-boxed job, as options (only those given)."""
+    found: dict[str, Any] = {}
+    if max_minutes:
+        found["max_minutes"] = float(max_minutes)
+    if max_documents:
+        found["max_documents"] = int(max_documents)
+    if filter:
+        found["filter"] = {k: v for k, v in dict(filter).items() if v not in (None, "")}
+    return found
+
+
+def _filtered(box: Box, queue: str, filter: dict[str, Any], advisory: bool = False) -> list[str]:
+    """The item ids a filter names among the documents of a queue (see `caixa.documents.maintenance`).
+    In the reading queue, only the organized documents with `advisory`, and only the others without."""
+    from caixa.documents import maintenance
+
+    low, high = filter.get("year_from"), filter.get("year_to")
+    years = None
+    if low is not None or high is not None:
+        years = (int(low if low is not None else 0), int(high if high is not None else 9999))
+    found = maintenance.candidates(
+        box, queue, years=years, identity=filter.get("identity"), category=filter.get("category"),
+        tag=filter.get("tag"), item_ids=filter.get("item_ids"), limit=10**9,
+    )  # fmt: skip
+    return [c["item_id"] for c in found["candidates"] if queue == "text" or c["organized"] == advisory]
+
+
 class Service:
     METHODS = _METHODS
 
@@ -354,6 +386,11 @@ class Service:
         chattr_db = box.caixa_dir / "work" / "chattr" / "Database" / "chattr.sqlite"
         if chattr_db.is_file():
             self._enqueue("refresh", None, None, {"pages": "redrawn with this version of Caixa"})
+            return
+        from caixa.documents.pages import draw_documents
+
+        draw_documents(box)  # (a box of PDFs alone has no messages to draw: its documents' page is all)
+        box.mark_pages(templates_fingerprint())
 
     def _move_files(self, box: Box) -> None:
         """A box built before every source had an Attachments folder: draw its pages again, which
@@ -771,6 +808,8 @@ class Service:
         latest = undo.latest(box)
         if latest is None:
             return {"job": None, "reason": "There is no import to undo."}
+        if latest.get("blocked"):
+            return {"job": None, "reason": str(latest["blocked"])}
         return {
             "job": latest["job"],
             "collector": latest["collector"],
@@ -788,6 +827,8 @@ class Service:
         latest = undo.latest(box)
         if latest is None:
             raise ServiceError("conflict", "There is no import to undo.")
+        if latest.get("blocked"):
+            raise ServiceError("conflict", str(latest["blocked"]))
         busy = [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
         if busy:
             raise ServiceError("busy", "Wait for the import that is running to finish, then undo.")
@@ -1000,22 +1041,76 @@ class Service:
             return self._mail_reduce(box, job, progress)
         if job["kind"] == "mail-summarize":
             return self._mail_summarize(box, progress)
+        if job["kind"] == "library-scan":
+            from caixa.library.scan import scan as scan_library
+
+            return scan_library(box, Path(job["source"]), progress)
+        if job["kind"] == "library-handoff":
+            return self._library_handoff(box, job, progress)
+        if job["kind"] == "library-look":
+            from caixa.library.analyze import look as look_library
+
+            return look_library(
+                box, Path(job["source"]), progress,
+                limits=Limits(job["options"].get("max_minutes"), job["options"].get("max_documents")),
+                redo=bool(job["options"].get("redo")), model=job["options"].get("model", True) is not False,
+                ocr=job["options"].get("ocr", True) is not False,
+            )  # fmt: skip
+        if job["kind"] == "library-analyze":
+            from caixa.library.analyze import analyze as analyze_library
+
+            return analyze_library(
+                box, Path(job["source"]), progress,
+                limits=Limits(job["options"].get("max_minutes"), job["options"].get("max_documents")),
+                redo=bool(job["options"].get("redo")), model=job["options"].get("model", True) is not False,
+                ocr=job["options"].get("ocr", True) is not False,
+            )  # fmt: skip
+        if job["kind"] == "documents-summaries-try":
+            from caixa.documents.trials import run_trial
+
+            options = job.get("options") or {}
+            return run_trial(
+                box, options["item_ids"], options.get("provider"), options.get("model"), progress,
+                Limits(options.get("max_minutes"), options.get("max_documents")),
+            )  # fmt: skip
+        if job["kind"] == "library-rename":
+            from caixa.library.rename import rename as rename_library
+
+            ids = job["options"].get("file_ids")
+            return rename_library(box, None if ids is None else [int(i) for i in ids], progress)
         if job["kind"] == "documents-embed":
             from caixa.documents.embeddings import embed_documents
 
-            return embed_documents(box, progress=progress)
+            options = job.get("options") or {}
+            ids = options.get("item_ids") or None
+            if options.get("identities") is not None:  # the identities chosen: only their documents that wait
+                from caixa.documents import maintenance
+
+                ids = maintenance.item_ids(box, "embed", options["identities"], ids)
+                if not ids:
+                    return {"embedded": 0, "failed": 0, "documents": []}
+            return embed_documents(box, ids, progress=progress)
         if job["kind"] == "documents-enrich":
             from caixa.documents.enrich import enrich_documents
 
             options = job.get("options") or {}
+            ids = options.get("item_ids") or None
+            if options.get("filter") and not ids:
+                ids = _filtered(box, "reading", options["filter"], bool(options.get("advisory")))
             undo.begin(box, job["id"], "pdf", "enrich")
             try:
-                read = enrich_documents(
-                    box,
-                    item_ids=options.get("item_ids") or None,
-                    every=bool(options.get("all")),
-                    progress=progress,
-                )
+                if options.get("filter") and not ids:  # (a filter that names nothing reads nothing)
+                    read = {"enriched": 0, "needs_review": 0, "failed": 0, "waiting": 0, "moved": [],
+                            "done": 0, "remaining": 0, "stopped_by": "finished"}  # fmt: skip
+                else:
+                    read = enrich_documents(
+                        box,
+                        item_ids=ids,
+                        every=bool(options.get("all")) and not options.get("filter"),
+                        progress=progress,
+                        limits=Limits(options.get("max_minutes"), options.get("max_documents")),
+                        advisory=bool(options.get("advisory")),
+                    )
             finally:
                 undo.finish(box, job["id"])
             undo.note_moves(box, read.pop("moved", []))  # the files filed by their new names
@@ -1027,15 +1122,24 @@ class Service:
             from caixa.documents.reprocess import reprocess
 
             options = job.get("options") or {}
+            ids = options.get("item_ids") or None
+            named = options.get("identities")
+            if named is not None:  # the identities chosen: only their documents that wait for OCR
+                from caixa.documents import maintenance
+
+                ids = maintenance.item_ids(box, "text", named, ids)
+            elif options.get("filter") and not ids:
+                ids = _filtered(box, "text", options["filter"])
             undo.begin(box, job["id"], "pdf", "reprocess")
             try:
                 done = reprocess(
                     box,
-                    item_ids=options.get("item_ids") or None,
-                    failed_only=bool(options.get("failed")),
+                    item_ids=ids if ids is not None and (ids or options.get("filter") or named is not None) else None,
+                    failed_only=bool(options.get("failed")) and not options.get("filter") and named is None,
                     languages=options.get("languages") or None,
                     progress=progress,
                     keep=lambda relative: undo.keep_file(box, job["id"], relative),
+                    limits=Limits(options.get("max_minutes"), options.get("max_documents")),
                 )
             finally:
                 undo.finish(box, job["id"])
@@ -1066,8 +1170,100 @@ class Service:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
+            if result.get("originals_removed"):
+                undo.forbid(
+                    box, job["id"],
+                    f"This import deleted {result['originals_removed']} original files once they "
+                    "were in the box, so the box holds the only copy of them. Undoing it would "
+                    "take them out. To start again, use Remove the PDFs in Settings.",
+                )
+            if job["collector"] == "pdf" and job["options"].get("organized_only"):
+                self._library_follows_import(box, Path(job["source"]), result, progress)
+                result["pending"] = self._offer_pages(box, bool(result.get("inserted")))
+            try:
+                self._index_follows_documents(box, progress)
+            except Cancelled:
+                raise
+            except Exception as error:  # the import is done and kept; only the index waits
+                traceback.print_exc()
+                result.setdefault("warnings", []).append(
+                    f"The index was not redrawn ({type(error).__name__}: {error}); "
+                    "Update the pages draws it."
+                )
         undo.note_moves(box, result.pop("moved", []))
         return result
+
+    def _library_handoff(self, box: Box, job: dict[str, Any], progress: Callable[[Progress], None]) -> dict[str, Any]:
+        """The hand-off: the ticked proposals are accepted (or edited to the names typed), those files are renamed
+        in their folder, and then the folder's ready files go through the organized import, which deletes each
+        original once it is filed and scans the folder again (`library` in the result says what is left)."""
+        from caixa.library.rename import decide, rename
+
+        options = job.get("options") or {}
+        ticked = [int(i) for i in options.get("file_ids") or []]
+        names = {int(k): str(v) for k, v in (options.get("names") or {}).items()}
+        edited = 0
+        refused: list[dict[str, Any]] = []
+        for file_id in ticked:
+            said = decide(box, [file_id], "edited", names[file_id]) if file_id in names else decide(box, [file_id], "accepted")
+            edited += said["changed"] if file_id in names else 0
+            refused += [{"file_id": r["file_id"], "name": None, "why": r["why"]} for r in said["refused"]]
+        renamed = rename(box, [i for i in ticked if i not in {r["file_id"] for r in refused}], progress) if ticked else {"renamed": 0, "renames": [], "refused": []}
+        imported = self._execute_job(
+            box,
+            {"id": job["id"], "kind": "import", "collector": "pdf", "source": job["source"],
+             "options": self._options(self._collector("pdf"), {"organized_only": True})},
+            progress,
+        )  # fmt: skip
+        return {**imported, "renamed": renamed["renamed"], "edited": edited, "renames": renamed["renames"], "refused": refused + renamed["refused"]}
+
+    def _offer_pages(self, box: Box, imported: bool) -> dict[str, Any]:
+        """After an organized import in Caixa's window: the index and the PDF page link to people (the authors it found)
+        who have no page until the pages are drawn, so one change waits, as any change to people does, and the window is
+        told (`pages.pending`) to offer **Update the pages**. A box with no people pages has nothing to update. Returns
+        what is waiting."""
+        from caixa.documents.view import chattrs_index
+
+        if imported and self.batch_pages and self._people_aware() and chattrs_index(box):
+            waiting = box.add_pending("pages")
+            self._announce("pages.pending", waiting)
+            return waiting
+        return box.pending()
+
+    @staticmethod
+    def _library_follows_import(box: Box, source: Path, result: dict[str, Any], progress: Callable[[Progress], None]) -> None:
+        """After an organized import of a folder the library workbench has scanned, scan it again, so the
+        sidecar says what is left now that the files that were filed are gone from it (`result["library"]`)."""
+        from caixa.library.scan import LibraryError, scan
+        from caixa.library.store import Library
+
+        if not Library.exists(box):
+            return
+        here = str(source.expanduser().resolve())
+        with Library.open(box, read_only=True) as library:
+            known = any(f["path"] == here for f in library.folders())
+        if not known:
+            return
+        try:
+            again = scan(box, source, progress)
+        except (LibraryError, OSError) as error:  # (the import is done and kept; only the count waits)
+            result.setdefault("warnings", []).append(f"The library was not scanned again ({error}).")
+            return
+        result["library"] = {"folder": again["folder"], "ready": again["ready"], "leftover": again["leftover"]}
+
+    def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import, today's index shows how many PDFs the box holds: Chattr's index is
+        redrawn alone when its count is out of date. (A box with no messages keeps its small index
+        current as the document pages are drawn.)"""
+        from caixa.documents.view import chattrs_index, pdf_count, shown_count
+
+        if not chattrs_index(box):
+            return
+        shown = shown_count((box.root / "index.html").read_text(encoding="utf-8")) or 0
+        if shown == pdf_count(box):
+            return
+        for aware in self._people_aware():
+            aware.refresh(box, progress, "index")
 
     def _undo(self, box: Box, target: int, progress: Callable[[Progress], None]) -> dict[str, Any]:
         """Put the box back as it was before import `target`, then redraw the pages."""
@@ -1815,10 +2011,50 @@ class Service:
         return ask_documents(self._require_box(), question)
 
     @method("documents.embed", write=True)
-    def documents_embed(self) -> dict[str, Any]:
+    def documents_embed(
+        self, item_ids: Optional[list[str]] = None, identities: Optional[list[str]] = None
+    ) -> dict[str, Any]:
         """Embed the documents' passages, as a job, so search finds them by meaning too: the
-        documents with no vectors yet from the embedding model in Settings."""
-        return self._enqueue("documents-embed", "pdf", "embed", {})
+        documents with no vectors yet from the embedding model in Settings, or only those named by
+        `item_ids` or of the `identities` (`""` is the documents with none)."""
+        if identities is not None and not identities:
+            raise ServiceError("invalid_params", "Name at least one identity, or none to embed every document.")
+        options: dict[str, Any] = {}
+        if item_ids:
+            options["item_ids"] = [str(i) for i in item_ids]
+        if identities is not None:
+            options["identities"] = [str(i) for i in identities]
+        return self._enqueue("documents-embed", "pdf", "embed", options)
+
+    @method("search.text")
+    def search_text(
+        self,
+        query: str = "",
+        person: Optional[Union[int, str]] = None,
+        years: Optional[list[str]] = None,
+        sources: Optional[list[str]] = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """The messages and mails whose text holds every word asked for, best first, each with its
+        source, conversation, day and a snippet; narrowed to an identity (by id or by name), years
+        and sources."""
+        from caixa import textsearch
+        from caixa.documents.search import fts_query
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            who = person
+            if isinstance(person, str):
+                found = master.connection.execute(
+                    "SELECT id FROM people WHERE name = ? COLLATE NOCASE", (person,)
+                ).fetchone()
+                if found is None:  # nobody of that name: nothing of theirs to find
+                    return {"query": fts_query(query), "hits": []}
+                who = int(found[0])
+            hits = textsearch.search_text(
+                master, query, person=who, years=years, sources=sources, limit=limit
+            )
+        return {"query": fts_query(query), "hits": hits}
 
     @method("documents.search")
     def documents_search(
@@ -1885,11 +2121,21 @@ class Service:
 
     @method("documents.enrich", write=True)
     def documents_enrich(
-        self, item_ids: Optional[list[str]] = None, all: bool = False
+        self,
+        item_ids: Optional[list[str]] = None,
+        all: bool = False,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        filter: Optional[dict[str, Any]] = None,
+        advisory: bool = False,
     ) -> dict[str, Any]:
         """Read documents with the model, as a job: those named, every one (`all`), or those
-        still waiting to be read."""
-        options = {"item_ids": list(item_ids or []), "all": bool(all)}
+        still waiting to be read; with `advisory`, the organized documents, whose names stay the
+        truth (the model adds a summary, a type and a category, and nothing else). `max_minutes` and `max_documents` stop it between documents (the
+        result says what is `remaining`); `filter` (`year_from`, `year_to`, `identity`, `category`,
+        `tag`) narrows it to the unread documents it names."""
+        options = {"item_ids": list(item_ids or []), "all": bool(all), "advisory": bool(advisory),
+                   **_limits(max_minutes, max_documents, filter)}  # fmt: skip
         return self._enqueue("documents-enrich", "pdf", "enrich", options)
 
     @method("documents.authors")
@@ -1987,6 +2233,7 @@ class Service:
 
         box = self._require_box()
         with box.master() as master:
+            before = len(master.people())
             try:
                 moves = correct(box, master, item_id, author, date, title, type)
             except KeyError:
@@ -1994,7 +2241,9 @@ class Service:
             except CorrectionError as error:
                 raise ServiceError("invalid_params", str(error)) from None
             master.commit()
+            made = len(master.people()) - before
             found = document_records.get_document(master, item_id)
+            self._identities_made(box, master, made)
         undo.note_moves(box, moves)
         if self.batch_pages:
             pending = box.add_pending("pages")
@@ -2003,6 +2252,725 @@ class Service:
             draw_documents(box)
             pending = box.pending()
         return {"document": found, "moved": len(moves), "pending": pending}
+
+    @method("documents.update.many", write=True)
+    def documents_update_many(
+        self,
+        item_ids: list[str],
+        author: Optional[str] = None,
+        date: Optional[str] = None,
+        title: Optional[str] = None,
+        type: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """The owner corrects several documents at once: each value given (and only those) is
+        written to every document named, as `documents.update` does for one. A value that cannot
+        be used refuses the whole request before anything changes; a document that is not there
+        is told in `failed` and the others are done."""
+        from caixa.documents.corrections import CorrectionError, _checked, correct
+        from caixa.documents.pages import draw_documents
+
+        box = self._require_box()
+        ids = list(dict.fromkeys(str(i) for i in item_ids or []))
+        if not ids:
+            raise ServiceError("invalid_params", "No document was chosen.")
+        try:
+            if not _checked(author, date, title, type):
+                raise CorrectionError("Nothing was changed: give an author, a date, a title or a type.")
+        except CorrectionError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        moves: list[tuple[str, str]] = []
+        failed: list[dict[str, str]] = []
+        done: list[str] = []
+        with box.master() as master:
+            before = len(master.people())
+            for item in ids:
+                try:
+                    moves += correct(box, master, item, author, date, title, type)
+                    done.append(item)
+                except KeyError:
+                    failed.append({"item_id": item, "error": f"There is no document {item}."})
+                except CorrectionError as error:
+                    failed.append({"item_id": item, "error": str(error)})
+            master.commit()
+            self._identities_made(box, master, len(master.people()) - before)
+        undo.note_moves(box, moves)
+        if done:
+            if self.batch_pages:
+                pending = box.add_pending("pages")
+                self._announce("pages.pending", pending)
+            else:
+                draw_documents(box)
+                pending = box.pending()
+        else:
+            pending = box.pending()
+        return {"updated": len(done), "failed": failed, "moved": len(moves), "pending": pending}
+
+    @method("documents.ungroup", write=True)
+    def documents_ungroup(
+        self, item_ids: Optional[list[str]] = None, authors: Optional[list[str]] = None
+    ) -> dict[str, Any]:
+        """Documents have no author after all (a generic name such as Cover or Misc grouped
+        documents that have nothing to do with each other): the documents named in `item_ids`, and
+        every document of the authors named in `authors` (an identity's own name, or a name found
+        in PDFs), are filed in Unrecognized, to be corrected one by one or in groups. An author
+        left with no document is forgotten, and an identity nobody touched that was made for it."""
+        from caixa.documents.corrections import forget_empty, ungroup
+        from caixa.documents.pages import draw_documents
+
+        box = self._require_box()
+        if not item_ids and not authors:
+            raise ServiceError("invalid_params", "Name the documents, or the authors, to ungroup.")
+        moves: list[tuple[str, str]] = []
+        failed: list[dict[str, str]] = []
+        done: list[str] = []
+        with box.master() as master:
+            ids = [str(i) for i in item_ids or []]
+            for name in authors or []:
+                author = document_records.find_author(master, str(name))
+                if author is None:
+                    failed.append({"item_id": str(name), "error": f"There is no author '{name}'."})
+                    continue
+                ids += [
+                    str(r[0]) for r in master.connection.execute(
+                        "SELECT item_id FROM documents WHERE author_id = ?", (author,)
+                    )
+                ]  # fmt: skip
+            touched = [
+                int(r[0]) for item in dict.fromkeys(ids)
+                for r in master.connection.execute(
+                    "SELECT author_id FROM documents WHERE item_id = ? AND author_id IS NOT NULL", (item,)
+                )
+            ]  # fmt: skip
+            for item in dict.fromkeys(ids):
+                try:
+                    moves += ungroup(box, master, item)
+                    done.append(item)
+                except KeyError:
+                    failed.append({"item_id": item, "error": f"There is no document {item}."})
+            gone = forget_empty(master, touched)
+            master.commit()
+            if gone:
+                owner_file.save(box, master)
+                undo.note_people_change(box)
+        undo.note_moves(box, moves)
+        if done:
+            if self.batch_pages:
+                pending = box.add_pending("pages")
+                self._announce("pages.pending", pending)
+            else:
+                draw_documents(box)
+                pending = box.pending()
+        else:
+            pending = box.pending()
+        return {"ungrouped": len(done), "failed": failed, "moved": len(moves), "forgotten": gone, "pending": pending}
+
+    @method("library.scan", write=True)
+    def library_scan(self, folder: str) -> dict[str, Any]:
+        """Scan a folder of PDFs outside the box (a job): which are named for the organized import
+        and why each of the others is not (see `caixa.library.scan`). Nothing is opened or changed."""
+        from caixa.library.scan import LibraryError, check_folder
+
+        box = self._require_box()
+        try:
+            where = check_folder(box, Path(folder))
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        return self._enqueue("library-scan", "pdf", str(where), {})
+
+    @staticmethod
+    def _library_folder(library: Any, folder: Optional[str]) -> Optional[dict[str, Any]]:
+        """The scanned folder named (or the newest scanned, when none is named), or None."""
+        folders = library.folders()
+        if folder is not None:
+            return next((f for f in folders if f["path"] == str(Path(folder).expanduser().resolve())), None)
+        return max(folders, key=lambda f: f["scanned_at"] or "") if folders else None
+
+    @method("library.status")
+    def library_status(
+        self,
+        folder: Optional[str] = None,
+        status: Optional[str] = None,
+        reason: Optional[str] = None,
+        limit: int = 200,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """What the last scan of a folder (the newest scanned, when none is named) found: counts by
+        status and reason, and a page of its files. Reads only; empty before any scan."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        empty: dict[str, Any] = {"folders": [], "folder": None, "counts": {"ready": 0, "leftover": 0, "reasons": {}}, "files": []}
+        if not Library.exists(box):
+            return empty
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+            if chosen is None:
+                return {**empty, "folders": library.folders()}
+            return {
+                "folders": library.folders(), "folder": chosen, "counts": library.counts(chosen["id"]),
+                "files": library.files(chosen["id"], status=status, reason=reason, limit=int(limit), offset=int(offset)),
+            }  # fmt: skip
+
+    @method("library.analyze", write=True)
+    def library_analyze(
+        self,
+        folder: Optional[str] = None,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        redo: bool = False,
+        model: bool = True,
+        ocr: bool = True,
+    ) -> dict[str, Any]:
+        """Propose a name for each leftover of a scanned folder (the newest scanned, when none is named): a job,
+        time-boxed like the other long ones (see `caixa.library.analyze`). Nothing is applied or changed."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet: scan a folder first.")
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+        if chosen is None:
+            raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned: scan it first.")
+        options = {**_limits(max_minutes, max_documents, None), "redo": bool(redo), "model": bool(model), "ocr": bool(ocr)}
+        return self._enqueue("library-analyze", "pdf", str(chosen["path"]), options)
+
+    @method("library.look", write=True)
+    def library_look(
+        self,
+        folder: str,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        redo: bool = False,
+        model: bool = True,
+        ocr: bool = True,
+    ) -> dict[str, Any]:
+        """Scan a folder of PDFs and propose a name for each leftover, as one job (see `caixa.library.analyze.look`);
+        time-boxed like the other long ones. Looking again finds what was renamed by hand. Nothing is changed."""
+        from caixa.library.scan import LibraryError, check_folder
+
+        box = self._require_box()
+        try:
+            where = check_folder(box, Path(folder))
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        options = {**_limits(max_minutes, max_documents, None), "redo": bool(redo), "model": bool(model), "ocr": bool(ocr)}
+        return self._enqueue("library-look", "pdf", str(where), options)
+
+    @method("library.proposals")
+    def library_proposals(
+        self,
+        folder: Optional[str] = None,
+        state: Optional[str] = None,
+        min_confidence: Optional[float] = None,
+        limit: int = 200,
+        offset: int = 0,
+        group: Optional[str] = None,
+        sort: str = "confidence",
+    ) -> dict[str, Any]:
+        """The proposed names for the leftovers of a scanned folder (the newest scanned, when none is named), with
+        their evidence, and how many proposals are in each state. `sort` is `confidence` (the surest first, the
+        default), `confidence_asc` or `name` (the folder's own order), applied before a page is cut. Reads only;
+        empty before any."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        from caixa.library.store import GROUPS, SORTS
+
+        if sort not in SORTS:
+            raise ServiceError("invalid_params", f"The sort is one of {', '.join(SORTS)}.")
+        if group is not None and group not in GROUPS:
+            raise ServiceError("invalid_params", f"The group is one of {', '.join(GROUPS)}.")
+        zero = {"proposed": 0, "accepted": 0, "edited": 0, "skipped": 0, "waiting": 0, "groups": {"ready": 0, "partial": 0, "none": 0}}
+        empty: dict[str, Any] = {"folder": None, "proposals": [], "counts": zero}
+        if not Library.exists(box):
+            return empty
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+            if chosen is None:
+                return empty
+            return {
+                "folder": chosen,
+                "counts": {**library.proposal_counts(chosen["id"]), "groups": library.proposal_groups(chosen["id"])},
+                "proposals": library.proposals(chosen["id"], state, min_confidence, int(limit), int(offset), group, sort),
+            }  # fmt: skip
+
+    @method("library.import", write=True)
+    def library_import(self, folder: Optional[str] = None, confirm: bool = False) -> dict[str, Any]:
+        """Hand the files of a scanned folder that are named for the organized import to it (a job: the ordinary
+        PDF import with `organized_only`). Each original is DELETED from the folder once it is filed in the box and
+        the import cannot be undone, so `confirm` must be true. When it ends the folder is scanned again, and the
+        job's result says what is left (`library`)."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not confirm:
+            raise ServiceError(
+                "invalid_params",
+                "Importing deletes each original once it is filed in the box, and cannot be undone: "
+                "say so with confirm=true.",
+            )
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet: scan a folder first.")
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+            counts = library.counts(int(chosen["id"])) if chosen else None
+        if chosen is None or counts is None:
+            raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned: scan it first.")
+        if not counts["ready"]:
+            raise ServiceError("invalid_params", f"No PDF in {chosen['path']} is named for the organized import yet.")
+        options = self._options(self._collector("pdf"), {"organized_only": True})
+        return self._enqueue("import", "pdf", str(chosen["path"]), options)
+
+    @method("library.decide", write=True)
+    def library_decide(self, file_ids: list[int], state: str, name: Optional[str] = None) -> dict[str, Any]:
+        """Accept, edit (with the name typed), skip, or put back to proposed the proposals for these files (see
+        `caixa.library.rename`). Nothing is renamed."""
+        from caixa.library.rename import decide
+        from caixa.library.scan import LibraryError
+
+        box = self._require_box()
+        try:
+            return decide(box, [int(i) for i in file_ids], state, name)
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+
+    @method("library.handoff", write=True)
+    def library_handoff(
+        self,
+        folder: Optional[str] = None,
+        file_ids: Optional[list[int]] = None,
+        names: Optional[dict[str, str]] = None,
+        confirm: bool = False,
+    ) -> dict[str, Any]:
+        """Rename the ticked files and import the folder's ready ones, as one job: each of `file_ids` is accepted
+        (or edited to the name given for it in `names`, a map from the file's number) and renamed in its folder, then
+        the organized import files every ready file of the folder and DELETES each original once it is filed (it
+        cannot be undone, so `confirm` must be true); the folder is then scanned again and the result says what
+        was renamed, imported and is left (`library`)."""
+        from caixa.library.rename import check_name
+        from caixa.library.scan import LibraryError
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not confirm:
+            raise ServiceError(
+                "invalid_params",
+                "Renaming and importing deletes each original once it is filed in the box, and cannot be undone: "
+                "say so with confirm=true.",
+            )
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet: look at a folder first.")
+        ticked = [int(i) for i in (file_ids or [])]
+        typed = {int(k): v for k, v in (names or {}).items()}
+        with Library.open(box, read_only=True) as library:
+            chosen = self._library_folder(library, folder)
+            if chosen is None:
+                raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned: look at it first.")
+            counts = library.counts(int(chosen["id"]))
+            mine = {int(r["id"]) for r in library.db.execute("SELECT id FROM files WHERE folder_id = ?", (chosen["id"],))}
+        for number in ticked:
+            if number not in mine:
+                raise ServiceError("invalid_params", f"{number} is not a file of this folder.")
+        if set(typed) - set(ticked):
+            raise ServiceError("invalid_params", "A name was given for a file that is not ticked.")
+        try:
+            clean = {str(k): check_name(v) for k, v in typed.items()}
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        if not ticked and not counts["ready"]:
+            raise ServiceError("invalid_params", f"Nothing is ticked, and no PDF in {chosen['path']} is named for the import yet.")
+        options: dict[str, Any] = {"file_ids": ticked, "names": clean}
+        return self._enqueue("library-handoff", "pdf", str(chosen["path"]), options)
+
+    @method("library.forget", write=True)
+    def library_forget(self, folder: Optional[str] = None) -> dict[str, Any]:
+        """Forget the pass over a scanned folder (the newest scanned, when none is named): its proposals and the
+        decisions on them are dropped, so a later look starts fresh. The files, the scan and the renames made are not
+        touched, and nothing in the box changes."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet.")
+        with Library.open(box) as library:
+            chosen = self._library_folder(library, folder)
+            if chosen is None:
+                raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned.")
+            return {"forgotten": library.forget(int(chosen["id"])), "folder": chosen["path"]}
+
+    @method("library.accept", write=True)
+    def library_accept(self, min_confidence: float = 0.9, folder: Optional[str] = None) -> dict[str, Any]:
+        """Accept every proposal still only proposed with a date, an author and at least this confidence."""
+        from caixa.library.rename import accept_confident
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        chosen: Optional[int] = None
+        if folder is not None:
+            with Library.open(box) as library:
+                found = self._library_folder(library, folder)
+            if found is None:
+                raise ServiceError("invalid_params", f"{folder} has not been scanned.")
+            chosen = int(found["id"])
+        return {"accepted": accept_confident(box, chosen, float(min_confidence))}
+
+    @method("library.rename", write=True)
+    def library_rename(self, file_ids: Optional[list[int]] = None) -> dict[str, Any]:
+        """Rename the accepted and edited files (or those named) in place (a job): same folder, never over another
+        file, only files unchanged since they were read. See `caixa.library.rename`."""
+        self._require_box()
+        options = {} if file_ids is None else {"file_ids": [int(i) for i in file_ids]}
+        return self._enqueue("library-rename", "pdf", "library", options)
+
+    @method("library.undo", write=True)
+    def library_undo(self, rename: Optional[int] = None) -> dict[str, Any]:
+        """Put a renamed file's name back (the latest not yet undone, when none is named), while it is as it was."""
+        from caixa.library.rename import undo
+        from caixa.library.scan import LibraryError
+
+        box = self._require_box()
+        try:
+            return undo(box, rename)
+        except LibraryError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+
+    @method("library.renames")
+    def library_renames(self, limit: int = 50) -> dict[str, Any]:
+        """The renames made in place, newest first, each with the old and new path and whether it was undone."""
+        from caixa.library.rename import renames
+
+        return {"renames": renames(self._require_box(), int(limit))}
+
+    @method("library.file")
+    def library_file(self, id: Any) -> dict[str, Any]:
+        """The PDF of the library with this id as the file route may serve it: only one the sidecar lists, under
+        the folder that was scanned (`not_found` for anything else)."""
+        from caixa.library.rename import listed_file
+        from caixa.library.scan import LibraryError
+
+        try:
+            return listed_file(self._require_box(), id)
+        except LibraryError as error:
+            raise ServiceError("not_found", str(error)) from None
+
+    @method("documents.summaries.try", write=True)
+    def documents_summaries_try(
+        self,
+        item_ids: Optional[list[str]] = None,
+        identities: Optional[list[str]] = None,
+        provider: Optional[str] = None,
+        model: Optional[str] = None,
+        max_minutes: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Try a model on up to 100 documents, a job: the documents named, or the first 100 of the `identities`
+        named that have no summary. Nothing is written to the documents; `documents.summaries.trials` shows what
+        came back and `documents.summaries.keep` adds the summaries chosen. `provider` is `apple` or `endpoint`
+        (default: Settings); `model` names the endpoint's model for this trial."""
+        from caixa.documents import maintenance, trials
+
+        box = self._require_box()
+        if provider and provider not in trials.PROVIDERS:
+            raise ServiceError("invalid_params", f"The provider is one of {', '.join(trials.PROVIDERS)}.")
+        chosen = [str(i) for i in (item_ids or [])]
+        if not chosen and identities:
+            chosen = maintenance.item_ids(box, "summary", identities)[: trials.MOST]
+        if not chosen:
+            raise ServiceError("invalid_params", "Choose the documents to try the model on.")
+        if len(chosen) > trials.MOST:
+            raise ServiceError("invalid_params", f"A trial reads at most {trials.MOST} documents; {len(chosen)} were chosen.")
+        options: dict[str, Any] = {"item_ids": chosen, **_limits(max_minutes, None, None)}
+        if provider:
+            options["provider"] = provider
+        if model:
+            options["model"] = str(model)
+        return self._enqueue("documents-summaries-try", "pdf", "summaries", options)
+
+    @method("documents.summaries.trials")
+    def documents_summaries_trials(self, trial: Optional[int] = None) -> dict[str, Any]:
+        """The summary trials, newest first, each with its model, how many documents, how many were kept and how
+        often the model's date and author agreed with the names; with `trial`, that trial's rows too (the document,
+        its name's date and author, the summary and the model's own date and author). Reads only."""
+        from caixa.documents.trials import Trials
+
+        box = self._require_box()
+        with Trials.open(box, read_only=True) as found:
+            listed = found.trials()
+            if trial is None:
+                return {"trials": listed}
+            one = next((t for t in listed if t["id"] == int(trial)), None)
+            if one is None:
+                raise ServiceError("invalid_params", f"There is no such trial ({trial}).")
+            rows = found.rows(int(trial))
+        with box.master(read_only=True) as master:
+            for row in rows:
+                try:
+                    doc = document_records.get_document(master, row["item_id"])
+                except KeyError:
+                    row.update(filename=None, name_date=None, name_author=None)
+                else:
+                    row.update(filename=doc["original_filename"], name_date=doc.get("date") or None, name_author=doc.get("author") or None)
+        return {"trials": [one], "trial": one, "rows": rows}
+
+    @method("documents.summaries.keep", write=True)
+    def documents_summaries_keep(self, trial: int, item_ids: Optional[list[str]] = None) -> dict[str, Any]:
+        """Add the summaries of a trial to its documents (those named, or all it wrote): only the summary and the
+        model's name, from the trial, with no model asked. Nothing else of a document changes."""
+        from caixa.documents.trials import TrialError, keep
+
+        box = self._require_box()
+        from caixa.documents.pages import draw_documents
+
+        try:
+            done = keep(box, int(trial), item_ids)
+        except TrialError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+        if not done["kept"]:
+            return {**done, "pending": box.pending()}
+        if self.batch_pages:  # (the summaries show on the pages: drawn with the next Update of the pages)
+            pending = box.add_pending("pages")
+            self._announce("pages.pending", pending)
+        else:
+            draw_documents(box)
+            pending = box.pending()
+        return {**done, "pending": pending}
+
+    @method("maintenance.groups")
+    def maintenance_groups(self, task: str, identities: Optional[list[str]] = None) -> dict[str, Any]:
+        """Who needs OCR (`text`), a summary (`summary`) or an embedding (`embed`): one group per identity with its
+        documents, pages and the time a run would take, divided by the Workers setting. Reads only."""
+        from caixa.documents import maintenance
+
+        box = self._require_box()
+        try:
+            return {**maintenance.groups(box, task, identities), "readiness": maintenance.readiness(box)}
+        except ValueError as error:
+            raise ServiceError("invalid_params", str(error)) from None
+
+    @method("maintenance.documents")
+    def maintenance_documents(
+        self,
+        queue: Optional[str] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        identity: Optional[str] = None,
+        category: Optional[str] = None,
+        tag: Optional[str] = None,
+        item_ids: Optional[list[str]] = None,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """What OCR (`text`) and a model (`reading`) could still add to the box's documents: the
+        candidates of each queue (both when none is named) under a filter, with pages, characters, why
+        and an estimated time, and how ready the box is for Phase 2. Reads only, so a read-only box
+        answers too."""
+        from caixa.documents import maintenance
+
+        box = self._require_box()
+        if queue is not None and queue not in maintenance.QUEUES:
+            raise ServiceError("invalid_params", f"The queue is one of {', '.join(maintenance.QUEUES)}.")
+        years = None
+        if year_from is not None or year_to is not None:
+            years = (int(year_from if year_from is not None else 0), int(year_to if year_to is not None else 9999))
+        done: dict[str, Any] = {}
+        for name in (queue,) if queue else maintenance.QUEUES:
+            done[name] = maintenance.candidates(
+                box, name, years=years, identity=identity, category=category, tag=tag,
+                item_ids=item_ids, limit=int(limit),
+            )  # fmt: skip
+        done["readiness"] = maintenance.readiness(box)
+        return done
+
+    @method("maintenance.tools")
+    def maintenance_tools(self) -> dict[str, Any]:
+        """Whether OCR and a model on this computer can be used now, and what is missing if not."""
+        from caixa.documents import maintenance
+
+        return maintenance.tools(self._require_box())
+
+    @method("maintenance.value")
+    def maintenance_value(self) -> dict[str, Any]:
+        """What reading organized documents with a model was worth: how often its date and author
+        agree with the names, and the disagreements (see `caixa.documents.maintenance.value`)."""
+        from caixa.documents import maintenance
+
+        return maintenance.value(self._require_box())
+
+    @method("documents.clear", write=True)
+    def documents_clear(self) -> dict[str, Any]:
+        """Take every PDF out of the box: their files, their pages, everything the master knew of them,
+        every tag, and the identities nobody touched that were made for them (see
+        `caixa.documents.clear`). The pages and the index are drawn again."""
+        from caixa.documents.clear import clear_documents
+        from caixa.documents.pages import draw_documents
+
+        box = self._require_box()
+        busy = [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
+        if busy:
+            raise ServiceError("busy", "An import is running. Wait for it to finish, then remove the PDFs.")
+        done = clear_documents(box)
+        waiting = box.pending()
+        if self._people_aware():
+            # drawn now, not queued: the command line has no worker to run a job, and the sidebar and the
+            # tiles must stop pointing at pages that are gone
+            self._refresh_all(box, lambda step: None, "pages")
+        else:
+            draw_documents(box)  # (a box of PDFs alone: its small index and no PDF page)
+        box.take_pending(waiting)
+        return {**done, "pending": box.pending()}
+
+    # --- Identities: the names imports found (InterfaceUpdates R10) -------------------------
+
+    @method("identities.names")
+    def identities_names(self, source: Optional[str] = None, every: bool = False) -> dict[str, Any]:
+        """The names imports found that could be identities (the pending ones, or `every` one),
+        most items first, each with its best match."""
+        from caixa.identities.names import list_names
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            return {"names": list_names(master, source=source, status=None if every else "pending")}
+
+    def _decide_name(
+        self, found: int, decide: Callable[[Box, Any], Optional[list[Any]]]
+    ) -> dict[str, Any]:
+        """Run one decision on a found name, then draw the document pages (or, in Caixa's window,
+        let them wait for Update the pages), as corrections do."""
+        from caixa.documents.pages import draw_documents
+        from caixa.identities.names import list_names
+
+        box = self._require_box()
+        with box.master() as master:
+            try:
+                moves = [tuple(pair) for pair in decide(box, master) or []]
+            except KeyError as error:
+                raise ServiceError("not_found", f"There is no name or identity {error}.") from None
+            except ValueError as error:
+                raise ServiceError("invalid_params", str(error)) from None
+            master.commit()
+        undo.note_moves(box, moves)
+        if self.batch_pages:
+            pending = box.add_pending("pages")
+            self._announce("pages.pending", pending)
+        else:
+            draw_documents(box)
+            pending = box.pending()
+        with box.master(read_only=True) as master:
+            name = next(n for n in list_names(master, status=None) if n["id"] == found)
+        return {"name": name, "moved": len(moves), "pending": pending}
+
+    @method("identities.automatic")
+    def identities_automatic(self) -> dict[str, Any]:
+        """The identities the first import made automatically from PDF authors and nobody has touched:
+        how many, how many documents, and some names (what `identities.cleanup` would send back)."""
+        from caixa.identities.cleanup import report
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            return report(master)
+
+    @method("identities.cleanup", write=True)
+    def identities_cleanup(self) -> dict[str, Any]:
+        """Send those identities back to Names to match, with their documents (the owner has seen the
+        count: `identities.automatic`). Drawn like any decision about names."""
+        from caixa.documents.pages import draw_documents
+        from caixa.identities.cleanup import send_back
+
+        box = self._require_box()
+        with box.master() as master:
+            done = send_back(master)
+            master.commit()
+        if self.batch_pages:
+            pending = box.add_pending("pages")
+            self._announce("pages.pending", pending)
+        else:
+            draw_documents(box)
+            pending = box.pending()
+        return {**done, "pending": pending}
+
+    @method("identities.match", write=True)
+    def identities_match(self, found: int, person: int) -> dict[str, Any]:
+        """Match a found name to an identity (an author's documents are filed under it)."""
+        from caixa.identities.names import decide_match
+
+        return self._decide_name(found, lambda box, m: decide_match(box, m, found, person))
+
+    @method("identities.match.sure", write=True)
+    def identities_match_sure(
+        self, source: Optional[str] = None, dry_run: bool = False
+    ) -> dict[str, Any]:
+        """Match all the waiting names (of one `source`, or all) that have a sure suggestion: the
+        same name as an identity, or the same without a company suffix. Never a close one. With
+        `dry_run` it says how many and changes nothing. Drawn like any decision about names."""
+        from caixa.identities.names import list_names, match_sure
+
+        box = self._require_box()
+        with box.master() as master:
+            try:
+                ids, moves = match_sure(box, master, source, dry_run)
+            except (KeyError, ValueError) as error:
+                raise ServiceError("invalid_params", str(error)) from None
+            master.commit()
+        if dry_run or not ids:
+            return {"count": len(ids), "matched": [], "pending": box.pending()}
+        self._documents_after(box, [tuple(pair) for pair in moves])
+        with box.master(read_only=True) as master:
+            matched = [n for n in list_names(master, source=source, status=None) if n["id"] in ids]
+        return {"count": len(ids), "matched": matched, "pending": box.pending()}
+
+    @method("identities.refile", write=True)
+    def identities_refile(self, dry_run: bool = False) -> dict[str, Any]:
+        """Refile the documents of identities that others were merged into before their documents
+        followed them: each author takes its identity's name, and the files are filed again (undo
+        follows). With `dry_run`, only how many authors would change."""
+        from caixa.documents.pages import draw_documents
+        from caixa.identities.authors import follow, off_name
+
+        box = self._require_box()
+        moves: list[Any] = []
+        with box.master() as master:
+            count = sum(
+                1 for person in off_name(master)
+                for _ in master.connection.execute(
+                    "SELECT 1 FROM authors a JOIN people p ON p.id = a.person_id "
+                    "WHERE p.id = ? AND a.name <> p.name", (person,)
+                )
+            )  # fmt: skip
+            if not dry_run:
+                for person in off_name(master):
+                    moves += follow(box, master, person)
+                master.commit()
+        if dry_run or not count:
+            return {"authors": count, "moved": 0}
+        undo.note_moves(box, [tuple(pair) for pair in moves])
+        if self.batch_pages:
+            self._announce("pages.pending", box.add_pending("pages"))
+        else:
+            draw_documents(box)
+        return {"authors": count, "moved": len(moves), "pending": box.pending()}
+
+    @method("identities.new", write=True)
+    def identities_new(
+        self, found: int, kind: str = "person", name: Optional[str] = None
+    ) -> dict[str, Any]:
+        """Make a new identity of a found name (`kind`: person, business or organization), under
+        `name` when the owner typed another."""
+        from caixa.identities.names import decide_new
+
+        return self._decide_name(found, lambda box, m: decide_new(box, m, found, kind, name))
+
+    @method("identities.tag", write=True)
+    def identities_tag(self, found: int) -> dict[str, Any]:
+        """Keep a found name as a plain tag: no identity, and it is not offered again."""
+        from caixa.identities.names import decide_tag
+
+        return self._decide_name(found, lambda box, m: decide_tag(m, found))
+
+    @method("identities.undo", write=True)
+    def identities_undo(self, found: int) -> dict[str, Any]:
+        """Put a decided found name back among those waiting."""
+        from caixa.identities.names import decide_undo
+
+        return self._decide_name(found, lambda box, m: decide_undo(m, found))
 
     @method("documents.review")
     def documents_review(self) -> dict[str, Any]:
@@ -2025,20 +2993,58 @@ class Service:
                 ]
             }  # fmt: skip
 
+    @method("documents.candidates")
+    def documents_candidates(self, item_id: str) -> dict[str, Any]:
+        """What the correction form of one document needs when it opens: its values now, what is
+        known to choose from (with where each came from), and the types it may be."""
+        from caixa.documents.corrections import candidates, identities
+        from caixa.documents.enrich import TYPES
+        from caixa.documents.evidence import TYPE_LABELS
+
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            try:
+                document = document_records.get_document(master, item_id)
+            except (KeyError, StopIteration, TypeError):
+                raise ServiceError("not_found", f"There is no document '{item_id}'.") from None
+            known = candidates(master, item_id)
+            people = identities(master)
+        shown = {key: document.get(key) for key in ("item_id", "title", "date", "author", "type")}
+        return {
+            "document": shown,
+            "candidates": {
+                name: [{"value": c["value"], "label": c["label"]} for c in values[:8]]
+                for name, values in known.items() if values
+            },
+            "identities": people,
+            "types": [{"value": t, "label": TYPE_LABELS.get(t, t.replace("_", " ").capitalize())} for t in TYPES],
+        }  # fmt: skip
+
     @method("documents.reprocess", write=True)
     def documents_reprocess(
         self,
         item_ids: Optional[list[str]] = None,
         failed: bool = False,
         languages: Optional[str] = None,
+        max_minutes: Optional[float] = None,
+        max_documents: Optional[int] = None,
+        filter: Optional[dict[str, Any]] = None,
+        identities: Optional[list[str]] = None,
     ) -> dict[str, Any]:
         """OCR documents again, as a job that can be undone: those named, or (`failed`) every one
-        whose OCR failed, was partial or could not run."""
-        if not item_ids and not failed:
+        whose OCR failed, was partial or could not run, or those a `filter` (`year_from`, `year_to`,
+        `identity`, `category`, `tag`) names among them, or those of the `identities` named (`""` is the
+        documents with none) that wait for OCR. `max_minutes` and `max_documents` stop it
+        between documents; the result says what is `remaining`."""
+        if identities is not None and not identities:
+            raise ServiceError("invalid_params", "Name at least one identity.")
+        if not item_ids and not failed and not filter and identities is None:
             raise ServiceError(
                 "invalid_params", "Name the documents to reprocess, or ask for the failed ones."
             )
-        options = {"item_ids": list(item_ids or []), "failed": bool(failed)}
+        options = {"item_ids": list(item_ids or []), "failed": bool(failed), **_limits(max_minutes, max_documents, filter)}
+        if identities is not None:
+            options["identities"] = [str(i) for i in identities]
         if languages:
             options["languages"] = str(languages)
         return self._enqueue("documents-reprocess", "pdf", "reprocess", options)
@@ -2048,6 +3054,20 @@ class Service:
         box = self._require_box()
         with box.master(read_only=self.read_only) as master:
             return {"people": master.summary()}
+
+    @method("people.names")
+    def people_names(self, person: int) -> dict[str, Any]:
+        """The names and handles known for one identity, and which service each belongs to."""
+        box = self._require_box()
+        with box.master(read_only=self.read_only) as master:
+            who = self._person(master, person)
+            return {
+                "person": who,
+                "names": [
+                    {"kind": a.kind, "value": a.value, "service": a.service}
+                    for a in master.aliases(who)
+                ],
+            }
 
     @method("people.unresolved")
     def people_unresolved(self) -> dict[str, Any]:
@@ -2062,6 +3082,49 @@ class Service:
         handles.sort(key=lambda h: (-h["messages"], h["service"], h["identifier"]))
         return {"handles": handles}
 
+    #: The service a PDF name nobody has matched is given by, as the index's tile hands it back: it is
+    #: handled like a number or address nobody named (`people.link`, `people.join`, `people.delete`).
+    PDF_NAMES = "PDF"
+
+    def _match_pdf_name(self, box: Box, master: Any, name: str, person: int, moves: list[Any]) -> None:
+        """A PDF name that waits is matched to `person` (the files of its documents move with it)."""
+        from caixa.identities.names import decide_match
+
+        row = master.connection.execute(
+            "SELECT id FROM found_names WHERE source = 'author' AND name = ? AND status = 'pending'",
+            (name,),
+        ).fetchone()
+        if row is None:
+            raise ServiceError("not_found", f"No PDF name '{name}' is waiting to be matched.")
+        try:
+            moves.extend(decide_match(box, master, int(row[0]), person))
+        except (KeyError, ValueError) as error:
+            raise ServiceError("conflict", str(error)) from None
+
+    def _after_pdf_names(self, box: Box, person: int, moves: list[Any]) -> dict[str, Any]:
+        """A person as it now stands after PDF names were matched to them: the documents are
+        linked first, then the pages are redrawn (or wait), so the redraw sees the links."""
+        self._documents_after(box, moves)
+        with box.master() as master:
+            return self._after_people_change(master, person)
+
+    def _identities_made(self, box: Box, master: Any, made: int) -> None:
+        """A correction named an author that was no identity yet, so one was made: it is kept in the
+        owner's file with the others, and undoing the newest import would undo that too."""
+        if made > 0:
+            owner_file.save(box, master)
+            undo.note_people_change(box)
+
+    def _documents_after(self, box: Box, moves: list[Any]) -> None:
+        """Draw what matching PDF names changed (in Caixa's window: let it wait), as decisions do."""
+        from caixa.documents.pages import draw_documents
+
+        undo.note_moves(box, [tuple(pair) for pair in moves])
+        if self.batch_pages:
+            self._announce("pages.pending", box.add_pending("pages"))
+        else:
+            draw_documents(box)
+
     def _person(self, master: Any, who: Union[int, str]) -> int:
         """The id of a person given by id, or by name (a new name makes a new person)."""
         if isinstance(who, int) and not isinstance(who, bool):
@@ -2071,6 +3134,15 @@ class Service:
         if not str(who).strip():
             raise ServiceError("invalid_params", "A person needs a name; the name was empty.")
         return int(master.add_person(str(who)))
+
+    def _authors_follow(self, box: Box, master: Any, person: int) -> None:
+        """An identity renamed, or another merged into it: its documents' authors take its name,
+        and their documents are filed again (the moves noted for undo)."""
+        from caixa.identities.authors import follow
+
+        moves = follow(box, master, person)
+        if moves:
+            undo.note_moves(box, moves)
 
     def _after_people_change(self, master: Any, person: int) -> dict[str, Any]:
         """The person as it now stands, plus the job that redraws the pages."""
@@ -2136,6 +3208,12 @@ class Service:
         for handle in handles or []:
             if not isinstance(handle, dict) or not str(handle.get("identifier") or "").strip():
                 raise ServiceError("invalid_params", "A handle needs a service and an identifier.")
+            if handle.get("service") == self.PDF_NAMES:
+                raise ServiceError(
+                    "invalid_params",
+                    "A name found in PDFs has no conversations to delete. Match it, or keep it "
+                    "as a tag, in Names to match.",
+                )
             gone.append(
                 {"identifier": str(handle["identifier"]), "service": handle.get("service") or None}
             )
@@ -2174,8 +3252,17 @@ class Service:
     def people_link(
         self, service: str, identifier: str, person: Union[int, str], move: bool = False
     ) -> dict[str, Any]:
-        """Say who a handle is. A phone or address then names that person on every service."""
+        """Say who a handle is. A phone or address then names that person on every service. A PDF
+        name (service `PDF`) is matched to the person, who is made if the name is new."""
         box = self._require_box()
+        if service == self.PDF_NAMES:
+            moves: list[Any] = []
+            with box.master() as master:
+                who = self._person(master, person)
+                self._match_pdf_name(box, master, identifier, who, moves)
+                master.mark_by_hand(who)
+                master.commit()
+            return self._after_pdf_names(box, who, moves)
         with box.master() as master:
             who = self._person(master, person)
             kind, scope = alias_kind(service, identifier)
@@ -2200,6 +3287,7 @@ class Service:
             except ValueError as error:
                 raise ServiceError("conflict", str(error)) from None
             master.mark_by_hand(who)
+            self._authors_follow(box, master, who)
             return self._after_people_change(master, who)
 
     @method("people.categorize", write=True)
@@ -2281,7 +3369,11 @@ class Service:
             def existing(who: Union[int, str]) -> int:
                 found = who if isinstance(who, int) else master.person_id(str(who))
                 if found is None or found not in known:
-                    raise ServiceError("not_found", f"There is no person '{who}' in this box.")
+                    raise ServiceError(
+                        "not_found",
+                        f"There is no person '{who}' in this box. They may have been merged or "
+                        "removed already: Update the pages, and try again from the page it draws.",
+                    )
                 return int(found)
 
             joining = [existing(who) for who in people or []]
@@ -2291,22 +3383,33 @@ class Service:
                     "The owner can't be merged into someone else; drop the other person on the "
                     "owner instead.",
                 )
+            moves: list[Any] = []
             try:
                 if target is not None:
                     into = existing(target)
                 else:
                     into = int(master.add_person(str(name).strip()))  # (or the one so named)
                 for service, identifier in [*theirs, *incoming]:
+                    if service == self.PDF_NAMES:  # a name found in PDFs: matched, not a handle
+                        self._match_pdf_name(box, master, identifier, into, moves)
+                        continue
                     kind, scope = alias_kind(service, identifier)
                     master.add_alias(into, identifier, kind, service=scope, move=True)
                 for who in dict.fromkeys(joining):
                     if who != into:
                         master.merge_people(who, into)
+                self._authors_follow(box, master, into)  # (their documents take its name, as in a merge)
             except (KeyError, ValueError) as error:
                 master.connection.rollback()
                 raise ServiceError("conflict", str(error)) from None
             master.mark_by_hand(into)
-            done = self._after_people_change(master, into)
+            if any(service == self.PDF_NAMES for service, _ in [*theirs, *incoming]):
+                master.commit()  # (the documents are linked from what is stored)
+                done = None
+            else:
+                done = self._after_people_change(master, into)
+        if done is None:
+            done = self._after_pdf_names(box, into, moves)
         return {**done, "joined": len(set(joining) - {into}) + len(incoming)}
 
     @method("people.subcategories")
@@ -2365,4 +3468,5 @@ class Service:
             except ValueError as error:
                 raise ServiceError("conflict", str(error)) from None
             master.mark_by_hand(who)
+            self._authors_follow(box, master, who)
             return self._after_people_change(master, who)

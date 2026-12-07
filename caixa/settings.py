@@ -181,6 +181,17 @@ SCHEMA: dict[str, Any] = {
                 "on the internet, whatever the summaries allow."
             ),
         },
+        "documents.mentions": {
+            "type": "boolean",
+            "default": False,
+            "title": "Link a document to the people it names",
+            "description": (
+                "Off: a document belongs to the identity of its author, and to the identities "
+                "your own tags name. On: it is also linked to every identity whose name the model "
+                "found written in it (an addressee, a signatory, a name in a list), shown as "
+                "\"names them\". Those matches are often not who the document is about."
+            ),
+        },
         "documents.embedding_model": {
             "type": "string",
             "default": "",
@@ -209,6 +220,17 @@ SCHEMA: dict[str, Any] = {
             "description": (
                 "Tesseract's language codes, joined with + (eng, por, spa, fra, deu…), for "
                 "example eng+por. Each needs its language data installed."
+            ),
+        },
+        "documents.date_order": {
+            "type": "string",
+            "enum": ["auto", "mdy", "dmy"],
+            "default": "auto",
+            "title": "How dates in file names are written",
+            "description": (
+                "For a name like 04182024 or 12-07-2025 whose day and month could be either way. Automatic: learn "
+                "it from the other names in the folder (an 18 can only be a day) and guess nothing when they do "
+                "not say. Month first: 12-07-2025 is December 7th. Day first: it is July 12th."
             ),
         },
         "documents.log_quotes": {

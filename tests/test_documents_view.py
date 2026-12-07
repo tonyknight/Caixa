@@ -53,6 +53,8 @@ def test_the_box_index_shows_the_link(tmp_path: Path, pdf_family: Any, fixture_f
 
 # --- The view page (T02) -------------------------------------------------------------------------
 
+import html  # noqa: E402
+import json  # noqa: E402
 import re  # noqa: E402
 from html.parser import HTMLParser  # noqa: E402
 from urllib.parse import unquote  # noqa: E402
@@ -103,42 +105,113 @@ def test_the_view_is_drawn_with_the_other_pages(viewed: Box) -> None:
     assert "<title>PDF documents</title>" in page and "documents, from" in page
 
 
+def _rows(page: str) -> list[dict[str, str]]:
+    """The attributes of each row of the documents."""
+    return [
+        {key: html.unescape(value) for key, value in re.findall(r'data-([a-z]+)="([^"]*)"', attrs)}
+        for attrs in re.findall(r'<li class="drow"([^>]*)>', page)
+    ]
+
+
 @needs_ocr
-def test_years_newest_first_with_their_authors(viewed: Box) -> None:
+def test_documents_are_rows_with_their_years(viewed: Box) -> None:
     page = _view(viewed)
-    years = re.findall(r'<section class="year-block" data-year-block="(\d{4})"', page)
-    assert years == sorted(set(years), reverse=True) and years[0] == "2024"
-    assert 'href="2024/Banco%20Atl%C3%A2ntico/Banco%20Atl%C3%A2ntico.html"' in page
-    tile = re.search(
-        r'<a class="tile"[^>]*href="2024/Banco%20Atl%C3%A2ntico/[^"]*"[^>]*>.*?</a>', page, re.S
+    rows = _rows(page)
+    bank = [r for r in rows if r["identity"] == "Banco Atlântico"]
+    assert len(bank) == 3 and {r["year"] for r in bank} == {"2024"}  # three documents in 2024
+    assert 'class="tile"' not in page  # no author tiles
+    # five years at a time are for the script; every year is in its data, oldest first
+    strip = re.search(r'class="strip" data-years="([^"]*)" data-window="5"', page)
+    assert strip and json.loads(html.unescape(strip.group(1)))[-1] == "2024"
+
+
+@needs_ocr
+def test_the_buttons_are_the_categories_and_no_review(viewed: Box) -> None:
+    page = _view(viewed)
+    rows = _rows(page)
+    assert all(r["category"] == "unrecognized" for r in rows if r["identity"] == "Unrecognized")
+    labels = re.findall(
+        r'data-group="(\w+)" aria-pressed="\w+">([A-Za-z]+) <span class="cnt">(\d+)</span>', page
     )
-    assert tile and ">3<" in tile.group(0)  # three documents of Banco Atlântico in 2024
+    assert [(key, label) for key, label, _ in labels] == [
+        ("all", "All"), ("family", "Family"), ("friends", "Friends"), ("business", "Business"),
+        ("acquaintance", "Acquaintances"), ("unassigned", "Unassigned"),
+        ("unrecognized", "Unrecognized"),
+    ]  # fmt: skip
+    assert int(labels[0][2]) == len(rows)  # All counts the documents
+    assert sum(int(n) for key, _, n in labels if key != "all") == len(rows)  # and each is in one
+    assert "To review" not in page and "By kind" not in page and 'class="year-block"' not in page
 
 
 @needs_ocr
-def test_unrecognized_and_to_review(viewed: Box) -> None:
+def test_one_heat_map_by_month_in_seven_blue_steps(viewed: Box) -> None:
     page = _view(viewed)
-    assert 'href="Unrecognized/Unrecognized.html"' in page
-    review = page.split('class="review"', 1)[1].split("</section>", 1)[0]
-    assert "2022 Car Insurance.pdf" in review and "The file name says another year" in review
-    assert "Probably the same as another document" in review
-
-
-@needs_ocr
-def test_the_heat_map_links_days_to_cards(viewed: Box) -> None:
-    page = _view(viewed)
-    day = re.search(r'<a href="([^"]+)" class="d l\d" title="\d+ documents?">30</a>', page)
-    assert day and day.group(1).startswith(
-        "2024/Banco%20Atl%C3%A2ntico/Banco%20Atl%C3%A2ntico.html#d-"
+    assert page.count('class="heatgrid"') == 1
+    cells = re.findall(
+        r'<span class="c(?: l(\d))?" data-year="\d{4}" title="([A-Za-z]+ \d{4}): ([^"]+)"></span>',
+        page,
     )
+    assert len(cells) % 12 == 0 and cells  # a row for each month, a column for each year
+    assert {level for level, *_ in cells if level} <= {"1", "2", "3", "4", "5", "6", "7"}
+    assert any(
+        title == "November 2024" and what == "1 document" for _, title, what in cells
+    ) or any(level for level, *_ in cells)
+    assert all(f".l{n} {{ background:var(--heatmap-{n}) !important; }}" in page for n in range(1, 8))
+    assert page.count('<i class="l') == 7  # the legend's seven steps
+    # every year is named under its column when even (the first year may be odd: its label waits)
+    labels = re.findall(r'<span data-year="(\d{4})">(\d{4})?</span>', page)
+    assert labels and all((int(y) % 2 == 0) == bool(name) for y, name in labels)
 
 
 @needs_ocr
-def test_every_document_has_an_entry_that_opens_it(viewed: Box) -> None:
+def test_the_rows_cover_every_document(viewed: Box) -> None:
     page = _view(viewed)
-    assert page.count('class="entry-doc"') == 15
-    assert page.count('class="open-document"') == 15
+    assert len(_rows(page)) == 15
     assert 'data-words="' in page
+
+
+@needs_ocr
+def test_the_tags_wait_in_a_popup(viewed: Box) -> None:
+    page = _view(viewed)
+    if 'class="pop tags-pop"' in page:
+        # Or by default, a switch between Or and And, and no "Match" label beside them
+        assert re.search(
+            r'class="m-or" data-on="true">Or<.*role="switch" aria-checked="false".*class="m-and" data-on="false">And<',
+            page,
+            re.S,
+        )
+        assert "Match" not in page.split('class="pop tags-pop"', 1)[1].split("</div>", 3)[1]
+
+
+@needs_ocr
+def test_a_pages_find_box_finds_its_way_to_the_boxs_root(tmp_path: Path) -> None:
+    """The find box is in the sidebar piece; a page in a folder says where the box's root is from it."""
+    from pathlib import PurePosixPath
+
+    from caixa.documents.sidebar import sidebar
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    piece = box.root / ".caixa" / "sidebar.html"
+    piece.parent.mkdir(exist_ok=True)
+    piece.write_text(
+        '<nav class="sidebar"><form class="find" data-home="index.html" hidden></form>'
+        '<a href="#family" data-view="family">Family</a></nav>',
+        encoding="utf-8",
+    )
+    page = sidebar(box, PurePosixPath("Documents/PDF/2024/Banco"))
+    assert (
+        'data-home="../../../../index.html"' in page
+        and 'href="../../../../index.html#family"' in page
+    )
+    assert 'data-home="index.html"' in sidebar(box, PurePosixPath("."))
+
+
+def test_the_page_carries_the_boxs_sidebar_when_it_has_one(viewed: Box) -> None:
+    page = _view(viewed)
+    if (viewed.root / ".caixa" / "sidebar.html").is_file():
+        assert 'class="sidebar"' in page and 'class="out current"' in page
+    else:
+        assert 'class="sidebar"' not in page
 
 
 @needs_ocr
@@ -178,6 +251,117 @@ def test_a_box_of_documents_alone_gets_an_index(tmp_path: Path, pdf_family: Any)
     PdfCollector().run(box, source, {"workers": 1}, lambda step: None)
     index = (box.root / "index.html").read_text(encoding="utf-8")
     assert f'href="{VIEW}"' in index and "Our box" in index
+
+
+# --- The PDFs on today's index (InterfaceUpdates 20261130-01) ------------------------------------
+
+
+def _import_pdfs(box: Box, pdf_family: Any, folder: Path, *names: str) -> None:
+    from caixa.collectors.pdfImport import PdfCollector
+
+    folder.mkdir()
+    for name in names:
+        shutil.copyfile(pdf_family.root / name, folder / name)
+    PdfCollector().run(box, folder, {"workers": 1}, lambda step: None)
+
+
+def test_the_count_an_index_shows() -> None:
+    from caixa.documents.view import shown_count
+
+    chattr = (
+        '<div class="sep">Documents</div>\n<a class="out" href="Documents/PDF/PDF.html">'
+        '<span class="dot c-out"></span>PDF <span class="n">2,116</span></a>'
+    )
+    small = '<p><a href="Documents/PDF/PDF.html">Documents ▸ PDF</a> (3)</p>'
+    assert shown_count(chattr) == 2116
+    assert shown_count(small) == 3
+    assert shown_count("<nav>no documents here</nav>") is None
+
+
+def test_chattrs_index_is_known_past_its_styles(tmp_path: Path) -> None:
+    from caixa.documents.view import chattrs_index
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    index = box.root / "index.html"
+    assert not chattrs_index(box)
+    styles = "<style>" + "a{}" * 10_000 + "</style>"  # Chattr's head runs to some 20 KB
+    index.write_text(f'<html><head>{styles}</head><body id="top" class="index-page">', "utf-8")
+    assert chattrs_index(box)
+    index.write_text(f"<html><head>{styles}</head><body>Documents ▸ PDF</body>", "utf-8")
+    assert not chattrs_index(box)
+
+
+def test_the_small_index_follows_the_count(tmp_path: Path, pdf_family: Any) -> None:
+    """A box with no messages: each PDF import brings its small index up to date."""
+    from caixa import settings
+    from caixa.documents.view import shown_count
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    settings.save(box, {"documents.ocr": False, "documents.enrich": False})
+    _import_pdfs(box, pdf_family, tmp_path / "first", "scan_00482.pdf")
+    index = box.root / "index.html"
+    assert shown_count(index.read_text(encoding="utf-8")) == 1
+    _import_pdfs(box, pdf_family, tmp_path / "second", "download.pdf", "Document1.pdf")
+    assert shown_count(index.read_text(encoding="utf-8")) == 3
+
+
+def test_a_pdf_import_redraws_todays_index(
+    tmp_path: Path, pdf_family: Any, fixture_family: Any
+) -> None:
+    """Messages first, then PDFs, through the service as the window does: the index links the PDFs
+    straight away, and an import that adds none leaves it as it was."""
+    from caixa.documents.view import shown_count
+    from caixa.service import Service
+
+    chat = tmp_path / "chat"
+    shutil.copytree(fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa", chat)
+    pdfs = tmp_path / "pdfs"
+    pdfs.mkdir()
+    shutil.copyfile(pdf_family.root / "scan_00482.pdf", pdfs / "scan_00482.pdf")
+    service = Service(roots=[tmp_path])
+    try:
+        service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
+        service.call(
+            "settings.set", {"values": {"documents.ocr": False, "documents.enrich": False}}
+        )
+        index = tmp_path / "Box" / "index.html"
+        for source, collector in ((chat / "_chat.txt", "whatsapp"), (pdfs, "pdf")):
+            done = service.wait(service.import_start(collector, str(source))["id"], 120)
+            assert done["status"] == "done", done["error"]
+        assert shown_count(index.read_text(encoding="utf-8")) == 1
+        before = (index.read_bytes(), index.stat().st_mtime_ns)
+        done = service.wait(service.import_start("pdf", str(pdfs))["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert (index.read_bytes(), index.stat().st_mtime_ns) == before
+    finally:
+        service.close()
+
+
+def test_an_index_that_cannot_be_redrawn_costs_only_a_warning(
+    tmp_path: Path, pdf_family: Any, monkeypatch: Any
+) -> None:
+    from caixa.service import Service
+
+    pdfs = tmp_path / "pdfs"
+    pdfs.mkdir()
+    shutil.copyfile(pdf_family.root / "scan_00482.pdf", pdfs / "scan_00482.pdf")
+    service = Service(roots=[tmp_path])
+    try:
+        service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
+        service.call(
+            "settings.set", {"values": {"documents.ocr": False, "documents.enrich": False}}
+        )
+
+        def broken(*args: Any) -> None:
+            raise OSError("the disk is full")
+
+        monkeypatch.setattr(Service, "_index_follows_documents", broken)
+        done = service.wait(service.import_start("pdf", str(pdfs))["id"], 120)
+        assert done["status"] == "done", done["error"]
+        assert done["result"]["inserted"] == 1
+        assert any("index was not redrawn" in w for w in done["result"]["warnings"])
+    finally:
+        service.close()
 
 
 # --- Search in the window (ticket 20261124-18) ---------------------------------------------------

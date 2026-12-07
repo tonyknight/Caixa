@@ -346,12 +346,25 @@ def test_without_a_model_documents_wait(family: Path, tmp_path: Path) -> None:
 
 def test_a_failing_provider_marks_failed(server: StubServer, family: Path, tmp_path: Path) -> None:
     server.status = 500
-    box = _box(tmp_path, server)
+    box = _box(tmp_path, server, workers=1)  # one at a time: the stop's exact count
     _import(box, family)
     statuses = [d["ai_status"] for d in _documents(box).values()]
     assert _documents(box)["2022 Car Insurance.pdf"]["ai_status"] == "failed"
     assert statuses.count("failed") == 2  # then it stops: the others wait for a model that answers
     assert statuses.count("pending") == len(statuses) - 2
+
+
+def test_with_several_workers_the_stop_still_holds_the_rest(
+    server: StubServer, family: Path, tmp_path: Path
+) -> None:
+    """Two failures in a row stop new work; the documents already asked finish (failing too), and
+    the rest wait, untouched."""
+    server.status = 500
+    box = _box(tmp_path, server, workers=4)
+    _import(box, family)
+    statuses = [d["ai_status"] for d in _documents(box).values()]
+    assert 2 <= statuses.count("failed") <= 2 + 4 - 1
+    assert statuses.count("pending") == len(statuses) - statuses.count("failed")
 
 
 def test_an_answer_never_valid_needs_review(
@@ -711,3 +724,75 @@ def test_an_import_files_under_the_lessons_author_and_a_correction_keeps_it(
         correct(box, master, document["item_id"], date="2024-11-29")
     filed = _the_one(box)["file_path"]
     assert filed.startswith("Documents/PDF/2024/Atlantic Bank/(2024-11-29) "), filed
+
+
+# --- Read by several workers at once (InterfaceUpdates hot fix 20261130-22, D15) ------------------
+
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from caixa.documents import records  # noqa: E402
+
+
+class _Overlapping:
+    """A stand-in model answering from the organized fixtures, counting the calls that overlap and
+    the calls each file name needs."""
+
+    def __init__(self) -> None:
+        self.now = self.most = 0
+        self.calls: dict[str, int] = {}
+        self.lock = threading.Lock()
+
+    def chat(self, messages: list[dict[str, str]], **options: Any) -> tuple[str, None]:
+        from organized_family import respond
+
+        asked = next(m["content"] for m in messages if m["role"] == "user")
+        name = next((line[len("File name: "):] for line in asked.splitlines()
+                     if line.startswith("File name: ")), "?")  # fmt: skip
+        with self.lock:
+            self.now += 1
+            self.most = max(self.most, self.now)
+            self.calls[name] = self.calls.get(name, 0) + 1
+        time.sleep(0.05)
+        reply = respond({"messages": messages, "response_format": options.get("response_format")})
+        with self.lock:
+            self.now -= 1
+        return reply["choices"][0]["message"]["content"], None
+
+
+@pytest.fixture
+def overlapping(tmp_path: Path, monkeypatch: Any) -> tuple[_Overlapping, Box]:
+    from caixa.collectors.pdfImport import PdfCollector
+    from organized_family import build_organized
+
+    model = _Overlapping()
+    monkeypatch.setattr(
+        enrich, "provider",
+        lambda values: (model, {"provider": "endpoint", "model": "stand-in", "budget": enrich.BUDGET}),
+    )  # fmt: skip
+    family = build_organized(tmp_path / "organized")
+    box = Box.create(tmp_path / "Box", name="Our box")
+    settings.save(box, {"documents.ocr": False, "documents.enrich": True, "workers": 4})
+    PdfCollector().run(box, family.root, {"workers": 1, "organized": True}, lambda step: None)
+    return model, box
+
+
+def test_documents_are_read_by_several_workers_at_once(overlapping: tuple[Any, Box]) -> None:
+    from organized_family import FIXTURES
+
+    model, box = overlapping
+    assert 1 < model.most <= 4
+    with box.master() as master:
+        filed = {d["original_filename"]: d["file_path"] for d in records.list_documents(master)}
+    assert {f.name: filed[f.name] for f in FIXTURES} == {
+        f.name: f"Documents/PDF/{f.filed}" for f in FIXTURES
+    }
+
+
+def test_an_organized_name_with_its_author_is_asked_once(overlapping: tuple[Any, Box]) -> None:
+    from caixa.documents.organized import read_organized
+
+    model, _ = overlapping
+    named = {n: c for n, c in model.calls.items()
+             if (o := read_organized(n)) is not None and o.author and not o.impossible}  # fmt: skip
+    assert named and set(named.values()) == {1}

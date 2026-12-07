@@ -37,7 +37,7 @@ from chattr.translation import (
 from caixa import apple_intelligence
 from caixa.box import Box
 from caixa.collectors.base import Progress
-from caixa.translation import LOCAL_WORKERS, REMOTE_WORKERS, Keys
+from caixa.translation import REMOTE_WORKERS, Keys
 
 __all__ = ["Keys", "Mail", "BUDGET", "SAMPLE"]
 
@@ -152,9 +152,13 @@ def problems(values: Mapping[str, Any]) -> list[str]:
 
 
 def workers(values: Mapping[str, Any]) -> int:
-    if apple(values):
-        return max(1, int(values.get("workers") or 4))
-    return LOCAL_WORKERS if is_local_endpoint(endpoint(values)) else REMOTE_WORKERS
+    """How many summaries are written at once (D15): the Workers setting, for Apple Intelligence
+    and an endpoint on this computer alike; at most `REMOTE_WORKERS` for one on the internet, whose
+    service limits how fast it may be asked."""
+    setting = max(1, int(values.get("workers") or 4))
+    if apple(values) or is_local_endpoint(endpoint(values)):
+        return setting
+    return min(setting, REMOTE_WORKERS)
 
 
 def client(

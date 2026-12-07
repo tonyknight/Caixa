@@ -1,5 +1,5 @@
-"""The document pages (ticket 20261124-16): one page of cards per year and author, and one for the
-documents waiting in Unrecognized, drawn by Caixa with its own templates on Chattr's base."""
+"""The documents' page (ticket 20261124-16, rows since ticket 20261202-04): one row for each document,
+authors' pages no longer drawn, drawn by Caixa with its own templates on Chattr's base."""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ from pdf_family import PdfFamily
 
 pytestmark = pytest.mark.skipif(not ocr.tools().ready, reason="OCR tools missing here")
 
-STATEMENT_PAGE = "Documents/PDF/2024/Banco Atlântico/Banco Atlântico.html"
-UNRECOGNIZED_PAGE = "Documents/PDF/Unrecognized/Unrecognized.html"
+VIEW = "Documents/PDF/PDF.html"
+STATEMENT_FOLDER = "Documents/PDF/2024/Banco Atlântico"
 
 
 @pytest.fixture(scope="module")
@@ -83,78 +83,95 @@ def _page(box: Box, relative: str) -> str:
     return (box.root / relative).read_text(encoding="utf-8")
 
 
-def test_an_author_page_has_a_card_for_each_document(box: Box) -> None:
-    page = _page(box, STATEMENT_PAGE)
-    assert "<title>Banco Atlântico, 2024</title>" in page
-    assert page.count('class="card"') == 3  # November, March and the statement downloaded again
-    for words in (
-        "Checking Statement", "30 November 2024", "Banco Atlântico", "Statement", "Financial",
-        "(2024-11-30) Checking Statement - Banco Atlântico.pdf",
-        "2024-11 Banco Atlântico Checking Statement.pdf", "statement", "family papers",
-        "Summary by stand-in-documents",
-    ):  # fmt: skip
-        assert words in page, words
+def _rows(box: Box) -> list[dict[str, str]]:
+    """Each row of the page as its data attributes, with its text under `text`."""
+    from html import unescape
+
+    found = re.findall(r'<li class="drow"([^>]*)>(.*?)</li>', _page(box, VIEW), re.S)
+    return [
+        {**dict(re.findall(r'data-([a-z-]+)="([^"]*)"', attrs)),
+         "text": unescape(re.sub(r"<[^>]+>", " ", body)),
+         "html": unescape(attrs + body)}
+        for attrs, body in found
+    ]  # fmt: skip
 
 
-def test_cards_are_in_date_order(box: Box) -> None:
-    page = _page(box, STATEMENT_PAGE)
-    dates = re.findall(r'<time[^>]*datetime="([\d-]+)"', page)
-    assert dates == sorted(dates) and len(dates) == 3
+def _bank(box: Box) -> list[dict[str, str]]:
+    return [r for r in _rows(box) if r["identity"] == "Banco Atlântico"]
+
+
+def test_the_page_has_a_row_for_each_document(box: Box) -> None:
+    rows = _bank(box)
+    assert len(rows) == 3  # November, March and the statement downloaded again
+    text = " ".join(r["text"] for r in rows)
+    for words in ("Checking Statement", "30 November 2024", "Banco Atlântico", "family papers"):
+        assert words in text, words
+    kept = " ".join(r["words"] for r in rows)  # (what the words typed look in)
+    for words in ("2024-11 banco atlantico checking statement.pdf", "statement", "financial"):
+        assert words in kept, words
+    assert not [p for p in (box.root / "Documents/PDF").rglob("*.html") if p.name != "PDF.html"]
+
+
+def test_rows_are_newest_first(box: Box) -> None:
+    dates = [r["date"] for r in _bank(box)]
+    assert dates == sorted(dates, reverse=True) and len(dates) == 3
+    every = [r["date"] for r in _rows(box) if r["date"]]
+    assert every == sorted(every, reverse=True)
 
 
 def test_statuses_are_said_in_words(box: Box) -> None:
-    page = _page(box, STATEMENT_PAGE)
-    assert "Probably the same as another document" in page  # the statement downloaded twice
-    march = _page(box, "Documents/PDF/2024/Banco Atlântico/Banco Atlântico.html")
-    assert "Text read by OCR" in march  # the March statement, whose text was broken
+    rows = _bank(box)
+    assert any("Probably the same as another document" in r["html"] for r in rows)  # downloaded twice
 
 
-def test_the_unrecognized_page_lists_what_waits(box: Box) -> None:
-    page = _page(box, UNRECOGNIZED_PAGE)
-    assert "2022 Car Insurance.pdf" in page and "old_ocr_contract.pdf" in page
-    assert "The file name says another year" in page and "No author" in page
-    assert "2024-11 Banco Atlântico" not in page
+def test_what_waits_for_an_author_is_unrecognized(box: Box) -> None:
+    waiting = [r for r in _rows(box) if r["identity"] == "Unrecognized"]
+    kept = " ".join(r["words"] for r in waiting)
+    assert "2022 car insurance.pdf" in kept and "old_ocr_contract.pdf" in kept
+    assert all(r["category"] == "unrecognized" for r in waiting)
+    html = " ".join(r["html"] for r in waiting)
+    assert "The file name says another year" in html and "No author" in html
+    assert "2024-11 banco atlantico" not in kept
 
 
 def test_open_links_are_relative_and_reach_their_pdf(box: Box) -> None:
-    for relative in (STATEMENT_PAGE, UNRECOGNIZED_PAGE):
-        links = _Links()
-        links.feed(_page(box, relative))
-        assert links.opens, relative
-        folder = (box.root / relative).parent
-        for link in links.opens:
-            assert not link["href"].startswith(("/", "http"))
-            target = folder / unquote(link["href"].split("#", 1)[0])
-            assert target.is_file() and target.suffix == ".pdf", link["href"]
-            assert link["data-title"]
+    links = _Links()
+    links.feed(_page(box, VIEW))
+    assert links.opens
+    folder = (box.root / VIEW).parent
+    for link in links.opens:
+        assert not link["href"].startswith(("/", "http"))
+        target = folder / unquote(link["href"].split("#", 1)[0])
+        assert target.is_file() and target.suffix == ".pdf", link["href"]
+        assert link["data-title"]
 
 
 def test_the_page_carries_the_overlay_and_reads_without_it(box: Box) -> None:
-    page = _page(box, STATEMENT_PAGE)
+    page = _page(box, VIEW)
     assert "/* Documents, over the page" in page and ".document-overlay" in page
-    assert re.search(r'<a class="home-button" href="\.\./\.\./\.\./\.\./index\.html"', page)
+    assert re.search(r'<a href="\.\./\.\./index\.html">', page)
 
 
 def test_drawing_again_writes_nothing(box: Box) -> None:
-    page = box.root / STATEMENT_PAGE
+    page = box.root / VIEW
     before = page.stat().st_mtime_ns
     drawn = draw_documents(box)
     assert drawn.written == [] and drawn.removed == []
     assert page.stat().st_mtime_ns == before
 
 
-def test_renaming_an_author_moves_its_page(own_box: Box) -> None:
+def test_renaming_an_author_renames_its_rows_and_refiles_it(own_box: Box) -> None:
     from caixa.documents import authors
 
     with own_box.master() as master:
         banco = records.find_author(master, "Banco Atlântico")
         authors.rename(own_box, master, banco, "Banco Atlântico Português")
-    drawn = draw_documents(own_box)
-    assert STATEMENT_PAGE in drawn.removed
-    assert (
-        own_box.root / "Documents/PDF/2024/Banco Atlântico Português/Banco Atlântico Português.html"
-    ).is_file()
-    assert not (own_box.root / STATEMENT_PAGE).exists()
+    draw_documents(own_box)
+    assert not _bank(own_box)
+    renamed = [r for r in _rows(own_box) if r["identity"] == "Banco Atlântico Português"]
+    assert len(renamed) == 3
+    assert (own_box.root / "Documents/PDF/2024/Banco Atlântico Português").is_dir()
+    assert not (own_box.root / STATEMENT_FOLDER).exists()
 
 
 def test_reset_takes_the_pages(own_box: Box) -> None:
@@ -177,17 +194,16 @@ def test_chattrs_templates_know_nothing_of_documents() -> None:
 # --- Drawn when documents change (T02) -----------------------------------------------------------
 
 
-def test_an_import_draws_the_pages(own_box: Box) -> None:
-    (own_box.root / STATEMENT_PAGE).unlink()
+def test_an_import_draws_the_page(own_box: Box) -> None:
+    (own_box.root / VIEW).unlink()
     drawn = draw_documents(own_box)
-    assert (
-        STATEMENT_PAGE in drawn.written
-    )  # (the import itself drew it: drawing again puts it back)
+    assert VIEW in drawn.written  # (the import itself drew it: drawing again puts it back)
 
 
-def test_the_import_itself_drew_them(pdf_family: PdfFamily, stand_in: Any, tmp_path: Path) -> None:
+def test_the_import_itself_drew_it(pdf_family: PdfFamily, stand_in: Any, tmp_path: Path) -> None:
     made = _make(tmp_path, pdf_family, stand_in)  # no draw_documents here
-    assert (made.root / STATEMENT_PAGE).is_file() and (made.root / UNRECOGNIZED_PAGE).is_file()
+    assert (made.root / VIEW).is_file()
+    assert not (made.root / "Documents/PDF/Unrecognized/Unrecognized.html").exists()
 
 
 @pytest.fixture
@@ -204,25 +220,24 @@ def test_a_rename_through_the_service_redraws(service: Any, own_box: Box) -> Non
     listed = service.call("documents.authors", {})["authors"]
     banco = next(a["id"] for a in listed if a["name"] == "Banco Atlântico")
     service.call("documents.authors.rename", {"author_id": banco, "name": "Banco do Atlântico"})
-    assert (
-        own_box.root / "Documents/PDF/2024/Banco do Atlântico/Banco do Atlântico.html"
-    ).is_file()
-    assert not (own_box.root / STATEMENT_PAGE).exists()
+    assert (own_box.root / "Documents/PDF/2024/Banco do Atlântico").is_dir()
+    assert not (own_box.root / STATEMENT_FOLDER).exists()
+    assert [r for r in _rows(own_box) if r["identity"] == "Banco do Atlântico"]
 
 
-def test_a_tag_shows_on_its_card(service: Any, own_box: Box) -> None:
+def test_a_tag_shows_on_its_row(service: Any, own_box: Box) -> None:
     with own_box.master() as master:
         statement = next(
             d for d in records.list_documents(master)
             if d["original_filename"] == "2024-11 Banco Atlântico Checking Statement.pdf"
         )  # fmt: skip
     service.call("documents.tags", {"item_id": statement["item_id"], "add": ["checking account"]})
-    assert "checking account" in _page(own_box, STATEMENT_PAGE)
+    assert any("checking account" in r["tags"] for r in _bank(own_box))
 
 
 def test_update_the_pages_draws_them_again(service: Any, own_box: Box) -> None:
-    (own_box.root / UNRECOGNIZED_PAGE).unlink()
+    (own_box.root / VIEW).unlink()
     job = service._refresh_job("pages")  # what Update the pages starts when changes wait
     done = service.wait(job["id"], 300)
     assert done["status"] == "done", done["error"]
-    assert (own_box.root / UNRECOGNIZED_PAGE).is_file()
+    assert (own_box.root / VIEW).is_file()

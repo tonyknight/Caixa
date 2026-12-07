@@ -281,6 +281,7 @@ export class Store {
     // Redrawing pages after a change to people is routine: only its failure is worth a notice.
     if (merged.kind !== 'import' && merged.status === 'done') {
       this.set({ boxVersion: this.state.boxVersion + 1 })
+      if (merged.kind === 'library-handoff') void this.refreshBox() // it imported: the counts changed
       if (merged.kind === 'undo') { void this.refreshBox(); void this.refreshJobs() } // the counts went back; the undone import is marked
       return
     }

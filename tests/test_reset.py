@@ -134,3 +134,17 @@ def test_the_command_line_asks_first(
     assert cli.main(["reset", "--box", box, "--yes"]) == 0
     out = capsys.readouterr().out
     assert "files removed" in out and Box.open(box).status()["items"] == 0
+
+
+def test_a_reset_takes_the_indexs_data_pieces_with_it(
+    service: Service, fixture_family, monkeypatch
+) -> None:
+    from chattr import pages
+
+    monkeypatch.setattr(pages, "INLINE_LIMIT", 1)  # (the index's lists are long enough to be data)
+    monkeypatch.setattr(pages, "FIRST_SCREEN", 1)
+    box = _filled(service, fixture_family)
+    pieces = box.root / ".data"
+    assert pieces.is_dir() and any(pieces.glob("identities-*.js"))
+    done = service.box_reset()
+    assert done["left"] == [] and not pieces.exists()

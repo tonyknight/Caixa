@@ -304,3 +304,25 @@ def test_the_command_takes_the_box_and_prints_the_report(
     assert "Apple Intelligence: not run" in out and "Preview: " in out
     with pytest.raises(SystemExit):
         cli.main(["documents", "prepare", str(folder), "--out", str(tmp_path / "x")])
+
+
+def test_the_two_imports_run_at_the_same_time(
+    tmp_path: Path, pdf_family: PdfFamily, box: Box, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """InterfaceUpdates 20261130-23 (D15): Apple Intelligence's import and the local model's."""
+    import time
+
+    spans: list[tuple[float, float]] = []
+
+    def waiting(*args: Any, **kwargs: Any) -> Any:
+        began = time.monotonic()
+        time.sleep(0.3)
+        spans.append((began, time.monotonic()))
+        return {}, {}, 0.3
+
+    monkeypatch.setattr(prepare, "_run", waiting)
+    run = prepare.prepare(_folder(tmp_path, pdf_family, STATEMENT), box.root,
+                          models={"apple": {"summaries.model": "a"}, "local": {"summaries.model": "b"}})  # fmt: skip
+    (a0, a1), (b0, b1) = spans
+    assert a0 < b1 and b0 < a1
+    assert run.path.is_file()

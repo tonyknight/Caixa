@@ -218,3 +218,30 @@ def test_a_search_does_not_wait_long_for_the_model() -> None:
               "documents.embedding_model": "m"}  # fmt: skip
     embed, _ = embeddings.embedder(values, timeout=5)
     assert embed.timeout == 5  # type: ignore[attr-defined]
+
+
+def test_documents_are_embedded_by_several_workers_at_once(
+    box: Box, endpoint: StubServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """InterfaceUpdates hot fix 20261130-22 (D15): as many documents at once as Workers."""
+    import threading
+    import time
+
+    real, lock, seen = embeddings._ask, threading.Lock(), {"now": 0, "most": 0}
+
+    def overlapping(*args: Any, **kwargs: Any) -> Any:
+        with lock:
+            seen["now"] += 1
+            seen["most"] = max(seen["most"], seen["now"])
+        time.sleep(0.05)
+        try:
+            return real(*args, **kwargs)
+        finally:
+            with lock:
+                seen["now"] -= 1
+
+    monkeypatch.setattr(embeddings, "_ask", overlapping)
+    settings.save(box, {**_values(endpoint), "workers": 4})
+    done = embed_documents(box)
+    assert 1 < seen["most"] <= 4
+    assert done["embedded"] >= 10 and done["failed"] == 0

@@ -98,30 +98,6 @@ run('The documents view, from disk', () => {
   let box: string
   beforeAll(() => { box = buildDocumentsBox(mkdtempSync(join(tmpdir(), 'caixa-documents-box-'))) }, 300_000)
 
-  it('narrows the documents by their words and by years', async () => {
-    const browser = await playwright()!.chromium.launch()
-    try {
-      const page = await browser.newPage()
-      await page.goto(pathToFileURL(join(box, 'Documents', 'PDF', 'PDF.html')).href)
-      const entries = page.locator('li.entry-doc')
-      const visible = async () => await entries.evaluateAll((items: HTMLElement[]) => items.filter(i => !i.hidden).length)
-      expect(await entries.count()).toBe(15)
-      expect(await visible()).toBe(15)
-      await page.getByLabel('Find documents by their words').fill('atlantico checking')
-      expect(await visible()).toBe(2)  // the statement and its copy: accents and case aside
-      await page.getByLabel('Find documents by their words').fill('')
-      await page.getByLabel('From the year').selectOption('2024')
-      const years = await page.locator('section.year-block').evaluateAll((blocks: HTMLElement[]) =>
-        blocks.filter(b => !b.hidden).map(b => b.getAttribute('data-year-block')))
-      expect(years).toEqual(['2024'])
-      const shown = await entries.evaluateAll((items: HTMLElement[]) =>
-        items.filter(i => !i.hidden).map(i => i.getAttribute('data-year')))
-      expect(shown.every((year: string | null) => !year || year >= '2024')).toBe(true)
-    } finally {
-      await browser.close()
-    }
-  }, 120_000)
-
   it('is reached from the box', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
@@ -129,8 +105,11 @@ run('The documents view, from disk', () => {
       await page.goto(pathToFileURL(join(box, 'index.html')).href)
       await page.getByRole('link', { name: 'Documents ▸ PDF' }).click()
       await page.getByRole('heading', { name: 'PDF documents' }).waitFor()
-      await page.getByRole('link', { name: /Banco Atlântico/ }).first().click()
-      await page.getByRole('heading', { name: /Banco Atlântico · 2024/ }).waitFor()
+      // the documents are rows (their words, accents aside, are what the filter reads); one opens over the page
+      const row = page.locator('.drow', { hasText: 'Banco Atlântico' }).first()
+      await row.waitFor()
+      await row.getByRole('link', { name: /Statement/ }).click()
+      await page.getByRole('dialog', { name: 'Document' }).waitFor()
     } finally {
       await browser.close()
     }
@@ -181,30 +160,32 @@ run('Searching documents in Caixa', () => {
     }
   }, 120_000)
 
-  it('files a document from its card, and offers what is known', async () => {
+  it('files a document from its row, and offers what is known', async () => {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await openCaixa(browser, running)
-      await page.goto(`${running.base}/box/Documents/PDF/Unrecognized/Unrecognized.html`, { waitUntil: 'networkidle' })
-      const card = page.locator('article.card', { hasText: 'scan_00482.pdf' })
-      const form = card.getByRole('form', { name: /Correct/ })
-      await form.getByLabel('Author').fill('Águas do Vale')
-      await form.getByLabel('Date').fill('2024-03-12')
-      await form.getByRole('button', { name: 'Apply' }).click()
-      await card.getByText(/Filed as Documents\/PDF\/2024\/Águas do Vale\//).waitFor()
+      await page.goto(`${running.base}/box/Documents/PDF/PDF.html`, { waitUntil: 'networkidle' })
+      const row = page.locator('.drow[data-words*="scan_00482"]')
+      await row.hover()
+      await row.getByRole('button', { name: /^Correct/ }).click()
+      const dialog = page.locator('dialog.correct-dialog')
+      await dialog.getByLabel('Author').fill('Águas do Vale')
+      await dialog.getByLabel('Date').fill('2024-03-12')
+      await dialog.getByRole('button', { name: 'Apply' }).click()
+      await page.locator('.page-note.on', { hasText: /filed as Documents\/PDF\/2024\/Águas do Vale\// }).waitFor()
+      await dialog.waitFor({ state: 'hidden' })
       const listed = (await running.rpc('documents.list', {})).result.documents
       const scan = listed.find((d: any) => d.original_filename === 'scan_00482.pdf')
       expect(scan.file_path.startsWith('Documents/PDF/2024/Águas do Vale/(2024-03-12) ')).toBe(true)
       expect(scan.file_path.endsWith(' - Águas do Vale.pdf')).toBe(true)
 
-      await page.goto(`${running.base}/box/Documents/PDF/2024/Banco%20Atl%C3%A2ntico/Banco%20Atl%C3%A2ntico.html`, { waitUntil: 'networkidle' })
-      const statement = page.locator('article.card').first()
-      expect(await statement.getByRole('form', { name: /Correct/ }).isHidden()).toBe(true)
-      await statement.getByRole('button', { name: 'Correct' }).click()
-      const author = statement.getByLabel('Author')
-      await author.waitFor()
+      // another document: its form offers what is already known, and says where from
+      const statement = page.locator('.drow[data-identity="Banco Atlântico"]').first()
+      await statement.hover()
+      await statement.getByRole('button', { name: /^Correct/ }).click()
+      const author = dialog.getByLabel('Author')
+      await expect.poll(async () => await author.getAttribute('list')).toBeTruthy()
       const list = await author.getAttribute('list')
-      expect(list).toBeTruthy()
       const offered = await page.locator(`datalist#${list} option`).evaluateAll((options: HTMLOptionElement[]) => options.map(o => o.value))
       expect(offered).toContain('Banco Atlântico')
     } finally {
@@ -268,8 +249,9 @@ run('Searching documents in Caixa', () => {
       expect(await page.locator('form.search').isHidden()).toBe(true)
       expect(await page.locator('form.ask').isHidden()).toBe(true)
       expect(await page.getByLabel('Find documents by their words').isVisible()).toBe(true)
-      await page.goto(pathToFileURL(join(box, 'Documents', 'PDF', 'Unrecognized', 'Unrecognized.html')).href)
-      expect(await page.locator('form.edit').first().isHidden()).toBe(true)  // reading only, from disk
+      await page.locator('.drow').first().hover()
+      expect(await page.locator('.drow button.correct:visible').count()).toBe(0)  // reading only, from disk
+      expect(await page.locator('ol.drows.can-correct').count()).toBe(0)
     } finally {
       await browser.close()
     }

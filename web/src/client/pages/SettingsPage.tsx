@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ContactsCheck, ResetResult, SettingsReply, SummariesTest, TranslationTest, WorkerInfo } from '../api.ts'
+import type { ClearDocumentsResult, ContactsCheck, ResetResult, SettingsReply, SummariesTest, TranslationTest, WorkerInfo } from '../api.ts'
 import { DiagnosticsReport } from '../components/Diagnostics.tsx'
 import { OptionsForm } from '../components/OptionsForm.tsx'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
@@ -35,6 +35,9 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
   const [forgetNames, setForgetNames] = useState(false)
   const [reset, setReset] = useState<ResetResult | undefined>()
   const [resetFailure, setResetFailure] = useState<string | undefined>()
+  const [clearing, setClearing] = useState<'no' | 'asking' | 'busy'>('no')
+  const [cleared, setCleared] = useState<ClearDocumentsResult | undefined>()
+  const [clearFailure, setClearFailure] = useState<string | undefined>()
   const [testing, setTesting] = useState(false)
   const [tested, setTested] = useState<TranslationTest | undefined>()
   const [summarizing, setSummarizing] = useState<'no' | 'testing' | 'starting' | 'started'>('no')
@@ -88,6 +91,15 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
     setResetting('no')
     if (!reply.ok) { setResetFailure(reply.error.message); return }
     setReset(reply.result)
+    await store.refreshBox()
+    await store.refreshJobs()
+  }
+  const removePdfs = async () => {
+    setClearing('busy'); setClearFailure(undefined); setCleared(undefined)
+    const reply = await store.api.clearDocuments()
+    setClearing('no')
+    if (!reply.ok) { setClearFailure(reply.error.message); return }
+    setCleared(reply.result)
     await store.refreshBox()
     await store.refreshJobs()
   }
@@ -247,6 +259,25 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
         <h3>{t('diagnostics.heading')}</h3>
         <p>{t('diagnostics.lead')}</p>
         <DiagnosticsReport />
+      </div>
+      <div className={css.card} role="region" aria-label={t('clear.heading')}>
+        <h3>{t('clear.heading')}</h3>
+        <p>{t('clear.lead')}</p>
+        {clearing === 'no' && <button type="button" className={css.button} disabled={readOnly} onClick={() => { setCleared(undefined); setClearing('asking') }}>{t('clear.start')}</button>}
+        {clearing !== 'no' && (
+          <div className={css.banner} role="alertdialog" aria-label={t('clear.confirm', { name: box.name })}>
+            <p>{t('clear.confirm', { name: box.name })}</p>
+            <button type="button" className={`${css.button} ${css.primary}`} disabled={clearing === 'busy'} onClick={() => void removePdfs()}>{t(clearing === 'busy' ? 'reset.working' : 'clear.do')}</button>
+            {' '}<button type="button" className={css.button} disabled={clearing === 'busy'} onClick={() => setClearing('no')}>{t('people.cancel')}</button>
+          </div>
+        )}
+        {cleared && (
+          <div role="status" data-testid="clear-result">
+            <p><strong>{t('clear.done', { count: cleared.documents.toLocaleString() })}</strong></p>
+            {cleared.left.length > 0 && <><p>{t('reset.left')}</p><ul>{cleared.left.map(file => <li key={file}>{file}</li>)}</ul></>}
+          </div>
+        )}
+        {clearFailure && <p className={css.error} role="alert">{t('common.error', { message: clearFailure })}</p>}
       </div>
       <div className={css.card} role="region" aria-label={t('reset.heading')}>
         <h3>{t('reset.heading')}</h3>

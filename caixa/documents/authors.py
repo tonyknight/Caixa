@@ -10,7 +10,7 @@ the one kept. Each move is returned, so undo can put the files back.
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
+from typing import Any, Optional
 
 from caixa.documents import author_knowledge, records
 from caixa.documents.archive import Facts, place
@@ -45,6 +45,24 @@ def list_authors(master: Any) -> list[dict[str, Any]]:
     return found
 
 
+def _organized_name(master: Any, item_id: str, current: str, author: str) -> Optional[str]:
+    """The owner's organized name for a document refiled under `author`: its author's brackets
+    rewritten where they are, or the name as it is when it names no author (D30). None for a
+    document whose name is Caixa's."""
+    from pathlib import PurePosixPath
+
+    from caixa.documents.organized import read_organized, rewrite
+
+    organized = master.connection.execute(
+        "SELECT 1 FROM document_fields WHERE item_id = ? AND field = 'organized' LIMIT 1",
+        (item_id,),
+    ).fetchone()
+    name = read_organized(PurePosixPath(current).name) if organized else None
+    if name is None:
+        return None
+    return rewrite(name, author=author) if name.author else name.name
+
+
 def _refile(box: Any, master: Any, author_id: int) -> list[tuple[str, str]]:
     """File every document of an author again under the author's name as it is now."""
     db = master.connection
@@ -59,6 +77,7 @@ def _refile(box: Any, master: Any, author_id: int) -> list[tuple[str, str]]:
             box, record.original_filename, record.source_sha256,
             Facts(date=record.date, title=record.title, author=record.author),
             record.format, current=record.file_path,
+            filename=_organized_name(master, item_id, record.file_path, str(name)),
         )  # fmt: skip
         if relative != record.file_path:
             _move(box, record.file_path, relative)

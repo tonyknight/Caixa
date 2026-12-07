@@ -268,3 +268,13 @@ def test_an_import_is_translated_by_apple_intelligence(
     result, events = _import(messenger, box, fixture_family.paths["messenger"])
     assert result.translated >= 1 and "translating" in [e.stage for e in events]
     assert translation.check(settings.load(box), translation.Keys(box.root))["ok"]
+
+
+def test_a_local_translation_endpoint_uses_the_workers_setting() -> None:
+    """InterfaceUpdates 20261130-23 (D15)."""
+    from caixa import translation
+
+    local = {"translation.provider": "endpoint",
+             "translation.endpoint": "http://127.0.0.1:1234/v1", "workers": 8}  # fmt: skip
+    assert translation.workers(local) == 8
+    assert translation.workers({**local, "translation.endpoint": "https://api.example.com/v1"}) == 4

@@ -2,6 +2,8 @@
 
     <Box name>/
       README.md            plain language: what this is, and how to use it with or without Caixa
+      index.html           the start: dashboard, identities, groups, mail, documents, find
+      .data/               what the index and its find box load as you use them (hidden)
       People/  Groups/                 the generated, durable files
       Documents/<FORMAT>/  documents (PDFs) by year and author, made with the first one
       Inbox/               drop exports here for Caixa to import
@@ -47,10 +49,15 @@ files that open without any special software.
 - `Documents/` holds documents such as PDFs, by format, year and author:
   `Documents/PDF/<year>/<author>/(date) Title - Author.pdf`. Those whose author or date is not
   known yet wait in `Documents/PDF/Unrecognized/`. The original files were never moved or changed.
+- `index.html` is where to start: a dashboard, everyone as tiles, the groups, the mail and the
+  documents, with a box at the top of the sidebar to find a name, a title or a tag. It works opened
+  straight from this folder; with Caixa running it also searches inside the texts.
+- `.data/` (hidden) holds the data the index and its find box load as you use them. It is Caixa's
+  to write and safe to leave alone; opening a page never needs you to look inside it.
 - `Inbox/` is where you drop an export (a .zip or a folder) for Caixa to import.
 - `.caixa/` is Caixa's own working data. Everything above it is yours to keep, copy and open.
 
-To add more, use Caixa. To read, just open a page in a web browser.
+To add more, use Caixa. To read, just open `index.html` (or any page) in a web browser.
 """
 
 
@@ -62,7 +69,7 @@ STATE_LOCK = threading.RLock()
 
 
 #: Working folders no one but the box's owner may open (`Box.work_dir`).
-PRIVATE_WORK = frozenset({"documents"})
+PRIVATE_WORK = frozenset({"documents", "library"})
 
 
 class BoxError(Exception):
@@ -244,6 +251,7 @@ class Box:
                 "by_type": by_type,
                 "people": len(master.people()),
                 "owner": next((p.name for p in master.people() if p.is_owner), None),
+                "read_only": read_only,  # (the served pages then show no tool that changes the box)
                 "imports": [
                     {
                         "id": i.id,

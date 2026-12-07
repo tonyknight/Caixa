@@ -84,6 +84,7 @@ def test_an_import_validates_what_ocr_wrote(scans: Path, tmp_path: Path) -> None
 @pytest.fixture
 def failed(scans: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Box]:
     box = Box.create(tmp_path / "Box", name="Our box")
+    settings.save(box, {"workers": 1})  # OCR stands in by a patch, seen only in this process
     before = {p.name: (_sha(p), p.stat().st_mtime_ns) for p in scans.iterdir()}
     with monkeypatch.context() as patch:
         _bad_ocr(patch)
@@ -183,3 +184,22 @@ def test_other_languages_can_be_given(failed: Box) -> None:
     settings.save(failed, {"documents.ocr_languages": "eng"})
     done = reprocess(failed, failed_only=True, languages="eng", progress=lambda step: None)
     assert done["languages"] == "eng"
+
+
+def test_reprocessing_shares_the_work_out(failed: Box, monkeypatch: pytest.MonkeyPatch) -> None:
+    """InterfaceUpdates 20261130-23 (D15): as many documents at once as Workers, in processes."""
+    from caixa import parallel
+    from caixa.documents import reprocess as module
+
+    asked: dict[str, Any] = {}
+    real = parallel.in_parallel
+
+    def watched(*args: Any, **kwargs: Any) -> Any:
+        asked.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, "in_parallel", watched)
+    settings.save(failed, {"workers": 2})
+    done = reprocess(failed, failed_only=True, progress=lambda step: None)
+    assert (asked.get("workers"), asked.get("processes")) == (2, True)
+    assert done["reprocessed"] == 2 and done["improved"] == 2 and done["failed"] == 0

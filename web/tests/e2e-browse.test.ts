@@ -53,16 +53,19 @@ run('Browse and Settings, in a browser', () => {
       await page.getByRole('button', { name: 'People/' }).click()
       await page.getByRole('button', { name: 'Ana Costa/' }).click()
       // a page opens in the box window, beside Caixa's, not in a frame inside it
+      const asked: string[] = []
+      page.context().on('request', (request: any) => asked.push(request.url()))
       const [frame] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Open Ana Costa.html' }).click()])
       expect(decodeURIComponent(new URL(frame.url()).pathname)).toBe('/box/People/Ana Costa/Ana Costa.html')
-      expect(new URL(frame.url()).search).toMatch(/^\?fresh=\d+$/)  // a fresh copy each time it is opened
+      // a fresh copy each time it is opened: the request carries `?fresh=…` (the page may tidy its own address after loading)
+      expect(asked.some(u => /\/box\/People\/Ana%20Costa\/Ana%20Costa\.html\?fresh=\d+$/.test(u))).toBe(true)
       expect(await page.locator('iframe').count()).toBe(0)
       await page.getByText('Ana Costa.html is open in its own window.', { exact: false }).waitFor()
       await frame.getByText('Que lindo! Buy two.').waitFor({ timeout: 30_000 })
 
       // Its photo comes from the box at its own address (the page's relative links work as they are).
       // (go to its year first: only the days on screen are laid out, the rest wait until scrolled to)
-      await frame.getByRole('navigation', { name: 'Years' }).getByRole('link', { name: '2024' }).click()
+      await frame.locator('.years-toggles button[data-year="2024"]').click()
       // (pictures load when scrolled to)
       const photo = frame.locator('.attachment img').first()
       await photo.waitFor({ state: 'attached' })
@@ -88,11 +91,12 @@ run('Browse and Settings, in a browser', () => {
       await page.getByRole('button', { name: "Open the box's index page" }).click()
       const index = frame  // the same window, reused
       await expect.poll(() => new URL(index.url()).pathname).toBe('/box/index.html')
-      // her one page: everything from her, every source, with a bar of years
+      await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
+      // her one page: everything from her, every source, with the years to choose from
       await index.getByRole('link', { name: 'Ana Costa' }).first().click()
       await index.getByRole('heading', { name: 'Ana Costa', level: 1 }).waitFor({ timeout: 30_000 })
       await index.getByText('WhatsApp').first().waitFor()
-      await index.getByRole('navigation', { name: 'Years' }).getByRole('link', { name: '2024' }).click()
+      await index.locator('.years-toggles button[data-year="2024"]').click()
       await index.getByText('Que lindo! Buy two.').waitFor({ timeout: 30_000 })
       // and back to everyone
       await index.getByRole('link', { name: '← All people' }).click()
@@ -107,8 +111,8 @@ run('Browse and Settings, in a browser', () => {
         const refused = await page.context().request.get(`${running.base}/api/caixa/box?path=${encodeURIComponent(path)}`)
         expect([403, 404], path).toContain(refused.status())
       }
-      const noCookie = await fetch(`${running.base}/box/index.html`)
-      expect(noCookie.status).toBe(401) // owner-only, like every Caixa route
+      const elsewhere = await fetch(`${running.base}/box/index.html`, { headers: { 'sec-fetch-site': 'cross-site' } })
+      expect(elsewhere.status).toBe(403) // a page of another site cannot read the box
     } finally {
       await browser.close()
     }
@@ -155,6 +159,7 @@ run('Browse and Settings, in a browser', () => {
     try {
       const page = await openCaixa(browser, running)
       await page.goto(`${running.base}/box/index.html`, { waitUntil: 'load' })
+      await page.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await page.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       const fold = page.getByRole('button', { name: 'Accounts in Mail' })
       expect(await fold.getAttribute('aria-expanded')).toBe('false')
