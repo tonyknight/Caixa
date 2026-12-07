@@ -144,6 +144,13 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **Errors:** none. Only the front end changed, so the Python suite was not re-run in full: the tests that check the built window, the web server and the protocol passed (54), and the whole web suite passed (401, including the real-browser tests).
 - **Verify:** `cd web && npx vitest run` (401 passed).
 
+### 20261207-03-a-kinder-reader-of-file-names-second-pass — A kinder reader of file names, second pass
+
+- **Outcome:** On the maintainer's list (155 names) the reader now finds a day in 67, a month in 37 and a year in 3 (it found a date of any kind in 74, mostly a year only), and 26 of the days are time stamps, kept apart as weak. New: a month glued to a word or a year (`DetailedBillSep2022`, `Oct-2022`, with `Detailed Bill` as the subject); a year glued to the next word (`April 22, 2026BillSummary` keeps its day); all-digit dates with the year last (`04182024`), whose ambiguous cases (`10112024`, `12072025`) are settled by what the folder's other names cannot be otherwise (`date_order`: at least three, nine in ten agreeing; here month first) or by the new setting `documents.date_order`, and left a year when nothing says; time stamps (`2025_07_02_22_25_01`, `20250702_222501`) as a date for when the file was made, out of the subject, never confident; a bracket cut through a word (`(AB_2024_10)99-CONS`) and a bracket holding a year (`(Lisbon 2006)`) are no longer authors; the same author written twice in different case is one and leaves no trace; a part after a dash that is an identifier is no author (`Izzy - pygy6-116_japan_...`); a lone year stays in the subject when a finer date is found (the tax year in `MS_2024_1099...20250204`).
+- **Files:** `caixa/library/names.py`, `propose.py`, `analyze.py`, `caixa/settings.py`, `docs/Documentation/Collector.md`, `tests/test_library_names.py`, `test_library_propose.py`, `test_library_analyze.py`
+- **Errors:** the tests use the shapes of the maintainer's names with invented providers and numbers, never the names themselves (no real personal data in the repository). Not changed, on purpose: a name that gives only a month still proposes its year, because the strict import takes `(YYYY)` or a full day (37 of the 155 are of this kind: the telephone and payment statements); the maintainer decides whether `(YYYY-MM)` should be accepted. Names with no date at all (about 50, such as `Vet Specialist Report.pdf`) need the pages or the model.
+- **Verify:** `python -m pytest -q` (2652 passed) and `cd web && npx vitest run` (401 passed) green at close.
+
 ---
 
 ## Errors and deviations
@@ -166,6 +173,7 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **20261206-07-sort-leftovers-by-confidence-and-a-wider-proposed**: none. The default order of `library.proposals` changed from the folder's order to the surest first, as asked; the store's own default is still the folder's order, so the rename and hand-off code is unaffected.
 - **20261207-01-start-over-update-the-pages-after-an-import-and**: I could not see the maintainer's box, so the black window is explained by what I could reproduce (links to people pages that were not drawn), not by the window itself; if a document still will not open after **Update the pages**, that is something else and needs the file's path. The same missing-page links exist after any PDF import that finds a new author (the earlier project's), and are covered here only for organized imports from this tab; the tile of a person whose page is missing still opens a blank page until the pages are updated.
 - **20261207-02-a-new-look-clears-the-old-results**: none. Only the front end changed, so the Python suite was not re-run in full: the tests that check the built window, the web server and the protocol passed (54), and the whole web suite passed (401, including the real-browser tests).
+- **20261207-03-a-kinder-reader-of-file-names-second-pass**: the tests use the shapes of the maintainer's names with invented providers and numbers, never the names themselves (no real personal data in the repository). Not changed, on purpose: a name that gives only a month still proposes its year, because the strict import takes `(YYYY)` or a full day (37 of the 155 are of this kind: the telephone and payment statements); the maintainer decides whether `(YYYY-MM)` should be accepted. Names with no date at all (about 50, such as `Vet Specialist Report.pdf`) need the pages or the model.
 
 ---
 
@@ -311,6 +319,16 @@ ticket below by hand.
 - Try: When the look ends, whatever its outcome (done, cancelled or failed part way), step 2 shows what that look found for that folder only
 - Try: A look that could not start leaves step 2 as it was
 - Try: Everything the section reads or does (status, proposals, hand-off, start over) is for the folder last looked at, not the newest scanned
+
+### 20261207-03-a-kinder-reader-of-file-names-second-pass — A kinder reader of file names, second pass
+
+- Try: A month glued to a word or a year (`DetailedBillSep2022`, `Oct-2022`) is read as a month, and the words it was glued to become two words
+- Try: A year glued to the next word (`April 22, 2026BillSummary`) no longer loses the day
+- Try: All-digit dates with the year last (`04182024`, `12072025`) are read; one whose day and month could be either way is settled by what the folder's other names cannot be otherwise, or by a setting, and is left a year when nothing says
+- Try: A time stamp in a name (`2025_07_02_22_25_01`) is a date that says when the file was made: used when nothing better is there, kept out of the subject, never confident
+- Try: A bracket cut through a word (`(AB_2024_10)99-CONS`), a bracket that holds a year (`(Lisbon 2006)`), the same author written twice in different case, and a part after a dash that is an identifier are no longer read as authors, tags or subject
+- Try: A lone year stays in the subject when a finer date is found
+- Try: The strict import is unchanged
 
 ---
 

@@ -182,3 +182,23 @@ def test_a_creation_date_is_used_only_when_nothing_else_gives_a_date_and_is_neve
 def test_the_sources_of_the_parts_are_told() -> None:
     proposal = _compose("2024-03-12 Statement (Banco Atlântico).pdf")
     assert proposal.parts["date_from"] == "name" and proposal.parts["author_from"] == "name"
+
+
+# --- A time stamp says when the file was made (ticket 20261207-03) ---------------------------------------------------
+
+
+def test_a_time_stamp_in_the_name_is_a_date_that_is_never_confident() -> None:
+    proposal = _compose("2025_07_02_22_25_01 (Banco Atlântico).pdf")
+    assert proposal.name == "(2025-07-02) Document (Banco Atlântico)" and proposal.missing == []
+    assert proposal.parts["date_from"] == "timestamp" and proposal.confidence <= 0.6
+    row = _evidence(proposal, "date")[0]
+    assert row["source"] == "name" and "when the file was made" in row["note"]
+    written = _compose("2025-07-02 Lease (Banco Atlântico).pdf")
+    assert written.parts["date_from"] == "name" and written.confidence == 0.9  # (a date somebody wrote is as sure as ever)
+
+
+def test_a_name_read_month_first_by_its_neighbours_is_a_date() -> None:
+    reading = read("(7731custbi)ll10112024 (Banco Atlântico) [Statement].pdf", IDENTITIES, order="mdy")
+    proposal = compose(reading, (), None, None, KNOWN)
+    assert proposal.name.startswith("(2024-10-11) 7731custbill (Banco Atlântico)") and proposal.parts["date"] == "2024-10-11"
+    assert any("other names in the folder" in row["note"] for row in proposal.evidence if row["part"] == "date")

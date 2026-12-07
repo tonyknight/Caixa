@@ -169,3 +169,93 @@ def test_the_strict_import_still_refuses_what_the_kind_reader_reads() -> None:
         assert read_strict(name)[0] is None, name
     assert read("2024-03-12 Checking Statement (Banco Atlântico).pdf", IDENTITIES).author == "Banco Atlântico"
     assert read_strict("(2024-03-12) Checking Statement (Banco Atlântico).pdf")[0] is not None
+
+
+# --- A second pass over real-world names (ticket 20261207-03) --------------------------------------------------------
+# The shapes below were taken from a library of leftovers; the providers, numbers and people are invented.
+
+
+def _parts(name: str, **kwargs) -> tuple:
+    found = read(name, IDENTITIES, **kwargs)
+    return found.date, found.precision, found.author, found.subject
+
+
+@pytest.mark.parametrize(
+    ("name", "date", "precision", "subject"),
+    [
+        ("DetailedBillSep2022 (Acme Mobile) [Statement].pdf", "2022-09", "month", "Detailed Bill"),  # (a month glued to a word, and a year)
+        ("SummaryBillMay2026 (Acme Mobile) [Statement].pdf", "2026-05", "month", "Summary Bill"),
+        ("DetailedBillJul2026 - (Acme Mobile) - [Statement].pdf", "2026-07", "month", "Detailed Bill"),
+        ("Oct-2022 (Pay Co) [Statement].pdf", "2022-10", "month", ""),  # (a month and a year with a dash)
+        ("Feb_2022 (Pay Co) [Statement].pdf", "2022-02", "month", ""),
+        ("April 22, 2026BillSummary (Acme Mobile) [Statement].pdf", "2026-04-22", "day", "Bill Summary"),  # (a year glued to the next word)
+        ("(7731custbi)ll04182024 (Bluebird Energy) [Statement].pdf", "2024-04-18", "day", "7731custbill"),  # (a month, day and year with no separators)
+        ("(7731custbi)ll07132024 (Bluebird Energy) [Statement].pdf", "2024-07-13", "day", "7731custbill"),
+        ("(AB_2024_10)99-CONS_XYZ_LLC_1111_20250204 (Acme Bank) [Statement].pdf", "2025-02-04", "day", "AB 2024 1099-CONS XYZ LLC 1111"),  # (a bracket cut through a word)
+        ("(AB_2024_Ma)iling_Group_2_1099_Letter_1111_20250127 (Acme Bank) [Statement].pdf", "2025-01-27", "day", "AB 2024 Mailing Group 2 1099 Letter 1111"),
+    ],
+)
+def test_the_forms_found_in_a_real_folder_are_read(name: str, date: str, precision: str, subject: str) -> None:
+    found = read(name, IDENTITIES)
+    assert (found.date, found.precision, found.subject) == (date, precision, subject), found.sources
+
+
+def test_a_bracket_cut_through_a_word_is_not_an_author_or_a_tag() -> None:
+    found = read("(AB_2024_10)99-CONS_XYZ_LLC_1111_20250204 (Acme Bank) [Statement].pdf", IDENTITIES)
+    assert found.author == "Acme Bank" and found.tags == ["Statement"]
+    assert [a["value"] for a in found.authors] == ["Acme Bank"]
+
+
+def test_the_same_author_written_twice_in_different_case_is_one_and_leaves_no_trace_in_the_subject() -> None:
+    found = read("(ShopCo)-275779 (Shopco) [Invoice].pdf", IDENTITIES)
+    assert found.author == "Shopco" and [a["value"] for a in found.authors] == ["ShopCo"] or found.author.casefold() == "shopco"
+    assert len({a["value"].casefold() for a in found.authors}) == 1
+    assert found.subject == "275779" and found.tags == ["Invoice"]
+
+
+def test_a_bracket_with_a_year_is_a_label_not_an_author() -> None:
+    found = read("Hotel booking confirmation Ref XY123 (Lisbon 2006).pdf", IDENTITIES)
+    assert found.author is None and found.date == "2006" and "Lisbon" in found.subject
+    assert read("(2020) Resume.pdf", IDENTITIES).date == "2020"  # (a date in brackets is still a date)
+
+
+def test_a_part_after_a_dash_that_is_an_identifier_is_not_an_author() -> None:
+    assert read("Izzy - abcd6-116_japan_unlimited_7days_8981300055421970447.pdf", IDENTITIES).author is None
+    assert read("Lease - Rui Pereira.pdf", IDENTITIES).author == "Rui Pereira"  # (a name still is)
+    assert read("Statement - Acme Bank.pdf", IDENTITIES).author == "Acme Bank"
+
+
+def test_a_time_stamp_is_a_date_that_says_when_the_file_was_made() -> None:
+    for name in ("2025_07_02_22_25_01.pdf", "2025-07-02 22.25.01.pdf", "20250702_222501.pdf", "Scan 2025-07-02T22-25-01.pdf"):
+        found = read(name, IDENTITIES)
+        assert (found.date, found.precision) == ("2025-07-02", "day"), name
+        assert found.date_weak is True and "22" not in found.subject.replace("2025", ""), (name, found.subject)
+    assert read("2025-07-02 Lease.pdf", IDENTITIES).date_weak is False
+    assert read("Lease 2025_07_02.pdf", IDENTITIES).date_weak is False  # (no time of day: a date somebody wrote)
+
+
+def test_an_all_digit_date_with_the_year_last_is_read_both_ways_and_settled_by_what_cannot_be_otherwise() -> None:
+    assert _parts("Receipt-online-12182025-5337 (County Tax) [Payment].pdf")[:2] == ("2025-12-18", "day")  # (18 cannot be a month)
+    assert _parts("Receipt 25122025.pdf")[:2] == ("2025-12-25", "day")  # (25 cannot be a month: day first)
+    found = read("Receipt-online-12072025-5337 (County Tax) [Payment].pdf", IDENTITIES)
+    assert (found.date, found.precision) == ("2025", "year") and found.ambiguous == ["2025-07-12", "2025-12-07"]  # (it could be either: nothing is guessed)
+    assert _parts("Receipt-online-12072025-5337 (County Tax) [Payment].pdf", order="mdy")[:2] == ("2025-12-07", "day")
+    assert _parts("Receipt-online-12072025-5337 (County Tax) [Payment].pdf", order="dmy")[:2] == ("2025-07-12", "day")
+    assert _parts("Receipt-online-13072025-5337.pdf", order="mdy")[:2] == ("2025-07-13", "day")  # (an order never overrules what the numbers say)
+    assert read("Account 1234567890.pdf", IDENTITIES).date is None  # (ten digits are not a date)
+    assert read("Part 55556666.pdf", IDENTITIES).date is None  # (a year that cannot be)
+
+
+def test_the_order_a_folder_writes_its_dates_is_learned_from_the_names_that_cannot_be_read_otherwise() -> None:
+    from caixa.library.names import date_order
+
+    us = [f"(7731custbi)ll{m:02d}{d:02d}2024 (Bluebird) [Statement].pdf" for m, d in ((4, 18), (7, 13), (10, 11), (2, 14), (5, 11))]
+    assert date_order(us) == "mdy"  # (18, 13 and 14 are days, in the second place)
+    assert date_order([f"Fatura {d:02d}{m:02d}2024.pdf" for d, m in ((18, 4), (13, 7), (14, 2))]) == "dmy"
+    assert date_order(["Receipt 12072025.pdf", "Receipt 04012025.pdf"]) is None  # (nothing to learn from)
+    assert date_order(["A 18042024.pdf", "B 04182024.pdf", "C 05052024.pdf"]) is None  # (both: no one order)
+    assert date_order([]) is None
+    assert date_order(us[:2]) is None  # (two are too few to say)
+    found = read(us[2], IDENTITIES, order=date_order(us))
+    assert (found.date, found.precision) == ("2024-10-11", "day")  # (settled by its neighbours)
+    assert any("as the other names" in s["how"] for s in found.sources if s["part"] == "date")

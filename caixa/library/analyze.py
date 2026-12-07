@@ -74,7 +74,7 @@ def _read(item: Item) -> dict[str, Any]:
             number = int(page["number"])
             texts[number] = str(done.get(number, done.get(str(number), page["text"])) or "")
             origin[number] = "ocr" if (number in done or str(number) in done) else "pdf"
-    reading = names.read(Path(path).name, options["identities"])
+    reading = names.read(Path(path).name, options["identities"], options.get("order"))
     days = evidence.text_dates((n, texts[n], origin[n]) for n in sorted(texts))
     title = read_properties(seen.properties).title
     answer: Optional[dict[str, Any]] = None
@@ -160,6 +160,10 @@ def analyze(
                 raise LibraryError(f"{resolved} has not been scanned: scan it first.")
             folder_id = known[resolved]
         chosen = library.to_analyze(folder_id, redo)
+        setting = str(values.get("documents.date_order") or "auto")  # (how this folder writes 04182024: told, or learned from its names)
+        options["order"] = setting if setting in ("mdy", "dmy") else names.date_order(
+            [str(f["name"]) for f in (library.files(folder_id, limit=1_000_000) if folder_id is not None else chosen)]
+        )
         stamps = {int(f["id"]): (int(f["size"]), int(f["mtime_ns"])) for f in chosen}
         total = len(chosen)
         progress(Progress("analyzing", 0, total, f"Reading {total} PDFs"))

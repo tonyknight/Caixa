@@ -433,3 +433,43 @@ def test_the_proposals_command_sorts_too(box: Box, library: Path, capsys: pytest
     assert low == sorted(low) and low[0] < low[-1]
     assert cli.main(["library", "proposals", "--box", root, "--json"]) == 0
     assert [p["confidence"] for p in json.loads(capsys.readouterr().out)["proposals"]] == sorted(low, reverse=True)
+
+
+# --- How a folder writes its dates (ticket 20261207-03) -----------------------------------------------------------
+
+
+def _bills(folder: Path, days: tuple[tuple[int, int], ...]) -> None:
+    for month, day in days:
+        _pdf(folder / f"(7731custbi)ll{month:02d}{day:02d}2024 (Banco Atlântico) [Statement].pdf", f"Bill {month}/{day}")
+
+
+def test_a_date_that_could_be_either_way_is_settled_by_how_the_rest_of_the_folder_writes_them(box: Box, tmp_path: Path) -> None:
+    folder = tmp_path / "bills"
+    _bills(folder, ((4, 18), (7, 13), (2, 14), (10, 11)))  # (the first three can only be month first)
+    scan(box, folder)
+    analyze(box, folder, ocr=False)
+    found = _proposals(box)
+    ambiguous = found["(7731custbi)ll10112024 (Banco Atlântico) [Statement].pdf"]
+    assert ambiguous["parts"]["date"] == "2024-10-11"  # (October 11th, as its neighbours are written)
+    assert any("other names in the folder" in row["note"] for row in ambiguous["evidence"] if row["part"] == "date")
+    assert found["(7731custbi)ll04182024 (Banco Atlântico) [Statement].pdf"]["parts"]["date"] == "2024-04-18"
+
+
+def test_with_nothing_to_learn_from_it_stays_a_year_and_a_setting_settles_it(box: Box, tmp_path: Path) -> None:
+    folder = tmp_path / "bills"
+    _bills(folder, ((10, 11), (5, 11)))  # (both could be either)
+    scan(box, folder)
+    analyze(box, folder, ocr=False)
+    assert {p["parts"]["date"] for p in _proposals(box).values()} == {"2024"}
+    settings.save(box, {"documents.date_order": "dmy"})
+    analyze(box, folder, ocr=False, redo=True)
+    assert {p["parts"]["date"] for p in _proposals(box).values()} == {"2024-11-10", "2024-11-05"}
+    settings.save(box, {"documents.date_order": "mdy"})
+    analyze(box, folder, ocr=False, redo=True)
+    assert {p["parts"]["date"] for p in _proposals(box).values()} == {"2024-10-11", "2024-05-11"}
+
+
+def test_the_setting_is_one_of_auto_month_first_or_day_first(box: Box) -> None:
+    assert settings.load(box)["documents.date_order"] == "auto"
+    with pytest.raises(Exception):
+        settings.save(box, {"documents.date_order": "ymd"})

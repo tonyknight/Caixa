@@ -222,6 +222,17 @@ SCHEMA: dict[str, Any] = {
                 "example eng+por. Each needs its language data installed."
             ),
         },
+        "documents.date_order": {
+            "type": "string",
+            "enum": ["auto", "mdy", "dmy"],
+            "default": "auto",
+            "title": "How dates in file names are written",
+            "description": (
+                "For a name like 04182024 or 12-07-2025 whose day and month could be either way. Automatic: learn "
+                "it from the other names in the folder (an 18 can only be a day) and guess nothing when they do "
+                "not say. Month first: 12-07-2025 is December 7th. Day first: it is July 12th."
+            ),
+        },
         "documents.log_quotes": {
             "type": "boolean",
             "default": False,

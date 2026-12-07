@@ -8,6 +8,8 @@ checked on its page. Pure: nothing here reads a file, asks a model or applies an
   verified date is used; the pages alone are not (they hold many dates);
 - **author**: the name's (an identity of the box preferred), else the model's if its quote was found on its page;
 - **tags**: only the name's. A model's tags are never used;
+- **a time stamp** in the name (`2025_07_02_22_25_01`) is a date that says when the file was made: it is used when
+  nothing better is there and is held under "confident" like a creation date;
 - **the PDF's properties** (D8): an Author property counts only when it names an identity of the box, and after
   the name and the model; a creation date is used only when nothing else gives a date, is said to be when the PDF
   was made, and keeps a proposal under "confident";
@@ -65,7 +67,7 @@ def _the_date(
     said = str(asked["value"]) if asked and asked.get("verified") and asked.get("value") else None
     if reading.date and reading.precision == "day":
         agrees = any(d.value == reading.date for d in days) or bool(said and said == reading.date)
-        return reading.date, _from_the_name(reading, "date"), agrees, "name"
+        return reading.date, _from_the_name(reading, "date"), agrees, "timestamp" if reading.date_weak else "name"
     if reading.date:  # a month, or a year (alone or of a day that could be either way)
         evidence = _from_the_name(reading, "date")
         year = reading.date[:4]
@@ -137,7 +139,7 @@ def compose(
     confidence = 0.0
     if not missing:
         confidence = 0.5 + (0.2 if date and len(date) == 10 else 0.0) + (0.2 if known else 0.0) + (0.1 if agrees else 0.0)
-        if date_from == "properties":
+        if date_from in ("properties", "timestamp"):
             confidence = min(confidence, MOST_FROM_PROPERTIES)  # (never confident: it says when the file was made)
     return Proposal(
         name=" ".join(piece for piece in pieces if piece),
