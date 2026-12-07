@@ -62,10 +62,10 @@ OPTIONS_SCHEMA: dict[str, Any] = {
         "organized_only": {
             "type": "boolean",
             "default": False,
-            "title": "My PDFs are organized: (YYYY) or (YYYY-MM-DD) first, then (Author), with [Tags]",
+            "title": "My PDFs are organized: (YYYY), (YYYY-MM) or (YYYY-MM-DD) first, then (Author), with [Tags]",
             "description": (
                 "Only PDFs named that way are imported: a date in brackets at the start, "
-                "(YYYY) or (YYYY-MM-DD), and an author in brackets after it; the others are "
+                "(YYYY), (YYYY-MM) or (YYYY-MM-DD), and an author in brackets after it; the others are "
                 "skipped and left where they are. What the name says is the whole truth: its date, "
                 "its author (the identity) and its [Tags] are used as written. No OCR and no model "
                 "touch them. Each file is DELETED from its folder once it is filed in the box "
@@ -479,7 +479,7 @@ class PdfCollector:
         progress: Callable[[Progress], None],
     ) -> RunResult:
         """An import of the owner's organized PDFs (`organized_only`): only those named with a date in
-        brackets, (YYYY) or (YYYY-MM-DD), and an author in brackets after it; each filed by its name
+        brackets, (YYYY), (YYYY-MM) or (YYYY-MM-DD), and an author in brackets after it; each filed by its name
         (the date, the author and the tags as written), with no OCR and no model, and then deleted from
         where it was found. The others stay where they are, and are told."""
         from caixa.documents.importing import import_examined

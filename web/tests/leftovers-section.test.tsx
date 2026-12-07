@@ -27,7 +27,7 @@ const proposals = (params: Record<string, unknown>) => {
     : [...kept].sort((a, b) => a.name.localeCompare(b.name))
   return ok({ folder: FOLDER, counts: { proposed: 4, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 2, partial: 1, none: 1 } }, proposals: ordered })
 }
-const status = (counts = { ready: 1, leftover: 4 }) => ok({ folders: [FOLDER], folder: FOLDER, counts: { ...counts, reasons: {} }, files: [{ id: 10, name: 'Receipt.pdf', status: 'leftover', reason: 'does not start with a date in brackets, (YYYY) or (YYYY-MM-DD)' }] })
+const status = (counts = { ready: 1, leftover: 4 }) => ok({ folders: [FOLDER], folder: FOLDER, counts: { ...counts, reasons: {} }, files: [{ id: 10, name: 'Receipt.pdf', status: 'leftover', reason: 'does not start with a date in brackets, (YYYY), (YYYY-MM) or (YYYY-MM-DD)' }] })
 
 async function show(setup: (api: import('./fake-api.ts').FakeApi) => void = () => undefined, onShowJob = vi.fn()) {
   const view = await renderWith(<LeftoversSection onShowJob={onShowJob} />, (api) => {
@@ -366,6 +366,17 @@ describe('naming the leftover PDFs', () => {
       expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([false, false, false, true, false])
       fireEvent.click(tickFor(21), { shiftKey: true })  // (from 24 up to 21)
       expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([true, true, false, true, false])
+    })
+
+    it('takes a name that gives a month, (YYYY-MM), as one the import takes', async () => {
+      const MONTHS = MANY.map(r => r.file_id === 22 ? { ...r, proposed: '(2024-01) Thing (Maria Costa)' } : r)
+      await show((api) => {
+        api.generic['library.proposals'] = () => ok({ folder: FOLDER, counts: { proposed: 5, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 5, partial: 0, none: 0 } }, proposals: MONTHS })
+      })
+      await within(region('2. What was found')).findByText('f21.pdf')
+      fireEvent.click(tickFor(21))
+      fireEvent.click(tickFor(24), { shiftKey: true })
+      expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([true, true, false, true, false])  // (22 is (2024-01): ticked with the run)
     })
 
     it('forgets where a run began when the list changes', async () => {

@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - PDF-Maintenance
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-07
 focus: "OCR and local-model reading later and in batches, an advisory reading of organized documents, and a library workbench to name the leftovers"
 status: draft 2026-12-05, awaiting the maintainer's approval
 ---
@@ -149,6 +149,7 @@ value report), `documents.summary`/`summary_model`, `document_runs` (stage `enri
   organized import, scans again, and says what was renamed, imported and left. It refuses without `confirm`.
 - **R24** Every new method has a `caixa` command and is in the protocol list. The import's confirmation says truly
   what happens to tags: those a model made are removed; the tags from your file names stay.
+- **R25** The strict import also takes `(YYYY-MM)`: a document filed that way keeps its date at month precision. A month written in a leftover's file name (`DetailedBillSep2022`, `Oct-2022`, `2023-05`) is proposed as the first day of that month, `(2022-09-01)`, and the proposal says so.
 
 ### Decisions
 
@@ -172,6 +173,7 @@ value report), `documents.summary`/`summary_model`, `document_runs` (stage `enri
   identity. A creation date counts only when nothing else gives one, and never as confident.
 - **D9 (2026-12-06, the maintainer): leftovers are reviewed in one table with the confident ones ticked.** One
   button then renames and imports them.
+- **D10 (2026-12-07, the maintainer): a month is a date.** The strict import accepts `(YYYY-MM)`, and a month named in a file name completes to the 1st for the proposal. A day written on the pages does not replace it.
 
 ## Acceptance criteria
 
