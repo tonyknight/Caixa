@@ -18,7 +18,7 @@ from caixa.library.rename import accept_confident, decide, rename, renames, undo
 from caixa.library.scan import LibraryError, scan
 from caixa.library.store import Library
 
-INSURANCE = "Insurance_2023-05_Banco Atlântico.pdf"
+INSURANCE = "Insurance 2023 Banco Atlântico.pdf"
 RECEIPT = "Receipt.pdf"
 PROPOSED = "(2023-05-17) Insurance (Banco Atlântico).pdf"
 

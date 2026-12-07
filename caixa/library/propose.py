@@ -2,10 +2,11 @@
 file name says (`names.read`), what the pages say and, when there is one, what a local model said that was
 checked on its page. Pure: nothing here reads a file, asks a model or applies anything.
 
-- **date**: the name's (a full day over a month over a year). A month, or a day that could be either way, stands as
-  its year (the strict import takes `(YYYY)` or `(YYYY-MM-DD)`), unless exactly one full day is written on the
-  pages within that year, which then completes it, with its quote and page. With no date in the name, a model's
-  verified date is used; the pages alone are not (they hold many dates);
+- **date**: the name's (a full day over a month over a year). A month named in the name is completed to the 1st of
+  that month (D10, `DetailedBillSep2022` is `(2022-09-01)`), and the evidence says so; a day written on the pages
+  does not replace it. A day that could be either way stands as its year, unless exactly one full day is written on
+  the pages within that year, which then completes it, with its quote and page (so does a bare year). With no date
+  in the name, a model's verified date is used; the pages alone are not (they hold many dates);
 - **author**: the name's (an identity of the box preferred), else the model's if its quote was found on its page;
 - **tags**: only the name's. A model's tags are never used;
 - **a time stamp** in the name (`2025_07_02_22_25_01`) is a date that says when the file was made: it is used when
@@ -68,12 +69,15 @@ def _the_date(
     if reading.date and reading.precision == "day":
         agrees = any(d.value == reading.date for d in days) or bool(said and said == reading.date)
         return reading.date, _from_the_name(reading, "date"), agrees, "timestamp" if reading.date_weak else "name"
-    if reading.date:  # a month, or a year (alone or of a day that could be either way)
+    if reading.date and reading.precision == "month":  # D10: a month named in the name is completed to its 1st
+        first = f"{reading.date}-01"
+        evidence = _from_the_name(reading, "date")
+        evidence.append(_row("date", "name", reading.date, None,
+                             f"the name gives only a month ({reading.date}); the 1st stands for the day ({first})"))  # fmt: skip
+        return first, evidence, bool(said and said == first), "name"
+    if reading.date:  # a year (alone, or of a day that could be either way)
         evidence = _from_the_name(reading, "date")
         year = reading.date[:4]
-        if reading.precision == "month":
-            evidence.append(_row("date", "name", reading.date, None,
-                                 f"the name gives a month ({reading.date}); the strict import takes a year or a day, so the year stands"))  # fmt: skip
         if reading.ambiguous:
             evidence.append(_row("date", "name", reading.date, None,
                                  f"ambiguous: it could be {' or '.join(reading.ambiguous)}; the year stands"))  # fmt: skip

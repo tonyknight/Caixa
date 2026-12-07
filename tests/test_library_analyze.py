@@ -22,7 +22,7 @@ from stub_server import StubServer
 
 MARKER = "Zebrafish7731"  # (on a page; it must never be found in what the sidecar or the box keeps)
 READY = "(2024-03-12) Water bill (Águas do Vale).pdf"
-INSURANCE = "Insurance_2023-05_Banco Atlântico.pdf"
+INSURANCE = "Insurance 2023 Banco Atlântico.pdf"
 RECEIPT = "Receipt.pdf"
 
 

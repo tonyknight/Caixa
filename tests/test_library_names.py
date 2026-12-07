@@ -165,10 +165,11 @@ def test_the_strict_import_still_refuses_what_the_kind_reader_reads() -> None:
     from caixa.documents.organized import read_strict
 
     for name in ("2024-03-12 Checking Statement (Banco Atlântico).pdf", "Lease 2024 (Rui Pereira).pdf",
-                 "12.03.2024 Electric Bill.pdf", "(2024-03) Statement (Banco Atlântico).pdf"):  # fmt: skip
+                 "12.03.2024 Electric Bill.pdf"):  # fmt: skip
         assert read_strict(name)[0] is None, name
     assert read("2024-03-12 Checking Statement (Banco Atlântico).pdf", IDENTITIES).author == "Banco Atlântico"
     assert read_strict("(2024-03-12) Checking Statement (Banco Atlântico).pdf")[0] is not None
+    assert read_strict("(2024-03) Statement (Banco Atlântico).pdf")[0] is not None  # (a month is a date: D10)
 
 
 # --- A second pass over real-world names (ticket 20261207-03) --------------------------------------------------------
