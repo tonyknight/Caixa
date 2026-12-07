@@ -1179,6 +1179,7 @@ class Service:
                 )
             if job["collector"] == "pdf" and job["options"].get("organized_only"):
                 self._library_follows_import(box, Path(job["source"]), result, progress)
+                result["pending"] = self._offer_pages(box, bool(result.get("inserted")))
             try:
                 self._index_follows_documents(box, progress)
             except Cancelled:
@@ -1215,6 +1216,19 @@ class Service:
             progress,
         )  # fmt: skip
         return {**imported, "renamed": renamed["renamed"], "edited": edited, "renames": renamed["renames"], "refused": refused + renamed["refused"]}
+
+    def _offer_pages(self, box: Box, imported: bool) -> dict[str, Any]:
+        """After an organized import in Caixa's window: the index and the PDF page link to people (the authors it found)
+        who have no page until the pages are drawn, so one change waits, as any change to people does, and the window is
+        told (`pages.pending`) to offer **Update the pages**. A box with no people pages has nothing to update. Returns
+        what is waiting."""
+        from caixa.documents.view import chattrs_index
+
+        if imported and self.batch_pages and self._people_aware() and chattrs_index(box):
+            waiting = box.add_pending("pages")
+            self._announce("pages.pending", waiting)
+            return waiting
+        return box.pending()
 
     @staticmethod
     def _library_follows_import(box: Box, source: Path, result: dict[str, Any], progress: Callable[[Progress], None]) -> None:
@@ -2568,6 +2582,22 @@ class Service:
             raise ServiceError("invalid_params", f"Nothing is ticked, and no PDF in {chosen['path']} is named for the import yet.")
         options: dict[str, Any] = {"file_ids": ticked, "names": clean}
         return self._enqueue("library-handoff", "pdf", str(chosen["path"]), options)
+
+    @method("library.forget", write=True)
+    def library_forget(self, folder: Optional[str] = None) -> dict[str, Any]:
+        """Forget the pass over a scanned folder (the newest scanned, when none is named): its proposals and the
+        decisions on them are dropped, so a later look starts fresh. The files, the scan and the renames made are not
+        touched, and nothing in the box changes."""
+        from caixa.library.store import Library
+
+        box = self._require_box()
+        if not Library.exists(box):
+            raise ServiceError("invalid_params", "Nothing has been scanned yet.")
+        with Library.open(box) as library:
+            chosen = self._library_folder(library, folder)
+            if chosen is None:
+                raise ServiceError("invalid_params", f"{folder or 'No folder'} has not been scanned.")
+            return {"forgotten": library.forget(int(chosen["id"])), "folder": chosen["path"]}
 
     @method("library.accept", write=True)
     def library_accept(self, min_confidence: float = 0.9, folder: Optional[str] = None) -> dict[str, Any]:

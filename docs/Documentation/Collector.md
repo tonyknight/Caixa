@@ -730,7 +730,7 @@ under the button, and the section reads again when the job ends. Nothing runs by
   how sure Caixa is, *Why* (each quote with its page and where it came from) and *Open* (the PDF over the page); the list shows the surest first, and the *Sure* and *File* headers sort it (`caixa library proposals --sort`); the proposed-name column is as wide as you drag it (its edge, or the arrow keys; a double-click fits the longest name) and the name box grows with it;
   **3. Rename and import N** (`caixa library handoff`), behind a confirmation that says each original is deleted once
   it is filed, that this cannot be undone, and that tags a model made are removed while the tags in your file names
-  stay; and **4. What is left**, with the naming convention and *Look again* for after you name some by hand. The
+  stay; and **4. What is left**, with the naming convention and *Look again* for after you name some by hand. After an import in a box that has people pages, step 4 offers **Update the pages** (the index and the PDF page link to the people the import found, who have no page until it is drawn). **Start over** (`caixa library forget`) releases the pass: its proposals, your ticks and typed names are forgotten, nothing in your folder or the box is touched, and the next look starts fresh. Hold **Shift** and click a second tick box to tick (or untick) the whole run between them. The
   groups, the review, the rename and the hand-off are described below.
 - **Improve PDFs already in Caixa** adds text, a summary, or a search index to documents that are already in the box,
   for the identities you choose, and never changes a document's name, date, author, tags or folder. A header says how

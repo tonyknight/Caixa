@@ -224,6 +224,9 @@ def build_parser() -> argparse.ArgumentParser:
     importing.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
     importing.add_argument("--yes", action="store_true", help="do not ask first")
     _box_argument(importing)
+    forgetting = library_commands.add_parser("forget", help="forget the pass over a folder (its proposals and your decisions on them) so a later look starts fresh; files and the box are not touched")
+    forgetting.add_argument("folder", nargs="?", help="the scanned folder (default: the one scanned last)")
+    _box_argument(forgetting)
     accepting = library_commands.add_parser("accept", help="accept every proposal that has a date and an author and is at least this sure (nothing is renamed yet)")
     accepting.add_argument("folder", nargs="?", help="the scanned folder (default: every one)")
     accepting.add_argument("--min-confidence", type=float, default=0.9, help="how sure, 0 to 1 (default 0.9)")
@@ -1209,6 +1212,17 @@ def _cmd_library(args: argparse.Namespace) -> int:
             return 1
         finally:
             service.close()
+        return 0
+    if args.action == "forget":
+        service = _open(args)
+        try:
+            said = service.library_forget(args.folder)
+        except ServiceError as error:
+            print(f"caixa: {error}", file=sys.stderr)
+            return 1
+        finally:
+            service.close()
+        print(f"{_plural(said['forgotten'], 'proposal')} forgotten for {said['folder']}. Its files and the box are untouched; look again starts fresh.")
         return 0
     if args.action == "handoff":
         service = _open(args)

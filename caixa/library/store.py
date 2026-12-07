@@ -291,6 +291,14 @@ class Library:
         found["waiting"] = len(self.to_analyze(folder))
         return found
 
+    def forget(self, folder: int) -> int:
+        """Drop every proposal (and the decision on it) for the folder's files; how many. The files, the scan and the
+        renames made stay: this only lets a later look start fresh."""
+        done = self.db.execute(
+            "DELETE FROM proposals WHERE file_id IN (SELECT id FROM files WHERE folder_id = ?)", (int(folder),)
+        )
+        return int(done.rowcount or 0)
+
     def proposal_groups(self, folder: int) -> dict[str, int]:
         """How many of the folder's current proposals are `ready` (a date and an author), `partial` or `none`."""
         found: dict[str, int] = {}

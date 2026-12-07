@@ -31,6 +31,7 @@ interface Result {
   readonly inserted?: number
   readonly refused?: readonly { readonly name: string | null; readonly why: string }[]
   readonly library?: { readonly leftover: number; readonly ready: number }
+  readonly pending?: { readonly changes: number }
 }
 
 /** The groups, their tab and their help (a table, so each key is written out). */
@@ -82,8 +83,11 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   const [handedOff, setHandedOff] = useState(false)
   const [viewing, setViewing] = useState<Proposal | undefined>()
   const [failure, setFailure] = useState<string | undefined>()
+  const [pagesWaiting, setPagesWaiting] = useState(false)
+  const [pagesNote, setPagesNote] = useState<string | undefined>()
   const seen = useRef(new Set<number>())
-  const kind = useRef<'look' | 'handoff'>('look')
+  const kind = useRef<'look' | 'handoff' | 'update'>('look')
+  const anchor = useRef<number | undefined>(undefined)  // (where a run to tick with Shift began)
 
   const load = useCallback(async (which: Group, order: Sort) => {
     const [found, proposals] = await Promise.all([
@@ -98,7 +102,7 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
       setTicks(old => ({ ...old, ...Object.fromEntries(fresh.filter(p => p.group === 'ready' && p.confidence >= CONFIDENT).map(p => [p.file_id, true])) }))
     }
   }, [store])
-  useEffect(() => { void load(group, sort) }, [group, sort, load])
+  useEffect(() => { anchor.current = undefined; void load(group, sort) }, [group, sort, load])
   useEffect(() => { try { localStorage.setItem(WIDTH_STORED, String(nameWidth)) } catch { /* (nothing to remember it in) */ } }, [nameWidth])
   useEffect(() => { void store.api.call<Tools>('maintenance.tools').then(reply => { if (reply.ok) setTools(reply.result) }) }, [store])
   useEffect(() => { if (status?.folder && folder === '') setFolder(status.folder.path) }, [status, folder])
@@ -110,16 +114,43 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   const done = useCallback((job: Job) => {
     if (job.status !== 'done') return
     const result = (job.result ?? {}) as unknown as Result
+    if (kind.current === 'update') { setPagesNote(t('mt.l.pages.done')); setPagesWaiting(false); return }
     if (kind.current === 'look') {
       setOutcome(t('mt.l.looked', { seen: result.scan?.seen ?? 0, proposed: result.analyzed ?? 0, ready: result.ready ?? 0, left: result.leftover ?? 0 }))
     } else {
       setOutcome(t('mt.l.handed', { renamed: result.renamed ?? 0, imported: result.inserted ?? 0, left: result.library?.leftover ?? 0 }))
       setRefused((result.refused ?? []).map(r => t('mt.l.refused', { name: r.name ?? '', why: r.why })))
       setTicks({}); setNames({}); seen.current = new Set(); setHandedOff(true)
+      setPagesWaiting((result.pending?.changes ?? 0) > 0); setPagesNote(undefined)
     }
     void load(group, sort)
   }, [group, sort, load, t])
 
+  const updatePages = async () => {
+    const reply = await store.api.call<{ job: Job | null }>('people.update', {})
+    if (!reply.ok) return void setFailure(reply.error.message)
+    setFailure(undefined)
+    if (reply.result.job) { kind.current = 'update'; setJobId(reply.result.job.id) } else { setPagesNote(t('mt.l.pages.upToDate')); setPagesWaiting(false) }
+  }
+  const startOver = async () => {
+    const reply = await store.api.call('library.forget', {})
+    if (!reply.ok) return void setFailure(reply.error.message)
+    setFailure(undefined); setTicks({}); setNames({}); seen.current = new Set(); anchor.current = undefined
+    setOutcome(undefined); setRefused([]); setHandedOff(false); setJobId(undefined); setPagesWaiting(false); setPagesNote(undefined); setGroup('ready')
+    await load('ready', sort)
+  }
+  /** Tick one file; with Shift held, tick or untick the whole run from the one clicked before to this one (the files
+   * whose names the import would not take are left as they are). */
+  const tick = (p: Proposal, event: ReactMouseEvent<HTMLInputElement>) => {
+    const on = event.currentTarget.checked
+    const here = shownIds.indexOf(p.file_id)
+    const from = anchor.current === undefined ? -1 : shownIds.indexOf(anchor.current)
+    anchor.current = p.file_id
+    if (event.shiftKey && from >= 0 && here >= 0) {
+      const run = (review?.proposals ?? []).slice(Math.min(from, here), Math.max(from, here) + 1).filter(x => looksReady(nameOf(x)))
+      setTicks(old => ({ ...old, ...Object.fromEntries(run.map(x => [x.file_id, on])) }))
+    } else setTicks(old => ({ ...old, [p.file_id]: on }))
+  }
   const nameOf = (p: Proposal): string => names[p.file_id] ?? p.proposed
   const ticked = Object.entries(ticks).filter(([, on]) => on).map(([id]) => Number(id))
   const named = status?.counts.ready ?? 0
@@ -143,6 +174,7 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
     column === 'name' ? (sort === 'name' ? 'ascending' : 'none') : sort === 'name' ? 'none' : sort === 'confidence' ? 'descending' : 'ascending'
   const counts = review?.counts.groups
   const shown = review?.proposals ?? []
+  const shownIds = shown.map(p => p.file_id)
   const modelLine = tools?.model.available
     ? t('mt.l.model.ready', { model: tools.model.model ?? '' })
     : tools ? t('mt.l.model.none') : ''
@@ -162,6 +194,12 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
         )}
         <JobProgress jobId={kind.current === 'look' ? jobId : undefined} onDone={done} onShowJob={onShowJob} />
         {outcome && kind.current === 'look' && <p role="status">{outcome}</p>}
+        {!readOnly && status?.folder && (
+          <p>
+            <button type="button" className={css.button} onClick={() => void startOver()}>{t('mt.l.startOver')}</button>{' '}
+            <span className={css.muted}>{t('mt.l.startOver.help')}</span>
+          </p>
+        )}
       </div>
 
       <div className={css.card} role="region" aria-label={t('mt.l.step2')}>
@@ -177,6 +215,7 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
               ))}
             </div>
             <p className={css.muted}>{t(GROUPS.find(g => g.group === group)!.help)}</p>
+            {shown.length > 1 && !readOnly && <p className={css.muted}>{t('mt.l.shift')}</p>}
             {shown.length > 0 && (
               <div className={css.wide}>
               <table className={`${css.table} ${css.fixed}`}>
@@ -212,7 +251,7 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
                     return (
                       <tr key={p.file_id}>
                         <td><input type="checkbox" aria-label={t('mt.l.tick', { name: p.name })} checked={ticks[p.file_id] === true} disabled={readOnly || !ready}
-                          onChange={event => setTicks({ ...ticks, [p.file_id]: event.target.checked })} /></td>
+                          onChange={() => undefined} onClick={event => tick(p, event)} /></td>
                         <td className={css.breakAll}>{p.name}</td>
                         <td>
                           <input className={`${css.input} ${css.nameBox}`} aria-label={t('mt.l.nameFor', { name: p.name })} value={nameOf(p)} disabled={readOnly}
@@ -268,6 +307,11 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
           {refused.length > 0 && <ul>{refused.map(line => <li key={line}>{line}</li>)}</ul>}
           <p className={css.muted}>{t('mt.l.left.lead')}</p>
           <ul>{(status?.files ?? []).map(file => <li key={file.id}><strong>{file.name}</strong>{file.reason && <><br /><span className={css.muted}>{file.reason}</span></>}</li>)}</ul>
+          {pagesWaiting && !readOnly && (
+            <p>{t('mt.l.pages.need')}{' '}<button type="button" className={`${css.button} ${css.primary}`} onClick={() => void updatePages()}>{t('mt.l.pages.update')}</button></p>
+          )}
+          <JobProgress jobId={kind.current === 'update' ? jobId : undefined} onDone={done} onShowJob={onShowJob} />
+          {pagesNote && <p role="status">{pagesNote}</p>}
           {!readOnly && <p><button type="button" className={css.button} disabled={!folder.trim()} onClick={look}>{t('mt.l.lookAgain')}</button></p>}
         </div>
       )}

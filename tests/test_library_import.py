@@ -141,7 +141,7 @@ def test_the_command_asks_first_and_takes_a_yes(box: Box, library: Path, capsys:
 COMMANDS = {
     "library.scan": "scan", "library.status": "status", "library.analyze": "analyze", "library.proposals": "proposals",
     "library.accept": "accept", "library.decide": "decide", "library.rename": "rename", "library.undo": "undo",
-    "library.renames": "renames", "library.file": "file", "library.import": "import", "library.look": "look", "library.handoff": "handoff",
+    "library.renames": "renames", "library.file": "file", "library.import": "import", "library.look": "look", "library.handoff": "handoff", "library.forget": "forget",
 }
 
 

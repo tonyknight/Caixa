@@ -67,4 +67,14 @@ describe('the progress line', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('No model could be used')
     expect(onDone).toHaveBeenCalledTimes(1)
   })
+
+  it('has the box read again when a hand-off ends, as it is after an import, so what changed is shown', async () => {
+    const view = await renderWith(<JobProgress jobId={7} onDone={() => undefined} onShowJob={() => undefined} />, (api) => { api.jobList = [running({ kind: 'library-handoff' })] })
+    const before = view.api.calls.filter(c => c[0] === 'boxStatus').length
+    await view.emit('job.finished', { ...running({ kind: 'library-handoff', status: 'done', result: { inserted: 2 } as never }), job: 7 })
+    await waitFor(() => expect(view.api.calls.filter(c => c[0] === 'boxStatus').length).toBeGreaterThan(before))
+    const other = view.api.calls.filter(c => c[0] === 'boxStatus').length
+    await view.emit('job.finished', { ...running({ kind: 'library-look', status: 'done', result: { analyzed: 1 } as never }), job: 8 })
+    expect(view.api.calls.filter(c => c[0] === 'boxStatus').length).toBe(other)  // (a look changes nothing in the box)
+  })
 })

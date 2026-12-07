@@ -270,4 +270,113 @@ describe('naming the leftover PDFs', () => {
       expect(width()).toBeLessThan(2400)
     })
   })
+
+  describe('starting over, updating the pages, and ticking a range', () => {
+    const handoffDone = (view: Awaited<ReturnType<typeof show>>, extra: Record<string, unknown> = {}) => view.emit('job.finished', { ...job({ id: 42, kind: 'library-handoff', status: 'done', result: { renamed: 1, inserted: 2, refused: [], library: { ready: 0, leftover: 3 }, pending: { changes: 1, scope: 'pages' }, ...extra } as never }), job: 42 })
+    const handOff = async (view: Awaited<ReturnType<typeof show>>) => {
+      const go = region('3. Rename and import')
+      fireEvent.click(await within(go).findByRole('button', { name: /^Rename and import \d/ }))
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Rename and import, and delete the originals' }))
+      await waitFor(() => expect(calls(view, 'library.handoff')).toHaveLength(1))
+    }
+
+    it('offers to update the pages after an import, and updates them', async () => {
+      const view = await show((api) => {
+        api.generic['people.update'] = () => ok({ job: job({ id: 43, kind: 'refresh', collector: null, source: null, status: 'running', stage: 'drawing', current: 0, total: null, message: '', result: null }), pending: { changes: 1, scope: 'pages' } })
+        api.jobList = [...api.jobList, job({ id: 43, kind: 'refresh', collector: null, source: null, status: 'running', stage: 'drawing', current: 0, total: null, message: '', result: null })]
+      })
+      await handOff(view)
+      await handoffDone(view)
+      const left = region('4. What is left')
+      expect(await within(left).findByText(/The pages of the box need updating to show what was imported/)).toBeTruthy()
+      fireEvent.click(within(left).getByRole('button', { name: 'Update the pages' }))
+      await waitFor(() => expect(calls(view, 'people.update')).toHaveLength(1))
+      await view.emit('job.finished', { ...job({ id: 43, kind: 'refresh', collector: null, source: null, status: 'done', result: null }), job: 43 })
+      expect(await within(left).findByText('The pages are updated.')).toBeTruthy()
+      expect(within(left).queryByRole('button', { name: 'Update the pages' })).toBeNull()
+    })
+
+    it('does not offer it when nothing is waiting', async () => {
+      const view = await show()
+      await handOff(view)
+      await handoffDone(view, { pending: { changes: 0, scope: null } })
+      await within(region('4. What is left')).findByText('1 renamed, 2 imported. 3 left.')
+      expect(within(region('4. What is left')).queryByRole('button', { name: 'Update the pages' })).toBeNull()
+    })
+
+    it('lets the pass be forgotten: ticks, names, what was said and the proposals all go, and the files are not touched', async () => {
+      const view = await show((api) => { api.generic['library.forget'] = () => ok({ forgotten: 4, folder: '/library' }) })
+      const found = region('2. What was found')
+      const line = (await within(found).findByText('Water.pdf')).closest('tr')!
+      fireEvent.change(within(line).getByLabelText('Proposed name for Water.pdf'), { target: { value: '(2024-03-12) Water (Aguas)' } })
+      fireEvent.click(within(line).getByRole('checkbox'))
+      await handOff(view)
+      await handoffDone(view)
+      await within(region('4. What is left')).findByText('1 renamed, 2 imported. 3 left.')
+      const before = calls(view, 'library.proposals').length
+      expect(within(region('1. Folder')).getByText(/Start over forgets this pass/)).toBeTruthy()
+      fireEvent.click(within(region('1. Folder')).getByRole('button', { name: 'Start over' }))
+      await waitFor(() => expect(calls(view, 'library.forget')).toHaveLength(1))
+      await waitFor(() => expect(calls(view, 'library.proposals').length).toBeGreaterThan(before))  // (read again)
+      expect(screen.queryByRole('region', { name: '4. What is left' })).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+      const again = (await within(found).findByText('Water.pdf')).closest('tr')!
+      expect((within(again).getByLabelText('Proposed name for Water.pdf') as HTMLInputElement).value).toBe('(2024-03-12) Water (Águas do Vale)')  // (what was typed is gone)
+      expect((within(again).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+      expect((within(region('3. Rename and import')).getByRole('button', { name: /^Rename and import/ }) as HTMLButtonElement).disabled).toBe(false)  // (the one already named is still there)
+    })
+
+    it('has no Start over where nothing can change, or before a folder was looked at', async () => {
+      await show((api) => { api.readOnly = true })
+      await within(region('2. What was found')).findByText('Insurance_2023-05 (Maria Costa).pdf')
+      expect(within(region('1. Folder')).queryByRole('button', { name: 'Start over' })).toBeNull()
+      cleanup()
+      await show((api) => {
+        api.generic['library.status'] = () => ok({ folders: [], folder: null, counts: { ready: 0, leftover: 0, reasons: {} }, files: [] })
+        api.generic['library.proposals'] = () => ok({ folder: null, counts: { proposed: 0, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 0, partial: 0, none: 0 } }, proposals: [] })
+      })
+      await within(region('2. What was found')).findByText('Nothing has been looked at yet.')
+      expect(within(region('1. Folder')).queryByRole('button', { name: 'Start over' })).toBeNull()
+    })
+
+    const MANY = [21, 22, 23, 24, 25].map(id => row(id, `f${id}.pdf`, id === 23 ? 'Not a name' : `(2024-01-0${id - 20}) Thing (Maria Costa)`, 0.5, 'ready'))
+    const tickFor = (id: number) => within(region('2. What was found')).getByLabelText(`Rename and import f${id}.pdf`) as HTMLInputElement
+    const showMany = () => show((api) => {
+      api.generic['library.proposals'] = () => ok({ folder: FOLDER, counts: { proposed: 5, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 5, partial: 0, none: 0 } }, proposals: MANY })
+    })
+
+    it('ticks a whole run when the last of it is clicked with Shift held, skipping what cannot be ticked', async () => {
+      await showMany()
+      await within(region('2. What was found')).findByText('f21.pdf')
+      expect(within(region('2. What was found')).getByText(/Hold Shift and click to tick or untick a whole run of files/)).toBeTruthy()
+      fireEvent.click(tickFor(21))
+      fireEvent.click(tickFor(24), { shiftKey: true })
+      expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([true, true, false, true, false])  // (23 is not a name the import takes)
+      // a plain click ticks one and moves the start of the next run
+      fireEvent.click(tickFor(25))
+      expect(tickFor(25).checked).toBe(true)
+      fireEvent.click(tickFor(22), { shiftKey: true })  // (22 was ticked: this unticks it, and the run 25..22 with it)
+      expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([true, false, false, false, false])
+    })
+
+    it('ticks a run upwards too, and a Shift click with nothing before it is a plain click', async () => {
+      await showMany()
+      await within(region('2. What was found')).findByText('f21.pdf')
+      fireEvent.click(tickFor(24), { shiftKey: true })  // (no earlier click: only itself)
+      expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([false, false, false, true, false])
+      fireEvent.click(tickFor(21), { shiftKey: true })  // (from 24 up to 21)
+      expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([true, true, false, true, false])
+    })
+
+    it('forgets where a run began when the list changes', async () => {
+      await showMany()
+      await within(region('2. What was found')).findByText('f21.pdf')
+      fireEvent.click(tickFor(21))
+      fireEvent.click(within(region('2. What was found')).getByRole('tab', { name: /^Partly named/ }))
+      fireEvent.click(within(region('2. What was found')).getByRole('tab', { name: /^Can be named/ }))
+      await within(region('2. What was found')).findByText('f21.pdf')
+      fireEvent.click(tickFor(24), { shiftKey: true })  // (the start was forgotten: only 24)
+      expect([21, 22, 23, 24, 25].map(id => tickFor(id).checked)).toEqual([true, false, false, true, false])
+    })
+  })
 })
