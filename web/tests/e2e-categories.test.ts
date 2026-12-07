@@ -67,6 +67,9 @@ run('sorting people on the index page, in a browser', () => {
       // the index opens in a window of its own, with the whole screen for sorting
       const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
       await index.setViewportSize({ width: 1280, height: 900 })
+      // the index opens on the Dashboard; All is one click away (maintainer's agreement, 2026-12-01)
+      await index.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 30_000 })
+      await index.locator('.sidebar a[data-view="all"]').click()
       // the window scrolls as a whole, with no scroll area of its own inside it
       await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       expect(await index.evaluate(() => ({
@@ -254,6 +257,7 @@ run('sorting people on the index page, in a browser', () => {
       await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
       const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
       await index.setViewportSize({ width: 1280, height: 900 })
+      await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       await index.locator('.sidebar a[data-view="family"]').click()
       expect(await index.getByText('⌘-click', { exact: false }).isVisible()).toBe(true)  // the page says how
@@ -328,13 +332,17 @@ run('sorting people on the index page, in a browser', () => {
       await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
       const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
       await index.setViewportSize({ width: 1280, height: 900 })
+      await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
       // Sara into Friends first
       await index.locator('.sidebar a[data-view="unassigned"]').click()
+      const where = (name: string) => index.locator('#people .tile', { hasText: name }).first().locator('.cat').textContent()
+      expect(await where('Sara Lima')).toBe('Unassigned')  // the line under an identity says where it is sorted
       await index.locator('#people .tile:visible', { hasText: 'Sara Lima' }).click()
       await unlocked(index)
       await index.locator('#actions').getByRole('button', { name: 'Friends' }).click()
       await index.getByText('1 person moved to Friends.').waitFor({ timeout: 30_000 })
+      expect(await where('Sara Lima')).toBe('Friends')
 
       // folded to begin with; the chevron unfolds Friends, with a + at the bottom of its list
       const fold = index.getByRole('button', { name: 'Subcategories of Friends' })
@@ -380,6 +388,18 @@ run('sorting people on the index page, in a browser', () => {
         tile.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: data }))
       }, target!)
       await index.getByText("1 person moved to Class of '98.").waitFor({ timeout: 30_000 })
+      expect(await where('Sara Lima')).toBe("Friends/School/Class of '98")  // the whole path, top down
+      // renaming a subcategory renames it on the line of everyone in it
+      for (const [from, to] of [["Class of '98", 'Class 98'], ['Class 98', "Class of '98"]]) {
+        await unlocked(index)
+        await index.locator('.sidebar a[data-sub]', { hasText: from }).dblclick()
+        const field = index.getByRole('textbox', { name: `Rename ${from}` })
+        await field.fill(to)
+        await field.press('Enter')
+        await index.locator('.sidebar a[data-sub]', { hasText: to }).waitFor({ timeout: 30_000 })
+        expect(await where('Sara Lima')).toBe(`Friends/School/${to}`)
+      }
+      await index.locator('.sidebar a[data-view="friends"]').click()  // (back to the view the rest of the test is in)
       // like folders: each label holds only its own people
       const count = (view: string) => index.locator(`.sidebar a[data-view="${view}"] .n`).textContent()
       const shownNames = () => index.locator('#people .tile:visible .name').allTextContents()
@@ -437,6 +457,7 @@ run('sorting people on the index page, in a browser', () => {
     try {
       const disk = await offline.newPage({ viewport: { width: 1280, height: 900 } })
       await disk.goto(pathToFileURL(join(box, 'index.html')).href)
+      await disk.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
       await disk.getByRole('heading', { name: 'All people' }).waitFor()
       await disk.getByRole('button', { name: 'Subcategories of Friends' }).click()
       await disk.locator('.sidebar a[data-sub]', { hasText: 'Climbing' }).click()
@@ -477,9 +498,68 @@ run('sorting people on the index page, in a browser', () => {
     await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
     const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
     await index.setViewportSize({ width: 1280, height: 900 })
+    await index.locator('.sidebar a[data-view="all"]').click()  // the index opens on the Dashboard (maintainer's agreement, 2026-12-01)
     await index.getByRole('heading', { name: 'All people' }).waitFor({ timeout: 30_000 })
     return index
   }
+
+  it('opens on the Dashboard, and a link out of the sidebar (PDF) is not swallowed', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.getByRole('navigation').getByRole('button', { name: 'Browse' }).click()
+      const [index] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: "Open the box's index page" }).click()])
+      await index.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 30_000 })
+      expect(await index.locator('#overview').isVisible()).toBe(true)
+      expect(await index.locator('#people-section').isVisible()).toBe(false)
+      // a link of the sidebar's slot for links (Caixa's Documents ▸ PDF) opens its page: the script
+      // once took the click for a view change, because the page itself carries a data-view
+      await index.evaluate(() => {
+        const link = document.createElement('a')
+        link.className = 'out'; link.href = 'index.html?probe=1'; link.textContent = 'probe'
+        document.querySelector('.sidebar .coll')!.appendChild(link)
+      })
+      await index.locator('.sidebar a.out').click()
+      await index.waitForURL(/probe=1/)
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
+
+  it('filters by what you type, sorts, and jumps by letter', async () => {
+    await numbers()
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const index = await openIndex(browser)
+      const names = async () => await index.locator('#people .cell:not([hidden]) .tile .name').allTextContents()
+      const everyone = await names()
+      expect(everyone.length).toBeGreaterThan(1)
+      // the filter narrows as you type, accents and case aside; Backspace in it removes no one
+      await index.locator('#filter').fill('PEDRO')
+      expect(await names()).toEqual(everyone.filter(n => /pedro/i.test(n)))
+      await index.locator('#filter').press('Backspace')
+      expect(await index.locator('dialog.confirm').isVisible()).toBe(false)
+      await index.locator('#filter').fill('')
+      expect(await names()).toEqual(everyone)
+      // sorted by name (the page's own order), then by most items, then by latest
+      expect(await index.locator('[data-sort="name"]').getAttribute('aria-pressed')).toBe('true')
+      await index.locator('[data-sort="items"]').click()
+      const counts = await index.locator('#people .cell:not([hidden]) .tile').evaluateAll(t => t.map(x => Number(x.getAttribute('data-items'))))
+      expect(counts).toEqual([...counts].sort((a, b) => b - a))
+      await index.locator('[data-sort="latest"]').click()
+      const last = await index.locator('#people .cell:not([hidden]) .tile').evaluateAll(t => t.map(x => x.getAttribute('data-last') ?? ''))
+      expect(last).toEqual([...last].sort().reverse())
+      // the letters are of the names, so they show with the sort by name
+      expect(await index.locator('#rail').isVisible()).toBe(false)
+      await index.locator('[data-sort="name"]').click()
+      expect(await index.locator('#rail').isVisible()).toBe(true)
+      const letters = await index.locator('#rail button').allTextContents()
+      expect(letters.length).toBeGreaterThan(0)
+      await index.locator('#rail button').last().click()  // (nothing breaks; the tile scrolls into view)
+    } finally {
+      await browser.close()
+    }
+  }, 120_000)
 
   it('drags anyone onto any category, from any view, Unrecognized and Unassigned included', async () => {
     await numbers()

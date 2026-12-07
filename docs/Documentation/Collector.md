@@ -13,6 +13,7 @@ It assumes Caixa is installed (see [Installation](../../README.md#installation))
 - [The six collectors](#the-six-collectors): [WhatsApp](#whatsapp) · [iMessage](#imessage) ·
   [Messenger and Instagram](#messenger-and-instagram) · [Mail](#mail) · [Google Voice](#google-voice) ·
   [iPhone voicemail](#iphone-voicemail)
+- [PDF documents](#pdf-documents)
 - [Naming the people](#naming-the-people)
 - [Where the data is stored](#where-the-data-is-stored)
 - [How the input is transformed](#how-the-input-is-transformed)
@@ -522,6 +523,331 @@ AMR, which most browsers cannot play, so Caixa files it as `.m4a`, which every b
 runs with the network blocked for the process, so a speech engine that tried to fetch something would
 fail rather than quietly phone home.
 
+## PDF documents
+
+The `pdf` collector brings in statements, bills, letters, contracts, scans and any other PDF.
+
+```bash
+caixa import pdf ~/Downloads/Statements --box ~/Our\ Box --preview   # what would come in
+caixa import pdf ~/Downloads/Statements --box ~/Our\ Box             # a file, a folder or a zip
+```
+
+It takes a single PDF, a folder of them (with every folder inside it), or a zip. In the browser it
+is the **PDF documents** card of the import wizard. Your files are never changed: Caixa works on
+copies.
+
+**What happens to each file:**
+
+1. **Known already?** The file is hashed. A file the box already has is left out, and a copy
+   found at another path is only noted.
+2. **Inspected, page by page.** Pages with good text, pages that are pictures (scans), pages with
+   an old text layer, and pages whose text is broken (fonts that map to nonsense) are told apart.
+   A PDF locked with a password is kept as it is and waits for you.
+3. **Scans made searchable.** With OCRmyPDF and Tesseract installed, pages that are pictures get
+   an invisible text layer, on your computer; only the pages that need it are touched, and images
+   are not recompressed. A page whose own text is broken is not changed: it is read by OCR from a
+   render, and that text is kept for search.
+4. **Checked.** The new copy is opened by two independent PDF readers. It must have the same pages,
+   sizes and rotation as the original, and look the same, page by page. A copy that fails is not
+   used: the original's exact copy is filed instead, marked so OCR can be tried again
+   (`caixa documents reprocess --failed`), and the failed copy is kept in `.caixa/work/documents/`.
+5. **Filed** as `Documents/PDF/<year>/<author>/(date) Title - Author.pdf`, named by the convention
+   in [`Archival names.md`](../Archival%20names.md). The date is the one the document is about (a
+   statement's last day, a bill's issue date), and as precise as it is known: `(2024-03-12)`,
+   `(2024-03)` or `(2024)`. A document whose author or date cannot be worked out waits in
+   `Documents/PDF/Unrecognized/` under its own name.
+
+**Read by a model.** If the box has a model on your computer (Settings, Summaries: Apple
+Intelligence, or an endpoint such as LM Studio), each document is read after the import. The model
+says:
+
+- what the document is (type and category), its title, who issued it, and its date;
+- the other dates in it, and the people named;
+- the facts its type has (a statement's account and balances, a bill's amount due);
+- a short summary and a few tags.
+
+Every fact must quote the page it comes from, and Caixa checks that the quote is there. Then
+Caixa, not the model, weighs those answers against what the file name and the PDF's properties
+say, and the date found in the text. Only when everything needed is there, checked, and
+uncontradicted is the document renamed and moved; anything else waits for you, with the reason.
+Documents are never sent to a service on the internet, even when the summaries allow one. Without
+a model, documents are filed by what their file names and properties say, and can be read later:
+
+```bash
+caixa documents enrich --box ~/Our\ Box          # those not read yet (or name them, or --all)
+```
+
+**The pages.**
+
+- `Documents/PDF/PDF.html` shows every document as a **row**, newest first: its date, its title
+  (which shows the PDF over the page, at the page asked for), the identity it is by with a dot in
+  the colour of that identity's category, its tags, and "Needs a look" when something waits for
+  you. A calendar of the dates, **category buttons** (All, Family, Friends, Business,
+  Acquaintances, Unassigned, Unrecognized), a window of years, **Tags** and a filter box narrow the
+  rows. There are no author tiles and no page for an author or a year: the files stay filed under
+  their year and author on disk, but nothing is drawn there.
+- A document takes the **category of its identity** (an author's name matched to Apple, which is in
+  Business, is a Business document; one matched to a family member is Family). A name nobody has
+  matched is **Unrecognized**, like a number nobody named; an identity with no category yet is
+  **Unassigned**. Each button counts the documents its click shows, following the other filters.
+- The page carries its first 60 rows; the rest are data beside it (`Documents/PDF/.data/`), and only
+  the rows near the screen are drawn, so thousands of documents are as light as the index's lists.
+- These pages work from disk too. Served by `caixa serve`, they add search, Ask, and correction.
+
+**Corrections, tags and authors.**
+
+- On a row, served by Caixa and not read-only, **Correct** (it shows when the pointer is over the
+  row) opens a form for the author, title, date and type, with what is already known offered, and
+  where it came from. A document with no author yet is in Unrecognized: give it an **Author** and a
+  **Date** and **Apply** files it.
+- What you set is marked as verified, and reading again never overrides it.
+- In the window the pages are redrawn together with **Update the pages**; from the command line
+  at once.
+
+```bash
+caixa documents review --box ~/Our\ Box                       # what waits, and why
+caixa documents update ID --author "Águas do Vale" --date 2024-03 --box ~/Our\ Box
+caixa documents tags ID --add "water" --remove "bills" --box ~/Our\ Box
+caixa documents tags --starter --add "pension" --box ~/Our\ Box   # the tags offered to the model
+caixa documents authors --box ~/Our\ Box                       # list, rename ID NAME, merge FROM TO
+```
+
+**Search and Ask.**
+
+- `caixa documents search` (and the search box of the served view) finds the pages that hold every
+  word, scanned pages included, with accents aside, "quoted phrases" and `prefix*`. Filters narrow
+  it by type, author, dates and tag.
+- With an embedding model named in Settings, Documents, passages are also found by meaning (a
+  "power invoice" finds the electricity bill). `caixa documents embed` prepares the documents
+  already in the box; new ones are done as they arrive.
+- `caixa documents ask` (and the **Ask** box) answers a question from a few passages Caixa found,
+  citing each by document and page. An answer citing anything it was not given is refused. An
+  answer is always marked as a model's: check it against the pages it cites.
+
+**People.** A document's author is a **name found for an identity**, handled like a name from any
+other source (see *Naming the people* and *Names to match* below): nothing is made for it. If the
+name is the name of an identity (or one of its names), or you match it in Names to match, the
+document is that identity's and takes its category; until then the name waits. That includes the
+owner: a document whose author is the owner's identity is listed on their page and counted in their tile
+(a document that only names them is not, as they are named in everything). The people the model found
+written in a document are **not** linked to it unless the setting *Link a document to the people it names*
+is on (`documents.mentions`; off by default, because a name found in a document, such as an addressee or a
+signatory, is often not who it is about); what you tag a document with, if a tag names an identity, still
+links it. With **Update the pages**, the identities' pages list their documents with **Open**.
+
+**Names the first import made by itself.** An early version made an identity of every author it
+found, with no category. They are told in Names to match ("… identities were made automatically …")
+and `caixa identities cleanup` sends them back to be matched, with their documents (it says how
+many and asks first; `--dry-run` only says how many). Nothing you sorted or named is touched.
+
+**Settings, Documents.**
+
+- whether documents are read by a model (on);
+- whether scans are made searchable (on);
+- Tesseract's languages (`eng`; for example `eng+por`, each installed);
+- the embedding model (empty: search by words only);
+- whether session logs keep the model's quotes and replies (off; see below).
+
+`caixa doctor` reports whether OCRmyPDF, Tesseract with its languages, and Ghostscript are found.
+
+**Reading a session log.** Each PDF import, and each `enrich`, `embed` and `reprocess` job, writes a
+session log: what was decided about each document, and why.
+
+- It is `.caixa/logs/sessions/(started) (kind) (job N).log`, for example
+  `2026-11-25 09-54-14 PDF import (job 1).log`. Beside it, a `.jsonl` file holds the same events,
+  one JSON object per line, for tools.
+- The report of the job names it (`Session log: …`), and so does the import page in the browser.
+- `caixa documents log` prints the latest; `--job N` that job's; `--json` the JSON lines.
+- It opens with what decides the outcome: Caixa's version, the Python and packages, Tesseract and
+  its languages, and the settings.
+- Then a line per step, per document: `examine` (the kinds of pages), `ocr`, `validate`, `file`
+  (where it went, and what the file name and properties said), `read` and `propose` (what the
+  model was sent, how long it took, what it proposed), `decide` (moved, or why it waits), `embed`.
+- A file filed in `Unrecognized` says why: `no_date`, `no_author`, `no_title`, or the dates
+  disagree. Most file names give no author, so without a model reading the pages, most documents
+  wait there.
+- It ends with a summary: how many documents ended which way, and why; the time each stage took;
+  every error.
+- A file that cannot be examined is logged, and the import goes on with the others. If reading by
+  a model or embedding stops on an error, the documents stay filed, the import finishes with a
+  note, and `caixa documents enrich` (or `embed`) carries on later.
+
+```text
+09:54:16 examine  [3/18] 2024-06-15 Insurance Renewal - Seguradora Horizonte.pdf · pages: 1 · classes: ocr_layer 1 · needs ocr: 0 · locked: no · seconds: 0.0
+09:54:16 file     [8/18] Document1.pdf → Documents/PDF/Unrecognized/Document1.pdf · filename: none · properties: created 2024-12-01 · why: no_date, no_author, no_title
+
+--- summary: done, after 2.1 s ---
+outcomes: Unrecognized 13 (no_author 12, no_date 9, no_title 4, probable_duplicate 1, locked 1) · filed 2 · unreadable 2 · already in the box 1
+```
+
+**Privacy.**
+
+- No page text, summary, passage, question or answer goes into a log; a test checks it.
+- A session log keeps the values Caixa decided on (dates, authors, titles, types) and the names of
+  the facts found, not their values. The model's quotes and its replies (without their summaries)
+  are kept only when Settings, Documents, **Keep the model's quotes and replies in session logs**
+  is on: they are words from your pages.
+- A session log that cannot be written (a full disk) stops; the job goes on, and its job log says
+  why.
+- Session logs and the working copies in `.caixa/work/documents/` are readable by you alone.
+- What a model wrote is always told apart from what you set.
+
+**Trying an import first.** `caixa documents prepare` is a dry run of the PDF import. It runs the
+import's own steps on a folder (inspection and OCR, what the model reads, the second look, author
+knowledge, organized names, filing) with Apple Intelligence and with the endpoint's model (the
+one named in Settings, even when Apple Intelligence is chosen for ordinary reading). Then it shows
+where each file would go. Nothing is imported or copied, and your files are not changed.
+
+```bash
+caixa documents prepare ~/PDFs --box ~/Our\ Box
+```
+
+It writes `(2026-11-28) PDF Import Preview.json`, dated the day it runs, at the root of the box,
+beside `index.html`. A second run that day replaces it.
+
+- **The trees:** the file holds both models' trees side by side, `apple` and `local`, as the
+  import would build them. Folders are nested, and each file says where it came from, and why
+  it waits when it does.
+- **The report section:** where the two trees agree, where they file a document differently, and
+  where only one of them could file it, with the time each model took.
+- **Preprocessing:** the pages read by OCR, the cover sheets left out for the model, and the facts
+  found only on the second look.
+
+The command prints the same report. A file the box already has is shown where it is, "already in
+the box". A model that can't run here (no Mac, no endpoint) is "not run". Only the preview is
+written into the box, plus, with `--organized`, what your names teach (below).
+
+**The Maintenance tab: two jobs.** The window's **Maintenance** tab (after Import) has two sections, each a guided
+path. Starting a job never leaves the tab: its progress (what it is on, "37 of 201", Cancel, Details in Jobs) shows
+under the button, and the section reads again when the job ends. Nothing runs by itself.
+
+- **Name leftover PDFs** is for a folder outside Caixa: what an import left behind. Four steps on one page: **1.
+  Folder** and **Look for names** (`caixa library look FOLDER`: it scans the folder, reads each leftover's name, the dates
+  and names written inside it and the PDF's own properties, asks the model on this computer if one is set, and proposes
+  a name; nothing is renamed); **2. What was found**, in three groups with counts, *Can be named* (a date and an author;
+  the ones Caixa is sure of, 90% and over, are ticked), *Partly named* (finish the name as `(date) Subject (Author)`,
+  then tick it; a name the import would not take cannot be ticked) and *Nothing found*, each row with an editable name,
+  how sure Caixa is, *Why* (each quote with its page and where it came from) and *Open* (the PDF over the page); the list shows the surest first, and the *Sure* and *File* headers sort it (`caixa library proposals --sort`); the proposed-name column is as wide as you drag it (its edge, or the arrow keys; a double-click fits the longest name) and the name box grows with it;
+  **3. Rename and import N** (`caixa library handoff`), behind a confirmation that says each original is deleted once
+  it is filed, that this cannot be undone, and that tags a model made are removed while the tags in your file names
+  stay; and **4. What is left**, with the naming convention and *Look again* for after you name some by hand. After an import in a box that has people pages, step 4 offers **Update the pages** (the index and the PDF page link to the people the import found, who have no page until it is drawn). **Start over** (`caixa library forget`) releases the pass: its proposals, your ticks and typed names are forgotten, nothing in your folder or the box is touched, and the next look starts fresh. Hold **Shift** and click a second tick box to tick (or untick) the whole run between them. The
+  groups, the review, the rename and the hand-off are described below.
+- **Improve PDFs already in Caixa** adds text, a summary, or a search index to documents that are already in the box,
+  for the identities you choose, and never changes a document's name, date, author, tags or folder. A header says how
+  many PDFs have searchable text, a summary, and can be found by meaning. Three tasks, each saying what you get, what
+  changes and what never changes: **Make scans searchable** (OCR: the stored PDF gains an invisible text layer, checked
+  against the original, undoable from Jobs), **Write summaries** and **Find by meaning** (a search index made on this
+  computer by the embedding model in Settings). Each shows **who needs it, by identity** (`caixa documents maintenance
+  --groups text|summary|embed`): documents, pages and the time for the **Workers** setting (every run uses all of
+  them; the time is the measured speed divided by the workers, and 6 seconds a page, 25 a document or 2 for an embedding
+  before anything was measured). Tick identities (search, select all), see the total, and run: **Read the scans**
+  (`documents reprocess`, `--max-minutes` through *Stop after*) or **Build the search index** (`documents embed`); the
+  table recounts when the run ends.
+- **Summaries are a trial first** (`caixa documents summary-try`, `summary-trials`, `summary-keep`). Choose identities
+  and a model, **Apple Intelligence** or the **local model** in Settings, and **Try on up to 100 documents**: the model
+  writes the summaries with every worker, and nothing is saved to your documents. The trial shows each summary and
+  whether the model's own date and author agree with the name (only what its quotes found on the page count). Untick
+  any, **Keep the ticked summaries** adds only the summary (and which model wrote it) without asking the model again,
+  or **Try again with** the other model on the same documents and compare the two trials side by side. Trials are
+  kept in a private file of the box's working folder.
+- A document's summary shows in the overlay ("Summary by <model>") and as the title's tooltip.
+- A read-only box shows the numbers and the review and nothing to start.
+- The reading that can rename and refile documents the import did not name (`caixa documents enrich`) is not in the tab;
+  with `--advisory` it adds a summary and the model's own date and author to organized documents, nothing else.
+
+**The library workbench: what is left after an organized import.** A folder of PDFs outside the box is *scanned*
+(`caixa library scan FOLDER`, a job; `caixa library status [FOLDER] [--status ready|leftover] [--reason …]` says what
+it found; read-only boxes can look). Only the **names** decide: a PDF whose name starts with a date in brackets,
+`(YYYY)` or `(YYYY-MM-DD)`, and has an author in brackets after it is `ready` for the organized import; any other is a
+`leftover` with the reason (no date at the start, `(YYYY-MM)`, an impossible date, no author). The files are not
+opened and not hashed; links, hidden and system files, zips and the box itself are left alone, and a folder inside
+the box is refused. A rescan looks only at what changed (size or time), at new files and at vanished ones (a renamed
+file is one of each). What it knows is kept in a sidecar, `.caixa/work/library/library.sqlite` (the folder 0700, the file
+0600: names, sizes and times, never page text).
+
+**Reading a leftover's name kindly.** To propose a name for a PDF the strict import left behind, `caixa.library.names`
+reads what people really write, and says where each part came from; it is never used by the strict import. Dates:
+`2024-03-12` (also with `_` or `.`), `20240312`, `13.03.2024` or `03-25-2024` (the day or the month settled when one
+number is over 12), `March 12, 2024`, `12 March 2024`, `12 de março de 2024`, `2024-03`, `March 2024` and a lone year;
+`03-12-2024` can be either, so the year stands, both days are listed and nothing is guessed. An author in brackets is
+read whether or not an identity has that name (an identity's name or alias, accents aside, gives the identity's own name
+and is preferred); an identity named anywhere in the name counts; after a dash is the weakest reading. `[Tags]` are read
+from any position, `[(Name)]` is `Name`, and a month, a number or a copy number in brackets is not an author. A second pass reads a month glued to a word or a year (`DetailedBillSep2022`, `Oct-2022`; the words it was glued to become two), a year glued to the next word (`April 22, 2026BillSummary`), all-digit dates with the year last (`04182024`), and a time stamp (`2025_07_02_22_25_01`), which is a date that says only when the file was made, so it is used when nothing better is there and is never "confident". A date like `12072025` could be December 7th or July 12th: the reader learns which the folder writes from the names that cannot be read the other way (an 18 is a day), at least three of them and nine in ten agreeing, or takes **Settings, How dates in file names are written** (automatic, month first, day first), and leaves a year when nothing says. A bracket cut through a word (`(AB_2024_10)99-CONS`) and one that holds a year (`(Lisbon 2006)`) are not authors, an author written twice in different case is one, and a part after a dash that is an identifier is not an author. A name that gives only a month still proposes its year, since the strict import takes `(YYYY)` or a full day.
+
+**Proposing names for the leftovers (`caixa library analyze`).** After `caixa library scan FOLDER`, `caixa library analyze [FOLDER]` proposes a name, `(date) Subject (Author) [Tag]`, for each leftover that has none (`--redo` for those only proposed, never what a person decided; `--max-minutes` and `--max-documents` box the run, and the rest wait for the next). Each file is read by a worker (as many as the Workers setting): its name kindly, the dates written on its pages (a scan is read by OCR into the sidecar's working folder, and that copy is removed at once) and, when a model on this computer is set in Settings, what it says, used only where its quote is found on the page it cites (`--no-model`, `--no-ocr` leave either out; a model on the internet is never asked). The date is the name's; a month, or a day that could be either way, stands as its year unless exactly one full day is written on the pages within it. The author is the name's (an identity of the box preferred), else the model's verified one. Tags come from the name alone. What no source gave is listed as missing, and the name is composed from what is known. Confidence is Caixa's rule (0 when the date or the author is missing; else 0.5, +0.2 for a full day, +0.2 for an identity of the box, +0.1 when a second source agrees with the date), never a model's score. `caixa library proposals [--min-confidence N] [--state S]` lists them with the evidence. Nothing is renamed or changed; the sidecar keeps names, short quotes with their page and numbers, never page text, and no log holds any.
+
+**Reviewing and renaming in place (Name leftover PDFs; `caixa library accept|decide|edit|rename|undo|renames`).** The section looks at a folder, proposes names and lists each proposal with the current name, a name box holding the proposal, how sure Caixa is, what is missing and, under *Evidence*, each quote with its page and where it came from. **Accept**, **Save edit** (after typing a name) and **Skip** record your decision; **Accept all confident** accepts the proposals that have a date and an author and are at least 90% sure; **Open** shows the PDF over the page, served only while the sidecar lists it under the scanned folder (`/library/<number>`, same-site, anything else is 404). **Rename accepted** is a job: each accepted or edited file is renamed in its own folder, never over another file (a name that is taken gets ` (2)`, ` (3)`…, and a file that appears at the new name meanwhile is never replaced), and only while it is still the file that was read: not a link, still under the scanned folder, with the size, time and SHA-256 recorded when it was analysed (otherwise it is refused with the reason). The old and new names are kept, so **Undo last rename** (or `caixa library undo [N]`) puts the name back while the file still has the new name and that hash and nothing is at the old name. Nothing is ever deleted. A box open read-only shows the review but offers nothing that changes anything.
+
+**Handing the ready ones to the import (`caixa library import`, the card's *Import the ready ones*).** When the names are right, the files whose names are a strict `(YYYY)` or `(YYYY-MM-DD)` plus `(Author)` are the ready ones. *Import the ready ones* is the organized import above (D30a) for the scanned folder: the tags a model made (and tags nothing uses) are removed first and the tags in your file names stay, each file is filed by its name with no OCR and no model, and each original is **deleted** from the folder once it is filed and checked, so it asks first (the command takes `--yes`; the service call needs `confirm: true`), and the import cannot be undone. When it ends the folder is scanned again, and the job and the card say what is left: the files not named yet. The loop, start to finish, on a copy of your library: `caixa library scan FOLDER`, `caixa library analyze`, `caixa library accept` (or review in the tab), `caixa library rename`, `caixa library import`, and again with what is left. Every `library` method has a command, and nothing logs or stores page text.
+
+**Organized PDFs only (the wizard's checkbox).** If your PDFs are named with a date, an author and tags,
+tick **My PDFs are organized: (YYYY) or (YYYY-MM-DD) first, then (Author), with [Tags]** in the import wizard
+(on the command line: `--option organized_only=true`). Then:
+
+- **Only files that qualify are imported**: the name starts with a date in brackets, `(YYYY)` or
+  `(YYYY-MM-DD)` (a real day), and has an author in brackets after it. `(2024-03)`, an impossible date, no
+  author, or no date at the start: the file is skipped, left where it is, and told with the reason.
+- **What the name says is the whole truth.** The date is the document's date; the author, the name found for an
+  identity (it links at once to an identity of exactly that name or alias, as always, and otherwise waits in
+  Names to match); the `[Tags]` are its only tags. Before the import every tag a model made, and every tag
+  nothing uses (the starter set too), is removed.
+- **No OCR and no model.** The documents are not read by a model now or by a later import; the text of the
+  pages that have text is still indexed for search.
+- **Each file is deleted from its folder once it is filed**: the copy in the box is recorded, then checked
+  byte for byte, then the original goes. A file the box already holds (the same bytes) is deleted too. A file
+  inside a `.zip` is imported and the zip left whole. So work on a copy of your library.
+- **Such an import cannot be undone** (the box then holds the only copy). **Settings, Remove the PDFs** (or
+  `caixa documents clear`) takes every PDF out of the box, its page, its records, every tag and the identities
+  nobody touched that were made for their authors, and leaves messages, mail, the people you sorted or named,
+  and the originals; it also forgets the undo snapshots.
+
+**PDFs you have already named well, read by a model too.** (Used by the dry run below; the wizard no longer
+shows it.) If your files are named like
+`(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf`, tick **My PDFs are named (date)
+Subject (Author) [Tag]** in the import wizard, or give the option on the command line:
+
+```bash
+caixa import pdf ~/PDFs --box ~/Our\ Box --option organized=true
+```
+
+To see first what would happen, without importing, add `--organized` to the dry run:
+
+```bash
+caixa documents prepare ~/PDFs --box ~/Our\ Box --organized
+```
+
+- **The pattern:** `(date) Subject (Author) [Tag] [Tag].pdf`.
+  - The date may be a day, a month (`2024-03`) or a year (`2024`).
+  - The author and the tags may be left out, and there may be several tags.
+  - The author is the **last** brackets before the tags: `Lease (signed copy) (Rui Pereira)` is a
+    lease by Rui Pereira. A month name or a number there is not an author.
+- **Your name is kept:** the copy keeps your file name and goes under its year and author. Your
+  subject, author and tags are never changed.
+- **Only the date can change**, in two cases:
+  - it cannot be, such as `2024-02-30`;
+  - the page clearly contradicts it: the model's date, its words found on the page, is not your
+    date (or a finer form of it), and your date appears nowhere on the page.
+
+  A date the page shows among its other dates, or a month where the page gives a day, stands.
+  Only the date part of the name changes.
+- **A name without an author** goes in the folder of the author the model finds (its words on the
+  page, and not a name you rejected), still under your name; otherwise it waits in
+  `Unrecognized/`.
+- **Names that don't fit the pattern** are imported as any other PDF.
+- **The model still reads each one.** It adds the type, the category, a summary and tags of its
+  own beside yours, but never changes the name, the subject, the author or your tags. Reading a
+  document again keeps its name.
+- **Correcting one** in the authoring tool (its date, subject or author) rewrites that part of
+  your name, in your pattern, not Caixa's `(date) Title - Author`.
+- **What Caixa learns:** the authors and tags in your names are added to the box's
+  `.caixa/author-knowledge.json`, as accepted authors (a name you had rejected becomes accepted)
+  and a list of tags, by the import and by the dry run with `--organized`.
+- **The dry run's report** has an *organized names* section: how many names were kept, had their
+  date replaced (from and to), or wait and why, and the authors and tags learned.
+
+Every command of `caixa documents`: `list`, `show`, `search`, `ask`, `review`, `update`, `tags`,
+`authors`, `enrich`, `embed`, `reprocess`, `log` and `prepare`. Each says more with `--help`.
+
 ## When something does not work
 
 **Read the message first.** When Caixa cannot find anything to import, it says what it opened and
@@ -694,19 +1020,42 @@ link to them there.
 `index.html` at the top of the box is where to start. All the box's pages share one look, the Nord
 colours (light or dark, following your computer), with Caixa's orange for dates and the calendar.
 
-- **On the left, the categories:** All, Family, Friends, Business, Acquaintances, Unrecognized and
-  Unassigned, each with how many people it holds, then Groups and Mail.
-- **On the right, the people as tiles:** each a square with their initials (their face, once photos are
-  imported), their name, how many items and which years. Hover over a tile to see how much came from
-  each source. Click it to open their page; every person's page has an **All people** button at the
+- **On the left, the sidebar**, in groups, each entry with how many it holds (small, in orange):
+  **Dashboard**; **Caixa** (All, with **Unrecognized**, **Names to match** when Caixa serves the page,
+  and **Unassigned** beneath it); **Identities** (Family, Friends, Business and Acquaintances, with
+  their subcategories); **Collections** (Group Texts, Mail with its accounts and labels, and under
+  **Documents**, PDF). A source the box does not hold has no entry. At the very top is the **find
+  box** (see below).
+- **The index opens on the Dashboard.** Cards of fixed size, whatever the box holds: items,
+  identities, size on disk and years; one chart of items across the years (a year with ten items or
+  fewer is left out, and the card says how many); a card for each source the box holds (Messages,
+  Group Texts, Mail, Documents) with its own months; how the
+  identities divide among the categories; **Needs you**; and **Recently added** (the last five
+  imports that added something). Each card links to its view. Documents are a source like the others.
+- **All** shows every identity as a tile, under the box's numbers (items, identities, groups, mail,
+  files and their size, and a table of each source). A **filter** by name, handle or alias narrows
+  the view as you type; **Sort** is by name, most items or latest; a **letter rail** on the right
+  jumps to the first name of a letter. **Business is a category** (or a subcategory of it), not a
+  kind an identity is: what is in Business has a squarer face than the rounded one of the others, and
+  there are no People / Businesses chips and no "Is a person / business" tool. **Every identity is
+  here, whatever its source**: one with messages, one with only documents (its documents are its
+  entries, and the hover says PDF), and a name found in PDFs that nobody has matched, which is a
+  tile in Unrecognized like a number nobody named. The count a tile shows is the count on its page. **Under each name, a third line says where the identity is sorted**: its category (`Business`), or
+  `Business/Vendor` when it is in a subcategory (and one more level under that), or `Unassigned` before it is
+  sorted; it follows a drag, a rename of the subcategory and a deletion at once, and a document's row on
+  the PDF page carries the same line under its identity. The line is the orange of the item counts.
+- **Unassigned only.** In **All**, a toggle beside Sort narrows the view to the identities not sorted
+  yet (its number is how many). With Caixa running, a click then selects, **Shift-click** selects a range, and
+  the selection is dragged onto a category or subcategory, or moved with the buttons in the footer, as
+  in Unassigned. From the folder it is only a filter. The sidebar's own numbers do not change with it.
+- **On the right, the identities as tiles:** each a square with their initials, their name larger than the
+  line beneath it (how many items and which years). Hover over a tile to see how much came from
+  each source. Click it to open their page; every identity's page has an **All people** button at the
   top to come back.
-- **All** shows everyone except the unrecognized, with the box's numbers on top: items, people,
-  groups, mail, files and their size, and a table of each source (items, conversations, files, size,
-  first and last date). The numbers show only under All.
 - **Unrecognized** holds whoever is known only by a phone number, an address or an account that no
   longer has a name ("Facebook user"); they move out when you name them. They are listed busiest first, the
   most items on top, so the ones that matter most come first; every other category is in name order. You can also put anyone there.
-- **The footer** says how many people the category holds, and in Unassigned how many are selected.
+- **The footer** says how many the view holds, and in Unassigned how many are selected.
 
 **Sorting people.** Open **Unassigned**: everyone who has a name and no category yet. There a click
 selects a tile instead of opening it; click more to select more, or Shift-click to select a range.
@@ -773,6 +1122,165 @@ you took part in stays. Removed people stay out of later imports. It cannot be u
 **Opening a page without losing the selection.** In Unassigned and Unrecognized a click selects, so
 hover over a tile and choose the **↗** in its upper right corner to open that person's page in a new
 window; the selection stays as it was.
+
+### The index at scale: `.data/`
+
+A list that is too long to carry in the page (more than 250 identities, groups or mail
+conversations) keeps its first screen in `index.html`, so it and every link in it work with scripts
+off, and the rest goes into a hidden **`.data/`** folder beside the index, in pieces of at most 2 MB
+(`identities-1.js`, `mail-1.js`, `groups-1.js`, written only when they change). The page loads
+them itself: by script tag when opened from the folder (browsers refuse to fetch local files), by
+fetch when Caixa serves it. Only the rows near the screen are on the page, so 5,000 identities and
+20,000 mail conversations scroll smoothly, and selecting, Shift-ranges, dragging and merging work
+on the whole list. With 5,000 identities and 20,000 mail conversations `index.html` is about
+190 KB. If a piece cannot be read the page names it and the rest works. A shorter list is carried
+whole in the page, as before. **Reset** removes `.data/` with the other pages Caixa wrote; do not
+put your own files in it.
+
+### Find
+
+The box at the top of the sidebar, on the index and on the document pages, shows only when scripts
+run. **From the folder** it finds names, other names and addresses, document titles and tags, from a
+find index in `.data/` split by first letter (`find-a-1.js`…): typing "ana" loads only the pieces
+under A. **With Caixa running** the same box is labelled **Search everything** and also reads inside
+messages, mail and documents, each result saying what it is (the source and day with the words found
+marked, or the document and page, which opens at that page). Results are grouped (Identities, Group
+Texts, Documents, Tags); Escape clears the box.
+
+### Names to match
+
+Under Unrecognized in the sidebar, only with Caixa running. Every name an import finds (a
+document's author, a name in a file name; handles when a source records them) waits here to be
+matched to an identity or made into a new one. A document's author is no different from any other
+name: nothing is created for it, and it takes the category and subcategory of the identity it is
+matched to. A table: **Name found** (with how many items),
+**Where**, **Best match** (and why: the same name, the same name without a company suffix such as
+SA, close to it, or, for a document's author only, with it on some items) and **Identity**: a
+**Match** button when there is a best match, and one field. Type a few letters to list the
+identities that contain them and merge into one, or **Create “…” as a new identity** (sort it into
+a category afterwards, like any identity).
+
+**Match all that have a suggestion (N)** matches, on the tab chosen, every name whose best match is
+the same name or the same name without a company suffix. It asks first, saying how many; it never
+matches a name that is only close to one, or found by shared items. Each matched row shows its
+decision with **Undo**.
+
+Each row has **View a document**: the first document the name came from (the earliest by date) opens over
+the page, so you can see what the name is about. If the name has a best match, the overlay offers
+**Match …** to confirm it from there; **Close** (or Escape) changes nothing.
+The hint "Or type a few letters of a name…" shows once, on the top row. Tabs by source show only
+sources with names waiting. The one count of names waiting is the same in the sidebar, the tabs, the
+footer and under Needs you. A decided row shows the decision and **Undo**. A match is remembered:
+later imports link the name by themselves, and a document's author's files are filed under the
+identity. A change waits for **Update the pages**, like other changes.
+
+### An identity's page
+
+A left bar holds the identity (name, category), **Years** and **Sources** as toggle buttons
+(each with its count; several can be on: Or within a group, And across them), **How the identity is
+linked** (counts by role: wrote or sent, received, mentioned, documents by or naming them), and
+**Reset filters**; with Caixa running, **Rename**, **Merge into…** and **Names and handles**. The chosen years and sources show as removable chips beside the count, and
+are kept in the address. One calendar above the entries shows a row of twelve months for each year
+chosen (every year when none is); a month goes to its entries; the months are named once, beneath
+the boxes. The ramp runs from yellow `#FFE600` to orange `#FF8800`. With Caixa running, once any
+filter is set, a search field reads inside the texts of this identity's messages, mail and
+documents. The documents by or naming the identity are entries by date under the source **PDF**.
+Without scripts every entry and link works.
+
+### The PDF page
+
+Documents ▸ PDF in the sidebar. One heat map of documents by month across the years (the even years
+named under it, in seven blues: the shades are spread by how this box's months are distributed, half by a month's rank among them and half by its size on a log scale, so a few very busy months do not turn the quiet ones into one colour; the same on an identity's month map; lighter for fewer, darker for more, in both themes); **category buttons** (All, Family, Friends, Business, Acquaintances, Unassigned,
+Unrecognized), each counting the documents it shows; a window of five years with a chevron each
+side that opens the earlier or later years (several years can be chosen, and the heat map follows;
+**All years** clears them); **Tags** opens the known tags with an **Or / And** switch; and the
+documents as rows, newest first (date, title, identity with its category dot, tags). From the
+folder a field filters titles, identities and tags; with Caixa running it searches inside the
+documents, with page snippets, and **Ask** answers from them with checked citations. A row's title
+opens the PDF over the page; its identity links to the identity's page. With scripts off the first
+60 rows and their links work.
+
+**Finding and correcting several documents.** Below the filters, a search bar with a menu (**Author** or
+**Title**) narrows the rows to those whose author, or title, has the words typed (accents and case aside); the
+buttons' counts follow it. With Caixa running, each row has a box to choose it and **Select all** above the
+first row chooses every row the filters leave (Shift-click on a box chooses a range); what a new filter
+leaves out is no longer chosen. **Correct** on one of the chosen rows opens the form for all of them: fill in
+only what is to change (author, date, title or type) and **Apply** writes exactly those fields to every chosen
+document, each filed and named as for one document; the empty fields leave each document as it is. The form then
+closes and a note over the page says how many documents will be shown as corrected at the next Update the pages
+(the rows chosen are no longer chosen); the form stays open only to say why nothing was done. From the
+folder, or read-only, there are no boxes and no Correct.
+
+**By list, or by people.** To the right of the search bar a switch, with a list icon on its left and a people icon
+on its right, changes how the same documents are shown. In **people** mode they are grouped by the identity each
+belongs to: a tile for each, with its initials (coloured as its category), the number of documents (the filters above
+still apply, and the headline says how many identities), where it is sorted, and a field with its name. The face of a
+tile lists its documents. With Caixa running (not read-only):
+
+- **Drag a tile's face onto another tile** to merge them. Two identities are merged as in the people page (all of the
+  dragged one's documents, whatever the filters, follow the other); a name no one has matched yet is given to the
+  other identity, which is made if it is new.
+- **The field under the face** corrects whose the tile's documents are: choose an identity it offers, or write a new
+  name and one is made (the same as the Author in Correct).
+- **Ungroup** (on a tile, or on the rows chosen in the list) says the documents have no author after all: each is
+  filed in `Unrecognized/`, nothing read from it gives it an author again, and the author name that no document has
+  now is forgotten, with the identity made for it if nobody has touched it. Correct them one by one, or in groups
+  that belong together; `caixa documents ungroup ID… [--author NAME]` does the same from the command line.
+
+**From the people page.** In Unassigned and in Unrecognized (and in All with *Unassigned only*), tiles of identities
+and names that have documents show **Ungroup documents** in the footer when chosen: it says how many documents
+will have no author, asks first, and files them in Unrecognized, as above. This is where a generic name such as
+Cover or Misc shows up as one tile for documents that have nothing to do with each other.
+
+Unrecognized has a tile that can only be opened. What is done shows at once; the pages show it after Update the pages.
+
+**The Author in Correct is an identity.** The Author field offers the identities the box already has (each with
+where it is sorted), after what the document itself says. A name that is an identity's own name or one of its
+aliases (accents and case aside) files the document under that identity, by its own name; a name that is none
+**makes a new identity** of that name (no kind, no category: it waits as Unassigned, to be sorted), so a
+document never has an author that is not an identity. If two identities share the name typed, nothing is
+changed and Correct says to write the full name of the one meant. The same holds for several chosen documents.
+
+### Opened from the folder, with Caixa, and read-only
+
+| | Opened from the folder | `caixa serve` | `caixa serve --read-only` |
+| --- | --- | --- | --- |
+| Browse, filter, sort, the calendar, the find box (names, titles, tags) | yes | yes | yes |
+| Search inside messages, mail and documents; Ask | no | yes | yes |
+| Select, drag, merge, name, rename, kinds, subcategories, Names to match, corrections | no | yes | no |
+
+A box opened read-only (`box.status` says `read_only`) shows none of the tools in the last row and
+none of the hints on how to use them, and Caixa refuses every change besides; the pages know because
+Caixa marks each box file it serves with a `caixa-mode` cookie. A **screenshot** of any of these is
+never kept in the repository.
+
+### How a source joins the pages
+
+Chattr draws the index and the identity pages and knows nothing of Caixa's sources; a program using
+it (Caixa) adds its own through a mapping it passes in, **`overview`** (see `_overview` in
+`tools/chattr/src/chattr/pages.py`, and `caixa/dashboard.py` for what Caixa gives it). Everything is
+optional, and nothing shows for what the box does not hold:
+
+| Key | What it adds |
+| --- | --- |
+| `documents` | A source with its own card on the Dashboard, a row in the All view's table and a colour in the timeline: `{items, files, bytes, months, first, last, line}`. This is how documents (PDF) joined; a new document format gives a number and a line. |
+| `needs` | Rows under **Needs you**: `{label, count, href, act, served}`; `served` for a row only Caixa running can follow. |
+| `names` | `{count}`: how many names wait to be matched, for the sidebar entry and view. |
+| `recent`, `kinds` | The last imports, and the line "3,402 identities · 1,610 in Business". |
+| `identity_aliases` | The other names and addresses the filter and find look in. |
+| `extra_people`, `identity_documents` | Identities the conversations do not show: `extra_people` is `[{title, handles}]` (a name nobody has matched has its handle, with the service `PDF`; a known identity has none), `identity_documents` is `{title: {items, first, last}}` for the tile's count. Chattr draws their tiles and pages (the documents are `page_links`), skipping a title that already has a page. A new source passes its identities with no messages, and its names found, the same way; the index's naming field, merge and delete then work on them as on any handle (Caixa handles `PDF` in `people.link`, `people.join` and `people.delete`). |
+| `find` | Rows for the find box beyond Chattr's own: `{n, k (document or tag), h, s, a}`. Given, even empty, the index has a find box and its pieces. |
+| `sidebar` | A file to keep the sidebar in, so the program's own pages carry the same one (with every link made to land from their folder). |
+
+Beside `overview`, `links` adds plain links to the sidebar under a group of its own (that is how
+**Documents ▸ PDF** is there), `page_links` adds entries to an identity's page (the documents by or
+naming them), and `categories` and `subcategories` say where each identity is sorted. A page of the
+program's own carries the sidebar piece, the shared styles (`tiles.css`, `sidebar.css`) and its own
+script; **a script a page carries must be listed in `web.PAGE_SCRIPTS`** (Caixa lets a page run only
+scripts whose hash it knows, which it works out from the template). Before a new screen is called
+done it is looked at, from the folder and with Caixa running, in light and dark, with scripts off
+and read-only; the end-to-end checks `e2e-pages`, `e2e-readonly` and `e2e-approved` in `web/tests`
+keep what was approved.
 
 ## Removing people and the preference file
 
@@ -940,6 +1448,7 @@ read by a program as well as a person.
 | `work/imports/` | Zips, unpacked once. |
 | `jobs.sqlite` | The record of imports run from the browser or command line: status, progress, result. |
 | `logs/job-N.log` | What each import printed, and the full error if it failed. |
+| `logs/sessions/` | The documents' session logs: what was decided about each PDF, and why (see *Reading a session log*). |
 | `box.yaml` | The box's name and settings (written as JSON, which is valid YAML). |
 
 **What is safe to delete.** Your original exports are yours to keep or delete; the box does not need them
@@ -1352,3 +1861,9 @@ These are known, and honest, as of this writing:
 - **The privacy level** (`private`, `family`, `public`) is stored on every item and in the Settings, but
   nothing yet acts on it.
 - **Windows** has not been tried; `caixa serve` refuses to start there.
+- **PDF documents were tried only on synthetic PDFs** in Linux and Chromium. On a Mac, Apple
+  Intelligence's reading, Safari's PDF overlay, Homebrew's OCRmyPDF and real documents wait to be
+  tried. Apple's own embeddings are not used yet: search by meaning needs an endpoint's embedding
+  model.
+- **A person of the box with no messages has no person page**, so their documents show only on the
+  document pages.

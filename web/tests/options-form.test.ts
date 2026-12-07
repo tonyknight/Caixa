@@ -18,6 +18,14 @@ describe('the form model', () => {
     expect(plain).toMatchObject({ label: 'depth', help: 'How deep.' })
   })
 
+  it('does not draw an option that is for other tools (x-hidden)', () => {
+    const shown = fields({ type: 'object', properties: {
+      organized_only: { type: 'boolean', default: false, title: 'Organized' },
+      organized: { type: 'boolean', default: false, title: 'Old', 'x-hidden': true },
+    } })
+    expect(shown.map(f => f.name)).toEqual(['organized_only'])
+  })
+
   it('starts from the defaults', () => {
     expect(initialValues(imessage)).toEqual({ spam_mode: 'aggressive', workers: '4', transcribe: false })
     expect(initialValues(whatsapp)).toEqual({ contacts: '', owner: '' })

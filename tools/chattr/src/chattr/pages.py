@@ -21,9 +21,11 @@ column of the page's messages so the database can be rebuilt from the pages.
 from __future__ import annotations
 
 import base64
+from bisect import bisect_left, bisect_right
 import calendar
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -36,7 +38,7 @@ from urllib.parse import quote, urlparse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
-from chattr import blobs, mail_html
+from chattr import blobs, datapieces, find, mail_html
 from chattr.database_manager import DatabaseManager
 from chattr.filing import playable_copy
 from chattr.render import GROUPS, PEOPLE, PageSpec, Renderer, compact
@@ -62,15 +64,25 @@ def _nl2br(value: Optional[str]) -> Markup:
 #: Raised when what the pages hold changes outside the templates (who a mail is filed with, what
 #: removing someone takes away), so that boxes drawn before are redrawn when they are opened.
 #: 2: the mail of people removed from the box is kept under People/Removed.
-DRAWING = 2
+#: 3: the owner is linked to the documents they wrote, and a document names nobody unless asked.
+DRAWING = 3
+
+
+#: Other folders of templates, scripts and styles that draw pages of the box (Caixa's own pages, such
+#: as the documents'): a change in one redraws the box's pages too. The caller adds its folders.
+EXTRA_TEMPLATES: list[Path] = []
 
 
 def templates_fingerprint() -> str:
-    """A short hash of every page template, script and style Chattr draws with (and of `DRAWING`):
+    """A short hash of every page template, script and style Chattr draws with (and of `DRAWING`, and of
+    the folders in `EXTRA_TEMPLATES`):
     pages drawn with a different one were drawn by another version and lack what this one draws."""
     digest = hashlib.sha256(f"drawing {DRAWING}\0".encode())
     for file in sorted(p for p in _TEMPLATES.rglob("*") if p.is_file()):
         digest.update(file.relative_to(_TEMPLATES).as_posix().encode() + b"\0" + file.read_bytes())
+    for folder in EXTRA_TEMPLATES:
+        for file in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+            digest.update(b"extra\0" + file.relative_to(folder).as_posix().encode() + b"\0" + file.read_bytes())
     return digest.hexdigest()[:16]
 
 
@@ -156,6 +168,14 @@ class _Site:
         self.env = _environment()
         #: Mail conversations' summaries: {thread (its conversation's source id): (text, model)}.
         self.summaries: dict[str, tuple[str, str]] = {}
+        #: Links a page is given by whoever draws the archive, by the page's title: {title:
+        #: [{group, links: [{label, href, note}]}]}, hrefs relative to the output folder.
+        self.page_links: dict[str, list[dict[str, Any]]] = {}
+        #: What the program using Chattr says of each identity, for its page's left bar:
+        #: {name (folded by case): {category}}.
+        self.identity: dict[str, dict[str, str]] = {}
+        #: The documents of each identity, as the tile says them: {title: {items, first, last}}.
+        self.identity_documents: dict[str, dict[str, Any]] = {}
         self._finder = blobs.Finder()
         self._page_dirs: dict[Path, str] = {}
         #: What each page was drawn from the last time it was written: {path: [fingerprint, size,
@@ -349,6 +369,32 @@ def _reply(site: _Site, message: dict[str, Any], page_dir: Path) -> Optional[dic
     }
 
 
+#: The shades of a heat map of months (see `heat_levels`).
+HEAT_LEVELS = 7
+
+
+def heat_levels(counts: Mapping[Any, int], levels: int = HEAT_LEVELS) -> dict[Any, int]:
+    """The shade (1 to `levels`) of each non-zero count, spread by how the counts are distributed
+    in this very map, not by a fixed threshold. A count's place on the scale is half where it ranks
+    among all the counts drawn (the middle of its rank, so equal counts share a shade, and a few
+    busy months among many quiet ones do not make the quiet ones one colour) and half how big it is
+    on a log scale between the smallest and the largest (so a month of 371 stays apart from one of
+    6). Zero is not shaded (it is not in the result). `person.js` does the same sum, in the page."""
+    values = sorted(c for c in counts.values() if c > 0)
+    total = len(values)
+    if not total:
+        return {}
+    low, high = math.log(values[0]), math.log(values[-1])
+    shades: dict[int, int] = {}
+    for count in set(values):
+        below = bisect_left(values, count)
+        equal = bisect_right(values, count) - below
+        rank = (below + equal / 2) / total
+        size = (math.log(count) - low) / (high - low) if high > low else 0.5
+        shades[count] = min(levels, 1 + int((rank + size) / 2 * levels))
+    return {key: shades[count] for key, count in counts.items() if count > 0}
+
+
 def _calendar(year: int, counts: dict[str, int]) -> list[dict[str, Any]]:
     busiest = max(counts.values(), default=1)
     months = []
@@ -432,6 +478,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         (renderer.messages[m.message_ids[0]], len(m.message_ids), "Mail", m) for m in spec.mail
     ]
     shown.sort(key=lambda s: (s[0]["timestamp_utc"], s[0]["id"]))
+    links = _page_links(site, spec, page_dir)
     for message, items, service, mail in shown:
         local: datetime = message["local"]
         year = years.setdefault(
@@ -445,6 +492,24 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             _conversation_entry(site, mail, page_dir) if mail else _entry(site, message, page_dir)
         )
         services[service] = services.get(service, 0) + items
+    # the documents by or naming this person are entries too, by date, under the source PDF
+    undated: list[dict[str, Any]] = []
+    for group in links:
+        for number, link in enumerate(group["links"]):
+            entry = {"kind": "document", "id": f"{len(undated)}-{number}", "label": link["label"],
+                     "note": link["note"], "href": link["href"]}  # fmt: skip
+            when = _document_day(link.get("date", ""))
+            services["PDF"] = services.get("PDF", 0) + 1
+            if when is None:
+                undated.append(entry)
+                continue
+            year = years.setdefault(when.year, {"year": when.year, "count": 0, "counts": {}, "days": {}})
+            key = f"{when:%Y-%m-%d}"
+            year["count"] += 1
+            year["counts"][key] = year["counts"].get(key, 0) + 1
+            year["days"].setdefault(key, {"date": key, "label": _day_label(when), "entries": []})[
+                "entries"
+            ].append(entry)
     ordered = []
     for number in sorted(years):
         year = years[number]
@@ -452,29 +517,118 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             {
                 "year": number,
                 "count": _plural(year["count"], "item"),
+                "n": year["count"],
                 "months": _calendar(number, year["counts"]),
-                "days": list(year["days"].values()),
+                "days": sorted(year["days"].values(), key=lambda d: d["date"]),
             }
         )
-    first, last = shown[0][0]["local"], shown[-1][0]["local"]
+    if shown:
+        first, last = f"{shown[0][0]['local']:%Y-%m-%d}", f"{shown[-1][0]['local']:%Y-%m-%d}"
+    else:  # an identity with only documents: the days its documents have
+        days = sorted(d["date"] for y in ordered for d in y["days"])
+        first, last = (days[0], days[-1]) if days else ("", "")
+    identity = site.identity.get(spec.title.casefold(), {}) if spec.kind == "person" else {}
+    sent_by_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
+                       if e["kind"] != "document" and e.get("direction") == "received")  # fmt: skip
+    sent_to_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
+                       if e["kind"] != "document" and e.get("direction") == "sent")  # fmt: skip
+    linked = [("Wrote or sent", sent_by_them), ("Received", sent_to_them),
+              ("Documents by or naming them", sum(len(g["links"]) for g in links))]  # fmt: skip
     return site.draw(
         "page.html",
         title=spec.title,
         kind=spec.kind,
-        total=_plural(sum(s[1] for s in shown), "item"),
-        first=f"{first:%Y-%m-%d}",
-        last=f"{last:%Y-%m-%d}",
+        total=_plural(
+            sum(s[1] for s in shown) + sum(len(g["links"]) for g in links),  # (documents are items)
+            "item",
+        ),
+        first=first,
+        last=last,
         sources=[
-            {"name": name, "slug": _slug(name), "count": _plural(count, "item")}
+            {"name": name, "slug": _slug(name), "count": _plural(count, "item"), "n": f"{count:,}"}
             for name, count in sorted(services.items())
         ],
         related=relations.related(spec, up),
         mail=relations.mail(spec, up),
+        page_links=links,
         conversations=bool(spec.mail),
         years=ordered,
+        undated=undated,
+        person=spec.kind == "person",
+        initials=_initials(spec.title),
+        hue=_hue(spec.title),
+        identity_kind="business" if identity.get("category") == "Business" else "person",
+        identity_category=identity.get("category", ""),
+        linked=[{"label": label, "n": f"{n:,}"} for label, n in linked if n],
+        in_common=[r for r in relations.related(spec, up) if r.get("href")][:3],
         back=f"{up}index.html",
         island=Markup(island_json(compact(renderer.document(spec)))),
     )
+
+
+def _extra_people(overview: Optional[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The identities a program using Chattr passes (`overview["extra_people"]`) that have
+    something to show: a page needs a document or a message, so one with neither is left out."""
+    given = (overview or {}).get("extra_people") or []
+    documents = (overview or {}).get("identity_documents") or {}
+    found = []
+    for person in given:
+        title = str(person.get("title") or "")
+        said = documents.get(title) or {}
+        if title and int(said.get("items") or 0):
+            found.append({**person, "year": int(str(said.get("first") or "0")[:4] or 0)})
+    return found
+
+
+def _plan_extra(renderer: Renderer, site: _Site, overview: Optional[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Plan the extra identities' pages (the same plan in every process that draws pages)."""
+    extra = _extra_people(overview)
+    renderer.add_people(extra)
+    site.identity_documents = {
+        str(k): dict(v) for k, v in ((overview or {}).get("identity_documents") or {}).items()
+    }
+    return extra
+
+
+def _identity_facts(
+    categories: Optional[Mapping[str, str]], overview: Optional[Mapping[str, Any]]
+) -> dict[str, dict[str, str]]:
+    """{name folded by case: {category}} for the left bar of a person's page."""
+    labels = dict(CATEGORIES)
+    facts: dict[str, dict[str, str]] = {}
+    for name, category in (categories or {}).items():
+        facts.setdefault(str(name).casefold(), {})["category"] = labels.get(category, "")
+    return facts
+
+
+def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, Any]]:
+    """The links a person's page was given (`render_pages`' `page_links`), each made relative to
+    the page; an address that is not a path inside the output folder is left out."""
+    groups = []
+    for group in site.page_links.get(spec.title, []) if spec.kind == "person" else []:
+        links = []
+        for link in group.get("links") or []:
+            href = str(link.get("href") or "")
+            if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
+                continue
+            relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
+            links.append({"label": str(link.get("label") or href), "note": str(link.get("note") or ""),
+                          "date": str(link.get("date") or ""),
+                          "href": quote(relative, safe="/()")})  # fmt: skip
+        if links:
+            groups.append({"group": str(group.get("group") or ""), "links": links})
+    return groups
+
+
+def _document_day(date: str) -> Optional[datetime]:
+    """A document's date (YYYY-MM-DD, YYYY-MM or YYYY) as a day, the first of the month or year when
+    it is not precise; None when it has none."""
+    parts = (date or "").split("-")
+    try:
+        return datetime(int(parts[0]), int(parts[1]) if len(parts) > 1 else 1,
+                        int(parts[2]) if len(parts) > 2 else 1)  # fmt: skip
+    except (ValueError, IndexError):
+        return None
 
 
 def _people_line(people: Iterable[dict[str, str]]) -> str:
@@ -674,12 +828,24 @@ def _page_handles(renderer: Renderer, spec: PageSpec) -> set[int]:
 def _named(renderer: Renderer, spec: PageSpec) -> bool:
     """Whether a person's page is someone named (not a number, an address or an account that
     no longer has a name, which are 'unrecognized' until someone names them)."""
+    if spec.extra:  # a known identity has no handles; a name nobody matched has its own
+        return not spec.handles
     return any(renderer.handles[h]["person"] for h in _page_handles(renderer, spec))
+
+
+def _fold(text: str) -> str:
+    """Text as the index's filter compares it: no accents, no case."""
+    import unicodedata
+
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).casefold().split())
 
 
 def _handles(renderer: Renderer, spec: PageSpec) -> str:
     """The numbers, addresses and accounts on a person's page (not the owner's), as JSON for the
     index's tile: naming or removing someone nobody named works on these."""
+    if spec.extra:
+        return json.dumps(spec.handles, ensure_ascii=False)
     found = sorted(
         {
             (renderer.handles[h]["service"], renderer.handles[h]["identifier"])
@@ -689,8 +855,28 @@ def _handles(renderer: Renderer, spec: PageSpec) -> str:
     return json.dumps([{"service": s, "identifier": i} for s, i in found], ensure_ascii=False)
 
 
-def _card(renderer: Renderer, page: PageSpec, href: str) -> dict[str, Any]:
-    """What a tile shows about a person or group: counts, years, and each source's share."""
+def _card(
+    renderer: Renderer, page: PageSpec, href: str, documents: Optional[Mapping[str, Any]] = None
+) -> dict[str, Any]:
+    """What a tile shows about a person or group: counts, years, and each source's share. An
+    identity with no messages shows its documents (`documents`: items, first and last day)."""
+    if page.extra:
+        count = int((documents or {}).get("items") or 0)
+        first, last = str((documents or {}).get("first") or ""), str((documents or {}).get("last") or "")
+        years = sorted({first[:4], last[:4]} - {""})
+        return {
+            "title": page.title,
+            "href": href,
+            "count": _plural(count, "item"),
+            "item_count": count,
+            "documents": count,
+            "span": "–".join(years),
+            "first": first,
+            "last": last,
+            "sources": [{"name": "PDF", "slug": _slug("PDF"), "count": f"{count:,}"}],
+            "initials": _initials(page.title),
+            "hue": _hue(page.title),
+        }
     by_source: dict[str, int] = {}
     ids = [*page.message_ids, *(m for mail in page.mail for m in mail.message_ids)]
     for message_id in ids:
@@ -700,14 +886,22 @@ def _card(renderer: Renderer, page: PageSpec, href: str) -> dict[str, Any]:
         (renderer.messages[m]["timestamp_utc"], renderer.messages[m]["local"]) for m in ids
     )
     first, last = moments[0][1], moments[-1][1]
+    first_day, last_day = f"{first:%Y-%m-%d}", f"{last:%Y-%m-%d}"
+    said = documents or {}
+    count = len(ids) + int(said.get("items") or 0)
+    if said.get("items"):  # its documents are items too: counted, and in the span
+        by_source["PDF"] = by_source.get("PDF", 0) + int(said["items"])
+        first_day = min(first_day, str(said.get("first") or first_day))
+        last_day = max(last_day, str(said.get("last") or last_day))
     return {
         "title": page.title,
         "href": href,
-        "count": _plural(len(ids), "item"),
-        "item_count": len(ids),
-        "span": str(first.year) if first.year == last.year else f"{first.year}–{last.year}",
-        "first": f"{first:%Y-%m-%d}",
-        "last": f"{last:%Y-%m-%d}",
+        "count": _plural(count, "item"),
+        "item_count": count,
+        "documents": int(said.get("items") or 0),
+        "span": first_day[:4] if first_day[:4] == last_day[:4] else f"{first_day[:4]}–{last_day[:4]}",
+        "first": first_day,
+        "last": last_day,
         "sources": [
             {"name": name, "slug": _slug(name), "count": f"{count:,}"}
             for name, count in sorted(by_source.items(), key=lambda item: -item[1])
@@ -717,7 +911,27 @@ def _card(renderer: Renderer, page: PageSpec, href: str) -> dict[str, Any]:
     }
 
 
-def _stats(site: _Site) -> dict[str, Any]:
+def _extra_source(given: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
+    """A source the program using Chattr holds (Caixa's documents), as the numbers `_stats` and the
+    Dashboard need: its items, files and bytes, first and last day (YYYY-MM-DD), and its items by
+    month (`{"2024-03": 12}`). None when it holds nothing."""
+    if not given or not int(given.get("items") or 0):
+        return None
+    months = {str(k): int(v) for k, v in (given.get("months") or {}).items() if int(v)}
+    return {
+        "name": str(given.get("name") or "Documents"),
+        "slug": str(given.get("slug") or "documents"),
+        "items": int(given["items"]),
+        "files": int(given.get("files") or 0),
+        "bytes": int(given.get("bytes") or 0),
+        "first": str(given.get("first") or (min(months) + "-01" if months else "")),
+        "last": str(given.get("last") or (max(months) + "-28" if months else "")),
+        "months": months,
+        "line": str(given.get("line") or ""),
+    }
+
+
+def _stats(site: _Site, extra: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """The dashboard: how much came from each source, and how much room its files take."""
     renderer = site.renderer
     sources: dict[str, dict[str, Any]] = {}
@@ -765,9 +979,25 @@ def _stats(site: _Site) -> dict[str, Any]:
     firsts = [e["first"] for e in sources.values()]
     lasts = [e["last"] for e in sources.values()]
     first, last = (min(firsts), max(lasts)) if firsts else (None, None)
+    extra_items = extra["items"] if extra else 0
+    extra_files = extra["files"] if extra else 0
+    extra_bytes = extra["bytes"] if extra else 0
+    if extra:  # a source of the box beside the messages: a row, and a part of every total
+        rows.append(
+            {
+                "name": extra["name"], "slug": extra["slug"], "items": f"{extra['items']:,}",
+                "conversations": "", "files": f"{extra['files']:,}",
+                "size": _size(extra["bytes"]), "first": extra["first"], "last": extra["last"],
+            }
+        )  # fmt: skip
+    days_first = ([f"{first:%Y-%m-%d}"] if first else []) + ([extra["first"]] if extra else [])
+    days_last = ([f"{last:%Y-%m-%d}"] if last else []) + ([extra["last"]] if extra else [])
+    first_day, last_day = (min(days_first), max(days_last)) if days_first else ("", "")
+    first_year = int(first_day[:4]) if first_day else None
+    last_year = int(last_day[:4]) if last_day else None
     pages = renderer.pages
     return {
-        "items": f"{len(renderer.messages):,}",
+        "items": f"{len(renderer.messages) + extra_items:,}",
         "conversations": f"{sum(len(e['conversations']) for e in sources.values()):,}",
         "people": f"{sum(1 for p in pages if p.kind == 'person' and _named(renderer, p)):,}",
         "groups": f"{sum(1 for p in pages if p.kind == 'group'):,}",
@@ -779,22 +1009,199 @@ def _stats(site: _Site) -> dict[str, Any]:
                 key=lambda item: str(item[0]).casefold(),
             )
         ],
-        "files": f"{sum(e['files'] for e in sources.values()):,}",
-        "size": _size(sum(e["bytes"] for e in sources.values())),
-        "first": f"{first:%Y-%m-%d}" if first else "",
-        "last": f"{last:%Y-%m-%d}" if last else "",
-        "years": f"{last.year - first.year + 1:,} years" if first and last else "",
+        "files": f"{sum(e['files'] for e in sources.values()) + extra_files:,}",
+        "size": _size(sum(e["bytes"] for e in sources.values()) + extra_bytes),
+        "first": first_day,
+        "last": last_day,
+        "years": f"{last_year - first_year + 1:,} years" if first_year and last_year else "",
         "span": (
-            f"{first.year}–{last.year}"
-            if first and last and first.year != last.year
-            else (str(first.year) if first else "empty")
+            f"{first_year}–{last_year}"
+            if first_year and last_year and first_year != last_year
+            else (str(first_year) if first_year else "empty")
         ),
         "sources": rows,
     }
 
 
+def _write_sidebar(site: _Site, context: Mapping[str, Any], target: Optional[str]) -> None:
+    """Keep the index's sidebar as a piece other pages of the box can carry, when the program
+    using Chattr asks for it (`overview["sidebar"]`, the file to keep it in): its links are the
+    index's own (`#family`) and `href`s to the box's other pages, from the box's folder. Chattr on
+    its own writes nothing but its pages."""
+    if not target:
+        return
+    html = site.env.get_template("sidebar-away.html").render(**context)
+    path = Path(target)
+    if path.is_file() and path.read_text(encoding="utf-8") == html:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(html, encoding="utf-8")
+
+
+#: The Dashboard's sources, in the order of its cards and its legend.
+_OVERVIEW = (
+    ("messages", "Messages"), ("groups", "Group Texts"), ("mail", "Mail"), ("documents", "Documents")
+)
+_SPARK = 16  # slices in a card's sparkline
+#: A year with this many items or fewer is left out of the Dashboard's timeline.
+MIN_YEAR_ITEMS = 10
+
+
+def _spark(months: Mapping[str, int]) -> list[int]:
+    """A card's sparkline: its items in `_SPARK` equal slices of its own span, as heights (%)."""
+    if not months:
+        return []
+    index = sorted((int(m[:4]) * 12 + int(m[5:7]) - 1, n) for m, n in months.items())
+    start, end = index[0][0], index[-1][0]
+    slices = [0] * _SPARK
+    for month, n in index:
+        slices[min(_SPARK - 1, (month - start) * _SPARK // (end - start + 1))] += n
+    top = max(slices) or 1
+    return [max(6, round(100 * n / top)) if n else 3 for n in slices]
+
+
+def _overview(
+    site: _Site,
+    counts: Mapping[str, int],
+    extra: Optional[dict[str, Any]],
+    given: Optional[Mapping[str, Any]],
+    stats: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The Dashboard view: four totals, one timeline across the years by source, a card for each
+    source the box holds (all the same size), the identities by category, and, from the program
+    using Chattr, what needs the owner and what was imported last. Nothing for what is not held.
+
+    `given` may hold `documents` (see `_extra_source`; its `name` is what the source is called, by what it is: PDF), `needs` (`[{label, count, href, act, served}]`, `served` for a row only Caixa running can follow; Chattr adds the identities to sort), `names` (`{count}`: the names waiting to be matched, for the Names to match view and its sidebar entry, shown only when served),
+    `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
+    `identity_aliases`
+    (`{name: [names and addresses]}`, what the filter also looks in), `find` (`[{n, k, h, s, a}]`: rows a program adds to the find box, k being document or tag, see `find`; given, even empty, the index has a find box and its pieces), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
+    """
+    renderer = site.renderer
+    given = given or {}
+    held: dict[str, dict[str, Any]] = {
+        key: {"items": 0, "pages": 0, "months": Counter(), "accounts": set()}
+        for key, _ in _OVERVIEW
+    }
+    for page in renderer.pages:
+        key = "mail" if page.kind == "mail" else "groups" if page.kind == "group" else "messages"
+        entry = held[key]
+        entry["items"] += len(page.message_ids)
+        entry["pages"] += 1
+        for message_id in page.message_ids:
+            entry["months"][f"{renderer.messages[message_id]['local']:%Y-%m}"] += 1
+        if key == "mail" and page.account:
+            entry["accounts"].add(page.account)
+    if extra:
+        held["documents"].update(items=extra["items"], months=Counter(extra["months"]))
+    lines = {
+        "messages": _plural(held["messages"]["pages"], "person").replace("persons", "people"),
+        "groups": _plural(held["groups"]["pages"], "group conversation"),
+        "mail": (
+            (_plural(len(held["mail"]["accounts"]), "account") + " · " if held["mail"]["accounts"] else "")
+            + _plural(held["mail"]["pages"], "conversation")
+        ),
+        "documents": extra["line"] if extra and extra["line"] else "PDF documents",
+    }
+    called = {"documents": extra["name"]} if extra else {}  # (a source is named by what it is: PDF)
+    cards = []
+    for key, name in _OVERVIEW:
+        name = called.get(key, name)
+        entry = held[key]
+        if not entry["items"]:
+            continue
+        cards.append(
+            {
+                "name": name, "slug": key, "count": f"{entry['items']:,}", "line": lines[key],
+                "spark": _spark(entry["months"]),
+            }
+        )  # fmt: skip
+    # one timeline: a bar a year, stacked by source (Group Texts count as Messages), one scale
+    by_year: dict[int, dict[str, int]] = {}
+    for key in held:
+        slug = "messages" if key == "groups" else key
+        for month, n in held[key]["months"].items():
+            year = by_year.setdefault(int(month[:4]), {})
+            year[slug] = year.get(slug, 0) + n
+    # Only years with more than MIN_YEAR_ITEMS items are drawn, so a year with one or two items
+    # does not push the real data aside; the years left out are counted under the chart. (A box
+    # whose every year is that small draws them all, from its first year to its last.)
+    kept = {y: v for y, v in by_year.items() if sum(v.values()) > MIN_YEAR_ITEMS}
+    omitted = len(by_year) - len(kept) if kept else 0
+    shown = sorted(kept) if kept else (list(range(min(by_year), max(by_year) + 1)) if by_year else [])
+    scale = kept if kept else by_year
+    timeline: list[dict[str, Any]] = []
+    if scale:
+        top = max(sum(v.values()) for v in scale.values()) or 1
+        for year in shown:
+            here = by_year.get(year, {})
+            timeline.append(
+                {
+                    "year": year, "total": f"{sum(here.values()):,}",
+                    "parts": [
+                        {"slug": slug, "height": round(100 * here[slug] / top, 1)}
+                        for slug in ("messages", "mail", "documents") if here.get(slug)
+                    ],
+                }
+            )  # fmt: skip
+    legend = [
+        {"slug": slug, "name": name}
+        for slug, name in (("messages", "Messages"), ("mail", "Mail"), ("documents", called.get("documents", "Documents")))
+        if any(slug in by_year[y] for y in shown if y in by_year)
+    ]
+    needs = [dict(n) for n in given.get("needs") or []]
+    if "needs" in given and counts.get("unassigned"):  # (Chattr knows who is not sorted yet)
+        needs.append({"label": "Identities to sort", "count": counts["unassigned"],
+                      "href": "#unassigned", "act": "Sort"})  # fmt: skip
+    kinds_of = (
+        ("family", "Family"), ("friends", "Friends"), ("business", "Business"),
+        ("acquaintance", "Acquaintances"), ("unassigned", "Unassigned"),
+        ("unrecognized", "Unrecognized"),
+    )  # fmt: skip
+    whole = sum(int(counts.get(k, 0)) for k, _ in kinds_of) or 1
+    return {
+        "totals": [
+            {"value": stats["items"], "label": "items"},
+            {"value": f"{counts.get('all', 0):,}", "label": "identities"},
+            {"value": stats["size"], "label": "on disk"},
+            {"value": (stats["years"].split()[0] if stats["years"] else "0"), "label": "years", "note": stats["span"]},
+        ],
+        "timeline": timeline,
+        "legend": legend,
+        "span": (f"{shown[0]} to {shown[-1]}" if shown else ""),
+        "omitted": omitted,
+        "cards": cards,
+        "identities": [
+            {"label": label, "count": f"{int(counts.get(k, 0)):,}", "key": k,
+             "share": round(100 * int(counts.get(k, 0)) / whole, 1)}
+            for k, label in kinds_of if int(counts.get(k, 0))
+        ],  # fmt: skip
+        "kinds": str(given.get("kinds") or ""),
+        "needs": [
+            {"label": str(n["label"]), "count": f"{int(n['count']):,}", "href": str(n["href"]),
+             "act": str(n.get("act") or ""), "served": bool(n.get("served"))}
+            for n in needs if int(n.get("count") or 0)
+        ],  # fmt: skip
+        "recent": [dict(r) for r in (given.get("recent") or [])][:5],
+            }
+
+
 #: The categories that have subcategories (all but Unrecognized).
 WITH_SUBCATEGORIES = ("family", "friends", "business", "acquaintance")
+
+
+def _category_path(
+    category: str, sub: str, labels: Mapping[str, str], names: Mapping[str, tuple[str, str]]
+) -> str:
+    """Where an identity is sorted, as one line: "Business", or "Business/Vendor" when it is in a
+    subcategory (and "Business/Vendor/Local" under one of those); "Unassigned" before it is sorted."""
+    parts = [labels.get(category, category.capitalize())]
+    chain: list[str] = []
+    here = sub
+    while here and here in names and len(chain) < 4:
+        name, parent = names[here]
+        chain.insert(0, name)
+        here = parent
+    return "/".join(parts + chain)
 
 
 def _subcategory_tree(given: Optional[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -820,16 +1227,29 @@ def _index(
     categories: Optional[Mapping[str, str]] = None,
     title: str = "Chattr archive",
     subcategories: Optional[Mapping[str, Any]] = None,
+    links: Optional[Sequence[Mapping[str, Any]]] = None,
+    overview: Optional[Mapping[str, Any]] = None,
 ) -> str:
     """The index: people as tiles sorted into categories (and their subcategories), groups, mail,
-    and the box's numbers."""
+    and the box's numbers; `links` (`[{group, links: [{label, href, count}]}]`) are plain links a
+    program using Chattr adds to the sidebar, under their group; `overview` (see `_overview`) is what
+    such a program adds to the Dashboard: a source Chattr does not hold, and what needs the owner."""
     renderer = site.renderer
     chosen = {name.casefold(): category for name, category in (categories or {}).items()}
     placed = {
         str(name).casefold(): str(sub)
         for name, sub in ((subcategories or {}).get("placed") or {}).items()
     }
+    aliases = {
+        str(name).casefold(): [str(a) for a in found]
+        for name, found in ((overview or {}).get("identity_aliases") or {}).items()
+    }  # (the program using Chattr knows more names and addresses than the conversations show)
     keys = {key for key, _ in CATEGORIES}
+    category_labels = {**dict(CATEGORIES), "": "Unassigned"}
+    sub_names = {
+        str(r["id"]): (str(r["name"]), str(r["parent_id"]) if r.get("parent_id") is not None else "")
+        for r in ((subcategories or {}).get("tree") or [])
+    }
     people: list[dict[str, Any]] = []
     groups: list[dict[str, Any]] = []
     mail: list[dict[str, Any]] = []
@@ -857,24 +1277,32 @@ def _index(
                 {**entry, "href": href, "account": page.account or "", "at": first["timestamp_utc"]}
             )
             continue
-        card = _card(renderer, page, href)
+        card = _card(renderer, page, href, site.identity_documents.get(page.title))
         if page.kind == "group":
             groups.append(card)
             continue
         card["named"] = _named(renderer, page)
         card["handles"] = "" if card["named"] else _handles(renderer, page)
+        card["words"] = _fold(" ".join([
+            page.title, *(a for a in aliases.get(page.title.casefold(), [])),
+            *(h["identifier"] for h in json.loads(_handles(renderer, page))),
+        ]))  # (what the filter looks in: name, aliases, handles)  # fmt: skip
         category = chosen.get(page.title.casefold(), "")
         card["category"] = (
             (category if category in keys else "") if card["named"] else "unrecognized"
         )
         card["sub"] = placed.get(page.title.casefold(), "") if card["category"] else ""
+        card["catpath"] = _category_path(card["category"], card["sub"], category_labels, sub_names)
+        card["kind"] = "business" if card["category"] == "business" else "person"  # (Business is a category)
         people.append(card)
     people.sort(key=lambda p: str(p["title"]).casefold())
     groups.sort(key=lambda g: str(g["title"]).casefold())
     counts = {key: sum(1 for p in people if p["category"] == key) for key, _ in CATEGORIES}
     counts["all"] = sum(1 for p in people if p["category"] != "unrecognized")
     counts["unassigned"] = sum(1 for p in people if p["category"] == "")
-    return site.env.get_template("index.html").render(
+    extra = _extra_source((overview or {}).get("documents"))
+    stats = _stats(site, extra)
+    context = dict(
         title=title,
         categories=[{"key": key, "label": label} for key, label in CATEGORIES],
         subcategories=_subcategory_tree(subcategories),
@@ -884,8 +1312,58 @@ def _index(
         mail=_mail_lists(mail),
         mail_count=len(mail),
         mail_tree=_mail_tree(mail),
-        stats=_stats(site),
+        links=[dict(group) for group in (links or [])],
+        stats=stats,
+        overview=_overview(site, counts, extra, overview, stats),
+        names_count=int(((overview or {}).get("names") or {}).get("count") or 0),
     )
+    if overview is not None and "find" in overview:  # (a program using Chattr asks for the find box)
+        find.write(site.out_root, find.rows(
+            people, groups, aliases, dict(CATEGORIES), overview.get("find") or [],
+        ))  # (the find box looks here, from disk: by the first letter typed)  # fmt: skip
+        context["find_on"] = True
+    _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
+    _long_lists(site, context)
+    return site.env.get_template("index.html").render(**context)
+
+
+#: A list this short is carried whole in the page; a longer one keeps `FIRST_SCREEN` rows in the page
+#: and the rest in pieces of data beside it (`datapieces`). The environment's values are for tests.
+INLINE_LIMIT = int(os.environ.get("CHATTR_INLINE_LIMIT") or 250)
+FIRST_SCREEN = int(os.environ.get("CHATTR_FIRST_SCREEN") or 60)
+#: A list longer than this is laid out a window at a time (the page's script reads it from the page).
+WINDOW_LIMIT = int(os.environ.get("CHATTR_WINDOW") or 400)
+
+
+def _long_lists(site: _Site, context: dict[str, Any]) -> None:
+    """Move what is past the first screen of a long list (people, groups, mail) into data pieces:
+    `context["people"]` and the rest keep only the first screen, `<list>_more` says how many there
+    are and where the rest is."""
+    tiles = site.env.get_template("tiles.html").module
+    folder = site.out_root / datapieces.FOLDER
+
+    def cut(key: str, rows: list[Any], draw: Any) -> tuple[list[Any], Optional[dict[str, Any]]]:
+        if len(rows) <= INLINE_LIMIT:
+            datapieces.write(folder, key, [])
+            return rows, None
+        names = datapieces.write(folder, key, [str(draw(row)) for row in rows[FIRST_SCREEN:]])
+        return rows[:FIRST_SCREEN], {
+            "total": len(rows), "pieces": [f"{datapieces.FOLDER}/{name}" for name in names],
+        }  # fmt: skip
+
+    context["people"], context["people_more"] = cut("identities", context["people"], tiles.person_tile)
+    context["groups"], context["groups_more"] = cut("groups", context["groups"], tiles.group_tile)
+    flat = [m for group in context["mail"] for m in group["mails"]]
+    first, more = cut("mail", flat, tiles.mail_item)
+    if more:  # (the first screen keeps the lists' own order: an account's newest, then the next's)
+        kept = {id(m) for m in first}
+        context["mail"] = [
+            {**group, "mails": [m for m in group["mails"] if id(m) in kept]}
+            for group in context["mail"]
+            if any(id(m) in kept for m in group["mails"])
+        ]
+    context["mail_more"], context["mail_shown"] = more, len(first)
+    context["window_limit"] = WINDOW_LIMIT
 
 
 #: Gmail labels that say how a mail was read, not where it belongs.
@@ -1098,17 +1576,32 @@ def _keep_known(record: Path, drawn: Mapping[str, list[Any]]) -> None:
 
 
 def _draw_share(
-    job: tuple[str, str, list[str], dict[str, Any], list[tuple[int, str]], dict[str, list[Any]]],
+    job: tuple[
+        str,
+        str,
+        list[str],
+        dict[str, Any],
+        list[tuple[int, str]],
+        dict[str, list[Any]],
+        dict[str, list[dict[str, Any]]],
+        dict[str, dict[str, str]],
+        list[dict[str, Any]],
+        dict[str, dict[str, Any]],
+    ],
 ) -> dict[str, list[Any]]:
     """A worker's share of the pages: it reads the archive itself and writes the pages it is given
     (by their place in the plan, and their path, to be sure it plans the same pages). Returns
     what each was drawn from."""
-    database, out_root, roots, summaries, share, known = job
+    database, out_root, roots, summaries, share, known, page_links, identity, extra, said = job
     with DatabaseManager(database) as db:
         renderer = Renderer(db)
+        renderer.add_people(extra)
         site = _Site(renderer, Path(out_root), roots)
         site.summaries = {k: tuple(v) for k, v in summaries.items()}  # type: ignore[misc]
         site.known = known
+        site.page_links = page_links
+        site.identity = identity
+        site.identity_documents = said
         relations = _Relations(renderer)
         for index, path in share:
             spec = renderer.pages[index] if index < len(renderer.pages) else None
@@ -1124,6 +1617,7 @@ def _draw_in_workers(
     database: PathLike,
     workers: int,
     progress: Optional[Callable[[int, int], None]],
+    extra: Sequence[Mapping[str, Any]] = (),
 ) -> None:
     import concurrent.futures
     import multiprocessing
@@ -1141,7 +1635,8 @@ def _draw_in_workers(
             pool.submit(
                 _draw_share,
                 (str(database), str(site.out_root), roots, summaries, share,
-                 {path: site.known[path] for _, path in share if path in site.known}),
+                 {path: site.known[path] for _, path in share if path in site.known},
+                 site.page_links, site.identity, list(extra), site.identity_documents),
             )  # fmt: skip
             for share in shares
         ]
@@ -1163,14 +1658,17 @@ def render_index(
     title: str = "Chattr archive",
     summaries: Optional[Mapping[str, tuple[str, str]]] = None,
     subcategories: Optional[Mapping[str, Any]] = None,
+    links: Optional[Sequence[Mapping[str, Any]]] = None,
+    overview: Optional[Mapping[str, Any]] = None,
 ) -> Path:
     """Write the index alone (who is in which category and subcategory changed, nothing else):
     the same index `render_pages` writes, without touching any other page."""
     site = _Site(renderer, Path(out_root), attachment_roots)
     site.summaries = dict(summaries or {})
+    _plan_extra(renderer, site, overview)
     index = site.out_root / "index.html"
     index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(_index(site, categories, title, subcategories), encoding="utf-8")
+    index.write_text(_index(site, categories, title, subcategories, links, overview), encoding="utf-8")
     return index
 
 
@@ -1188,6 +1686,9 @@ def render_pages(
     progress: Optional[Callable[[int, int], None]] = None,
     parallel_from: int = PARALLEL_FROM,
     stats: Optional[dict[str, Any]] = None,
+    links: Optional[Sequence[Mapping[str, Any]]] = None,
+    page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
+    overview: Optional[Mapping[str, Any]] = None,
 ) -> list[Path]:
     """Write every page and the index under `out_root`; returns the files written.
 
@@ -1206,6 +1707,15 @@ def render_pages(
     started = time.monotonic()
     site = _Site(renderer, Path(out_root), attachment_roots)
     site.summaries = dict(summaries or {})
+    site.identity = _identity_facts(categories, overview)
+    site.page_links = {
+        str(title): [
+            {"group": g.get("group"), "links": [dict(link) for link in g.get("links") or []]}
+            for g in groups
+        ]
+        for title, groups in (page_links or {}).items()
+    }
+    extra = _plan_extra(renderer, site, overview)
     record = Path(pages_list) if pages_list else site.out_root / PAGES_LIST
     # A page drawn from the same as last time is left as it is. (Only with a list kept apart from
     # the pages, as Caixa keeps it: never a file of its own among them.)
@@ -1214,7 +1724,7 @@ def render_pages(
     shared = False
     if workers > 1 and database is not None and total and total >= parallel_from:
         try:
-            _draw_in_workers(renderer, site, database, workers, progress)
+            _draw_in_workers(renderer, site, database, workers, progress, extra)
             shared = True
         except Exception as error:  # (a worker that could not start, or fell over)
             print(f"Writing the pages with {workers} workers failed ({error}); writing them here.")
@@ -1230,7 +1740,7 @@ def render_pages(
                 progress(number, total)
     index = site.out_root / "index.html"
     index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(_index(site, categories, title, subcategories), encoding="utf-8")
+    index.write_text(_index(site, categories, title, subcategories, links, overview), encoding="utf-8")
     written.append(index)
     _forget_old_pages(site.out_root, record, written)
     if pages_list:

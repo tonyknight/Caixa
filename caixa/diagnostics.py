@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
-from caixa import __version__, serve, settings
+from caixa import __version__, requirements, serve, settings
 from caixa.collectors.inputs import InputError
 from caixa.collectors.options import validate
 from caixa.state import caixa_home
@@ -29,6 +29,9 @@ PROGRAMS = (
     ("ffmpeg", "voicemail transcription"),
     ("whisper-cli", "voicemail transcription"),
     ("exiftool", "photo and video dates (optional)"),
+    ("ocrmypdf", "making scanned PDFs searchable (brew install ocrmypdf)"),
+    ("tesseract", "making scanned PDFs searchable (comes with ocrmypdf)"),
+    ("gs", "OCR of some PDFs (Ghostscript, comes with ocrmypdf; optional)"),
 )
 
 
@@ -55,6 +58,24 @@ def _programs() -> list[str]:
             continue
         version = _run([found, "--version"] if name != "ffmpeg" else [found, "-version"])
         lines.append(f"{name}: {found}" + (f" ({version[:60]})" if version else ""))
+        if name == "tesseract":
+            from caixa.documents.pdf.ocr import tools
+
+            languages = tools().languages
+            lines.append(f"tesseract languages: {', '.join(languages) or 'none found'}")
+    return lines
+
+
+def _collectors(service: "Service") -> list[str]:
+    registry = service.registry
+    lines = [", ".join(c.info.id for c in registry.all()) or "none found"]
+    if registry.fallbacks:
+        lines.append(
+            f"{', '.join(registry.fallbacks)}: not in this install's records, loaded all the same; "
+            "install again to bring them up to date (./tools/install.sh, or "
+            'pip install -e tools/chattr -e ".[ocr]")'
+        )
+    lines += [f"could not load {problem}" for problem in registry.problems]
     return lines
 
 
@@ -150,7 +171,9 @@ def report(
                 f"{platform.system()} {platform.release()} ({platform.machine()})",
             ],
         ),
+        ("Python packages", requirements.report()),
         ("Programs", _programs()),
+        ("Collectors", _collectors(service)),
         ("Interface", _interface()),
         ("Box", _box(service)),
     ]

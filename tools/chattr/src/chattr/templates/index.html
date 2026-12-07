@@ -1,65 +1,70 @@
 {% extends "base.html" %}
+{% from "tiles.html" import person_tile, group_tile, mail_item %}
 {% block title %}{{ title }}{% endblock %}
 {% block body_attrs %} class="index-page"{% endblock %}
 {% block head %}<style>
 [hidden] { display:none !important; }
 .app main.content { max-width:none; margin:0; }
-/* the window scrolls as a whole; the categories stay on the left and the footer at the bottom */
-.app { display:grid; grid-template-columns:15.5rem 1fr; grid-template-rows:1fr auto; min-height:100vh; }
-.sidebar { grid-row:1 / span 2; position:sticky; top:0; align-self:start; height:100vh; box-sizing:border-box; background:var(--panel); border-right:1px solid var(--line); padding:1.2rem .8rem; }
-.brand { font-weight:700; font-size:1.05rem; padding:0 .6rem .9rem; letter-spacing:.01em; }
-.brand small { display:block; font-weight:400; color:var(--muted); font-size:.78rem; }
-.sidebar a { display:flex; align-items:center; gap:.6rem; padding:.45rem .6rem; margin:.1rem 0; border-radius:.5rem; color:var(--fg); text-decoration:none; font-size:.93rem; border:1px dashed transparent; }
-.sidebar a:hover { background:var(--card); }
-.sidebar a.current { background:var(--accent); color:var(--on-accent); }
-.sidebar a .n { margin-left:auto; font-size:.78rem; color:inherit; opacity:.75; font-variant-numeric:tabular-nums; }
-.sidebar .dot { width:.65rem; height:.65rem; border-radius:50%; flex:none; background:var(--muted); }
-.dot.c-all { background:var(--accent); } .sidebar a.current .dot.c-all { background:var(--on-accent); } .dot.c-family { background:#d08770; } .dot.c-friends { background:#5e81ac; } .dot.c-business { background:#4c566a; }
-.dot.c-acquaintance { background:#b48ead; } .dot.c-unrecognized { background:#bf616a; } .dot.c-unassigned { background:transparent; border:2px solid var(--muted); }
-.dot.c-groups { background:#81a1c1; border-radius:.2rem; } .dot.c-mail { background:#ebcb8b; border-radius:.2rem; }
-.sep { margin:1.1rem .6rem .3rem; font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
-.dragging .sidebar a[data-category] { border-color:var(--accent); }
-.sidebar a.drop { background:var(--accent); color:var(--on-accent); }
-.sidebar a.flat { color:var(--accent); font-weight:600; } /* flattened: everyone beneath it */
-.sidebar a.flat.current { background:var(--card); color:var(--accent); box-shadow:inset 0 0 0 1.5px var(--accent); }
-.sidebar a.flat.current .dot.c-all { background:var(--accent); }
-.cat-row, .sub-row { display:flex; align-items:center; gap:.1rem; } .cat-row a, .sub-row a { flex:1; min-width:0; }
-.sidebar .fold { flex:none; width:1.3rem; height:1.3rem; padding:0; border:0; border-radius:.3rem; background:transparent; color:var(--muted); cursor:pointer; font:inherit; font-size:.7rem; line-height:1; }
-.sidebar .fold::before { content:"\25BE"; display:inline-block; transition:transform .12s; } .sidebar .fold[aria-expanded="false"]::before { transform:rotate(-90deg); }
-.sidebar .fold:hover { background:var(--card); color:var(--fg); }
-.sidebar > a[data-view] { margin-left:1.4rem; } /* in line with the categories after their chevrons */
-.sidebar .subs { list-style:none; margin:0 0 .2rem 1.3rem; padding:0; } .sidebar .subs .subs { margin-left:1.3rem; }
-.sidebar .subs a { font-size:.86rem; padding:.3rem .55rem; }
-.sidebar .sub-row > a:only-child { margin-left:1.4rem; }
-.sidebar .add { display:flex; justify-content:center; padding:.1rem 0 .25rem; }
-.sidebar .add-sub { width:1.6rem; height:1.6rem; border-radius:50%; border:1px dashed var(--line); background:transparent; color:var(--muted); cursor:pointer; font:inherit; font-size:1rem; line-height:1; }
-.sidebar .add-sub:hover { border-style:solid; border-color:var(--accent); color:var(--accent); }
-.sidebar .sub-edit { flex:1; min-width:0; font:inherit; font-size:.86rem; padding:.25rem .5rem; border:1px solid var(--accent); border-radius:.4rem; background:var(--card); color:var(--fg); }
-.sidebar .sub-row .remove-sub { flex:none; width:1.2rem; height:1.2rem; padding:0; border:0; border-radius:50%; background:transparent; color:var(--muted); cursor:pointer; opacity:0; font:inherit; font-size:.8rem; line-height:1; }
-.sidebar .sub-row:hover .remove-sub, .sidebar .sub-row:focus-within .remove-sub { opacity:1; } .sidebar .remove-sub:hover { color:#bf616a; }
+{% include "sidebar.css" %}
 .content { padding:1.4rem 1.8rem 2rem; }
 .content h1 { font-size:1.45rem; margin:0 0 .2rem; }
 .hint { color:var(--muted); font-size:.88rem; margin:0 0 1.2rem; }
 .hint.sorting, .hint.naming { display:none; }
 .dashboard { margin:0 0 1.8rem; }
+.toolbar { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; margin:0 0 .8rem; }
+.toolbar #filter { flex:1; min-width:14rem; max-width:24rem; font:inherit; padding:.45rem .7rem; border:1px solid var(--line); border-radius:.6rem; background:var(--card); color:var(--fg); }
+.toolbar .sort { margin-left:auto; display:flex; gap:.35rem; align-items:center; color:var(--muted); font-size:.85rem; }
+.toolbar .sort button { font:inherit; font-size:.82rem; padding:.25rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+.toolbar .sort button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.rail { position:fixed; right:.35rem; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:0; z-index:4; max-height:80vh; }
+.rail button { font:inherit; font-size:.68rem; line-height:1.15; padding:.05rem .3rem; border:0; background:transparent; color:var(--link); cursor:pointer; }
+.rail button:hover { background:var(--card); border-radius:.3rem; }
+.js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"], [data-view="names"]) :is(.toolbar, .rail) { display:none; }
 .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr)); gap:.8rem; margin:.8rem 0 1rem; }
 .card-stat { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.75rem .9rem; box-shadow:0 1px 2px var(--shadow); }
 .card-stat b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; }
 .card-stat span { color:var(--muted); font-size:.8rem; }
+.overview { display:flex; flex-direction:column; gap:1rem; margin:0 0 1.8rem; }
+.overview .ov-box { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.9rem 1.1rem; box-shadow:0 1px 2px var(--shadow); }
+.overview .k { color:var(--muted); font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.overview .ov-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.8rem; }
+.overview .ov-totals b { display:block; font-size:1.55rem; font-variant-numeric:tabular-nums; }
+.overview .sub { display:block; color:var(--muted); font-size:.78rem; }
+.overview .ov-head { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:baseline; }
+.overview .ov-legend { display:flex; gap:.9rem; flex-wrap:wrap; margin-left:auto; color:var(--muted); font-size:.78rem; }
+.overview .ov-legend i { display:inline-block; width:.6rem; height:.6rem; border-radius:.15rem; margin-right:.3rem; }
+.overview .ov-bars { display:flex; align-items:flex-end; gap:2px; height:6rem; margin-top:.7rem; }
+.overview .ov-bars .y { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+.overview .ov-axis[data-ticks] { gap:2px; } .overview .ov-axis[data-ticks] span { flex:1; text-align:center; }
+.overview .ov-axis { display:flex; justify-content:space-between; color:var(--muted); font-size:.72rem; margin-top:.25rem; }
+.overview .ov-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.8rem; }
+.overview .ov-source { min-height:10.5rem; display:flex; flex-direction:column; gap:.2rem; }
+.overview .ov-source b { font-size:1.4rem; font-variant-numeric:tabular-nums; }
+.overview .ov-source .line { color:var(--muted); font-size:.8rem; min-height:2.2em; }
+.overview .ov-spark { display:flex; align-items:flex-end; gap:2px; height:1.8rem; margin:.45rem 0; }
+.overview .ov-spark span { flex:1; border-radius:1px; }
+.overview .ov-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(16rem,1fr)); gap:.8rem; }
+.overview .ov-share { display:flex; height:.9rem; border-radius:.45rem; overflow:hidden; margin:.8rem 0 .6rem; }
+.overview .ov-ids { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.2rem .9rem; font-size:.85rem; }
+.overview .ov-ids i { display:inline-block; width:.65rem; height:.65rem; border-radius:50%; margin-right:.45rem; }
+.overview .ov-ids b { float:right; font-variant-numeric:tabular-nums; }
+.overview .ov-list { display:flex; flex-direction:column; gap:.5rem; margin-top:.6rem; font-size:.86rem; }
+.overview .ov-list .row { display:flex; gap:.6rem; align-items:center; }
+.overview .ov-list .row .what { flex:1; }
+.overview .ov-list .row a { color:var(--fg); text-decoration:none; }
+.overview .ov-list .row a:hover { text-decoration:underline; }
+.overview .btn { font-size:.78rem; padding:.2rem .7rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); text-decoration:none; }
+.overview .btn:hover { background:var(--accent); color:var(--on-accent); border-color:var(--accent); text-decoration:none; }
+.overview .ov-when { color:var(--muted); min-width:5.5rem; font-variant-numeric:tabular-nums; }
+.badge.s-documents { background:#a3be8c; color:#2e3440; }
+.ov-messages { background:#5e81ac; } .ov-groups { background:#81a1c1; } .ov-mail { background:#d08770; } .ov-documents { background:#a3be8c; }
+.ov-family { background:#d08770; } .ov-friends { background:#5e81ac; } .ov-business { background:#4c566a; } .ov-acquaintance { background:#b48ead; } .ov-unassigned { background:#d8dee9; } .ov-unrecognized { background:#bf616a; }
 table.sources { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow:hidden; font-size:.88rem; }
 table.sources th, table.sources td { text-align:left; padding:.5rem .75rem; border-bottom:1px solid var(--line); }
 table.sources th { color:var(--muted); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.05em; background:var(--panel); }
 table.sources td.num, table.sources th.num { text-align:right; font-variant-numeric:tabular-nums; }
 table.sources tr:last-child td { border-bottom:0; } table.sources tfoot td { font-weight:600; background:var(--panel); }
-.gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr)); gap:1.1rem .9rem; }
-.tile { position:relative; display:flex; flex-direction:column; align-items:center; text-align:center; padding:.7rem .4rem .6rem; border-radius:.8rem; color:var(--fg); text-decoration:none; border:2px solid transparent; outline:none; }
-.tile:hover, .tile:focus-visible { background:var(--card); box-shadow:0 2px 8px var(--shadow); }
-.face { width:5.2rem; height:5.2rem; border-radius:1rem; display:grid; place-items:center; color:#fff; font-weight:700; font-size:1.55rem; letter-spacing:.02em; box-shadow:inset 0 0 0 1px rgba(255,255,255,.12), 0 2px 6px var(--shadow); overflow:hidden; }
-.face img { width:100%; height:100%; object-fit:cover; }
-.h0 { background:#5e81ac; } .h1 { background:#81a1c1; } .h2 { background:#b48ead; } .h3 { background:#bf616a; }
-.h4 { background:#d08770; } .h5 { background:#4c566a; } .h6 { background:#88c0d0; color:#2e3440; } .h7 { background:#ebcb8b; color:#2e3440; }
-.tile .name { margin-top:.5rem; font-weight:600; font-size:.9rem; line-height:1.25; overflow-wrap:anywhere; }
-.tile .meta { color:var(--muted); font-size:.75rem; margin-top:.15rem; }
+{% include "tiles.css" %}
 .tile .tip { display:none; position:absolute; z-index:5; top:calc(100% - .3rem); left:50%; transform:translateX(-50%); width:12.5rem; text-align:left; background:var(--fg); color:var(--bg); border-radius:.6rem; padding:.6rem .75rem; font-size:.8rem; box-shadow:0 6px 18px var(--shadow); pointer-events:none; }
 .tile:hover .tip, .tile:focus-visible .tip { display:block; }
 .tip strong { display:block; font-size:.86rem; } .tip .when { opacity:.75; display:block; margin-bottom:.35rem; }
@@ -71,6 +76,16 @@ table.sources tr:last-child td { border-bottom:0; } table.sources tfoot td { fon
 .tile.selected .face { box-shadow:0 0 0 3px var(--accent); }
 .tile.selected::after { content:"\2713"; position:absolute; top:.35rem; right:.6rem; width:1.4rem; height:1.4rem; border-radius:50%; background:var(--accent); color:var(--on-accent); font-size:.85rem; display:grid; place-items:center; }
 section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
+.gallery > .spacer { grid-column:1 / -1; }
+#mail.big ul.rows { background:none; border:0; border-radius:0; }
+#mail.big ul.rows li { height:calc(2.45rem + 1px); box-sizing:border-box; overflow:hidden; align-items:center; background:var(--card); border:1px solid var(--line); border-width:0 1px 1px; }
+#mail.big ul.rows li a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#mail.big ul.rows li.first { border-top-width:1px; border-radius:.7rem .7rem 0 0; }
+#mail.big ul.rows li.end { border-radius:0 0 .7rem .7rem; } #mail.big ul.rows li.first.end { border-radius:.7rem; }
+#mail.big ul.rows li.spacer { border:0; padding:0; background:none; }
+#mail.big ul.rows li.head { height:2.35rem; background:none; border:0; padding:0 .1rem .3rem; align-items:flex-end; font-size:.95rem; font-weight:700; color:var(--fg); }
+.piece-problem { color:#bf616a; font-weight:600; }
+.more { color:var(--muted); font-size:.9rem; margin:1rem 0; } .js .more { display:none; }
 #mail ul { list-style:none; padding:0; margin:0; background:var(--card); border:1px solid var(--line); border-radius:.7rem; }
 #mail li { display:flex; gap:1rem; padding:.55rem .9rem; border-bottom:1px solid var(--line); font-size:.9rem; } #mail li:last-child { border-bottom:0; }
 #mail li .count { margin-left:auto; color:var(--muted); white-space:nowrap; }
@@ -85,8 +100,50 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .status #said { margin-left:auto; color:var(--muted); }
 /* one view at a time once the script runs; without it every section shows */
 .js .app:not([data-view="all"]) .dashboard { display:none; }
-.js .app[data-view="groups"] #people-section, .js .app[data-view="mail"] #people-section { display:none; }
+.js .app:not([data-view="dashboard"]) .overview { display:none; }
+.js .app[data-view="dashboard"] #people-section, .js .app[data-view="dashboard"] .hint { display:none; }
+.js .app[data-view="groups"] #people-section, .js .app[data-view="mail"] #people-section, .js .app[data-view="names"] #people-section { display:none; }
 .js .app:not([data-view="groups"]) #groups { display:none; } .js .app:not([data-view="mail"]) #mail { display:none; }
+.js .app:not([data-view="names"]) #names { display:none; } .js .app[data-view="names"] .hint { display:none; }
+#names { display:none; } .js #names { display:block; }
+#names p.lead { color:var(--muted); font-size:.88rem; margin:.2rem 0 1rem; max-width:60rem; }
+.names-tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin:0 0 1rem; }
+.names-tabs button { font:inherit; font-size:.82rem; padding:.3rem .85rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+.names-tabs button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.names-tabs b { font-weight:600; font-variant-numeric:tabular-nums; margin-left:.15rem; }
+.names-grid { display:grid; grid-template-columns:minmax(10rem,1.2fr) minmax(7rem,.8fr) minmax(11rem,1.3fr) minmax(18rem,2.2fr); background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow-x:auto; font-size:.88rem; min-width:0; }
+.names-grid .head, .names-grid .nc { padding:.65rem .9rem; border-bottom:1px solid var(--line); }
+.names-grid .head { font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:var(--muted); }
+.names-grid .sub { font-size:.78rem; color:var(--muted); }
+.names-grid .where { display:inline-block; padding:.05rem .5rem; border-radius:.4rem; font-size:.72rem; font-weight:700; background:var(--panel); border:1px solid var(--line); }
+.names-grid .row { display:contents; }
+.names-grid .row.decided .nc { background:color-mix(in srgb, #a3be8c 18%, var(--card)); }
+.names-grid .decision { font-weight:600; color:#4f7a35; }
+@media (prefers-color-scheme: dark) { .names-grid .decision { color:#a3be8c; } .names-grid .row.decided .nc { background:color-mix(in srgb, #a3be8c 14%, var(--card)); } }
+.names-grid .undo { font:inherit; font-size:.78rem; border:0; background:transparent; color:var(--link); text-decoration:underline; cursor:pointer; margin-left:.4rem; }
+.names-grid .pick { display:flex; flex-direction:column; gap:.4rem; }
+.names-grid .go { align-self:flex-start; font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
+.names-grid input { font:inherit; font-size:.85rem; padding:.4rem .6rem; border:1px solid var(--line); border-radius:.6rem; background:var(--card); color:var(--fg); width:100%; box-sizing:border-box; }
+.names-grid .options { border:1px solid var(--line); border-radius:.6rem; overflow:hidden; }
+.names-grid .options button { display:flex; width:100%; gap:.6rem; text-align:left; font:inherit; font-size:.82rem; padding:.4rem .6rem; border:0; border-top:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+.names-grid .options button:first-child { border-top:0; }
+.names-grid .options button:hover { background:var(--panel); }
+.names-grid .options button small { margin-left:auto; color:var(--muted); }
+.names-auto { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.7rem .9rem; margin:0 0 1rem; font-size:.88rem; display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; } .names-auto p { margin:0; flex:1 1 24rem; color:var(--muted); }
+.names-grid a.view { display:inline-block; margin-top:.2rem; font-size:.78rem; color:var(--accent); cursor:pointer; }
+.names-peek { width:min(64rem,94vw); height:88vh; padding:0; border:1px solid var(--line); border-radius:.8rem; background:var(--card); color:var(--fg); box-shadow:0 12px 40px var(--shadow); } .names-peek[open] { display:flex; flex-direction:column; }
+.names-peek::backdrop { background:rgba(0,0,0,.4); }
+.names-peek .bar { display:flex; gap:.7rem; align-items:center; padding:.6rem .9rem; border-bottom:1px solid var(--line); font-size:.88rem; flex-wrap:wrap; } .names-peek .grow { flex:1; }
+.names-peek .what { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:40rem; }
+.names-peek button, .names-peek .away { font:inherit; font-size:.82rem; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; text-decoration:none; }
+.names-peek .confirm { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; } .names-peek .confirm[hidden] { display:none; }
+.names-peek iframe { flex:1; width:100%; border:0; background:#fff; }
+.names-sure { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; margin:0 0 .8rem; font-size:.85rem; color:var(--muted); } .names-sure[hidden] { display:none; }
+.names-sure .go { font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
+.names-auto .go { font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
+.names-more, .names-empty, .names-problem { margin:1rem 0; color:var(--muted); }
+.names-problem { color:#bf616a; font-weight:600; }
+.names-more button { font:inherit; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
 .js .app[data-view="all"] #people .tile[data-category="unrecognized"] { display:none; }
 .js .app[data-view="unassigned"] #people .tile:not([data-category=""]) { display:none; }
 {% for c in categories %}.js .app[data-view="{{ c.key }}"] #people .tile:not([data-category="{{ c.key }}"]) { display:none; }
@@ -107,40 +164,43 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 }
 </style>{% endblock %}
 {% block content %}
-<div class="app" data-view="all">
-<nav class="sidebar" aria-label="Categories">
-<div class="brand">{{ title }}<small>{{ stats.span }}</small></div>
-<a href="#all" data-view="all"><span class="dot c-all"></span>All <span class="n">{{ counts.all }}</span></a>
-{% for c in categories %}{% if c.key in subcategories %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ c.key }}" aria-expanded="true" aria-label="Subcategories of {{ c.label }}"></button><a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a></div>
-<ul class="subs" data-for="{{ c.key }}">{% for s in subcategories[c.key] %}
-<li><div class="sub-row"><button type="button" class="fold" data-fold="sub-{{ s.id }}" aria-expanded="true" aria-label="Subcategories of {{ s.name }}"></button><a href="#sub-{{ s.id }}" data-view="sub-{{ s.id }}" data-category="{{ c.key }}" data-sub="{{ s.id }}">{{ s.name }} <span class="n">{{ s.people }}</span></a></div>
-<ul class="subs" data-for="sub-{{ s.id }}">{% for k in s.children %}<li><div class="sub-row"><a href="#sub-{{ k.id }}" data-view="sub-{{ k.id }}" data-category="{{ c.key }}" data-sub="{{ k.id }}" data-parent="{{ s.id }}">{{ k.name }} <span class="n">{{ k.people }}</span></a></div></li>
-{% endfor %}<li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="{{ s.id }}" aria-label="Add a subcategory to {{ s.name }}">+</button></li></ul></li>{% endfor %}
-<li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="" aria-label="Add a subcategory to {{ c.label }}">+</button></li></ul>
-{% else %}<a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a>
-{% endif %}{% endfor %}<a href="#unassigned" data-view="unassigned" data-category=""><span class="dot c-unassigned"></span>Unassigned <span class="n">{{ counts.unassigned }}</span></a>
-<div class="sep">Conversations</div>
-<a href="#groups" data-view="groups"><span class="dot c-groups"></span>Groups <span class="n">{{ groups | length }}</span></a>
-{% if mail_tree %}<div class="cat-row"><button type="button" class="fold" data-fold="mail" aria-expanded="true" aria-label="Accounts in Mail"></button><a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ mail_count }}</span></a></div>
-<ul class="subs" data-for="mail">{% for a in mail_tree %}
-<li><div class="sub-row">{% if a.labels %}<button type="button" class="fold" data-fold="mail-a{{ a.id }}" aria-expanded="true" aria-label="Labels of {{ a.account }}"></button>{% endif %}<a href="#mail-a{{ a.id }}" data-view="mail-a{{ a.id }}" data-account="{{ a.account }}">{{ a.account }} <span class="n">{{ a.count }}</span></a></div>
-{% if a.labels %}<ul class="subs" data-for="mail-a{{ a.id }}">{% for l in a.labels %}<li><div class="sub-row"><a href="#mail-a{{ a.id }}-l{{ l.id }}" data-view="mail-a{{ a.id }}-l{{ l.id }}" data-account="{{ a.account }}" data-label="{{ l.name }}">{{ l.name }} <span class="n">{{ l.count }}</span></a></div></li>
-{% endfor %}</ul>{% endif %}</li>{% endfor %}
-</ul>
-{% else %}<a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ mail_count }}</span></a>{% endif %}
-</nav>
+<div class="app" data-view="all" data-window="{{ window_limit }}">
+{% include "sidebar.html" %}
 <main class="content">
 <h1 id="view-title">All people</h1>
 <p class="hint browse">Click someone to open everything from them. Hover to see where it came from.</p>
 <p class="hint selecting" hidden>To move people into a subcategory, select them first: ⌘-click (Ctrl-click) to select someone, Shift-⌘-click for everyone up to them, or drag a box around people from the empty space. Then drag one of them onto the subcategory. A category shows only who is not in one of its subcategories; ⌘-click its name on the left to see everyone in it.</p>
 <p class="hint sorting">Click people to select them (Shift-click for a range), then drag them onto a category, or use the buttons below. Delete (or Backspace) removes the people selected from the box.</p>
 <p class="hint naming">Hover over someone and type a name under them: pick a person already in the box to join them, or type a new name, then Apply. Click to select (Shift-click for a range); Delete (or Backspace) removes the people selected from the box.</p>
+<section class="overview" id="overview" aria-label="Dashboard">
+<div class="ov-totals">{% for t in overview.totals %}<div class="ov-box"><span class="k">{{ t.label }}</span><b>{{ t.value }}</b>{% if t.note %}<span class="sub">{{ t.note }}</span>{% endif %}</div>
+{% endfor %}</div>
+{% if overview.timeline %}<div class="ov-box"><div class="ov-head"><span class="k">Across the years</span>
+<span class="ov-legend">{% for l in overview.legend %}<span><i class="ov-{{ l.slug }}"></i>{{ l.name }}</span>{% endfor %}</span></div>
+<div class="ov-bars" role="img" aria-label="Items per year, {{ overview.span }}">{% for y in overview.timeline %}<div class="y" title="{{ y.year }}: {{ y.total }}">{% for p in y.parts|reverse %}<div class="ov-{{ p.slug }}" style="height:{{ p.height }}%"></div>{% endfor %}</div>
+{% endfor %}</div>
+{% if overview.timeline | length <= 12 %}<div class="ov-axis" data-ticks>{% for y in overview.timeline %}<span>{{ y.year }}</span>{% endfor %}</div>{% else %}<div class="ov-axis"><span>{{ overview.timeline[0].year }}</span><span>{{ overview.timeline[-1].year }}</span></div>{% endif %}
+{% if overview.omitted %}<span class="sub">{{ overview.omitted }} year{{ "" if overview.omitted == 1 else "s" }} with 10 items or fewer {{ "is" if overview.omitted == 1 else "are" }} not shown</span>{% endif %}</div>{% endif %}
+{% if overview.cards %}<div class="ov-cards">{% for c in overview.cards %}<div class="ov-box ov-source"><span class="k">{{ c.name }}</span><b>{{ c.count }}</b><span class="line">{{ c.line }}</span>
+<div class="ov-spark" aria-hidden="true">{% for h in c.spark %}<span class="ov-{{ c.slug }}" style="height:{{ h }}%"></span>{% endfor %}</div></div>
+{% endfor %}</div>{% endif %}
+<div class="ov-row">
+<div class="ov-box"><span class="k">Identities</span>
+<div class="ov-share" role="img" aria-label="Identities by category">{% for i in overview.identities %}<div class="ov-{{ i.key }}" style="width:{{ i.share }}%"></div>{% endfor %}</div>
+<div class="ov-ids">{% for i in overview.identities %}<span><i class="ov-{{ i.key }}"></i>{{ i.label }} <b>{{ i.count }}</b></span>{% endfor %}</div>
+{% if overview.kinds %}<span class="sub" style="margin-top:.6rem">{{ overview.kinds }}</span>{% endif %}</div>
+{% if overview.needs %}<div class="ov-box"><span class="k">Needs you</span><div class="ov-list">{% for n in overview.needs %}<div class="row"{% if n.served %} data-served hidden{% endif %}><a class="what" href="{{ n.href }}">{{ n.label }}</a><b>{{ n.count }}</b>{% if n.act %}<a class="btn" href="{{ n.href }}" data-served hidden>{{ n.act }}</a>{% endif %}</div>
+{% endfor %}</div></div>{% endif %}
+{% if overview.recent %}<div class="ov-box"><span class="k">Recently added</span><div class="ov-list">{% for r in overview.recent %}<div class="row"><span class="ov-when">{{ r.date }}</span><span class="what">{{ r.name }} · {{ r.added }}</span></div>
+{% endfor %}</div></div>{% endif %}
+</div>
+</section>
 <section class="dashboard" aria-label="About this box">
 <div class="cards">
 <div class="card-stat"><b>{{ stats['items'] }}</b><span>items</span></div>
 <div class="card-stat"><b>{{ stats.people }}</b><span>people</span></div>
 <div class="card-stat"><b>{{ stats.groups }}</b><span>group conversations</span></div>
-<div class="card-stat"><b>{{ stats.mail }}</b><span>mail conversations</span>{% for a in stats.by_account %}<span class="by-account">@{{ a.account }} {{ a.count }}</span>{% endfor %}</div>
+<div class="card-stat"><b>{{ stats.mail }}</b><span>mail conversations</span>{% if stats.by_account %}<span class="by-account">{{ stats.by_account | length }} account{{ "" if stats.by_account | length == 1 else "s" }}</span>{% endif %}</div>
 <div class="card-stat"><b>{{ stats.files }}</b><span>files, {{ stats.size }}</span></div>
 <div class="card-stat"><b>{{ stats.years }}</b><span>{{ stats.span }}</span></div>
 </div>
@@ -151,34 +211,47 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <tfoot><tr><td>All</td><td class="num">{{ stats['items'] }}</td><td class="num">{{ stats.conversations }}</td><td class="num">{{ stats.files }}</td><td class="num">{{ stats.size }}</td><td>{{ stats.first }}</td><td>{{ stats.last }}</td></tr></tfoot>
 </table>
 </section>
+<div class="toolbar" id="toolbar" hidden>
+<input type="search" id="filter" placeholder="Filter by name, handle or alias" aria-label="Filter by name, handle or alias" autocomplete="off">
+<button type="button" id="only-unassigned" class="only" aria-pressed="false" hidden title="Show only the identities not sorted into a category yet">Unassigned only <b></b></button>
+<span class="sort" role="group" aria-label="Sort"><span>Sort</span><button type="button" data-sort="name" aria-pressed="true">Name</button><button type="button" data-sort="items" aria-pressed="false">Most items</button><button type="button" data-sort="latest" aria-pressed="false">Latest</button></span>
+</div>
+
 <section id="people-section" aria-label="People">
-<div class="gallery" id="people">
-{% for p in people %}<a class="tile" href="{{ p.href }}" data-category="{{ p.category }}"{% if p.sub %} data-sub="{{ p.sub }}"{% endif %} data-items="{{ p.item_count }}"{% if p.named %} data-name="{{ p.title }}"{% else %} data-handles="{{ p.handles }}"{% endif %}>
-<span class="face {{ p.hue }}" aria-hidden="true">{{ p.initials }}</span><span class="name">{{ p.title }}</span><span class="meta">{{ p.count }} · {{ p.span }}</span>
-<span class="tip" role="tooltip"><strong>{{ p.title }}</strong><span class="when">{{ p.first }} to {{ p.last }}</span><ul>{% for s in p.sources %}<li><i class="s-{{ s.slug }}"></i>{{ s.name }}<b>{{ s.count }}</b></li>{% endfor %}</ul></span>
-</a>
+<div class="gallery" id="people"{% if people_more %} data-total="{{ people_more.total }}" data-pieces="{{ people_more.pieces | tojson | forceescape }}"{% endif %}>
+{% for p in people %}{{ person_tile(p) }}
 {% endfor %}</div>
+{% if people_more %}<p class="more">Showing the first {{ people | length }} of {{ people_more.total }} people. Everyone is here when this page is open with scripts on.</p>{% endif %}
 </section>
 <section class="list" id="groups" aria-label="Groups">
 <h2>Groups</h2>
-<div class="gallery">
-{% for g in groups %}<a class="tile" href="{{ g.href }}"><span class="face {{ g.hue }}" aria-hidden="true">{{ g.initials }}</span><span class="name">{{ g.title }}</span><span class="meta">{{ g.count }} · {{ g.span }}</span>
-<span class="tip" role="tooltip"><strong>{{ g.title }}</strong><span class="when">{{ g.first }} to {{ g.last }}</span><ul>{% for s in g.sources %}<li><i class="s-{{ s.slug }}"></i>{{ s.name }}<b>{{ s.count }}</b></li>{% endfor %}</ul></span></a>
+<div class="gallery"{% if groups_more %} data-total="{{ groups_more.total }}" data-pieces="{{ groups_more.pieces | tojson | forceescape }}"{% endif %}>
+{% for g in groups %}{{ group_tile(g) }}
 {% endfor %}</div>
+{% if groups_more %}<p class="more">Showing the first {{ groups | length }} of {{ groups_more.total }} group conversations. All of them are here when this page is open with scripts on.</p>{% endif %}
 </section>
-<section class="list" id="mail" aria-label="Mail">
+<section class="list" id="mail" aria-label="Mail"{% if mail_more %} data-total="{{ mail_more.total }}" data-pieces="{{ mail_more.pieces | tojson | forceescape }}"{% endif %}>
 <h2>Mail</h2>
 {% for group in mail %}{% if group.account %}<h3 class="account">@{{ group.account }}</h3>
-{% endif %}<ul>{% for m in group.mails %}<li data-account="{{ m.account }}" data-labels="{{ m.labels | tojson | forceescape }}">{% if m.date %}<span class="when">{{ m.date }}</span>{% endif %}<a href="{{ m.href }}">{{ m.title }}</a>{% if m.person %}<span class="person">{{ m.person }}</span>{% endif %}<span class="count">{{ m.count }}</span></li>
+{% endif %}<ul>{% for m in group.mails %}{{ mail_item(m) }}
 {% endfor %}</ul>
 {% endfor %}
+{% if mail_more %}<p class="more">Showing the newest {{ mail_shown }} of {{ mail_more.total }} mail conversations. All of them are here when this page is open with scripts on.</p>{% endif %}
 </section>
+{% if names_count %}<section class="list" id="names" aria-label="Names to match" data-served hidden><h2>Names waiting for an identity</h2>
+<p class="lead">Every name an import finds, a handle or a document's author, is matched to an identity or made into a new one. Type a few letters to pick an existing identity and merge into it, or to create a new one. A match is remembered, so later imports link it by themselves.</p>
+<div class="names-body"></div>
+</section>
+{% endif %}
+<nav class="rail" id="rail" aria-label="Jump to a letter" hidden></nav>
 </main>
 <footer class="status" aria-live="polite">
 <span id="count">{{ counts.all }} people</span><span id="picked"></span>
 <span id="actions" hidden>Move to: {% for c in categories %}<button type="button" data-move="{{ c.key }}">{{ c.label }}</button>{% endfor %}</span>
+<span id="loose" hidden><button type="button" id="ungroup" title="They have no author after all: their documents are filed in Unrecognized, to be corrected one by one in the PDF page">Ungroup documents</button></span>
 <span id="said" role="status"></span>
 </footer>
 </div>
-<script>{% include "index.js" %}</script>
+{% if find_on %}<script>{% include "find.js" %}</script>
+{% endif %}<script>{% include "index.js" %}</script>
 {% endblock %}

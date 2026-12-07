@@ -38,7 +38,8 @@ from caixa.state import caixa_home
 #: The sentence `check` sends. Portuguese, the language of the project's first archive.
 SAMPLE = "Bom dia! Chegamos bem e vamos jantar com a família amanhã."
 #: Requests sent at once: a model on this computer answers one at a time, a service many.
-LOCAL_WORKERS, REMOTE_WORKERS = 1, 4
+#: At most this many requests at once to an endpoint on the internet (D15 holds back for them).
+REMOTE_WORKERS = 4
 
 
 def _host(endpoint: str) -> str:
@@ -151,10 +152,13 @@ def translator(
 
 
 def workers(values: Mapping[str, Any]) -> int:
-    if apple(values):
-        return max(1, int(values.get("workers") or 4))
-    local = is_local_endpoint(str(values.get("translation.endpoint") or ""))
-    return LOCAL_WORKERS if local else REMOTE_WORKERS
+    """How many translations are written at once (D15): the Workers setting, for Apple
+    Intelligence and an endpoint on this computer alike; at most `REMOTE_WORKERS` for one on the
+    internet, whose service limits how fast it may be asked."""
+    setting = max(1, int(values.get("workers") or 4))
+    if apple(values) or is_local_endpoint(str(values.get("translation.endpoint") or "")):
+        return setting
+    return min(setting, REMOTE_WORKERS)
 
 
 def check(

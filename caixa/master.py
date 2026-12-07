@@ -21,6 +21,16 @@ from caixa.schema import CURRENT_VERSION, apply_migrations, current_version
 PathLike = Union[str, Path]
 ALIAS_KINDS = ("phone", "email", "username", "name")
 OPERATIONS = ("insert", "update", "link", "delete")
+#: The tables that hold a document's rows by item, children first (they go with the item).
+DOCUMENT_TABLES = (
+    "document_fields",
+    "document_runs",
+    "document_tags",
+    "document_pages",
+    "document_sources",
+    "chunks",
+    "documents",
+)
 
 
 def _now() -> str:
@@ -56,6 +66,7 @@ class Person:
     name: str
     is_owner: bool
     category: Optional[str] = None
+    kind: str = "person"  # person | business | organization (an identity's kind)
 
 
 @dataclass(frozen=True)
@@ -178,7 +189,7 @@ class Master:
 
     def people(self) -> list[Person]:
         return [
-            Person(r["id"], r["name"], bool(r["is_owner"]), r["category"])
+            Person(r["id"], r["name"], bool(r["is_owner"]), r["category"], r["kind"])
             for r in self._db.execute("SELECT * FROM people ORDER BY name COLLATE NOCASE")
         ]
 
@@ -416,6 +427,12 @@ class Master:
             "UPDATE mail_threads SET home_person_id = ? WHERE home_person_id = ?",
             (target_id, source_id),
         )
+        self._db.execute(  # the names found and matched to them now name the one who stays
+            "UPDATE found_names SET person_id = ? WHERE person_id = ?", (target_id, source_id)
+        )
+        self._db.execute(  # so do the documents' authors that were theirs
+            "UPDATE authors SET person_id = ? WHERE person_id = ?", (target_id, source_id)
+        )
         if source["category"]:  # the one who stays keeps theirs, or takes the other's
             self._db.execute(
                 "UPDATE people SET category = ?, subcategory_id = ? WHERE id = ? AND category IS NULL",
@@ -443,6 +460,8 @@ class Master:
             self._db.execute("DELETE FROM item_people WHERE item_id = ?", (item_id,))
             self._db.execute("DELETE FROM mail_accounts WHERE item_id = ?", (item_id,))
             self._db.execute("DELETE FROM mail WHERE item_id = ?", (item_id,))
+            for table in DOCUMENT_TABLES:
+                self._db.execute(f"DELETE FROM {table} WHERE item_id = ?", (item_id,))
             self._db.execute("DELETE FROM items WHERE id = ?", (item_id,))
             self.log_change(item_id, "delete", int(row[0]), import_id)
             gone += 1
@@ -458,6 +477,11 @@ class Master:
             raise ValueError("The owner of the box can't be removed from it.")
         self._db.execute("DELETE FROM aliases WHERE person_id = ?", (person_id,))
         self._db.execute("DELETE FROM item_people WHERE person_id = ?", (person_id,))
+        self._db.execute(  # the names matched to them wait to be matched again
+            "UPDATE found_names SET person_id = NULL, status = 'pending', decided_at = NULL "
+            "WHERE person_id = ?",
+            (person_id,),
+        )
         self._db.execute(  # (their mail stays; the next redraw files it again)
             "UPDATE mail_threads SET home_person_id = NULL WHERE home_person_id = ?", (person_id,)
         )

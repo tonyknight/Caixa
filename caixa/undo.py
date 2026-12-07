@@ -142,6 +142,16 @@ def finish(box: Box, job: int) -> None:
         _write(meta, data)
 
 
+def forbid(box: Box, job: int, reason: str) -> None:
+    """Import `job` can no longer be undone, and `reason` says why (its originals were deleted: the
+    box holds the only copy, and undoing would take it out)."""
+    meta = _snapshot(box, job) / "meta.json"
+    data = _read(meta)
+    if data:
+        data["blocked"] = reason
+        _write(meta, data)
+
+
 def latest(box: Box) -> Optional[dict[str, Any]]:
     """The newest snapshot's record (the import that can be undone), or None."""
     home = _home(box)
@@ -162,6 +172,21 @@ def note_moves(box: Box, moved: Iterable[Iterable[str]]) -> None:
         return
     data["moved"] = [*data.get("moved", []), *pairs]
     _write(_snapshot(box, int(data["job"])) / "meta.json", data)
+
+
+def keep_file(box: Box, job: int, relative: str) -> None:
+    """A file of the box is about to be replaced by job `job` (a document reprocessed): keep it
+    as it is now, so undoing the job puts this version back."""
+    folder = _snapshot(box, job)
+    data = _read(folder / "meta.json")
+    source = box.root / relative
+    if not data or not source.is_file() or relative in data.get("kept", []):
+        return
+    target = folder / "kept" / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    data["kept"] = [*data.get("kept", []), relative]
+    _write(folder / "meta.json", data)
 
 
 def note_people_change(box: Box) -> None:
@@ -204,6 +229,13 @@ def restore(box: Box, job: int) -> dict[str, int]:
             there.parent.mkdir(parents=True, exist_ok=True)
             os.replace(here, there)
             _tidy(here.parent, root)
+            back += 1
+
+    for relative in data.get("kept", []):  # files the job replaced: their earlier version
+        saved, live = folder / "kept" / relative, inside(relative)
+        if live is not None and saved.is_file():
+            live.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(saved, live)
             back += 1
 
     before = set((folder / "before.txt").read_text(encoding="utf-8").splitlines())

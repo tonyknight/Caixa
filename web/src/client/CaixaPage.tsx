@@ -5,12 +5,13 @@ import { BoxPage } from './pages/BoxPage.tsx'
 import { ImportPage } from './pages/ImportPage.tsx'
 import { BrowsePage } from './pages/BrowsePage.tsx'
 import { JobsPage } from './pages/JobsPage.tsx'
+import { MaintenancePage } from './pages/MaintenancePage.tsx'
 import { PeoplePage } from './pages/PeoplePage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 import css from './caixa.module.css'
 
-export type Section = 'box' | 'import' | 'jobs' | 'people' | 'browse' | 'settings'
-const SECTIONS: Section[] = ['box', 'import', 'jobs', 'people', 'browse', 'settings']
+export type Section = 'box' | 'import' | 'maintenance' | 'jobs' | 'people' | 'browse' | 'settings'
+const SECTIONS: Section[] = ['box', 'import', 'maintenance', 'jobs', 'people', 'browse', 'settings']
 
 /** The Caixa page: a small navigation and one section at a time. */
 export function CaixaPage({ initial = 'box' }: { initial?: Section }) {
@@ -44,6 +45,7 @@ export function CaixaPage({ initial = 'box' }: { initial?: Section }) {
       </nav>
       {section === 'box' && <BoxPage onImport={() => setSection('import')} />}
       {section === 'import' && <ImportPage onShowJob={(id) => { setJob(id); setSection('jobs') }} onShowPeople={() => setSection('people')} />}
+      {section === 'maintenance' && <MaintenancePage onShowJob={(id) => { setJob(id); setSection('jobs') }} />}
       {section === 'jobs' && <JobsPage selected={job} onSelect={setJob} />}
       {section === 'people' && <PeoplePage />}
       {section === 'browse' && <BrowsePage />}

@@ -125,4 +125,44 @@ run('the People section, in a browser', () => {
       await browser.close()
     }
   }, 300_000)
+
+  it("adds a name and merges from the identity's own page", async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await openCaixa(browser, running)
+      await page.goto(`${running.base}/box/${encodeURI('People/Ana Cruz/Ana Cruz.html')}`)
+      await page.getByRole('heading', { name: 'Ana Cruz', level: 1 }).waitFor({ timeout: 30_000 })
+      const names = async (person: number) => ((await running.rpc('people.names', { person })).result.names as { value: string }[]).map(n => n.value)
+      const idOf = async (name: string) => ((await running.rpc('people.list')).result.people as { id: number; name: string }[]).find(p => p.name === name)?.id
+      const cruz = (await idOf('Ana Cruz'))!
+
+      // A name or handle for this identity, on a service it appears in.
+      await page.getByRole('button', { name: 'Names and handles' }).click()
+      await page.getByLabel('Add a name or handle').fill('Aninha Cruz')
+      await page.getByRole('button', { name: 'Add', exact: true }).click()
+      await page.getByText('Saved.', { exact: false }).waitFor({ timeout: 15_000 })
+      expect(await names(cruz)).toContain('Aninha Cruz')
+      await page.locator('.tool-panel li', { hasText: 'Aninha Cruz' }).waitFor()
+
+      // Once a filter is set, a search looks inside the texts of her items.
+      await page.locator('.years-toggles button').first().click()
+      await page.getByPlaceholder('Words in the messages, mails and documents…').fill('lindo')
+      await page.locator('.hits-panel').getByText('found inside the texts', { exact: false }).waitFor({ timeout: 30_000 })
+      await page.getByRole('button', { name: 'Reset' }).first().click()
+
+      // Merge her into another identity: type a few letters, choose, confirm.
+      expect((await running.rpc('people.link', { service: 'WhatsApp', identifier: 'Ana Dias', person: 'Ana Dias' })).ok).toBe(true)
+      await page.getByRole('button', { name: 'Merge into…' }).click()
+      await page.getByLabel('Merge into', { exact: true }).fill('dias')
+      page.once('dialog', dialog => { void dialog.accept() })
+      await page.locator('.tool-panel li button', { hasText: 'Ana Dias' }).click()
+      await page.getByText('Merged into Ana Dias.', { exact: false }).waitFor({ timeout: 15_000 })
+      const left = ((await running.rpc('people.list')).result.people as { name: string }[]).map(p => p.name)
+      expect(left).toContain('Ana Dias')
+      expect(left).not.toContain('Ana Cruz')
+      expect(await names((await idOf('Ana Dias'))!)).toContain('Aninha Cruz')  // her names went with her
+    } finally {
+      await browser.close()
+    }
+  }, 300_000)
 })

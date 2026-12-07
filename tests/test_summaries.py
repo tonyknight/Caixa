@@ -471,3 +471,15 @@ def test_an_old_boxs_endpoint_choice_becomes_automatic_once(box: Box) -> None:
 
 def test_settings_say_whether_apple_intelligence_is_ready(service: Service, apple: None) -> None:
     assert service.call("settings.get")["apple"]["ready"] is True
+
+
+def test_a_local_endpoint_uses_the_workers_setting() -> None:
+    """InterfaceUpdates 20261130-23 (D15)."""
+    from caixa import summaries
+
+    local = {"summaries.provider": "endpoint", "summaries.endpoint": "http://127.0.0.1:1234/v1",
+             "workers": 8}  # fmt: skip
+    remote = {**local, "summaries.endpoint": "https://api.example.com/v1"}
+    assert summaries.workers(local) == 8
+    assert summaries.workers(remote) == 4  # a service on the internet limits how fast it is asked
+    assert summaries.workers({**remote, "workers": 2}) == 2

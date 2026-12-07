@@ -107,3 +107,32 @@ def test_it_serves_the_box_says_where_and_stops_cleanly(
     assert result["code"] == 0
     assert "Stopped Caixa." in out.getvalue()
     assert not serve.state_path(home).exists()
+
+
+def test_the_link_is_still_said_while_a_job_has_taken_over_standard_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A job running when the box opens (the pages drawn again after an update) takes over
+    `sys.stdout` for as long as it runs; the link must still reach the terminal."""
+    import sys
+
+    monkeypatch.setenv("CAIXA_HOME", str(tmp_path / "home"))
+    made = Service(roots=[tmp_path])
+    made.box_create(str(tmp_path / "Box"), name="Served box", owner=family.OWNER.name)
+    made.close()
+    opened = Service.box_open
+
+    def opening(self: Service, path: str):  # type: ignore[no-untyped-def]
+        sys.stdout = io.StringIO()  # (what a job's log does while it runs)
+        return opened(self, path)
+
+    monkeypatch.setattr(Service, "box_open", opening)
+    real = sys.stdout
+    try:
+        code = serve.run(
+            serve.Options(box=str(tmp_path / "Box"), no_browser=True), until=lambda: True
+        )
+    finally:
+        sys.stdout = real
+    assert code == 0
+    assert "Open this link in your web browser: http://127.0.0.1:" in capsys.readouterr().out

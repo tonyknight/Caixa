@@ -26,8 +26,9 @@ run('Caixa served by `caixa serve`', () => {
 
   afterAll(async () => { await running?.stop() })
 
-  it('serves the routes only to the signed-in owner on this computer', async () => {
-    expect((await fetch(`${base}/api/caixa/status`)).status).toBe(401)
+  it('serves the routes to any browser on this computer, and to no page of another site', async () => {
+    expect((await fetch(`${base}/api/caixa/status`)).status).toBe(200)  // (no signing in)
+    expect((await fetch(`${base}/api/caixa/status`, { headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
     const status = await get('/api/caixa/status')
     expect(status.status).toBe(200)
     expect(await status.json()).toEqual({ worker: 'running', shell: true })

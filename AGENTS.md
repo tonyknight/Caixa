@@ -260,3 +260,11 @@ These rules apply to every contributor, human or AI.
 
 - Never commit real personal data. Tests use the synthetic fixture
   family only.
+
+### Long jobs
+
+- Long jobs always use several workers wherever the work can be shared
+  out: as many at once as the Workers setting. Never wait on a model,
+  the network or the disk one item at a time. Keep only what must be
+  serial (database writes, file moves, logs) on one thread
+  (`caixa.parallel.in_parallel`).

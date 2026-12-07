@@ -261,7 +261,15 @@ def test_nothing_in_the_box_is_named_by_a_hash(
     ]
     assert visible and not [p for p in visible if re.search(r"[0-9a-f]{32,}", p)]
     top = {p.split("/")[0] for p in visible}
-    assert top <= {"People", "Groups", "Mail", "Inbox", "README.md", "index.html"}
+    assert top <= {
+        "People",
+        "Groups",
+        "Mail",
+        "Inbox",
+        "README.md",
+        "index.html",
+        ".data",
+    }  # (.data: the index's pieces)
 
 
 def test_whatsapp_media_is_filed_under_the_person(
@@ -457,7 +465,7 @@ def test_the_registry_finds_the_six_through_the_entry_point() -> None:
 
     registry = discover()
     assert registry.problems == []
-    assert sorted(c.info.id for c in registry.all()) >= IDS
+    assert set(IDS) <= {c.info.id for c in registry.all()}
     assert [c["id"] for c in registry.describe() if c["id"] in IDS] == [
         c.info.id for c in registry.all() if c.info.id in IDS
     ]

@@ -54,6 +54,11 @@ class Preview:
     warnings: list[str] = field(default_factory=list)
 
 
+class Cancelled(Exception):
+    """A person stopped the task (raised from its progress callback). A stage that carries on
+    past its own errors lets this one through."""
+
+
 @dataclass(frozen=True)
 class Progress:
     stage: str  # a short machine-readable step: "reading", "importing", "rendering", …
@@ -75,6 +80,9 @@ class RunResult:
     #: Files that changed place in the box, as (from, to) relative to it (a person was named and
     #: their files followed). Caixa keeps this for undo; it is not shown.
     moved: list[tuple[str, str]] = field(default_factory=list)
+    #: Originals deleted from where they were found, once their copy in the box was checked (a PDF
+    #: import that was asked to). Such an import cannot be undone: the box holds the only copy.
+    originals_removed: int = 0
 
 
 @runtime_checkable

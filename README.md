@@ -101,7 +101,42 @@ attachments, reactions); its **attachments are filed** under dated names next to
 **stored under stable IDs**; handles (phone numbers, addresses, usernames) are **matched to people**;
 **pages are drawn**, one per person and year; and the **master database** is updated to say which page
 shows each item. How each step works, and what happens to attachments in particular, is described in
-[`docs/Documentation/Collector.md`](docs/Documentation/Collector.md).
+[`docs/Documentation/Collector.md`](docs/Documentation/Collector.md). How Caixa names the files it
+files in a box (`(DATE) Title - Author.ext`) is set out in
+[`docs/Archival names.md`](docs/Archival%20names.md).
+
+**PDF documents** (Phase 1.5 - PDF) have their own collector, `pdf`. It takes a PDF, a folder
+of them or a zip, and never changes the originals. Each file is:
+
+1. hashed, and skipped if the box already has it;
+2. inspected page by page;
+3. given an invisible text layer on its scanned pages, on your own computer (OCRmyPDF and
+   Tesseract), and checked against the original before that copy is kept;
+4. filed as `Documents/PDF/<year>/<author>/(date) Title - Author.pdf`.
+
+A model on your computer (Apple Intelligence, or an endpoint such as LM Studio) reads each document
+to say what it is, who issued it and when. Every answer is checked against the pages. Only a
+confident one renames and files the document; the rest wait for you, and a document whose author or
+date can't be worked out waits in `Documents/PDF/Unrecognized/`. Each year and author has a page of
+cards, and each card opens its PDF over the page.
+
+Served by `caixa serve`, the documents can be searched by their words (scans too) and by meaning,
+corrected, tagged, and asked questions: the model answers from the pages it is given and cites
+document and page, and an answer citing anything else is refused. Authors and people named who are
+people of the box show the documents on their person pages. See
+[PDF documents](docs/Documentation/Collector.md#pdf-documents).
+
+A library you have named well (`(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf`) is the preferred
+way to bring in many PDFs: the name is the truth, no OCR or model touches the file, and each original is
+deleted once it is filed. What is left is what was never named. The **Maintenance** tab (and `caixa library`) has
+two jobs. **Name leftover PDFs**: point it at the folder, press *Look for names*, and Caixa proposes a name for each
+leftover from its name, the dates and names written inside it, the PDF's own properties and, if you set one, a model on
+this computer; you see what was found in three groups with the evidence, tick the ones you trust, and *Rename and
+import* does both in one step (renaming in place never overwrites another file); what is left is shown, and you name
+those by hand and look again. **Improve PDFs already in Caixa**: see by identity who needs OCR, a summary or search by
+meaning, with the time for your Workers setting, and run it for the identities you choose; summaries are tried on up
+to 100 documents first and kept only when you like them. Neither changes a document's name, date, author, tags or
+folder.
 
 **Two databases, on purpose.** Chattr keeps its own working store (`chattr.sqlite`), so it can run
 standalone and iterate quickly. Caixa's **master database** (`caixa.sqlite`) is the source of truth: one
@@ -119,11 +154,13 @@ attachment of their own database, never by writing into each other.
   People/          <Person>/<Person>.html (everything, one page), <Source>/Attachments/(date) time sender.ext,
                    Mail/<Account>/(date) subject.html (a page per conversation) + Attachments/
   Groups/          <Group>/  the same, for group conversations
+  Documents/       PDF/PDF.html (every document), PDF/<year>/<author>/(date) Title - Author.pdf and
+                   <author>.html (its cards), PDF/Unrecognized/ (what waits for an author or a date)
   Inbox/           drop exports here
   .caixa/          Caixa's own working files: the databases, logs, working copies
 ```
 
-Photos, video and documents will be their own domain with their own tool: a later project.
+Photos and video will be their own domain with their own tool: a later project.
 
 ## Part 2: A personal model
 
@@ -167,8 +204,8 @@ small web server, and opens the browser on it. Nothing else needs to be installe
 
 ```
  browser ──► caixa serve (Python, 127.0.0.1 only) ──► service layer ──► collectors, master database, box
-           sign-in link, session cookie,            the same calls the command line and
-           Host and Origin checks                   `caixa worker` use
+           Host and Origin checks,                  the same calls the command line and
+           no other site answered                   `caixa worker` use
 ```
 
 The window is the Caixa page: create or open a box, then Import, Jobs, People, Browse and Settings,
@@ -197,9 +234,9 @@ is planned.
 - **Updating a box is just importing.** Importing a newer export adds only what is new, and the pages are
   redrawn; there is no "upgrade the archive" step.
 
-**Privacy of the window.** It listens on this computer only; the sign-in link carries a secret
-ticket, shown only in the terminal (and in Caixa's own folder, readable only by you); requests are not
-logged. A read-only mode (`caixa worker --read-only`) already exists as the groundwork for a
+**Privacy of the window.** It listens on this computer only, answers only requests that name its own
+address, and does not answer a page of another site; there is no sign-in, so its address opens in any
+browser on this computer. Requests are not logged. A read-only mode (`caixa worker --read-only`) already exists as the groundwork for a
 **presentation mode**: a box opened for reading, on a port of its own, in which nothing can be changed.
 
 ## Where the project is
@@ -210,20 +247,26 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | --- | --- |
 | **Message collectors** (iMessage, WhatsApp, Messenger/Instagram, mail, Google Voice, voicemail) | Built and tested against synthetic exports in every format; iMessage, Messenger, Google Voice, iPhone voicemail and mail also tried by the maintainer on real exports |
 | **Mail without the noise** (Phase 1.5): read an mbox, Clean mail, Sort mail, import the chosen conversations, summaries (Apple Intelligence first), the Reduced mbox; changes on the people page drawn together with **Update the pages** | Built, tested on a synthetic noisy mailbox and in a real browser, and used by the maintainer on real mailboxes in a box of 48,000 pages |
+| **PDF documents** (Phase 1.5 - PDF): import, OCR of scans, validation, archival names by year and author, reading by a local model with checked evidence, review and corrections, tags, search by words and by meaning, Ask with checked citations, documents on person pages | Built, tested on a synthetic family of PDFs and in a real browser; to be tried by the maintainer on a Mac with real documents |
+| **PDF maintenance** (Istanbul/PDF-Maintenance): a Maintenance tab with two jobs: name leftover PDFs (look for names, review in groups with evidence, rename and import in one step) and improve the PDFs already in Caixa (OCR, summaries tried before kept, search by meaning, by identity, with every worker) | Built, tested on synthetic PDFs and in a real browser; to be tried by the maintainer on a copy of the real library |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
 | **Browser interface**: create a box, import wizard, jobs, people, browse, settings, Clean mail and Sort mail | Built, and tested in a real browser against the real `caixa serve` |
+| **The box's pages** (InterfaceUpdates): a dashboard, the index with every identity as a tile whatever its source (Business is a category), filter, sort, Names to match (with Match all that have a suggestion), find, identity pages with a left bar and one calendar, the PDF page as a list of documents by category; the same from disk, with Caixa running and read-only; the index small at 5,000 identities and 20,000 mail conversations | Built, each screen approved by the maintainer from screenshots; tested in a real browser; to be tried on the maintainer's real box and in Safari |
 | **Chattr's own browser page** (`chattr-cli serve`) | Built |
-| **Search index, personal model, the heirs' "Ask" experience** | Planned |
-| **Presentation mode** (read-only, its own port), **Docker image** | Planned (a read-only service exists) |
-| **More sources** (Slack, Telegram, Google Chat, photos, documents) | Planned |
+| **Search index and Ask** for documents | Built (full text and meaning, for PDFs) |
+| **Search inside messages and mail** (full text, from the find box and an identity's page) | Built |
+| **Personal model, the heirs' "Ask" experience** | Planned |
+| **Read-only** (`caixa serve --read-only`: no tool on any page, every change refused), **Presentation mode** on its own port, **Docker image** | Read-only built; the rest planned |
+| **More sources** (Slack, Telegram, Google Chat, photos, other document formats) | Planned |
 | **Windows** | Untested |
 
 The known gaps of the collectors (for example, that iMessage attachments still in iCloud cannot be
 fetched) are listed in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#known-limitations).
 Each project's briefing, requirements and ticket history are in
 [`docs/ai/Istanbul/Phase1-Collector/`](docs/ai/Istanbul/Phase1-Collector/) and
-[`docs/ai/Istanbul/Phase 1.5 - Mbox/`](docs/ai/Istanbul/Phase%201.5%20-%20Mbox/).
+[`docs/ai/Istanbul/Phase 1.5 - Mbox/`](docs/ai/Istanbul/Phase%201.5%20-%20Mbox/) and
+[`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/).
 
 ## Installation
 
@@ -240,6 +283,10 @@ macOS is the target for iMessage. Windows is untested (and `caixa serve` does no
 | **FFmpeg** | recommended | Files recordings (voicemail, voice notes) as `.m4a`, which every browser plays; without it they are kept in their original format. Also prepares audio for local speech-to-text. |
 | **A local speech model** | optional | To transcribe voicemail: whisper.cpp's `whisper-cli` and a model file, or the `faster-whisper` package and a model folder. Caixa never downloads a model. |
 | **A translation model** | optional | Any OpenAI-compatible service: one on your own computer (for example Ollama at `http://localhost:11434/v1`) or a paid one (OpenRouter, DeepSeek) with your API key. Off until you turn it on; set it up and test it in Settings. |
+| **PyMuPDF** | PDF documents | Installed with Caixa. It is licensed under the AGPL-3.0 (see [`NOTICE`](NOTICE)). |
+| **OCRmyPDF, Tesseract and Ghostscript** | optional, for scanned PDFs | Give scanned pages a searchable text layer. Install with `pip install -e ".[ocr]"` plus your package manager (`brew install ocrmypdf` on a Mac brings all three; `apt install tesseract-ocr ghostscript`). Install each language you need (for Portuguese, `tesseract-ocr-por`) and set them in Settings, Documents. `caixa doctor` says what is found. Without them, scans are kept and wait for OCR. |
+| **A local model for documents** | optional | The summaries' model (Apple Intelligence on a Mac, or an OpenAI-compatible endpoint on your computer such as LM Studio) reads documents and answers questions about them. Documents are never sent to a service on the internet. Without it, documents are filed by what their file names and properties say. |
+| **An embedding model** | optional | For search by meaning: an embedding model the same endpoint serves, named in Settings, Documents. |
 | **macOS "Full Disk Access"** | iMessage only | macOS lets a program read `~/Library/Messages/chat.db` only after you allow it in System Settings, Privacy & Security. Caixa opens the database read-only. |
 
 The command-line collectors need only Python. Everything in the table marked optional can be added
@@ -247,13 +294,33 @@ later.
 
 ### Install
 
-From a checkout of this repository:
+From a checkout of this repository, the install script does everything in one go:
 
 ```bash
 git clone https://github.com/tonyknight/Caixa.git
 cd Caixa
+./tools/install.sh
+source .venv/bin/activate
+```
+
+It installs ExifTool, FFmpeg, and OCRmyPDF with Tesseract and Ghostscript, using Homebrew on a Mac
+or apt on Debian and Ubuntu; on other systems it says what to install. It then makes `.venv`,
+installs Chattr and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
+
+Its options:
+
+- `--languages "eng por"`: Tesseract's languages for scanned PDFs (English alone by default);
+- `--dev`: also the test tools and the window's Node packages;
+- `--no-system`: Python only;
+- `--dry-run`: show the steps and do nothing.
+
+`./tools/install.sh --help` lists every option.
+
+By hand, the Python part is:
+
+```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e tools/chattr -e .
+pip install -e tools/chattr -e ".[ocr]"
 ```
 
 Both packages go in one command, **Chattr first**: Caixa depends on Chattr by name, and an
@@ -264,7 +331,7 @@ Check it worked:
 
 ```bash
 caixa --version         # caixa 0.5.1
-caixa collectors        # lists the six collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail)
+caixa collectors        # lists the collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail, PDF documents)
 ```
 
 Then start the browser interface:
@@ -293,6 +360,11 @@ caixa mail clean ~/Downloads/takeout.zip --write --box ~/Our\ Box         #   cl
 caixa mail senders "(2026-11-20) All mail [Cleaned].mbox" --box ~/Our\ Box  #   sort,
 caixa mail import "(2026-11-20) All mail [Cleaned].mbox" --box ~/Our\ Box   #   import,
 caixa mail reduce "(2026-11-20) All mail [Cleaned].mbox" --box ~/Our\ Box   #   and keep the rest
+caixa import pdf ~/Downloads/Statements --box ~/Our\ Box     # PDFs: a file, a folder or a zip
+caixa documents review --box ~/Our\ Box                       # what waits for you, and why
+caixa documents update ID --author "Águas do Vale" --date 2024-03 --box ~/Our\ Box
+caixa documents search "água 2024" --box ~/Our\ Box
+caixa documents ask "How much was the March water bill?" --box ~/Our\ Box
 ```
 
 Set `CAIXA_BOX` (or run inside the box) to leave out `--box`. Drop exports into the box's `Inbox/`
@@ -301,7 +373,7 @@ folder if you prefer; it is listed in the interface.
 `caixa worker [--box PATH] [--read-only]` serves the same operations over standard input and
 output as JSON-RPC 2.0, one JSON object per line. That is how the browser interface talks to
 Python; it is not a network service. Its methods (`box.*`, `collectors.list`, `import.*`,
-`jobs.*`, `mail.*`, `people.*`, `browse.*`, `files.list`, `inbox.list`, `settings.*`), notifications
+`jobs.*`, `mail.*`, `documents.*`, `people.*`, `browse.*`, `files.list`, `inbox.list`, `settings.*`), notifications
 (`job.progress`, `job.finished`, `inbox.changed`) and error codes are described at the top of
 [`caixa/worker.py`](caixa/worker.py). With `--read-only`, every method that would change the box is
 refused, and nothing is written.
@@ -315,7 +387,8 @@ caixa serve --stop               # stops it (from any terminal; Control-C works 
 ```
 
 `caixa serve` listens on `127.0.0.1` only, on any free port unless you give `--port`. It opens the
-browser with a sign-in link; a browser without it sees only a page saying to use the link. Run
+browser on its address (the printed `http://127.0.0.1:…/`, which any browser on this computer can open: paste it
+into another to try the window there; `--no-browser` only prints it). Run
 `caixa serve` again while it runs and it opens the same window instead of starting another; it
 remembers what is running in its own folder (`~/.local/share/caixa`, or `~/Library/Application
 Support/Caixa` on a Mac). Progress of each import is shown in the terminal as it goes.
@@ -335,6 +408,8 @@ again and you land where you were; `caixa serve` reopens your last box (or pass 
 wanted, and `caixa doctor` (or **Create a report** in the browser) makes a report you can paste, with
 no names, numbers or messages in it. Details are in
 [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#when-something-does-not-work).
+
+**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, and a page for the PDFs. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
 
 ## Chattr and its mirror
 

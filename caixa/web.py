@@ -4,8 +4,6 @@
 request) and calls the service layer in-process, so running Caixa needs neither Node.js nor DeepSeek
 Harness. It serves:
 
-- `GET  /sign-in?ticket=…`   the link `caixa serve` prints and opens: sets the session cookie, then
-                              goes to `/`. Nothing else answers without that cookie;
 - `GET  /`, `/app/…`         Caixa's window (built from `web/src` into `caixa/data/web`);
 - `GET  /mail/clean|sort`    the same page, showing the Clean mail or Sort mail window;
 - `POST /api/caixa/rpc`      `{"method": "box.status", "params": {}}` → `{"ok": true, "result": …}`
@@ -17,8 +15,9 @@ Harness. It serves:
                               are refused).
 
 Protection: it listens on 127.0.0.1 only; a request must name this computer and port in its Host
-header (against DNS rebinding); everything but the sign-in link needs the session cookie (HttpOnly,
-SameSite=Strict); a change (POST) must be JSON, and come from this window when it says where from.
+header (against DNS rebinding); a request another site makes in the browser (`Sec-Fetch-Site`) is
+refused; a change (POST) must be JSON, and come from this window when it says where from. There is
+no sign-in: the address opens in any browser on this computer.
 Box files are sent under a Content-Security-Policy that admits no scripts but the pages' own (by
 their hashes) and `nosniff`; audio and video answer `Range` requests so they can seek.
 
@@ -30,22 +29,19 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import hmac
 import io
 import json
 import mimetypes
 import queue
 import re
-import secrets
 import threading
 import traceback
 import sys
 from http import HTTPStatus
-from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from caixa.service import Service, ServiceError
 from caixa.worker import INTERNAL, INVALID_PARAMS, REFUSED, UNKNOWN_METHOD, Worker
@@ -53,7 +49,6 @@ from caixa.worker import INTERNAL, INVALID_PARAMS, REFUSED, UNKNOWN_METHOD, Work
 #: Caixa's window, as built by `web/scripts/build-app.mjs`.
 APP = Path(__file__).resolve().parent / "data" / "web"
 APP_FILES = {"app.js": "text/javascript", "app.css": "text/css"}
-COOKIE = "caixa_session"
 #: The mail windows (Clean mail, Sort mail): Caixa's page at their own addresses, opened in a window
 #: of their own; the page picks what to show by its address.
 MAIL_WINDOWS = ("/mail/clean", "/mail/sort")
@@ -63,8 +58,13 @@ HEARTBEAT = 15.0
 CHUNK = 1 << 20
 #: Files shown in the browser; anything else is offered as a download.
 INLINE = re.compile(
-    r"^(text/html|text/plain|image/(png|jpeg|gif|webp|bmp|avif)|audio/[\w.+-]+|video/[\w.+-]+)$"
+    r"^(text/html|text/plain|application/pdf|image/(png|jpeg|gif|webp|bmp|avif)|audio/[\w.+-]+|"
+    r"video/[\w.+-]+)$"
 )
+#: A PDF is not one of the box's pages: it is drawn by the browser's own viewer, which a page's
+#: policy (no plugins, no scripts but the pages') would stop. It may be shown only by the box's own
+#: pages (in the document overlay) and on its own.
+PDF_CSP = "frame-ancestors 'self'"
 
 APP_CSP = "; ".join(
     [
@@ -78,9 +78,14 @@ APP_CSP = "; ".join(
 #: The scripts the box's pages carry inline (Chattr's templates), and how each begins: its first
 #: words have not changed between versions, so a page drawn with an older one is recognised.
 PAGE_SCRIPTS = (
-    ("lightbox.js", b"/* Pictures, full size"),
-    ("index.js", b"/* The box's index:"),
-    ("conversation.js", b"/* Conversations, over the page"),
+    ("lightbox.js", b"/* Pictures, full size", "chattr"),
+    ("index.js", b"/* The box's index:", "chattr"),
+    ("conversation.js", b"/* Conversations, over the page", "chattr"),
+    ("person.js", b"/* A person's page:", "chattr"),
+    ("find.js", b"/* The box's find box:", "chattr"),
+    ("document.js", b"/* Documents, over the page", "caixa"),
+    ("documents-index.js", b"/* The documents' index", "caixa"),
+    ("document-edit.js", b"/* Documents, corrected by their owner", "caixa"),
 )
 #: The scripts sit at the end of a page; only this much of its end is looked at.
 SCRIPT_TAIL = 512 * 1024
@@ -91,17 +96,20 @@ def page_scripts() -> list[tuple[bytes, bytes]]:
     includes it, without its last newline."""
     import chattr
 
-    templates = Path(chattr.__file__).resolve().parent / "templates"
+    folders = {
+        "chattr": Path(chattr.__file__).resolve().parent / "templates",
+        "caixa": Path(__file__).resolve().parent / "documents" / "templates",
+    }
     found = []
-    for name, start in PAGE_SCRIPTS:
-        text = (templates / name).read_bytes()
+    for name, start, where in PAGE_SCRIPTS:
+        text = (folders[where] / name).read_bytes()
         found.append((start, text[:-1] if text.endswith(b"\n") else text))
     return found
 
 
 def page_script_hashes() -> list[str]:
     """The SHA-256 of each script the box's pages carry (Chattr's lightbox, index and conversation
-    scripts), in the form a Content-Security-Policy takes."""
+    scripts, Caixa's document overlay), in the form a Content-Security-Policy takes."""
     return [
         "sha256-" + base64.b64encode(hashlib.sha256(text).digest()).decode()
         for _, text in page_scripts()
@@ -207,8 +215,6 @@ class CaixaServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), _Handler)
         self.service = service
         self.port = int(self.server_address[1])
-        self.secret = secrets.token_urlsafe(32)  # the session cookie's value
-        self.ticket = secrets.token_urlsafe(24)  # the sign-in link's
         self.box_policy = box_csp()
         self._streams: list["queue.Queue[Optional[str]]"] = []
         self._streams_lock = threading.Lock()
@@ -219,8 +225,8 @@ class CaixaServer(ThreadingHTTPServer):
 
     @property
     def link(self) -> str:
-        """The sign-in link: it carries the ticket, so it is shown to the owner and nobody else."""
-        return f"http://127.0.0.1:{self.port}/sign-in?ticket={self.ticket}"
+        """Caixa's address: it opens in any browser on this computer."""
+        return f"http://127.0.0.1:{self.port}/"
 
     def start(self) -> threading.Thread:
         self._watcher.start()
@@ -315,14 +321,10 @@ class _Handler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").lower()
         return host in {f"127.0.0.1:{self.server.port}", f"localhost:{self.server.port}"}
 
-    def _signed_in(self) -> bool:
-        cookie = SimpleCookie()
-        try:
-            cookie.load(self.headers.get("Cookie") or "")
-        except Exception:
-            return False
-        given = cookie.get(COOKIE)
-        return given is not None and hmac.compare_digest(given.value, self.server.secret)
+    def _from_elsewhere(self) -> bool:
+        """A page of another site asked (a browser says so in `Sec-Fetch-Site`; typing the address
+        or opening a bookmark says `none`): such a page must not read what Caixa holds."""
+        return (self.headers.get("Sec-Fetch-Site") or "same-origin").lower() not in {"same-origin", "none"}
 
     def _origin_ok(self) -> bool:
         origin = self.headers.get("Origin")
@@ -337,13 +339,8 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             self._text(HTTPStatus.MISDIRECTED_REQUEST, "This address is not Caixa's.")
             return False
-        if not self._signed_in():
-            self._page(
-                HTTPStatus.UNAUTHORIZED,
-                "Open Caixa from its link",
-                "This window is not signed in. Use the link <code>caixa serve</code> printed in "
-                "the terminal (run <code>caixa serve</code> again to open it).",
-            )
+        if self._from_elsewhere():
+            self._text(HTTPStatus.FORBIDDEN, "Caixa does not answer another site.")
             return False
         return True
 
@@ -354,8 +351,6 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
-        if url.path == "/sign-in":
-            return self._sign_in(url.query)
         if not self._admitted():
             return
         if url.path in ("/", "/index.html") or url.path in MAIL_WINDOWS:
@@ -373,6 +368,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._events()
         if url.path == "/box" or url.path.startswith("/box/"):
             return self._box_file(unquote(url.path[5:]) or "index.html")
+        if url.path.startswith("/library/"):
+            return self._library_file(url.path[9:])
         self._text(404, "Not found.")
 
     def do_POST(self) -> None:
@@ -417,21 +414,6 @@ class _Handler(BaseHTTPRequestHandler):
             status,
         )  # fmt: skip
 
-    # --- Signing in -------------------------------------------------------------------------
-
-    def _sign_in(self, query: str) -> None:
-        if not self._host_ok():
-            return self._text(HTTPStatus.MISDIRECTED_REQUEST, "This address is not Caixa's.")
-        given = parse_qs(query).get("ticket", [""])[0]
-        if not given or not hmac.compare_digest(given, self.server.ticket):
-            return self._page(
-                403,
-                "This link does not open Caixa",
-                "It may be from an earlier run. Run <code>caixa serve</code> again to get a new one.",
-            )
-        cookie = f"{COOKIE}={self.server.secret}; Path=/; HttpOnly; SameSite=Strict"
-        self._send(303, b"", "text/plain", {"Location": "/", "Set-Cookie": cookie})
-
     # --- Event stream -----------------------------------------------------------------------
 
     def _events(self) -> None:
@@ -466,12 +448,29 @@ class _Handler(BaseHTTPRequestHandler):
         except ServiceError as error:
             status = {"not_found": 404, "outside_roots": 403, "no_box": 404}.get(error.kind, 400)
             return self._text(status, str(error))
+        self._send_file(info)
+
+    def _library_file(self, name: str) -> None:
+        """A PDF of the library workbench, by the number the sidecar gave it, to show it over the review: only one
+        the sidecar lists under the folder that was scanned (anything else is 404, whatever the reason)."""
+        if not name.isdigit():
+            return self._text(404, "Not found.")
+        try:
+            info = self.server.service.call("library.file", {"id": int(name)})
+        except ServiceError:
+            return self._text(404, "Not found.")
+        self._send_file(info)
+
+    def _send_file(self, info: dict[str, Any]) -> None:
         file = Path(info["absolute"])
         mime = str(
             info.get("mime") or mimetypes.guess_type(file.name)[0] or "application/octet-stream"
         )
         size = int(info["size"])
-        extra = {"Content-Security-Policy": self.server.box_policy, "Accept-Ranges": "bytes"}
+        policy = PDF_CSP if mime == "application/pdf" else self.server.box_policy
+        extra = {"Content-Security-Policy": policy, "Accept-Ranges": "bytes",
+                 "Set-Cookie": "caixa-mode=" + ("read-only" if self.server.service.read_only else "writable")
+                 + "; Path=/; SameSite=Strict"}  # (the pages read it to show no tool when read-only)  # fmt: skip
         if not INLINE.match(mime):
             extra["Content-Disposition"] = "attachment; filename*=UTF-8''" + quote(
                 str(info["name"])

@@ -38,11 +38,12 @@ run('the first run, as `caixa serve` starts it', () => {
     expect(['rgb(236, 239, 244)', 'rgb(46, 52, 64)']).toContain(background)
   })
 
-  it('shows nothing to a browser that did not use the link', async () => {
-    const stranger = await browser.newPage()
+  it('opens in another browser from its address alone (there is no sign-in)', async () => {
+    const other = await browser.newContext()
+    const stranger = await other.newPage()
     const answer = await stranger.goto(running.base)
-    expect(answer.status()).toBe(401)
-    expect(await stranger.locator('body').innerText()).toContain('caixa serve')
-    await stranger.close()
+    expect(answer.status()).toBe(200)
+    await stranger.locator('[data-testid="caixa-page"]').waitFor({ timeout: 15_000 })
+    await other.close()
   })
 })

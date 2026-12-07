@@ -170,6 +170,81 @@ SCHEMA: dict[str, Any] = {
                 "When summaries use the translation endpoint, translation's yes is enough."
             ),
         },
+        "documents.enrich": {
+            "type": "boolean",
+            "default": True,
+            "title": "Read documents with a model on this computer",
+            "description": (
+                "After an import, each document is read by the summaries' model (Apple "
+                "Intelligence, or an endpoint on this computer) to say what it is, who issued it "
+                "and when, so it can be named and filed. Documents are never sent to a service "
+                "on the internet, whatever the summaries allow."
+            ),
+        },
+        "documents.mentions": {
+            "type": "boolean",
+            "default": False,
+            "title": "Link a document to the people it names",
+            "description": (
+                "Off: a document belongs to the identity of its author, and to the identities "
+                "your own tags name. On: it is also linked to every identity whose name the model "
+                "found written in it (an addressee, a signatory, a name in a list), shown as "
+                "\"names them\". Those matches are often not who the document is about."
+            ),
+        },
+        "documents.embedding_model": {
+            "type": "string",
+            "default": "",
+            "title": "Embedding model, for search by meaning",
+            "description": (
+                "The name of an embedding model the summaries' endpoint serves (on this computer, "
+                "such as one LM Studio has loaded). Documents' passages are turned into vectors so "
+                "search finds them by what they mean, not only by their words. Empty: search by "
+                "words only."
+            ),
+        },
+        "documents.ocr": {
+            "type": "boolean",
+            "default": True,
+            "title": "Make scanned PDFs searchable",
+            "description": (
+                "Pages that are pictures (scans) get an invisible text layer, on this computer, "
+                "so their words can be searched; the pages look as before and the original file "
+                "is never changed. Needs OCRmyPDF and Tesseract (on a Mac: brew install ocrmypdf)."
+            ),
+        },
+        "documents.ocr_languages": {
+            "type": "string",
+            "default": "eng",
+            "title": "Languages of scanned documents",
+            "description": (
+                "Tesseract's language codes, joined with + (eng, por, spa, fra, deu…), for "
+                "example eng+por. Each needs its language data installed."
+            ),
+        },
+        "documents.date_order": {
+            "type": "string",
+            "enum": ["auto", "mdy", "dmy"],
+            "default": "auto",
+            "title": "How dates in file names are written",
+            "description": (
+                "For a name like 04182024 or 12-07-2025 whose day and month could be either way. Automatic: learn "
+                "it from the other names in the folder (an 18 can only be a day) and guess nothing when they do "
+                "not say. Month first: 12-07-2025 is December 7th. Day first: it is July 12th."
+            ),
+        },
+        "documents.log_quotes": {
+            "type": "boolean",
+            "default": False,
+            "title": "Keep the model's quotes and replies in session logs",
+            "description": (
+                "Off by default. Each document import writes a session log in the box's .caixa "
+                "folder, saying what was decided about each document and why, with the values "
+                "found (author, date, title). When on, it also keeps the words the model quoted "
+                "from each page and its raw replies, to compare models. Page text, passages and "
+                "summaries are never written there."
+            ),
+        },
         "workers": {
             "type": "integer",
             "default": min(os.cpu_count() or 1, 12),

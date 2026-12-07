@@ -42,11 +42,6 @@ class Browser:
         connection.close()
         return reply.status, found, data
 
-    def sign_in(self, ticket: str) -> None:
-        status, headers, _ = self.ask("GET", f"/sign-in?ticket={ticket}", cookie=False)
-        assert status == 303 and headers["location"] == "/"
-        self.cookie = headers["set-cookie"].split(";")[0]
-
     def rpc(self, method: str, params: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         body = json.dumps({"method": method, "params": params or {}}).encode()
         status, _, data = self.ask(
@@ -63,37 +58,34 @@ def running(tmp_path: Path) -> Iterator[tuple[web.CaixaServer, Browser, Service]
     server = web.CaixaServer(service, 0, inbox_poll=0.2)
     server.start()
     browser = Browser(server.port)
-    browser.sign_in(server.ticket)
     yield server, browser, service
     server.stop()
     service.close()
 
 
-def test_it_listens_on_this_computer_only_and_the_link_carries_a_ticket(running) -> None:
+def test_it_listens_on_this_computer_only_and_its_address_opens_in_any_browser(running) -> None:
     server, _, _ = running
     assert server.server_address[0] == "127.0.0.1"
-    assert server.link.startswith(f"http://127.0.0.1:{server.port}/sign-in?ticket=")
+    assert server.link == f"http://127.0.0.1:{server.port}/"
 
 
-def test_nothing_answers_without_signing_in(running) -> None:
+def test_there_is_no_sign_in_any_browser_on_this_computer_is_answered(running) -> None:
     server, browser, _ = running
-    for path in ("/", "/app/app.js", "/api/caixa/status", "/box/index.html"):
-        status, _, page = browser.ask("GET", path, cookie=False)
-        assert status == 401, path
-        assert b"caixa serve" in page
-    status, _, _ = browser.ask("POST", "/api/caixa/rpc", b"{}", {"Content-Type": "application/json"}, cookie=False)  # fmt: skip
-    assert status == 401
-    status, _, _ = browser.ask("GET", "/sign-in?ticket=wrong", cookie=False)
-    assert status == 403
-    status, _, _ = browser.ask("GET", "/", headers={"Cookie": "caixa_session=guess"}, cookie=False)
-    assert status == 401
+    for path in ("/", "/app/app.js", "/api/caixa/status"):
+        status, _, _ = browser.ask("GET", path)
+        assert status == 200, path
+    status, _, _ = browser.ask("POST", "/api/caixa/rpc", b'{"method": "box.status", "params": {}}', {"Content-Type": "application/json"})  # fmt: skip
+    assert status == 200
+    assert browser.ask("GET", "/sign-in?ticket=old")[0] == 404  # (the old link opens nothing: the address does)
 
 
-def test_the_session_cookie_is_http_only_and_same_site(running) -> None:
-    server, browser, _ = running
-    _, headers, _ = browser.ask("GET", f"/sign-in?ticket={server.ticket}", cookie=False)
-    cookie = headers["set-cookie"]
-    assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Path=/" in cookie
+def test_a_page_of_another_site_is_not_answered(running) -> None:
+    _, browser, _ = running
+    for how in ("same-origin", "none"):  # (the window itself, or an address typed or bookmarked)
+        assert browser.ask("GET", "/", headers={"Sec-Fetch-Site": how})[0] == 200
+    for how in ("cross-site", "same-site"):
+        assert browser.ask("GET", "/", headers={"Sec-Fetch-Site": how})[0] == 403, how
+        assert browser.ask("GET", "/box/index.html", headers={"Sec-Fetch-Site": how})[0] == 403, how
 
 
 def test_another_host_name_is_refused_even_signed_in(running) -> None:
@@ -213,13 +205,43 @@ def test_page_script_hashes_are_those_of_the_templates_the_pages_carry() -> None
 
     import chattr
 
-    templates = Path(chattr.__file__).resolve().parent / "templates"
-    for name, listed in zip(
-        ("lightbox.js", "index.js", "conversation.js"), web.page_script_hashes(), strict=True
+    chattrs = Path(chattr.__file__).resolve().parent / "templates"
+    caixas = Path(web.__file__).resolve().parent / "documents" / "templates"
+    folders = {"chattr": chattrs, "caixa": caixas}
+    assert len(web.page_script_hashes()) == len(
+        web.PAGE_SCRIPTS
+    )  # (one hash for each script, in order)
+    for (name, _start, where), listed in zip(
+        web.PAGE_SCRIPTS, web.page_script_hashes(), strict=True
     ):
-        text = (templates / name).read_text(encoding="utf-8").removesuffix("\n")
+        folder = folders[where]
+        text = (folder / name).read_text(encoding="utf-8").removesuffix("\n")
         digest = base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
         assert listed == f"sha256-{digest}"
+
+
+def test_a_box_file_says_whether_the_box_is_open_read_only(tmp_path: Path) -> None:
+    """The pages read it to offer no tool that changes the box (the service refuses the change anyway)."""
+    for read_only, mode in ((False, "writable"), (True, "read-only")):
+        folder = tmp_path / mode
+        folder.mkdir()
+        Service(roots=[folder]).box_create(
+            str(folder / "Box"), name="Web box", owner=family.OWNER.name
+        )
+        (folder / "Box" / "page.html").write_text("<p>x</p>", encoding="utf-8")
+        service = Service(read_only=read_only, roots=[folder])
+        service.box_open(str(folder / "Box"))
+        server = web.CaixaServer(service, 0, inbox_poll=0.2)
+        server.start()
+        try:
+            browser = Browser(server.port)
+            _, headers, _ = browser.ask("GET", "/box/page.html")
+            assert f"caixa-mode={mode};" in headers["set-cookie"]
+            status = browser.rpc("box.status")
+            assert status["result"]["read_only"] is read_only
+        finally:
+            server.stop()
+            service.close()
 
 
 def test_notifications_reach_an_open_event_stream(running) -> None:
@@ -329,3 +351,103 @@ def test_a_connection_the_browser_closes_is_not_printed(running, capsys) -> None
     except ValueError:
         server.handle_error(None, ("127.0.0.1", 50094))
     assert "something else went wrong" in capsys.readouterr().err
+
+
+# --- PDFs (ticket 20261124-15) ---------------------------------------------------------------------
+
+
+def test_a_pdf_is_shown_by_the_browser(running, tmp_path: Path) -> None:
+    _, browser, _ = running
+    folder = tmp_path / "Box" / "Documents" / "PDF" / "2024" / "Banco Atlântico"
+    folder.mkdir(parents=True)
+    pdf = b"%PDF-1.4\n" + bytes(range(256)) * 8
+    (folder / "(2024-11-30) Checking Statement - Banco Atlântico.pdf").write_bytes(pdf)
+    path = "/box/Documents/PDF/2024/Banco%20Atl%C3%A2ntico/(2024-11-30)%20Checking%20Statement%20-%20Banco%20Atl%C3%A2ntico.pdf"
+    status, headers, body = browser.ask("GET", path)
+    assert status == 200 and body == pdf
+    assert headers["content-type"] == "application/pdf"
+    assert "content-disposition" not in headers  # shown, not downloaded
+    assert headers["content-security-policy"] == web.PDF_CSP
+    assert "frame-ancestors 'self'" in web.PDF_CSP and "script-src" not in web.PDF_CSP
+    assert headers["x-content-type-options"] == "nosniff" and headers["accept-ranges"] == "bytes"
+    status, headers, part = browser.ask("GET", path, headers={"Range": "bytes=0-7"})
+    assert status == 206 and part == b"%PDF-1.4"
+
+
+def test_the_document_script_begins_as_listed() -> None:
+    names = [name for name, *_ in web.PAGE_SCRIPTS]
+    assert names[-3:] == ["document.js", "documents-index.js", "document-edit.js"]
+    for name, start, text in zip(
+        names, (s for _, s, *_ in web.PAGE_SCRIPTS), (t for _, t in web.page_scripts())
+    ):
+        assert text.startswith(start), name
+
+
+def test_a_page_with_an_older_document_script_gets_the_current_one(running, tmp_path: Path) -> None:
+    _, browser, _ = running
+    box = tmp_path / "Box" / "Documents" / "PDF" / "2024"
+    box.mkdir(parents=True, exist_ok=True)
+    old = "/* Documents, over the page: an older version */ var x = 1;"
+    (box / "Banco.html").write_text(f"<p>cards</p><script>{old}</script>", encoding="utf-8")
+    status, headers, page = browser.ask("GET", "/box/Documents/PDF/2024/Banco.html")
+    assert status == 200 and old.encode() not in page
+    current = dict(web.page_scripts())[b"/* Documents, over the page"]
+    assert current in page
+
+
+def test_every_method_can_be_asked_for_over_the_web() -> None:
+    """The web server refuses a method name with an underscore or a digit: none of ours has one."""
+    from caixa import web
+    from caixa.service import Service
+
+    refused = [name for name in Service.METHODS if not web.METHOD_NAME.match(name)]
+    assert refused == []
+
+
+def _library(running, tmp_path: Path) -> Path:
+    """A folder of leftover PDFs, scanned: the sidecar lists them."""
+    import pymupdf
+
+    _, _, service = running
+    folder = tmp_path / "pdfs"
+    folder.mkdir()
+    for name in ("Receipt.pdf", "(2024-03-12) Bill (Rui Pereira).pdf"):
+        document = pymupdf.open()
+        document.new_page().insert_text((72, 72), name)
+        document.save(folder / name)
+        document.close()
+    job = service.call("library.scan", {"folder": str(folder)})
+    assert service.wait(job["id"], 60)["status"] == "done"
+    return folder
+
+
+def test_library_pdfs_are_served_by_number_only_while_the_sidecar_lists_them(running, tmp_path: Path) -> None:
+    _, browser, service = running
+    folder = _library(running, tmp_path)
+    files = {f["name"]: f["id"] for f in service.call("library.status", {})["files"]}
+    status, headers, body = browser.ask("GET", f"/library/{files['Receipt.pdf']}")
+    assert status == 200 and body == (folder / "Receipt.pdf").read_bytes()
+    assert headers["content-type"] == "application/pdf" and "content-disposition" not in headers
+    status, headers, part = browser.ask("GET", f"/library/{files['Receipt.pdf']}", headers={"Range": "bytes=0-3"})
+    assert status == 206 and part == b"%PDF"
+    for path in ("/library/", "/library/999", "/library/abc", "/library/1/../2", "/library/-1", f"/library/{files['Receipt.pdf']}x"):
+        status, _, _ = browser.ask("GET", path)
+        assert status == 404, path
+
+
+def test_a_library_pdf_is_refused_to_another_site_and_when_it_is_no_longer_in_its_folder(running, tmp_path: Path) -> None:
+    _, browser, service = running
+    folder = _library(running, tmp_path)
+    number = service.call("library.status", {})["files"][0]["id"]
+    status, _, _ = browser.ask("GET", f"/library/{number}", headers={"Sec-Fetch-Site": "cross-site"})
+    assert status == 403
+    status, _, _ = browser.ask("GET", f"/library/{number}", headers={"Host": "evil.example"})
+    assert status in (403, 421)
+    first = service.call("library.status", {})["files"][0]
+    (folder / first["name"]).unlink()  # (gone from the folder: nothing to serve)
+    status, _, _ = browser.ask("GET", f"/library/{number}")
+    assert status == 404
+    link = folder / first["name"]
+    link.symlink_to(tmp_path / "Box" / ".caixa" / "owner.json")  # (a link to the box's own data)
+    status, _, body = browser.ask("GET", f"/library/{number}")
+    assert status == 404 and b"owner" not in body

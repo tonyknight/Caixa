@@ -11,6 +11,7 @@ together.
 - [Timeline](#timeline)
 - [Phase 1: Collectors](#phase-1-collectors-2026-11-01-to-2026-11-19)
 - [Phase 1.5: Mail without the noise](#phase-15-mail-without-the-noise-2026-11-19-to-2026-11-24)
+- [Phase 1.5 - PDF: Documents](#phase-15---pdf-documents-2026-11-24-to-2026-11-30)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -85,6 +86,16 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-11-22 | Hot fixes from daily use: redraws on new templates, selection and nested categories, the AI benchmark, Apple Intelligence first, merge by drag, mail by account and folder, undecodable characters. |
 | 2026-11-23 | Deleted people's mail, the calendar at the top, merging anywhere, an attachment race, the work bar, and the redraw made fast and batched. |
 | 2026-11-24 | Phase 1.5 complete: 46 tickets, **release 0.5.1** merged to `working` and `main`. Next: PDF support. |
+| 2026-11-24 | Phase 1.5 - PDF planned and built: 23 tickets on `2026-Istanbul/Phase1.5-PDF`, tested on synthetic PDFs; waiting for the maintainer's Mac. |
+| 2026-11-25 | First real PDF imports on the Mac (about 150 PDFs): four hot fixes, among them the missing PDF card, numpy, errors that no longer end an import, and the session log. |
+| 2026-11-27 | `caixa documents prepare` to compare Apple Intelligence with a local model on real PDFs (Gemma so far), and author knowledge learned from corrections. |
+| 2026-11-28 | `prepare --organized`: owners' well-named PDFs keep their names, only a wrong date is replaced, and their authors and tags become the first whitelist. |
+| 2026-11-28 | `prepare` folded into the import (D31, five tickets); `prepare` becomes its dry run, writing a preview at the box's root. |
+| 2026-11-29 → 11-30 | The first full import (about 2,100 well-named PDFs): four hot fixes (authors and tags read wherever a name holds them, identical files, the source's metadata kept, OCRmyPDF's messages kept). |
+| 2026-11-30 | Phase 1.5 - PDF complete: 39 tickets, merged to `working`. A design session for the box's pages at scale and identities opens `Istanbul/InterfaceUpdates`. |
+| 2026-12-01 | InterfaceUpdates restarted: tickets 06–21 of the first attempt withdrawn (they replaced Chattr's pages instead of extending them); D16–D22; the maintainer revises the mockups; a new board of 12 tickets, each stopping at a screenshot gate. |
+| 2026-12-01 → 12-02 | InterfaceUpdates built and approved ticket by ticket: sidebar, dashboard, kinds, filter and sort, identity page, PDF page, index at scale, Names to match, find, read-only; full-text search of messages. |
+| 2026-12-02 | Round two, from the maintainer's live use of the box with the real 2,100 PDFs: one identity system (a PDF author is a name found for an identity, not a second kind of thing), Business only as a category, the PDF page as a list of documents. Six more tickets (17 to 22 of the project). |
 
 ---
 
@@ -227,7 +238,295 @@ took (`-10`), and the Workers setting is visible in Settings.
 
 ---
 
+## Phase 1.5 - PDF: Documents (2026-11-24 to 2026-11-30)
+
+Project files: [`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/),
+with its completion report and testing guide.
+
+### What we set out to do
+
+Documents as a domain of the box, PDF first:
+
+- import PDFs without touching the originals;
+- give every archived copy a validated, searchable text layer;
+- name and file each one by date and author, from evidence that a local model and the file name
+  agree on;
+- find documents again through search and card pages that open the PDF over the page.
+
+The maintainer's draft had seven phases; phases 1–6 are this project, and the seventh (financial
+transactions) went to the backlog.
+
+### What was built (tickets 01–23)
+
+- **The collector** `pdf` (`caixa/collectors/pdfImport.py`, named so other formats get their own).
+  It takes a file, a folder or a zip, with preview, undo and run-again.
+- **Inspection, OCR and validation:**
+  - each page is classed (text, scan, old OCR layer, broken text);
+  - OCRmyPDF is run on the scanned pages only;
+  - broken-text pages are read by OCR from a render and left as they are;
+  - the copy is checked by PyMuPDF and pikepdf, page by page, against renders of the original. A
+    copy that fails is filed unchanged and can be retried.
+- **Names and folders:** `(date) Title - Author.pdf` under `Documents/PDF/<year>/<author>/`, or
+  `Unrecognized/`. The convention is set out in `docs/Archival names.md`, with `caixa/naming.py`.
+- **Reading by a local model**, through the summaries' provider (Apple Intelligence first), never
+  a remote one:
+  - JSON schemas for classification and for eight types;
+  - every quote verified against its page;
+  - reconciliation and confidence decided by Caixa's rules, not the model's score;
+  - summaries and tags from an extensible starter set;
+  - a documents task in `caixa benchmark`.
+- **Pages:** one per year and author, with cards and an overlay holding the browser's own PDF
+  viewer, and `Documents/PDF/PDF.html` with a heat map, years, authors, Unrecognized and To review.
+  The index links to it through a generic Chattr slot.
+- **In the window:**
+  - search by words, the first full-text index in Caixa (FTS5, accents aside), and by meaning
+    (passages, an endpoint's embeddings, reciprocal rank fusion);
+  - Ask, with checked citations;
+  - corrections and tags, batched behind **Update the pages**.
+- **People:** authors and people named are linked in `item_people`, and documents are listed on
+  person pages through a second generic Chattr slot.
+
+### Hot fixes after the first real imports (2026-11-25)
+
+The maintainer's first import on the Mac, about 150 PDFs, found what the synthetic family had not:
+
+- **`20261125-01` No PDF card in the wizard.** Collectors are found through entry points that pip
+  records at install time, and an install from before the branch had none for `pdf`. Caixa's own
+  collectors now load whatever the install recorded, and `caixa doctor` says when to install
+  again.
+- **`20261125-04` numpy.** The import stopped at once: numpy was used but never declared, and the
+  container had it from other packages. It is now declared, a test fails on any import that is
+  not, and the doctor and the import itself check the packages first. (This ticket was first
+  numbered `-01` as well; two sessions had picked the same number.)
+- **`20261125-03` One error, one document.** An hour in, a model answered an author's evidence with
+  a list, and that one answer ended the job before embedding and drawing. Wrong shapes are now
+  retried and reviewed. An unexpected error now stays with its document, or with its stage, which
+  becomes a warning while the pages are still drawn.
+- **`20261125-02` The session log.** More than 70% of documents ended in Unrecognized, and nothing
+  said why. Every document job now writes an owner-only log in `.caixa/logs/sessions/`, with a
+  `.jsonl` twin: what each stage decided about each document and why, then counts, reasons and
+  times. `caixa documents log` shows it.
+
+### Comparing the models (2026-11-27 and 28)
+
+- **`20261127-01` `caixa documents prepare`.** On a real sample, a PDF's Author property was often
+  the program that wrote it (`Brite:Bill`). Reading the page in order and taking the issuer from
+  it filed 142 of 201. `prepare <folder> --out <path> --box <box>` does this beside the box,
+  writing nothing to it.
+  - Preprocessing runs once: reading order, OCR for a text layer that is not words, cover sheets
+    skipped.
+  - Apple Intelligence and the local model get the same pages and the same instructions.
+  - Each model files into its own tree, and a report diffs the two.
+- **`20261127-02` Author knowledge.** Gemma was careful: it named the real senders and left
+  unreadable scans alone. Apple Intelligence filed almost everything, often under the customer or
+  an invented name, and was not meaningfully faster. So corrections, renames and merges now write
+  `.caixa/author-knowledge.json` (accepted authors, rejected names, and "use this instead"
+  lessons), and `prepare` tells both models what it holds. The box's owner is never rejected.
+
+### Organized file names (2026-11-28)
+
+- **`20261128-01` `prepare --organized`.** Owners who already name their PDFs
+  `(YYYY-MM-DD) Subject (Author) [Tag].pdf` keep their names. The name is read with no model, and
+  only an impossible date, or one the page clearly contradicts, is replaced. The authors and tags
+  in the names become the first whitelist in `.caixa/author-knowledge.json`. `prepare` was made a
+  separate command to try PDFs without importing them; its logic is to be folded into the import.
+
+### `prepare` folded into the import (2026-11-28)
+
+`prepare` had been made separate only to try PDFs without importing them. Its logic now lives in
+the import, in five tickets (`20261128-02` to `-06`):
+
+- page text in reading order, and one rule for unreadable text;
+- cover sheets left out for the model, and the bottom of the last page kept;
+- no software names as authors, and a second look when the author or date is missing;
+- author knowledge applied at filing and in reconciliation;
+- organized names as an import option.
+
+`prepare` itself became the import's dry run. It runs the real import in throwaway boxes, one per
+model, and writes `(YYYY-MM-DD) PDF Import Preview.json` at the box's root.
+
+### Hot fixes from the first full import (2026-11-29 and 30)
+
+The maintainer imported about 2,100 of their own well-named PDFs with the `organized` option:
+
+- **`20261128-07`** 493 documents went to Unrecognized although every name held its author: the
+  reader expected it in one place. Every `( … )` after the date now names the author (of two
+  different names, the last), every `[ … ]` is a tag, and the subject is what is left. 471 of the
+  493 now give their author; the other 22 have no brackets.
+- **`20261128-08`** Identical files shared one OCR working copy, which ended the import ("The copy
+  of … does not match it"). Each file now has its own, a second copy is not OCR'd again, and a
+  filing error stays with its document.
+- **`20261128-09`** OCRmyPDF wrote its own metadata into the archived copy (macOS listed it as an
+  author). The source's metadata is restored before the copy is validated and hashed, and every
+  copy keeps the source's modification time.
+- **`20261128-10`** OCRmyPDF's verdict and messages (a JPXDecode error named no file) are kept
+  with their file in the run record and the session log.
+
+The final full run found one more: pikepdf imported without an `except ImportError` guard, fixed
+before the merge. Testing the import with identities assigned to the documents' authors moves to
+`Istanbul/InterfaceUpdates`.
+
+### Decisions (recorded in the Requirements)
+
+- Folders are year and author; category and type are views.
+- Names carry no tags.
+- A document is applied when confident, otherwise it goes to review.
+- PyMuPDF is used, under the AGPL (stated in NOTICE).
+- Every record is in the master.
+- `Unrecognized/` sits at the root of the PDF folder.
+- Author pages are named after the author alone.
+- Names are cut after 110 characters.
+- OCR is in English by default.
+- D26 amended (2026-11-25): the session log may hold extracted values, review reasons and timings;
+  evidence quotes and raw replies are opt-in; page text, passages and summaries never.
+- D28 (2026-11-27): `prepare` beside the box. D29 (2026-11-27): author knowledge. D30
+  (2026-11-28): organized file names, the date the only part ever replaced. D31 (2026-11-28):
+  `prepare` folded into the import, and made its dry run.
+
+## InterfaceUpdates: the box's pages at scale (2026-11-30 to 2026-12-02)
+
+Project files: [`docs/ai/Istanbul/InterfaceUpdates/`](docs/ai/Istanbul/InterfaceUpdates/), with its
+completion report and testing guide.
+
+### What we set out to do
+
+After the first full import (about 2,100 PDFs) the box's pages needed to say what the box holds
+and to stay small at 400,000 items and 5,000 identities: a dashboard, a sidebar of what exists,
+identities (people and businesses) that every source links to, identity pages with their filters in
+a left bar and one calendar, the names imports find matched to identities, a find box, and the
+same pages from disk, with Caixa running and read-only.
+
+### What went wrong the first time (2026-11-30 to 12-01), and what changed
+
+Tickets 01–05 and the hot fixes 22–23 went as planned. Tickets 06–21 did not. The Requirements
+turned "shell and sections" into a new subsystem that **replaced** Chattr's index and person pages
+instead of extending them, and it was built in one unsupervised run. The result was neither the
+old interface nor the approved mockups: the folding sidebar, the colours and the tools that appear
+only when something is selected were lost; the PDF page, Names to match and the tiles did not look
+like the mockups; "plan for future sources" became placeholder entries on the screen; nobody looked
+at a screen; when the old tests failed they were retired without asking; and a completion report
+was written for work nobody had seen. The maintainer withdrew tickets 06–21 on 2026-12-01 (the
+code went back to `231478b`; the commits stay in the history, and parts were reused). What changed:
+
+- **Build onto what exists** (D16): Chattr keeps drawing the index and person pages; Caixa extends
+  them through hooks (`overview`, links, page links, categories).
+- **The screen shows only what the box holds** (D17).
+- **A UI review gate in every ticket that changes a screen** (D18): the ticket stops with
+  screenshots (light and dark, from disk and with Caixa, beside the mockup and the page before),
+  published as an artifact, and is done only after the maintainer approves.
+- **No test is retired or rewritten without the maintainer's agreement** (D18).
+- **Screenshots are artifacts, never files in the repository** (D22); the history was rewritten
+  once to take the first ones out.
+- **Reports follow approval.** This document and the completion report were written last.
+- **Smaller runs:** one ticket at a time, up to its gate.
+
+### What was built (tickets 01–12 of the restart, 2026-12-01 and 12-02)
+
+| Ticket | What | Gate |
+| --- | --- | --- |
+| 01 | The sidebar regrouped (Caixa, Identities, Collections), shared with the document pages | approved |
+| 02 | The dashboard: fixed-size cards, years with more than ten items, Needs you, Recently added; documents as a source | approved |
+| 03 | Kinds: businesses squarer, People / Businesses chips on All and Unassigned, Is a person / business | approved |
+| 04 | Filter by name, handle or alias; sort; letter rail | approved |
+| 05 | The index's long lists as data: first screen in the page, the rest in `.data/` pieces, only the rows near the screen drawn | approved |
+| 06 | The identity page: left bar, chips, one calendar by month, documents as entries, search inside the texts, Rename, Merge, names and handles | approved |
+| 07 | The PDF page: one heat map, authors as tiles, years window, Tags with Or / And | approved |
+| 08 | Names to match, a view with Match and one field | approved |
+| 09 | The find box: from disk by first letter, served also inside messages, mail and documents | approved |
+| 10 | Read-only reaches the pages; every page in every mode; the approved details kept as checks | approved |
+| 11 | This documentation | read by the maintainer |
+| 12 | Full-text search of messages and mail (`items_fts`, `caixa search`, `search.text`) | not a screen |
+
+### Decisions (recorded in the Requirements)
+
+D16–D22 above and D19 (the mockup as revised and approved), D20 (full-text search of messages is in
+this project), D21 (a source the box holds is shown as a source everywhere). Chattr stays
+independent of Caixa (R13): everything Caixa adds goes through the `overview` mapping, so Chattr alone
+draws what it always did, and its tests were not changed beyond the five agreed below.
+
+### Round two: one identity system (2026-12-02)
+
+After the maintainer imported the real PDFs and used the box live, three things did not make sense:
+the All view called the source "Documents" while everything else was named by its source; almost
+every PDF was recorded as a business "with no rational justification"; and the PDF page's author
+tiles counted documents their page did not show (a tile said 20, its page showed 1 or 2). The cause
+was one design mistake, which the project briefing had invited: **a PDF's author was treated as a
+different kind of thing from an identity**, though it is only a name found for one in the PDF's
+metadata. Round two (D23 to D28, R17 and R18) takes the second system out instead of patching it.
+
+| Ticket | What changed |
+| --- | --- |
+| 01 | The source is named PDF in the All table, the Dashboard card and the chart (D28). |
+| 02 | Nothing is created for a PDF author: it waits in Names to match until it matches an identity by exact name or alias, or you match it, and then takes that identity's category and subcategory. Business is a category (the chips and "Is a person / business" are gone). The 300 identities the first import made by itself go back to be matched (`caixa identities cleanup`, asks first, `--dry-run`). |
+| 03 | Every identity is on the index whatever its source: identities with only documents are tiles with pages (Chattr's `extra_people`), documents are counted in every tile and page, and a name nobody has matched is an Unrecognized tile named, merged or kept like a handle (service `PDF`). Matching links the documents before the pages are drawn. |
+| 04 | The PDF page is a list of documents: rows with the identity's category, category buttons that count what they show, pieces of data read near the screen (2,000 documents are as light as the index), Correct on the row. No author tiles or pages. |
+| 05 | Names to match: **Match all that have a suggestion**, only the same name or the same without a company suffix, asks first, each row with Undo. |
+| 06 | This documentation. |
+
+The maintainer approved the gates of tickets 01 to 03, agreed the rewrite of the tests that pinned
+the author tiles and pages (25 tests across Python and the browser, listed on ticket 04), and then
+removed the gates for the rest: tickets 04 to 06 closed on their tests. A decision worth keeping:
+**counts on a screen are counted from the same list the screen draws**, so the number and what it
+leads to cannot differ (the tile and its page; a button and its rows).
+
 ## Issues we ran into, and what they taught us
+
+### InterfaceUpdates
+
+| Issue | Cause | What we did |
+| --- | --- | --- |
+| Tickets 06–21 gave a third thing, neither the old pages nor the mockups | A subsystem replaced the pages, built unsupervised, never looked at | Withdrawn; build onto what exists; a screenshot gate in every ticket (see above). |
+| Plans were written after the code (the lint caught it twice) | The work started before the ticket's plan | The plan is written first, then code, ticket by ticket. |
+| Screenshots in the repository made it heavy | A gate step kept them in the ticket folder | Removed with a history rewrite; D22; `tests/test_repository_hygiene.py` fails if one is tracked. |
+| Five tests pinned the old person page (script counts, the old Years bar) | A third script and a new bar | Replaced with the maintainer's agreement, noted on the ticket. |
+| Two lists in tests were stale and nobody knew (the worker's methods; the page scripts' hashes) | They were run only when their file was run | The script list is read from `web.PAGE_SCRIPTS`; the methods list was brought up to date. |
+| A tile said 20 documents and its page showed 1 or 2; almost every PDF was a business | The author was a second kind of identity, made automatically, counted from one list and shown from another | One system (round two): a name found for an identity, the same counts everywhere, Business a category. |
+| A new method `identities.match_sure` never ran in the browser | The web server accepts only letters and dots in a method name; the unit tests called the service directly | Renamed `identities.match.sure`; a test checks every method name can be asked for over the web. |
+| After matching a name, the first Update the pages left its page undrawn and a change waiting | The documents were linked after the pages were drawn | The pages job links them first. |
+| The list of rows drew one row too few after a filter | The window was placed before the chips above it moved the list | It is placed last. |
+| `e2e-browse` "shows a generated page" failed now and then in full runs | It read the popup's address right after it opened; the identity page then tidies its own address (drops `?fresh=…`), so the test raced the page | The test checks the request that opened the window, not the address afterwards (2026-12-03). |
+| Correct's Author could not be chosen from the identities, and a typed name that was no identity left the document with a name waiting to be matched | The field offered only what the document itself said; the typed name went through the automatic matching, which makes no identity | The field also offers every identity; a name that is an identity (its name or an alias) files the document under it, and one that is none makes a new identity (2026-12-03, a maintainer's request). The selection squares are larger, with a darker line (#3B4253) round an inside of #434D5E. |
+| After Apply in Correct the form stayed open with "22 documents filed", and the new squares did not show | The form was never closed; the squares' style is in the page itself, which is drawn at Update the pages (every answer already carries `Cache-Control: no-store`, so it was not the browser's cache) | The form closes and a note over the page says how many documents will be shown as corrected at the next Update the pages (2026-12-03). The new style appears once the pages are updated. |
+| Generic authors such as Cover or Misc grouped documents that have nothing to do with each other, and identities could only be merged one name at a time from the list | No way to say a document has no author, and the PDF page only listed rows | `documents.ungroup` (a document has no author: filed in Unrecognized, not given one again) and a People view of the PDF page, with a field and drag-and-drop to merge (2026-12-04, a maintainer's request). A title, type or date given to a document that still waits for its author is shown at once (it used to show only after the author and date were given). |
+| A maintainer saw none of the PDF page's new buttons (the switch by the search bar, Select all, Ungroup), and the new squares' style, after several updates | Whether a box's pages were drawn by an older Caixa was decided by a fingerprint of Chattr's templates alone; the PDF page's own templates (`caixa/documents/templates`) were not in it, so its page was never redrawn (only its script is brought up to date when served), and a box of PDFs alone has no messages to redraw | The documents' templates are part of the fingerprint (`chattr.pages.EXTRA_TEMPLATES`), and opening a box of PDFs alone draws its documents' page again when it is old (2026-12-04). Ungroup is also on the people page, in Unassigned and Unrecognized, where it was looked for. |
+| The list/people switch was out of sight, and the date of a row was cut off | The switch was pushed to the page's far right edge, past a narrow window; the larger selection squares took the date's room | The switch sits right beside the search box, and the date column is wider (2026-12-04). |
+| Documents assigned to the owner's own identity never appeared on it, and documents were linked to identities that were only named in them, mostly wrongly | The owner was left out of every document link ("every document is theirs"), and a name the model found written in a document was matched to any identity of that name or alias with no check that the document was about them | The owner is linked as the author of what they wrote (not for being named). Names found in a document link nobody unless the setting *Link a document to the people it names* is on; it is off by default (2026-12-04, a maintainer's report). Pages are redrawn once on opening (`DRAWING` 3). |
+| PDFs imported under different rules (provisional authors from properties, models, OCR, model tags) left a box a mess, and "reverse the import" seemed to do nothing | Only the newest import can be undone, and an import that brought nothing new (the same folder again) undoes to nothing, so the earlier one stayed; the organized option still ran a model and OCR | An **organized only** import (the wizard's checkbox): only `(YYYY)`/`(YYYY-MM-DD)` + `(Author)` names, the name is the truth, no OCR, no model, tags only from names, each original deleted once filed (not undoable), and **Remove the PDFs** in Settings (`caixa documents clear`) to start again (2026-12-04, a maintainer's request). |
+| After `caixa documents clear` the PDF entry stayed in the sidebar and led nowhere | The clear queued a redraw job; the command line has no worker to run one | The pages and the index are drawn inside the call (2026-12-04). Run `caixa documents clear` again on a box already cleared to draw what is stale. |
+| The heat maps were garish yellow-orange in four fixed steps, and one colour in practice (a few busy months put every quiet one in the first step) | Four shades cut at quarters of the busiest month | Seven blues (`--heatmap-1..7`, the maintainer's values, lighter for fewer and darker for more in both themes), the shades spread by `chattr.pages.heat_levels` (rank and log size of each month among the months drawn), on the PDF page and on an identity's month map. The person pages' day calendars keep their orange (2026-12-05). |
+| `caixa serve` opened a sign-in link in the default browser (Safari) and printed no address a second browser could use | A one-time-looking ticket and a session cookie guarded every answer, and the printed address carried no ticket | Dropped (2026-12-04, a maintainer's request): no sign-in, the address opens in any browser on this computer. What stays: 127.0.0.1 only, the Host check, JSON-only changes from the window itself, and no answer to a page of another site (`Sec-Fetch-Site`), so a web page you visit cannot read the box. |
+| After merging old identities that had documents, the PDF page named the merged names and their pages were "not in the box"; a second merge said there was no such person | `people.join` merged the identities but, unlike `people.merge`, did not make their documents' authors take the identity's name or refile them; the PDF page then showed the author's own name | Join does what merge does; a row names its identity; the message says to Update the pages; `caixa identities refile` repairs a box merged before (hot fix, 2026-12-03). |
+| A class name (`cell`) was used by the tiles and by a new table | Styles are global to the page | Renamed; look at every new screen beside the old. |
+| Rows were 3 px tighter and a heading sat inside the card in long mail lists | A fixed row height for drawing only what is on screen | Found by comparing before and after in the gate; matched to under a pixel. |
+| `caixa serve` printed no link when the pages were being drawn again at start | A job takes over `sys.stdout`; serve read it afterwards | Serve keeps its own stream; a test of its own. |
+| A second server on the same box never printed its link in a test | The first was still running | A server that will not stop is killed before the box is reused. |
+| A link to `#names` in a test did nothing | A change of address with only a hash does not reload | The test reloads. |
+
+### Phase 1.5 - PDF
+
+| Issue | Cause | What we did |
+| --- | --- | --- |
+| Git's identity in the container was "Claude" again | The container's restart reset it, as in Phase 1.5 | Set to the maintainer before the first commit, and checked at each restart. |
+| A failing model made every document wait out its retries | Each document retried on its own | Reading stops after two failures in a row; the rest wait. |
+| Undo could not restore a file replaced in place by OCR | Undo followed moves, not rewrites | `undo.keep_file` keeps the earlier copy. |
+| A natural question found nothing | Full text asks for every word, including "how" and "was" | Questions match any of their content words. |
+| A search could hang for two minutes on a stalled model | The embedding call's timeout was meant for batches | Searches wait 10 seconds, then search by words alone. |
+| The docs promised owner-only working copies that did not exist | A requirement with no test | Built, with a test; a privacy test also proves no page text reaches a log. |
+| No PDF card in the wizard on the Mac | Entry points are recorded at install time, and the install predated `pdf` | Caixa's own collectors always load; the doctor says to install again. |
+| `No module named 'numpy'` on the Mac | numpy used but never declared; the container had it from elsewhere | Declared; a test checks every import; packages checked before an import starts. |
+| A real import died an hour in, leaving most documents in Unrecognized | A list where text was expected, and one document's error ended the whole job | Shapes checked; an error stays with its document or stage. |
+| 70% of real PDFs in Unrecognized, with no way to see why | Decisions were visible only in the database | The session log. |
+| Bills filed under `Brite:Bill` | The PDF's Author property names the program that wrote it | `prepare` takes the author from the page. |
+| `prepare` asked Apple Intelligence twice | Automatic chooses Apple for reading | The second run uses the endpoint in Settings. |
+| Two sessions gave two tickets the same number | Both picked the next free id on their own copy | One was renumbered (`20261125-04`). |
+| A Chattr test passed or failed depending on the computer and the test order | The `missing` test followed the machine's own `~/.chattr.json`, and the rebuild tests wrote one pointing at a pytest folder | Each test has its own home and Chattr folder (merged from `claude/nifty-hawking-u8grqz`). |
+| The test suite could hang | `chattr serve` prints its link without flushing, and a test reads it from a pipe | Run with `PYTHONUNBUFFERED=1`; the fix is in the backlog. |
+| 493 well-named PDFs in Unrecognized | The reader of organized names expected the author in one place, a rule the maintainer never set | Authors and tags read wherever they are; D30 amended. Ask before narrowing what the owner's data may look like. |
+| An import ended at the last document | Identical files shared one working copy | One working copy per file. |
+| OCRmyPDF named as an archived copy's author | OCRmyPDF writes its own metadata | The source's metadata restored before validation and hashing. |
+| The full suite ran too long to run after every change | 2,200 tests take about ten minutes | Targeted tests per change; the full suite only when the maintainer asks, at the end. |
+
+
 
 ### Phase 1.5, in the order they came up
 
@@ -249,6 +548,16 @@ took (`-10`), and the Workers setting is visible in Settings.
 
 ### Patterns worth remembering
 
+- **Look at the screen before calling it done** (InterfaceUpdates). Tests that buttons exist did
+  not show a third interface; screenshots beside the mockup did, and found small things (a row
+  3 px tighter, a hint that no longer applied) that no test would have.
+- **Build onto what exists.** Extend a working page through its hooks; replacing it loses what it
+  did without anyone noticing.
+- **Derive lists from their source.** A test that copies a list of methods or scripts goes stale
+  silently; read it from the code instead.
+- **A global is shared by every thread.** A job that redirects standard output hides what the
+  main thread prints meanwhile.
+
 - **Real data finishes the design.** Both projects doubled their ticket count after the first real
   export. Plan for a hot-fix wave, and add every case real data shows to the synthetic fixtures.
 - **Ask before changing what a person keeps.** The one revert of this project came from deciding
@@ -266,19 +575,33 @@ took (`-10`), and the Workers setting is visible in Settings.
   `git config user.name` before the first commit: the authorship rule depends on it.
 - **Browser-only behaviour needs a browser.** Safari's drag-and-drop could not be tested here
   (Chromium only); the maintainer's testing on Safari was the check.
+- **Install the way the user does.** The development container hid two install bugs: numpy came
+  with other packages, and a fresh `pip install -e` recorded the new entry points. Test the
+  install script in a fresh environment, and run it again after every pull.
+- **Make decisions visible before tuning them.** The session log turned "most documents are in
+  Unrecognized" into reasons that could be counted, and `prepare` turned a hunch about the models
+  into a diff.
 
 ---
 
 ## Where things stand
 
 - **Version** 0.5.1 (Phase 1.5's release, tagged `v0.5.1`; Phase 1 was 0.5.0); Chattr 2.0.0.
-- **Tests**: 1,532 Caixa and 912 Chattr Python tests; 277 tests of the window (unit and end-to-end
-  against the real `caixa serve` in Chromium). About 64,000 lines of Python, TypeScript, HTML and CSS.
+  Phase 1.5 - PDF is complete and merged into `working` (2026-11-30), not yet released.
+  InterfaceUpdates, with its round two (one identity system), is built on
+  `2026-Istanbul/InterfaceUpdates` (2026-12-02), not yet merged or released.
+- **Tests**: 2,368 Python tests, Caixa's and Chattr's (run with `PYTHONUNBUFFERED=1`; the full run
+  of 2026-12-02, after round two, passed); 326 tests of the window (unit and end-to-end against the
+  real `caixa serve` in Chromium, all passed on the same day). Before round two, InterfaceUpdates
+  ran only the suites its tickets touched.
 - **Tried on real data by the maintainer**: iMessage, Messenger, Google Voice, iPhone voicemail, Mac
   Contacts, a local translation endpoint, Apple Intelligence, and now mail: real mboxes of growing
-  size, in a box of 48,000 pages.
-- **Not yet tried on real data**: WhatsApp, Instagram, a vCard file, the faster-whisper backend,
-  Windows, the Chattr mirror workflow.
+  size, in a box of 48,000 pages. PDF documents: real imports of about 150 PDFs, then about
+  2,100 well-named PDFs, and `prepare` comparing Apple Intelligence with Gemma.
+- **Not yet tried on real data**: the new pages on the maintainer's real box and in Safari from
+  disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
+  Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
+  meaning, Ask, documents on person pages, with real data).
 
 ## Backlog
 
@@ -286,7 +609,18 @@ Items to plan into future projects. Each names where it came from.
 
 ### Next projects (Stage 1.5 and beyond)
 
-- **PDF support**: the next project.
+- **PDF support**: complete in Phase 1.5 - PDF and merged into `working`; released after the
+  maintainer tests it with identities in `Istanbul/InterfaceUpdates`.
+- **`Istanbul/InterfaceUpdates`** (next): the box's pages at scale and identities, from the
+  2026-11-30 design session.
+- **The bake-off** between Apple Intelligence and the local models, scored from `prepare`'s
+  reports and the session log's `.jsonl`, which first needs each document's item id (Phase 1.5 -
+  PDF, `20261125-02`). Then: vision, and a memory of past layouts, for `prepare`.
+- **Tune the preprocessing on real PDFs** (Phase 1.5 - PDF, D31): the unreadable-text rule, the
+  cover-sheet rule (a first page under 40 letters counts as a cover for the model), and the
+  instructions, using the dry run's preview to compare.
+- Financial transactions from statements and bills, cheques linked to bills (the PDF draft's phase
+  7); other document formats, each with its own collector (Phase 1.5 - PDF).
 - Photos and home videos as their own domain; Obsidian vaults (Stage 1.5).
 - **Person page redesign**: the calendar at the top is a stopgap (Phase 1.5, `20261123-02`).
 - Further message sources: Slack, Telegram, Google Chat (Phase 1).
@@ -297,6 +631,15 @@ Items to plan into future projects. Each names where it came from.
   were out of scope for Phase 1.5.
 
 ### Improvements carried forward
+
+- From Phase 1.5 - PDF:
+  - Apple Intelligence's guided generation (a JSON schema) and Apple's `NLContextualEmbedding` in
+    the Swift helper;
+  - whether Ghostscript is needed;
+  - documents for box people who have no messages, and so no person page (with the person page
+    redesign);
+  - search across mail and messages, using the same `chunks` table (Stage 2);
+  - `chattr serve` should flush the link it prints, so its test needs no `PYTHONUNBUFFERED`.
 
 - **Names from the To line**: mail the owner sent to someone who never wrote back is filed under
   their address, though the To line names them (Phase 1.5, `20261123-05`).
@@ -332,5 +675,7 @@ Items to plan into future projects. Each names where it came from.
 
 ## Next
 
-**PDF support**, the next Stage 1.5 project: a briefing, then the architecture conversation and
-Requirements, as for every project.
+**Finish InterfaceUpdates.** The maintainer reads this documentation and the completion report and
+tries the pages on the real box (and Safari from disk); then the project is merged into `working`
+and released with Phase 1.5 - PDF. After that, the backlog above: handles recorded as found names,
+photos, video, audio and notes as sources the pages already know how to show, and the personal model.
