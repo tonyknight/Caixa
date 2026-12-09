@@ -15,7 +15,7 @@ from caixa.box import Box
 from caixa.service import Service, ServiceError
 
 READY = "(2024-03-12) Water bill (Maria Costa).pdf"
-INSURANCE = "Insurance_2023-05 (Maria Costa).pdf"
+INSURANCE = "Insurance 2023 (Maria Costa).pdf"
 RECEIPT = "Receipt.pdf"
 
 

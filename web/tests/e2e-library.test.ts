@@ -18,7 +18,7 @@ function buildLibrary(into: string): string {
     'import pymupdf',
     'folder = Path(sys.argv[1]) / "library"',
     'folder.mkdir(parents=True)',
-    'for name, line in (("(2024-03-12) Water bill (Águas do Vale).pdf", "Water bill"), ("Insurance_2023-05 (Maria Costa).pdf", "Policy issued 17 May 2023"), ("Receipt.pdf", "Receipt 12 March 2024"), ("Lease.pdf", "A lease")):',
+    'for name, line in (("(2024-03-12) Water bill (Águas do Vale).pdf", "Water bill"), ("Insurance 2023 (Maria Costa).pdf", "Policy issued 17 May 2023"), ("Receipt.pdf", "Receipt 12 March 2024"), ("Lease.pdf", "A lease")):',
     '    document = pymupdf.open()',
     '    document.new_page().insert_text((72, 72), line)',
     '    document.save(folder / name)',
@@ -59,7 +59,7 @@ run('naming leftover PDFs, in a browser', () => {
       await sureHeader.getByRole('button').click()
       await found.getByRole('columnheader', { name: /Sure/ }).and(page.locator('[aria-sort="ascending"]')).waitFor()
       await found.getByRole('columnheader', { name: /Sure/ }).getByRole('button').click()
-      const nameBox = found.getByLabel('Proposed name for Insurance_2023-05 (Maria Costa).pdf')
+      const nameBox = found.getByLabel('Proposed name for Insurance 2023 (Maria Costa).pdf')
       const narrow = (await nameBox.boundingBox())!.width
       const edge = (await found.getByRole('separator', { name: 'Resize the proposed name column' }).boundingBox())!
       await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2)
@@ -68,14 +68,14 @@ run('naming leftover PDFs, in a browser', () => {
       await page.mouse.up()
       expect((await nameBox.boundingBox())!.width).toBeGreaterThan(narrow + 250)
       // the sure one is ticked, with the page's day as its evidence
-      const insurance = found.getByRole('row').filter({ hasText: 'Insurance_2023-05 (Maria Costa).pdf' })
+      const insurance = found.getByRole('row').filter({ hasText: 'Insurance 2023 (Maria Costa).pdf' })
       expect(await insurance.getByRole('checkbox').isChecked()).toBe(true)
       await insurance.getByText('90%').waitFor()
       await insurance.getByText('Why').click()
       await insurance.getByText(/“17 May 2023” \(page 1\)/).waitFor()
       // the PDF opens over the page, from the route the sidecar serves; anything else is not served
       await insurance.getByRole('button', { name: 'Open' }).click()
-      const dialog = page.getByRole('dialog', { name: 'Showing Insurance_2023-05 (Maria Costa).pdf' })
+      const dialog = page.getByRole('dialog', { name: 'Showing Insurance 2023 (Maria Costa).pdf' })
       const source = await dialog.locator('iframe').getAttribute('src')
       expect(source).toMatch(/^\/library\/\d+$/)
       const served = await page.request.get(`${running.base}${source}`)
@@ -155,7 +155,7 @@ run('naming leftover PDFs, read-only', () => {
       await page.getByRole('navigation').getByRole('button', { name: 'Maintenance' }).click()
       const found = page.getByRole('region', { name: '2. What was found' })
       await found.getByRole('tab', { name: 'Can be named (1)' }).waitFor()
-      const insurance = found.getByRole('row').filter({ hasText: 'Insurance_2023-05 (Maria Costa).pdf' })
+      const insurance = found.getByRole('row').filter({ hasText: 'Insurance 2023 (Maria Costa).pdf' })
       expect(await insurance.getByRole('checkbox').isDisabled()).toBe(true)
       expect(await page.getByRole('button', { name: 'Look for names' }).count()).toBe(0)
       expect(await page.getByRole('button', { name: /^Rename and import/ }).count()).toBe(0)

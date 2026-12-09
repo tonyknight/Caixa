@@ -61,7 +61,7 @@ def test_a_trial_writes_nothing_to_the_documents(box: Box) -> None:
     with box.master() as master:
         summaries = [d["summary"] for d in records.list_documents(master)]
     done = run_trial(box, _ids(box))
-    assert done["done"] == 3 and done["remaining"] == 0 and done["provider"] == "endpoint" and done["model"] == "stand-in"
+    assert done["done"] == 4 and done["remaining"] == 0 and done["provider"] == "endpoint" and done["model"] == "stand-in"
     assert _everything(box) == before
     with box.master() as master:
         assert [d["summary"] for d in records.list_documents(master)] == summaries  # (still none)
@@ -72,9 +72,9 @@ def test_each_row_has_the_summary_and_how_the_models_date_and_author_compare_wit
     with Trials.open(box, read_only=True) as trials:
         rows = trials.rows(done["trial"])
         listed = trials.trials()
-    assert len(rows) == 3 and all(r["summary"] and not r["error"] for r in rows)
+    assert len(rows) == 4 and all(r["summary"] and not r["error"] for r in rows)
     assert all(r["date_agrees"] in (0, 1, None) and r["author_agrees"] in (0, 1, None) for r in rows)
-    assert listed[0]["id"] == done["trial"] and listed[0]["rows"] == 3 and listed[0]["provider"] == "endpoint"
+    assert listed[0]["id"] == done["trial"] and listed[0]["rows"] == 4 and listed[0]["provider"] == "endpoint"
     assert set(listed[0]["agreement"]) == {"date", "author"} and listed[0]["agreement"]["date"]["of"] >= 1
     assert listed[0]["kept"] == 0
 
@@ -84,7 +84,7 @@ def test_keeping_adds_the_summary_and_changes_nothing_else_and_asks_no_model(box
     before = _everything(box)
     asked = len(model.requests)
     kept = keep(box, done["trial"])
-    assert kept == {"kept": 3, "trial": done["trial"], "model": "stand-in"}
+    assert kept == {"kept": 4, "trial": done["trial"], "model": "stand-in"}
     assert len(model.requests) == asked  # (the trial's words, not another asking)
     assert _everything(box) == before  # names, dates, authors, tags, type, category, links, files: as they were
     with box.master() as master:
@@ -149,10 +149,10 @@ def test_apple_intelligence_is_a_choice_and_where_it_is_absent_it_says_so(box: B
 
 def test_a_trial_is_boxed_like_the_other_runs_and_uses_the_workers(box: Box) -> None:
     ids = _ids(box)
-    assert (lambda r: (r["done"], r["remaining"], r["stopped_by"]))(run_trial(box, ids, limits=Limits(max_documents=1))) == (1, 2, "documents")
+    assert (lambda r: (r["done"], r["remaining"], r["stopped_by"]))(run_trial(box, ids, limits=Limits(max_documents=1))) == (1, 3, "documents")
     settings.save(box, {"workers": 3})
     done = run_trial(box, ids)
-    assert done["done"] == 3 and done["workers"] == 3
+    assert done["done"] == 4 and done["workers"] == 3
 
 
 def test_advisory_reading_no_longer_writes_a_type_or_a_category(box: Box) -> None:
@@ -184,7 +184,7 @@ def test_the_trial_is_a_job_and_the_review_is_calls(box: Box) -> None:
         assert done["status"] == "done", done["error"]
         trial = done["result"]["trial"]
         told = service.call("documents.summaries.trials", {})
-        assert told["trials"][0]["id"] == trial and told["trials"][0]["rows"] == 3
+        assert told["trials"][0]["id"] == trial and told["trials"][0]["rows"] == 4
         rows = service.call("documents.summaries.trials", {"trial": trial})["rows"]
         assert {r["filename"] for r in rows} >= {WATER} and all(r["summary"] and r["name_date"] for r in rows)
         assert service.call("documents.summaries.keep", {"trial": trial, "item_ids": ids[:2]})["kept"] == 2

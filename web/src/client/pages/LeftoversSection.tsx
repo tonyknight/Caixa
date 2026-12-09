@@ -58,8 +58,8 @@ const storedWidth = (): number => {
 /** How sure a proposal must be to be ticked for the person. */
 const CONFIDENT = 0.9
 const MOST = 300
-/** Whether a name is one the organized import takes: (YYYY) or (YYYY-MM-DD), then a subject, then an author in brackets. */
-const looksReady = (name: string): boolean => /^\((\d{4}|\d{4}-\d{2}-\d{2})\)\s+\S.*\([^()]+\)/.test(name.trim())
+/** Whether a name is one the organized import takes: (YYYY), (YYYY-MM) or (YYYY-MM-DD), then a subject, then an author in brackets. */
+const looksReady = (name: string): boolean => /^\((\d{4}(?:-\d{2}){0,2})\)\s+\S.*\([^()]+\)/.test(name.trim())
 
 /** Name the PDFs an import left behind: look at a folder, see what was found in three groups, rename and import the
  * ones ticked in one step, and see what is left. */

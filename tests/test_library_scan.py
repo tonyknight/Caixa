@@ -15,8 +15,8 @@ from caixa.box import Box
 
 READY = "(2024-03-12) Water bill (Águas do Vale) [Utilities].pdf"
 YEAR = "(2023) Lease (Rui Pereira).pdf"
+MONTH = "(2022-05) Receipt (Café Central).pdf"  # (a month is a date: ticket 20261207-04)
 LEFT = {
-    "(2022-05) Receipt (Café Central).pdf": "is (YYYY-MM)",
     "(2021-05-10) Notes.pdf": "no author",
     "Statement 2024 (Banco Atlântico).pdf": "does not start",
     "(2024-02-30) Gas (Energia do Norte).pdf": "not a real date",
@@ -36,7 +36,7 @@ def _pdf(path: Path, line: str = "x") -> None:
 @pytest.fixture
 def library(tmp_path: Path) -> Path:
     folder = tmp_path / "library"
-    for name in (READY, YEAR, *LEFT):
+    for name in (READY, YEAR, MONTH, *LEFT):
         _pdf(folder / name, name)
     _pdf(folder / "taxes" / "(2020-01-02) Return (Finanças).pdf")  # (a folder inside it)
     _pdf(folder / "SCAN0001.PDF")  # (any case)
@@ -94,7 +94,7 @@ def test_every_pdf_is_classified_by_its_name(box: Box, library: Path) -> None:
     done = scan(box, library)
     files = _by_name(box, library)
     assert done["new"] == len(files) == 8 and done["changed"] == 0 and done["gone"] == 0
-    assert files[READY]["status"] == "ready" and files[YEAR]["status"] == "ready"
+    assert files[READY]["status"] == "ready" and files[YEAR]["status"] == "ready" and files[MONTH]["status"] == "ready"
     assert files["(2020-01-02) Return (Finanças).pdf"]["status"] == "ready"  # (in a folder inside it)
     assert files["SCAN0001.PDF"]["status"] == "leftover" and "does not start" in files["SCAN0001.PDF"]["reason"]
     for name, reason in LEFT.items():
@@ -174,10 +174,10 @@ def test_the_scan_is_a_job_and_the_status_says_what_it_found(box: Box, library: 
         job = service.call("library.scan", {"folder": str(library)})
         done = service.wait(job["id"], 120)
         assert done["status"] == "done", done["error"]
-        assert done["result"]["new"] == 8 and done["result"]["ready"] == 3 and done["result"]["leftover"] == 5
+        assert done["result"]["new"] == 8 and done["result"]["ready"] == 4 and done["result"]["leftover"] == 4
         told = service.call("library.status", {})
-        assert told["folder"]["path"] == str(library.resolve()) and told["counts"]["ready"] == 3
-        assert told["counts"]["reasons"] and sum(told["counts"]["reasons"].values()) == 5
+        assert told["folder"]["path"] == str(library.resolve()) and told["counts"]["ready"] == 4
+        assert told["counts"]["reasons"] and sum(told["counts"]["reasons"].values()) == 4
         assert len(told["files"]) == 8 and {f["name"] for f in told["files"]} >= {READY, "SCAN0001.PDF"}
         only = service.call("library.status", {"status": "leftover", "reason": next(iter(told["counts"]["reasons"])), "limit": 1})
         assert len(only["files"]) == 1 and only["files"][0]["status"] == "leftover"
@@ -213,7 +213,7 @@ def test_the_status_is_read_only_safe_and_empty_before_a_scan(box: Box, library:
         service.close()
     reader = _service(box, read_only=True)
     try:
-        assert reader.call("library.status", {})["counts"]["ready"] == 3
+        assert reader.call("library.status", {})["counts"]["ready"] == 4
     finally:
         reader.close()
 
@@ -226,7 +226,7 @@ def test_the_commands(box: Box, library: Path, capsys: pytest.CaptureFixture[str
     root = str(box.root)
     assert cli.main(["library", "scan", str(library), "--box", root]) == 0
     said = capsys.readouterr().out
-    assert "8 PDFs" in said and "3 ready" in said and "5 left over" in said
+    assert "8 PDFs" in said and "4 ready" in said and "4 left over" in said
     assert cli.main(["library", "status", "--box", root]) == 0
     said = capsys.readouterr().out
     assert "does not start" in said and "no author" in said and SKIPPED_HINT in said

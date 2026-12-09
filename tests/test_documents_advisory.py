@@ -81,7 +81,7 @@ def test_an_advisory_reading_reads_only_the_organized_documents(box: Box) -> Non
     from caixa.documents.enrich import enrich_documents
 
     done = enrich_documents(box, advisory=True)
-    assert done["enriched"] == 3 and done["done"] == 3 and done["remaining"] == 0
+    assert done["enriched"] == 4 and done["done"] == 4 and done["remaining"] == 0
     again = enrich_documents(box, advisory=True)  # (they have been read: nothing waits)
     assert again["enriched"] == 0 and again["done"] == 0
 
@@ -91,7 +91,7 @@ def test_a_reading_that_cannot_start_still_says_done_and_remaining(box: Box) -> 
 
     settings.save(box, {"documents.enrich": False})
     told = enrich_documents(box, advisory=True)
-    assert told["reason"] == "off" and (told["done"], told["remaining"], told["stopped_by"]) == (0, 3, "unavailable")
+    assert told["reason"] == "off" and (told["done"], told["remaining"], told["stopped_by"]) == (0, 4, "unavailable")
 
 
 # --- What an advisory reading records, and what it leaves alone (T02) ------------------------------------------
@@ -171,7 +171,7 @@ def test_the_value_report_counts_agreement_and_lists_the_disagreements(box: Box)
                                       "disagreements": []}  # fmt: skip
     enrich_documents(box, advisory=True)
     told = maintenance.value(box)
-    assert told["read"] == 3 and told["date"] == {"agree": 1, "of": 3} and told["author"] == {"agree": 3, "of": 3}
+    assert told["read"] == 4 and told["date"] == {"agree": 2, "of": 4} and told["author"] == {"agree": 4, "of": 4}
     assert {(d["field"], d["name"], d["model"]) for d in told["disagreements"]} == {
         ("date", "2021-05-10", "2022-05-10"), ("date", "2024-04-02", "2024-03-12"),
     }
@@ -199,7 +199,7 @@ def test_the_service_reads_advisorily_and_reports_the_value(box: Box) -> None:
         job = service.call("documents.enrich", {"advisory": True, "max_documents": 2})
         done = service.wait(job["id"], 120)
         assert done["status"] == "done", done["error"]
-        assert (done["result"]["done"], done["result"]["remaining"], done["result"]["stopped_by"]) == (2, 1, "documents")
+        assert (done["result"]["done"], done["result"]["remaining"], done["result"]["stopped_by"]) == (2, 2, "documents")
         told = service.call("maintenance.value", {})
         assert told["read"] == 2
         filtered = service.call("documents.enrich", {"advisory": True, "filter": {"identity": "Nobody"}})
@@ -215,12 +215,12 @@ def test_the_commands(box: Box, capsys: pytest.CaptureFixture[str]) -> None:
 
     root = str(box.root)
     assert cli.main(["documents", "enrich", "--advisory", "--box", root]) == 0
-    assert "3 read" in capsys.readouterr().out
+    assert "4 read" in capsys.readouterr().out
     assert cli.main(["documents", "maintenance", "--value", "--box", root]) == 0
     said = capsys.readouterr().out
-    assert "Read by the model: 3" in said and "date 1 of 3" in said and "author 3 of 3" in said
+    assert "Read by the model: 4" in said and "date 2 of 4" in said and "author 4 of 4" in said
     assert cli.main(["documents", "maintenance", "--value", "--box", root, "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["value"]["read"] == 3
+    assert json.loads(capsys.readouterr().out)["value"]["read"] == 4
 
 
 # --- The summary shown (T04) -----------------------------------------------------------------------------------
@@ -236,7 +236,7 @@ def test_a_row_carries_the_summary_for_the_overlay_and_a_tooltip(box: Box) -> No
     enrich_documents(box, advisory=True)
     draw_documents(box)
     html = page.read_text(encoding="utf-8")
-    assert html.count('data-summary-by="stand-in"') == 3
+    assert html.count('data-summary-by="stand-in"') == 4
     assert 'data-summary="A document of the synthetic family, read by a stand-in model' in html
     assert 'title="A document of the synthetic family' in html  # (the tooltip of the title link)
 

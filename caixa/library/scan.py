@@ -2,7 +2,7 @@
 and why each of the others is not.
 
 Only the *names* decide (`caixa.documents.organized.read_strict`): a name that starts with a date in brackets,
-(YYYY) or (YYYY-MM-DD), and has an author in brackets after it is `ready`; any other is a `leftover` with the
+(YYYY), (YYYY-MM) or (YYYY-MM-DD), and has an author in brackets after it is `ready`; any other is a `leftover` with the
 reason. The files are not opened and not hashed. A rescan looks only at what changed: a file whose size and
 time are as last seen keeps its record; a new one is classified; one that vanished is forgotten (a renamed
 file is one that vanished and one that came).

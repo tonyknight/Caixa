@@ -3,6 +3,8 @@ what the pages say and, optionally, what a local model said that was checked on 
 
 from __future__ import annotations
 
+import pytest
+
 from caixa.documents.evidence import TextDate
 from caixa.documents.organized import read_strict
 from caixa.library.names import read
@@ -42,24 +44,52 @@ def test_a_year_alone_stays_a_year_and_earns_no_day() -> None:
     assert proposal.confidence == 0.7  # 0.5 and an identity of the box
 
 
-def test_a_month_in_the_name_stands_as_its_year_for_the_strict_import() -> None:
+@pytest.mark.parametrize(
+    ("name", "proposed"),
+    [
+        ("DetailedBillSep2022 (Tmobile) [Statement].pdf", "(2022-09-01) Detailed Bill (Tmobile) [Statement]"),
+        ("DetailedBillNov2022 (Tmobile) [Statement].pdf", "(2022-11-01) Detailed Bill (Tmobile) [Statement]"),
+        ("SummaryBillMay2026 (Tmobile) [Statement].pdf", "(2026-05-01) Summary Bill (Tmobile) [Statement]"),
+        ("Statement Oct-2022 (PayCo).pdf", "(2022-10-01) Statement (PayCo)"),
+        ("Insurance_2023-05_Banco Atlântico.pdf", "(2023-05-01) Insurance (Banco Atlântico)"),
+    ],
+)  # fmt: skip
+def test_a_month_in_the_name_is_proposed_as_its_first_day(name: str, proposed: str) -> None:
+    """A maintainer's decision (D10, 2026-12-07): a month named in a file name completes to the 1st."""
+    proposal = _compose(name)
+    assert proposal.name == proposed and not proposal.missing
+    taken, why = read_strict(proposal.name + ".pdf")
+    assert taken is not None and taken.precision == "day", why
+    assert proposal.parts["date_from"] == "name"
+
+
+def test_the_proposal_says_the_first_stands_for_the_day_and_counts_it_a_full_day() -> None:
     proposal = _compose("Insurance_2023-05_Banco Atlântico.pdf")
-    assert proposal.name.startswith("(2023) ")
-    assert [row for row in _evidence(proposal, "date") if "month" in row["note"]]
+    notes = [row["note"] for row in _evidence(proposal, "date")]
+    assert any("month" in note and "1st" in note for note in notes), notes
+    assert proposal.confidence == 0.9  # 0.5, a full day +0.2, an identity of the box +0.2
+    assert _compose("DetailedBillSep2022 (Tmobile) [Statement].pdf").confidence == 0.7  # (no identity of the box)
 
 
-def test_one_full_day_written_in_that_month_completes_it_with_its_page() -> None:
+def test_a_day_written_on_the_pages_does_not_replace_the_first_of_a_named_month() -> None:
     days = (TextDate("2023-05-17", 2, "17 May 2023", "pdf"),)
     proposal = _compose("Insurance_2023-05_Banco Atlântico.pdf", days)
+    assert proposal.name.startswith("(2023-05-01) ")
+    assert all(row["source"] != "page" for row in _evidence(proposal, "date"))
+
+
+def test_one_full_day_written_in_that_year_completes_a_year_with_its_page() -> None:
+    days = (TextDate("2023-05-17", 2, "17 May 2023", "pdf"),)
+    proposal = _compose("Insurance 2023 Banco Atlântico.pdf", days)
     assert proposal.name.startswith("(2023-05-17) ")
     row = _evidence(proposal, "date")[-1]
     assert row["source"] == "page" and row["page"] == 2 and row["quote"] == "17 May 2023"
     assert proposal.confidence == 0.9  # 0.5, a full day +0.2, an identity +0.2 (the page gave the day, so no second source)
 
 
-def test_two_different_days_in_that_month_leave_it_a_year() -> None:
-    days = (TextDate("2023-05-17", 2, "17 May 2023", "pdf"), TextDate("2023-05-30", 3, "30 May 2023", "pdf"))
-    assert _compose("Insurance_2023-05_Banco Atlântico.pdf", days).name.startswith("(2023) ")
+def test_two_different_days_in_that_year_leave_it_a_year() -> None:
+    days = (TextDate("2023-05-17", 2, "17 May 2023", "pdf"), TextDate("2023-06-30", 3, "30 Jun 2023", "pdf"))
+    assert _compose("Insurance 2023 Banco Atlântico.pdf", days).name.startswith("(2023) ")
 
 
 def test_a_day_from_another_year_is_not_taken() -> None:
