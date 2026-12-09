@@ -151,6 +151,13 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **Errors:** the tests use the shapes of the maintainer's names with invented providers and numbers, never the names themselves (no real personal data in the repository). Not changed, on purpose: a name that gives only a month still proposes its year, because the strict import takes `(YYYY)` or a full day (37 of the 155 are of this kind: the telephone and payment statements); the maintainer decides whether `(YYYY-MM)` should be accepted. Names with no date at all (about 50, such as `Vet Specialist Report.pdf`) need the pages or the model.
 - **Verify:** `python -m pytest -q` (2652 passed) and `cd web && npx vitest run` (401 passed) green at close.
 
+### 20261207-04-month-only-names-accept-yyyy-mm-and-complete-a — Month-only names: accept (YYYY-MM) and complete a month name to its first day
+
+- **Outcome:** The maintainer decided (D10, R25) that a month is a date. The strict import now takes `(YYYY-MM)` beside `(YYYY)` and `(YYYY-MM-DD)`: the scan, the organized import (a `(YYYY-MM)` document is stored at month precision and filed by its name), the window's own check and every text that names the accepted forms say so; `(2022-13)` is still "not a real date". The proposal reader completes a month named in a file name to the first day of that month: `DetailedBillSep2022 (Tmobile) [Statement].pdf` is proposed as `(2022-09-01) Detailed Bill (Tmobile) [Statement]`, `DetailedBillNov2022` as `(2022-11-01)`, `SummaryBillMay2026` as `(2026-05-01) Summary Bill (Tmobile) [Statement]`; so are `Oct-2022` and `2023-05`. The evidence says the name gives only a month and the 1st stands for the day, and the proposal counts as a full day for how sure it is (0.9 with an identity of the box, so ticked; 0.7 without one). A day written on the pages no longer replaces the 1st of a named month; a bare year is still completed by the one day written within it on the pages.
+- **Files:** `caixa/documents/organized.py`, `caixa/library/propose.py`, `caixa/library/scan.py`, `caixa/collectors/pdfImport.py`, `web/src/client/pages/LeftoversSection.tsx` (the bundle rebuilt), `docs/Documentation/Collector.md`, the Requirements file (R25, D10), and the tests `test_organized_names.py`, `test_library_propose.py`, `test_library_names.py`, `test_library_scan.py`, `test_documents_named_import.py`, `test_documents_advisory.py`, `test_documents_trials.py`, `test_library_{analyze,handoff,import,rename}.py`, `web/tests/leftovers-section.test.tsx`, `e2e-library.test.ts`
+- **Errors:** Tests that had counted the shared fixture's `(2024-03) Statement` as skipped now count it (4 organized documents, not 3; the model's date `2024-03-31` agrees with the month as a finer form, so 2 of 4). The library tests whose fixture was `Insurance_2023-05_…` expected the page's 17 May to complete a named month; per D10 that is now the 1st, so the fixture is the year-only name `Insurance 2023 …`, which keeps the page-day completion covered. Two Chattr tests (`test_web_convert`, `test_serve_command`) each failed once in a full run and pass alone; none of this project's commits touch `tools/chattr`.
+- **Verify:** `python -m pytest -q` and `cd web && npx vitest run` green at close (2660 passed, 402 passed).
+
 ---
 
 ## Errors and deviations
@@ -174,6 +181,7 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **20261207-01-start-over-update-the-pages-after-an-import-and**: I could not see the maintainer's box, so the black window is explained by what I could reproduce (links to people pages that were not drawn), not by the window itself; if a document still will not open after **Update the pages**, that is something else and needs the file's path. The same missing-page links exist after any PDF import that finds a new author (the earlier project's), and are covered here only for organized imports from this tab; the tile of a person whose page is missing still opens a blank page until the pages are updated.
 - **20261207-02-a-new-look-clears-the-old-results**: none. Only the front end changed, so the Python suite was not re-run in full: the tests that check the built window, the web server and the protocol passed (54), and the whole web suite passed (401, including the real-browser tests).
 - **20261207-03-a-kinder-reader-of-file-names-second-pass**: the tests use the shapes of the maintainer's names with invented providers and numbers, never the names themselves (no real personal data in the repository). Not changed, on purpose: a name that gives only a month still proposes its year, because the strict import takes `(YYYY)` or a full day (37 of the 155 are of this kind: the telephone and payment statements); the maintainer decides whether `(YYYY-MM)` should be accepted. Names with no date at all (about 50, such as `Vet Specialist Report.pdf`) need the pages or the model.
+- **20261207-04-month-only-names-accept-yyyy-mm-and-complete-a**: Tests that had counted the shared fixture's `(2024-03) Statement` as skipped now count it (4 organized documents, not 3; the model's date `2024-03-31` agrees with the month as a finer form, so 2 of 4). The library tests whose fixture was `Insurance_2023-05_…` expected the page's 17 May to complete a named month; per D10 that is now the 1st, so the fixture is the year-only name `Insurance 2023 …`, which keeps the page-day completion covered. Two Chattr tests (`test_web_convert`, `test_serve_command`) each failed once in a full run and pass alone; none of this project's commits touch `tools/chattr`.
 
 ---
 
@@ -329,6 +337,15 @@ ticket below by hand.
 - Try: A bracket cut through a word (`(AB_2024_10)99-CONS`), a bracket that holds a year (`(Lisbon 2006)`), the same author written twice in different case, and a part after a dash that is an identifier are no longer read as authors, tags or subject
 - Try: A lone year stays in the subject when a finer date is found
 - Try: The strict import is unchanged
+
+### 20261207-04-month-only-names-accept-yyyy-mm-and-complete-a — Month-only names: accept (YYYY-MM) and complete a month name to its first day
+
+- Try: A file named `(YYYY-MM) Subject (Author)` is ready for the strict import (scan, organized import, the window's own check), is filed by its name, and is stored with the date at month precision
+- Try: The reasons a name is refused no longer list `(YYYY-MM)`; a month that is not one (`(2024-13)`) is still "not a real date"
+- Try: A month written in a file name (`DetailedBillSep2022`, `DetailedBillNov2022`, `SummaryBillMay2026`, `Oct-2022`, `2023-05`) proposes the first day of that month: `(2022-09-01) Detailed Bill (Tmobile) [Statement]`, `(2022-11-01) …`, `(2026-05-01) Summary Bill (Tmobile) [Statement]`
+- Try: The proposal says in its evidence that the name gives a month and the 1st stands for the day, and counts as a full day for how sure it is (an identity of the box makes it 0.9, ticked)
+- Try: A name that is ambiguous (day and month either way) and a lone year behave as before
+- Try: A full day found on the pages no longer replaces the first of a month the name gives
 
 ---
 

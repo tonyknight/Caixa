@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from caixa.documents.organized import compatible, on_page, read_organized, with_date
+from caixa.documents.organized import compatible, on_page, read_organized, read_strict, with_date
 
 
 def test_the_full_form() -> None:
@@ -263,3 +263,20 @@ def test_rewrite_in_place() -> None:
 def test_untidy_endings_leave_a_clean_subject(filename: str, subject: str) -> None:
     name = read_organized(filename)
     assert name is not None and name.subject == subject
+
+
+# --- A month is a date (ticket 20261207-04, D10) ------------------------------------------------------------------
+
+
+def test_the_strict_import_takes_a_month_a_year_and_a_day() -> None:
+    for name, precision in (("(2022-09) Statement (Tmobile).pdf", "month"), ("(2022) Statement (Tmobile).pdf", "year"),
+                            ("(2022-09-01) Statement (Tmobile).pdf", "day")):  # fmt: skip
+        taken, why = read_strict(name)
+        assert why is None and taken is not None and taken.precision == precision, (name, why)
+
+
+def test_a_month_that_is_not_one_is_still_refused_as_not_a_real_date() -> None:
+    taken, why = read_strict("(2022-13) Statement (Tmobile).pdf")
+    assert taken is None and why == "the date in brackets is not a real date"
+    assert read_strict("(2022-09) Statement.pdf")[1] == "has no author in brackets after the date"
+    assert "(YYYY-MM)" in (read_strict("Statement 2022.pdf")[1] or "")

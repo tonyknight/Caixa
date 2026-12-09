@@ -61,15 +61,13 @@ class OrganizedName:
 
 def read_strict(filename: str) -> tuple[Optional[OrganizedName], Optional[str]]:
     """The organized name of a file that may be imported as the owner's own (`organized_only`), or
-    why it may not: it must start with a date in brackets, `(YYYY)` or `(YYYY-MM-DD)` (a real
-    day), and have an author in brackets after it. Nothing else is guessed."""
+    why it may not: it must start with a date in brackets, `(YYYY)`, `(YYYY-MM)` or `(YYYY-MM-DD)` (a
+    real month or day), and have an author in brackets after it. Nothing else is guessed."""
     name = read_organized(filename)
     if name is None:
-        return None, "does not start with a date in brackets, (YYYY) or (YYYY-MM-DD)"
+        return None, "does not start with a date in brackets, (YYYY), (YYYY-MM) or (YYYY-MM-DD)"
     if name.impossible:
         return None, "the date in brackets is not a real date"
-    if name.precision == "month":
-        return None, "the date in brackets is (YYYY-MM), not (YYYY) or (YYYY-MM-DD)"
     if not name.author:
         return None, "has no author in brackets after the date"
     return name, None

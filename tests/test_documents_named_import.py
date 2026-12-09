@@ -1,5 +1,5 @@
 """An import of the owner's organized PDFs (a maintainer's request, 2026-12-04): only PDFs named with a date in
-brackets, (YYYY) or (YYYY-MM-DD), and an author in brackets after it are imported; the name is the whole truth
+brackets, (YYYY), (YYYY-MM) or (YYYY-MM-DD), and an author in brackets after it are imported; the name is the whole truth
 (date, identity, tags); no OCR and no model; each file is deleted from its folder once it is filed; the other
 files stay; the import cannot be undone, for the box then holds the only copy."""
 
@@ -16,8 +16,8 @@ from caixa.service import Service, ServiceError
 
 GOOD = "(2024-03-12) Water bill (Águas do Vale) [Utilities] [Home].pdf"
 YEAR = "(2023) Lease (Rui Pereira).pdf"
+MONTH = "(2022-05) Receipt (Café Central).pdf"  # (a month is a date: ticket 20261207-04)
 SKIPPED = {
-    "(2022-05) Receipt (Café Central).pdf": "(YYYY-MM)",
     "(2021-05-10) Notes.pdf": "no author",
     "Statement 2024 (Banco Atlântico).pdf": "does not start",
     "(2024-02-30) Gas (Energia do Norte).pdf": "not a real date",
@@ -36,7 +36,7 @@ def _pdf(path: Path, line: str) -> None:
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
     source = tmp_path / "library"
-    for name in (GOOD, YEAR, *SKIPPED):
+    for name in (GOOD, YEAR, MONTH, *SKIPPED):
         _pdf(source / name, f"Page of {name}")
     return source
 
@@ -62,13 +62,13 @@ def _docs(service: Service) -> dict[str, dict[str, Any]]:
 
 def test_only_the_named_files_are_imported_and_deleted_the_others_stay(service: Service, folder: Path) -> None:
     result = _run(service, folder)
-    assert result["inserted"] == 2 and result["originals_removed"] == 2
-    assert set(_docs(service)) == {GOOD, YEAR}
-    assert not (folder / GOOD).exists() and not (folder / YEAR).exists()  # filed, then deleted
+    assert result["inserted"] == 3 and result["originals_removed"] == 3
+    assert set(_docs(service)) == {GOOD, YEAR, MONTH}
+    assert not (folder / GOOD).exists() and not (folder / YEAR).exists() and not (folder / MONTH).exists()  # filed, then deleted
     for name in SKIPPED:
         assert (folder / name).is_file()  # left where they are
     told = "\n".join(result["warnings"])
-    for reason in ("(YYYY-MM), not (YYYY) or (YYYY-MM-DD)", "no author in brackets", "does not start with a date", "not a real date"):
+    for reason in ("no author in brackets", "does not start with a date", "not a real date"):
         assert reason in told
     root = service._require_box().root
     assert (root / _docs(service)[GOOD]["file_path"]).is_file()  # (the box holds each)
@@ -80,6 +80,9 @@ def test_the_name_is_the_whole_truth_date_author_and_tags(service: Service, fold
     assert good["file_path"] == f"Documents/PDF/2024/Águas do Vale/{GOOD}"
     assert good["date"] == "2024-03-12" and good["author"] == "Águas do Vale"
     assert year["date"] == "2023" and year["author"] == "Rui Pereira"
+    month = _docs(service)[MONTH]
+    assert month["date"] == "2022-05" and month["date_precision"] == "month" and month["author"] == "Café Central"
+    assert month["file_path"].startswith("Documents/PDF/2022/Café Central/")
     assert year["file_path"].startswith("Documents/PDF/2023/Rui Pereira/")
     with service._require_box().master() as master:
         tags = {r[0] for r in master.connection.execute("SELECT name FROM tags")}
@@ -133,17 +136,17 @@ def test_a_file_inside_a_zip_is_imported_and_the_zip_is_left_whole(service: Serv
 def test_such_an_import_cannot_be_undone(service: Service, folder: Path) -> None:
     _run(service, folder)
     info = service.call("import.undo.info", {})
-    assert info["job"] is None and "deleted 2 original files" in info["reason"]
+    assert info["job"] is None and "deleted 3 original files" in info["reason"]
     with pytest.raises(ServiceError) as refused:
         service.call("import.undo", {})
     assert refused.value.kind == "conflict"
-    assert len(_docs(service)) == 2  # (nothing was taken out)
+    assert len(_docs(service)) == 3  # (nothing was taken out)
 
 
 def test_the_preview_says_what_will_happen(service: Service, folder: Path) -> None:
     told = service.import_preview("pdf", str(folder), {"organized_only": True})
     text = "\n".join(told["warnings"])
-    assert told["items"] == 2
+    assert told["items"] == 3
     assert "DELETED from its folder" in text and "skipped, left where they are" in text
     assert (folder / GOOD).is_file()  # (a preview writes and deletes nothing)
 
