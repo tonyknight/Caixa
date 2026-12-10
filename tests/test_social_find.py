@@ -60,3 +60,20 @@ def test_searching_inside_the_texts_leads_to_the_post(service: Service, social_f
     hits = service.search_text("sparklers")["hits"]
     post = next(h for h in hits if h["service"] == "facebook")
     assert post["file_path"] == "Social/Facebook/Posts/Posts.html" and post["anchor"].startswith("#post-")
+
+
+# --- T02: the identity's page --------------------------------------------------------------------------
+
+
+def test_an_identity_tagged_in_posts_has_them_on_its_page(service: Service, social_family: SocialFamily, tmp_path: Path) -> None:
+    _import(service, "facebook", social_family.facebook, OFF)  # (Ana is tagged in the Fourth of July)
+    page_path = tmp_path / "Box" / "People" / "Ana Costa" / "Ana Costa.html"
+    page = page_path.read_text(encoding="utf-8")
+    assert "Social: Facebook (1)" in page
+    post = re.search(r'<article class="entry received k-document"[^>]*data-source="facebook".*?</article>', page, re.S).group(0)
+    assert '<span class="badge s-facebook">Facebook</span>' in post and "Fourth of July at the lake" in post
+    href = re.search(r'<a class="out" href="([^"]+)">Fourth of July', post).group(1)
+    target, anchor = href.split("#")
+    posts = (page_path.parent / unquote(target)).resolve()
+    assert posts.is_file() and f'id="{anchor}"' in posts.read_text(encoding="utf-8")
+    assert "Posts they are tagged in" in page

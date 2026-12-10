@@ -1259,10 +1259,20 @@ class Service:
         """After a Facebook or Instagram import, Chattr's index (and the left bar the document pages
         carry) is drawn again alone, so its Social section shows what was imported."""
         from caixa.documents.view import chattrs_index
+        from caixa.social.people import person_links
 
-        if chattrs_index(box):
-            for aware in self._people_aware():
-                aware.refresh(box, progress, "index")
+        if not chattrs_index(box):
+            return
+        if person_links(box):  # someone is tagged: their pages list the posts (Social, D17)
+            if self.batch_pages:  # (in Caixa's window, the pages wait for Update the pages)
+                self._announce("pages.pending", box.add_pending("pages"))
+                scope = "index"
+            else:
+                scope = "pages"
+        else:
+            scope = "index"
+        for aware in self._people_aware():
+            aware.refresh(box, progress, scope)
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is

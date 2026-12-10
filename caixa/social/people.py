@@ -119,4 +119,41 @@ def make_identity(box: Box, master: Master, found_id: int, kind: str = "person",
     return moves
 
 
-__all__ = ["link", "make_identity", "match", "record"]
+def person_links(box: Box) -> dict[str, list[dict[str, object]]]:
+    """For Chattr's person pages: `{identity's name: [{group, source, links: [{label, href, note,
+    date}]}]}`, one group per platform, the posts the identity is tagged in, newest first, each
+    linking to the post on its Posts page (hrefs relative to the box)."""
+    from datetime import timedelta
+    from datetime import timezone as zones
+
+    from caixa.social.filing import PLATFORM_NAMES, platform_folder
+
+    if not box.master_path.exists():
+        return {}
+    try:
+        with box.master(read_only=True) as master:
+            rows = master.connection.execute(
+                "SELECT pe.name, sp.platform, sp.source_id, i.text, i.timestamp_utc, i.tz_offset_minutes, sp.place "
+                "FROM item_people ip JOIN social_posts sp ON sp.item_id = ip.item_id JOIN items i ON i.id = ip.item_id "
+                "JOIN people pe ON pe.id = ip.person_id WHERE ip.role = 'depicted' AND sp.kind NOT IN ('story', 'archived') "
+                "AND pe.is_owner = 0 ORDER BY i.timestamp_utc DESC"
+            ).fetchall()
+    except Exception:  # an older database, before the social tables
+        return {}
+    found: dict[str, dict[str, list[dict[str, object]]]] = {}
+    for name, platform, source_id, text, stamp, offset, place in rows:
+        moment = datetime.fromisoformat(str(stamp)).astimezone(zones(timedelta(minutes=offset or 0)))
+        label = " ".join(str(text).split()) if text else (str(place) if place else f"{moment:%d %B %Y}")
+        found.setdefault(str(name), {}).setdefault(str(platform), []).append({
+            "label": label if len(label) <= 90 else label[:89].rstrip() + "…",
+            "href": f"{platform_folder(str(platform))}/Posts/Posts.html#post-{source_id}",
+            "note": "tagged", "date": f"{moment:%Y-%m-%d}",
+        })  # fmt: skip
+    return {
+        name: [{"group": f"Social: {PLATFORM_NAMES.get(p, p.title())}", "source": PLATFORM_NAMES.get(p, p.title()),
+                "links": links} for p, links in platforms.items()]
+        for name, platforms in found.items()
+    }  # fmt: skip
+
+
+__all__ = ["link", "make_identity", "match", "person_links", "record"]
