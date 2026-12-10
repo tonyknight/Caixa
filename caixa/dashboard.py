@@ -197,8 +197,11 @@ def find(box: Box) -> list[dict[str, Any]]:
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    from caixa.social.dashboard import sources as social_sources
+
     return {
         "documents": documents(box),
+        "sources": social_sources(box),  # Facebook, Instagram (Social, D15)
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),
