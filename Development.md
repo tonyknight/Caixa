@@ -12,6 +12,7 @@ together.
 - [Phase 1: Collectors](#phase-1-collectors-2026-11-01-to-2026-11-19)
 - [Phase 1.5: Mail without the noise](#phase-15-mail-without-the-noise-2026-11-19-to-2026-11-24)
 - [Phase 1.5 - PDF: Documents](#phase-15---pdf-documents-2026-11-24-to-2026-11-30)
+- [Social: Facebook and Instagram posts](#social-facebook-and-instagram-posts-2026-12-10)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -96,6 +97,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-01 | InterfaceUpdates restarted: tickets 06–21 of the first attempt withdrawn (they replaced Chattr's pages instead of extending them); D16–D22; the maintainer revises the mockups; a new board of 12 tickets, each stopping at a screenshot gate. |
 | 2026-12-01 → 12-02 | InterfaceUpdates built and approved ticket by ticket: sidebar, dashboard, kinds, filter and sort, identity page, PDF page, index at scale, Names to match, find, read-only; full-text search of messages. |
 | 2026-12-02 | Round two, from the maintainer's live use of the box with the real 2,100 PDFs: one identity system (a PDF author is a name found for an identity, not a second kind of thing), Business only as a category, the PDF page as a list of documents. Six more tickets (17 to 22 of the project). |
+| 2026-12-10 | A hot fix on `working` readies the left bar (Identities, Categories, Collections, all folding; a Social group). Then `Istanbul/Social`: Facebook and Instagram posts as a domain of the box, planned with the maintainer and built in a day, 15 tickets on `2026-Istanbul/Social`, tested on synthetic exports; waiting for the maintainer's real exports. |
 
 ---
 
@@ -469,6 +471,59 @@ removed the gates for the rest: tickets 04 to 06 closed on their tests. A decisi
 **counts on a screen are counted from the same list the screen draws**, so the number and what it
 leads to cannot differ (the tile and its page; a button and its rows).
 
+## Social: Facebook and Instagram posts (2026-12-10)
+
+**Board:** `Istanbul/Social` (15 tickets, on `2026-Istanbul/Social`). **Briefing and Requirements:**
+the maintainer's *Social Media Export — Structure & Post Extraction Guide* and the decisions of
+2026-12-10 (D1–D18).
+
+### What we set out to do
+
+Take the owner's own posts from a Facebook and an Instagram export and make them something a family
+can browse off-platform, for good: the photo and video posts, albums and stories that carry context
+(a first birthday, a trip), filed once by date with the date and place inside each picture, with
+the people in them linked to the box's identities. Twitter/X is the next round.
+
+### What was decided before any code
+
+- **Only the owner's original content.** The guide's own rules (no link-shares, no statuses) were
+  questioned, and kept: years later a status is mostly noise without context, while a post with
+  pictures carries its own. Comments were dropped entirely once it was clear the export holds only
+  the owner's comments on *other people's* posts, without those posts; reshares, posts on other
+  people's profiles, likes and IP addresses went too.
+- **One copy, the post's date.** Pictures are filed the way Chattr files pictures (JPEG for HEIC, PNG
+  and WebP; `DateTimeOriginal`; one copy per SHA-256), always dated by the post (the export has no
+  original EXIF), with the GPS written in: in a personal box a place is context.
+- **A domain of Caixa's**, like Documents: readers into one shape (so Twitter/X joins as one more
+  reader), posts and pictures as items (so totals, the timeline and full-text search just work),
+  friends and tags as found names (the Names to match rule: nothing guessed).
+
+### What was built
+
+Synthetic exports for the fixture family shaped as the guide describes (and the same export a year
+later); migration 10; the Facebook and Instagram readers (exports found from a zip, a folder, a folder
+inside one or the parts of a split export); filing on the Workers setting's threads with exiftool and
+Pillow, thumbnails in `.data/social/`; the two importers with **Import messages**, re-import and undo;
+people (friends, followers, tags) matched by the rule, by hand, or by dragging onto a category; the
+left bar's **Social** section as a tree; a card per platform on the Dashboard; each platform's
+dashboard, Posts (heat map, years, cards, lightbox), Photos (albums, the lightbox within an album),
+Videos and Friends or Followers pages; posts and albums in the find box; a Social group on an
+identity's page; every Social page checked from disk, served and read-only in a real browser.
+
+### What went wrong, and what it taught us
+
+- **Time zones in tests.** Several first expectations assumed the fixture family's US Eastern time;
+  the container runs in UTC, and the pages and file names follow the computer's zone, as they
+  should. Tests now pass a zone where they mean one, and otherwise match either.
+- **A rebuilt table with foreign keys on.** Widening `found_names`' sources by dropping and recreating
+  it would have cascade-deleted every found name's links; the migration fills new tables, drops the
+  old child then parent, and renames.
+- **Copies of the inputs.** Chattr keeps its own copy of the links a person's page is given (for
+  drawing in parallel), keeping only the keys it knew; a new key (`source`) silently vanished there.
+- **Screenshots find what tests do not.** A cover-less Timeline album, a left bar that could not scroll
+  once Social's tree opened, and the export's label "Videos" as every video's caption were all seen
+  first in screenshots.
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -598,7 +653,10 @@ leads to cannot differ (the tile and its page; a button and its rows).
   Contacts, a local translation endpoint, Apple Intelligence, and now mail: real mboxes of growing
   size, in a box of 48,000 pages. PDF documents: real imports of about 150 PDFs, then about
   2,100 well-named PDFs, and `prepare` comparing Apple Intelligence with Gemma.
-- **Not yet tried on real data**: the new pages on the maintainer's real box and in Safari from
+- **Social** (`Istanbul/Social`, 2026-12-10) is built on `2026-Istanbul/Social`, not yet merged:
+  the project's full run passed but for two tests that fail on `working` too (a PDF date read from
+  a scan, and the Chattr mirror's history, which this container cannot fetch).
+- **Not yet tried on real data**: Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
@@ -679,3 +737,8 @@ Items to plan into future projects. Each names where it came from.
 tries the pages on the real box (and Safari from disk); then the project is merged into `working`
 and released with Phase 1.5 - PDF. After that, the backlog above: handles recorded as found names,
 photos, video, audio and notes as sources the pages already know how to show, and the personal model.
+
+**Try Social on real exports.** The maintainer imports their Facebook and Instagram archives (the
+completion report's testing guide says what to look at, Safari first); what differs from the guide
+the readers were built on becomes a ticket. Then `2026-Istanbul/Social` is merged into `working`, and
+Twitter/X joins as one more reader and importer.

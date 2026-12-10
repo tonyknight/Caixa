@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 PROGRAMS = (
     ("ffmpeg", "voicemail transcription"),
     ("whisper-cli", "voicemail transcription"),
-    ("exiftool", "photo and video dates (optional)"),
+    ("exiftool", "dates and places in photos and videos (optional)"),
     ("ocrmypdf", "making scanned PDFs searchable (brew install ocrmypdf)"),
     ("tesseract", "making scanned PDFs searchable (comes with ocrmypdf)"),
     ("gs", "OCR of some PDFs (Ghostscript, comes with ocrmypdf; optional)"),
@@ -63,6 +63,12 @@ def _programs() -> list[str]:
 
             languages = tools().languages
             lines.append(f"tesseract languages: {', '.join(languages) or 'none found'}")
+    try:
+        import pillow_heif
+
+        lines.append(f"HEIC pictures: pillow-heif {pillow_heif.__version__}")
+    except ImportError:
+        lines.append("HEIC pictures: pillow-heif not installed (iPhone pictures are filed as they are)")
     return lines
 
 

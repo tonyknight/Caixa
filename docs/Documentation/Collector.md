@@ -14,6 +14,7 @@ It assumes Caixa is installed (see [Installation](../../README.md#installation))
   [Messenger and Instagram](#messenger-and-instagram) · [Mail](#mail) · [Google Voice](#google-voice) ·
   [iPhone voicemail](#iphone-voicemail)
 - [PDF documents](#pdf-documents)
+- [Facebook and Instagram posts](#facebook-and-instagram-posts)
 - [Naming the people](#naming-the-people)
 - [Where the data is stored](#where-the-data-is-stored)
 - [How the input is transformed](#how-the-input-is-transformed)
@@ -848,6 +849,76 @@ caixa documents prepare ~/PDFs --box ~/Our\ Box --organized
 Every command of `caixa documents`: `list`, `show`, `search`, `ask`, `review`, `update`, `tags`,
 `authors`, `enrich`, `embed`, `reprocess`, `log` and `prepare`. Each says more with `--help`.
 
+## Facebook and Instagram posts
+
+The `facebook` and `instagram` collectors bring in what you posted yourself: your photo and video
+posts, your albums, and on Instagram your stories and archived posts, with their captions, dates,
+places and the people tagged in them. They are a separate import from **Messenger and Instagram**
+(your direct messages), but read the same export: with **Import messages** on (the default) one
+import does both, and one undo takes both away.
+
+**How to export.** In Meta's Accounts Center choose *Your information and permissions*, then
+*Download your information*. Choose the account, all of your information (or at least your posts,
+photos and videos, and your friends or followers), the format **JSON**, and the highest media
+quality. Meta emails a link when it is ready; download every part. Point Caixa at the `.zip`, its
+unzipped folder, a folder inside it, or the folder holding all the parts of an export Meta split.
+
+```bash
+caixa import facebook ~/Downloads/facebook-yourname-2026-12-01.zip
+caixa import instagram ~/Downloads/instagram-yourname-2026-12-01.zip -o import_messages=false
+```
+
+**What is kept, and what is left out.** Only your own original content:
+
+| Kept | Left out (counted in the preview) |
+| --- | --- |
+| Posts with at least one picture or video, check-ins and shared memories that carry one, cross-posts (marked "also on Instagram") | Status updates (text alone) and link-shares |
+| Albums and every picture in them, uncategorized photos, profile and cover photos, videos | Reshares of someone else's post, and posts on other people's profiles and pages |
+| Instagram stories and archived posts | Comments, likes and reactions, and upload IP addresses |
+| Friends and removed friends; Instagram followers and following | |
+
+**Where the files go.** Each picture is filed **once**, named for the date of the post that showed it
+(in your computer's time zone), with that date (`DateTimeOriginal`, `OffsetTimeOriginal`) and the
+place (GPS) written inside it, so any photo program shows it right:
+
+    Social/Facebook/Photos/<Album>/(2016-07-04) 21-30-00.jpg     albums named as Facebook shows them
+    Social/Facebook/Photos/Timeline/…                              pictures no album holds
+    Social/Facebook/Videos/(2021-12-24) 22-00-00.mp4
+    Social/Instagram/Photos/{Posts,Stories,Archived,Profile pictures}/…
+    Social/Instagram/Videos/…
+
+HEIC, PNG and WebP pictures are filed as JPEG (as Chattr has always filed pictures); JPEG, GIF and
+AVIF are kept as they are. A picture a post and an album both show is one file. Two albums with one
+name are told apart by their year (`Summer (2017)`, `Summer (2019)`). Small thumbnails for the pages
+are kept in the hidden `.data/social/` folder. Without **exiftool**, pictures Caixa does not make a
+JPEG of are filed without the date and place inside; the import says how many, and importing again
+once it is installed writes them.
+
+**Importing again.** A newer export of the same account adds only what is new and updates a caption
+you edited since; nothing is filed twice. The preview says how many posts are new.
+
+**People.** Friends, followers and the people tagged in posts are found names. A name is matched to
+an identity by itself only when it is the same name as one of the box's identities (or, for an
+Instagram username, the same username): nothing is guessed. The others wait in the platform's
+**Friends** or **Followers** page, not in Names to match. With Caixa running you can type the name
+of one of the box's identities under a waiting tile to match it, or drag the tile onto a category in
+the left bar to make it an identity there. A name never becomes an identity by itself. An identity
+tagged in posts has them on its page, under the platform's source.
+
+**The pages.** The left bar's **Social** section has each platform, with its entries beneath:
+
+| Page | What it shows |
+| --- | --- |
+| `Social/Facebook/Facebook.html` (the platform's entry) | The platform's dashboard: totals, posts across the years, the albums with their covers, the people tagged most, how many friends are matched |
+| Posts | A heat map of posts by month and the years, then every post newest first: date, place, caption, pictures (they open full size), videos, album and people tagged |
+| Photos, and each album beneath it | Every picture as a grid, or one album's; the lightbox goes from picture to picture within the album |
+| Videos | Each video, playable in the page |
+| Friends (Facebook), Followers (Instagram) | Each person as a tile: their identity, or waiting to be matched |
+
+The box's Dashboard has a card for each platform, and the find box finds posts by their captions
+and albums by their names. Everything works opened from the folder; matching and dragging only with
+Caixa running (and not read-only).
+
 ## When something does not work
 
 **Read the message first.** When Caixa cannot find anything to import, it says what it opened and
@@ -1268,17 +1339,21 @@ optional, and nothing shows for what the box does not hold:
 | Key | What it adds |
 | --- | --- |
 | `documents` | A source with its own card on the Dashboard, a row in the All view's table and a colour in the timeline: `{items, files, bytes, months, first, last, line}`. This is how documents (PDF) joined; a new document format gives a number and a line. |
+| `sources` | More such sources, each with its own `slug` and `name` and an optional `href` its card links to: how Facebook and Instagram joined (`caixa/social/dashboard.py`). A source holding nothing is left out. |
 | `needs` | Rows under **Needs you**: `{label, count, href, act, served}`; `served` for a row only Caixa running can follow. |
 | `names` | `{count}`: how many names wait to be matched, for the sidebar entry and view. |
 | `recent`, `kinds` | The last imports, and the line "3,402 identities · 1,610 in Business". |
 | `identity_aliases` | The other names and addresses the filter and find look in. |
 | `extra_people`, `identity_documents` | Identities the conversations do not show: `extra_people` is `[{title, handles}]` (a name nobody has matched has its handle, with the service `PDF`; a known identity has none), `identity_documents` is `{title: {items, first, last}}` for the tile's count. Chattr draws their tiles and pages (the documents are `page_links`), skipping a title that already has a page. A new source passes its identities with no messages, and its names found, the same way; the index's naming field, merge and delete then work on them as on any handle (Caixa handles `PDF` in `people.link`, `people.join` and `people.delete`). |
-| `find` | Rows for the find box beyond Chattr's own: `{n, k (document or tag), h, s, a}`. Given, even empty, the index has a find box and its pieces. |
+| `find` | Rows for the find box beyond Chattr's own: `{n, k (document, tag, post or album), h, s, a}`. Given, even empty, the index has a find box and its pieces. |
 | `sidebar` | A file to keep the sidebar in, so the program's own pages carry the same one (with every link made to land from their folder). |
 
 Beside `overview`, `links` adds plain links to the sidebar under a group of its own (that is how
-**Documents ▸ PDF** is there; a group whose `links` is empty is not drawn, and each group folds), `page_links` adds entries to an identity's page (the documents by or
-naming them), and `categories` and `subcategories` say where each identity is sorted. A page of the
+**Documents ▸ PDF** is there; a group whose `links` is empty is not drawn, and each group folds; a
+link may carry `links` beneath it, at any depth, with a `key` naming its fold: that is how **Social ▸
+Facebook ▸ Photos ▸ each album** is there), `page_links` adds entries to an identity's page (the documents by or
+naming them; a group may name its `source`, as Social's groups name Facebook or Instagram, and its
+entries then carry that source's badge and filter; a link keeps its `#anchor`), and `categories` and `subcategories` say where each identity is sorted. A page of the
 program's own carries the sidebar piece, the shared styles (`tiles.css`, `sidebar.css`) and its own
 script; **a script a page carries must be listed in `web.PAGE_SCRIPTS`** (Caixa lets a page run only
 scripts whose hash it knows, which it works out from the template). Before a new screen is called

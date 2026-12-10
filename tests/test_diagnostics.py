@@ -152,3 +152,10 @@ def test_it_works_in_a_read_only_box_and_with_no_box(made: Service, tmp_path: Pa
     assert "read-only: yes" in diagnostics.report(viewer)
     with pytest.raises(ServiceError):
         Service().call("diagnostics.nothing", {})
+
+
+def test_the_doctor_names_what_social_pictures_need() -> None:
+    from caixa import diagnostics
+
+    assert "places" in dict(diagnostics.PROGRAMS)["exiftool"]  # (said when it is not found)
+    assert "HEIC pictures:" in "\n".join(diagnostics._programs())

@@ -182,7 +182,12 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
     """For Chattr's person pages: `{person's name: [{group: "Documents", links: [{label, href,
     note}]}]}`, hrefs relative to the box, newest first. A PDF name nobody has matched yet has a
     page too, with the documents it came from."""
-    return {name: [{"group": "Documents", "links": links}] for name, links in _links(box).items()}
+    from caixa.social.people import person_links as social_links
+
+    found: dict[str, list[dict[str, Any]]] = {name: [{"group": "Documents", "links": links}] for name, links in _links(box).items()}
+    for name, groups in social_links(box).items():  # the posts they are tagged in (Social, D17)
+        found.setdefault(name, []).extend(groups)
+    return found
 
 
 def identity_documents(box: Box) -> dict[str, dict[str, Any]]:

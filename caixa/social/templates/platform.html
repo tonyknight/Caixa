@@ -1,0 +1,17 @@
+{% extends "social.html" %}
+{% block main %}
+<section class="totals" aria-label="What the box holds of {{ name }}">{% for t in totals %}<div class="box"><span class="k">{{ t.label }}</span><b>{{ t.value }}</b>{% if t.note %}<span class="sub">{{ t.note }}</span>{% endif %}</div>{% endfor %}</section>
+<nav class="go" aria-label="{{ name }}">{% for g in go %}<a href="{{ g.href }}">{{ g.label }} <span class="cnt">{{ g.count }}</span></a>{% endfor %}</nav>
+{% if years %}<section class="box" aria-label="Posts across the years"><span class="k">Posts across the years</span>
+<div class="bars" role="img" aria-label="Posts per year, {{ years[0].year }} to {{ years[-1].year }}">{% for y in years %}<div class="bar-year" title="{{ y.year }}: {{ y.count }}"><i style="height:{{ y.height }}%"></i><span>{{ y.year }}</span></div>{% endfor %}</div>
+</section>{% endif %}
+{% if albums %}<section class="box" aria-label="Albums"><span class="k">Albums</span>
+<div class="albums">{% for a in albums %}<a class="album" href="{{ a.href }}">{% if a.cover %}<img src="{{ a.cover }}" alt="" loading="lazy">{% else %}<img alt="">{% endif %}<span class="name">{{ a.name }} <span class="n">{{ a.count }}</span></span></a>{% endfor %}</div>
+</section>{% endif %}
+{% if tagged %}<section class="box" aria-label="The people tagged most"><span class="k">The people tagged most</span>
+<ul class="people-list">{% for p in tagged %}<li><span{% if not p.matched %} class="waiting" title="Not matched to an identity yet"{% endif %}>{{ p.name }}</span><span class="n">{{ p.count }}</span></li>{% endfor %}</ul>
+</section>{% endif %}
+{% if people %}<section class="box" aria-label="{{ people.label }}"><span class="k">{{ people.label }}</span>
+<p>{{ people.total }} {{ people.label | lower }}: {{ people.matched }} matched to identities, {{ people.waiting }} waiting. <a href="{{ people.href }}">See them all</a></p>
+</section>{% endif %}
+{% endblock %}

@@ -27,6 +27,7 @@ if str(CAIXA_FIXTURES) not in sys.path:
     sys.path.insert(0, str(CAIXA_FIXTURES))
 
 from pdf_family import PdfFamily, build_pdf_family  # noqa: E402  (needs the path above)
+from social_family import SocialFamily, build_social_family  # noqa: E402  (needs the path above)
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +46,13 @@ def _private_caixa_home(
 def pdf_family(tmp_path_factory: pytest.TempPathFactory) -> PdfFamily:
     """The synthetic PDFs (see `tests/fixtures/pdf_family.py`). Read-only: copy before changing."""
     return build_pdf_family(tmp_path_factory.mktemp("pdf-family"))
+
+
+@pytest.fixture(scope="session")
+def social_family(tmp_path_factory: pytest.TempPathFactory) -> SocialFamily:
+    """The synthetic Facebook and Instagram exports (see `tests/fixtures/social_family.py`).
+    Read-only: copy before changing."""
+    return build_social_family(tmp_path_factory.mktemp("social-family"))
 
 
 @pytest.fixture(scope="session")

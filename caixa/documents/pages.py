@@ -199,6 +199,23 @@ def _identity_pages(box: Box, names: list[str]) -> dict[str, str]:
     return {name: f"People/{safe_name(name, 'Unknown')}/{safe_name(name, 'Unknown')}.html" for name in names}
 
 
+def small_index(box: Box) -> None:
+    """With no conversations yet Chattr has drawn no index: a small one leads to the box's documents
+    and its social pages, kept to the current counts. It is never recorded, so Chattr's index, once
+    there, is never taken for a stale page of the documents'."""
+    from caixa.documents.view import chattrs_index, index_links
+
+    if chattrs_index(box) or (box.caixa_dir / "pages.json").exists():
+        return
+    links = index_links(box)
+    if not links:
+        return
+    small = _environment().get_template("box-index.html").render(title=box.name, links=links)
+    index = box.root / "index.html"
+    if not index.is_file() or index.read_text(encoding="utf-8") != small:
+        index.write_text(small, encoding="utf-8")
+
+
 def draw_documents(box: Box) -> Drawn:
     """Draw the documents' view if it changed, remove the pages no longer needed (see the module)."""
     from caixa.documents.people import link_documents
@@ -267,16 +284,7 @@ def draw_documents(box: Box) -> Drawn:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(html, encoding="utf-8")
             drawn.written.append(VIEW)
-        index = box.root / "index.html"
-        if not chattrs_index(box) and not (box.caixa_dir / "pages.json").exists():
-            # no conversations yet, so Chattr has drawn no index: a small one leads to the documents,
-            # kept to the current count. It is never recorded, so Chattr's index, once there, is
-            # never taken for a stale page of the documents'.
-            small = environment.get_template("box-index.html").render(
-                title=box.name, view=VIEW, count=len(documents)
-            )
-            if not index.is_file() or index.read_text(encoding="utf-8") != small:
-                index.write_text(small, encoding="utf-8")
+        small_index(box)
     for old in _record(box):
         if old not in wanted:
             gone = box.root / old

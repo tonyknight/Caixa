@@ -1,0 +1,11 @@
+{% extends "social.html" %}
+{% block main %}
+{% for a in albums %}<span class="album-anchor" id="album-{{ a.key }}"></span>{% endfor %}
+<div class="albums-bar" hidden role="group" aria-label="Show one album"><button type="button" class="pill" data-album="all" aria-pressed="true">All <span class="cnt">{{ total }}</span></button>{% for a in albums %}<button type="button" class="pill" data-album="{{ a.key }}" aria-pressed="false">{{ a.name }} <span class="cnt">{{ a.count }}</span></button>{% endfor %}</div>
+<p class="k headline" aria-live="polite">{{ total }} picture{{ '' if total == 1 else 's' }}</p>
+<div class="grid"{% if pieces %} data-pieces="{{ pieces | tojson | forceescape }}"{% endif %} data-total="{{ total }}">
+{% for r in rows %}{{ r | safe }}{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script>{% include "lightbox.js" %}</script>
+{% endblock %}

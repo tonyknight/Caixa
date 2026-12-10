@@ -100,7 +100,8 @@ def identity_aliases(box: Box) -> dict[str, list[str]]:
 def names_waiting(box: Box) -> int:
     """How many found names wait for the owner to match them: the one number the index shows in
     its sidebar, in the Names to match view's tabs and under Needs you."""
-    waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending'")
+    waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending' "
+                         "AND source NOT IN ('friend', 'follower')")  # (they wait in Friends and Followers)
     return int(waiting[0][0]) if waiting else 0
 
 
@@ -191,13 +192,18 @@ def find(box: Box) -> list[dict[str, Any]]:
          "s": f"{n:,} document{'' if n == 1 else 's'}", "a": []}
         for key, n in sorted(counts.items())
     ]  # fmt: skip
-    return found
+    from caixa.social.find import rows as social_rows
+
+    return found + social_rows(box)
 
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    from caixa.social.dashboard import sources as social_sources
+
     return {
         "documents": documents(box),
+        "sources": social_sources(box),  # Facebook, Instagram (Social, D15)
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),

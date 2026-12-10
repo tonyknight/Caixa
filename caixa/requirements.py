@@ -17,7 +17,8 @@ from typing import Optional, Sequence
 from caixa.collectors.inputs import InputError
 
 #: Module → package, for those Caixa cannot work without.
-REQUIRED = {"jinja2": "jinja2", "numpy": "numpy", "pymupdf": "pymupdf"}
+REQUIRED = {"jinja2": "jinja2", "markupsafe": "markupsafe", "numpy": "numpy", "pymupdf": "pymupdf",
+            "PIL": "pillow", "pillow_heif": "pillow-heif"}  # (Pillow and pillow-heif: the social pictures)
 #: Module → package, for those Caixa works without, with less (`pip install "caixa[ocr]"`).
 OPTIONAL = {"ocrmypdf": "ocrmypdf", "pikepdf": "pikepdf"}
 #: What each optional package is for.

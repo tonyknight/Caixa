@@ -1,0 +1,7 @@
+{#- One friend or follower as a tile: the page's first screen and the data pieces draw it from here. -#}
+{% macro person(p) -%}
+<div class="tile friend" data-found="{{ p.found }}" data-status="{{ p.status }}" data-relation="{{ p.relations }}" data-name="{{ p.name }}">
+<span class="face {{ p.hue }}" aria-hidden="true">{{ p.initials }}</span><span class="name">{{ p.name }}</span><span class="meta">{{ p.meta }}</span>
+<div class="who">{% if p.identity %}{% if p.href %}<a class="identity" href="{{ p.href }}">{{ p.identity }}</a>{% else %}<span class="identity">{{ p.identity }}</span>{% endif %}<span class="cat">{{ p.catpath }}</span>{% else %}<span class="waiting">Waiting to be matched</span>{% endif %}</div>
+</div>
+{%- endmacro %}

@@ -6,6 +6,7 @@
       .data/               what the index and its find box load as you use them (hidden)
       People/  Groups/                 the generated, durable files
       Documents/<FORMAT>/  documents (PDFs) by year and author, made with the first one
+      Social/<Platform>/   Facebook and Instagram posts: Photos/<Album>/, Videos/
       Inbox/               drop exports here for Caixa to import
       .caixa/
         caixa.sqlite       the master database
@@ -46,6 +47,11 @@ files that open without any special software.
 - `Groups/` is the same for group conversations.
 - Mail lives with its people: `People/<Person>/Mail/<Account>/`, one page per conversation, with
   its attachments in `Attachments/` beside them.
+- `Social/` holds what was posted on Facebook and Instagram: `Social/Facebook/Photos/<Album>/`
+  with each album as Facebook named it (pictures in no album are in `Timeline`),
+  `Social/Facebook/Videos/`, and the same for Instagram (its albums are Posts, Stories, Archived
+  and Profile pictures). Each picture is named for the date it was posted, with that date and the
+  place it was taken written inside it, so it is right in any photo program.
 - `Documents/` holds documents such as PDFs, by format, year and author:
   `Documents/PDF/<year>/<author>/(date) Title - Author.pdf`. Those whose author or date is not
   known yet wait in `Documents/PDF/Unrecognized/`. The original files were never moved or changed.

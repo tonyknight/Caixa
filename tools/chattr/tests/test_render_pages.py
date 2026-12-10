@@ -751,6 +751,86 @@ def test_the_sidebar_sections_fold(full_archive, tmp_path: Path) -> None:
     assert "Social" not in empty and 'data-section="group-documents"' in empty
 
 
+def test_a_link_may_carry_links_beneath_it(full_archive, tmp_path: Path) -> None:
+    """Social, ticket 20261210-08: a link in `links` may have links beneath it, at any depth, each
+    level folding as Mail's accounts and labels do; a flat link draws as before."""
+    from chattr.pages import render_index
+
+    links = [
+        {"group": "Documents", "links": [{"label": "PDF", "href": "Documents/PDF/PDF.html", "count": 15}]},
+        {"group": "Social", "links": [
+            {"label": "Facebook", "href": "Social/Facebook/Facebook.html", "count": 9, "key": "social-facebook",
+             "links": [
+                 {"label": "Posts", "href": "Social/Facebook/Posts/Posts.html", "count": 7},
+                 {"label": "Photos", "href": "Social/Facebook/Photos/Photos.html", "count": 13,
+                  "key": "social-facebook-photos", "links": [
+                      {"label": "Mobile uploads", "href": "Social/Facebook/Photos/Photos.html#album-1", "count": 2},
+                      {"label": "João's 40th", "href": "Social/Facebook/Photos/Photos.html#album-2", "count": 3}]},
+                 {"label": "Friends", "href": "Social/Facebook/Friends.html", "count": 5},
+             ]},
+        ]},
+    ]  # fmt: skip
+    with DatabaseManager(full_archive.database) as db:
+        render_index(Renderer(db), tmp_path / "tree", links=links)
+    nav = _sidebar(tmp_path / "tree")
+    social = nav.split('data-section="group-social"', 1)[1]
+    assert ('<div class="cat-row"><button type="button" class="fold" data-fold="social-facebook" '
+            'aria-expanded="true" aria-label="What is under Facebook"></button><a class="out" '
+            'href="Social/Facebook/Facebook.html"><span class="dot c-out"></span>Facebook <span class="n">9</span></a></div>') in social
+    facebook = social.split('<ul class="subs" data-for="social-facebook">', 1)[1]
+    assert 'href="Social/Facebook/Posts/Posts.html">Posts <span class="n">7</span></a>' in facebook
+    assert 'data-fold="social-facebook-photos"' in facebook
+    photos = facebook.split('<ul class="subs" data-for="social-facebook-photos">', 1)[1]
+    assert 'Mobile uploads <span class="n">2</span>' in photos and "João&#39;s 40th" in photos
+    assert photos.index("João") < photos.index("</ul>")  # the albums are inside the Photos fold
+    assert 'Friends.html">Friends <span class="n">5</span>' in facebook.split('data-for="social-facebook-photos"')[1]
+    # the flat Documents link is as it always was
+    assert ('<a class="out" href="Documents/PDF/PDF.html"><span class="dot c-out"></span>PDF '
+            '<span class="n">15</span></a>') in nav
+
+
+def test_the_dashboard_takes_several_sources_of_the_programs_own(full_archive, tmp_path: Path) -> None:
+    """Social, ticket 20261210-09: beside the documents, a program using Chattr may give a list of
+    sources (Facebook, Instagram): each a row of the sources table, a part of the totals, a card
+    that links to its own page, and a colour in the timeline."""
+    from chattr.pages import render_index
+
+    overview = {
+        "documents": {"name": "PDF", "items": 15, "months": {"2024-03": 15}},
+        "sources": [
+            {"name": "Facebook", "slug": "facebook", "items": 22, "files": 15, "bytes": 2048,
+             "months": {"2016-07": 4, "2018-03": 10, "2022-02": 8}, "line": "7 posts · 13 pictures · 2 videos",
+             "href": "Social/Facebook/Facebook.html"},
+            {"name": "Instagram", "slug": "instagram", "items": 16, "months": {"2022-05": 16},
+             "line": "4 posts · 7 pictures", "href": "Social/Instagram/Instagram.html"},
+            {"name": "Empty", "slug": "empty", "items": 0},
+        ],
+    }  # fmt: skip
+    with DatabaseManager(full_archive.database) as db:
+        render_index(Renderer(db), tmp_path / "out", overview=overview)
+        render_index(Renderer(db), tmp_path / "plain")
+    text = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
+    plain = (tmp_path / "plain" / "index.html").read_text(encoding="utf-8")
+    assert ('<a class="ov-box ov-source" href="Social/Facebook/Facebook.html"><span class="k">Facebook</span>'
+            '<b>22</b><span class="line">7 posts · 13 pictures · 2 videos</span>') in text
+    assert 'href="Social/Instagram/Instagram.html"><span class="k">Instagram</span><b>16</b>' in text
+    assert ">Empty<" not in text  # a source with nothing in it is not shown
+    assert '<i class="ov-facebook"></i>Facebook' in text and '<i class="ov-instagram"></i>Instagram' in text
+    assert 'class="ov-facebook" style="height:' in text  # in the one timeline
+    assert '<span class="badge s-facebook">Facebook</span>' in text  # the sources table
+    import re
+
+    def items(page: str) -> int:
+        return int(re.search(r'<span class="k">items</span><b>([\d,]+)</b>', page).group(1).replace(",", ""))
+
+    assert items(text) == items(plain) + 15 + 22 + 16
+    assert ov_source_count(text) == ov_source_count(plain) + 3  # PDF, Facebook, Instagram
+
+
+def ov_source_count(page: str) -> int:
+    return page.count('class="ov-box ov-source"')
+
+
 def _sidebar(folder: Path) -> str:
     text = (folder / "index.html").read_text(encoding="utf-8")
     return text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
@@ -791,6 +871,28 @@ def test_a_page_shows_the_links_it_is_given(full_archive, tmp_path: Path) -> Non
         '<details class="page-links">' not in (tmp_path / p.path).read_text(encoding="utf-8")
         for p in others
     )
+
+
+def test_a_group_of_links_may_name_its_source(full_archive, tmp_path: Path) -> None:
+    """Social, ticket 20261210-13: a program's group of links may name its source (Facebook): its
+    entries carry that source's badge and filter and count under it, and a link keeps its anchor."""
+    links = {family.ANA.name: [
+        *PAGE_LINKS[family.ANA.name],
+        {"group": "Social", "source": "Facebook", "links": [
+            {"label": "Fourth of July at the lake", "href": "Social/Facebook/Posts/Posts.html#post-1467678600-1",
+             "note": "tagged", "date": "2016-07-04"}]},
+    ]}  # fmt: skip
+    renderer = _drawn_with(full_archive, tmp_path, links)
+    ana = next(p for p in renderer.pages if (p.kind, p.title) == ("person", family.ANA.name))
+    text = (tmp_path / ana.path).read_text(encoding="utf-8")
+    post = re.search(r'<article class="entry received k-document" id="doc-2016-07-04-[^"]+" data-source="facebook".*?</article>',
+                     text, re.S).group(0)
+    assert '<span class="badge s-facebook">Facebook</span>' in post and "Fourth of July at the lake" in post
+    href = re.search(r'<a class="out" href="([^"]+)">Fourth of July', post).group(1)
+    assert href.endswith("Social/Facebook/Posts/Posts.html#post-1467678600-1") and "%23" not in href
+    exam = re.search(r'<article class="entry received k-document"[^>]*data-source="pdf".*?</article>', text, re.S).group(0)
+    assert '<span class="badge s-documents">PDF</span>' in exam  # a group naming no source is PDF, as before
+    assert "Documents (1)" in text and "Social (1)" in text
 
 
 def test_a_change_of_links_draws_the_page_again(full_archive, tmp_path: Path) -> None:

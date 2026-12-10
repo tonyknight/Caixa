@@ -492,14 +492,17 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             _conversation_entry(site, mail, page_dir) if mail else _entry(site, message, page_dir)
         )
         services[service] = services.get(service, 0) + items
-    # the documents by or naming this person are entries too, by date, under the source PDF
+    # the documents by or naming this person are entries too, by date, under the source PDF, and so is
+    # what another group of links names its source (a social platform's posts they are tagged in)
     undated: list[dict[str, Any]] = []
-    for group in links:
+    for at, group in enumerate(links):
+        source = group.get("source") or "PDF"
         for number, link in enumerate(group["links"]):
-            entry = {"kind": "document", "id": f"{len(undated)}-{number}", "label": link["label"],
-                     "note": link["note"], "href": link["href"]}  # fmt: skip
+            entry = {"kind": "document", "id": f"{len(undated)}-{at}-{number}", "label": link["label"],
+                     "note": link["note"], "href": link["href"], "source": source,
+                     "slug": _slug(source)}  # fmt: skip
             when = _document_day(link.get("date", ""))
-            services["PDF"] = services.get("PDF", 0) + 1
+            services[source] = services.get(source, 0) + 1
             if when is None:
                 undated.append(entry)
                 continue
@@ -533,7 +536,10 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
     sent_to_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
                        if e["kind"] != "document" and e.get("direction") == "sent")  # fmt: skip
     linked = [("Wrote or sent", sent_by_them), ("Received", sent_to_them),
-              ("Documents by or naming them", sum(len(g["links"]) for g in links))]  # fmt: skip
+              ("Documents by or naming them", sum(len(g["links"]) for g in links if g.get("source", "PDF") == "PDF"))]  # fmt: skip
+    tagged = sum(len(g["links"]) for g in links if g.get("source", "PDF") != "PDF")
+    if tagged:
+        linked.append(("Posts they are tagged in", tagged))
     return site.draw(
         "page.html",
         title=spec.title,
@@ -608,15 +614,16 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
     for group in site.page_links.get(spec.title, []) if spec.kind == "person" else []:
         links = []
         for link in group.get("links") or []:
-            href = str(link.get("href") or "")
+            href, _, anchor = str(link.get("href") or "").partition("#")
             if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
                 continue
             relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
             links.append({"label": str(link.get("label") or href), "note": str(link.get("note") or ""),
                           "date": str(link.get("date") or ""),
-                          "href": quote(relative, safe="/()")})  # fmt: skip
-        if links:
-            groups.append({"group": str(group.get("group") or ""), "links": links})
+                          "href": quote(relative, safe="/()") + (f"#{quote(anchor, safe='-_')}" if anchor else "")})  # fmt: skip
+        if links:  # (a group may name its source: a social platform; one that does not is the PDFs)
+            groups.append({"group": str(group.get("group") or ""), "source": str(group.get("source") or "PDF"),
+                           "links": links})  # fmt: skip
     return groups
 
 
@@ -928,10 +935,20 @@ def _extra_source(given: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]
         "last": str(given.get("last") or (max(months) + "-28" if months else "")),
         "months": months,
         "line": str(given.get("line") or ""),
+        "href": str(given.get("href") or ""),
     }
 
 
-def _stats(site: _Site, extra: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+def _extra_sources(given: Optional[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The sources the program using Chattr holds: its `documents`, then each of its `sources`
+    (Caixa's Facebook and Instagram), as `_extra_source` reads one; those holding nothing left out."""
+    given = given or {}
+    found = [_extra_source(given.get("documents"))]
+    found += [_extra_source(source) for source in given.get("sources") or [] if isinstance(source, Mapping)]
+    return [source for source in found if source]
+
+
+def _stats(site: _Site, extras: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
     """The dashboard: how much came from each source, and how much room its files take."""
     renderer = site.renderer
     sources: dict[str, dict[str, Any]] = {}
@@ -979,10 +996,11 @@ def _stats(site: _Site, extra: Optional[dict[str, Any]] = None) -> dict[str, Any
     firsts = [e["first"] for e in sources.values()]
     lasts = [e["last"] for e in sources.values()]
     first, last = (min(firsts), max(lasts)) if firsts else (None, None)
-    extra_items = extra["items"] if extra else 0
-    extra_files = extra["files"] if extra else 0
-    extra_bytes = extra["bytes"] if extra else 0
-    if extra:  # a source of the box beside the messages: a row, and a part of every total
+    extras = extras or []
+    extra_items = sum(e["items"] for e in extras)
+    extra_files = sum(e["files"] for e in extras)
+    extra_bytes = sum(e["bytes"] for e in extras)
+    for extra in extras:  # a source of the box beside the messages: a row, and a part of every total
         rows.append(
             {
                 "name": extra["name"], "slug": extra["slug"], "items": f"{extra['items']:,}",
@@ -990,8 +1008,8 @@ def _stats(site: _Site, extra: Optional[dict[str, Any]] = None) -> dict[str, Any
                 "size": _size(extra["bytes"]), "first": extra["first"], "last": extra["last"],
             }
         )  # fmt: skip
-    days_first = ([f"{first:%Y-%m-%d}"] if first else []) + ([extra["first"]] if extra else [])
-    days_last = ([f"{last:%Y-%m-%d}"] if last else []) + ([extra["last"]] if extra else [])
+    days_first = ([f"{first:%Y-%m-%d}"] if first else []) + [e["first"] for e in extras if e["first"]]
+    days_last = ([f"{last:%Y-%m-%d}"] if last else []) + [e["last"] for e in extras if e["last"]]
     first_day, last_day = (min(days_first), max(days_last)) if days_first else ("", "")
     first_year = int(first_day[:4]) if first_day else None
     last_year = int(last_day[:4]) if last_day else None
@@ -1063,7 +1081,7 @@ def _spark(months: Mapping[str, int]) -> list[int]:
 def _overview(
     site: _Site,
     counts: Mapping[str, int],
-    extra: Optional[dict[str, Any]],
+    extras: Optional[list[dict[str, Any]]],
     given: Optional[Mapping[str, Any]],
     stats: Mapping[str, Any],
 ) -> dict[str, Any]:
@@ -1071,16 +1089,17 @@ def _overview(
     source the box holds (all the same size), the identities by category, and, from the program
     using Chattr, what needs the owner and what was imported last. Nothing for what is not held.
 
-    `given` may hold `documents` (see `_extra_source`; its `name` is what the source is called, by what it is: PDF), `needs` (`[{label, count, href, act, served}]`, `served` for a row only Caixa running can follow; Chattr adds the identities to sort), `names` (`{count}`: the names waiting to be matched, for the Names to match view and its sidebar entry, shown only when served),
+    `given` may hold `documents` (see `_extra_source`; its `name` is what the source is called, by what it is: PDF), `sources` (more such sources, each with its own `slug` and an optional `href` its card links to: Caixa's Facebook and Instagram), `needs` (`[{label, count, href, act, served}]`, `served` for a row only Caixa running can follow; Chattr adds the identities to sort), `names` (`{count}`: the names waiting to be matched, for the Names to match view and its sidebar entry, shown only when served),
     `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
     `identity_aliases`
     (`{name: [names and addresses]}`, what the filter also looks in), `find` (`[{n, k, h, s, a}]`: rows a program adds to the find box, k being document or tag, see `find`; given, even empty, the index has a find box and its pieces), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
     """
     renderer = site.renderer
     given = given or {}
+    extras = extras or []
     held: dict[str, dict[str, Any]] = {
         key: {"items": 0, "pages": 0, "months": Counter(), "accounts": set()}
-        for key, _ in _OVERVIEW
+        for key, _ in _OVERVIEW if key != "documents"
     }
     for page in renderer.pages:
         key = "mail" if page.kind == "mail" else "groups" if page.kind == "group" else "messages"
@@ -1091,8 +1110,9 @@ def _overview(
             entry["months"][f"{renderer.messages[message_id]['local']:%Y-%m}"] += 1
         if key == "mail" and page.account:
             entry["accounts"].add(page.account)
-    if extra:
-        held["documents"].update(items=extra["items"], months=Counter(extra["months"]))
+    for extra in extras:  # the program's own sources, in the order it gives them
+        held[extra["slug"]] = {"items": extra["items"], "pages": 0, "months": Counter(extra["months"]),
+                               "accounts": set()}  # fmt: skip
     lines = {
         "messages": _plural(held["messages"]["pages"], "person").replace("persons", "people"),
         "groups": _plural(held["groups"]["pages"], "group conversation"),
@@ -1100,11 +1120,13 @@ def _overview(
             (_plural(len(held["mail"]["accounts"]), "account") + " · " if held["mail"]["accounts"] else "")
             + _plural(held["mail"]["pages"], "conversation")
         ),
-        "documents": extra["line"] if extra and extra["line"] else "PDF documents",
+        **{e["slug"]: e["line"] or ("PDF documents" if e["slug"] == "documents" else "") for e in extras},
     }
-    called = {"documents": extra["name"]} if extra else {}  # (a source is named by what it is: PDF)
+    called = {e["slug"]: e["name"] for e in extras}  # (a source is named by what it is: PDF, Facebook)
+    links = {e["slug"]: e["href"] for e in extras if e["href"]}
+    order = [(k, n) for k, n in _OVERVIEW if k != "documents"] + [(e["slug"], e["name"]) for e in extras]
     cards = []
-    for key, name in _OVERVIEW:
+    for key, name in order:
         name = called.get(key, name)
         entry = held[key]
         if not entry["items"]:
@@ -1112,7 +1134,7 @@ def _overview(
         cards.append(
             {
                 "name": name, "slug": key, "count": f"{entry['items']:,}", "line": lines[key],
-                "spark": _spark(entry["months"]),
+                "spark": _spark(entry["months"]), "href": links.get(key, ""),
             }
         )  # fmt: skip
     # one timeline: a bar a year, stacked by source (Group Texts count as Messages), one scale
@@ -1139,13 +1161,13 @@ def _overview(
                     "year": year, "total": f"{sum(here.values()):,}",
                     "parts": [
                         {"slug": slug, "height": round(100 * here[slug] / top, 1)}
-                        for slug in ("messages", "mail", "documents") if here.get(slug)
+                        for slug in ("messages", "mail", *(e["slug"] for e in extras)) if here.get(slug)
                     ],
                 }
             )  # fmt: skip
     legend = [
         {"slug": slug, "name": name}
-        for slug, name in (("messages", "Messages"), ("mail", "Mail"), ("documents", called.get("documents", "Documents")))
+        for slug, name in (("messages", "Messages"), ("mail", "Mail"), *((e["slug"], e["name"]) for e in extras))
         if any(slug in by_year[y] for y in shown if y in by_year)
     ]
     needs = [dict(n) for n in given.get("needs") or []]
@@ -1232,7 +1254,8 @@ def _index(
 ) -> str:
     """The index: people as tiles sorted into categories (and their subcategories), groups, mail,
     and the box's numbers; `links` (`[{group, links: [{label, href, count}]}]`) are plain links a
-    program using Chattr adds to the sidebar, under their group; `overview` (see `_overview`) is what
+    program using Chattr adds to the sidebar, under their group (a link may carry `links` of its own
+    beneath it, at any depth, and a `key` naming its fold: Social ▸ Facebook ▸ Photos ▸ each album); `overview` (see `_overview`) is what
     such a program adds to the Dashboard: a source Chattr does not hold, and what needs the owner."""
     renderer = site.renderer
     chosen = {name.casefold(): category for name, category in (categories or {}).items()}
@@ -1300,8 +1323,8 @@ def _index(
     counts = {key: sum(1 for p in people if p["category"] == key) for key, _ in CATEGORIES}
     counts["all"] = sum(1 for p in people if p["category"] != "unrecognized")
     counts["unassigned"] = sum(1 for p in people if p["category"] == "")
-    extra = _extra_source((overview or {}).get("documents"))
-    stats = _stats(site, extra)
+    extras = _extra_sources(overview)
+    stats = _stats(site, extras)
     context = dict(
         title=title,
         categories=[{"key": key, "label": label} for key, label in CATEGORIES],
@@ -1314,7 +1337,7 @@ def _index(
         mail_tree=_mail_tree(mail),
         links=[dict(group) for group in (links or [])],
         stats=stats,
-        overview=_overview(site, counts, extra, overview, stats),
+        overview=_overview(site, counts, extras, overview, stats),
         names_count=int(((overview or {}).get("names") or {}).get("count") or 0),
     )
     if overview is not None and "find" in overview:  # (a program using Chattr asks for the find box)
@@ -1710,7 +1733,7 @@ def render_pages(
     site.identity = _identity_facts(categories, overview)
     site.page_links = {
         str(title): [
-            {"group": g.get("group"), "links": [dict(link) for link in g.get("links") or []]}
+            {"group": g.get("group"), "source": g.get("source"), "links": [dict(link) for link in g.get("links") or []]}
             for g in groups
         ]
         for title, groups in (page_links or {}).items()

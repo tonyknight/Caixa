@@ -1,0 +1,16 @@
+{% extends "social.html" %}
+{% block main %}
+{% if heat_years %}<section class="box heat" aria-label="Posts by month">
+<div class="head"><span class="k">Posts by month</span><span class="ramp" aria-hidden="true">fewer <i class="l1"></i><i class="l3"></i><i class="l5"></i><i class="l7"></i> more</span></div>
+<div class="heatgrid" role="img" aria-label="Posts per month, {{ heat_years[0] }} to {{ heat_years[-1] }}" style="grid-template-columns:repeat({{ heat_years | length }},minmax(0,1fr))">{% for row in heat %}{% for c in row.cells %}<span class="c{% if c.level %} l{{ c.level }}{% endif %}" data-year="{{ c.year }}" title="{{ c.title }}"></span>{% endfor %}{% endfor %}</div>
+<div class="heatyears" aria-hidden="true" style="grid-template-columns:repeat({{ heat_years | length }},minmax(0,1fr))">{% for y in heat_years %}<span data-year="{{ y }}">{% if y % 2 == 0 or heat_years | length < 12 %}{{ y }}{% endif %}</span>{% endfor %}</div>
+</section>{% endif %}
+<div class="years-bar" hidden role="group" aria-label="Show the posts of one year"><button type="button" class="pill" data-year="all" aria-pressed="true">All <span class="cnt">{{ total }}</span></button>{% for y in years %}<button type="button" class="pill" data-year="{{ y.year }}" aria-pressed="false">{{ y.year }} <span class="cnt">{{ y.count }}</span></button>{% endfor %}</div>
+<p class="k headline" aria-live="polite">{{ total }} post{{ '' if total == 1 else 's' }}</p>
+<div class="posts"{% if pieces %} data-pieces="{{ pieces | tojson | forceescape }}"{% endif %} data-total="{{ total }}">
+{% for r in rows %}{{ r | safe }}
+{% endfor %}</div>
+<p class="none" hidden>No posts that year.</p>
+{% endblock %}
+{% block scripts %}<script>{% include "lightbox.js" %}</script>
+{% endblock %}
