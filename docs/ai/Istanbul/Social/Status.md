@@ -6,10 +6,9 @@
 
 Social posts as a domain of the box, Facebook and Instagram first: import the owner's own photo and video posts, albums, stories and friends from a platform export, file each picture once by date with its date and place written inside, and browse them off-platform through a Social section with a dashboard, posts, photos by album, and friends matched to the box's identities
 
-## In progress (1)
+## In progress (0)
 
-- **20261210-02-migration-10-the-social-tables-and-found-name** Migration 10: the social tables and found-name sources [high] — plan done · 1/1
-  - checkboxes: 1/5
+_No tickets in progress._
 
 ## Blocked (12)
 
@@ -18,7 +17,7 @@ Social posts as a domain of the box, Facebook and Instagram first: import the ow
 - **20261210-05-filing-pictures-and-videos** Filing pictures and videos [high]
   - depends on: 20261210-03-the-shape-and-the-facebook-reader, 20261210-04-the-instagram-reader (not yet marked blocked)
 - **20261210-06-the-facebook-and-instagram-importers** The Facebook and Instagram importers [high]
-  - depends on: 20261210-02-migration-10-the-social-tables-and-found-name, 20261210-05-filing-pictures-and-videos (not yet marked blocked)
+  - depends on: 20261210-05-filing-pictures-and-videos (not yet marked blocked)
 - **20261210-07-people-friends-followers-and-tags** People: friends, followers and tags [high]
   - depends on: 20261210-06-the-facebook-and-instagram-importers (not yet marked blocked)
 - **20261210-08-the-left-bar-s-social-section** The left bar's Social section [high]
@@ -42,11 +41,12 @@ Social posts as a domain of the box, Facebook and Instagram first: import the ow
 
 - **20261210-03-the-shape-and-the-facebook-reader** The shape and the Facebook reader [high]
 
-## Recently completed (last 1 of 1)
+## Recently completed (last 2 of 2)
 
 - **20261210-01-synthetic-facebook-and-instagram-exports** Synthetic Facebook and Instagram exports (closed 2026-12-10)
+- **20261210-02-migration-10-the-social-tables-and-found-name** Migration 10: the social tables and found-name sources (closed 2026-12-10)
 
 ## Stats
 
-- Total: 15 tickets · 1 done · 13 todo · 1 in-progress · 0 blocked
+- Total: 15 tickets · 2 done · 13 todo · 0 in-progress · 0 blocked
 - By type: 12 feature · 3 chore

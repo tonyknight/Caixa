@@ -3,11 +3,11 @@ id: 20261210-02-migration-10-the-social-tables-and-found-name
 title: 'Migration 10: the social tables and found-name sources'
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: 'Migration 10: social tables; friend and follower found names'
 parent:
 depends_on: []
 subtasks: []
@@ -20,10 +20,10 @@ names (the table rebuilt to change its CHECK).
 
 ## Acceptance criteria
 
-- [ ] `social_albums`, `social_media`, `social_posts`, `social_post_media`, `social_connections` exist as the Requirements' data model says, with their keys and indexes.
-- [ ] `found_names.source` accepts `friend` and `follower`; existing found names and their items survive the rebuild.
-- [ ] A box at version 9 (with messages, mail, documents and found names) migrates when opened; the migration test checks rows before and after.
-- [ ] `items.type` values `post`, `photo`, `video` are accepted wherever types are checked.
+- [x] `social_albums`, `social_media`, `social_posts`, `social_post_media`, `social_connections` exist as the Requirements' data model says, with their keys and indexes.
+- [x] `found_names.source` accepts `friend` and `follower`; existing found names and their items survive the rebuild.
+- [x] A box at version 9 (with messages, mail, documents and found names) migrates when opened; the migration test checks rows before and after.
+- [x] `items.type` values `post`, `photo`, `video` are accepted wherever types are checked.
 
 ## Context
 
@@ -46,10 +46,14 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_schema.py test
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Migration 10 adds `social_albums`, `social_media`, `social_posts`, `social_post_media` and `social_connections`, and lets found names come from `friend` and `follower`. Posts, pictures and videos are ordinary items, so a caption is found by the full-text search that messages already have (tested). A version-9 master keeps every found name and link when Caixa opens it.
+- **Files:** `caixa/schema.py` (`MIGRATION_10`), `tests/test_social_schema.py` (new, 5 tests).
+- **Errors:** Rebuilding `found_names` naively would have cascade-deleted `found_name_items` with foreign keys on; the migration fills new tables, drops the old child then parent, and renames (the rename rewrites the new child's reference). The test's first comparison failed only because Caixa's connection returns `sqlite3.Row`.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_schema.py tests/test_identities_schema.py tests/test_textsearch.py tests/test_master.py tests/test_documents_schema.py`: 42 passed. mypy: 41 errors, the same as before the change (this container's baseline; the earlier projects' "8" was another mypy setup).
+
+## Review
+
+2026-12-10, in session. **Verdict: clean.** Matches the Requirements' data model, with three additions stated in the plan (`first_import_id` on albums and connections for undo; no CHECK on `platform`, for a later platform; pictures unique per platform). Red then green; the migration is tested both from a raw version-9 database with foreign keys on and through `apply_migrations`.
 
 ## Notes
 
