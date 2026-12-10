@@ -419,6 +419,119 @@ INSERT INTO items_fts (rowid, text, item_id)
     SELECT rowid, text, id FROM items WHERE type != 'document' AND text IS NOT NULL AND text != '';
 """
 
+# Version 10: social posts (Social, D3–D5, D16). Posts, pictures and videos are items (`post`,
+# `photo`, `video`), so the dashboard, the timeline and full-text search (a caption is a post's text)
+# work as for other sources; these tables hold the rest. `platform` has no CHECK so a later platform
+# needs no migration. A picture is one row per platform and SHA-256 of the export's file (the same
+# bytes in both platforms' exports are two pictures). Albums and connections keep the import that
+# first added them, as items do, for undo.
+#
+# Friends and followers become found names, so `found_names.source` gains `friend` and `follower`:
+# the table is rebuilt, and with it `found_name_items`, in an order that keeps every link when
+# foreign keys are on (dropping a parent would cascade): the new tables are made and filled, the old
+# child then the old parent are dropped, and renaming the new parent rewrites the new child's
+# reference to it.
+MIGRATION_10 = """
+CREATE TABLE found_names_10 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    normalized TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('author', 'filename_tag', 'photo_tag', 'video_tag',
+        'handle', 'friend', 'follower')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'matched', 'tag')),
+    person_id INTEGER REFERENCES people (id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    UNIQUE (source, normalized)
+);
+INSERT INTO found_names_10 (id, name, normalized, source, status, person_id, created_at, decided_at)
+    SELECT id, name, normalized, source, status, person_id, created_at, decided_at FROM found_names;
+CREATE TABLE found_name_items_10 (
+    found_name_id INTEGER NOT NULL REFERENCES found_names_10 (id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    PRIMARY KEY (found_name_id, item_id, role)
+);
+INSERT INTO found_name_items_10 (found_name_id, item_id, role)
+    SELECT found_name_id, item_id, role FROM found_name_items;
+DROP TABLE found_name_items;
+DROP TABLE found_names;
+ALTER TABLE found_names_10 RENAME TO found_names;
+ALTER TABLE found_name_items_10 RENAME TO found_name_items;
+CREATE INDEX found_names_by_status ON found_names (status, source);
+CREATE INDEX found_name_items_by_item ON found_name_items (item_id);
+
+CREATE TABLE social_albums (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    folder TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('album', 'timeline', 'stories', 'archived', 'profile',
+        'cover', 'posts')),
+    cover_item_id TEXT REFERENCES items (id) ON DELETE SET NULL,
+    modified_at TEXT,
+    first_import_id INTEGER REFERENCES imports (id),
+    UNIQUE (platform, source_id)
+);
+
+CREATE TABLE social_media (
+    item_id TEXT PRIMARY KEY REFERENCES items (id) ON DELETE CASCADE,
+    platform TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('photo', 'video')),
+    path TEXT,
+    album_id INTEGER REFERENCES social_albums (id) ON DELETE SET NULL,
+    taken_at TEXT,
+    latitude REAL,
+    longitude REAL,
+    width INTEGER,
+    height INTEGER,
+    thumbnail TEXT,
+    metadata TEXT,
+    UNIQUE (platform, sha256),
+    UNIQUE (platform, source_id)
+);
+CREATE INDEX social_media_by_album ON social_media (album_id);
+
+CREATE TABLE social_posts (
+    item_id TEXT PRIMARY KEY REFERENCES items (id) ON DELETE CASCADE,
+    platform TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('post', 'story', 'archived', 'checkin', 'memory')),
+    title TEXT,
+    place TEXT,
+    latitude REAL,
+    longitude REAL,
+    cross_post TEXT,
+    metadata TEXT,
+    UNIQUE (platform, source_id)
+);
+
+CREATE TABLE social_post_media (
+    post_item_id TEXT NOT NULL REFERENCES social_posts (item_id) ON DELETE CASCADE,
+    media_item_id TEXT NOT NULL REFERENCES social_media (item_id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (post_item_id, media_item_id)
+);
+CREATE INDEX social_post_media_by_media ON social_post_media (media_item_id);
+
+CREATE TABLE social_connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform TEXT NOT NULL,
+    name TEXT NOT NULL,
+    username TEXT,
+    relation TEXT NOT NULL CHECK (relation IN ('friend', 'removed_friend', 'follower',
+        'following')),
+    since TEXT,
+    found_name_id INTEGER REFERENCES found_names (id) ON DELETE SET NULL,
+    first_import_id INTEGER REFERENCES imports (id),
+    UNIQUE (platform, relation, name)
+);
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -429,6 +542,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (7, MIGRATION_7),
     (8, MIGRATION_8),
     (9, MIGRATION_9),
+    (10, MIGRATION_10),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
 
