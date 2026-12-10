@@ -3,11 +3,11 @@ id: 20261210-08-the-left-bar-s-social-section
 title: The left bar's Social section
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: 'Social section in the left bar: tree of links in Chattr, built from the box'
 parent:
 depends_on:
 - 20261210-06-the-facebook-and-instagram-importers
@@ -21,10 +21,10 @@ each platform with its entries (Posts, Photos ▸ albums, Videos, Friends or Fol
 
 ## Acceptance criteria
 
-- [ ] A link in `links` may carry `links` beneath it, drawn with a fold as Mail's accounts and labels; today's flat groups draw exactly as before.
-- [ ] After an import: Social ▸ Facebook ▸ Posts, Photos ▸ each album, Videos, Friends; Social ▸ Instagram ▸ Posts, Photos ▸ Posts, Stories, Archived, Profile pictures, Videos, Followers; entries with nothing in them are not drawn; counts on every entry.
-- [ ] No Social section before any import; the same left bar on the index, the document pages and the Social pages; folds remembered.
-- [ ] Chattr's tests and today's end-to-end tests of the index and document pages pass; screenshots looked at (R14).
+- [x] A link in `links` may carry `links` beneath it, drawn with a fold as Mail's accounts and labels; today's flat groups draw exactly as before.
+- [x] After an import: Social ▸ Facebook ▸ Posts, Photos ▸ each album, Videos, Friends; Social ▸ Instagram ▸ Posts, Photos ▸ Posts, Stories, Archived, Profile pictures, Videos, Followers; entries with nothing in them are not drawn; counts on every entry.
+- [x] No Social section before any import; the same left bar on the index, the document pages and the Social pages; folds remembered.
+- [x] Chattr's tests and today's end-to-end tests of the index and document pages pass; screenshots looked at (R14).
 
 ## Context
 
@@ -51,10 +51,16 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_sidebar.py tes
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Chattr's left bar takes a tree of links (a link may carry links beneath it and a `key` for its fold, at any depth), drawn and folded as Mail's accounts and labels; flat links are unchanged. Caixa gives it **Social ▸ Facebook ▸ Posts, Photos ▸ each album, Videos, Friends** and **Instagram ▸ Posts, Photos ▸ Posts, Stories, Archived, Profile pictures, Videos, Followers**, with counts, nothing empty, and no Social section before an import. The index (and the left bar the document pages carry) is drawn again after a social import. Looked at as screenshots, folded and open.
+- **Files:** `tools/chattr/src/chattr/templates/sidebar.html`, `sidebar.css`, `pages.py` (docstring), `tools/chattr/tests/test_render_pages.py` (1 test); `caixa/social/sidebar.py` (new), `caixa/documents/view.py` (`index_links`), `caixa/service.py` (`SOCIAL_COLLECTORS`, `_index_follows_social`); `tests/test_social_sidebar.py` (new, 3 tests).
+- **Errors:** A test checked that "Instagram" was absent from Facebook's entries, but Facebook has an album called *Instagram Photos*; it now checks Instagram's link.
+- **Verify:** Chattr `tests/test_render_pages.py`: 51 passed; `tests/test_social_sidebar.py tests/test_documents_view.py tests/test_dashboard.py tests/test_social_import.py`: 32 passed, 10 skipped (OCR); `web` `e2e-categories`, `e2e-documents`, `e2e-pages`: 20 passed. mypy: 41, unchanged.
+
+## Review
+
+2026-12-10, in session. **Verdict: clean, one minor.** Acceptance criteria met and tested; red then green for both tasks; today's end-to-end tests unchanged and passing.
+
+- *Minor:* the entries link to the platform pages that tickets 09–11 draw (`Facebook.html`, `Posts.html`, `Photos.html`, `Videos.html`, `Friends.html`); until those tickets are done the links lead nowhere. A box whose only imports are social (no messages) has no Chattr index yet; ticket 09 gives it the small index the PDF import uses.
 
 ## Notes
 
