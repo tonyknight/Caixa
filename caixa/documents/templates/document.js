@@ -84,7 +84,7 @@
       try { keep = keep.filter(function (k) { return k !== key; }); if (open) keep.push(key); localStorage.setItem(OPEN, JSON.stringify(keep)); } catch (e) { /* (from disk, not kept) */ }
     });
   });
-  // the sections (Identities, Categories, the groups in Collections) start open; the index keeps which are folded
+  // the sections (Identities, Categories, Collections and the groups in it) start open; the index keeps which are folded
   var CLOSED = "caixa-index-closed", shut = [];
   try { shut = JSON.parse(localStorage.getItem(CLOSED) || "[]"); } catch (e) { /* (from disk, not kept) */ }
   Array.prototype.forEach.call(document.querySelectorAll(".sidebar .fold-section"), function (button) {

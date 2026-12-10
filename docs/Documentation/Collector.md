@@ -1026,7 +1026,8 @@ colours (light or dark, following your computer), with Caixa's orange for dates 
   with their subcategories); **Collections** (Group Texts, Mail with its accounts and labels, under
   **Documents**, PDF, and under **Social** what the social imports bring). A source the box does not
   hold has no entry, and a group with nothing in it (Social, before anything social is imported) is
-  not there at all. Identities, Categories, Documents and Social fold from their heading; they start
+  not there at all. Identities, Categories, Collections, and Documents and Social within it, fold
+  from their heading; they start
   open, and the index and the box's other pages remember which are folded. At the very top is the
   **find box** (see below).
 - **The index opens on the Dashboard.** Cards of fixed size, whatever the box holds: items,
