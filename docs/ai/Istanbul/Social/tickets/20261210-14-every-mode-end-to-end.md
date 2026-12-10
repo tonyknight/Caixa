@@ -14,7 +14,7 @@ depends_on:
 - 20261210-12-friends-and-followers
 - 20261210-13-find-and-identity-pages
 subtasks: []
-plan_status: in-progress
+plan_status: done
 ---
 ## Description
 
@@ -37,13 +37,18 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T01
+Status: done
+Current task: 
 
 ### T01: Every Social page, in every mode
 Files: `web/tests/e2e-social.test.ts` (a box with messages, Facebook and Instagram, served by `caixa serve`: every page under `Social/` opens from disk, served, and served read-only with no script error (a refused script is one); with scripts off each has its first screen and every link reaches a file that exists; the matching tools are on the Friends and Followers pages only served and not read-only; the box's index and an identity's page open too, with their Social parts).
 Verify: `cd web && pnpm exec vitest run tests/e2e-social.test.ts tests/e2e-pages.test.ts tests/e2e-readonly.test.ts` and the project verify command: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly && (cd tools/chattr && python -m pytest -q tests) && pnpm --dir web test && python -m mypy --python-version 3.12 caixa`
-- [ ] done
+- [x] done
+
+### T02: The packages Social imports, named as Caixa's own
+Files: `caixa/requirements.py` (`PIL`, `pillow_heif` and `markupsafe` among the required modules), `pyproject.toml` (Pillow, pillow-heif and markupsafe as dependencies: they came only through Chattr and Jinja before).
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_dependencies.py tests/test_diagnostics.py`
+- [x] done
 
 ## Completion report
 
