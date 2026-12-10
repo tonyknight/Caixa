@@ -13,8 +13,7 @@ depends_on:
 - 20261210-03-the-shape-and-the-facebook-reader
 - 20261210-04-the-instagram-reader
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -43,8 +42,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 ### T01: Where each picture goes, and its name
 Files: `caixa/social/filing.py` (new: the platform's folder (`Social/Facebook`, `Social/Instagram`); each album's folder, named as the platform shows it and made safe (`chattr.attachment_manager.safe_name`), two of one name told apart by their year, a folder already given to an album kept; a picture's local date and time (the computer's time zone, as the owner lives it; the offset is kept), its name `(YYYY-MM-DD) HH-MM-SS`), `tests/test_social_filing.py` (new).
@@ -55,7 +54,7 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_filing.py`
 ### T02: Filing: conversion, date and place inside, one copy, thumbnails, workers
 Files: `caixa/social/filing.py` (`file_export`: each picture and video processed on the workers into a staging folder under `.caixa/work/social/`: hashed; HEIC, PNG and WebP as JPEG (quality 85, white behind transparency; an animated picture kept as it is); `DateTimeOriginal`, `OffsetTimeOriginal` and GPS written (into a new JPEG or a JPEG with no EXIF by Pillow; otherwise with exiftool; videos' `CreateDate` with exiftool); a thumbnail in `.data/social/` (about 480 px; a video's first frame with ffmpeg), only when missing; then moved into place on one thread, same-second names numbered; a picture already filed (by SHA-256) is not filed again; what could not be done is counted), `caixa/diagnostics.py` (exiftool's purpose; HEIC support), `tests/test_social_filing.py`, `tests/test_diagnostics.py`.
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_filing.py tests/test_diagnostics.py tests/test_social_model.py tests/test_social_facebook.py tests/test_social_instagram.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 
