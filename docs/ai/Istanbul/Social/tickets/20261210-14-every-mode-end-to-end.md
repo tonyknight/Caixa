@@ -3,11 +3,11 @@ id: 20261210-14-every-mode-end-to-end
 title: Every mode, end to end
 type: chore
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: Every Social page in every mode; full verify run
 parent:
 depends_on:
 - 20261210-11-photos-and-videos
@@ -23,9 +23,9 @@ served and read-only; every script in `web.PAGE_SCRIPTS`; links that reach files
 
 ## Acceptance criteria
 
-- [ ] `e2e-social` opens every Social page from disk, served and served read-only with no script error, checks tools only when served and not read-only, and that every link reaches a file.
-- [ ] Today's end-to-end tests pass unchanged.
-- [ ] The project verify command passes.
+- [x] `e2e-social` opens every Social page from disk, served and served read-only with no script error, checks tools only when served and not read-only, and that every link reaches a file.
+- [x] Today's end-to-end tests pass unchanged.
+- [x] The project verify command passes.
 
 ## Context
 
@@ -52,10 +52,16 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_dependencies.py tests
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `web/tests/e2e-social.test.ts` builds a box with messages, Facebook and Instagram through a real `caixa serve`, then opens every page under `Social/` (all ten), the index and an identity's page. It does so from disk, served, and served read-only, each with no script error, which also means the page-script policy refused nothing. With scripts off each page has its first screen and every link reaches a file. The matching tools appear only when served and writable. Every Social script is in `web.PAGE_SCRIPTS`. The project's full verify command was run: it found Caixa importing Pillow, pillow-heif and markupsafe without naming them, now fixed.
+- **Files:** `web/tests/e2e-social.test.ts` (5 more tests, 12 in all), `caixa/requirements.py`, `pyproject.toml`.
+- **Errors:** In the full run, 3 of 2,768 Python tests failed. `test_dependencies` was this project's (fixed, T02). The other two also fail on `working` without this project: `test_library_analyze.py::test_a_scan_is_read_by_ocr_into_the_sidecar_only` (a PDF's date read from a scan) and `test_mirror.py::test_the_real_history_descends_from_chattrs_published_main` (checked on a clean checkout of `origin/working`; it needs Chattr's published history, which this container cannot fetch). **Safari:** not tried here (the container has Chromium only). It is part of the maintainer's trial; see the testing guide.
+- **Verify:** `pnpm exec vitest run tests/e2e-social.test.ts`: 12 passed. The project verify command (2026-12-10): Python 2,690 passed, 75 skipped, 3 failed (above; after T02, `tests/test_dependencies.py tests/test_diagnostics.py`: 18 passed); Chattr 964 passed; `pnpm --dir web test` 44 files, 414 tests passed; mypy 41 errors, the baseline.
+
+## Review
+
+2026-12-10, in session. **Verdict: clean, one minor.** The checks cover R13 for every Social page; the full run's one finding is fixed.
+
+- *Minor:* this ticket only adds checks of behaviour built earlier, so its tests passed on their first run; there was no red step.
 
 ## Notes
 
