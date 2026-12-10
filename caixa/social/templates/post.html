@@ -1,0 +1,9 @@
+{#- One post as a card: the page's first screen and the data pieces draw it from here, so they agree. -#}
+{% macro post(p) -%}
+<article class="post" id="{{ p.anchor }}" data-year="{{ p.year }}">
+<p class="post-head"><time datetime="{{ p.iso }}">{{ p.when }}</time>{% if p.place %} · <span class="place">{{ p.place }}</span>{% endif %}{% if p.kind %} <span class="kind">{{ p.kind }}</span>{% endif %}{% if p.cross %} <span class="cross" title="Also posted on {{ p.cross }}">also on {{ p.cross }}</span>{% endif %}</p>
+{% if p.caption %}<p class="caption">{{ p.caption }}</p>{% endif %}
+<div class="pics">{% for m in p.media %}{% if m.video %}<a class="video" href="{{ m.href }}" title="A video: opens in the browser">{% if m.thumb %}<img src="{{ m.thumb }}" alt="A video" loading="lazy">{% endif %}<span class="play" aria-hidden="true">&#9654;</span></a>{% else %}<span class="attachment"><a href="{{ m.href }}"><img src="{{ m.thumb or m.href }}" alt="{{ p.alt }}" loading="lazy"></a></span>{% endif %}{% endfor %}</div>
+{% if p.album or p.tags %}<p class="post-foot">{% if p.album %}<a class="album-link" href="{{ p.album.href }}">{{ p.album.name }}</a>{% endif %}{% if p.album and p.tags %} · {% endif %}{% if p.tags %}With {% for t in p.tags %}{% if t.href %}<a href="{{ t.href }}">{{ t.name }}</a>{% else %}<span class="unmatched" title="Not matched to an identity yet">{{ t.name }}</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}{% endif %}</p>{% endif %}
+</article>
+{%- endmacro %}

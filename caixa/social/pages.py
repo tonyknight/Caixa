@@ -30,6 +30,12 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 RECORD = "social-pages.json"
 #: How many tagged people a dashboard lists.
 TAGGED = 12
+#: The posts a Posts page carries itself; the rest are data pieces beside it (`Posts/.data/`).
+FIRST_SCREEN = 30
+DATA = ".data"
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+          "October", "November", "December")  # fmt: skip
+HEAT_LEVELS = 7
 
 
 @dataclass
@@ -103,6 +109,19 @@ class _Reader:
                 "ORDER BY 3 DESC, 1 COLLATE NOCASE",
                 (platform,),
             ).fetchall()
+            self.shown = db.execute(
+                "SELECT pm.post_item_id, m.item_id, m.kind, m.path, m.thumbnail, m.album_id FROM social_post_media pm "
+                "JOIN social_media m ON m.item_id = pm.media_item_id JOIN social_posts p ON p.item_id = pm.post_item_id "
+                "WHERE p.platform = ? AND m.path IS NOT NULL ORDER BY pm.post_item_id, pm.position",
+                (platform,),
+            ).fetchall()
+            self.tag_people = {
+                str(r[0]): (str(r[1]) if r[1] is not None else None)
+                for r in db.execute(
+                    "SELECT f.normalized, pe.name FROM found_names f LEFT JOIN people pe ON pe.id = f.person_id "
+                    "AND f.status = 'matched' WHERE f.source = 'photo_tag'"
+                )
+            }
             self.connections = db.execute(
                 "SELECT c.name, c.username, c.relation, f.status FROM social_connections c "
                 "LEFT JOIN found_names f ON f.id = c.found_name_id WHERE c.platform = ?",
@@ -183,6 +202,79 @@ def _dashboard(box: Box, platform: str, reader: _Reader, environment: Any) -> st
     ))  # fmt: skip
 
 
+def _local(stamp: str, offset: Optional[int]) -> datetime:
+    from datetime import timezone
+
+    zone = timezone(timedelta(minutes=offset or 0))
+    return datetime.fromisoformat(stamp).astimezone(zone)
+
+
+def _posts_page(box: Box, platform: str, reader: _Reader, environment: Any) -> tuple[str, list[str]]:
+    """The Posts page and the cards past its first screen (for the data pieces)."""
+    from chattr import datapieces
+    from chattr.pages import heat_levels
+
+    from caixa.documents.pages import _identity_pages
+    from caixa.identities import fold
+
+    name = PLATFORM_NAMES.get(platform, platform.title())
+    base = platform_folder(platform)
+    folder = PurePosixPath(f"{base}/Posts")
+    own = reader.own_posts()
+    shown: dict[str, list[Any]] = {}
+    for row in reader.shown:
+        shown.setdefault(str(row[0]), []).append(row)
+    albums = {int(a[0]): PurePosixPath(str(a[2])).name for a in reader.albums}
+    people = sorted({p for p in reader.tag_people.values() if p})
+    pages = {who: page for who, page in _identity_pages(box, people).items() if (box.root / page).is_file()}
+    card = environment.get_template("post.html").module.post
+    months: Counter[tuple[int, int]] = Counter()
+    by_year: Counter[int] = Counter()
+    html: list[str] = []
+    for item, stamp, offset, text, kind, place, cross, metadata in own:
+        moment = _local(str(stamp), offset)
+        months[(moment.year, moment.month)] += 1
+        by_year[moment.year] += 1
+        media = []
+        album = None
+        for _post, _media, media_kind, path, thumb, album_id in shown.get(str(item), []):
+            media.append({"video": media_kind == "video", "href": _href(str(path), folder),
+                          "thumb": _href(str(thumb), folder) if thumb else ""})  # fmt: skip
+            if album is None and album_id is not None and int(album_id) in albums:
+                album = {"name": albums[int(album_id)], "href": _href(f"{base}/Photos/Photos.html#album-{album_id}", folder)}
+        tags = []
+        for tag in (json.loads(metadata or "{}").get("tags") or []):
+            who = reader.tag_people.get(fold(str(tag)))
+            page = pages.get(who) if who else None
+            tags.append({"name": who or str(tag), "href": _href(page, folder) if page else ""})
+        html.append(str(card({
+            "anchor": "post-" + str(item).split(":", 2)[-1], "year": moment.year, "iso": moment.isoformat(),
+            "when": f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}, {moment:%H:%M}",
+            "place": place or "", "kind": "Memory" if kind == "memory" else "",
+            "cross": cross or "", "caption": text or "", "alt": (text or "")[:120], "media": media,
+            "album": album, "tags": tags,
+        })).strip())  # fmt: skip
+    years_held = sorted(by_year)
+    heat_years = list(range(years_held[0], years_held[-1] + 1)) if years_held else []
+    shade = heat_levels(dict(months), HEAT_LEVELS)
+    heat = [{"name": MONTHS[m - 1], "cells": [
+        {"year": y, "level": shade.get((y, m), 0),
+         "title": f"{MONTHS[m - 1]} {y}: {_plural(months[(y, m)], 'post', 'posts')}" if months.get((y, m))
+         else f"{MONTHS[m - 1]} {y}: none"} for y in heat_years]} for m in range(1, 13)]  # fmt: skip
+    rest = html[FIRST_SCREEN:]
+    first, last = (years_held[0], years_held[-1]) if years_held else (None, None)
+    page = environment.get_template("posts.html").render(
+        page_title=f"{name} posts", heading="Posts", crumb=f"{name} › Posts", platform=platform,
+        summary=", ".join(x for x in (_plural(len(own), "post", "posts"), _span(first, last)) if x) + ".",
+        sidebar=sidebar(box, folder, f"{base}/Posts/Posts.html"), home=_href("index.html", folder),
+        heat=heat, heat_years=heat_years, total=len(html),
+        years=[{"year": y, "count": f"{by_year[y]:,}"} for y in sorted(by_year, reverse=True)],
+        rows=html[:FIRST_SCREEN],
+        pieces=[f"{DATA}/{n}" for n, _ in datapieces.pieces("posts", rest)] if rest else [],
+    )  # fmt: skip
+    return str(page), rest
+
+
 def _record(box: Box) -> list[str]:
     try:
         return [str(p) for p in json.loads((box.caixa_dir / RECORD).read_text(encoding="utf-8"))]
@@ -226,6 +318,14 @@ def draw_social(box: Box) -> Drawn:
         path = f"{platform_folder(platform)}/{name}.html"
         _write(box, path, _dashboard(box, platform, reader, jinja), drawn)
         wanted.append(path)
+        if reader.own_posts():
+            from chattr import datapieces
+
+            posts = f"{platform_folder(platform)}/Posts/Posts.html"
+            html, rest = _posts_page(box, platform, reader, jinja)
+            _write(box, posts, html, drawn)
+            datapieces.write(box.root / platform_folder(platform) / "Posts" / DATA, "posts", rest)
+            wanted.append(posts)
     for old in _record(box):
         if old not in wanted and (box.root / old).is_file():
             (box.root / old).unlink()

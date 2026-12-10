@@ -29,6 +29,37 @@
 .people-list .waiting { color:var(--muted); font-style:italic; }
 .platform-facebook { --social:#88c0d0; } .platform-instagram { --social:#b48ead; }
 .home-button { display:inline-block; margin:0 0 .5rem; font-size:.85rem; }
+.pill { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; font-size:.85rem; cursor:pointer; }
+.pill[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.pill[aria-pressed="true"] .cnt { color:var(--on-accent); }
+.years-bar { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .8rem; }
+.headline { margin:.2rem 0 .6rem; }
+/* the heat map, as the PDF view draws it */
+.heat .head { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:baseline; }
+.heat .ramp { margin-left:auto; font-size:.75rem; color:var(--muted); display:inline-flex; gap:.25rem; align-items:center; }
+.heatgrid { display:grid; gap:2px; margin-top:.6rem; grid-auto-flow:row; }
+.heatgrid .c, .ramp i { height:.7rem; border-radius:2px; background:var(--line); display:block; }
+.heatgrid .c[data-year] { cursor:pointer; } .heatgrid .c.off { opacity:.25; }
+.ramp i { width:.9rem; }
+.l1 { background:var(--heatmap-1) !important; } .l2 { background:var(--heatmap-2) !important; } .l3 { background:var(--heatmap-3) !important; } .l4 { background:var(--heatmap-4) !important; } .l5 { background:var(--heatmap-5) !important; } .l6 { background:var(--heatmap-6) !important; } .l7 { background:var(--heatmap-7) !important; }
+.heatyears { display:grid; gap:2px; margin-top:.3rem; }
+.heatyears span { text-align:center; font-size:.68rem; color:var(--muted); white-space:nowrap; overflow:visible; }
+/* a post */
+.posts { display:flex; flex-direction:column; gap:1rem; }
+.post { background:var(--card); border:1px solid var(--line); border-radius:.8rem; padding:.9rem 1.1rem; box-shadow:0 1px 2px var(--shadow); scroll-margin-top:1rem; }
+.post:target { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+.post-head { margin:0 0 .4rem; font-size:.85rem; color:var(--muted); }
+.post-head time { color:#FA9237; font-weight:600; }
+.post .kind, .post .cross { display:inline-block; margin-left:.4rem; padding:.05rem .5rem; border-radius:999px; border:1px solid var(--line); font-size:.74rem; }
+.caption { margin:0 0 .6rem; white-space:pre-line; }
+.pics { display:grid; grid-template-columns:repeat(auto-fill,minmax(9rem,1fr)); gap:.4rem; }
+.pics img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:.45rem; display:block; background:var(--panel); }
+.pics .video { position:relative; display:block; border-radius:.45rem; overflow:hidden; background:var(--panel); aspect-ratio:1; }
+.pics .video .play { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1.8rem; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.6); }
+.post-foot { margin:.6rem 0 0; font-size:.85rem; color:var(--muted); }
+.post-foot .unmatched { font-style:italic; }
+.none { color:var(--muted); }
+.piece-problem { color:#bf616a; }
 {% block styles %}{% endblock %}
 </style>{% endblock %}
 {% block content %}
