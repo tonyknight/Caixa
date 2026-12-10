@@ -198,3 +198,148 @@ window.CaixaSocial = (function () {
     apply();
   });
 })();
+
+/* On a Friends or Followers page: the filters (matched, waiting; on Instagram followers and following).
+   Served by Caixa, and not read-only, a waiting tile also takes the name of one of the box's
+   identities (the best match offered first) to match it, and can be dragged onto a category in the
+   left bar, which makes an identity of it there. Opened any other way, the page only shows. */
+(function () {
+  var gallery = document.querySelector(".people-gallery");
+  if (!gallery) return;
+  var filters = document.querySelector(".people-filters"), note = document.querySelector(".people-note");
+  var headline = document.querySelector(".headline"), filter = "all";
+  var SERVED = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0 &&
+    !/(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie);
+  var label = headline ? headline.textContent.replace(/^[\d,]+\s*/, "") : "";
+  var key = gallery.getAttribute("data-key") || "friends";
+  var people = [], best = {};
+  function tiles() { return Array.prototype.slice.call(gallery.querySelectorAll(".tile.friend")); }
+  function apply() {
+    var shown = 0;
+    tiles().forEach(function (tile) {
+      var status = tile.getAttribute("data-status"), relations = " " + tile.getAttribute("data-relation") + " ";
+      var on = filter === "all" || filter === status || relations.indexOf(" " + filter + " ") >= 0;
+      tile.hidden = !on;
+      if (on) shown += 1;
+    });
+    if (filters) Array.prototype.forEach.call(filters.querySelectorAll("[data-filter]"), function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-filter") === filter ? "true" : "false");
+    });
+    if (headline) headline.textContent = shown + " " + label;
+  }
+  if (filters) {
+    filters.hidden = false;
+    filters.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-filter]");
+      if (button) { filter = button.getAttribute("data-filter"); apply(); }
+    });
+  }
+  function rpc(method, params) {
+    return fetch("/api/caixa/rpc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ method: method, params: params }) })
+      .then(function (response) { return response.json(); })
+      .then(function (reply) {
+        if (!reply.ok) throw new Error((reply.error && reply.error.message) || "Caixa refused.");
+        return reply.result;
+      });
+  }
+  function say(tile, text) {
+    var line = tile.querySelector(".said");
+    if (!line) { line = document.createElement("span"); line.className = "said"; tile.querySelector(".who").appendChild(line); }
+    line.textContent = text;
+  }
+  function matched(tile, name, path) {
+    tile.setAttribute("data-status", "matched");
+    tile.removeAttribute("draggable");
+    var who = tile.querySelector(".who");
+    who.textContent = "";
+    var identity = document.createElement("span");
+    identity.className = "identity";
+    identity.textContent = name;
+    var where = document.createElement("span");
+    where.className = "cat";
+    where.textContent = path || "";
+    who.appendChild(identity);
+    who.appendChild(where);
+    apply();
+  }
+  function tools(tile) {
+    if (tile.getAttribute("data-status") !== "pending" || tile.querySelector("input.match")) return;
+    var found = Number(tile.getAttribute("data-found"));
+    if (!found) return;
+    tile.setAttribute("draggable", "true");
+    var field = document.createElement("input");
+    field.type = "text";
+    field.className = "match";
+    field.setAttribute("list", "caixa-identities");
+    field.setAttribute("aria-label", "Match " + tile.getAttribute("data-name") + " to an identity");
+    field.placeholder = best[found] ? "Is this " + best[found] + "?" : "An identity's name";
+    field.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      var typed = field.value.trim() || best[found] || "";
+      var person = people.filter(function (p) { return p.name.toLowerCase() === typed.toLowerCase(); })[0];
+      if (!person) { say(tile, typed ? "No identity is called " + typed + ": drag the tile onto a category to make one." : ""); return; }
+      field.disabled = true;
+      rpc("identities.match", { found: found, person: person.id }).then(function () {
+        matched(tile, person.name, person.category || "");
+      }, function (error) { field.disabled = false; say(tile, "Not matched: " + error.message); });
+    });
+    tile.querySelector(".who").appendChild(field);
+  }
+  // dragging a waiting tile onto a category in the left bar
+  var dragged = null;
+  gallery.addEventListener("dragstart", function (event) {
+    var tile = event.target.closest && event.target.closest('.tile.friend[draggable="true"]');
+    if (!tile) return;
+    dragged = tile;
+    event.dataTransfer.setData("text/plain", tile.getAttribute("data-found"));
+    event.dataTransfer.effectAllowed = "move";
+    document.body.classList.add("dragging");
+  });
+  gallery.addEventListener("dragend", function () { dragged = null; document.body.classList.remove("dragging"); });
+  function target(event) {
+    var link = event.target.closest ? event.target.closest(".sidebar a[data-category]") : null;
+    return link && link.getAttribute("data-category") !== "unrecognized" ? link : null;
+  }
+  function droppable() {
+    document.addEventListener("dragover", function (event) {
+      var link = target(event);
+      if (!link || !dragged) return;
+      event.preventDefault();
+      link.classList.add("drop");
+    });
+    document.addEventListener("dragleave", function (event) { var link = target(event); if (link) link.classList.remove("drop"); });
+    document.addEventListener("drop", function (event) {
+      var link = target(event);
+      if (!link || !dragged) return;
+      event.preventDefault();
+      link.classList.remove("drop");
+      var tile = dragged, category = link.getAttribute("data-category") || null, sub = link.getAttribute("data-sub");
+      var params = { found: Number(tile.getAttribute("data-found")), category: category };
+      if (sub) params.subcategory = Number(sub);
+      rpc("identities.new", params).then(function (result) {
+        var name = (result && result.name && result.name.person) || tile.getAttribute("data-name");
+        matched(tile, name, link.textContent.replace(/[\d,]+\s*$/, "").trim());
+      }, function (error) { say(tile, "Not made an identity: " + error.message); });
+    });
+  }
+  apply();
+  window.CaixaSocial.load(gallery, key, function (rows) {
+    window.CaixaSocial.elements(rows).forEach(function (tile) { gallery.appendChild(tile); if (SERVED) tools(tile); });
+    apply();
+  });
+  if (!SERVED) return;
+  if (note) note.hidden = false;
+  var source = key === "followers" ? "follower" : "friend";
+  Promise.all([rpc("people.list", {}), rpc("identities.names", { source: source })]).then(function (answers) {
+    people = (answers[0].people || []).filter(function (p) { return !p.owner && !p.is_owner; });
+    (answers[1].names || []).forEach(function (n) { if (n.best) best[n.id] = n.best.name; });
+    var list = document.createElement("datalist");
+    list.id = "caixa-identities";
+    people.forEach(function (p) { var option = document.createElement("option"); option.value = p.name; list.appendChild(option); });
+    document.body.appendChild(list);
+    tiles().forEach(tools);
+    droppable();
+  }, function () { /* Caixa could not be reached: the page only shows */ });
+})();

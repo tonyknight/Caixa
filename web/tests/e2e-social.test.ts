@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { playwright, repository } from './e2e-support.ts'
+import { canRun, openCaixa, playwright, repository, startCaixa, type Running } from './e2e-support.ts'
 
 const run = playwright() ? describe : describe.skip
 
@@ -125,6 +125,90 @@ run('The Social pages, from disk', () => {
   it('plays the videos in the page', async () => {
     const { page, errors } = await open('Social/Facebook/Videos/Videos.html')
     expect(await page.locator('video').count()).toBe(2)
+    expect(errors).toEqual([])
+  })
+
+  it('filters the friends, and offers no tool from disk', async () => {
+    const { page, errors } = await open('Social/Facebook/Friends.html')
+    expect(await page.locator('.people-filters').isVisible()).toBe(true)
+    await page.locator('.people-filters [data-filter="pending"]').click()
+    expect(await page.locator('.tile.friend:visible').count()).toBe(5)  // (no messages, no identities: all wait)
+    await page.locator('.people-filters [data-filter="matched"]').click()
+    expect(await page.locator('.tile.friend:visible').count()).toBe(0)
+    expect(await page.locator('.tile.friend input').count()).toBe(0)
+    expect(await page.locator('.tile.friend[draggable="true"]').count()).toBe(0)
+    expect(errors).toEqual([])
+  })
+})
+
+/** The social family's exports, built into a new folder; returns {facebook, instagram}. */
+function buildSocialFamily(into: string): { facebook: string; instagram: string } {
+  const code = [
+    'import json, sys',
+    "sys.path[:0] = ['tests/fixtures', 'tools/chattr/tests']",
+    'from pathlib import Path',
+    'from social_family import build_social_family',
+    'family = build_social_family(Path(sys.argv[1]))',
+    "print(json.dumps({'facebook': str(family.facebook), 'instagram': str(family.instagram)}))",
+  ].join('\n')
+  return JSON.parse(execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' }).trim().split('\n').pop()!)
+}
+
+const served = canRun && playwright() ? describe : describe.skip
+
+served('Friends, served by Caixa', () => {
+  let running: Running
+  let browser: any
+
+  const finished = async (started: { ok: boolean; result?: any }) => {
+    expect(started.ok, JSON.stringify(started)).toBe(true)
+    const end = Date.now() + 240_000
+    while (Date.now() < end) {
+      const listed = (await running.rpc('jobs.list', { limit: 20 })).result
+      const jobs = Array.isArray(listed) ? listed : listed.jobs
+      if (jobs.every((job: any) => !['queued', 'running'].includes(job.status))) {
+        const job = jobs.find((j: any) => j.id === started.result.id)
+        expect(job.status, job.error).toBe('done')
+        return
+      }
+      await new Promise(resolve => setTimeout(resolve, 300))
+    }
+    throw new Error('the job did not finish')
+  }
+
+  beforeAll(async () => {
+    running = await startCaixa()
+    const family = buildSocialFamily(mkdtempSync(join(tmpdir(), 'caixa-social-family-')))
+    const fixtures = JSON.parse(execFileSync('python', ['-c', [
+      'import json, sys', "sys.path.insert(0, 'tools/chattr/tests')", 'from pathlib import Path',
+      'from fixtures import build_all', "print(json.dumps({k: str(v) for k, v in build_all(Path(sys.argv[1])).paths.items()}))",
+    ].join('\n'), mkdtempSync(join(tmpdir(), 'caixa-family-'))], { cwd: repository, encoding: 'utf8' }).trim().split('\n').pop()!)
+    expect((await running.rpc('box.create', { path: join(running.work, 'Box'), name: 'Social box', owner: 'Maria Costa' })).ok).toBe(true)
+    await finished(await running.rpc('import.start', { collector: 'whatsapp', source: join(fixtures.whatsapp, 'WhatsApp Chat - Ana Costa', '_chat.txt') }))
+    await finished(await running.rpc('import.start', { collector: 'facebook', source: family.facebook, options: { import_messages: false } }))
+    browser = await playwright()!.chromium.launch()
+  }, 300_000)
+  afterAll(async () => { await browser?.close(); await running?.stop() })
+
+  it('matches a friend by typing a name, and makes another an identity by dragging it onto Family', async () => {
+    const page = await openCaixa(browser, running)
+    const errors: string[] = []
+    page.on('pageerror', (error: Error) => errors.push(error.message))
+    await page.goto(`${running.base}/box/Social/Facebook/Friends.html`, { waitUntil: 'networkidle' })
+    const beatriz = page.locator('.tile.friend[data-name="Beatriz Lima"]')
+    await beatriz.locator('input.match').fill('Ana Costa')
+    await beatriz.locator('input.match').press('Enter')
+    await page.waitForFunction(() => document.querySelector('.tile.friend[data-name="Beatriz Lima"]')!.getAttribute('data-status') === 'matched')
+    expect(await beatriz.locator('.identity').textContent()).toBe('Ana Costa')
+    const friends = (await running.rpc('identities.names', { source: 'friend', every: true })).result.names
+    expect(friends.find((n: any) => n.name === 'Beatriz Lima').person).toBe('Ana Costa')
+
+    const carlos = page.locator('.tile.friend[data-name="Carlos Mendes"]')
+    expect(await carlos.getAttribute('draggable')).toBe('true')
+    await carlos.dragTo(page.locator('.sidebar a[data-category="family"]').first())
+    await page.waitForFunction(() => document.querySelector('.tile.friend[data-name="Carlos Mendes"]')!.getAttribute('data-status') === 'matched')
+    const people = (await running.rpc('people.list', {})).result.people
+    expect(people.find((p: any) => p.name === 'Carlos Mendes').category).toBe('family')
     expect(errors).toEqual([])
   })
 })
