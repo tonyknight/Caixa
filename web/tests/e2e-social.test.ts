@@ -1,14 +1,15 @@
 // The Social pages in a real browser, opened straight from the box's folder (Social, tickets
 // 20261210-10 onwards): the Posts page's years, its data pieces, a post's own link, the lightbox.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { canRun, openCaixa, playwright, repository, startCaixa, type Running } from './e2e-support.ts'
 
 const run = playwright() ? describe : describe.skip
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 600_000 })
 
 /** A box of the social family: Facebook and Instagram imported (no messages), the Posts and Photos
  *  pages drawn with a first screen of three posts and five pictures, so the rest are data pieces.
@@ -210,5 +211,114 @@ served('Friends, served by Caixa', () => {
     const people = (await running.rpc('people.list', {})).result.people
     expect(people.find((p: any) => p.name === 'Carlos Mendes').category).toBe('family')
     expect(errors).toEqual([])
+  })
+})
+
+served('Every Social page, in every mode', () => {
+  const work = mkdtempSync(join(tmpdir(), 'caixa-social-pages-'))
+  let box: string
+  let pages: string[]
+  let writable: Running | undefined
+  let readOnly: Running | undefined
+
+  const finished = async (running: Running, started: { ok: boolean; result?: any }) => {
+    expect(started.ok, JSON.stringify(started)).toBe(true)
+    const end = Date.now() + 300_000
+    while (Date.now() < end) {
+      const listed = (await running.rpc('jobs.list', { limit: 20 })).result
+      const jobs = Array.isArray(listed) ? listed : listed.jobs
+      if (jobs.every((job: any) => !['queued', 'running'].includes(job.status))) {
+        const job = jobs.find((j: any) => j.id === started.result.id)
+        expect(job.status, job.error).toBe('done')
+        return
+      }
+      await new Promise(resolve => setTimeout(resolve, 300))
+    }
+    throw new Error('the job did not finish')
+  }
+
+  beforeAll(async () => {
+    const family = buildSocialFamily(mkdtempSync(join(tmpdir(), 'caixa-social-family-')))
+    const fixtures = JSON.parse(execFileSync('python', ['-c', [
+      'import json, sys', "sys.path.insert(0, 'tools/chattr/tests')", 'from pathlib import Path',
+      'from fixtures import build_all', "print(json.dumps({k: str(v) for k, v in build_all(Path(sys.argv[1])).paths.items()}))",
+    ].join('\n'), mkdtempSync(join(tmpdir(), 'caixa-family-'))], { cwd: repository, encoding: 'utf8' }).trim().split('\n').pop()!)
+    const maker = await startCaixa({ work })
+    try {
+      box = join(work, 'Box')
+      expect((await maker.rpc('box.create', { path: box, name: 'Social box', owner: 'Maria Costa' })).ok).toBe(true)
+      await finished(maker, await maker.rpc('import.start', { collector: 'whatsapp', source: join(fixtures.whatsapp, 'WhatsApp Chat - Ana Costa', '_chat.txt') }))
+      await finished(maker, await maker.rpc('import.start', { collector: 'facebook', source: family.facebook }))
+      await finished(maker, await maker.rpc('import.start', { collector: 'instagram', source: family.instagram }))
+    } finally { await maker.stop() }
+    const walk = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap(entry =>
+      entry.isDirectory() ? (entry.name.startsWith('.') ? [] : walk(join(folder, entry.name)))
+        : entry.name.endsWith('.html') ? [relative(box, join(folder, entry.name)).split('\\').join('/')] : [])
+    pages = [...walk(join(box, 'Social')), 'index.html', 'People/Ana Costa/Ana Costa.html']
+    writable = await startCaixa({ work, args: ['--box', box] })
+  }, 600_000)
+  afterAll(async () => { await writable?.stop(); await readOnly?.stop(); rmSync(work, { recursive: true, force: true }) })
+
+  it('has every Social page to check', () => {
+    for (const page of ['Facebook/Facebook.html', 'Facebook/Posts/Posts.html', 'Facebook/Photos/Photos.html', 'Facebook/Videos/Videos.html',
+      'Facebook/Friends.html', 'Instagram/Instagram.html', 'Instagram/Posts/Posts.html', 'Instagram/Photos/Photos.html',
+      'Instagram/Videos/Videos.html', 'Instagram/Followers.html']) {
+      expect(pages, page).toContain(`Social/${page}`)
+    }
+  })
+
+  const check = async (address: (page: string) => string, running: Running | null, tools: boolean) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    const page = await context.newPage()
+    try {
+      if (running) await page.goto(running.link, { waitUntil: 'networkidle' })
+      const problems: string[] = []
+      page.on('pageerror', (error: Error) => problems.push(String(error)))
+      page.on('console', (message: any) => { if (message.type() === 'error') problems.push(message.text()) })
+      for (const path of pages) {
+        problems.length = 0
+        await page.goto(address(path), { waitUntil: 'networkidle' })
+        await page.waitForTimeout(200)
+        expect(problems, path).toEqual([])
+        if (/Social\/[^/]+\/(Friends|Followers)\.html$/.test(path)) {
+          expect(await page.locator('.tile.friend input.match').count() > 0, `${path}: the tools`).toBe(tools)
+        }
+      }
+    } finally { await context.close() }
+  }
+
+  let browser: any
+  beforeAll(async () => { browser = await playwright()!.chromium.launch() })
+  afterAll(async () => { await browser?.close() })
+
+  const served = (running: Running) => (path: string) => `${running.base}/box/${path.split('/').map(encodeURIComponent).join('/')}`
+
+  it('opens every page from disk with no script error, and no tool', async () => {
+    await check(path => pathToFileURL(join(box, path)).href, null, false)
+  })
+  it('opens every page served with no script error, the tools there', async () => {
+    await check(served(writable!), writable!, true)
+  })
+  it('shows every page with scripts off, and its links reach files that exist', async () => {
+    const context = await browser.newContext({ javaScriptEnabled: false })
+    const page = await context.newPage()
+    try {
+      for (const path of pages) {
+        await page.goto(pathToFileURL(join(box, path)).href)
+        expect((await page.locator('body').innerText()).trim().length, `${path} has something to read`).toBeGreaterThan(60)
+        const links: string[] = await page.locator('a[href], img[src], video[src]').evaluateAll((els: any[]) =>
+          els.map(e => e.getAttribute('href') ?? e.getAttribute('src') ?? ''))
+        const folder = resolve(box, path, '..')
+        for (const href of links.filter(h => h && !/^(https?:|mailto:|#|javascript:)/i.test(h))) {
+          expect(existsSync(resolve(folder, decodeURIComponent(href.split('#')[0]!.split('?')[0]!))), `${path} links to ${href}`).toBe(true)
+        }
+      }
+    } finally { await context.close() }
+  })
+  it('opens every page served read-only with no script error, and no tool', async () => {
+    await writable!.stop()  // (one Caixa has a box open at a time)
+    writable = undefined
+    readOnly = await startCaixa({ work, args: ['--read-only', '--box', box] })
+    await check(served(readOnly), readOnly, false)
   })
 })
