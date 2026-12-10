@@ -315,10 +315,16 @@ def _videos_page(box: Box, platform: str, reader: _Reader, environment: Any) -> 
     name = PLATFORM_NAMES.get(platform, platform.title())
     base = platform_folder(platform)
     folder = PurePosixPath(f"{base}/Videos")
+    captions: dict[str, str] = {}  # a video's caption is that of the first post showing it (not the export's label)
+    for post in reversed(reader.own_posts()):
+        for row in reader.shown:
+            if str(row[0]) == str(post[0]) and post[3]:
+                captions.setdefault(str(row[1]), str(post[3]))
     videos = []
-    for item, kind, path, thumb, _album, taken, _w, _h, offset, text in reader.media:
+    for item, kind, path, thumb, _album, taken, _w, _h, offset, _label in reader.media:
         if kind != "video":
             continue
+        text = captions.get(str(item), "")
         moment = _local(str(taken), offset) if taken else None
         videos.append({"href": _href(str(path), folder), "poster": _href(str(thumb), folder) if thumb else "",
                        "iso": moment.isoformat() if moment else "", "caption": text or "",

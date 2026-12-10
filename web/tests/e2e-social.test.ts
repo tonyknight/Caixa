@@ -10,8 +10,9 @@ import { playwright, repository } from './e2e-support.ts'
 
 const run = playwright() ? describe : describe.skip
 
-/** A box of the social family: Facebook and Instagram imported (no messages), the Posts pages drawn
- *  with a first screen of three posts so the rest are data pieces. Returns the box's folder. */
+/** A box of the social family: Facebook and Instagram imported (no messages), the Posts and Photos
+ *  pages drawn with a first screen of three posts and five pictures, so the rest are data pieces.
+ *  Returns the box's folder. */
 function buildSocialBox(into: string): string {
   const code = [
     'import sys',
@@ -27,6 +28,7 @@ function buildSocialBox(into: string): string {
     "Facebook().run(box, family.facebook, {'import_messages': False, 'workers': 2}, lambda step: None)",
     "Instagram().run(box, family.instagram, {'import_messages': False, 'workers': 2}, lambda step: None)",
     'pages.FIRST_SCREEN = 3',
+    'pages.FIRST_PICTURES = 5',
     'pages.draw_social(box)',
     'print(box.root)',
   ].join('\n')
@@ -48,7 +50,8 @@ run('The Social pages, from disk', () => {
     const errors: string[] = []
     page.on('pageerror', (error: Error) => errors.push(error.message))
     page.on('console', (message: any) => { if (message.type() === 'error') errors.push(message.text()) })
-    await page.goto(pathToFileURL(join(box, path)).href)
+    const [file, anchor] = path.split('#')
+    await page.goto(pathToFileURL(join(box, file)).href + (anchor ? `#${anchor}` : ''))
     return { page, errors }
   }
 
@@ -92,6 +95,36 @@ run('The Social pages, from disk', () => {
       const box = document.getElementById(id)!.getBoundingClientRect()
       return box.top >= 0 && box.top < window.innerHeight
     }, anchor)
+    expect(errors).toEqual([])
+  })
+
+  it('shows one album from its link, every picture with All, and the lightbox stays in the album', async () => {
+    const first = await open('Social/Facebook/Photos/Photos.html')
+    await first.page.waitForFunction(() => document.querySelectorAll('.grid .attachment').length === 13)
+    const album = await first.page.locator('.albums-bar .pill', { hasText: 'João' }).getAttribute('data-album')
+    const { page, errors } = await open(`Social/Facebook/Photos/Photos.html#album-${album}`)
+    await page.waitForFunction(() => document.querySelectorAll('.grid .attachment').length === 3)
+    expect(await page.locator(`.albums-bar [data-album="${album}"]`).getAttribute('aria-pressed')).toBe('true')
+    expect(await page.locator('.headline').textContent()).toContain('3 pictures')
+    await page.locator('.grid .attachment a > img').first().click()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    expect(await page.locator('.lightbox .lb-next').isDisabled()).toBe(true)  // the third of three
+    await page.keyboard.press('Escape')
+    await page.locator('.albums-bar [data-album="all"]').click()
+    expect(await page.locator('.grid .attachment').count()).toBe(13)
+    expect(page.url()).not.toContain('#album-')
+    // a link to another album on the same page, as a left bar entry is (this box has no left bar: no messages)
+    const timeline = await page.locator('.albums-bar .pill', { hasText: 'Timeline' }).getAttribute('data-album')
+    await page.evaluate((key: string) => { location.hash = `album-${key}` }, timeline)
+    await page.waitForFunction(() => document.querySelectorAll('.grid .attachment').length === 3)
+    expect(await page.locator('.headline').textContent()).toContain('Timeline')
+    expect(errors).toEqual([])
+  })
+
+  it('plays the videos in the page', async () => {
+    const { page, errors } = await open('Social/Facebook/Videos/Videos.html')
+    expect(await page.locator('video').count()).toBe(2)
     expect(errors).toEqual([])
   })
 })

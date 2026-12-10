@@ -98,6 +98,7 @@ def test_the_videos_play_in_the_page(service: Service, social_family: SocialFami
     videos = re.findall(r'<video controls preload="none" src="([^"]+)"', page)
     assert len(videos) == social_family.expected["facebook"].videos
     assert all(unquote(v).endswith(".mp4") for v in videos)
+    assert "Christmas Eve sparklers" in page and "· Videos ·" not in page  # its post's caption, not the export's label
     _links_resolve(page, tmp_path / "Box" / "Social" / "Facebook" / "Videos")
 
 
