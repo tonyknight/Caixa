@@ -3,11 +3,11 @@ id: 20261210-03-the-shape-and-the-facebook-reader
 title: The shape and the Facebook reader
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: The shape (model.py) and the Facebook reader
 parent:
 depends_on:
 - 20261210-01-synthetic-facebook-and-instagram-exports
@@ -22,13 +22,13 @@ friends. Writes nothing.
 
 ## Acceptance criteria
 
-- [ ] `caixa/social/model.py` defines `Post`, `Media`, `Album`, `Connection`, `Tag` and left-out counts.
-- [ ] `caixa/social/facebook.py` reads the synthetic export from its zip, its folder, or a folder inside it; a messages-only or Instagram export is named as such.
-- [ ] D2 exactly: photo/video posts, check-ins and shared memories with a picture, cross-posts kept; statuses, link-shares, reshares, posts on others' profiles, comments, likes left out and counted; IPs dropped from metadata.
-- [ ] Albums with their pictures, covers and descriptions; uncategorized pictures marked for Timeline; profile and cover photos; videos.
-- [ ] Tags, places and GPS from posts and media; friends and removed friends with their dates.
-- [ ] Double-encoded text mended; millisecond timestamps recognized; times in UTC.
-- [ ] Results match the builder's expected counts.
+- [x] `caixa/social/model.py` defines `Post`, `Media`, `Album`, `Connection`, `Tag` and left-out counts.
+- [x] `caixa/social/facebook.py` reads the synthetic export from its zip, its folder, or a folder inside it; a messages-only or Instagram export is named as such.
+- [x] D2 exactly: photo/video posts, check-ins and shared memories with a picture, cross-posts kept; statuses, link-shares, reshares, posts on others' profiles, comments, likes left out and counted; IPs dropped from metadata.
+- [x] Albums with their pictures, covers and descriptions; uncategorized pictures marked for Timeline; profile and cover photos; videos.
+- [x] Tags, places and GPS from posts and media; friends and removed friends with their dates.
+- [x] Double-encoded text mended; millisecond timestamps recognized; times in UTC.
+- [x] Results match the builder's expected counts.
 
 ## Context
 
@@ -56,10 +56,17 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_model.py tests
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `caixa/social/model.py` is the one shape every platform reads into (media, posts, albums, connections, the export with its left-out counts and notes; a picture's date by D7). `caixa/social/facebook.py` finds a Facebook export (its folder, a folder inside it, a folder holding several exports, or the unpacked parts of a split export) and reads it: exactly the synthetic export's expected posts, left-out counts, pictures, videos, albums, Timeline, tags, friends, cross-post and thread.
+- **Files:** `caixa/social/__init__.py`, `caixa/social/model.py`, `caixa/social/facebook.py` (new); `tests/test_social_model.py` (4 tests), `tests/test_social_facebook.py` (11 tests).
+- **Errors:** In T02 the reader was written before its test was run; red was then confirmed by running the tests without the reader (ImportError), before committing.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_model.py tests/test_social_facebook.py tests/test_social_family.py`: 28 passed. mypy: 41, unchanged.
+
+## Review
+
+2026-12-10, in session. **Verdict: clean, two minors.** All acceptance criteria are asserted against the fixture's stated counts; the files touched are the plan's; commits follow the format.
+
+- *Minor:* T02's red was confirmed after the code was written (see Errors), not before.
+- *Minor:* a split export's parts are recognized when one holds `your_facebook_activity` or is named `facebook…`; a part named otherwise that holds only `connections/` would be missed. Real split exports keep the `facebook-…` name; to be checked in the maintainer's trial.
 
 ## Notes
 
