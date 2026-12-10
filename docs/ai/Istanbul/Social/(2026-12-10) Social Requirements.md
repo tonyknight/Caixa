@@ -9,7 +9,7 @@ hierarchy:
 - Social
 last_reviewed: 2026-12-10
 focus: "Facebook and Instagram posts as a domain of the box: two importers that keep only the owner's own photo and video posts, albums and stories; each picture filed once by date with its date and place written inside; a Social section in the left bar with a dashboard, Posts, Photos by album, Videos and Friends for each platform; friends and tagged people matched to identities"
-status: draft for the maintainer's approval
+status: draft; the maintainer's open questions answered 2026-12-10, awaiting approval
 ---
 
 # Social Requirements
@@ -114,9 +114,11 @@ where it differs from these decisions, the decisions win.
   and an album that show the same picture link to the one file. Videos keep their format and get
   their date (`QuickTime:CreateDate`) where exiftool can write it. Without exiftool the files are
   filed, the gap is reported, and importing again later writes what was missing.
-- **D7. The date of a picture:** the date it was taken when the export says (`exif_data`
-  `taken_timestamp`), else the date of the post that carried it, else its `creation_timestamp`. A
-  date already inside the file is kept. The file is named by that date.
+- **D7. The date of a picture is always the date of the post** that carried it (the export does not
+  carry the original EXIF, so a `taken_timestamp` is not trusted over the post). A picture several
+  posts show takes the earliest. A picture no post shows (an album's, a profile or cover photo)
+  takes its `creation_timestamp`. That date is written as `DateTimeOriginal`, replacing any in the
+  file, and names the file.
 - **D8. Where files go:**
 
   ```
@@ -258,12 +260,13 @@ Migration 10:
   maintainer's guide describes, built by a fixture builder (`tests/fixtures/social_family.py`) as
   zip and folder.
 - They hold at least: albums (one with an apostrophe and accents in its name), photo posts with one
-  and several pictures, pictures in no album, a HEIC, a PNG, an AVIF, a GIF, GPS positions, a
-  `taken_timestamp`, a video, a check-in with and without a picture, a shared memory, a status, a
-  link-share, a reshare, a post on someone else's profile, comments, likes, upload IPs,
-  double-encoded text, a cross-post, Instagram posts in both schemas (`posts.json`,
-  `posts_1.json`), stories, archived posts, profile photos, friends, removed friends, followers,
-  following, tagged people (some matching fixture identities), and message threads.
+  and several pictures, pictures in no album, a picture in an album and in no post, a HEIC, a PNG, a
+  WebP, an AVIF, a GIF, GPS positions, a `taken_timestamp` that differs from its post, a video, a
+  check-in with and without a picture, a shared memory, a status, a link-share, a reshare, a post on
+  someone else's profile, comments, likes, upload IPs, double-encoded text, a cross-post, Instagram
+  posts in both schemas (`posts.json`, `posts_1.json`), stories, archived posts, profile photos,
+  friends, removed friends, followers, following, tagged people (some matching fixture identities),
+  and message threads.
 - No real data, names or addresses.
 
 ### R2. Reading an export
@@ -348,10 +351,12 @@ Migration 10:
   (matching, dragging) only when served and not read-only; every link reaches a file that exists.
 - Safari on the maintainer's Mac.
 
-### R14. UI review gates
+### R14. Checking the screens
 
-- Each ticket that changes a screen ends with screenshots (light and dark, from disk and served)
-  for the maintainer's approval before it is closed, as in InterfaceUpdates.
+- No review gates (the maintainer, 2026-12-10): as in InterfaceUpdates' round two, a screen ticket
+  closes on its tests. Its end-to-end checks hold what matters (what shows, what is hidden, every
+  mode), and the agent looks at screenshots (light and dark, from disk and served) before closing
+  it. The maintainer can ask for a gate on any ticket.
 
 ### R15. Documentation
 
@@ -405,8 +410,8 @@ Migration 10:
 Before marking a ticket or subtask done, and before any git commit:
 
 - [ ] Plan-task verification passed (RED, then GREEN)
-- [ ] For a ticket that changes a screen: its UI review gate approved by the maintainer, noted in
-      the ticket (R14)
+- [ ] For a ticket that changes a screen: its end-to-end checks pass and its screenshots were looked
+      at (R14)
 - [ ] The change meets the matching requirement and acceptance criteria
 - [ ] The ticket's tests and the suites it touches pass; mypy shows no new errors
 - [ ] The built window is rebuilt and committed when `web/src` changed
@@ -435,13 +440,13 @@ Each item becomes a ticket, in this order:
 7. **People:** friends, followers and tags as found names, matching, matching by hand, dragging to a
    category, the service calls (R6).
 8. **The left bar's Social section:** the tree of links in Chattr, each platform and its entries
-   (R7). *Gate.*
+   (R7).
 9. **The dashboards:** the platform cards on the box's Dashboard (more than one extra source in
-   Chattr), each platform's dashboard page (R8). *Gate.*
-10. **Posts:** the timeline view (R9). *Gate.*
-11. **Photos and Videos:** the grid, albums, the lightbox (R10). *Gate.*
-12. **Friends and Followers:** the tiles, filters, text field and drag (R11). *Gate.*
-13. **Find and identity pages** (R12). *Gate.*
+   Chattr), each platform's dashboard page (R8).
+10. **Posts:** the timeline view (R9).
+11. **Photos and Videos:** the grid, albums, the lightbox (R10).
+12. **Friends and Followers:** the tiles, filters, text field and drag (R11).
+13. **Find and identity pages** (R12).
 14. **Every mode, end to end:** `e2e-social`, read-only, `web.PAGE_SCRIPTS`, Safari notes (R13).
 15. **Documentation, the testing guide and the completion report** (R15), then the maintainer's
     trial with real exports.
@@ -452,8 +457,8 @@ Each item becomes a ticket, in this order:
   `content/` or `media/`, stories in `stories.json` or `other_content.json`). The readers find files
   by name and accept the known variants; the maintainer's trial with real archives is the test that
   matters, and a difference found there is a ticket.
-- **Facebook strips EXIF** from most pictures; the export's own metadata is what we have, so D7 often
-  falls back to the post's date.
+- **Facebook strips EXIF** from most pictures, so a picture's date is its post's (D7); a picture
+  shared long after it was taken carries the date it was posted.
 - **Size.** A Facebook export can be tens of gigabytes; reading from a zip streams members, and
   filing and thumbnails are shared out to workers.
 - **exiftool and pillow-heif** are optional on the owner's Mac; without them dates, places or HEIC
@@ -465,12 +470,11 @@ Each item becomes a ticket, in this order:
 
 ## Open questions
 
-1. **The date of a picture (D7).** You said "the date of the post". I propose the date the picture
-   was taken when the export has it, so a photo posted a week after a trip keeps the trip's date;
-   the post's date otherwise. Agreed, or always the post's date?
-2. **Reshares (D2).** "… shared a post" with a picture is someone else's content, so I leave it
-   out; "… shared a memory" (the owner's own old post) is kept. Agreed?
-3. **PNG and WebP (D6).** Chattr files them as JPEG along with HEIC; I follow it. Agreed?
-4. **Instagram's entry name (D11).** Facebook gets **Friends**; Instagram **Followers**, with a
-   filter for followers and following. Or "Friends and Followers" on both?
-5. **UI review gates (R14).** One per screen ticket, as in InterfaceUpdates; or fewer?
+None open. Answered by the maintainer on 2026-12-10:
+
+1. **The date of a picture:** always the post's date; the export has no original EXIF (D7).
+2. **Reshares:** "… shared a post" is left out, "… shared a memory" is kept (D2).
+3. **PNG and WebP** are filed as JPEG with HEIC (D6).
+4. **Names:** **Friends** on Facebook, **Followers** on Instagram with a followers/following
+   filter (D11).
+5. **Review gates:** none; screens close on their tests, as today (R14).
