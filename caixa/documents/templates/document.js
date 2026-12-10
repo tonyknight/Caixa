@@ -60,8 +60,9 @@
   document.addEventListener("keydown", key);
 })();
 
-/* The box's sidebar on a document page: its folds open and close as on the index, and are kept the
-   same way (the index's own list of what is open), so the two pages agree. */
+/* The box's sidebar on a document page: its folds and sections open and close as on the index, and are
+   kept the same way (the index's own lists of what is open and which sections are folded), so the
+   pages agree. */
 (function () {
   var OPEN = "caixa-index-open", keep = [];
   try { keep = JSON.parse(localStorage.getItem(OPEN) || "[]"); } catch (e) { /* (from disk, not kept) */ }
@@ -81,6 +82,22 @@
       var open = button.getAttribute("aria-expanded") === "false";
       set(open);
       try { keep = keep.filter(function (k) { return k !== key; }); if (open) keep.push(key); localStorage.setItem(OPEN, JSON.stringify(keep)); } catch (e) { /* (from disk, not kept) */ }
+    });
+  });
+  // the sections (Identities, Categories, the groups in Collections) start open; the index keeps which are folded
+  var CLOSED = "caixa-index-closed", shut = [];
+  try { shut = JSON.parse(localStorage.getItem(CLOSED) || "[]"); } catch (e) { /* (from disk, not kept) */ }
+  Array.prototype.forEach.call(document.querySelectorAll(".sidebar .fold-section"), function (button) {
+    var section = button.closest(".section"), key = section.getAttribute("data-section");
+    function set(open) {
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) section.removeAttribute("data-folded"); else section.setAttribute("data-folded", "");
+    }
+    set(shut.indexOf(key) < 0);
+    button.addEventListener("click", function () {
+      var open = button.getAttribute("aria-expanded") === "false";
+      set(open);
+      try { shut = shut.filter(function (k) { return k !== key; }); if (!open) shut.push(key); localStorage.setItem(CLOSED, JSON.stringify(shut)); } catch (e) { /* (from disk, not kept) */ }
     });
   });
 })();

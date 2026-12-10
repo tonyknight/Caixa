@@ -1021,11 +1021,14 @@ link to them there.
 colours (light or dark, following your computer), with Caixa's orange for dates and the calendar.
 
 - **On the left, the sidebar**, in groups, each entry with how many it holds (small, in orange):
-  **Dashboard**; **Caixa** (All, with **Unrecognized**, **Names to match** when Caixa serves the page,
-  and **Unassigned** beneath it); **Identities** (Family, Friends, Business and Acquaintances, with
-  their subcategories); **Collections** (Group Texts, Mail with its accounts and labels, and under
-  **Documents**, PDF). A source the box does not hold has no entry. At the very top is the **find
-  box** (see below).
+  **Dashboard**; **Identities** (All, with **Unrecognized**, **Names to match** when Caixa serves the
+  page, and **Unassigned** beneath it); **Categories** (Family, Friends, Business and Acquaintances,
+  with their subcategories); **Collections** (Group Texts, Mail with its accounts and labels, under
+  **Documents**, PDF, and under **Social** what the social imports bring). A source the box does not
+  hold has no entry, and a group with nothing in it (Social, before anything social is imported) is
+  not there at all. Identities, Categories, Documents and Social fold from their heading; they start
+  open, and the index and the box's other pages remember which are folded. At the very top is the
+  **find box** (see below).
 - **The index opens on the Dashboard.** Cards of fixed size, whatever the box holds: items,
   identities, size on disk and years; one chart of items across the years (a year with ten items or
   fewer is left out, and the card says how many); a card for each source the box holds (Messages,
@@ -1273,7 +1276,7 @@ optional, and nothing shows for what the box does not hold:
 | `sidebar` | A file to keep the sidebar in, so the program's own pages carry the same one (with every link made to land from their folder). |
 
 Beside `overview`, `links` adds plain links to the sidebar under a group of its own (that is how
-**Documents ▸ PDF** is there), `page_links` adds entries to an identity's page (the documents by or
+**Documents ▸ PDF** is there; a group whose `links` is empty is not drawn, and each group folds), `page_links` adds entries to an identity's page (the documents by or
 naming them), and `categories` and `subcategories` say where each identity is sorted. A page of the
 program's own carries the sidebar piece, the shared styles (`tiles.css`, `sidebar.css`) and its own
 script; **a script a page carries must be listed in `web.PAGE_SCRIPTS`** (Caixa lets a page run only
