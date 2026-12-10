@@ -145,6 +145,93 @@ def test_what_the_facebook_export_holds_is_stated(social_family: SocialFamily) -
     assert held.friends and held.removed_friends and held.tags and held.threads == 1
 
 
+# --- Instagram -------------------------------------------------------------------------------------
+
+
+def _ig(social_family: SocialFamily, name: str) -> Any:
+    return _json(social_family.instagram / "your_instagram_activity" / "media" / name)
+
+
+def test_the_instagram_export_is_laid_out_as_meta_writes_it(social_family: SocialFamily) -> None:
+    root = social_family.instagram
+    assert root.name.startswith("instagram-")
+    media = root / "your_instagram_activity" / "media"
+    for name in ("posts.json", "posts_1.json", "stories.json", "archived_posts.json",
+                 "profile_photos.json", "reposts.json"):  # fmt: skip
+        assert (media / name).is_file(), name
+    activity = root / "your_instagram_activity"
+    assert (activity / "comments" / "post_comments_1.json").is_file()
+    assert (activity / "likes" / "liked_posts.json").is_file()
+    follows = root / "connections" / "followers_and_following"
+    assert (follows / "followers_1.json").is_file() and (follows / "following.json").is_file()
+    assert list((activity / "messages" / "inbox").glob("*/message_1.json"))
+    assert (root / "media" / "posts").is_dir()
+
+
+def test_every_file_the_instagram_export_names_is_there(social_family: SocialFamily) -> None:
+    root = social_family.instagram
+    named = [uri for path in (root / "your_instagram_activity" / "media").glob("*.json")
+             for uri in _uris(_json(path))]  # fmt: skip
+    assert named
+    for uri in named:
+        assert (root / uri).is_file(), uri
+
+
+def test_the_instagram_export_holds_every_case(social_family: SocialFamily) -> None:
+    posts, older = _ig(social_family, "posts.json"), _ig(social_family, "posts_1.json")
+    labels = [v.get("label") for p in posts for v in p["label_values"]]
+    assert {"Media", "Caption", "Latitude", "Longitude", "Tagged users"} <= set(labels)
+    carousel = [v["media"] for p in posts for v in p["label_values"] if v.get("label") == "Media"]
+    assert any(len(m) > 1 for m in carousel)
+    assert all("timestamp" not in p and "creation_timestamp" in p for p in older)
+    assert any(m["uri"].endswith(".mp4") for p in older for m in p["media"])
+    assert "cross_post_source" in json.dumps(posts)
+    raw = (social_family.instagram / "your_instagram_activity" / "media" / "posts.json").read_text(
+        encoding="utf-8"
+    )
+    assert "\\u00e2\\u0080\\u0094" in raw  # an em dash, double-encoded as Meta writes it
+    assert _ig(social_family, "stories.json")["ig_stories"]
+    assert _ig(social_family, "archived_posts.json")["ig_archived_post_media"]
+    assert _ig(social_family, "profile_photos.json")["ig_profile_picture"]
+    assert _ig(social_family, "reposts.json")
+
+
+def test_what_the_instagram_export_holds_is_stated(social_family: SocialFamily) -> None:
+    held = social_family.expected["instagram"]
+    kept = len(_ig(social_family, "posts.json")) + len(_ig(social_family, "posts_1.json"))
+    assert held.posts == kept and held.left_out["reshare"] == len(_ig(social_family, "reposts.json"))
+    assert held.stories == len(_ig(social_family, "stories.json")["ig_stories"])
+    assert held.archived == len(_ig(social_family, "archived_posts.json")["ig_archived_post_media"])
+    assert held.followers and held.following and held.tags and held.cross_posts == 1
+    assert held.albums == () and held.threads == 1
+
+
+# --- The newer Facebook export, and the zips -------------------------------------------------------
+
+
+def test_the_newer_facebook_export_adds_two_posts_and_edits_one(social_family: SocialFamily) -> None:
+    older, newer = social_family.expected["facebook"], social_family.expected["facebook_newer"]
+    assert newer.posts == older.posts + 2 and newer.pictures == older.pictures + 2
+    assert len(newer.edited) == 1 and not older.edited
+    name = "your_facebook_activity/posts/your_posts__check_ins__photos_and_videos_1.json"
+    before = {p["timestamp"]: p for p in _json(social_family.facebook / name)}
+    after = {p["timestamp"]: p for p in _json(social_family.facebook_newer / name)}
+    assert set(before) < set(after) and len(after) - len(before) == 2
+    changed = [t for t in before if before[t].get("data") != after[t].get("data")]
+    assert len(changed) == 1
+
+
+def test_each_export_is_also_a_zip(social_family: SocialFamily) -> None:
+    import zipfile
+
+    for folder, archive in ((social_family.facebook, social_family.facebook_zip),
+                            (social_family.instagram, social_family.instagram_zip)):  # fmt: skip
+        with zipfile.ZipFile(archive) as opened:
+            names = {n for n in opened.namelist() if not n.endswith("/")}
+        files = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+        assert names == files  # (the export's folders at the top of the zip, as Meta zips them)
+
+
 # --- Every export ----------------------------------------------------------------------------------
 
 

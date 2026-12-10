@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fixtures import family
-from fixtures.builders.meta import _messenger, mojibake
+from fixtures.builders.meta import _instagram, _messenger, mojibake
 
 OWNER = family.OWNER.name  # Maria Costa
 #: Friends who are not in the rest of the fixture family (no identity matches them).
@@ -64,10 +64,14 @@ class SocialFamily:
     """Where the social exports are and what they hold. Read-only: copy before changing."""
 
     facebook: Path
-    expected: dict[str, Held] = field(default_factory=dict)
+    facebook_zip: Path
+    facebook_newer: Path  # a year later: two more posts, one caption edited
+    instagram: Path
+    instagram_zip: Path
+    expected: dict[str, Held] = field(default_factory=dict)  # facebook, facebook_newer, instagram
 
     def roots(self) -> list[Path]:
-        return [self.facebook]
+        return [self.facebook, self.facebook_newer, self.instagram]
 
 
 # --- Pictures and video ----------------------------------------------------------------------------
@@ -349,6 +353,159 @@ def build_facebook(root: Path, newer: bool = False) -> Held:
     )
 
 
+# --- Instagram -------------------------------------------------------------------------------------
+
+IG_MEDIA = "your_instagram_activity/media"
+
+
+def _ig_media(uri: str, created: int, title: str = "", latitude: Optional[float] = None,
+              longitude: Optional[float] = None, cross_post: bool = False) -> dict[str, Any]:  # fmt: skip
+    exif: list[dict[str, Any]] = [{"source_type": "library"}]
+    if latitude is not None:
+        exif.insert(0, {"latitude": latitude, "longitude": longitude})
+    media: dict[str, Any] = {
+        "uri": uri,
+        "creation_timestamp": created,
+        "media_metadata": {"photo_metadata": {"exif_data": exif},
+                           "camera_metadata": {"has_camera_metadata": False}},
+        "title": _text(title),
+    }  # fmt: skip
+    if cross_post:
+        media["cross_post_source"] = {"source_app": "FB"}
+    return media
+
+
+def _labelled(when: datetime, caption: str, media: list[dict[str, Any]], latitude: float,
+              longitude: float, tagged: tuple[str, ...] = ()) -> dict[str, Any]:  # fmt: skip
+    """A post in `posts.json`'s schema: everything in `label_values`."""
+    values: list[dict[str, Any]] = [
+        {"label": "Visual reply using existing media"},
+        {"label": "Upload identifier", "value": ""},
+        {"label": "Caption", "value": _text(caption)},
+        {"label": "Media", "media": media},
+        {"label": "Draft", "value": "False"},
+        {"label": "Published", "value": "True"},
+        {"label": "Latitude", "value": str(latitude)},
+        {"label": "Longitude", "value": str(longitude)},
+        {"label": "Creation time", "timestamp_value": _ts(when)},
+    ]
+    if tagged:
+        values.insert(4, {"label": "Tagged users", "value": ", ".join(tagged)})
+    return {"timestamp": _ts(when), "media": [], "label_values": values}
+
+
+def _follow(username: str, when: datetime) -> dict[str, Any]:
+    return {"title": "", "media_list_data": [],
+            "string_list_data": [{"href": f"https://www.instagram.com/{username}", "value": username,
+                                  "timestamp": _ts(when)}]}  # fmt: skip
+
+
+def build_instagram(root: Path) -> Held:
+    """Write the Instagram export into `root` (its top folder)."""
+    ig = _Facebook(root)  # (the same picture maker; Instagram's files sit under `media/`)
+    ig.colour = 100
+    at = family.at
+
+    def photo(folder: str, photo_id: str) -> str:
+        ig.colour += 1
+        rgb = ((ig.colour * 37) % 256, (ig.colour * 91) % 256, (ig.colour * 53) % 256)
+        uri = f"media/{folder}/{photo_id}.jpg"
+        (root / uri).parent.mkdir(parents=True, exist_ok=True)
+        (root / uri).write_bytes(picture("JPEG", rgb))
+        return uri
+
+    def clip(folder: str, clip_id: str, colour: str) -> str:
+        uri = f"media/{folder}/{clip_id}.mp4"
+        (root / uri).parent.mkdir(parents=True, exist_ok=True)
+        (root / uri).write_bytes(video(colour=colour))
+        return uri
+
+    douro_at, view_at = at(2021, 6, 1, 17, 45), at(2022, 5, 3, 20, 0)
+    douro = [photo("posts", "18103695548346524"), photo("posts", "18103695548346525")]
+    view = photo("posts", "17921548158124744")
+    rui = family.RUI.usernames["instagram"]
+    posts = [
+        _labelled(view_at, "Vista do Douro — que vista!", [
+            _ig_media(view, _ts(view_at), "Vista do Douro — que vista!", 41.1621, -7.7891)],
+            41.1621, -7.7891),
+        _labelled(douro_at, "O Douro ao fim da tarde", [
+            _ig_media(uri, _ts(douro_at), "O Douro ao fim da tarde", cross_post=True) for uri in douro],
+            41.1579, -7.7860, tagged=(rui,)),
+    ]  # fmt: skip
+    quiet_at, snow_at = at(2022, 9, 10, 9, 0), at(2023, 1, 5, 8, 30)
+    quiet, snow = photo("posts", "17970275481168476"), clip("posts", "17970275481168477", "white")
+    older = [
+        {"media": [_ig_media(snow, _ts(snow_at), "Neve! ❄️")], "title": _text("Neve! ❄️"),
+         "creation_timestamp": _ts(snow_at)},
+        {"media": [_ig_media(quiet, _ts(quiet_at))], "title": "", "creation_timestamp": _ts(quiet_at)},
+    ]  # fmt: skip
+    story_at, story_clip_at = at(2022, 7, 14, 21, 0), at(2022, 7, 14, 21, 5)
+    stories = {"ig_stories": [
+        _ig_media(photo("stories", "17842238494018169"), _ts(story_at), "Fogo de artifício"),
+        _ig_media(clip("stories", "17842238494018170", "orange"), _ts(story_clip_at)),
+    ]}  # fmt: skip
+    archived_at = at(2020, 1, 20, 12, 0)
+    archived = {"ig_archived_post_media": [
+        {"media": [_ig_media(photo("other", "17850000000000001"), _ts(archived_at), "Old haircut")],
+         "title": _text("Old haircut"), "creation_timestamp": _ts(archived_at)}]}  # fmt: skip
+    profile = {"ig_profile_picture": [
+        {"uri": photo("other", "17860000000000001"), "creation_timestamp": _ts(at(2019, 4, 1, 9, 0)),
+         "title": ""}]}  # fmt: skip
+    repost_at = at(2023, 2, 2, 19, 0)
+    reposts = [{"media": [_ig_media(photo("other", "17870000000000001"), _ts(repost_at), "Repost")],
+                "title": _text("Repost"), "creation_timestamp": _ts(repost_at)}]  # fmt: skip
+    for name, value in (("posts.json", posts), ("posts_1.json", older), ("stories.json", stories),
+                        ("archived_posts.json", archived), ("profile_photos.json", profile),
+                        ("reposts.json", reposts)):  # fmt: skip
+        ig.write(f"{IG_MEDIA}/{name}", value)
+
+    ig.write("your_instagram_activity/comments/post_comments_1.json", [
+        {"media_list_data": [{"uri": ""}],
+         "string_map_data": {"Comment": {"value": _text("Que bonito! 😍")},
+                             "Media Owner": {"value": rui},
+                             "Time": {"timestamp": _ts(at(2022, 6, 6, 10, 0))}}}])  # fmt: skip
+    ig.write("your_instagram_activity/likes/liked_posts.json", [
+        {"timestamp": _ts(at(2022, 6, 6, 10, 1)), "media": [],
+         "label_values": [{"label": "URL", "value": "https://www.instagram.com/p/EXAMPLE1/"},
+                          {"label": "Caption", "value": _text("Lisboa à noite")}]}])  # fmt: skip
+    followers = (rui, "ana.costa.example", "beatriz.lima.example")
+    following = (rui, "lisbon.bakery.example")
+    ig.write("connections/followers_and_following/followers_1.json",
+             [_follow(name, at(2015, 5, 1 + n, 12, 0)) for n, name in enumerate(followers)])
+    ig.write("connections/followers_and_following/following.json",
+             {"relationships_following": [_follow(name, at(2015, 6, 1 + n, 12, 0))
+                                          for n, name in enumerate(following)]})  # fmt: skip
+    _instagram(root)  # a message thread, as in the Instagram fixtures
+
+    return Held(
+        posts=len(posts) + len(older),
+        left_out={"status": 0, "link": 0, "reshare": len(reposts), "other_profile": 0},
+        pictures=7,  # the Douro pair, the view, a quiet morning, a story, an archived post, a profile picture
+        videos=2,
+        albums=(),
+        timeline=0,
+        tags=(rui,),
+        followers=followers,
+        following=following,
+        stories=2,
+        archived=1,
+        cross_posts=1,
+        threads=1,
+    )
+
+
+def _zip(folder: Path) -> Path:
+    """The export as Meta zips it: its folders at the top of the zip."""
+    import zipfile
+
+    archive = folder.with_suffix(".zip")
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
+        for path in sorted(folder.rglob("*")):
+            if path.is_file():
+                out.write(path, path.relative_to(folder).as_posix())
+    return archive
+
+
 # --- The family ------------------------------------------------------------------------------------
 
 
@@ -356,8 +513,15 @@ def build_social_family(out: Path) -> SocialFamily:
     """Write the social exports into `out` and say where they are and what they hold."""
     out.mkdir(parents=True, exist_ok=True)
     facebook = out / "facebook-mariacosta-2026-12-01-AbCdEf"
-    held = build_facebook(facebook)
-    return SocialFamily(facebook=facebook, expected={"facebook": held})
+    newer = out / "facebook-mariacosta-2027-12-01-GhIjKl"
+    instagram = out / "instagram-maria.costa.example-2026-12-01-XyZ12"
+    expected = {
+        "facebook": build_facebook(facebook),
+        "facebook_newer": build_facebook(newer, newer=True),
+        "instagram": build_instagram(instagram),
+    }
+    return SocialFamily(facebook=facebook, facebook_zip=_zip(facebook), facebook_newer=newer,
+                        instagram=instagram, instagram_zip=_zip(instagram), expected=expected)  # fmt: skip
 
 
-__all__ = ["Held", "SocialFamily", "build_facebook", "build_social_family", "picture", "video"]
+__all__ = ["Held", "SocialFamily", "build_facebook", "build_instagram", "build_social_family", "picture", "video"]

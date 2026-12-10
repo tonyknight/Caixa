@@ -31,3 +31,27 @@ fields, the words a search must find and where, and whether its filename contrad
 
 People are the synthetic family's; institutions are invented. Two builds are byte-identical except
 the encrypted files.
+
+## The social family
+
+Facebook and Instagram exports for the Social project: [`social_family.py`](social_family.py).
+`build_social_family(out_dir)` (the `social_family` pytest fixture) writes, for Maria Costa:
+
+- **A Facebook export** (folder and zip), shaped as the maintainer's export guide describes:
+  photo posts with one and three pictures, a check-in with a picture and one without, a shared
+  memory showing an earlier post's picture, a cross-post from Instagram, a video post; and what is
+  left out (a status, a post via Twitter, a link-share, a reshare with someone else's picture, a
+  post on Ana's timeline, a post on a page). Seven albums, among them two named *Summer* (2017 and
+  2019) and *João's 40th Aniversário*; a picture in an album and in no post; uncategorized photos;
+  a video in no post. Pictures as JPEG, HEIC, PNG, WebP, AVIF and GIF; GPS and a taken time before
+  its post; comments, likes, friends, a removed friend, the owner's profile and a Messenger thread.
+- **A newer Facebook export**, a year later: two more posts and the first post's caption edited.
+- **An Instagram export** (folder and zip): posts in both schemas (`posts.json` with
+  `label_values`, `posts_1.json` with `media`), a carousel, GPS, a tagged user, a cross-post to
+  Facebook, a video, stories, an archived post, a profile picture, a repost (left out), comments,
+  likes, followers, following and a direct-message thread.
+
+`SocialFamily.expected` says what each export holds (posts kept, left out by kind, pictures,
+videos, albums, tags, friends, followers, stories), so tests compare with what was built. Text is
+double-encoded as Meta writes it; IP addresses are from the documentation ranges; the friends
+Beatriz Lima and Carlos Mendes are invented and match no identity.

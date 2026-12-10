@@ -11,8 +11,7 @@ notes: ''
 parent:
 depends_on: []
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -38,8 +37,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 ### T01: The synthetic Facebook export
 Files: `tests/fixtures/social_family.py` (new: pictures, the Facebook export, what it holds), `tests/conftest.py` (the `social_family` fixture), `tests/test_social_family.py` (new).
@@ -49,7 +48,7 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_family.py`
 ### T02: The synthetic Instagram export, the newer Facebook export, zips and the README
 Files: `tests/fixtures/social_family.py`, `tests/test_social_family.py`, `tests/fixtures/README.md`.
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_family.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 
