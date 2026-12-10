@@ -28,6 +28,7 @@ GROUP = "caixa.collectors"
 BUILT_IN = {
     "chattr": "caixa.collectors.chattr:collectors",
     "pdf": "caixa.collectors.pdfImport:collectors",
+    "social": "caixa.collectors.social:collectors",
 }
 
 

@@ -440,10 +440,12 @@ def file_export(
         result.filed[key] = filed
         by_sha.setdefault(prepared.sha256, filed)
 
-    in_parallel(order, prepare, save, workers, stop=stop, ordered=True)
-    for leftover in staging.glob("*"):  # (a stop part-way leaves staged files nobody will move)
-        if leftover.is_file():
-            leftover.unlink()
+    try:
+        in_parallel(order, prepare, save, workers, stop=stop, ordered=True)
+    finally:
+        for leftover in staging.glob("*"):  # (a stop part-way leaves staged files nobody will move)
+            if leftover.is_file():
+                leftover.unlink()
     return result
 
 

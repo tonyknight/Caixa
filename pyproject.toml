@@ -24,6 +24,7 @@ caixa = "caixa.cli:main"
 [project.entry-points."caixa.collectors"]
 chattr = "caixa.collectors.chattr:collectors"
 pdf = "caixa.collectors.pdfImport:collectors"
+social = "caixa.collectors.social:collectors"
 
 [tool.setuptools.packages.find]
 where = ["."]
