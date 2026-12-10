@@ -1,18 +1,20 @@
 ---
 id: 20261210-03-the-shape-and-the-facebook-reader
-title: "The shape and the Facebook reader"
+title: The shape and the Facebook reader
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261210-01-synthetic-facebook-and-instagram-exports]
+depends_on:
+- 20261210-01-synthetic-facebook-and-instagram-exports
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 The platform-agnostic shape (D18) and the Facebook reader (R2): find the files in an export from a
@@ -39,8 +41,19 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: The shape
+Files: `caixa/social/__init__.py` (new), `caixa/social/model.py` (new: `Media`, `Post`, `Album`, `Connection`, `Export` with its left-out counts, `seconds` for timestamps in seconds or milliseconds, `without_ips` for the export's metadata, `Export.dates` for D7: a picture's date is its earliest post's, else its own `creation_timestamp`), `tests/test_social_model.py` (new).
+Notes: a tag is a name on its post (`Post.tags`); a separate `Tag` type is not needed.
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_model.py`
+- [x] done
+
+### T02: The Facebook reader
+Files: `caixa/social/facebook.py` (new: `find_roots` from a folder, a folder inside an export or the parts of a split export; `read`: D2, mended text, albums by their media folder with Timeline for the rest, uncategorized photos, videos, tags, places, GPS, friends and removed friends, the owner's name, message threads counted; a messages-only or Instagram export named), `tests/test_social_facebook.py` (new).
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_model.py tests/test_social_facebook.py tests/test_social_family.py`
+- [ ] done
 
 ## Completion report
 
