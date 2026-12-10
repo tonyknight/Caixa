@@ -22,14 +22,17 @@ Timeline; videos go in no album (they are filed under Videos).
 
 from __future__ import annotations
 
-import json
-import os
 import re
-from collections import defaultdict
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
 from caixa.collectors.inputs import InputError
+from caixa.social import meta
+from caixa.social.meta import entries as _entries
+from caixa.social.meta import exif as _exif
+from caixa.social.meta import load as _load
+from caixa.social.meta import mend
+from caixa.social.meta import position as _position
 from caixa.social.model import (
     PICTURES,
     VIDEOS,
@@ -43,14 +46,6 @@ from caixa.social.model import (
 )
 
 PLATFORM = "facebook"
-ACTIVITY = "your_facebook_activity"
-INSTAGRAM_ACTIVITY = "your_instagram_activity"
-#: The export's other top folders: a part of a split export may hold only some of them.
-TOP_FOLDERS = frozenset({ACTIVITY, "connections", "personal_information", "logged_information",
-                         "ads_information", "preferences", "security_and_login_information",
-                         "apps_and_websites_off_of_facebook"})  # fmt: skip
-#: How deep below the folder a person points at an export's top folder may be.
-DEPTH = 3
 TIMELINE = "timeline"
 
 #: Posts on someone else's profile, timeline or page (D2).
@@ -63,54 +58,15 @@ _MEMORY = re.compile(r"\bshared a memory\b", re.I)
 _CHECKIN = re.compile(r"\b(?:was at|checked in|is at)\b", re.I)
 
 
-def mend(text: Any) -> str:
-    """Meta's double-encoded text (UTF-8 bytes read as latin-1), mended; proper text is left alone."""
-    if not isinstance(text, str):
-        return ""
-    try:
-        return text.encode("latin-1").decode("utf-8")
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        return text
-
-
-def _visible(path: Path) -> bool:
-    return not path.name.startswith((".", "__MACOSX"))
-
-
-def _is_root(folder: Path, activity: str, prefix: str) -> bool:
-    """`folder` is (a part of) an export: it holds the activity folder, or it is named for the
-    platform and holds another of the export's top folders."""
-    if (folder / activity).is_dir():
-        return True
-    return folder.name.lower().startswith(prefix) and any((folder / n).is_dir() for n in TOP_FOLDERS)
-
-
-def _roots(source: Path, activity: str, prefix: str) -> list[Path]:
-    for depth, part in enumerate(source.parts):
-        if part == activity:  # a folder inside the export: its top is above the activity folder
-            return [Path(*source.parts[:depth])]
-    found: list[Path] = []
-    level = [source]
-    for _ in range(DEPTH + 1):
-        below: list[Path] = []
-        for folder in level:
-            if _is_root(folder, activity, prefix):
-                found.append(folder)
-            else:
-                below += sorted(p for p in folder.iterdir() if p.is_dir() and _visible(p))
-        level = below
-    return sorted(found)
-
-
 def find_roots(source: Path) -> list[Path]:
     """The Facebook export's top folders in `source`: the export itself, a folder inside it, a folder
     holding it, or the unpacked parts of an export split into several zips."""
     source = Path(source)
     if source.is_dir():
-        found = _roots(source, ACTIVITY, "facebook")
+        found = meta.roots(source, PLATFORM)
         if found:
             return found
-        if _roots(source, INSTAGRAM_ACTIVITY, "instagram"):
+        if meta.roots(source, "instagram"):
             raise InputError(
                 f"{source.name} is an Instagram export, not a Facebook one.",
                 ["Import it with Instagram instead."],
@@ -118,78 +74,13 @@ def find_roots(source: Path) -> list[Path]:
     raise InputError(
         f"No Facebook export was found in {source}.",
         ["A Facebook export (Accounts Center, Download your information, JSON format) has a "
-         f"folder named {ACTIVITY} at its top."],
+         f"folder named {meta.ACTIVITY[PLATFORM]} at its top."],
     )  # fmt: skip
-
-
-class _Files:
-    """The export's files by name, across its parts, and where each `uri` is."""
-
-    def __init__(self, roots: list[Path]) -> None:
-        self.roots = roots
-        self.by_name: dict[str, list[Path]] = defaultdict(list)
-        for root in roots:
-            for folder, dirs, files in os.walk(root):
-                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-                for name in files:
-                    self.by_name[name].append(Path(folder) / name)
-
-    def named(self, *names: str) -> list[Path]:
-        return sorted(p for n in names for p in self.by_name.get(n, []))
-
-    def matching(self, pattern: str) -> list[Path]:
-        rule = re.compile(pattern)
-        return sorted(p for n, paths in self.by_name.items() if rule.fullmatch(n) for p in paths)
-
-    def locate(self, uri: str) -> Optional[Path]:
-        for root in self.roots:
-            path = root / uri
-            if path.is_file():
-                return path
-        same = self.by_name.get(Path(uri).name, [])  # (a part unpacked under another top folder)
-        return same[0] if len(same) == 1 else None
-
-
-def _load(path: Path) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-
-
-def _entries(value: Any, *keys: str) -> list[Any]:
-    """The list in `value`: the value itself, or under the first of `keys` it has."""
-    if isinstance(value, list):
-        return value
-    if isinstance(value, dict):
-        for key in keys:
-            if isinstance(value.get(key), list):
-                return list(value[key])
-    return []
-
-
-def _exif(item: dict[str, Any]) -> list[dict[str, Any]]:
-    metadata = item.get("media_metadata") or {}
-    found: list[dict[str, Any]] = []
-    for kind in ("photo_metadata", "video_metadata"):
-        found += [e for e in (metadata.get(kind) or {}).get("exif_data") or [] if isinstance(e, dict)]
-    return found
-
-
-def _position(entries: Iterable[dict[str, Any]]) -> tuple[Optional[float], Optional[float]]:
-    for entry in entries:
-        try:
-            latitude, longitude = float(entry["latitude"]), float(entry["longitude"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if latitude or longitude:
-            return latitude, longitude
-    return None, None
 
 
 class _Reader:
     def __init__(self, roots: list[Path]) -> None:
-        self.files = _Files(roots)
+        self.files = meta.Files(roots)
         self.export = Export(platform=PLATFORM, roots=roots)
         self.missing = 0
 
@@ -346,7 +237,7 @@ class _Reader:
                 since=seconds(entry.get("timestamp"))))  # fmt: skip
 
     def threads(self) -> None:
-        self.export.threads = sum(1 for p in self.files.named("message_1.json") if "messages" in p.parts)
+        self.export.threads = self.files.threads()
 
 
 def _album_kind(name: str, folder: str) -> str:

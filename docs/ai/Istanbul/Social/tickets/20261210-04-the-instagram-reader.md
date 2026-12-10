@@ -1,18 +1,20 @@
 ---
 id: 20261210-04-the-instagram-reader
-title: "The Instagram reader"
+title: The Instagram reader
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261210-03-the-shape-and-the-facebook-reader]
+depends_on:
+- 20261210-03-the-shape-and-the-facebook-reader
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 The Instagram reader (R2) into the same shape: posts in both schemas, stories, archived posts,
@@ -37,8 +39,18 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: What both Meta readers share
+Files: `caixa/social/meta.py` (new: `mend`, finding an export's top folders for a platform, the export's files by name across its parts, loading JSON, a list under one of several keys, a position from EXIF-like entries), `caixa/social/facebook.py` (uses it; nothing else changes).
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_model.py tests/test_social_facebook.py`
+- [x] done
+
+### T02: The Instagram reader
+Files: `caixa/social/instagram.py` (new: `find_roots`, `read`: posts in both schemas wherever they are (`media/` or `content/`), carousels in order, captions, GPS from labels and EXIF, tagged users, cross-posts, stories (`stories.json`, and `other_content.json` items not already read), archived posts, profile photos, reposts left out and counted, followers and following, message threads; Caixa's albums Posts, Stories, Archived and Profile pictures; a Facebook export named), `tests/test_social_instagram.py` (new).
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_model.py tests/test_social_facebook.py tests/test_social_instagram.py tests/test_social_family.py`
+- [ ] done
 
 ## Completion report
 
