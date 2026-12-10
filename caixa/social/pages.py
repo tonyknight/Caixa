@@ -34,6 +34,8 @@ TAGGED = 12
 FIRST_SCREEN = 30
 #: The pictures a Photos page carries itself; the rest are data pieces beside it (`Photos/.data/`).
 FIRST_PICTURES = 150
+#: The friends or followers a page carries itself; the rest are data pieces beside it.
+FIRST_PEOPLE = 200
 DATA = ".data"
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December")  # fmt: skip
@@ -126,10 +128,14 @@ class _Reader:
                 )
             }
             self.connections = db.execute(
-                "SELECT c.name, c.username, c.relation, f.status FROM social_connections c "
-                "LEFT JOIN found_names f ON f.id = c.found_name_id WHERE c.platform = ?",
+                "SELECT c.name, c.username, c.relation, f.status, f.id, pe.name, pe.category, c.since, "
+                "pe.subcategory_id FROM social_connections c LEFT JOIN found_names f ON f.id = c.found_name_id "
+                "LEFT JOIN people pe ON pe.id = f.person_id AND f.status = 'matched' WHERE c.platform = ? "
+                "ORDER BY c.name COLLATE NOCASE",
                 (platform,),
             ).fetchall()
+            self.subcategories = {int(r[0]): (str(r[1]), r[2]) for r in db.execute(
+                "SELECT id, name, parent_id FROM subcategories")}  # fmt: skip
 
     def year(self, stamp: str, offset: Optional[int]) -> int:
         return (datetime.fromisoformat(stamp) + timedelta(minutes=offset or 0)).year
@@ -145,7 +151,8 @@ class _Reader:
     def people(self) -> dict[str, Any]:
         """Friends or followers: one each (a follower who is followed too is one person)."""
         found: dict[str, str] = {}
-        for name, username, _relation, status in self.connections:
+        for row in self.connections:
+            name, username, status = row[0], row[1], row[3]
             key = str(username or name)
             if found.get(key) != "matched":
                 found[key] = str(status or "pending")
@@ -337,6 +344,69 @@ def _videos_page(box: Box, platform: str, reader: _Reader, environment: Any) -> 
     ))  # fmt: skip
 
 
+_RELATIONS = {"friend": "Friend", "removed_friend": "Removed friend", "follower": "Follower", "following": "Following"}
+
+
+def _people_page(box: Box, platform: str, reader: _Reader, environment: Any) -> tuple[str, list[str]]:
+    """The Friends (Facebook) or Followers (Instagram) page and the tiles past its first screen."""
+    from chattr import datapieces
+    from chattr.pages import _hue, _initials
+
+    from caixa.documents.pages import _identity_pages
+    from caixa.master import SORTED
+
+    name = PLATFORM_NAMES.get(platform, platform.title())
+    base = platform_folder(platform)
+    folder = PurePosixPath(base)
+    label, page_name = PEOPLE.get(platform, ("People", "People.html"))
+    key = label.lower()
+    people: dict[str, dict[str, Any]] = {}
+    for who, username, relation, status, found, identity, category, since, sub in reader.connections:
+        one = people.setdefault(str(username or who), {
+            "name": str(who), "found": found or "", "status": str(status or "pending"), "relations": [],
+            "identity": str(identity) if identity else "", "category": str(category or ""), "since": since,
+            "sub": sub,
+        })  # fmt: skip
+        one["relations"].append(str(relation))
+        if identity and not one["identity"]:
+            one.update(identity=str(identity), category=str(category or ""), status="matched", sub=sub)
+    pages = {who: page for who, page in _identity_pages(box, sorted({p["identity"] for p in people.values() if p["identity"]})).items()
+             if (box.root / page).is_file()}  # fmt: skip
+    card = environment.get_template("person.html").module.person
+    html: list[str] = []
+    for one in people.values():
+        relations = sorted(set(one["relations"]), key=list(_RELATIONS).index)
+        meta = " · ".join(_RELATIONS[r] for r in relations)
+        if relations == ["friend"] and one["since"]:
+            meta = f"Friend since {str(one['since'])[:4]}"
+        chain: list[str] = []
+        here = one["sub"]
+        while here is not None and int(here) in reader.subcategories and len(chain) < 4:
+            chain.insert(0, reader.subcategories[int(here)][0])
+            here = reader.subcategories[int(here)][1]
+        catpath = "/".join([SORTED.get(one["category"], one["category"].capitalize()) if one["category"] else "Unassigned", *chain])
+        shown = one["identity"] or one["name"]
+        html.append(str(card({
+            "found": one["found"], "status": one["status"], "relations": " ".join(relations), "name": one["name"],
+            "hue": _hue(shown), "initials": _initials(shown), "meta": meta, "identity": one["identity"],
+            "href": _href(pages[one["identity"]], folder) if one["identity"] in pages else "", "catpath": catpath,
+        })).strip())  # fmt: skip
+    matched = sum(1 for p in people.values() if p["status"] == "matched")
+    rest = html[FIRST_PEOPLE:]
+    page = environment.get_template("people.html").render(
+        page_title=f"{name} {key}", heading=label, crumb=f"{name} › {label}", platform=platform, label=label, key=key,
+        one="friend" if platform == "facebook" else "follower",
+        summary=f"{len(people):,} {key}: {matched:,} matched to identities, {len(people) - matched:,} waiting.",
+        sidebar=sidebar(box, folder, f"{base}/{page_name}"), home=_href("index.html", folder),
+        total=len(people), matched=matched, waiting=len(people) - matched,
+        followers=sum(1 for p in people.values() if "follower" in p["relations"]) if platform == "instagram" else None,
+        following=sum(1 for p in people.values() if "following" in p["relations"]) if platform == "instagram" else None,
+        rows=html[:FIRST_PEOPLE],
+        pieces=[f"{DATA}/{n}" for n, _ in datapieces.pieces(key, rest)] if rest else [],
+    )  # fmt: skip
+    return str(page), rest
+
+
 def _record(box: Box) -> list[str]:
     try:
         return [str(p) for p in json.loads((box.caixa_dir / RECORD).read_text(encoding="utf-8"))]
@@ -400,6 +470,15 @@ def draw_social(box: Box) -> Drawn:
             videos = f"{platform_folder(platform)}/Videos/Videos.html"
             _write(box, videos, _videos_page(box, platform, reader, jinja), drawn)
             wanted.append(videos)
+        if reader.connections:
+            from chattr import datapieces
+
+            label, page_name = PEOPLE.get(platform, ("People", "People.html"))
+            people = f"{platform_folder(platform)}/{page_name}"
+            html, rest = _people_page(box, platform, reader, jinja)
+            _write(box, people, html, drawn)
+            datapieces.write(box.root / platform_folder(platform) / DATA, label.lower(), rest)
+            wanted.append(people)
     for old in _record(box):
         if old not in wanted and (box.root / old).is_file():
             (box.root / old).unlink()

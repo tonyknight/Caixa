@@ -1,0 +1,21 @@
+{% extends "social.html" %}
+{% block styles %}{% include "tiles.css" %}
+.people-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(9rem,1fr)); gap:1.1rem .9rem; }
+.tile.friend .who { display:flex; flex-direction:column; align-items:center; gap:.15rem; margin-top:.3rem; font-size:.78rem; }
+.tile.friend .identity { font-weight:600; }
+.tile.friend .waiting { color:var(--muted); font-style:italic; }
+.tile.friend .match { width:100%; margin-top:.35rem; font:inherit; font-size:.8rem; padding:.3rem .5rem; border:1px solid var(--line); border-radius:.45rem; background:var(--card); color:var(--fg); }
+.tile.friend[draggable="true"] { cursor:grab; }
+.people-filters { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .8rem; }
+.people-note { font-size:.85rem; color:var(--muted); margin:0 0 .8rem; }
+.dragging .sidebar a[data-category] { border-color:var(--accent); }
+.sidebar a.drop { background:var(--accent); color:var(--on-accent); }
+{% endblock %}
+{% block main %}
+<div class="people-filters" hidden role="group" aria-label="Show"><button type="button" class="pill" data-filter="all" aria-pressed="true">All <span class="cnt">{{ total }}</span></button><button type="button" class="pill" data-filter="matched" aria-pressed="false">Matched <span class="cnt">{{ matched }}</span></button><button type="button" class="pill" data-filter="pending" aria-pressed="false">Waiting <span class="cnt">{{ waiting }}</span></button>{% if followers is not none %}<button type="button" class="pill" data-filter="follower" aria-pressed="false">Followers <span class="cnt">{{ followers }}</span></button><button type="button" class="pill" data-filter="following" aria-pressed="false">Following <span class="cnt">{{ following }}</span></button>{% endif %}</div>
+<p class="people-note" hidden>Type the name of one of the box's identities under a {{ one }} to match them, or drag a {{ one }} onto a category on the left to make them an identity there.</p>
+<p class="k headline" aria-live="polite">{{ total }} {{ label | lower }}</p>
+<div class="people-gallery" data-key="{{ key }}"{% if pieces %} data-pieces="{{ pieces | tojson | forceescape }}"{% endif %}>
+{% for r in rows %}{{ r | safe }}
+{% endfor %}</div>
+{% endblock %}
