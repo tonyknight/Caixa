@@ -9,7 +9,7 @@ hierarchy:
 - Social
 last_reviewed: 2026-12-10
 focus: "Facebook and Instagram posts as a domain of the box: two importers that keep only the owner's own photo and video posts, albums and stories; each picture filed once by date with its date and place written inside; a Social section in the left bar with a dashboard, Posts, Photos by album, Videos and Friends for each platform; friends and tagged people matched to identities"
-status: draft; the maintainer's open questions answered 2026-12-10, awaiting approval
+status: approved 2026-12-10
 ---
 
 # Social Requirements
