@@ -6,23 +6,20 @@
 
 Social posts as a domain of the box, Facebook and Instagram first: import the owner's own photo and video posts, albums, stories and friends from a platform export, file each picture once by date with its date and place written inside, and browse them off-platform through a Social section with a dashboard, posts, photos by album, and friends matched to the box's identities
 
-## In progress (1)
+## In progress (0)
 
-- **20261210-13-find-and-identity-pages** Find and identity pages [high] — plan done · 2/2
-  - checkboxes: 2/5
+_No tickets in progress._
 
-## Blocked (2)
+## Blocked (1)
 
-- **20261210-14-every-mode-end-to-end** Every mode, end to end [high]
-  - depends on: 20261210-13-find-and-identity-pages (not yet marked blocked)
 - **20261210-15-documentation-testing-guide-and-completion-report** Documentation, testing guide and completion report [high]
   - depends on: 20261210-14-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (0)
+## Up next (1)
 
-_No actionable todo tickets._
+- **20261210-14-every-mode-end-to-end** Every mode, end to end [high]
 
-## Recently completed (last 10 of 12)
+## Recently completed (last 10 of 13)
 
 - **20261210-01-synthetic-facebook-and-instagram-exports** Synthetic Facebook and Instagram exports (closed 2026-12-10)
 - **20261210-02-migration-10-the-social-tables-and-found-name** Migration 10: the social tables and found-name sources (closed 2026-12-10)
@@ -37,5 +34,5 @@ _No actionable todo tickets._
 
 ## Stats
 
-- Total: 15 tickets · 12 done · 2 todo · 1 in-progress · 0 blocked
+- Total: 15 tickets · 13 done · 2 todo · 0 in-progress · 0 blocked
 - By type: 12 feature · 3 chore
