@@ -207,7 +207,8 @@ def test_page_script_hashes_are_those_of_the_templates_the_pages_carry() -> None
 
     chattrs = Path(chattr.__file__).resolve().parent / "templates"
     caixas = Path(web.__file__).resolve().parent / "documents" / "templates"
-    folders = {"chattr": chattrs, "caixa": caixas}
+    socials = Path(web.__file__).resolve().parent / "social" / "templates"
+    folders = {"chattr": chattrs, "caixa": caixas, "social": socials}
     assert len(web.page_script_hashes()) == len(
         web.PAGE_SCRIPTS
     )  # (one hash for each script, in order)
@@ -376,7 +377,9 @@ def test_a_pdf_is_shown_by_the_browser(running, tmp_path: Path) -> None:
 
 def test_the_document_script_begins_as_listed() -> None:
     names = [name for name, *_ in web.PAGE_SCRIPTS]
-    assert names[-3:] == ["document.js", "documents-index.js", "document-edit.js"]
+    at = names.index("document.js")
+    assert names[at:at + 3] == ["document.js", "documents-index.js", "document-edit.js"]
+    assert names[-1] == "social.js"  # (the Social pages' script, Social ticket 20261210-09)
     for name, start, text in zip(
         names, (s for _, s, *_ in web.PAGE_SCRIPTS), (t for _, t in web.page_scripts())
     ):

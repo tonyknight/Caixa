@@ -828,13 +828,17 @@ class _Chattr:
 
     @staticmethod
     def _document_pages(box: Box) -> None:
-        """Draw the document pages again once the index is drawn: they carry its sidebar."""
+        """Draw the document pages and the social pages again once the index is drawn: they carry
+        its sidebar."""
         from caixa.documents.view import pdf_count
+        from caixa.social.pages import draw_social, platforms
 
         if pdf_count(box):
             from caixa.documents.pages import draw_documents
 
             draw_documents(box)
+        if platforms(box):
+            draw_social(box)
 
     @staticmethod
     def _sorting(

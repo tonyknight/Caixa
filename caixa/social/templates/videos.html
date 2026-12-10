@@ -1,0 +1,6 @@
+{% extends "social.html" %}
+{% block main %}
+<div class="clips">{% for v in videos %}<figure class="clip"><video controls preload="none" src="{{ v.href }}"{% if v.poster %} poster="{{ v.poster }}"{% endif %}></video>
+<figcaption><time datetime="{{ v.iso }}">{{ v.when }}</time>{% if v.caption %} · {{ v.caption }}{% endif %} · <a href="{{ v.href }}">Open the file</a></figcaption></figure>
+{% endfor %}</div>
+{% endblock %}

@@ -47,7 +47,8 @@ def test_the_box_index_shows_the_link(tmp_path: Path, pdf_family: Any, fixture_f
     chat = fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt"
     whatsapp.run(box, chat, {}, lambda step: None)
     index = (box.root / "index.html").read_text(encoding="utf-8")
-    assert '<div class="sep">Documents</div>' in index
+    assert '<button type="button" class="sep fold-section" aria-expanded="true">Documents</button>' in index
+    assert 'data-section="group-social"' not in index  # (no social import yet: no Social section)
     assert f'<a class="out" href="{VIEW}">' in index
 
 
@@ -269,7 +270,8 @@ def test_the_count_an_index_shows() -> None:
     from caixa.documents.view import shown_count
 
     chattr = (
-        '<div class="sep">Documents</div>\n<a class="out" href="Documents/PDF/PDF.html">'
+        '<button type="button" class="sep fold-section" aria-expanded="true">Documents</button>\n'
+        '<div class="section-body">\n<a class="out" href="Documents/PDF/PDF.html">'
         '<span class="dot c-out"></span>PDF <span class="n">2,116</span></a>'
     )
     small = '<p><a href="Documents/PDF/PDF.html">Documents ▸ PDF</a> (3)</p>'

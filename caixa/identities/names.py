@@ -29,6 +29,12 @@ from caixa.box import Box
 from caixa.identities import KINDS, fold
 from caixa.master import Master
 
+#: Names a social export found among the owner's connections: listed in the platform's own Friends
+#: and Followers views, not in Names to match (Social, D16).
+CONNECTIONS = ("friend", "follower")
+#: The service a matched name is kept under, as one of the identity's names (or usernames).
+_SERVICE = {"friend": "facebook", "follower": "instagram"}
+
 #: Company suffixes set aside when comparing names, folded and without dots.
 SUFFIXES = {"sa", "lda", "ltd", "ltda", "inc", "llc", "na", "gmbh", "plc", "co", "corp"}
 
@@ -69,9 +75,16 @@ def _identities(master: Master) -> list[dict[str, Any]]:
                 "SELECT value FROM aliases WHERE person_id = ? AND kind = 'name'", (row["id"],)
             )
         ]
+        usernames = [
+            str(r[0]).lstrip("@").casefold()
+            for r in db.execute(
+                "SELECT value FROM aliases WHERE person_id = ? AND kind = 'username'", (row["id"],)
+            )
+        ]
         found.append({
             "id": int(row["id"]), "name": str(row["name"]), "kind": str(row["kind"]),
-            "owner": bool(row["is_owner"]), "names": names, "items": items[int(row["id"])],
+            "owner": bool(row["is_owner"]), "names": names, "usernames": usernames,
+            "items": items[int(row["id"])],
         })  # fmt: skip
     return found
 
@@ -91,6 +104,11 @@ def _best(
     for identity in by_items:
         if any(fold(n) == key for n in identity["names"]):
             return offer(identity, "the same name")
+    handle = name.strip().lstrip("@").casefold()
+    if handle and " " not in handle:  # (an Instagram follower or tag is a username)
+        for identity in by_items:
+            if handle in identity.get("usernames", ()):
+                return offer(identity, "the same name (username)")
     bare, suffix = _without_suffix(name)
     for identity in by_items:
         for other in identity["names"]:
@@ -153,6 +171,9 @@ def list_names(
     if source:
         sql += " AND f.source = ?"
         params.append(source)
+    else:  # (friends and followers wait in their own views)
+        sql += f" AND f.source NOT IN ({', '.join('?' for _ in CONNECTIONS)})"
+        params += list(CONNECTIONS)
     if status:
         sql += " AND f.status = ?"
         params.append(status)
@@ -213,8 +234,11 @@ def decide_match(box: Box, master: Master, found_id: int, person_id: int) -> lis
         raise KeyError(person_id)
     if row["source"] == "author":
         return authors.match(box, master, found_id, person_id)
+    source = str(row["source"])
+    kind = "username" if source == "follower" else "name"
     try:
-        master.add_alias(person_id, str(row["name"]), "name", service=str(row["source"]))
+        master.add_alias(person_id, str(row["name"]).lstrip("@") if kind == "username" else str(row["name"]),
+                         kind, service=_SERVICE.get(source, source))  # fmt: skip
     except ValueError:  # the name is another identity's already: the match still stands
         pass
     master.connection.execute(
@@ -251,8 +275,10 @@ def decide_undo(master: Master, found_id: int) -> None:
     person = row["person_id"]
     if person is not None:
         db.execute(
-            "DELETE FROM aliases WHERE person_id = ? AND kind = 'name' AND value = ?",
-            (person, row["name"]),
+            "DELETE FROM aliases WHERE person_id = ? AND kind IN ('name', 'username') AND value = ? "
+            "AND COALESCE(service, '') = ?",
+            (person, str(row["name"]).lstrip("@") if row["source"] == "follower" else row["name"],
+             _SERVICE.get(str(row["source"]), str(row["source"]))),
         )
         if row["source"] == "author":
             author = records.find_author(master, str(row["name"]))
@@ -278,4 +304,4 @@ def decide_tag(master: Master, found_id: int) -> None:
     )
 
 
-__all__ = ["SUFFIXES", "decide_match", "decide_new", "decide_tag", "decide_undo", "list_names"]
+__all__ = ["CONNECTIONS", "SUFFIXES", "decide_match", "decide_new", "decide_tag", "decide_undo", "list_names"]
