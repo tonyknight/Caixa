@@ -1,18 +1,21 @@
 ---
 id: 20261210-06-the-facebook-and-instagram-importers
-title: "The Facebook and Instagram importers"
+title: The Facebook and Instagram importers
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261210-02-migration-10-the-social-tables-and-found-name, 20261210-05-filing-pictures-and-videos]
+depends_on:
+- 20261210-02-migration-10-the-social-tables-and-found-name
+- 20261210-05-filing-pictures-and-videos
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 The Facebook and Instagram importers (R4, R5): store and re-import (D5), preview with what is
@@ -39,8 +42,18 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: Storing an export
+Files: `caixa/social/store.py` (new: `known_files` and `known_folders` (what earlier imports filed, for filing again); `store`: each post, picture and video as an item (`facebook:post:<id>`, `…:photo:<id>`, `…:video:<id>`; a caption is the post's text, so full-text search finds it), its social row, the albums, the posts' pictures in order, the connections; a picture already in the box under another id is linked, not added; an edited caption updates its item (version + 1, change logged); counts of what was new, changed and unchanged; tags kept on the post's metadata for the people ticket), `tests/test_social_store.py` (new).
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_store.py tests/test_social_schema.py`
+- [x] done
+
+### T02: The importers
+Files: `caixa/collectors/social.py` (new: `facebook` and `instagram`, named Facebook and Instagram, inputs file/folder/zip (a folder of a split export's zips too), how to export, options Import messages (on) and Workers; `preview`: what would be kept, left out and why, new on a re-import, threads when messages are on, notes; `run`: read, file (workers), store as one import, then the Messenger and Instagram importer on the same export when messages are on), `caixa/collectors/registry.py` and `pyproject.toml` (registered), `caixa/box.py` (the box README: `Social/`), `tests/test_social_import.py` (new: through the service and the command line: import, import again, the newer export, undo, messages on and off, cancel).
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_import.py tests/test_social_store.py tests/test_collector_contract.py tests/test_undo.py`
+- [ ] done
 
 ## Completion report
 
