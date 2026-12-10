@@ -2838,6 +2838,8 @@ class Service:
         from caixa.documents.pages import draw_documents
         from caixa.identities.names import list_names
 
+        from caixa.social.people import link
+
         box = self._require_box()
         with box.master() as master:
             try:
@@ -2846,6 +2848,8 @@ class Service:
                 raise ServiceError("not_found", f"There is no name or identity {error}.") from None
             except ValueError as error:
                 raise ServiceError("invalid_params", str(error)) from None
+            link(master)  # (a tagged identity is linked to its social posts as the decisions stand)
+            row = master.connection.execute("SELECT source FROM found_names WHERE id = ?", (found,)).fetchone()
             master.commit()
         undo.note_moves(box, moves)
         if self.batch_pages:
@@ -2855,7 +2859,8 @@ class Service:
             draw_documents(box)
             pending = box.pending()
         with box.master(read_only=True) as master:
-            name = next(n for n in list_names(master, status=None) if n["id"] == found)
+            source = str(row[0]) if row else None
+            name = next(n for n in list_names(master, source=source, status=None) if n["id"] == found)
         return {"name": name, "moved": len(moves), "pending": pending}
 
     @method("identities.automatic")
@@ -2904,11 +2909,15 @@ class Service:
         from caixa.identities.names import list_names, match_sure
 
         box = self._require_box()
+        from caixa.social.people import link
+
         with box.master() as master:
             try:
                 ids, moves = match_sure(box, master, source, dry_run)
             except (KeyError, ValueError) as error:
                 raise ServiceError("invalid_params", str(error)) from None
+            if not dry_run:
+                link(master)
             master.commit()
         if dry_run or not ids:
             return {"count": len(ids), "matched": [], "pending": box.pending()}
@@ -2950,13 +2959,30 @@ class Service:
 
     @method("identities.new", write=True)
     def identities_new(
-        self, found: int, kind: str = "person", name: Optional[str] = None
+        self,
+        found: int,
+        kind: str = "person",
+        name: Optional[str] = None,
+        category: Optional[str] = None,
+        subcategory: Optional[int] = None,
     ) -> dict[str, Any]:
         """Make a new identity of a found name (`kind`: person, business or organization), under
-        `name` when the owner typed another."""
-        from caixa.identities.names import decide_new
+        `name` when the owner typed another; with `category` (and `subcategory`), it goes there, as
+        when a friend's tile is dragged onto a category."""
+        from caixa.social.people import make_identity
 
-        return self._decide_name(found, lambda box, m: decide_new(box, m, found, kind, name))
+        if category is not None and category not in CATEGORIES:
+            raise ServiceError(
+                "invalid_params", f"Unknown category '{category}'; use one of {', '.join(CATEGORIES)}."
+            )
+
+        def made(box: Box, master: Any) -> list[Any]:
+            moves = make_identity(box, master, found, kind, name, category, subcategory)
+            if category is not None:
+                owner_file.save(box, master)  # (who is in which category is kept in the owner's file)
+            return moves
+
+        return self._decide_name(found, made)
 
     @method("identities.tag", write=True)
     def identities_tag(self, found: int) -> dict[str, Any]:

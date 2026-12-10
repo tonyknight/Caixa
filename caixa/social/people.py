@@ -106,16 +106,17 @@ def match(box: Box, master: Master) -> list[int]:
     return matched
 
 
-def make_identity(box: Box, master: Master, found_id: int, category: Optional[str],
-                  subcategory: Optional[int] = None) -> int:  # fmt: skip
-    """A found name dragged onto a category: an identity of it, in that category (and subcategory)."""
+def make_identity(box: Box, master: Master, found_id: int, kind: str = "person", name: Optional[str] = None,
+                  category: Optional[str] = None, subcategory: Optional[int] = None) -> list[tuple[str, str]]:  # fmt: skip
+    """Make an identity of a found name (as Names to match does) and, when a tile was dragged onto a
+    category, put it there (and in the subcategory); returns the files moved."""
     from caixa.identities.names import decide_new
 
-    decide_new(box, master, found_id, "person")
-    (person,) = master.connection.execute("SELECT person_id FROM found_names WHERE id = ?", (found_id,)).fetchone()
-    if category:
+    moves = decide_new(box, master, found_id, kind, name)
+    if category is not None:
+        (person,) = master.connection.execute("SELECT person_id FROM found_names WHERE id = ?", (found_id,)).fetchone()
         master.set_category([int(person)], category, subcategory)
-    return int(person)
+    return moves
 
 
 __all__ = ["link", "make_identity", "match", "record"]

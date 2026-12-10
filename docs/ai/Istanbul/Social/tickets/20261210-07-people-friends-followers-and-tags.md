@@ -12,8 +12,7 @@ parent:
 depends_on:
 - 20261210-06-the-facebook-and-instagram-importers
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -40,8 +39,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 ### T01: Friends, followers and tags as found names, matched by the rule
 Files: `caixa/social/people.py` (new: `record`: each connection a found name (`friend` or `follower`), linked from its connection row; each tagged person a found name (`photo_tag`) linked to the post's item; `link`: an identity matched to a tag is linked to the post and its pictures (`item_people`, role `depicted`), and only then, recomputed each time so an undone match unlinks), `caixa/identities/names.py` (friends and followers are listed in their own views, not in Names to match; a name with no space is also matched by the same username (an Instagram handle) as "the same username", a sure match; matching a follower keeps the username as the identity's Instagram username, a friend's name as a Facebook name), `caixa/dashboard.py` (the Names to match count leaves friends and followers out), `caixa/collectors/social.py` (after storing: record, the sure matches, links; a "people" step), `tests/test_social_people.py` (new).
@@ -51,7 +50,7 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_people.py test
 ### T02: Matching by hand, a name dragged onto a category, through the service
 Files: `caixa/service.py` (`identities.new` takes an optional `category` and `subcategory`: the identity made of the name goes there, as a dragged identity does; every decision about names relinks the social posts), `caixa/social/people.py` (`make_identity`), `tests/test_social_people.py`.
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_people.py tests/test_identities_names.py tests/test_service_people.py tests/test_dashboard.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 
