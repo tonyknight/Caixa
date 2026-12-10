@@ -167,6 +167,11 @@ class _Writer:
         self.item(identity, "post", post.timestamp, _offset(post.timestamp, self.zone), post.caption, None,
                   {"caption": post.caption, "media": shown, "place": post.place, "tags": post.tags,
                    "kind": post.kind, "cross_post": post.cross_post})  # fmt: skip
+        if post.kind not in ("story", "archived"):  # (where the post is shown: search inside the texts links there)
+            from caixa.social.filing import platform_folder
+
+            self.db.execute("UPDATE items SET file_path = ?, anchor = ? WHERE id = ?",
+                            (f"{platform_folder(platform)}/Posts/Posts.html", f"#post-{post.source_id}", identity))  # fmt: skip
         self.db.execute(
             "INSERT INTO social_posts (item_id, platform, source_id, kind, title, place, latitude, longitude, "
             "cross_post, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (item_id) DO UPDATE SET "

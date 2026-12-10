@@ -192,7 +192,9 @@ def find(box: Box) -> list[dict[str, Any]]:
          "s": f"{n:,} document{'' if n == 1 else 's'}", "a": []}
         for key, n in sorted(counts.items())
     ]  # fmt: skip
-    return found
+    from caixa.social.find import rows as social_rows
+
+    return found + social_rows(box)
 
 
 def overview(box: Box) -> dict[str, Any]:
