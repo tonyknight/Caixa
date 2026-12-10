@@ -3,11 +3,11 @@ id: 20261210-07-people-friends-followers-and-tags
 title: 'People: friends, followers and tags'
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: Friends, followers, tags as found names; sure matches; by hand; drag to category
 parent:
 depends_on:
 - 20261210-06-the-facebook-and-instagram-importers
@@ -22,12 +22,12 @@ service calls; matched identities linked to their posts and pictures.
 
 ## Acceptance criteria
 
-- [ ] Friends and removed friends are found names with source `friend`, followers and following `follower`, tags `photo_tag` linked to the post's items; each connection keeps its relation.
-- [ ] A same-name (or alias) match, or for Instagram a known handle, is matched by itself; nothing else.
-- [ ] Service calls (served, not read-only): match a found name to an identity, undo it, make a new identity of it in a category or subcategory (the drag).
-- [ ] A matched identity gets `item_people` rows (role `depicted`) for the posts and pictures it is tagged in; later imports apply decisions by themselves.
-- [ ] Friends and followers do not appear in Names to match or its count.
-- [ ] Unmatched names never become identities by themselves.
+- [x] Friends and removed friends are found names with source `friend`, followers and following `follower`, tags `photo_tag` linked to the post's items; each connection keeps its relation.
+- [x] A same-name (or alias) match, or for Instagram a known handle, is matched by itself; nothing else.
+- [x] Service calls (served, not read-only): match a found name to an identity, undo it, make a new identity of it in a category or subcategory (the drag).
+- [x] A matched identity gets `item_people` rows (role `depicted`) for the posts and pictures it is tagged in; later imports apply decisions by themselves.
+- [x] Friends and followers do not appear in Names to match or its count.
+- [x] Unmatched names never become identities by themselves.
 
 ## Context
 
@@ -54,10 +54,16 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_people.py test
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Friends, removed friends, followers, following and tagged people become found names at import (`caixa/social/people.py`). Only sure matches are made by themselves: the same name, or for a handle the same username an identity is known by. Identities matched to tags are linked to the post and its pictures (`depicted`), recomputed after every decision so an undone match unlinks. Friends and followers stay out of Names to match and its count. Through the service: `identities.match` matches one by hand (a follower's username becomes the identity's Instagram username), `identities.new` with `category`/`subcategory` makes an identity of a dragged name in that category; decisions hold for later imports.
+- **Files:** `caixa/social/people.py` (new), `caixa/identities/names.py`, `caixa/dashboard.py`, `caixa/collectors/social.py`, `caixa/service.py`, `tests/test_social_people.py` (new, 7 tests).
+- **Errors:** An Instagram thread does not make Rui an identity until the owner names his handle, so the follower test now names him first (an identity with his Instagram username). The service's decision helper looked a decided name up in Names to match, which now leaves friends out; it looks in the name's own source.
+- **Verify:** `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_people.py tests/test_identities_names.py tests/test_service_people.py tests/test_dashboard.py`: 43 passed; identity, document-people, tags, extra people and social import suites: 49 passed. mypy: 41, unchanged.
+
+## Review
+
+2026-12-10, in session. **Verdict: clean, one minor.** Red then green for both tasks; the by-hand tests failed (StopIteration, no relink) until T02. `found_names` changes are additive (a username match counts as "the same name", so Match all may use it).
+
+- *Minor:* Instagram tagged users are matched by username only; a tag naming someone whose handle the owner has not named waits in Names to match (as any tag does).
 
 ## Notes
 
