@@ -6,19 +6,12 @@
 
 Social posts as a domain of the box, Facebook and Instagram first: import the owner's own photo and video posts, albums, stories and friends from a platform export, file each picture once by date with its date and place written inside, and browse them off-platform through a Social section with a dashboard, posts, photos by album, and friends matched to the box's identities
 
-## In progress (1)
+## In progress (0)
 
-- **20261210-09-the-dashboards** The dashboards [high] — plan done · 3/3
-  - checkboxes: 3/6
+_No tickets in progress._
 
-## Blocked (6)
+## Blocked (3)
 
-- **20261210-10-posts** Posts [high]
-  - depends on: 20261210-09-the-dashboards (not yet marked blocked)
-- **20261210-11-photos-and-videos** Photos and Videos [high]
-  - depends on: 20261210-09-the-dashboards (not yet marked blocked)
-- **20261210-12-friends-and-followers** Friends and Followers [high]
-  - depends on: 20261210-09-the-dashboards (not yet marked blocked)
 - **20261210-13-find-and-identity-pages** Find and identity pages [high]
   - depends on: 20261210-10-posts (not yet marked blocked)
 - **20261210-14-every-mode-end-to-end** Every mode, end to end [high]
@@ -26,11 +19,13 @@ Social posts as a domain of the box, Facebook and Instagram first: import the ow
 - **20261210-15-documentation-testing-guide-and-completion-report** Documentation, testing guide and completion report [high]
   - depends on: 20261210-14-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (0)
+## Up next (3)
 
-_No actionable todo tickets._
+- **20261210-10-posts** Posts [high]
+- **20261210-11-photos-and-videos** Photos and Videos [high]
+- **20261210-12-friends-and-followers** Friends and Followers [high]
 
-## Recently completed (last 8 of 8)
+## Recently completed (last 9 of 9)
 
 - **20261210-01-synthetic-facebook-and-instagram-exports** Synthetic Facebook and Instagram exports (closed 2026-12-10)
 - **20261210-02-migration-10-the-social-tables-and-found-name** Migration 10: the social tables and found-name sources (closed 2026-12-10)
@@ -40,8 +35,9 @@ _No actionable todo tickets._
 - **20261210-06-the-facebook-and-instagram-importers** The Facebook and Instagram importers (closed 2026-12-10)
 - **20261210-07-people-friends-followers-and-tags** People: friends, followers and tags (closed 2026-12-10)
 - **20261210-08-the-left-bar-s-social-section** The left bar's Social section (closed 2026-12-10)
+- **20261210-09-the-dashboards** The dashboards (closed 2026-12-10)
 
 ## Stats
 
-- Total: 15 tickets · 8 done · 6 todo · 1 in-progress · 0 blocked
+- Total: 15 tickets · 9 done · 6 todo · 0 in-progress · 0 blocked
 - By type: 12 feature · 3 chore
