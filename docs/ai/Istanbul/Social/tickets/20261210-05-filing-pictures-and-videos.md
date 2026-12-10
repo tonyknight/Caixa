@@ -1,18 +1,21 @@
 ---
 id: 20261210-05-filing-pictures-and-videos
-title: "Filing pictures and videos"
+title: Filing pictures and videos
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 closed:
-notes: ""
+notes: ''
 parent:
-depends_on: [20261210-03-the-shape-and-the-facebook-reader, 20261210-04-the-instagram-reader]
+depends_on:
+- 20261210-03-the-shape-and-the-facebook-reader
+- 20261210-04-the-instagram-reader
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 Filing pictures and videos (R3): the date (D7, always the post's), name and folder (D8), JPEG
@@ -40,8 +43,19 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: Where each picture goes, and its name
+Files: `caixa/social/filing.py` (new: the platform's folder (`Social/Facebook`, `Social/Instagram`); each album's folder, named as the platform shows it and made safe (`chattr.attachment_manager.safe_name`), two of one name told apart by their year, a folder already given to an album kept; a picture's local date and time (the computer's time zone, as the owner lives it; the offset is kept), its name `(YYYY-MM-DD) HH-MM-SS`), `tests/test_social_filing.py` (new).
+Notes: the file's date is the post's (D7) in the computer's local time; the offset goes into `OffsetTimeOriginal` beside `DateTimeOriginal`, and later into the item's `tz_offset_minutes`.
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_filing.py`
+- [x] done
+
+### T02: Filing: conversion, date and place inside, one copy, thumbnails, workers
+Files: `caixa/social/filing.py` (`file_export`: each picture and video processed on the workers into a staging folder under `.caixa/work/social/`: hashed; HEIC, PNG and WebP as JPEG (quality 85, white behind transparency; an animated picture kept as it is); `DateTimeOriginal`, `OffsetTimeOriginal` and GPS written (into a new JPEG or a JPEG with no EXIF by Pillow; otherwise with exiftool; videos' `CreateDate` with exiftool); a thumbnail in `.data/social/` (about 480 px; a video's first frame with ffmpeg), only when missing; then moved into place on one thread, same-second names numbered; a picture already filed (by SHA-256) is not filed again; what could not be done is counted), `caixa/diagnostics.py` (exiftool's purpose; HEIC support), `tests/test_social_filing.py`, `tests/test_diagnostics.py`.
+Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_filing.py tests/test_diagnostics.py tests/test_social_model.py tests/test_social_facebook.py tests/test_social_instagram.py`
+- [ ] done
 
 ## Completion report
 
