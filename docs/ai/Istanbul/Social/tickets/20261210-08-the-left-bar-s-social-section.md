@@ -12,8 +12,7 @@ parent:
 depends_on:
 - 20261210-06-the-facebook-and-instagram-importers
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -37,8 +36,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 ### T01: A tree of links in Chattr's left bar
 Files: `tools/chattr/src/chattr/templates/sidebar.html` (a link in `links` may carry `links` beneath it, and a `key` naming its fold: drawn as Mail's accounts and labels, with a fold and a nested list, at any depth; a flat link draws exactly as before), `tools/chattr/src/chattr/templates/sidebar.css` (the nested links' indents in Collections), `tools/chattr/src/chattr/pages.py` (`render_index`'s docstring: the tree), `tools/chattr/tests/test_render_pages.py`.
@@ -48,7 +47,7 @@ Verify: `cd tools/chattr && python -m pytest -q tests/test_render_pages.py && cd
 ### T02: Social ▸ Facebook and Instagram, from the box
 Files: `caixa/social/sidebar.py` (new: the Social group from the master: each platform imported, with Posts, Photos and each album, Videos, Friends (Facebook) or Followers (Instagram), counts on each, entries with nothing left out), `caixa/documents/view.py` (`index_links` adds it after Documents), `caixa/service.py` (after a Facebook or Instagram import the index is drawn again, as after a PDF import), `tests/test_social_sidebar.py` (new).
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_sidebar.py tests/test_documents_view.py tests/test_dashboard.py tests/test_social_import.py && cd web && pnpm exec vitest run tests/e2e-categories.test.ts tests/e2e-documents.test.ts tests/e2e-pages.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 

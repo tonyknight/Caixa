@@ -61,6 +61,8 @@ from caixa.state import State
 
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
+#: The importers whose imports change the left bar's Social section (the index is drawn after them).
+SOCIAL_COLLECTORS = frozenset({"facebook", "instagram"})
 #: How long a search waits for the embedding model before it searches by words alone.
 SEARCH_WAIT = 10
 
@@ -1181,6 +1183,8 @@ class Service:
                 self._library_follows_import(box, Path(job["source"]), result, progress)
                 result["pending"] = self._offer_pages(box, bool(result.get("inserted")))
             try:
+                if job["collector"] in SOCIAL_COLLECTORS:
+                    self._index_follows_social(box, progress)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1250,6 +1254,15 @@ class Service:
             result.setdefault("warnings", []).append(f"The library was not scanned again ({error}).")
             return
         result["library"] = {"folder": again["folder"], "ready": again["ready"], "leftover": again["leftover"]}
+
+    def _index_follows_social(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After a Facebook or Instagram import, Chattr's index (and the left bar the document pages
+        carry) is drawn again alone, so its Social section shows what was imported."""
+        from caixa.documents.view import chattrs_index
+
+        if chattrs_index(box):
+            for aware in self._people_aware():
+                aware.refresh(box, progress, "index")
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
