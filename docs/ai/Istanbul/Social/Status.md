@@ -6,15 +6,12 @@
 
 Social posts as a domain of the box, Facebook and Instagram first: import the owner's own photo and video posts, albums, stories and friends from a platform export, file each picture once by date with its date and place written inside, and browse them off-platform through a Social section with a dashboard, posts, photos by album, and friends matched to the box's identities
 
-## In progress (1)
+## In progress (0)
 
-- **20261210-04-the-instagram-reader** The Instagram reader [high] — plan done · 2/2
-  - checkboxes: 2/8
+_No tickets in progress._
 
-## Blocked (11)
+## Blocked (10)
 
-- **20261210-05-filing-pictures-and-videos** Filing pictures and videos [high]
-  - depends on: 20261210-04-the-instagram-reader (not yet marked blocked)
 - **20261210-06-the-facebook-and-instagram-importers** The Facebook and Instagram importers [high]
   - depends on: 20261210-05-filing-pictures-and-videos (not yet marked blocked)
 - **20261210-07-people-friends-followers-and-tags** People: friends, followers and tags [high]
@@ -36,17 +33,18 @@ Social posts as a domain of the box, Facebook and Instagram first: import the ow
 - **20261210-15-documentation-testing-guide-and-completion-report** Documentation, testing guide and completion report [high]
   - depends on: 20261210-14-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (0)
+## Up next (1)
 
-_No actionable todo tickets._
+- **20261210-05-filing-pictures-and-videos** Filing pictures and videos [high]
 
-## Recently completed (last 3 of 3)
+## Recently completed (last 4 of 4)
 
 - **20261210-01-synthetic-facebook-and-instagram-exports** Synthetic Facebook and Instagram exports (closed 2026-12-10)
 - **20261210-02-migration-10-the-social-tables-and-found-name** Migration 10: the social tables and found-name sources (closed 2026-12-10)
 - **20261210-03-the-shape-and-the-facebook-reader** The shape and the Facebook reader (closed 2026-12-10)
+- **20261210-04-the-instagram-reader** The Instagram reader (closed 2026-12-10)
 
 ## Stats
 
-- Total: 15 tickets · 3 done · 11 todo · 1 in-progress · 0 blocked
+- Total: 15 tickets · 4 done · 11 todo · 0 in-progress · 0 blocked
 - By type: 12 feature · 3 chore
