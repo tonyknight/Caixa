@@ -216,6 +216,7 @@ class _Social:
             stored = store(master, export, filing, import_id)
             master.finish_import(import_id, stored.inserted, stored.updated, stored.unchanged)
             master.commit()
+        self._people(box, export, progress)
         result = RunResult(inserted=stored.inserted, updated=stored.updated, unchanged=stored.unchanged)
         gaps = filing.gaps
         if gaps["metadata"]:
@@ -241,7 +242,19 @@ class _Social:
             result.unresolved += said.unresolved
             result.warnings += said.warnings
             result.moved += said.moved
+            self._people(box, export, progress)  # the threads' identities may match more names
         return result
+
+    def _people(self, box: Box, export: Export, progress: Callable[[Progress], None]) -> None:
+        """Friends, followers and tags as found names; the sure matches; tagged identities linked."""
+        from caixa.social import people
+
+        progress(Progress("people", message="Matching friends and tagged people"))
+        with box.master() as master:
+            people.record(master, export)
+            people.match(box, master)
+            people.link(master)
+            master.commit()
 
 
 class Facebook(_Social):

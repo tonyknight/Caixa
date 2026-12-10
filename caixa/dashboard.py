@@ -100,7 +100,8 @@ def identity_aliases(box: Box) -> dict[str, list[str]]:
 def names_waiting(box: Box) -> int:
     """How many found names wait for the owner to match them: the one number the index shows in
     its sidebar, in the Names to match view's tabs and under Needs you."""
-    waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending'")
+    waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending' "
+                         "AND source NOT IN ('friend', 'follower')")  # (they wait in Friends and Followers)
     return int(waiting[0][0]) if waiting else 0
 
 
