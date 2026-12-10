@@ -94,8 +94,6 @@ def test_every_link_reaches_a_file(service: Service, social_family: SocialFamily
     for href in re.findall(r'(?:href|src)="([^"#][^"]*)"', page):
         if href.startswith(("http:", "https:", "mailto:")):
             continue
-        if href.split("#")[0].endswith("Photos/Photos.html"):  # (drawn by ticket 20261210-11, which checks it)
-            continue
         assert (folder / unquote(href.split("#")[0])).resolve().is_file(), href
 
 

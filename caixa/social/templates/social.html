@@ -59,6 +59,16 @@
 .post-foot { margin:.6rem 0 0; font-size:.85rem; color:var(--muted); }
 .post-foot .unmatched { font-style:italic; }
 .none { color:var(--muted); }
+/* Photos: a grid of thumbnails; Videos: players */
+.albums-bar { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .8rem; }
+.album-anchor { display:block; position:relative; top:-1rem; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr)); gap:.4rem; }
+.grid img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:.45rem; display:block; background:var(--panel); }
+.clips { display:grid; grid-template-columns:repeat(auto-fill,minmax(18rem,1fr)); gap:1rem; }
+.clip { margin:0; background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.6rem; }
+.clip video { width:100%; border-radius:.45rem; background:#000; display:block; }
+.clip figcaption { font-size:.85rem; color:var(--muted); margin-top:.4rem; }
+.clip time { color:#FA9237; font-weight:600; }
 .piece-problem { color:#bf616a; }
 {% block styles %}{% endblock %}
 </style>{% endblock %}

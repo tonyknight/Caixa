@@ -32,6 +32,8 @@ RECORD = "social-pages.json"
 TAGGED = 12
 #: The posts a Posts page carries itself; the rest are data pieces beside it (`Posts/.data/`).
 FIRST_SCREEN = 30
+#: The pictures a Photos page carries itself; the rest are data pieces beside it (`Photos/.data/`).
+FIRST_PICTURES = 150
 DATA = ".data"
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December")  # fmt: skip
@@ -91,8 +93,9 @@ class _Reader:
                 (platform,),
             ).fetchall()
             self.media = db.execute(
-                "SELECT m.item_id, m.kind, m.path, m.thumbnail, m.album_id, m.taken_at, m.width, m.height "
-                "FROM social_media m WHERE m.platform = ? AND m.path IS NOT NULL ORDER BY m.taken_at",
+                "SELECT m.item_id, m.kind, m.path, m.thumbnail, m.album_id, m.taken_at, m.width, m.height, "
+                "i.tz_offset_minutes, i.text FROM social_media m JOIN items i ON i.id = m.item_id "
+                "WHERE m.platform = ? AND m.path IS NOT NULL ORDER BY m.taken_at DESC, m.path DESC",
                 (platform,),
             ).fetchall()
             self.albums = db.execute(
@@ -275,6 +278,59 @@ def _posts_page(box: Box, platform: str, reader: _Reader, environment: Any) -> t
     return str(page), rest
 
 
+def _photos_page(box: Box, platform: str, reader: _Reader, environment: Any) -> tuple[str, list[str]]:
+    """The Photos page and the thumbnails past its first screen (for the data pieces)."""
+    from chattr import datapieces
+    from markupsafe import Markup
+
+    name = PLATFORM_NAMES.get(platform, platform.title())
+    base = platform_folder(platform)
+    folder = PurePosixPath(f"{base}/Photos")
+    tiles: list[str] = []
+    for item, kind, path, thumb, album_id, taken, _w, _h, offset, _text in reader.media:
+        if kind != "photo":
+            continue
+        moment = _local(str(taken), offset) if taken else None
+        day = f"{moment:%Y-%m-%d}" if moment else ""
+        when = f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}" if moment else ""
+        tiles.append(str(Markup(
+            '<span class="attachment" data-album="{album}" data-day="{day}"><a href="{href}"><img src="{src}" '
+            'alt="{alt}" title="{alt}" loading="lazy"></a></span>'
+        ).format(album=album_id if album_id is not None else "", day=day, href=_href(str(path), folder),
+                 src=_href(str(thumb), folder) if thumb else _href(str(path), folder),
+                 alt=f"Posted {when}" if when else "A picture")))  # fmt: skip
+    albums = [{"key": a[0], "name": PurePosixPath(str(a[2])).name, "count": f"{a[5]:,}"} for a in reader.album_order()]
+    rest = tiles[FIRST_PICTURES:]
+    page = environment.get_template("photos.html").render(
+        page_title=f"{name} photos", heading="Photos", crumb=f"{name} › Photos", platform=platform,
+        summary=f"{_plural(len(tiles), 'picture', 'pictures')} in {_plural(len(albums), 'album', 'albums')}.",
+        sidebar=sidebar(box, folder, f"{base}/Photos/Photos.html"), home=_href("index.html", folder),
+        albums=albums, total=len(tiles), rows=tiles[:FIRST_PICTURES],
+        pieces=[f"{DATA}/{n}" for n, _ in datapieces.pieces("photos", rest)] if rest else [],
+    )  # fmt: skip
+    return str(page), rest
+
+
+def _videos_page(box: Box, platform: str, reader: _Reader, environment: Any) -> str:
+    name = PLATFORM_NAMES.get(platform, platform.title())
+    base = platform_folder(platform)
+    folder = PurePosixPath(f"{base}/Videos")
+    videos = []
+    for item, kind, path, thumb, _album, taken, _w, _h, offset, text in reader.media:
+        if kind != "video":
+            continue
+        moment = _local(str(taken), offset) if taken else None
+        videos.append({"href": _href(str(path), folder), "poster": _href(str(thumb), folder) if thumb else "",
+                       "iso": moment.isoformat() if moment else "", "caption": text or "",
+                       "when": f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}, {moment:%H:%M}" if moment else ""})  # fmt: skip
+    return str(environment.get_template("videos.html").render(
+        page_title=f"{name} videos", heading="Videos", crumb=f"{name} › Videos", platform=platform,
+        summary=f"{_plural(len(videos), 'video', 'videos')}.",
+        sidebar=sidebar(box, folder, f"{base}/Videos/Videos.html"), home=_href("index.html", folder),
+        videos=videos,
+    ))  # fmt: skip
+
+
 def _record(box: Box) -> list[str]:
     try:
         return [str(p) for p in json.loads((box.caixa_dir / RECORD).read_text(encoding="utf-8"))]
@@ -326,6 +382,18 @@ def draw_social(box: Box) -> Drawn:
             _write(box, posts, html, drawn)
             datapieces.write(box.root / platform_folder(platform) / "Posts" / DATA, "posts", rest)
             wanted.append(posts)
+        if any(m[1] == "photo" for m in reader.media):
+            from chattr import datapieces
+
+            photos = f"{platform_folder(platform)}/Photos/Photos.html"
+            html, rest = _photos_page(box, platform, reader, jinja)
+            _write(box, photos, html, drawn)
+            datapieces.write(box.root / platform_folder(platform) / "Photos" / DATA, "photos", rest)
+            wanted.append(photos)
+        if any(m[1] == "video" for m in reader.media):
+            videos = f"{platform_folder(platform)}/Videos/Videos.html"
+            _write(box, videos, _videos_page(box, platform, reader, jinja), drawn)
+            wanted.append(videos)
     for old in _record(box):
         if old not in wanted and (box.root / old).is_file():
             (box.root / old).unlink()
