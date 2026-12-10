@@ -228,6 +228,10 @@ class _Social:
         if gaps["unreadable"]:
             result.warnings.append(f"{_plural(gaps['unreadable'], 'file', 'files')} could not be read")
         result.warnings += export.notes
+        from caixa.social.pages import draw_social
+
+        progress(Progress("rendering", message=f"Drawing the {self.info.name} pages"))
+        result.pages += len(draw_social(box).written)
         if self._messages(options) and export.threads:
             from caixa.collectors.chattr import Messenger
 

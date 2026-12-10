@@ -84,7 +84,7 @@ def test_an_import_files_and_stores_everything(service: Service, social_family: 
     done = _import(service, "facebook", social_family.facebook_zip, OFF)
     assert done["result"]["inserted"] == held.posts + held.pictures + held.videos
     social = tmp_path / "Box" / "Social" / "Facebook"
-    assert len([p for p in social.rglob("*") if p.is_file()]) == held.pictures + held.videos
+    assert len([p for p in social.rglob("*") if p.is_file() and p.suffix != ".html"]) == held.pictures + held.videos
     assert _count(tmp_path, "SELECT COUNT(*) FROM items WHERE collector = 'facebook' AND type = 'post'") == held.posts
     assert _count(tmp_path, "SELECT COUNT(*) FROM items WHERE collector = 'chattr'") == 0  # messages off
     assert _count(tmp_path, "SELECT COUNT(*) FROM imports WHERE collector = 'facebook'") == 1

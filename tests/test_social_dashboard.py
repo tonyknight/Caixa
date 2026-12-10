@@ -79,7 +79,8 @@ def test_facebooks_dashboard_page(service: Service, social_family: SocialFamily,
     assert 'href="Posts/Posts.html"' in page and 'href="Photos/Photos.html"' in page and 'href="Videos/Videos.html"' in page
     assert re.search(r'<a class="album" href="Photos/Photos.html#album-\d+"><img src="../../.data/social/facebook/[0-9a-f]{64}.jpg"', page)
     assert JOAO_ALBUM.replace("'", "&#39;") in page and "Summer (2019)" in page
-    assert 'class="year"' in page and ">2016<" in page and ">2022<" in page  # posts across the years
+    assert len(re.findall(r'<a class="album" href="[^"]+"><img src="', page)) == len(held.albums) + 1  # each has its cover, Timeline too
+    assert 'class="bar-year"' in page and ">2016<" in page and ">2022<" in page  # posts across the years
     tagged = page.split('aria-label="The people tagged most"', 1)[1].split("</section>", 1)[0]
     assert "Ana Costa" in tagged and "Beatriz Lima" in tagged
     people = page.split('aria-label="Friends"', 1)[1].split("</section>", 1)[0]

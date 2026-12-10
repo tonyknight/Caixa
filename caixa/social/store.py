@@ -153,8 +153,8 @@ class _Writer:
                  self.album_ids.get(media.album or ""), _iso(filed.taken), filed.latitude, filed.longitude,
                  filed.width, filed.height, filed.thumbnail, json.dumps(media.metadata, ensure_ascii=False)),
             )  # fmt: skip
-        for album in self.export.albums:
-            cover = self.media_items.get(album.cover or "")
+        for album in self.export.albums:  # (Caixa's own albums, such as Timeline, show their first picture)
+            cover = self.media_items.get(album.cover or (album.media[0] if album.media else ""))
             if cover and album.source_id in self.album_ids:
                 self.db.execute("UPDATE social_albums SET cover_item_id = ? WHERE id = ?",
                                 (cover, self.album_ids[album.source_id]))  # fmt: skip

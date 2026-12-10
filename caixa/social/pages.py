@@ -1,0 +1,238 @@
+"""The Social pages (Social, R8–R11, D12–D15): what the box shows of each platform imported, beside
+the box's other pages and with the same left bar.
+
+    Social/<Platform>/<Platform>.html      the platform's dashboard
+
+The pages are drawn after an import and again whenever the index is (they carry its left bar). Each
+is written only when it changed; a page drawn before and not wanted now (its platform is gone) is
+removed. A box with no conversations has no index of Chattr's, so it gets the small index, which
+leads to its documents and its social pages.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path, PurePosixPath
+from typing import Any, Optional
+from urllib.parse import quote
+
+from caixa.box import Box
+from caixa.documents.sidebar import sidebar
+from caixa.social.filing import PLATFORM_NAMES, platform_folder
+from caixa.social.sidebar import PEOPLE
+
+TEMPLATES = Path(__file__).resolve().parent / "templates"
+#: Where the pages drawn last time are listed, relative to `.caixa/`.
+RECORD = "social-pages.json"
+#: How many tagged people a dashboard lists.
+TAGGED = 12
+
+
+@dataclass
+class Drawn:
+    pages: int = 0
+    written: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+
+
+def environment() -> Any:
+    """Jinja, finding Social's templates, then the documents' and Chattr's (its `base.html`,
+    `find.js`, `lightbox.js`)."""
+    import chattr
+    from jinja2 import ChoiceLoader, Environment, FileSystemLoader, select_autoescape
+
+    from caixa.documents.pages import TEMPLATES as DOCUMENTS
+
+    chattrs = Path(chattr.__file__).resolve().parent / "templates"
+    return Environment(
+        loader=ChoiceLoader([FileSystemLoader(str(p)) for p in (TEMPLATES, DOCUMENTS, chattrs)]),
+        autoescape=select_autoescape(["html"]),
+        keep_trailing_newline=False,
+    )
+
+
+def _href(path: str, folder: PurePosixPath) -> str:
+    """`path` (relative to the box) as a link from a page in `folder`."""
+    return quote(os.path.relpath(path, str(folder)).replace(os.sep, "/"), safe="/()#")
+
+
+def _plural(count: int, one: str, many: str) -> str:
+    return f"{count:,} {one if count == 1 else many}"
+
+
+def _span(first: Optional[int], last: Optional[int]) -> str:
+    if not first:
+        return ""
+    return str(first) if first == last else f"{first}–{last}"
+
+
+class _Reader:
+    """What the pages show of one platform, read from the master once."""
+
+    def __init__(self, box: Box, platform: str) -> None:
+        self.box = box
+        self.platform = platform
+        with box.master(read_only=True) as master:
+            db = master.connection
+            self.posts = db.execute(
+                "SELECT i.id, i.timestamp_utc, i.tz_offset_minutes, i.text, p.kind, p.place, p.cross_post, "
+                "p.metadata FROM social_posts p JOIN items i ON i.id = p.item_id WHERE p.platform = ? "
+                "ORDER BY i.timestamp_utc DESC",
+                (platform,),
+            ).fetchall()
+            self.media = db.execute(
+                "SELECT m.item_id, m.kind, m.path, m.thumbnail, m.album_id, m.taken_at, m.width, m.height "
+                "FROM social_media m WHERE m.platform = ? AND m.path IS NOT NULL ORDER BY m.taken_at",
+                (platform,),
+            ).fetchall()
+            self.albums = db.execute(
+                "SELECT a.id, a.name, a.folder, a.kind, a.cover_item_id, COUNT(m.item_id) FROM social_albums a "
+                "JOIN social_media m ON m.album_id = a.id AND m.kind = 'photo' WHERE a.platform = ? "
+                "GROUP BY a.id",
+                (platform,),
+            ).fetchall()
+            self.tags = db.execute(
+                "SELECT COALESCE(pe.name, f.name), f.status = 'matched', COUNT(DISTINCT fi.item_id) "
+                "FROM found_name_items fi JOIN found_names f ON f.id = fi.found_name_id "
+                "JOIN social_posts sp ON sp.item_id = fi.item_id LEFT JOIN people pe ON pe.id = f.person_id "
+                "WHERE f.source = 'photo_tag' AND sp.platform = ? GROUP BY COALESCE(pe.name, f.name) "
+                "ORDER BY 3 DESC, 1 COLLATE NOCASE",
+                (platform,),
+            ).fetchall()
+            self.connections = db.execute(
+                "SELECT c.name, c.username, c.relation, f.status FROM social_connections c "
+                "LEFT JOIN found_names f ON f.id = c.found_name_id WHERE c.platform = ?",
+                (platform,),
+            ).fetchall()
+
+    def year(self, stamp: str, offset: Optional[int]) -> int:
+        return (datetime.fromisoformat(stamp) + timedelta(minutes=offset or 0)).year
+
+    def own_posts(self) -> list[Any]:
+        return [p for p in self.posts if p[4] not in ("story", "archived")]
+
+    def album_order(self) -> list[Any]:
+        kinds = {"posts": 0, "stories": 1, "archived": 2, "profile": 3}
+        return sorted(self.albums, key=lambda a: (kinds.get(str(a[3]), 9) if self.platform == "instagram" else 0,
+                                                  str(a[2]).casefold()))  # fmt: skip
+
+    def people(self) -> dict[str, Any]:
+        """Friends or followers: one each (a follower who is followed too is one person)."""
+        found: dict[str, str] = {}
+        for name, username, _relation, status in self.connections:
+            key = str(username or name)
+            if found.get(key) != "matched":
+                found[key] = str(status or "pending")
+        matched = sum(1 for s in found.values() if s == "matched")
+        return {"total": len(found), "matched": matched, "waiting": len(found) - matched}
+
+
+def _dashboard(box: Box, platform: str, reader: _Reader, environment: Any) -> str:
+    name = PLATFORM_NAMES.get(platform, platform.title())
+    base = platform_folder(platform)
+    folder = PurePosixPath(base)
+    own = reader.own_posts()
+    stories = sum(1 for p in reader.posts if p[4] == "story")
+    archived = sum(1 for p in reader.posts if p[4] == "archived")
+    pictures = [m for m in reader.media if m[1] == "photo"]
+    videos = [m for m in reader.media if m[1] == "video"]
+    by_year = Counter(reader.year(str(p[1]), p[2]) for p in own)
+    years_all = sorted({*by_year, *(reader.year(str(m[5]), 0) for m in reader.media if m[5])})
+    first, last = (years_all[0], years_all[-1]) if years_all else (None, None)
+    label, page = PEOPLE.get(platform, ("People", "People.html"))
+    people = reader.people()
+    totals = [{"label": "posts", "value": f"{len(own):,}"}, {"label": "pictures", "value": f"{len(pictures):,}"},
+              {"label": "videos", "value": f"{len(videos):,}"}, {"label": "albums", "value": f"{len(reader.albums):,}"}]  # fmt: skip
+    if stories:
+        totals.append({"label": "stories", "value": f"{stories:,}"})
+    if archived:
+        totals.append({"label": "archived", "value": f"{archived:,}"})
+    if people["total"]:
+        totals.append({"label": label.lower(), "value": f"{people['total']:,}"})
+    if first and last:
+        totals.append({"label": "years", "value": f"{last - first + 1:,}", "note": _span(first, last)})
+    top = max(by_year.values()) if by_year else 0
+    years = [{"year": y, "count": f"{by_year.get(y, 0):,}", "height": round(100 * by_year.get(y, 0) / top, 1) if top else 0}
+             for y in range(first, last + 1)] if first and last and by_year else []  # fmt: skip
+    thumbnails = {str(m[0]): str(m[3]) for m in reader.media if m[3]}
+    albums = []
+    for album_id, album_name, album_folder, _kind, cover, count in reader.album_order():
+        thumb = thumbnails.get(str(cover or ""))
+        albums.append({"name": PurePosixPath(str(album_folder)).name, "count": f"{count:,}",
+                       "href": _href(f"{base}/Photos/Photos.html#album-{album_id}", folder),
+                       "cover": _href(thumb, folder) if thumb else ""})  # fmt: skip
+    go = [{"label": "Posts", "href": _href(f"{base}/Posts/Posts.html", folder), "count": f"{len(own):,}"}] if own else []
+    if pictures:
+        go.append({"label": "Photos", "href": _href(f"{base}/Photos/Photos.html", folder), "count": f"{len(pictures):,}"})
+    if videos:
+        go.append({"label": "Videos", "href": _href(f"{base}/Videos/Videos.html", folder), "count": f"{len(videos):,}"})
+    if people["total"]:
+        go.append({"label": label, "href": _href(f"{base}/{page}", folder), "count": f"{people['total']:,}"})
+    summary = ", ".join(x for x in (_plural(len(own), "post", "posts"), _span(first, last)) if x) + "."
+    current = f"{base}/{name}.html"
+    return str(environment.get_template("platform.html").render(
+        page_title=name, heading=name, crumb=name, platform=platform, name=name, summary=summary,
+        sidebar=sidebar(box, folder, current), home=_href("index.html", folder),
+        totals=totals, go=go, years=years, albums=albums,
+        tagged=[{"name": str(t[0]), "matched": bool(t[1]), "count": f"{t[2]:,}"} for t in reader.tags[:TAGGED]],
+        people={"label": label, "href": _href(f"{base}/{page}", folder), **people} if people["total"] else None,
+    ))  # fmt: skip
+
+
+def _record(box: Box) -> list[str]:
+    try:
+        return [str(p) for p in json.loads((box.caixa_dir / RECORD).read_text(encoding="utf-8"))]
+    except (OSError, ValueError):
+        return []
+
+
+def _write(box: Box, path: str, html: str, drawn: Drawn) -> None:
+    drawn.pages += 1
+    target = box.root / path
+    if target.is_file() and target.read_text(encoding="utf-8") == html:
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html, encoding="utf-8")
+    drawn.written.append(path)
+
+
+def platforms(box: Box) -> list[str]:
+    """The platforms the box holds something of."""
+    if not box.master_path.exists():
+        return []
+    try:
+        with box.master(read_only=True) as master:
+            held = {str(r[0]) for r in master.connection.execute("SELECT DISTINCT platform FROM social_media")}
+            held |= {str(r[0]) for r in master.connection.execute("SELECT DISTINCT platform FROM social_posts")}
+    except Exception:  # an older database, before the social tables
+        return []
+    return [p for p in PLATFORM_NAMES if p in held]
+
+
+def draw_social(box: Box) -> Drawn:
+    """Draw every Social page of the box (see the module text)."""
+    from caixa.documents.pages import small_index
+
+    drawn = Drawn()
+    wanted: list[str] = []
+    jinja = environment()
+    for platform in platforms(box):
+        reader = _Reader(box, platform)
+        name = PLATFORM_NAMES.get(platform, platform.title())
+        path = f"{platform_folder(platform)}/{name}.html"
+        _write(box, path, _dashboard(box, platform, reader, jinja), drawn)
+        wanted.append(path)
+    for old in _record(box):
+        if old not in wanted and (box.root / old).is_file():
+            (box.root / old).unlink()
+            drawn.removed.append(old)
+    (box.caixa_dir / RECORD).write_text(json.dumps(sorted(wanted), indent=1) + "\n", encoding="utf-8")
+    small_index(box)
+    return drawn
+
+
+__all__ = ["Drawn", "draw_social", "environment", "platforms"]

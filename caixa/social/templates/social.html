@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block head %}<style>
+[hidden] { display:none !important; }
+.away { padding-bottom:2rem; }
+.away header, .away main { max-width:none; padding:0 1.8rem; }
+.away header { padding-top:1.4rem; }
+.crumb { font-size:.78rem; color:var(--muted); margin:0 0 .3rem; }
+.away h1 { font-size:1.45rem; }
+.k { font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.box { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.9rem 1.1rem; box-shadow:0 1px 2px var(--shadow); margin:0 0 1rem; }
+.box > .k { display:block; margin-bottom:.6rem; }
+.totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:.8rem; margin:0 0 1rem; }
+.totals .box { margin:0; } .totals b { display:block; font-size:1.55rem; font-variant-numeric:tabular-nums; } .totals .sub { font-size:.78rem; color:var(--muted); }
+.go { display:flex; flex-wrap:wrap; gap:.5rem; margin:.4rem 0 1rem; }
+.go a { display:inline-flex; gap:.4rem; align-items:center; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); text-decoration:none; font-size:.9rem; }
+.go a:hover { border-color:var(--accent); }
+.cnt, .n { font-size:.74em; font-weight:400; color:#FF8801; font-variant-numeric:tabular-nums; }
+.bars { display:flex; align-items:flex-end; gap:.35rem; height:9rem; padding-top:.4rem; }
+.bar-year { flex:1; min-width:1.4rem; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:.2rem; }
+.bar-year i { display:block; width:100%; max-width:2.2rem; border-radius:.25rem .25rem 0 0; background:var(--social, #88c0d0); min-height:2px; }
+.bar-year span { font-size:.7rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+.albums { display:grid; grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr)); gap:.8rem; }
+.album { display:flex; flex-direction:column; gap:.25rem; color:var(--fg); text-decoration:none; }
+.album img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:.5rem; background:var(--panel); border:1px solid var(--line); }
+.album .name { font-size:.88rem; line-height:1.25; } .album:hover img { border-color:var(--accent); }
+.people-list { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(14rem,1fr)); gap:.3rem 1rem; }
+.people-list li { display:flex; justify-content:space-between; gap:.6rem; font-size:.9rem; }
+.people-list .waiting { color:var(--muted); font-style:italic; }
+.platform-facebook { --social:#88c0d0; } .platform-instagram { --social:#b48ead; }
+.home-button { display:inline-block; margin:0 0 .5rem; font-size:.85rem; }
+{% block styles %}{% endblock %}
+</style>{% endblock %}
+{% block content %}
+<div class="app platform-{{ platform }}">{% if sidebar %}{{ sidebar | safe }}{% endif %}<div class="away">
+<header>
+{% if sidebar %}<p class="crumb">Social › {{ crumb }}</p>{% else %}<a class="home-button" href="{{ home }}">&larr; The box</a>{% endif %}
+<h1>{{ heading }}</h1>
+{% if summary %}<p class="summary">{{ summary }}</p>{% endif %}
+</header>
+<main>
+{% block main %}{% endblock %}
+</main>
+</div></div>
+{% if sidebar %}<script>{% include "find.js" %}</script>
+{% endif %}<script>{% include "social.js" %}</script>
+{% block scripts %}{% endblock %}
+{% endblock %}

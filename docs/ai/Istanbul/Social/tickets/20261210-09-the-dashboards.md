@@ -12,8 +12,7 @@ parent:
 depends_on:
 - 20261210-08-the-left-bar-s-social-section
 subtasks: []
-plan_status: in-progress
-current_task: T03
+plan_status: done
 ---
 ## Description
 
@@ -36,8 +35,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T03
+Status: done
+Current task: 
 
 ### T01: More than one source of the program's own on Chattr's Dashboard
 Files: `tools/chattr/src/chattr/pages.py` (`overview["sources"]`: a list of sources beside `documents`, each with its name, slug, items, files, bytes, months, line and an optional link; each is a row in the All view's table, a part of every total, a card (a link when it has one), a colour in the one timeline and its legend), `tools/chattr/src/chattr/templates/index.html` (the cards that link; Facebook's and Instagram's colours), `tools/chattr/tests/test_render_pages.py`.
@@ -52,7 +51,7 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_dashboard.py t
 ### T03: Each platform's dashboard page
 Files: `caixa/social/pages.py` (new: `draw_social`: each platform's dashboard, `Social/<Platform>/<Platform>.html`, with the left bar: totals (posts, pictures, videos, albums, friends or followers, years), posts across the years, the albums with their covers, the people tagged most, friends or followers matched and waiting, links to Posts, Photos, Videos; pages it drew before and no longer draws are removed; a box with no conversations gets the small index, leading to its documents and its social pages), `caixa/social/templates/social.html` and `platform.html` (new), `caixa/social/templates/social.js` (new: the left bar's folds and sections, kept as the index keeps them), `caixa/web.py` (`PAGE_SCRIPTS`: `social.js`), `caixa/documents/pages.py` and `caixa/documents/templates/box-index.html` (the small index lists what it leads to), `caixa/collectors/social.py` (draws the pages after an import), `caixa/collectors/chattr.py` (the social pages are drawn again with the document pages, so their left bar stays the index's), `tests/test_social_dashboard.py`.
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_social_dashboard.py tests/test_dashboard.py tests/test_documents_view.py tests/test_web_server.py && cd web && pnpm exec vitest run tests/e2e-pages.test.ts tests/e2e-documents.test.ts`
-- [ ] done
+- [x] done
 
 ## Completion report
 
