@@ -1,18 +1,19 @@
 ---
 id: 20261210-03-fix-o-n-2-queries-32k-sql-limit-and-streaming-sha
-title: "Fix O(N^2) queries, 32k SQL limit, and streaming SHA-256"
+title: Fix O(N^2) queries, 32k SQL limit, and streaming SHA-256
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on: []
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 Eliminate quadratic/N+1 query loops, the >32,766 SQL variable limit crash in large mail imports, eager full-box text loading in `summaries.pending()`, and full-file `read_bytes()` SHA-256 OOM hazards (Requirement R3).
@@ -37,8 +38,26 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: Single-pass identity/tag linking, batched list_names, and Service people loops
+Files: `caixa/documents/people.py`, `caixa/identities/authors.py`, `caixa/identities/tags.py`, `caixa/identities/names.py`, `caixa/master.py`, `caixa/service.py`, `tests/test_perf_queries.py` (new).
+Notes: Build folded name/alias map once per `sync_authors`/`sync_tags` pass; pre-load `found_names` once; batch `aliases` and shared-item queries in `identities/names.py` with precomputed folded/bare/username maps; add `found_id` filter to `list_names` and `person_id` filter to `Master.summary()`; hoist `master.aliases()`/`master.people()` out of loops in `Service.people_delete`/`people_categorize`.
+Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_queries.py tests/test_identities_authors.py tests/test_identities_tags.py tests/test_identities_names.py tests/test_service_people.py tests/test_social_people.py`
+- [x] done
+
+### T02: Chunked SQL IN (>32k variables), two-step summaries.pending, and grouped maintenance._rows
+Files: `caixa/service.py` (`_mail_import`), `tools/chattr/src/chattr/database_manager.py` (`remove_people`), `caixa/summaries.py` (`pending`), `caixa/documents/maintenance.py` (`_rows`, `_keeps`), `tests/test_perf_queries.py`, `tools/chattr/tests/test_remove_people.py`.
+Notes: Slice `IN (...)` parameters in chunks of 500; in `summaries.pending()` check `(thread_key, item_id)` hashes first and load `items.text` only for pending threads; replace `maintenance._rows()` correlated subqueries with grouped `LEFT JOIN` subqueries and hoist filter sets outside `_keeps()`.
+Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_queries.py tests/test_summaries.py tests/test_documents_maintenance.py tests/test_documents_groups.py tests/test_mail_service.py && (cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_remove_people.py)`
+- [ ] done
+
+### T03: Streaming chunked SHA-256 across zip unpack and Chattr attachment parsers
+Files: `caixa/collectors/inputs.py`, `tools/chattr/src/chattr/blobs.py`, `tools/chattr/src/chattr/records.py`, `tools/chattr/src/chattr/parsers/google_voice_parser.py`, `tools/chattr/src/chattr/parsers/voicemail_parser.py`, `tests/test_perf_queries.py`, `tools/chattr/tests/test_records.py`.
+Notes: Replace `Path.read_bytes()` with streaming 1 MiB chunk SHA-256 (`sha256_file`) and `blobs.store_file_by_hash` where staging files from disk.
+Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_queries.py tests/test_input_diagnostics.py && (cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_records.py tests/test_google_voice_parser.py tests/test_voicemail_parser.py tests/test_blobs_race.py)`
+- [ ] done
 
 ## Completion report
 

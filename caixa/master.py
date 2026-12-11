@@ -358,8 +358,10 @@ class Master:
             )
         }
 
-    def summary(self) -> list[dict[str, object]]:
+    def summary(self, person_id: Optional[int] = None) -> list[dict[str, object]]:
         """Each person with how many aliases they have and how many items they appear in."""
+        where = "WHERE p.id = ? " if person_id is not None else ""
+        params = (int(person_id),) if person_id is not None else ()
         return [
             {
                 "id": r["id"],
@@ -374,7 +376,8 @@ class Master:
                 "SELECT p.id, p.name, p.is_owner, p.category, p.subcategory_id, "
                 "(SELECT COUNT(*) FROM aliases a WHERE a.person_id = p.id) AS aliases, "
                 "(SELECT COUNT(DISTINCT item_id) FROM item_people i WHERE i.person_id = p.id) "
-                "AS items FROM people p ORDER BY p.name COLLATE NOCASE"
+                f"AS items FROM people p {where}ORDER BY p.name COLLATE NOCASE",
+                params,
             )
         ]
 

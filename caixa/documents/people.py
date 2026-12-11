@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections import defaultdict
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 from caixa.box import Box
 from caixa.master import Master
@@ -55,9 +55,12 @@ def _names(master: Master) -> dict[str, Optional[int]]:
     return found
 
 
-def match(master: Master, name: str) -> Optional[int]:
+def match(
+    master: Master, name: str, names: Optional[Mapping[str, Optional[int]]] = None
+) -> Optional[int]:
     """The person of the box this name is, or None (see the module text)."""
-    return _names(master).get(_fold(name))
+    lookup = _names(master) if names is None else names
+    return lookup.get(_fold(name))
 
 
 def _wanted(

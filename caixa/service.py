@@ -2883,7 +2883,7 @@ class Service:
             pending = box.pending()
         with box.master(read_only=True) as master:
             source = str(row[0]) if row else None
-            name = next(n for n in list_names(master, source=source, status=None) if n["id"] == found)
+            name = list_names(master, source=source, status=None, found_id=found)[0]
         return {"name": name, "moved": len(moves), "pending": pending}
 
     @method("identities.automatic")
@@ -2946,7 +2946,8 @@ class Service:
             return {"count": len(ids), "matched": [], "pending": box.pending()}
         self._documents_after(box, [tuple(pair) for pair in moves])
         with box.master(read_only=True) as master:
-            matched = [n for n in list_names(master, source=source, status=None) if n["id"] in ids]
+            wanted = set(ids)
+            matched = [n for n in list_names(master, source=source, status=None) if n["id"] in wanted]
         return {"count": len(ids), "matched": matched, "pending": box.pending()}
 
     @method("identities.refile", write=True)
@@ -3195,7 +3196,7 @@ class Service:
 
     def _after_people_change(self, master: Any, person: int) -> dict[str, Any]:
         """The person as it now stands, plus the job that redraws the pages."""
-        summary = next(p for p in master.summary() if p["id"] == person)
+        summary = master.summary(person_id=person)[0]
         master.commit()
         owner_file.save(self._require_box(), master)
         undo.note_people_change(self._require_box())  # undoing the newest import would undo this
@@ -3281,14 +3282,16 @@ class Service:
             if not ids and not gone:
                 raise ServiceError("invalid_params", "Nobody was chosen to remove.")
             chosen = len(gone) + len(dict.fromkeys(ids))  # (who was chosen, not what is recorded)
+            aliases_by_person: dict[int, list[Any]] = {}
+            for a in master.aliases():
+                aliases_by_person.setdefault(a.person_id, []).append(a)
             for found in dict.fromkeys(ids):
                 gone.append({"person": known[found].name})
                 # and their numbers and addresses: a name given since the pages were last drawn is
                 # not in the archive yet (changes wait for Update), so the name alone could miss them
                 gone.extend(
                     {"identifier": a.value, "service": a.service}
-                    for a in master.aliases()
-                    if a.person_id == found
+                    for a in aliases_by_person.get(found, ())
                 )
                 master.delete_person(found)
             master.commit()
@@ -3356,10 +3359,11 @@ class Service:
                 f"Unknown category '{category}'; use one of {', '.join(CATEGORIES)}.",
             )
         with box.master() as master:
+            known_ids = {p.id for p in master.people()}
             ids = []
             for who in people:
                 found = who if isinstance(who, int) else master.person_id(str(who))
-                if found is None or not any(p.id == found for p in master.people()):
+                if found is None or found not in known_ids:
                     raise ServiceError("not_found", f"There is no person '{who}' in this box.")
                 ids.append(found)
             try:

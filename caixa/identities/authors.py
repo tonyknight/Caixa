@@ -36,18 +36,27 @@ def _found(master: Master, name: str) -> Optional[tuple[int, str, Optional[int]]
     return (int(row[0]), str(row[1]), row[2]) if row else None
 
 
-def _wait(master: Master, author_id: int, name: str, found: Optional[int]) -> None:
+def _wait(
+    master: Master,
+    author_id: int,
+    name: str,
+    found: Optional[int],
+    found_map: Optional[dict[str, tuple[int, str, Optional[int]]]] = None,
+) -> None:
     """The author waits as a pending found name, with its documents."""
     db = master.connection
+    key = fold(name)
     if found is None:  # (another drawing may have added it meanwhile: then that one is it)
         db.execute(
             "INSERT OR IGNORE INTO found_names (name, normalized, source, created_at) "
             "VALUES (?, ?, 'author', ?)",
-            (name, fold(name), _now()),
+            (name, key, _now()),
         )
         found = int(db.execute(
-            "SELECT id FROM found_names WHERE source = 'author' AND normalized = ?", (fold(name),)
+            "SELECT id FROM found_names WHERE source = 'author' AND normalized = ?", (key,)
         ).fetchone()[0])  # fmt: skip
+        if found_map is not None:
+            found_map[key] = (found, "pending", None)
     db.execute(
         "DELETE FROM found_name_items WHERE found_name_id = ? AND role = 'author' "
         "AND item_id NOT IN (SELECT item_id FROM documents WHERE author_id = ?)",
@@ -62,25 +71,35 @@ def _wait(master: Master, author_id: int, name: str, found: Optional[int]) -> No
 
 def sync_authors(master: Master) -> None:
     """Link every author with documents to the identity it is, or let it wait (see the module text)."""
-    from caixa.documents.people import match
+    from caixa.documents.people import _names, match
 
     db = master.connection
     authors = db.execute(
         "SELECT a.id, a.name FROM authors a WHERE a.person_id IS NULL "
         "AND EXISTS (SELECT 1 FROM documents d WHERE d.author_id = a.id) ORDER BY a.id"
     ).fetchall()
+    if not authors:
+        return
+    names = _names(master)
+    found_map: dict[str, tuple[int, str, Optional[int]]] = {
+        str(norm): (int(fid), str(status), int(pid) if pid is not None else None)
+        for fid, norm, status, pid in db.execute(
+            "SELECT id, normalized, status, person_id FROM found_names WHERE source = 'author'"
+        )
+    }
     for author_id, name in authors:
         name = str(name)
-        found = _found(master, name)
+        key = fold(name)
+        found = found_map.get(key)
         if found is not None and found[1] == "tag":
             continue
         person: Optional[int] = None
         if found is not None and found[1] == "matched" and found[2] is not None:
             person = int(found[2])
         if person is None:
-            person = match(master, name)
+            person = match(master, name, names=names)
         if person is None:
-            _wait(master, int(author_id), name, found[0] if found else None)
+            _wait(master, int(author_id), name, found[0] if found else None, found_map=found_map)
             continue
         db.execute("UPDATE authors SET person_id = ? WHERE id = ?", (person, author_id))
         if found is not None and found[1] != "matched":
@@ -89,6 +108,7 @@ def sync_authors(master: Master) -> None:
                 "WHERE id = ?",
                 (person, _now(), found[0]),
             )
+            found_map[key] = (found[0], "matched", person)
 
 
 def identify(master: Master, name: str, *typed: str) -> tuple[str, int, bool]:

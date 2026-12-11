@@ -21,7 +21,7 @@ identity of the name, keep it as a **tag**, or **undo** a decision. A decision i
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -67,72 +67,134 @@ def _identities(master: Master) -> list[dict[str, Any]]:
             "SELECT person_id, COUNT(DISTINCT item_id) FROM item_people GROUP BY person_id"
         )}  # fmt: skip
     )
+    by_person_names: dict[int, list[str]] = defaultdict(list)
+    by_person_usernames: dict[int, list[str]] = defaultdict(list)
+    for person_id, kind, value in db.execute(
+        "SELECT person_id, kind, value FROM aliases WHERE kind IN ('name', 'username')"
+    ):
+        pid = int(person_id)
+        if kind == "name":
+            by_person_names[pid].append(str(value))
+        else:
+            by_person_usernames[pid].append(str(value).lstrip("@").casefold())
     found = []
     for row in db.execute("SELECT id, name, kind, is_owner FROM people"):
-        names = [str(row["name"])] + [
-            str(r[0])
-            for r in db.execute(
-                "SELECT value FROM aliases WHERE person_id = ? AND kind = 'name'", (row["id"],)
-            )
-        ]
-        usernames = [
-            str(r[0]).lstrip("@").casefold()
-            for r in db.execute(
-                "SELECT value FROM aliases WHERE person_id = ? AND kind = 'username'", (row["id"],)
-            )
-        ]
+        pid = int(row["id"])
+        names = [str(row["name"]), *by_person_names.get(pid, ())]
         found.append({
-            "id": int(row["id"]), "name": str(row["name"]), "kind": str(row["kind"]),
-            "owner": bool(row["is_owner"]), "names": names, "usernames": usernames,
-            "items": items[int(row["id"])],
+            "id": pid, "name": str(row["name"]), "kind": str(row["kind"]),
+            "owner": bool(row["is_owner"]),
+            "names": names,
+            "folded": [fold(n) for n in names],
+            "bare": [_without_suffix(n) for n in names],
+            "usernames": set(by_person_usernames.get(pid, ())),
+            "items": items[pid],
         })  # fmt: skip
     return found
 
 
-def _best(
-    master: Master, found_id: int, name: str, source: str, identities: list[dict[str, Any]]
-) -> Optional[dict[str, Any]]:
-    candidates = [i for i in identities if not (i["owner"] and source != "author")]
-    by_items = sorted(candidates, key=lambda i: (-i["items"], i["name"].casefold()))
+class _Matcher:
+    """Pre-sorted, pre-indexed identity matcher built once per `list_names` call."""
 
-    def offer(identity: dict[str, Any], reason: str) -> dict[str, Any]:
+    def __init__(self, identities: list[dict[str, Any]], shared: dict[int, Counter[int]]) -> None:
+        self.by_items = sorted(identities, key=lambda i: (-i["items"], i["name"].casefold()))
+        self.by_id = {i["id"]: i for i in self.by_items}
+        self.shared = shared
+        self.exact_all: dict[str, dict[str, Any]] = {}
+        self.exact_no_owner: dict[str, dict[str, Any]] = {}
+        self.user_all: dict[str, dict[str, Any]] = {}
+        self.user_no_owner: dict[str, dict[str, Any]] = {}
+        self.bare_any_all: dict[tuple[str, ...], tuple[dict[str, Any], Optional[str]]] = {}
+        self.bare_any_no_owner: dict[tuple[str, ...], tuple[dict[str, Any], Optional[str]]] = {}
+        self.bare_suffix_all: dict[tuple[str, ...], tuple[dict[str, Any], str]] = {}
+        self.bare_suffix_no_owner: dict[tuple[str, ...], tuple[dict[str, Any], str]] = {}
+
+        for identity in self.by_items:
+            owner = bool(identity["owner"])
+            for key in identity["folded"]:
+                self.exact_all.setdefault(key, identity)
+                if not owner:
+                    self.exact_no_owner.setdefault(key, identity)
+            for uname in identity["usernames"]:
+                self.user_all.setdefault(uname, identity)
+                if not owner:
+                    self.user_no_owner.setdefault(uname, identity)
+            for words, their_suffix in identity["bare"]:
+                bkey = tuple(words)
+                self.bare_any_all.setdefault(bkey, (identity, their_suffix))
+                if not owner:
+                    self.bare_any_no_owner.setdefault(bkey, (identity, their_suffix))
+                if their_suffix:
+                    self.bare_suffix_all.setdefault(bkey, (identity, their_suffix))
+                    if not owner:
+                        self.bare_suffix_no_owner.setdefault(bkey, (identity, their_suffix))
+
+    @staticmethod
+    def _offer(identity: dict[str, Any], reason: str) -> dict[str, Any]:
         # `sure`: the same name, or the same without a company suffix (what Match all may match)
-        return {"person_id": identity["id"], "name": identity["name"], "kind": identity["kind"],
-                "reason": reason, "sure": reason.startswith("the same name")}  # fmt: skip
+        return {
+            "person_id": identity["id"],
+            "name": identity["name"],
+            "kind": identity["kind"],
+            "reason": reason,
+            "sure": reason.startswith("the same name"),
+        }
 
-    key = fold(name)
-    for identity in by_items:
-        if any(fold(n) == key for n in identity["names"]):
-            return offer(identity, "the same name")
-    handle = name.strip().lstrip("@").casefold()
-    if handle and " " not in handle:  # (an Instagram follower or tag is a username)
-        for identity in by_items:
-            if handle in identity.get("usernames", ()):
-                return offer(identity, "the same name (username)")
-    bare, suffix = _without_suffix(name)
-    for identity in by_items:
-        for other in identity["names"]:
-            theirs, their_suffix = _without_suffix(other)
-            if bare == theirs and (suffix or their_suffix):
-                return offer(identity, f"the same name without “{suffix or their_suffix}”")
-    for identity in by_items:
-        if any(_close(bare, _without_suffix(other)[0]) for other in identity["names"]):
-            return offer(identity, "close to it")
-    if source != "author":  # (a handle or a tag is matched by its name alone, never by who shares its items)
+    def best(self, found_id: int, name: str, source: str) -> Optional[dict[str, Any]]:
+        allow_owner = source == "author"
+        key = fold(name)
+        exact = (self.exact_all if allow_owner else self.exact_no_owner).get(key)
+        if exact is not None:
+            return self._offer(exact, "the same name")
+        handle = name.strip().lstrip("@").casefold()
+        if handle and " " not in handle:  # (an Instagram follower or tag is a username)
+            matched_user = (self.user_all if allow_owner else self.user_no_owner).get(handle)
+            if matched_user is not None:
+                return self._offer(matched_user, "the same name (username)")
+        bare, suffix = _without_suffix(name)
+        bkey = tuple(bare)
+        if suffix:
+            pair = (self.bare_any_all if allow_owner else self.bare_any_no_owner).get(bkey)
+            if pair is not None:
+                return self._offer(pair[0], f"the same name without “{suffix}”")
+        else:
+            spair = (self.bare_suffix_all if allow_owner else self.bare_suffix_no_owner).get(bkey)
+            if spair is not None:
+                return self._offer(spair[0], f"the same name without “{spair[1]}”")
+        for identity in self.by_items:
+            if not allow_owner and identity["owner"]:
+                continue
+            if any(_close(bare, theirs) for theirs, _ in identity["bare"]):
+                return self._offer(identity, "close to it")
+        if source != "author":  # (a handle or a tag is matched by its name alone, never by who shares its items)
+            return None
+        together = self.shared.get(found_id)
+        if not together:
+            return None
+        for person, count in together.most_common():
+            identity = self.by_id.get(person)
+            if identity is not None:
+                return self._offer(identity, f"with it on {count} item{'' if count == 1 else 's'}")
         return None
-    together = Counter(
-        int(r[0])
-        for r in master.connection.execute(
-            "SELECT ip.person_id FROM item_people ip JOIN found_name_items f "
-            "ON f.item_id = ip.item_id WHERE f.found_name_id = ?",
-            (found_id,),
-        )
+
+
+def _shared_items(master: Master, found_id: Optional[int] = None) -> dict[int, Counter[int]]:
+    sql = (
+        "SELECT f.found_name_id, ip.person_id, COUNT(*) AS items "
+        "FROM found_name_items f "
+        "JOIN found_names fn ON fn.id = f.found_name_id "
+        "JOIN item_people ip ON ip.item_id = f.item_id "
+        "WHERE fn.status = 'pending' AND fn.source = 'author'"
     )
-    allowed = {i["id"]: i for i in candidates}
-    for person, count in together.most_common():
-        if person in allowed:
-            return offer(allowed[person], f"with it on {count} item{'' if count == 1 else 's'}")
-    return None
+    params: list[Any] = []
+    if found_id is not None:
+        sql += " AND fn.id = ?"
+        params.append(int(found_id))
+    sql += " GROUP BY f.found_name_id, ip.person_id"
+    found: dict[int, Counter[int]] = defaultdict(Counter)
+    for fid, pid, count in master.connection.execute(sql, params):
+        found[int(fid)][int(pid)] = int(count)
+    return found
 
 
 def _first_documents(master: Master) -> dict[int, dict[str, Any]]:
@@ -157,7 +219,10 @@ def _first_documents(master: Master) -> dict[int, dict[str, Any]]:
 
 
 def list_names(
-    master: Master, source: Optional[str] = None, status: Optional[str] = "pending"
+    master: Master,
+    source: Optional[str] = None,
+    status: Optional[str] = "pending",
+    found_id: Optional[int] = None,
 ) -> list[dict[str, Any]]:
     """The found names (pending ones, unless `status` says otherwise; `None` for all), most items
     first, each with its best match (see the module text)."""
@@ -168,28 +233,45 @@ def list_names(
         "LEFT JOIN people p ON p.id = f.person_id WHERE 1 = 1"
     )
     params: list[Any] = []
+    if found_id is not None:
+        sql += " AND f.id = ?"
+        params.append(int(found_id))
     if source:
         sql += " AND f.source = ?"
         params.append(source)
-    else:  # (friends and followers wait in their own views)
+    elif found_id is None:  # (friends and followers wait in their own views)
         sql += f" AND f.source NOT IN ({', '.join('?' for _ in CONNECTIONS)})"
         params += list(CONNECTIONS)
     if status:
         sql += " AND f.status = ?"
         params.append(status)
     sql += " GROUP BY f.id ORDER BY items DESC, f.name COLLATE NOCASE"
-    identities = _identities(master)
+    rows = master.connection.execute(sql, params).fetchall()
+    if not rows:
+        return []
+    any_pending = any(row["status"] == "pending" for row in rows)
+    matcher = (
+        _Matcher(
+            _identities(master),
+            _shared_items(master, found_id)
+            if any(row["status"] == "pending" and row["source"] == "author" for row in rows)
+            else {},
+        )
+        if any_pending
+        else None
+    )
     first = _first_documents(master)
     found = []
-    for row in master.connection.execute(sql, params).fetchall():
+    for row in rows:
         pending = row["status"] == "pending"
+        fid = int(row["id"])
         found.append({
-            "id": int(row["id"]), "name": str(row["name"]), "source": str(row["source"]),
+            "id": fid, "name": str(row["name"]), "source": str(row["source"]),
             "status": str(row["status"]), "items": int(row["items"]),
             "person_id": row["person_id"], "person": row["person"],
-            "best": _best(master, int(row["id"]), str(row["name"]), str(row["source"]), identities)
-            if pending else None,
-            "first_document": first.get(int(row["id"])),
+            "best": matcher.best(fid, str(row["name"]), str(row["source"]))
+            if pending and matcher is not None else None,
+            "first_document": first.get(fid),
         })  # fmt: skip
     return found
 
