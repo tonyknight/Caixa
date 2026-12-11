@@ -329,26 +329,39 @@ def pending(box: Box) -> list[tuple[str, str, list[Mail]]]:
     """The conversations to summarize: (thread, hash of its mails, its mails in date order)."""
     with box.master(read_only=True) as master:
         rows = master.connection.execute(
-            "SELECT t.thread_key, t.summary, t.summary_hash, m.item_id, m.date_utc, "
-            "m.tz_offset_minutes, m.sender_name, m.sender_address, i.text FROM mail_threads t "
-            "JOIN mail m ON m.thread_key = t.thread_key LEFT JOIN items i ON i.id = m.item_id "
+            "SELECT t.thread_key, t.summary, t.summary_hash, m.item_id FROM mail_threads t "
+            "JOIN mail m ON m.thread_key = t.thread_key "
             "ORDER BY t.first_utc, t.thread_key, m.date_utc, m.item_id"
         ).fetchall()
-    threads: dict[str, dict[str, Any]] = {}
-    for thread, summary, stored, item, when, offset, name, address, text in rows:
-        entry = threads.setdefault(
-            thread, {"summary": summary, "stored": stored, "ids": [], "mails": []}
-        )
-        entry["ids"].append(item)
-        entry["mails"].append(
-            Mail(name or address or "someone", _local_date(when, offset), text or "")
-        )
-    found = []
-    for thread, entry in threads.items():
-        current = mails_hash(entry["ids"])
-        if entry["summary"] is None or entry["stored"] != current:
-            found.append((thread, current, entry["mails"]))
-    return found
+        threads: dict[str, tuple[Optional[str], Optional[str], list[str]]] = {}
+        for thread, summary, stored, item in rows:
+            entry = threads.get(thread)
+            if entry is None:
+                threads[thread] = (summary, stored, [item])
+            else:
+                entry[2].append(item)
+        pending_order: list[tuple[str, str]] = []
+        for thread, (summary, stored, ids) in threads.items():
+            current = mails_hash(ids)
+            if summary is None or stored != current:
+                pending_order.append((thread, current))
+        if not pending_order:
+            return []
+        mails_by_thread: dict[str, list[Mail]] = {thread: [] for thread, _ in pending_order}
+        keys = [thread for thread, _ in pending_order]
+        for start in range(0, len(keys), 500):
+            batch = keys[start : start + 500]
+            marks = ", ".join("?" for _ in batch)
+            for thread, when, offset, name, address, text in master.connection.execute(
+                "SELECT m.thread_key, m.date_utc, m.tz_offset_minutes, m.sender_name, "
+                "m.sender_address, i.text FROM mail m LEFT JOIN items i ON i.id = m.item_id "
+                f"WHERE m.thread_key IN ({marks}) ORDER BY m.date_utc, m.item_id",
+                batch,
+            ):
+                mails_by_thread[thread].append(
+                    Mail(name or address or "someone", _local_date(when, offset), text or "")
+                )
+    return [(thread, current, mails_by_thread[thread]) for thread, current in pending_order]
 
 
 def run(

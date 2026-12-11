@@ -1630,15 +1630,18 @@ class Service:
             folder = self._mail_folder(index, source)
             chosen, _, _, picked = self._mail_choice(box, index, source)
             positions = sorted(p for mails in picked.threads.values() for p in mails)
-            marks = ", ".join("?" for _ in positions) or "NULL"
-            seen = {
-                str(r[0])
-                for r in index.connection.execute(
-                    f"SELECT message_id FROM mails WHERE source_id = ? AND position IN ({marks}) "
-                    "AND message_id IS NOT NULL",
-                    (source, *positions),
+            seen: set[str] = set()
+            for start in range(0, len(positions), 500):
+                batch = positions[start : start + 500]
+                marks = ", ".join("?" for _ in batch)
+                seen.update(
+                    str(r[0])
+                    for r in index.connection.execute(
+                        f"SELECT message_id FROM mails WHERE source_id = ? AND position IN ({marks}) "
+                        "AND message_id IS NOT NULL",
+                        (source, *batch),
+                    )
                 )
-            }
             mail_write.extract(index, source, positions, target)
         collector = self._collector("mail")
         undo.begin(box, job["id"], "mail", job["source"])

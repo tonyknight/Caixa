@@ -428,12 +428,17 @@ class DatabaseManager:
             ).fetchone()
             if not still:
                 result.files.append(path)
-        marks = ",".join("?" for _ in targets)
-        result.handles = db.execute(
-            f"UPDATE handles SET person = NULL, removed = 1 WHERE id IN ({marks}) "
-            "AND (removed = 0 OR person IS NOT NULL)",
-            sorted(targets),
-        ).rowcount
+        targets_list = sorted(targets)
+        updated = 0
+        for start in range(0, len(targets_list), 500):
+            batch = targets_list[start : start + 500]
+            marks = ",".join("?" for _ in batch)
+            updated += db.execute(
+                f"UPDATE handles SET person = NULL, removed = 1 WHERE id IN ({marks}) "
+                "AND (removed = 0 OR person IS NOT NULL)",
+                batch,
+            ).rowcount
+        result.handles = updated
         db.commit()
         return result
 

@@ -172,9 +172,9 @@ class _Matcher:
         if not together:
             return None
         for person, count in together.most_common():
-            identity = self.by_id.get(person)
-            if identity is not None:
-                return self._offer(identity, f"with it on {count} item{'' if count == 1 else 's'}")
+            matched = self.by_id.get(person)
+            if matched is not None:
+                return self._offer(matched, f"with it on {count} item{'' if count == 1 else 's'}")
         return None
 
 

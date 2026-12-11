@@ -12,7 +12,7 @@ parent:
 depends_on: []
 subtasks: []
 plan_status: in-progress
-current_task: T02
+current_task: T03
 ---
 ## Description
 
@@ -39,7 +39,7 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 ### T01: Single-pass identity/tag linking, batched list_names, and Service people loops
 Files: `caixa/documents/people.py`, `caixa/identities/authors.py`, `caixa/identities/tags.py`, `caixa/identities/names.py`, `caixa/master.py`, `caixa/service.py`, `tests/test_perf_queries.py` (new).
@@ -51,7 +51,7 @@ Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_querie
 Files: `caixa/service.py` (`_mail_import`), `tools/chattr/src/chattr/database_manager.py` (`remove_people`), `caixa/summaries.py` (`pending`), `caixa/documents/maintenance.py` (`_rows`, `_keeps`), `tests/test_perf_queries.py`, `tools/chattr/tests/test_remove_people.py`.
 Notes: Slice `IN (...)` parameters in chunks of 500; in `summaries.pending()` check `(thread_key, item_id)` hashes first and load `items.text` only for pending threads; replace `maintenance._rows()` correlated subqueries with grouped `LEFT JOIN` subqueries and hoist filter sets outside `_keeps()`.
 Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_queries.py tests/test_summaries.py tests/test_documents_maintenance.py tests/test_documents_groups.py tests/test_mail_service.py && (cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_remove_people.py)`
-- [ ] done
+- [x] done
 
 ### T03: Streaming chunked SHA-256 across zip unpack and Chattr attachment parsers
 Files: `caixa/collectors/inputs.py`, `tools/chattr/src/chattr/blobs.py`, `tools/chattr/src/chattr/records.py`, `tools/chattr/src/chattr/parsers/google_voice_parser.py`, `tools/chattr/src/chattr/parsers/voicemail_parser.py`, `tests/test_perf_queries.py`, `tools/chattr/tests/test_records.py`.
@@ -69,3 +69,6 @@ Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_querie
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-10
+Completed T02: chunked SQL IN (500/batch), two-step summaries.pending(), grouped maintenance._rows() + hoisted _keeps() sets; mypy baseline held at 41.

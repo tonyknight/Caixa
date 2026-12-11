@@ -66,6 +66,28 @@ def test_a_removed_numbers_conversation_and_files_go(tmp_path: Path) -> None:
         assert db.connection.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 2
 
 
+def test_remove_people_chunks_past_sqlite_variable_limit(tmp_path: Path) -> None:
+    path = tmp_path / "many.sqlite"
+    with DatabaseManager(path) as db:
+        db.connection.executemany(
+            "INSERT INTO handles (service, identifier, normalized, removed) VALUES ('SMS', ?, ?, 0)",
+            [(f"+1555{i:07d}", f"+1555{i:07d}") for i in range(34_000)],
+        )
+        db.commit()
+        queries: list[str] = []
+        db.connection.set_trace_callback(queries.append)
+        try:
+            removed = db.remove_people(lambda _s, ident, _p: ident.startswith("+1555"))
+        finally:
+            db.connection.set_trace_callback(None)
+        assert removed.handles == 34_000
+        updates = [q for q in queries if "update handles" in q.lower() and " in (" in q.lower()]
+        assert len(updates) >= 68
+        for q in updates:
+            inside = q.split("(", 1)[1].rsplit(")", 1)[0]
+            assert inside.count(",") + 1 <= 500
+
+
 def test_a_removed_person_is_not_listed_to_be_named_and_stays_unnamed(tmp_path: Path) -> None:
     with DatabaseManager(_archive(tmp_path)) as db:
         db.remove_people(_only(ANA))
