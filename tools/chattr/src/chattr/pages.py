@@ -41,7 +41,7 @@ from markupsafe import Markup, escape
 from chattr import blobs, datapieces, find, mail_html
 from chattr.database_manager import DatabaseManager
 from chattr.filing import playable_copy
-from chattr.render import GROUPS, PEOPLE, PageSpec, Renderer, compact
+from chattr.render import GROUPS, PEOPLE, SCHEMA, PageSpec, Renderer, compact
 
 PathLike = Union[str, Path]
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -186,25 +186,7 @@ class _Site:
         self._page: Optional[str] = None  # the page being drawn (its path under out_root)
 
     def draw(self, template: str, **context: Any) -> str:
-        """The page from its template and its data, unless both are what it was drawn from the last
-        time and its file is still as written then: then `_Unchanged` (leave the file be)."""
-        digest = hashlib.sha256(f"{self._templates}\0{template}\0".encode())
-        digest.update(
-            json.dumps(context, sort_keys=True, default=_plain, ensure_ascii=False).encode()
-        )
-        fingerprint = digest.hexdigest()
-        page = self._page
-        if page is not None:
-            self.drawn[page] = [fingerprint]
-            was = self.known.get(page)
-            if was and was[0] == fingerprint:
-                try:
-                    status = os.stat(self.out_root / page)
-                except OSError:
-                    status = None
-                if status and [status.st_size, status.st_mtime_ns] == was[1:3]:
-                    self.drawn[page] = was
-                    raise _Unchanged()
+        """Render `template` with `context`."""
         return self.env.get_template(template).render(**context)
 
     def _file(self, storage_path: Optional[str]) -> Optional[Path]:
@@ -540,6 +522,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
     tagged = sum(len(g["links"]) for g in links if g.get("source", "PDF") != "PDF")
     if tagged:
         linked.append(("Posts they are tagged in", tagged))
+    related = relations.related(spec, up)
     return site.draw(
         "page.html",
         title=spec.title,
@@ -554,7 +537,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             {"name": name, "slug": _slug(name), "count": _plural(count, "item"), "n": f"{count:,}"}
             for name, count in sorted(services.items())
         ],
-        related=relations.related(spec, up),
+        related=related,
         mail=relations.mail(spec, up),
         page_links=links,
         conversations=bool(spec.mail),
@@ -566,7 +549,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         identity_kind="business" if identity.get("category") == "Business" else "person",
         identity_category=identity.get("category", ""),
         linked=[{"label": label, "n": f"{n:,}"} for label, n in linked if n],
-        in_common=[r for r in relations.related(spec, up) if r.get("href")][:3],
+        in_common=[r for r in related if r.get("href")][:3],
         back=f"{up}index.html",
         island=Markup(island_json(compact(renderer.document(spec)))),
     )
@@ -1554,22 +1537,175 @@ def _forget_old_pages(out_root: Path, record: Path, written: list[Path]) -> None
 PARALLEL_FROM = 300
 
 
-def _draw(site: _Site, relations: "_Relations", spec: PageSpec) -> Path:
-    """Write a page, unless it is just as it was written the last time (see `_Site.draw`)."""
+def _page_fingerprint(site: _Site, relations: _Relations, spec: PageSpec) -> str:
+    """Pre-render v2 hash of every input that determines a page's HTML and #chattr-data."""
+    renderer = site.renderer
+    template = (
+        "conversation.html"
+        if (spec.kind == "mail" and spec.account)
+        else ("mail.html" if spec.kind == "mail" else "page.html")
+    )
+    up = "../" * (spec.folder.count("/") + 1)
+    handle_ids: set[int] = set()
+    conversations_data = []
+    for cid in spec.conversation_ids:
+        parts = renderer.participants.get(cid, [])
+        handle_ids.update(parts)
+        conversations_data.append((cid, renderer.conversations[cid], parts))
+
+    is_conv_mail = spec.kind == "mail" and bool(spec.account)
+    messages_data = []
+    for mid in spec.message_ids:
+        msg = renderer.messages[mid]
+        if msg["sender_handle_id"]:
+            handle_ids.add(msg["sender_handle_id"])
+        rxns = renderer.reactions.get(mid, [])
+        for r in rxns:
+            if r["sender_handle_id"]:
+                handle_ids.add(r["sender_handle_id"])
+        msg_raw = {k: v for k, v in msg.items() if k != "local"}
+
+        cids_map: dict[str, str] = {}
+        if is_conv_mail and msg["service_specific"]:
+            spec_json = json.loads(msg["service_specific"])
+            cids_map = spec_json.get("content_ids") or {}
+        needed_cids = set(cids_map.values())
+
+        att_data = []
+        for a in renderer.attachments.get(mid, []):
+            file = site._file(a["storage_path"])
+            resolved = str(file) if file else None
+            has_playable = False
+            if spec.kind != "mail" and file is not None:
+                copy = playable_copy(file)
+                has_playable = bool(copy and copy.is_file())
+            inline_stat = None
+            if is_conv_mail and file is not None and a["sha256"] in needed_cids:
+                try:
+                    st = file.stat()
+                    inline_stat = (st.st_size, st.st_mtime_ns)
+                except OSError:
+                    inline_stat = None
+            att_data.append((a, resolved, has_playable, inline_stat))
+
+        reply_data = None
+        if spec.kind != "mail" and msg["reply_to"]:
+            target_id = renderer.by_source.get(msg["reply_to"] or "")
+            target = renderer.messages.get(target_id or "")
+            if target is not None:
+                target_spec = renderer.page_of.get(target["id"])
+                tsender = target["sender_handle_id"]
+                reply_data = (
+                    target["id"],
+                    target_spec.path if target_spec else None,
+                    target["body"],
+                    target["transcript"],
+                    target["is_from_owner"],
+                    site.label(tsender) if tsender else None,
+                )
+        messages_data.append((msg_raw, rxns, att_data, reply_data))
+
+    mail_entries = []
+    related_data: Any = None
+    rel_mail_data: Any = None
+    page_links_data: Any = None
+    identity_data: Any = None
+    identity_docs_data: Any = None
+    if spec.kind != "mail":
+        for m in spec.mail:
+            first = renderer.messages[m.message_ids[0]]
+            sender = first["sender_handle_id"]
+            if sender:
+                handle_ids.add(sender)
+            files = 0
+            for mid in m.message_ids:
+                for row in renderer.attachments.get(mid, []):
+                    info = json.loads(row["processing_info"] or "{}")
+                    files += not (info.get("dropped") or info.get("signature"))
+            thread = renderer.conversations[m.conversation_ids[0]]["source_id"]
+            mail_entries.append((
+                m.path,
+                m.title,
+                m.account,
+                len(m.message_ids),
+                first["id"],
+                first["is_from_owner"],
+                sender,
+                first["timestamp_utc"],
+                first["tz_offset_minutes"],
+                first["tz_assumed"],
+                first["time_precision"],
+                first["body"],
+                files,
+                site.summaries.get(thread),
+            ))
+        related_data = relations.related(spec, up)
+        rel_mail_data = relations.mail(spec, up)
+        if spec.kind == "person":
+            page_links_data = site.page_links.get(spec.title, [])
+            identity_data = site.identity.get(spec.title.casefold(), {})
+            identity_docs_data = site.identity_documents.get(spec.title)
+
+    handles_data = [
+        (h, renderer.handles.get(h), h in renderer.owner_handles)
+        for h in sorted(handle_ids)
+    ]
+    payload = {
+        "templates": site._templates,
+        "template": template,
+        "schema": SCHEMA,
+        "spec": (
+            spec.kind,
+            spec.title,
+            spec.year,
+            spec.folder,
+            spec.filename,
+            spec.account,
+            spec.home,
+            spec.correspondent,
+            spec.extra,
+            spec.handles,
+        ),
+        "conversations": conversations_data,
+        "messages": messages_data,
+        "handles": handles_data,
+        "mail": mail_entries,
+        "related": related_data,
+        "rel_mail": rel_mail_data,
+        "page_links": page_links_data,
+        "identity": identity_data,
+        "identity_documents": identity_docs_data,
+    }
+    encoded = json.dumps(payload, sort_keys=True, default=_plain, ensure_ascii=False).encode("utf-8")
+    return "v2:" + hashlib.sha256(encoded).hexdigest()
+
+
+def _draw(
+    site: _Site, relations: "_Relations", spec: PageSpec, fingerprint: Optional[str] = None
+) -> Path:
+    """Write a page, unless its v2 input fingerprint and file stat match the last run."""
     path = site.out_root / spec.path
+    fp = fingerprint if fingerprint is not None else _page_fingerprint(site, relations, spec)
+    was = site.known.get(spec.path)
+    if was and was[0] == fp:
+        try:
+            status = os.stat(path)
+        except OSError:
+            status = None
+        if status and [status.st_size, status.st_mtime_ns] == was[1:3]:
+            site.drawn[spec.path] = was
+            return path
     site._page = spec.path
     try:
         text = (
             _mail_page(site, spec) if spec.kind == "mail" else _message_page(site, spec, relations)
         )
-    except _Unchanged:
-        return path
     finally:
         site._page = None
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     status = path.stat()
-    site.drawn[spec.path] = [site.drawn[spec.path][0], status.st_size, status.st_mtime_ns]
+    site.drawn[spec.path] = [fp, status.st_size, status.st_mtime_ns]
     return path
 
 

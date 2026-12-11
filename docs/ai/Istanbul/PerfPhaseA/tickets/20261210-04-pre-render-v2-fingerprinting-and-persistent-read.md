@@ -1,19 +1,20 @@
 ---
 id: 20261210-04-pre-render-v2-fingerprinting-and-persistent-read
-title: "Pre-render v2 fingerprinting and persistent read-only worker pool"
+title: Pre-render v2 fingerprinting and persistent read-only worker pool
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 Replace post-render context hashing with pre-render `"v2:"` input fingerprinting (clean break per Decision D2), filter dirty pages in the parent process before worker dispatch, and load `Renderer` + `_Relations` once per read-only worker process via a `ProcessPoolExecutor` initializer (Requirement R4).
@@ -39,8 +40,20 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: Pre-render v2 input fingerprinting and single related lookup
+Files: `tools/chattr/src/chattr/pages.py`, `tools/chattr/tests/test_render_unchanged.py`.
+Notes: Add `_page_fingerprint(site, relations, spec) -> str` returning `"v2:" + sha256` over template fingerprint, `PageSpec` metadata, conversations/participants, full message rows (excluding derived `local`), reactions, attachments + playable copy + inline mail CID files, reply targets, referenced handles/owner flags, `spec.mail` entries + summaries, `relations.related`/`mail`, `page_links` (`group`/`source`/`links`), `identity`, and `identity_documents`. Pre-filter unchanged pages before `_message_page`/`_mail_page`; remove post-render `json.dumps(context)` hashing in `_Site.draw()`; compute `relations.related(spec, up)` once per `_message_page`.
+Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_render_unchanged.py tests/test_render_pages.py tests/test_render_workers.py tests/test_rebuild.py)`
+- [x] done
+
+### T02: Parent dirty filtering and persistent read-only ProcessPoolExecutor workers
+Files: `tools/chattr/src/chattr/pages.py`, `tools/chattr/tests/test_render_workers.py`, `tools/chattr/tests/test_render_unchanged.py`.
+Notes: Partition unchanged vs dirty pages in parent `render_pages()` via `_page_fingerprint()` before worker dispatch; skip pool creation when `not dirty` or `len(dirty) < parallel_from`. Use `ProcessPoolExecutor(initializer=_init_worker, initargs=...)` opening `DatabaseManager(database, read_only=True)` once per worker process and holding `_Site` + `_Relations` in module global `_WORKER`; keep `_draw_share` worker entry point name and fall back cleanly in-process on failure.
+Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_render_unchanged.py tests/test_render_workers.py tests/test_render_pages.py tests/test_rebuild.py) && .venv/bin/python -m mypy --python-version 3.12 tools/chattr/src/chattr/pages.py`
+- [ ] done
 
 ## Completion report
 
@@ -52,3 +65,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-10
+Completed T01: pre-render v2 input fingerprinting, clean break for v1 entries, single related lookup (76 passed).
