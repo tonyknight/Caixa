@@ -3,11 +3,11 @@ id: 20261210-08-pdf-ocr-validation-and-local-ai-throughput
 title: PDF, OCR, validation, and local AI throughput
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: Done (105+113+88+33 tests green, mypy 0 new errors)
 parent:
 depends_on:
 - 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all
@@ -23,7 +23,7 @@ subtasks:
 - id: T03
   title: OpenAICompatibleTranslator keep-alive, AppleIntelligence timeout/slot safety,
     and np.argpartition search
-  status: in-progress
+  status: done
 ---
 ## Description
 
@@ -31,11 +31,11 @@ Speed up PDF import/OCR/validation, local AI enrichment, Apple Intelligence help
 
 ## Acceptance criteria
 
-- [ ] `PdfCollector.run()` checks `source_sha256` against `master.sqlite` before OCR so re-imports skip OCR/validation on already-imported PDFs; `preview()` avoids N+1 source lookups.
-- [ ] `ocr.tools()` caches `tesseract` version/language probe results per process (with a test cache-clear hook).
-- [ ] `validate.py` restricts expensive pixel-diff rendering to OCR-modified pages (while still checking structure, sizes, rotation, and text retention on all pages); `library/analyze.py` skips throwaway `restore_metadata()` and pixel-diff validation; organized-only import hashes each PDF once instead of up to 4×.
-- [ ] `caixa/parallel.py:in_parallel(ordered=True)` decouples pool refill from `order[0]` (`FIRST_COMPLETED`); `enrich.py:_header()` NFKD-normalizes document text once per doc and caches author knowledge across a run.
-- [ ] `OpenAICompatibleTranslator` uses thread-local persistent HTTP(S) keep-alive connections; `apple_intelligence.py` enforces a read timeout and replaces failed helpers on any exception without leaking worker slots; `documents/search.py:_close()` uses `np.argpartition`.
+- [x] `PdfCollector.run()` checks `source_sha256` against `master.sqlite` before OCR so re-imports skip OCR/validation on already-imported PDFs; `preview()` avoids N+1 source lookups.
+- [x] `ocr.tools()` caches `tesseract` version/language probe results per process (with a test cache-clear hook).
+- [x] `validate.py` restricts expensive pixel-diff rendering to OCR-modified pages (while still checking structure, sizes, rotation, and text retention on all pages); `library/analyze.py` skips throwaway `restore_metadata()` and pixel-diff validation; organized-only import hashes each PDF once instead of up to 4×.
+- [x] `caixa/parallel.py:in_parallel(ordered=True)` decouples pool refill from `order[0]` (`FIRST_COMPLETED`); `enrich.py:_header()` NFKD-normalizes document text once per doc and caches author knowledge across a run.
+- [x] `OpenAICompatibleTranslator` uses thread-local persistent HTTP(S) keep-alive connections; `apple_intelligence.py` enforces a read timeout and replaces failed helpers on any exception without leaking worker slots; `documents/search.py:_close()` uses `np.argpartition`.
 
 ## Context
 
@@ -46,11 +46,11 @@ Speed up PDF import/OCR/validation, local AI enrichment, Apple Intelligence help
 
 - [x] T01: PDF pre-OCR dedup, cached `ocr.tools()`, targeted `validate.py`, `library/analyze.py`, single-hash organized import
 - [x] T02: Non-blocking `in_parallel(ordered=True)` refill & `enrich._header()` NFKD + author-knowledge cache
-- [ ] T03: `OpenAICompatibleTranslator` keep-alive, `apple_intelligence.py` timeout/slot safety, `np.argpartition` search
+- [x] T03: `OpenAICompatibleTranslator` keep-alive, `apple_intelligence.py` timeout/slot safety, `np.argpartition` search
 
 ## Implementation plan
 
-Status: approved
+Status: done
 Current task: T03
 
 ### T01: PDF pre-OCR dedup, cached `ocr.tools()`, targeted `validate.py`, `library/analyze.py`, single-hash organized import
@@ -72,12 +72,13 @@ Current task: T03
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** All 5 Acceptance Criteria and T01–T03 subtasks completed and verified (review clean).
+- **Files:** `caixa/collectors/pdfImport.py`, `caixa/documents/records.py`, `caixa/documents/pdf/{ocr,process,validate}.py`, `caixa/library/analyze.py`, `caixa/documents/{archive,importing,evidence,enrich,reconcile,search}.py`, `caixa/parallel.py`, `caixa/apple_intelligence.py`, `tools/chattr/src/chattr/translation.py`, `tests/test_perf_pdf_ai.py`, `tests/test_pdf_validate.py`, `tests/test_apple_intelligence.py`, `tools/chattr/tests/test_translation_client.py`.
+- **Errors:** None (0 new mypy errors; `caixa` held at 41 pre-existing errors in 16 files; Chattr `translation.py` 0 errors).
+- **Verify:** T01: 105 passed (`test_perf_pdf_ai`, `test_pdf_collector`, `test_pdf_ocr`, `test_pdf_validate`, `test_documents_named_import`, `test_library_analyze` with resolved `TMPDIR` & `CAIXA_APPLE_INTELLIGENCE=/nonexistent`); T02: 113 passed (`test_perf_pdf_ai`, `test_parallel`, `test_documents_enrich`, `test_documents_reconcile`); T03: 33 passed Chattr `test_translation_client.py` + 88 passed (`test_perf_pdf_ai`, `test_apple_intelligence`, `test_documents_search`, `test_summaries`); `mypy` clean (`41` Caixa / `0` Chattr).
 
 ## Notes
 
 - 2026-12-10: T01 done — 105 passed across test_perf_pdf_ai, test_pdf_collector, test_pdf_ocr, test_pdf_validate, test_documents_named_import, test_library_analyze; mypy held at 41 pre-existing errors. Starting T02.
 - 2026-12-10: T02 done — 113 passed across test_perf_pdf_ai, test_parallel, test_documents_enrich, test_documents_reconcile; mypy held at 41 pre-existing errors. Starting T03.
+- 2026-12-10: T03 done — 33 passed Chattr test_translation_client.py, 88 passed Caixa T03 suites, 0 new mypy errors. Ticket 8 ready to close.
