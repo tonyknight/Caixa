@@ -6,37 +6,34 @@
 
 Eliminate the highest-impact Python, SQLite, rendering, collector, and web-serving performance bottlenecks across Caixa and Chattr without changing visible box layout or requiring re-imports
 
-## In progress (1)
+## In progress (0)
 
-- **20261210-02-additive-sqlite-indexes-and-wal-mode-across-all** Additive SQLite indexes and WAL mode across all databases [high] — plan done · 2/2
-  - checkboxes: 2/7
+_No tickets in progress._
 
-## Blocked (6)
+## Blocked (3)
 
-- **20261210-04-pre-render-v2-fingerprinting-and-persistent-read** Pre-render v2 fingerprinting and persistent read-only worker pool [high]
-  - depends on: 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all (not yet marked blocked)
 - **20261210-05-single-pass-publish-single-mail-import-publish** Single-pass publish, single mail-import publish, and SQLite stats [high]
   - depends on: 20261210-04-pre-render-v2-fingerprinting-and-persistent-read (not yet marked blocked)
-- **20261210-06-incremental-and-parallel-attachment-filing** Incremental and parallel attachment filing [high]
-  - depends on: 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all (not yet marked blocked)
-- **20261210-08-pdf-ocr-validation-and-local-ai-throughput** PDF, OCR, validation, and local AI throughput [medium]
-  - depends on: 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all (not yet marked blocked)
 - **20261210-10-box-js-and-react-ui-responsiveness** Box JS and React UI responsiveness [medium]
   - depends on: 20261210-09-web-server-single-read-caching-and-compression (not yet marked blocked)
 - **20261210-11-post-optimization-benchmark-comparison-and** Post-optimization benchmark comparison and documentation [medium]
-  - depends on: 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all, 20261210-03-fix-o-n-2-queries-32k-sql-limit-and-streaming-sha, 20261210-04-pre-render-v2-fingerprinting-and-persistent-read, 20261210-05-single-pass-publish-single-mail-import-publish, 20261210-06-incremental-and-parallel-attachment-filing, 20261210-07-collector-and-mail-parser-throughput, 20261210-08-pdf-ocr-validation-and-local-ai-throughput, 20261210-09-web-server-single-read-caching-and-compression, 20261210-10-box-js-and-react-ui-responsiveness (not yet marked blocked)
+  - depends on: 20261210-03-fix-o-n-2-queries-32k-sql-limit-and-streaming-sha, 20261210-04-pre-render-v2-fingerprinting-and-persistent-read, 20261210-05-single-pass-publish-single-mail-import-publish, 20261210-06-incremental-and-parallel-attachment-filing, 20261210-07-collector-and-mail-parser-throughput, 20261210-08-pdf-ocr-validation-and-local-ai-throughput, 20261210-09-web-server-single-read-caching-and-compression, 20261210-10-box-js-and-react-ui-responsiveness (not yet marked blocked)
 
-## Up next (3)
+## Up next (6)
 
 - **20261210-03-fix-o-n-2-queries-32k-sql-limit-and-streaming-sha** Fix O(N^2) queries, 32k SQL limit, and streaming SHA-256 [high]
+- **20261210-04-pre-render-v2-fingerprinting-and-persistent-read** Pre-render v2 fingerprinting and persistent read-only worker pool [high]
+- **20261210-06-incremental-and-parallel-attachment-filing** Incremental and parallel attachment filing [high]
 - **20261210-07-collector-and-mail-parser-throughput** Collector and mail parser throughput [medium]
+- **20261210-08-pdf-ocr-validation-and-local-ai-throughput** PDF, OCR, validation, and local AI throughput [medium]
 - **20261210-09-web-server-single-read-caching-and-compression** Web server single-read, caching, and compression [medium]
 
-## Recently completed (last 1 of 1)
+## Recently completed (last 2 of 2)
 
 - **20261210-01-synthetic-performance-benchmark-harness** Synthetic performance benchmark harness (closed 2026-12-10)
+- **20261210-02-additive-sqlite-indexes-and-wal-mode-across-all** Additive SQLite indexes and WAL mode across all databases (closed 2026-12-10)
 
 ## Stats
 
-- Total: 11 tickets · 1 done · 9 todo · 1 in-progress · 0 blocked
+- Total: 11 tickets · 2 done · 9 todo · 0 in-progress · 0 blocked
 - By type: 9 feature · 2 chore
