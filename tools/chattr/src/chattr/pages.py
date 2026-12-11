@@ -144,10 +144,6 @@ def _attachment_kind(mime: Optional[str], name: str) -> str:
     return "file"
 
 
-class _Unchanged(Exception):
-    """A page is just as it was written the last time: leave its file be."""
-
-
 def _plain(value: Any) -> Any:
     """What JSON cannot say, said steadily (a page's fingerprint must not vary between runs)."""
     if isinstance(value, (set, frozenset)):
@@ -1734,79 +1730,93 @@ def _keep_known(record: Path, drawn: Mapping[str, list[Any]]) -> None:
     os.replace(temporary, target)
 
 
-def _draw_share(
-    job: tuple[
+_WORKER: Optional[tuple[_Site, _Relations]] = None
+
+
+def _init_worker(
+    args: tuple[
         str,
         str,
         list[str],
-        dict[str, Any],
-        list[tuple[int, str]],
-        dict[str, list[Any]],
+        dict[str, tuple[str, str]],
         dict[str, list[dict[str, Any]]],
         dict[str, dict[str, str]],
         list[dict[str, Any]],
         dict[str, dict[str, Any]],
+        str,
     ],
-) -> dict[str, list[Any]]:
-    """A worker's share of the pages: it reads the archive itself and writes the pages it is given
-    (by their place in the plan, and their path, to be sure it plans the same pages). Returns
-    what each was drawn from."""
-    database, out_root, roots, summaries, share, known, page_links, identity, extra, said = job
-    with DatabaseManager(database) as db:
+) -> None:
+    """Open the archive read-only once per worker process and build Site and Relations."""
+    global _WORKER
+    database, out_root, roots, summaries, page_links, identity, extra, said, templates = args
+    with DatabaseManager(database, read_only=True) as db:
         renderer = Renderer(db)
-        renderer.add_people(extra)
-        site = _Site(renderer, Path(out_root), roots)
-        site.summaries = {k: tuple(v) for k, v in summaries.items()}  # type: ignore[misc]
-        site.known = known
-        site.page_links = page_links
-        site.identity = identity
-        site.identity_documents = said
-        relations = _Relations(renderer)
-        for index, path in share:
-            spec = renderer.pages[index] if index < len(renderer.pages) else None
-            if spec is None or spec.path != path:
-                raise RuntimeError("The archive changed while its pages were being written.")
-            _draw(site, relations, spec)
-    return site.drawn
+    renderer.add_people(extra)
+    site = _Site(renderer, Path(out_root), roots)
+    site.summaries = summaries
+    site.page_links = page_links
+    site.identity = identity
+    site.identity_documents = said
+    site._templates = templates
+    _WORKER = (site, _Relations(renderer))
+
+
+def _draw_share(share: list[tuple[int, str, str]]) -> dict[str, list[Any]]:
+    """Draw this worker's dirty pages using the process-local loaded Site and Relations."""
+    assert _WORKER is not None, "Worker not initialized"
+    site, relations = _WORKER
+    renderer = site.renderer
+    drawn: dict[str, list[Any]] = {}
+    for index, path, fingerprint in share:
+        spec = renderer.pages[index] if index < len(renderer.pages) else None
+        if spec is None or spec.path != path:
+            raise RuntimeError("The archive changed while its pages were being written.")
+        _draw(site, relations, spec, fingerprint=fingerprint)
+        drawn[spec.path] = site.drawn[spec.path]
+    return drawn
 
 
 def _draw_in_workers(
-    renderer: Renderer,
     site: _Site,
     database: PathLike,
     workers: int,
     progress: Optional[Callable[[int, int], None]],
-    extra: Sequence[Mapping[str, Any]] = (),
+    extra: Sequence[Mapping[str, Any]],
+    dirty: list[tuple[int, str, str]],
+    total: int,
 ) -> None:
     import concurrent.futures
     import multiprocessing
 
-    plan = [(index, spec.path) for index, spec in enumerate(renderer.pages)]
-    count = min(len(plan), workers * 4)  # several shares each, so a slow one does not hold the rest
-    shares = [plan[n::count] for n in range(count)]
-    roots = [str(r) for r in site.roots[1:]]
-    summaries = {k: list(v) for k, v in site.summaries.items()}
-    done, total = 0, len(plan)
+    count = min(len(dirty), workers * 4)  # several shares each, so a slow one does not hold the rest
+    shares = [dirty[n::count] for n in range(count)]
+    initargs = (
+        str(database),
+        str(site.out_root),
+        [str(r) for r in site.roots[1:]],
+        dict(site.summaries),
+        site.page_links,
+        site.identity,
+        [dict(e) for e in extra],
+        site.identity_documents,
+        site._templates,
+    )
+    done = total - len(dirty)
+    worker_drawn: dict[str, list[Any]] = {}
     with concurrent.futures.ProcessPoolExecutor(
-        max_workers=workers, mp_context=multiprocessing.get_context("spawn")
+        max_workers=min(workers, len(shares)),
+        mp_context=multiprocessing.get_context("spawn"),
+        initializer=_init_worker,
+        initargs=(initargs,),
     ) as pool:
-        futures = [
-            pool.submit(
-                _draw_share,
-                (str(database), str(site.out_root), roots, summaries, share,
-                 {path: site.known[path] for _, path in share if path in site.known},
-                 site.page_links, site.identity, list(extra), site.identity_documents),
-            )  # fmt: skip
-            for share in shares
-        ]
-        drawn: dict[str, list[Any]] = {}
+        futures = [pool.submit(_draw_share, share) for share in shares]
         for future in concurrent.futures.as_completed(futures):
             part = future.result()
-            drawn.update(part)
+            worker_drawn.update(part)
             done += len(part)
             if progress:
                 progress(done, total)
-        site.drawn = drawn
+    site.drawn.update(worker_drawn)
 
 
 def render_index(
@@ -1880,33 +1890,54 @@ def render_pages(
     # the pages, as Caixa keeps it: never a file of its own among them.)
     site.known = _known(record) if pages_list else {}
     total = len(renderer.pages)
+    relations = _Relations(renderer)
+    dirty: list[tuple[int, str, str]] = []
+    for index, spec in enumerate(renderer.pages):
+        fp = _page_fingerprint(site, relations, spec)
+        was = site.known.get(spec.path)
+        if was and was[0] == fp:
+            try:
+                status = os.stat(site.out_root / spec.path)
+            except OSError:
+                status = None
+            if status and [status.st_size, status.st_mtime_ns] == was[1:3]:
+                site.drawn[spec.path] = was
+                continue
+        dirty.append((index, spec.path, fp))
+    unchanged_count = total - len(dirty)
     shared = False
-    if workers > 1 and database is not None and total and total >= parallel_from:
+    if dirty and workers > 1 and database is not None and len(dirty) >= parallel_from:
         try:
-            _draw_in_workers(renderer, site, database, workers, progress, extra)
+            _draw_in_workers(site, database, workers, progress, extra, dirty, total)
             shared = True
         except Exception as error:  # (a worker that could not start, or fell over)
             print(f"Writing the pages with {workers} workers failed ({error}); writing them here.")
-            site.drawn = {}
-    written = []
-    if shared:
-        written = [site.out_root / spec.path for spec in renderer.pages]
-    else:
-        relations = _Relations(renderer)
-        for number, spec in enumerate(renderer.pages, 1):
-            written.append(_draw(site, relations, spec))
-            if progress and (number % 25 == 0 or number == total):
-                progress(number, total)
-    index = site.out_root / "index.html"
-    index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(_index(site, categories, title, subcategories, links, overview), encoding="utf-8")
-    written.append(index)
+    if not shared:
+        if dirty:
+            for offset, (index, _path, fp) in enumerate(dirty, 1):
+                _draw(site, relations, renderer.pages[index], fingerprint=fp)
+                done = unchanged_count + offset
+                if progress and (done % 25 == 0 or done == total):
+                    progress(done, total)
+        elif progress and total:
+            progress(total, total)
+    written = [site.out_root / spec.path for spec in renderer.pages]
+    index_path = site.out_root / "index.html"
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_text(
+        _index(site, categories, title, subcategories, links, overview), encoding="utf-8"
+    )
+    written.append(index_path)
     _forget_old_pages(site.out_root, record, written)
     if pages_list:
         _keep_known(record, site.drawn)
     if stats is not None:  # (what was done, for whoever reports it)
         rewritten = sum(1 for page, was in site.drawn.items() if site.known.get(page) != was)
-        stats.update(pages=total, written=rewritten if site.known else total,
-                     unchanged=total - (rewritten if site.known else total),
-                     workers=workers if shared else 1, seconds=time.monotonic() - started)  # fmt: skip
+        stats.update(
+            pages=total,
+            written=rewritten if site.known else total,
+            unchanged=total - (rewritten if site.known else total),
+            workers=min(workers, len(dirty)) if shared else 1,
+            seconds=time.monotonic() - started,
+        )
     return written

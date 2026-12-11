@@ -53,7 +53,7 @@ Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest
 Files: `tools/chattr/src/chattr/pages.py`, `tools/chattr/tests/test_render_workers.py`, `tools/chattr/tests/test_render_unchanged.py`.
 Notes: Partition unchanged vs dirty pages in parent `render_pages()` via `_page_fingerprint()` before worker dispatch; skip pool creation when `not dirty` or `len(dirty) < parallel_from`. Use `ProcessPoolExecutor(initializer=_init_worker, initargs=...)` opening `DatabaseManager(database, read_only=True)` once per worker process and holding `_Site` + `_Relations` in module global `_WORKER`; keep `_draw_share` worker entry point name and fall back cleanly in-process on failure.
 Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_render_unchanged.py tests/test_render_workers.py tests/test_render_pages.py tests/test_rebuild.py) && .venv/bin/python -m mypy --python-version 3.12 tools/chattr/src/chattr/pages.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 
