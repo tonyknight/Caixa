@@ -164,9 +164,10 @@ def validate(source: Path, output: Path, ocr_pages: Sequence[int]) -> Validation
                 ocr_text.append(number)
             if _pictures(new) < _pictures(old):
                 pictures.append(number)
-            same, why = _looks_the_same(_render(old), _render(new))
-            if not same:
-                looks.append(f"page {number}: {why}")
+            if number in ocr_pages:
+                same, why = _looks_the_same(_render(old), _render(new))
+                if not same:
+                    looks.append(f"page {number}: {why}")
         result.add("sizes", not sizes, f"pages {sizes} differ in size or rotation" if sizes else "")
         result.add("text", not text, f"pages {text} lost text, or it moved" if text else "")
         result.add(

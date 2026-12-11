@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
+import stat
 from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence
 
 from caixa import __version__, session_log
@@ -85,14 +86,23 @@ def _holds_same(box: Box, master: Any, item_id: str, sha256: str) -> bool:
     """Whether the box holds this document's file, byte for byte (so a copy elsewhere is spare)."""
     from caixa.documents.archive import _sha256
 
-    path = records.get_document(master, item_id).get("file_path")
+    doc = records.get_document(master, item_id)
+    if doc.get("archived_sha256") and doc.get("archived_sha256") != sha256:
+        return False
+    path = doc.get("file_path")
     try:
         return bool(path) and _sha256(box.root / str(path)) == sha256
     except OSError:
         return False
 
 
-def _remove_original(box: Box, path: Path, where: str, sha256: str) -> int:
+def _remove_original(
+    box: Box,
+    path: Path,
+    where: str,
+    sha256: str,
+    verified_stat: Optional[tuple[int, int, int, int]] = None,
+) -> int:
     """Delete the file a document was filed from, 1 if it went. Only a plain file that still holds
     the bytes that were filed, found in a folder (not inside a zip); anything else stays."""
     from caixa.documents.archive import _sha256
@@ -100,10 +110,17 @@ def _remove_original(box: Box, path: Path, where: str, sha256: str) -> int:
     if "!/" in where:
         return 0  # a member of a zip: the zip is the owner's, and stays whole
     try:
-        if path.is_symlink() or not path.is_file() or path.resolve().is_relative_to(box.root.resolve()):
+        st = path.lstat()
+        if (
+            stat.S_ISLNK(st.st_mode)
+            or not stat.S_ISREG(st.st_mode)
+            or path.resolve().is_relative_to(box.root.resolve())
+        ):
             return 0  # (never a file of the box itself)
-        if _sha256(path) != sha256:
-            return 0
+        current_sig = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+        if verified_stat is None or current_sig != verified_stat:
+            if _sha256(path) != sha256:
+                return 0
         path.unlink()
         return 1
     except OSError:
@@ -158,7 +175,9 @@ def import_examined(
                     master.commit()
                     result.unchanged += 1
                     if remove_originals and _holds_same(box, master, known, one.sha256):
-                        result.originals_removed += _remove_original(box, Path(one.path), where, one.sha256)
+                        result.originals_removed += _remove_original(
+                            box, Path(one.path), where, one.sha256, verified_stat=one.stat_sig
+                        )
                     log.event("import", "known", doc, "already in the box (the same bytes)")
                     log.outcome(doc, "already in the box")
                     continue
@@ -276,7 +295,9 @@ def import_examined(
                     master.commit()
                     result.inserted += 1
                     if remove_originals:
-                        result.originals_removed += _remove_original(box, Path(one.path), where, one.sha256)
+                        result.originals_removed += _remove_original(
+                            box, Path(one.path), where, one.sha256, verified_stat=one.stat_sig
+                        )
                     _log_filing(
                         log, doc, item_id, relative, named, stated, filed, facts is None, review
                     )

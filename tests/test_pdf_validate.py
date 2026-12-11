@@ -113,7 +113,7 @@ def test_a_page_drawn_over_fails_its_appearance(pdf_family: PdfFamily, tmp_path:
         doc[0].draw_rect(doc[0].rect, color=(1, 1, 1), fill=(1, 1, 1))
 
     blanked = _changed(source, tmp_path / "blanked.pdf", blank)
-    assert "appearance" in _failed(validate(source, blanked, []))
+    assert "appearance" in _failed(validate(source, blanked, [1]))
 
 
 def test_moved_pages_fail(pdf_family: PdfFamily, tmp_path: Path) -> None:

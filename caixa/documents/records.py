@@ -169,6 +169,23 @@ def find_by_source(master: Master, source_sha256: str) -> Optional[str]:
     return str(row[0]) if row else None
 
 
+def find_by_sources(master: Master, source_sha256s: Iterable[str]) -> dict[str, str]:
+    """Batch lookup of existing documents by `source_sha256` (`{source_sha256: item_id}`)."""
+    unique = list(dict.fromkeys(sha for sha in source_sha256s if sha))
+    if not unique:
+        return {}
+    found: dict[str, str] = {}
+    for start in range(0, len(unique), 500):
+        batch = unique[start : start + 500]
+        marks = ",".join("?" for _ in batch)
+        for row in master.connection.execute(
+            f"SELECT source_sha256, item_id FROM documents WHERE source_sha256 IN ({marks})",
+            batch,
+        ):
+            found[str(row[0])] = str(row[1])
+    return found
+
+
 def find_by_text(master: Master, text_hash: str) -> Optional[str]:
     """A document whose text has this fingerprint (`caixa.documents.pdf.inspect.text_hash`)."""
     row = master.connection.execute(
@@ -483,6 +500,7 @@ __all__ = [
     "author_names",
     "find_author",
     "find_by_source",
+    "find_by_sources",
     "find_by_text",
     "get_document",
     "item_id_for",

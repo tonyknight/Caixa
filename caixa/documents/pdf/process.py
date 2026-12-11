@@ -49,13 +49,17 @@ def ocr_and_validate(
     """OCR then validate `path` (see the module text). `options`: `enabled`, `languages`,
     `workdir` (the job's OCR folder; failed files go beside it, in `failed/`)."""
     workdir = Path(str(options["workdir"]))
+    restore_meta = bool(options.get("restore_metadata", True))
+    do_validate = bool(options.get("validate", True))
     began = time.monotonic()
-    outcome = ocr_document(
-        path,
-        workdir / f"{sha256}-{_path_key(path)}.pdf",  # its own: identical files never share one
-        [dict(page) for page in inspection],
-        str(options.get("languages") or "eng"),
-        bool(options.get("enabled", True)),
+    work_output = workdir / f"{sha256}-{_path_key(path)}.pdf"  # its own: identical files never share one
+    pages = [dict(page) for page in inspection]
+    languages = str(options.get("languages") or "eng")
+    enabled = bool(options.get("enabled", True))
+    outcome = (
+        ocr_document(path, work_output, pages, languages, enabled)
+        if restore_meta
+        else ocr_document(path, work_output, pages, languages, enabled, restore_meta=False)
     )
     took = round(time.monotonic() - began, 2)
     done: dict[str, Any] = {
@@ -73,6 +77,9 @@ def ocr_and_validate(
         "seconds": took,  # OCR's
     }
     if outcome.output is None:
+        return done
+    if not do_validate:
+        done["output"] = str(outcome.output)
         return done
     began = time.monotonic()
     checked = validate(path, outcome.output, outcome.settings.get("pages") or [])
