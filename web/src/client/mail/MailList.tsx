@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { useT } from '../hooks.tsx'
 import { size, type SenderRow } from './types.ts'
 import css from './mail.module.css'
@@ -45,6 +45,10 @@ export function useCounts() {
   }
 }
 
+const WINDOW_ABOVE = 200
+const ROW_HEIGHT = 44
+const OVERSCAN = 20
+
 /**
  * Senders in categories, the way the box's index page sorts people: the categories on the left with
  * their counts, the senders of one as rows, click and Shift-click to select, drag the selection
@@ -81,6 +85,51 @@ export function MailList({ brand, categories, view, onView, title, hint, rows, t
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState<string | undefined>()
   const anchor = useRef<string | undefined>(undefined)
+  const tableRef = useRef<HTMLTableElement>(null)
+  const tbodyRef = useRef<HTMLTableSectionElement>(null)
+  const rowHeightRef = useRef(ROW_HEIGHT)
+  const windowed = rows.length > WINDOW_ABOVE
+  const [range, setRange] = useState<{ start: number; end: number }>(() => ({ start: 0, end: 60 }))
+
+  const recomputeWindow = useCallback(() => {
+    if (rows.length <= WINDOW_ABOVE) return
+    const sample = tbodyRef.current?.querySelector('tr[data-address]') as HTMLElement | null
+    const measured = sample?.getBoundingClientRect().height
+    if (measured && measured > 16) rowHeightRef.current = measured
+    const h = rowHeightRef.current
+    const viewH = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 800
+    const tableTop = tableRef.current ? tableRef.current.getBoundingClientRect().top : 0
+    const visibleTop = -tableTop
+    const start = Math.max(0, Math.floor(visibleTop / h) - OVERSCAN)
+    const end = Math.min(rows.length, Math.max(start + 1, Math.ceil((visibleTop + viewH) / h) + OVERSCAN))
+    setRange(prev => (prev.start === start && prev.end === end ? prev : { start, end }))
+  }, [rows.length])
+
+  useEffect(() => {
+    if (!windowed) return
+    recomputeWindow()
+    let raf = 0
+    const schedule = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        recomputeWindow()
+      })
+    }
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  }, [windowed, recomputeWindow, view])
+
+  const rowIndex = useMemo(() => {
+    const map = new Map<string, number>()
+    rows.forEach((r, i) => map.set(r.address, i))
+    return map
+  }, [rows])
 
   // A new category or new rows (after a change was saved) start with nothing selected.
   useEffect(() => { setPicked(new Set()); anchor.current = undefined }, [view, rows])
@@ -116,10 +165,15 @@ export function MailList({ brand, categories, view, onView, title, hint, rows, t
     if (!selectable) return
     const next = new Set(picked)
     if (event.shiftKey && anchor.current) {
-      const from = rows.findIndex(r => r.address === anchor.current)
-      const to = rows.findIndex(r => r.address === row.address)
-      const [low, high] = from < to ? [from, to] : [to, from]
-      rows.slice(low, high + 1).forEach(r => next.add(r.address))
+      const from = rowIndex.get(anchor.current) ?? -1
+      const to = rowIndex.get(row.address) ?? -1
+      if (from >= 0 && to >= 0) {
+        const [low, high] = from < to ? [from, to] : [to, from]
+        rows.slice(low, high + 1).forEach(r => next.add(r.address))
+      } else {
+        if (next.has(row.address)) next.delete(row.address)
+        else next.add(row.address)
+      }
     } else {
       if (next.has(row.address)) next.delete(row.address)
       else next.add(row.address)
@@ -162,7 +216,7 @@ export function MailList({ brand, categories, view, onView, title, hint, rows, t
         {notice}
         <h1 className={css.title}>{title}</h1>
         <p className={css.hint}>{hint}</p>
-        <table className={css.table}>
+        <table ref={tableRef} className={css.table}>
           <thead>
             <tr>
               <th className={css.mark}>
@@ -177,35 +231,56 @@ export function MailList({ brand, categories, view, onView, title, hint, rows, t
               <th className={css.toolsColumn}><span className={css.hidden}>{t('mail.column.tools')}</span></th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map(row => {
-              const on = picked.has(row.address)
+          <tbody ref={tbodyRef}>
+            {(() => {
+              const start = windowed ? Math.min(range.start, rows.length) : 0
+              const end = windowed ? Math.min(Math.max(start, range.end), rows.length) : rows.length
+              const topHeight = windowed ? start * rowHeightRef.current : 0
+              const bottomHeight = windowed ? Math.max(0, rows.length - end) * rowHeightRef.current : 0
+              const slice = windowed ? rows.slice(start, end) : rows
               return (
-                <tr key={row.address} className={`${css.row} ${on ? css.selected : ''} ${selectable ? css.pickable : ''}`}
-                    aria-selected={selectable ? on : undefined} draggable={selectable && onDrop !== undefined}
-                    onClick={(event) => pick(row, event)} onDragStart={(event) => startDrag(row, event)}
-                    onDragEnd={() => { setDragging(false); setOver(undefined) }}>
-                  <td className={css.mark}>{on ? '✓' : ''}</td>
-                  <td className={css.name}>
-                    {naming?.address === row.address
-                      ? <NameField row={row} naming={naming} />
-                      : <>{row.name}{note?.(row) && <small className={css.note}>{note(row)}</small>}</>}
-                  </td>
-                  <td className={css.address}>{row.address}</td>
-                  <td className={css.number}>{row.mails.toLocaleString('en')}</td>
-                  <td className={css.number}>{size(row.size)}</td>
-                  <td className={css.tools}>
-                    {tools.filter(tool => !tool.show || tool.show(row)).map(tool => (
-                      <button key={tool.key} type="button" className={`${css.tool} ${tool.danger ? css.toolDanger : ''}`}
-                              aria-label={tool.label(row)} title={tool.label(row)}
-                              onClick={(event) => { event.stopPropagation(); tool.onClick(row) }}>
-                        {tool.symbol}
-                      </button>
-                    ))}
-                  </td>
-                </tr>
+                <>
+                  {windowed && topHeight > 0 && (
+                    <tr key="__top" aria-hidden="true" data-spacer="top">
+                      <td colSpan={6} style={{ height: topHeight, padding: 0, border: 0 }} />
+                    </tr>
+                  )}
+                  {slice.map(row => {
+                    const on = picked.has(row.address)
+                    return (
+                      <tr key={row.address} data-address={row.address} className={`${css.row} ${on ? css.selected : ''} ${selectable ? css.pickable : ''}`}
+                          aria-selected={selectable ? on : undefined} draggable={selectable && onDrop !== undefined}
+                          onClick={(event) => pick(row, event)} onDragStart={(event) => startDrag(row, event)}
+                          onDragEnd={() => { setDragging(false); setOver(undefined) }}>
+                        <td className={css.mark}>{on ? '✓' : ''}</td>
+                        <td className={css.name}>
+                          {naming?.address === row.address
+                            ? <NameField row={row} naming={naming} />
+                            : <>{row.name}{note?.(row) && <small className={css.note}>{note(row)}</small>}</>}
+                        </td>
+                        <td className={css.address}>{row.address}</td>
+                        <td className={css.number}>{row.mails.toLocaleString('en')}</td>
+                        <td className={css.number}>{size(row.size)}</td>
+                        <td className={css.tools}>
+                          {tools.filter(tool => !tool.show || tool.show(row)).map(tool => (
+                            <button key={tool.key} type="button" className={`${css.tool} ${tool.danger ? css.toolDanger : ''}`}
+                                    aria-label={tool.label(row)} title={tool.label(row)}
+                                    onClick={(event) => { event.stopPropagation(); tool.onClick(row) }}>
+                              {tool.symbol}
+                            </button>
+                          ))}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                  {windowed && bottomHeight > 0 && (
+                    <tr key="__bottom" aria-hidden="true" data-spacer="bottom">
+                      <td colSpan={6} style={{ height: bottomHeight, padding: 0, border: 0 }} />
+                    </tr>
+                  )}
+                </>
               )
-            })}
+            })()}
           </tbody>
         </table>
         {rows.length === 0 && <p className={css.empty}>{t('mail.empty')}</p>}

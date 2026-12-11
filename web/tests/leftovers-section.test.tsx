@@ -480,4 +480,41 @@ describe('naming the leftover PDFs', () => {
       expect(calls(view, 'library.forget')[0]![2]).toEqual({ folder: '/other' })
     })
   })
+
+  it('paginates proposals past 300 rows and isolates row edits', async () => {
+    const allRows = Array.from({ length: 320 }, (_, i) =>
+      row(1000 + i, `Doc_${i}.pdf`, `(2024-01-01) Doc ${i} (Acme)`, 0.95, 'ready'),
+    )
+    const view = await show((api) => {
+      api.generic['library.status'] = () => status({ ready: 0, leftover: 320 })
+      api.generic['library.proposals'] = (params) => {
+        const limit = Number(params.limit ?? 300)
+        const offset = Number(params.offset ?? 0)
+        const slice = allRows.slice(offset, offset + limit)
+        return ok({
+          folder: FOLDER,
+          counts: { proposed: 320, accepted: 0, edited: 0, skipped: 0, waiting: 0, groups: { ready: 320, partial: 0, none: 0 } },
+          proposals: slice,
+        })
+      }
+    })
+    const found = region('2. What was found')
+    await within(found).findByText('Doc_0.pdf')
+    expect(within(found).queryByText('Doc_310.pdf')).toBeNull()
+    expect(within(found).getByText('Showing the first 300 of 320.')).toBeTruthy()
+
+    // Edit row 0 without losing focus/values when loading more
+    const box0 = within(found).getByLabelText('Proposed name for Doc_0.pdf') as HTMLInputElement
+    fireEvent.change(box0, { target: { value: '(2024-02-02) Custom (Acme)' } })
+    expect(box0.value).toBe('(2024-02-02) Custom (Acme)')
+
+    const moreButton = within(found).getByRole('button', { name: 'Show more' })
+    fireEvent.click(moreButton)
+    await within(found).findByText('Doc_319.pdf')
+    expect(calls(view, 'library.proposals').some(c => (c[2] as Record<string, unknown>).offset === 300)).toBe(true)
+    expect((within(found).getByLabelText('Proposed name for Doc_0.pdf') as HTMLInputElement).value).toBe('(2024-02-02) Custom (Acme)')
+    const row319 = within(found).getByText('Doc_319.pdf').closest('tr')!
+    expect((within(row319).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+    expect(within(found).queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
 })

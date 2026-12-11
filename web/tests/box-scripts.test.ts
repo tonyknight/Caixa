@@ -43,7 +43,7 @@ describe('PerfPhaseA Ticket 10 box scripts', () => {
       return new Response(JSON.stringify({ ok: true, result: {} }))
     }))
 
-    const eventSources: { listeners: Record<string, ((e: any) => void)[]>; emit: (name: string, data?: unknown) => void }[] = []
+    const eventSources: { url: string; listeners: Record<string, ((e: any) => void)[]>; emit: (name: string, data?: unknown) => void }[] = []
     class FakeEventSource {
       listeners: Record<string, ((e: any) => void)[]> = {}
       constructor(public url: string) {
