@@ -3,17 +3,17 @@ id: 20261210-05-single-pass-publish-single-mail-import-publish
 title: Single-pass publish, single mail-import publish, and SQLite stats
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: Single-pass publish, single mail-import publish, SQLite _stats complete
 parent:
 depends_on:
 - 20261210-04-pre-render-v2-fingerprinting-and-persistent-read
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
+current_task:
 ---
 ## Description
 
@@ -21,10 +21,10 @@ Eliminate redundant full-archive `Renderer` builds and duplicate document/index 
 
 ## Acceptance criteria
 
-- [ ] `commands.publish()` returns `{message_id: spec.path}` and `page_count` on `Published` (and supports `draw_index: bool = True`).
-- [ ] `_Chattr._publish()` instantiates `Renderer(db)` once (not 3x) and calls `draw_documents(box)` once (not 2x).
-- [ ] `Service._mail_import()` with summaries runs `summarize` before a single final `_publish()` (guaranteed to draw pages even if summaries fail or are cancelled).
-- [ ] `pages.py:_stats()` sums `att["size"]` from SQLite without calling `Path.stat()` on disk when populated (falling back only if `size IS NULL`).
+- [x] `commands.publish()` returns `{message_id: spec.path}` and `page_count` on `Published` (and supports `draw_index: bool = True`).
+- [x] `_Chattr._publish()` instantiates `Renderer(db)` once (not 3x) and calls `draw_documents(box)` once (not 2x).
+- [x] `Service._mail_import()` with summaries runs `summarize` before a single final `_publish()` (guaranteed to draw pages even if summaries fail or are cancelled).
+- [x] `pages.py:_stats()` sums `att["size"]` from SQLite without calling `Path.stat()` on disk when populated (falling back only if `size IS NULL`).
 
 ## Context
 
@@ -38,8 +38,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task:
 
 ### T01: Single-pass publish across Chattr commands and _Chattr._publish()
 Files: `tools/chattr/src/chattr/pages.py`, `tools/chattr/src/chattr/commands.py`, `caixa/collectors/chattr.py`, `tests/test_perf_publish.py` (new).
@@ -55,10 +55,11 @@ Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_publis
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Eliminated duplicate full-archive `Renderer` builds and duplicate document/index draws inside `_Chattr._publish()`, avoided double publishing during mail imports with summaries enabled (running `_summarize(..., refresh=False)` before one final `publish_box()` guaranteed in `finally` before `undo.finish()`), and switched `pages.py:_stats()` to sum SQLite `attachments.size` without `Path.stat()` syscalls (falling back only when `size IS NULL`).
+- **Files:** `tools/chattr/src/chattr/{commands,pages}.py`, `caixa/collectors/chattr.py`, `caixa/service.py`, `tests/test_perf_publish.py`, `tools/chattr/tests/test_render_pages.py`.
+- **Errors:** None (`tools/chattr/src/chattr/commands.py` `0` mypy errors; `pages.py` `5` pre-existing / `0` new; `caixa` mypy held at `41 errors in 16 files`).
+- **Verify:** T01 (`45 passed` Caixa, `7 passed` Chattr), T02 (`CAIXA_APPLE_INTELLIGENCE=/nonexistent pytest` on `test_perf_publish.py`, `test_mail_service.py`, `test_summaries.py`, `test_undo.py` -> `74 passed`; Chattr `test_render_pages.py`, `test_render_unchanged.py`, `test_commands.py` -> `69 passed`).
+- **Review:** Clean (diff scoped to Ticket 5, no `caixa` imports in `tools/chattr/src/`, undo snapshot boundary preserved).
 
 ## Notes
 
@@ -66,3 +67,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-10
 Completed T01: single-pass publish across Chattr commands and _Chattr._publish() (45 Caixa + 7 Chattr tests passed, 0 mypy errors).
+
+### 2026-12-10
+Completed T02 & review clean: single mail-import publish with summaries, SQLite attachments.size in _stats (74 Caixa + 69 Chattr passed).
