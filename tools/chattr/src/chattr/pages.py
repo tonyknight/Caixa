@@ -1858,6 +1858,7 @@ def render_pages(
     links: Optional[Sequence[Mapping[str, Any]]] = None,
     page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
     overview: Optional[Mapping[str, Any]] = None,
+    draw_index: bool = True,
 ) -> list[Path]:
     """Write every page and the index under `out_root`; returns the files written.
 
@@ -1923,12 +1924,15 @@ def render_pages(
             progress(total, total)
     written = [site.out_root / spec.path for spec in renderer.pages]
     index_path = site.out_root / "index.html"
-    index_path.parent.mkdir(parents=True, exist_ok=True)
-    index_path.write_text(
-        _index(site, categories, title, subcategories, links, overview), encoding="utf-8"
-    )
-    written.append(index_path)
-    _forget_old_pages(site.out_root, record, written)
+    if draw_index:
+        index_path.parent.mkdir(parents=True, exist_ok=True)
+        index_path.write_text(
+            _index(site, categories, title, subcategories, links, overview), encoding="utf-8"
+        )
+        written.append(index_path)
+        _forget_old_pages(site.out_root, record, written)
+    else:
+        _forget_old_pages(site.out_root, record, [*written, index_path])
     if pages_list:
         _keep_known(record, site.drawn)
     if stats is not None:  # (what was done, for whoever reports it)
