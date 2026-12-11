@@ -38,6 +38,7 @@ run('The documents view as rows, from disk', () => {
       // the words (accents and case aside) narrow the rows, and each button's count follows them
       await page.getByRole('button', { name: /^All/ }).first().click()
       await page.getByLabel('Find documents by their words').fill('atlantico checking')
+      await expect.poll(() => page.locator('.drow').count()).toBeLessThan(total)
       const narrowed = await page.locator('.drow').count()
       expect(narrowed).toBeGreaterThan(0)
       expect(narrowed).toBeLessThan(total)
@@ -78,6 +79,7 @@ run('The documents view as rows, from disk', () => {
       const field = page.getByRole('combobox', { name: 'Search by' })
       expect(await field.locator('option').allTextContents()).toEqual(['Author', 'Title'])
       await search.fill('atlantico')  // accents and case aside
+      await expect.poll(() => page.locator('.drow').count()).toBeLessThan(total)
       const byAuthor = await page.locator('.drow').count()
       expect(byAuthor).toBeGreaterThan(0)
       expect(byAuthor).toBeLessThan(total)

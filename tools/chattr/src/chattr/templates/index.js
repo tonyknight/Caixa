@@ -251,6 +251,8 @@
     tiles.forEach(function (t, i) { t.setAttribute("data-order", String(i)); });
     // a tile renamed in place takes the place its new name has among the others
     function renumber(renamed) {
+      renamed._words = undefined;
+      renamed._first = undefined;
       var others = tiles.filter(function (t) { return t !== renamed; }).sort(function (a, b) {
         return Number(a.getAttribute("data-order")) - Number(b.getAttribute("data-order"));
       });
@@ -360,7 +362,8 @@
         return;
       }
       var shownNow = mailShown();
-      mailAll.forEach(function (li) { li.hidden = shownNow.indexOf(li) < 0; });
+      var shownSet = new Set(shownNow);
+      mailAll.forEach(function (li) { li.hidden = !shownSet.has(li); });
       Array.prototype.forEach.call(document.querySelectorAll("#mail ul"), function (list) {
         var empty = !list.querySelector("li:not([hidden])"), heading = list.previousElementSibling;
         list.hidden = empty;
@@ -428,6 +431,52 @@
       "mail-summarize": "Writing summaries", undo: "Undoing an import" };
     var work = { calls: 0, jobs: [], awaiting: {}, changed: 0, since: 0, polling: null, later: null,
       pending: { changes: 0, scope: null } };
+    var sseOpen = false;
+    if (CAIXA && typeof EventSource === "function") {
+      try {
+        var events = new EventSource("/api/caixa/events");
+        events.addEventListener("open", function () {
+          sseOpen = true;
+          if (work.polling !== null) { clearTimeout(work.polling); work.polling = null; }
+          watch();
+        });
+        events.addEventListener("error", function () {
+          sseOpen = false;
+          if (busy() && work.polling === null) {
+            work.polling = setTimeout(function () { work.polling = null; watch(); }, 700);
+          }
+        });
+        events.addEventListener("job.progress", function (event) {
+          var data;
+          try { data = JSON.parse(event.data || "{}"); } catch (e) { return; }
+          var id = data.job;
+          var existing = work.jobs.filter(function (j) { return j.id === id; })[0];
+          if (existing) {
+            existing.status = "running";
+            if (data.stage !== undefined) existing.stage = data.stage;
+            if (data.current !== undefined) existing.current = data.current;
+            if (data.total !== undefined) existing.total = data.total;
+            if (data.message !== undefined) existing.message = data.message;
+          } else if (id !== undefined) {
+            work.jobs.push({ id: id, status: "running", kind: data.kind, stage: data.stage, current: data.current, total: data.total, message: data.message });
+          }
+          refresh();
+        });
+        events.addEventListener("job.finished", function (event) {
+          var data;
+          try { data = JSON.parse(event.data || "{}"); } catch (e) { return; }
+          var id = data.id !== undefined ? data.id : data.job;
+          work.jobs = work.jobs.filter(function (j) { return j.id !== id; });
+          if (id !== undefined) delete work.awaiting[id];
+          if (!busy()) learnPending();
+          refresh();
+        });
+        events.addEventListener("pages.pending", function (event) {
+          try { work.pending = JSON.parse(event.data || "{}"); } catch (e) { return; }
+          refresh();
+        });
+      } catch (e) {}
+    }
     var bar = document.createElement("div");
     bar.className = "workbar";
     bar.setAttribute("role", "status");
@@ -438,7 +487,7 @@
       '<div class="track"><div class="fill"></div></div>';
     document.body.insertBefore(bar, document.body.firstChild);  // (above the page: it covers nothing)
     function busy() { return work.calls > 0 || work.jobs.length > 0 || Object.keys(work.awaiting).length > 0; }
-    function watch() {  // ask Caixa what it is doing, until it is done
+    function watch() {  // ask Caixa what it is doing, until it is done (SSE updates while open)
       if (work.polling !== null || !CAIXA) return;
       work.polling = 0;
       var asked = work.changed;
@@ -452,7 +501,9 @@
         work.polling = null;
         if (!busy()) learnPending();
         refresh();
-        if (busy()) work.polling = setTimeout(function () { work.polling = null; watch(); }, asked !== work.changed ? 0 : 700);
+        if (busy() && (asked !== work.changed || !sseOpen)) {
+          work.polling = setTimeout(function () { work.polling = null; watch(); }, asked !== work.changed ? 0 : 700);
+        }
       });
     }
     function learnPending() {  // what waits to be drawn (in Caixa's window, changes wait for Update)
@@ -630,9 +681,20 @@
     var toolBox = document.getElementById("toolbar"), filterBox = document.getElementById("filter"), rail = document.getElementById("rail");
     var wordsTyped = [];
     function fold(text) { return (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    function wordsOf(t) {
+      if (t._words === undefined) t._words = t.getAttribute("data-words") || fold(t.querySelector(".name").textContent);
+      return t._words;
+    }
+    function initialOf(t) {
+      if (t._first === undefined) {
+        var first = fold(t.querySelector(".name").textContent).charAt(0).toUpperCase();
+        t._first = /[A-Z]/.test(first) ? first : "#";
+      }
+      return t._first;
+    }
     function wordsMatch(t) {
       if (!wordsTyped.length) return true;
-      var text = t.getAttribute("data-words") || fold(t.querySelector(".name").textContent);
+      var text = wordsOf(t);
       return wordsTyped.every(function (word) { return text.indexOf(word) >= 0; });
     }
     function byName() { return (sortBy || (view === "unrecognized" ? "items" : "name")) === "name"; }
@@ -649,8 +711,7 @@
       if (rail.hidden) return;
       var seen = {};
       tiles.filter(visible).forEach(function (t) {
-        var first = fold(t.querySelector(".name").textContent).charAt(0).toUpperCase();
-        first = /[A-Z]/.test(first) ? first : "#";
+        var first = initialOf(t);
         if (seen[first]) return;
         seen[first] = t;
         var b = document.createElement("button");
@@ -665,10 +726,16 @@
       if (tile && bigPeople) peopleWall.reveal(cell(tile));
       else if (tile) cell(tile).scrollIntoView({ block: "start" });
     });
-    if (filterBox) filterBox.addEventListener("input", function () {
+    var filterTimer = null;
+    function applyFilter() {
       wordsTyped = fold(filterBox.value).split(/\s+/).filter(Boolean);
       clear();
       update();
+    }
+    if (filterBox) filterBox.addEventListener("input", function () {
+      clearTimeout(filterTimer);
+      if (!filterBox.value.trim()) { applyFilter(); return; }
+      filterTimer = setTimeout(applyFilter, 120);
     });
     if (toolBox) toolBox.addEventListener("click", function (event) {
       var b = event.target.closest("[data-sort]");
@@ -1349,40 +1416,64 @@
     // --- Drawing a box around people ------------------------------------------------------
     var content = document.querySelector(".content") || gallery.parentNode;
     var box = null, start = null, before = [], moved = false;
+    var marqueeTiles = null, beforeSet = null, marqueeRaf = 0, marqueePoint = null;
     function canPick(t) { return t.getAttribute("data-name") !== null ? true : view === "unrecognized"; }
+    function paintMarquee() {
+      if (!start || !marqueePoint) return;
+      var left = Math.min(start.x, marqueePoint.x), top = Math.min(start.y, marqueePoint.y);
+      var right = Math.max(start.x, marqueePoint.x), bottom = Math.max(start.y, marqueePoint.y);
+      if (!moved && right - left < 4 && bottom - top < 4) return;
+      moved = true;
+      if (!box) { box = document.createElement("div"); box.className = "marquee"; document.body.appendChild(box); }
+      box.style.left = left + "px"; box.style.top = top + "px";
+      box.style.width = (right - left) + "px"; box.style.height = (bottom - top) + "px";
+      var sx = window.pageXOffset, sy = window.pageYOffset;
+      var docLeft = left + sx, docRight = right + sx, docTop = top + sy, docBottom = bottom + sy;
+      marqueeTiles.forEach(function (item) {
+        var touched = item.right >= docLeft && item.left <= docRight && item.bottom >= docTop && item.top <= docBottom;
+        var on = (touched && item.pick) || beforeSet.has(item.t);
+        item.t.classList.toggle("selected", on);
+        item.t.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      update();
+    }
     content.addEventListener("mousedown", function (event) {
       if (event.button !== 0 || !selecting(view)) return;
       if (event.target.closest(".cell, a, button, input, select, textarea, .dashboard, label")) return;
       event.preventDefault();  // (no text selection while drawing)
       start = { x: event.clientX, y: event.clientY };
       before = event.metaKey || event.ctrlKey ? selected() : [];
+      beforeSet = new Set(before);
+      marqueeTiles = shown().map(function (t) {
+        var r = t.getBoundingClientRect();
+        return { t: t, pick: canPick(t), left: r.left + window.pageXOffset, right: r.right + window.pageXOffset,
+          top: r.top + window.pageYOffset, bottom: r.bottom + window.pageYOffset };
+      });
+      marqueePoint = null;
       moved = false;
     });
     document.addEventListener("mousemove", function (event) {
       if (!start) return;
-      var left = Math.min(start.x, event.clientX), top = Math.min(start.y, event.clientY);
-      var right = Math.max(start.x, event.clientX), bottom = Math.max(start.y, event.clientY);
-      if (!moved && right - left < 4 && bottom - top < 4) return;
-      moved = true;
-      if (!box) { box = document.createElement("div"); box.className = "marquee"; document.body.appendChild(box); }
-      box.style.left = left + "px"; box.style.top = top + "px";
-      box.style.width = (right - left) + "px"; box.style.height = (bottom - top) + "px";
-      shown().forEach(function (t) {
-        var r = t.getBoundingClientRect();
-        var touched = r.right >= left && r.left <= right && r.bottom >= top && r.top <= bottom;
-        var on = (touched && canPick(t)) || before.indexOf(t) >= 0;
-        t.classList.toggle("selected", on);
-        t.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-      update();
+      marqueePoint = { x: event.clientX, y: event.clientY };
+      if (!marqueeRaf) {
+        marqueeRaf = window.requestAnimationFrame(function () {
+          marqueeRaf = 0;
+          paintMarquee();
+        });
+      }
     });
     document.addEventListener("mouseup", function () {
       if (!start) return;
+      if (marqueeRaf) { window.cancelAnimationFrame(marqueeRaf); marqueeRaf = 0; }
+      paintMarquee();
       if (!moved && !before.length) { clear(); update(); }  // a press on the empty space: nothing selected
       var last = selected();
       anchor = last.length ? last[last.length - 1] : null;
       if (box) { box.parentNode.removeChild(box); box = null; }
       start = null;
+      marqueeTiles = null;
+      beforeSet = null;
+      marqueePoint = null;
     });
 
     // the Dashboard's links to a view of this page, and the buttons only Caixa running shows

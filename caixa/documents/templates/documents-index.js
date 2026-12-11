@@ -57,11 +57,17 @@
   var pitch = 0, from = -1, upto = -1, loading = false;
   var rowSearch = document.querySelector("form.rowsearch");
   var rsField = rowSearch && rowSearch.querySelector(".rs-field"), rsText = rowSearch && rowSearch.querySelector(".rs-text");
+  var filterTimer = null;
+  function scheduleApply(immediate) {
+    clearTimeout(filterTimer);
+    if (immediate) { apply(); return; }
+    filterTimer = setTimeout(apply, 120);
+  }
   if (rowSearch) {
     rowSearch.hidden = false;
-    rowSearch.addEventListener("submit", function (event) { event.preventDefault(); });
-    rsField.addEventListener("change", function () { apply(); });
-    rsText.addEventListener("input", function () { apply(); });
+    rowSearch.addEventListener("submit", function (event) { event.preventDefault(); scheduleApply(true); });
+    rsField.addEventListener("change", function () { scheduleApply(true); });
+    rsText.addEventListener("input", function () { scheduleApply(!rsText.value.trim()); });
   }
   // what a row is searched by (kept on the row, folded once): its identity (the author) or its title
   function authorOf(el) { if (el._author === undefined) el._author = plain(el.getAttribute("data-identity") || ""); return el._author; }
@@ -70,8 +76,12 @@
     return el._title;
   }
   function text(el) { return el.getAttribute("data-words") || ""; }
+  function wordsOf(el) {
+    if (el._words === undefined) el._words = text(el) + " " + authorOf(el);
+    return el._words;
+  }
   function category(el) { return el.getAttribute("data-category") || "unassigned"; }
-  function matches(el, ignoreGroup) {
+  function matches(el, ignoreGroup, typed, asked) {
     if (!ignoreGroup && state.group !== "all" && category(el) !== state.group) return false;
     if (state.years.length && state.years.indexOf(el.getAttribute("data-year")) < 0) return false;
     if (state.tags.length) {
@@ -79,10 +89,10 @@
       var hits = state.tags.filter(function (t) { return mine.indexOf(t) >= 0; }).length;
       if (state.mode === "and" ? hits !== state.tags.length : hits === 0) return false;
     }
-    var typed = plain(filter.value).split(/\s+/).filter(Boolean);
-    var words = plain(text(el) + " " + (el.getAttribute("data-identity") || ""));
-    if (!typed.every(function (word) { return words.indexOf(word) >= 0; })) return false;
-    var asked = rsText ? plain(rsText.value).split(/\s+/).filter(Boolean) : [];
+    if (typed.length) {
+      var words = wordsOf(el);
+      if (!typed.every(function (word) { return words.indexOf(word) >= 0; })) return false;
+    }
     if (!asked.length) return true;
     var hay = rsField.value === "title" ? titleOf(el) : authorOf(el);
     return asked.every(function (word) { return hay.indexOf(word) >= 0; });
@@ -134,16 +144,20 @@
     Array.prototype.forEach.call(selbar.querySelectorAll(".ungroup-picked, .read-text-picked, .read-model-picked"), function (button) { button.hidden = !n; });
   }
   function apply() {
-    shown = rows.filter(function (el) { return matches(el, false); });
+    var typed = plain(filter.value).split(/\s+/).filter(Boolean);
+    var asked = rsText ? plain(rsText.value).split(/\s+/).filter(Boolean) : [];
+    var counts = { all: 0 };
+    shown = [];
+    rows.forEach(function (el) {
+      if (!matches(el, true, typed, asked)) return;
+      counts.all += 1;
+      var cat = category(el);
+      counts[cat] = (counts[cat] || 0) + 1;
+      if (state.group === "all" || cat === state.group) shown.push(el);
+    });
     var inView = new Set(shown);
     rows.forEach(function (el) { if (isPicked(el) && !inView.has(el)) setPicked(el, false); });  // (only what is shown stays chosen)
     selection();
-    var counts = { all: 0 };
-    rows.forEach(function (el) {
-      if (!matches(el, true)) return;
-      counts.all += 1;
-      counts[category(el)] = (counts[category(el)] || 0) + 1;
-    });
     Array.prototype.forEach.call(filters.querySelectorAll("[data-group]"), function (button) {
       var n = button.querySelector(".cnt");
       if (n) n.textContent = (counts[button.getAttribute("data-group")] || 0).toLocaleString();
@@ -355,7 +369,7 @@
       years_();
     }
   });
-  filter.addEventListener("input", apply);
+  filter.addEventListener("input", function () { scheduleApply(!filter.value.trim()); });
   years_();
   apply();
 
@@ -377,7 +391,7 @@
   function recast(group, name, profile) {
     group.forEach(function (el) {
       el.setAttribute("data-identity", name); el.setAttribute("data-category", profile.category); el.setAttribute("data-matched", profile.matched ? "1" : "");
-      el._author = undefined;
+      el._author = undefined; el._words = undefined;
       var dot = el.querySelector(".cdot"); if (dot) dot.className = "cdot c-" + (profile.category || "unassigned");
       var link = el.querySelector(".identity"); if (link) link.parentNode.replaceChild(make("span", "identity", name), link);
       var path = el.querySelector(".path"); if (path) path.textContent = profile.path;
