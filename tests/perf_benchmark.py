@@ -151,6 +151,16 @@ def build_synthetic_box(
                 ],
             )
             records.set_tags(master, item_id, [TAGS[n % len(TAGS)], TAGS[(n + 2) % len(TAGS)]], "user")
+            if n % 2 == 0:
+                org_name = (
+                    f"({year}-{month:02d}-{day:02d}) Statement {n} ({author}) "
+                    f"[{TAGS[n % len(TAGS)]}] [{names[(n + 1) % len(names)]}].pdf"
+                )
+                master.connection.execute(
+                    "INSERT INTO document_fields (item_id, field, value, source, state) "
+                    "VALUES (?, 'organized', ?, 'original_filename', 'applied')",
+                    (item_id, org_name),
+                )
             records.add_run(
                 master,
                 item_id,
@@ -292,6 +302,11 @@ def run_benchmark(
     collector = WhatsApp()
     silent = lambda _p: None
 
+    # 0. Identity / document linking on fresh unlinked authors & organized tags
+    t0 = time.perf_counter()
+    link_documents(box, announce=False)
+    timings["link_documents"] = round(time.perf_counter() - t0, 4)
+
     # 1. Initial full publish (filing + rendering + sync_chattr + documents + index)
     t0 = time.perf_counter()
     res_initial = collector.refresh(box, scope="pages", progress=silent)
@@ -327,11 +342,6 @@ def run_benchmark(
     t0 = time.perf_counter()
     collector.refresh(box, scope="index", progress=silent)
     timings["publish_index_only"] = round(time.perf_counter() - t0, 4)
-
-    # 4. Identity / document linking
-    t0 = time.perf_counter()
-    link_documents(box, announce=False)
-    timings["link_documents"] = round(time.perf_counter() - t0, 4)
 
     # 5. Found names listing
     with box.master() as master:
