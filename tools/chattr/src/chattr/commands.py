@@ -519,7 +519,7 @@ def publish(
         message_pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}
         page_count = len(renderer.pages)
         filed = file_attachments(
-            db, renderer, folder, roots, make_playable, progress, convert_images
+            db, renderer, folder, roots, make_playable, progress, convert_images, workers=workers
         )
         if on_filed:
             on_filed(filed)  # what filing did, before the pages

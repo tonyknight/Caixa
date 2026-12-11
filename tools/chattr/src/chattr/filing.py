@@ -34,6 +34,7 @@ are never converted.
 
 from __future__ import annotations
 
+import concurrent.futures
 import hashlib
 from collections import Counter
 import json
@@ -41,6 +42,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Union
@@ -187,6 +189,22 @@ def _tidy(folder: Path, stop: Path) -> None:
         folder = folder.parent
 
 
+_HEIF_LOCK = threading.Lock()
+_HEIF_REGISTERED = False
+
+
+def _ensure_heif() -> None:
+    global _HEIF_REGISTERED
+    if _HEIF_REGISTERED:
+        return
+    with _HEIF_LOCK:
+        if not _HEIF_REGISTERED:
+            import pillow_heif
+
+            pillow_heif.register_heif_opener()
+            _HEIF_REGISTERED = True
+
+
 def _to_jpeg(source: Path, taken: Any) -> Union[Path, bool, None]:
     """Write `source` as a JPEG beside it and return that file; None when it cannot be read.
 
@@ -199,9 +217,7 @@ def _to_jpeg(source: Path, taken: Any) -> Union[Path, bool, None]:
         from PIL import Image
 
         if source.suffix.lower() in (".heic", ".heif"):
-            import pillow_heif
-
-            pillow_heif.register_heif_opener()
+            _ensure_heif()
         target = source.with_name(source.stem + ".converted.jpg")
         with Image.open(source) as opened:
             if getattr(opened, "is_animated", False):
@@ -228,7 +244,94 @@ def _to_jpeg(source: Path, taken: Any) -> Union[Path, bool, None]:
         return None
 
 
-def _date_jpeg(path: Path, taken: Any) -> bool:
+class _ExifToolSession:
+    """Persistent `exiftool -stay_open True` session, launched lazily and cleaned up on exit."""
+
+    def __init__(self) -> None:
+        self._proc: Optional[subprocess.Popen[str]] = None
+        self._seq = 0
+        self._lock = threading.Lock()
+        self._tool = shutil.which("exiftool")
+
+    def __enter__(self) -> "_ExifToolSession":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        proc = self._proc
+        self._proc = None
+        if proc is None:
+            return
+        try:
+            if proc.stdin is not None:
+                try:
+                    proc.stdin.write("-stay_open\nFalse\n")
+                    proc.stdin.flush()
+                except OSError:
+                    pass
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+        finally:
+            if proc.stdout is not None:
+                try:
+                    proc.stdout.close()
+                except OSError:
+                    pass
+
+    def _start(self) -> Optional[subprocess.Popen[str]]:
+        if not self._tool:
+            return None
+        if self._proc is None or self._proc.poll() is not None:
+            self._proc = subprocess.Popen(
+                [self._tool, "-stay_open", "True", "-@", "-"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+        return self._proc
+
+    def set_date(self, path: Path, stamp: str) -> bool:
+        with self._lock:
+            proc = self._start()
+            if proc is None or proc.stdin is None or proc.stdout is None:
+                return False
+            self._seq += 1
+            marker = f"{{ready{self._seq}}}"
+            payload = (
+                f"-overwrite_original\n-DateTimeOriginal={stamp}\n{path}\n-execute{self._seq}\n"
+            )
+            try:
+                proc.stdin.write(payload)
+                proc.stdin.flush()
+                lines: list[str] = []
+                while True:
+                    line = proc.stdout.readline()
+                    if not line:
+                        break
+                    stripped = line.strip()
+                    if stripped == marker:
+                        break
+                    lines.append(stripped)
+            except OSError:
+                self.close()
+                return False
+            output = "\n".join(lines).lower()
+            return "image files updated" in output and "0 image files updated" not in output
+
+
+def _date_jpeg(
+    path: Path, taken: Any, exiftool: Optional[_ExifToolSession] = None
+) -> bool:
     """Give a JPEG with no date its message's date, leaving the picture data as it is.
 
     A file with no EXIF block gets one put in; one that has a block but no date is left to
@@ -243,6 +346,8 @@ def _date_jpeg(path: Path, taken: Any) -> bool:
                 return False
             has_exif = bool(opened.info.get("exif"))
         if has_exif:
+            if exiftool is not None:
+                return exiftool.set_date(path, stamp)
             tool = shutil.which("exiftool")
             if not tool:
                 return False
@@ -393,6 +498,7 @@ def file_attachments(
     make_playable: bool = True,
     progress: Optional[Callable[[int, int], None]] = None,
     convert_images: bool = True,
+    workers: int = 1,
 ) -> Filed:
     """Move every attachment that is on disk to its place under `out_root`; see the module text.
 
@@ -470,21 +576,16 @@ def file_attachments(
     waiting = Counter(sha256 for sha256, _ in homes)
     links: list[tuple[tuple[str, bool], dict[str, Any]]] = []
     home_rows: dict[tuple[str, bool], dict[str, Any]] = {}
+    prepared: dict[int, tuple[Path, Path, bool]] = {}
+    tasks: list[tuple[int, str, Path, Any, Optional[Path]]] = []
+    outcomes: dict[int, tuple[str, Any, Optional[Path]]] = {}
+
     for spec, message, rows in work:
         folder = _folder(spec, message["service"])
         mail = spec.kind == "mail"
         for number, row in enumerate(rows, 1):
-            done += 1
-            if progress and done % 25 == 0:
-                progress(done, total)
-            if done % SAVE_EVERY == 0:
-                db.connection.commit()
-            if row.get("_noise") == "pixel":
-                if row["_info"].get("dropped") != "tracking pixel":
-                    _record(db, row, None, {**row["_info"], "dropped": "tracking pixel"})  # type: ignore[arg-type]
+            if row.get("_noise") in ("pixel", "signature"):
                 continue
-            if row.get("_noise") == "signature":
-                continue  # linked to the first copy afterwards
             key = (row["sha256"], mail)
             if key in homes and homes[key][1] != id(row):
                 links.append((key, row))  # another message has the copy: link to it afterwards
@@ -510,40 +611,95 @@ def file_attachments(
                 spare = current.with_name(f"{current.stem}.spare{current.suffix}")
                 shutil.copyfile(current, spare)
                 current = spare
-            current_rel = _inside(current, out) if inside else None
-            was_rel = current_rel
+            prepared[id(row)] = (current, root, inside)
             extension = current.suffix.lower()
-            was: Optional[str] = None
-            info: dict[str, Any] = {}
             if convert_images and not inside and not mail and extension in TO_JPEG:
-                picture = _to_jpeg(current, message["local"])
-                if picture is None:
-                    filed.unconverted.append(row["original_filename"] or current.name)
-                elif isinstance(picture, Path):
-                    current.unlink()
-                    was, current, extension = extension, picture, ".jpg"
-                    info = {"converted_from": was, "to": ".jpg", "quality": JPEG_QUALITY}
-                    filed.converted += 1
+                tasks.append((id(row), "to_jpeg", current, message["local"], None))
             elif convert_images and not inside and not mail and extension in (".jpg", ".jpeg"):
-                if _date_jpeg(current, message["local"]):
-                    was, info = "dated", {"date_taken": "from the message"}
-                    filed.dated += 1
+                tasks.append((id(row), "date_jpeg", current, message["local"], None))
             elif make_playable and not mail and (extension in UNPLAYABLE or extension in ALSO_M4A):
                 older = current.with_suffix(PLAYABLE)  # a copy an earlier version made beside it
                 made = current.with_name(current.stem + ".converted" + PLAYABLE)
                 if inside and older.is_file() and _inside(older, out) not in taken:
                     os.replace(older, made)
-                if made.is_file() or _transcode(current, made):
-                    current.unlink()
-                    if current_rel:
-                        taken.pop(current_rel, None)
-                    was, current, extension = extension, made, PLAYABLE
-                    info = {"converted_from": was, "to": PLAYABLE}
-                    current_rel = None
-                    filed.playable_made += 1
-                elif extension in UNPLAYABLE:  # (an MP3 left as it is still plays)
-                    filed.unplayable.append(row["original_filename"] or current.name)
-                    filed.ffmpeg_missing = filed.ffmpeg_missing or not have_ffmpeg
+                if made.is_file():
+                    outcomes[id(row)] = ("transcode", True, made)
+                else:
+                    tasks.append((id(row), "transcode", current, None, made))
+
+    with _ExifToolSession() as exiftool:
+        def _run_conversion(
+            task: tuple[int, str, Path, Any, Optional[Path]],
+        ) -> tuple[int, str, Any, Optional[Path]]:
+            row_id, kind, src, local_time, dest = task
+            if kind == "to_jpeg":
+                return row_id, kind, _to_jpeg(src, local_time), None
+            if kind == "date_jpeg":
+                return row_id, kind, _date_jpeg(src, local_time, exiftool), None
+            assert dest is not None
+            return row_id, kind, _transcode(src, dest), dest
+
+        if workers > 1 and len(tasks) > 1:
+            with concurrent.futures.ThreadPoolExecutor(
+                max_workers=min(workers, len(tasks))
+            ) as pool:
+                for row_id, kind, res, dest in pool.map(_run_conversion, tasks):
+                    outcomes[row_id] = (kind, res, dest)
+        else:
+            for task in tasks:
+                row_id, kind, res, dest = _run_conversion(task)
+                outcomes[row_id] = (kind, res, dest)
+
+    for spec, message, rows in work:
+        folder = _folder(spec, message["service"])
+        mail = spec.kind == "mail"
+        for number, row in enumerate(rows, 1):
+            done += 1
+            if progress and done % 25 == 0:
+                progress(done, total)
+            if done % SAVE_EVERY == 0:
+                db.connection.commit()
+            if row.get("_noise") == "pixel":
+                if row["_info"].get("dropped") != "tracking pixel":
+                    _record(db, row, None, {**row["_info"], "dropped": "tracking pixel"})  # type: ignore[arg-type]
+                continue
+            prep = prepared.get(id(row))
+            if prep is None:
+                continue
+            current, root, inside = prep
+            current_rel = _inside(current, out) if inside else None
+            was_rel = current_rel
+            extension = current.suffix.lower()
+            was: Optional[str] = None
+            info: dict[str, Any] = {}
+            outcome = outcomes.get(id(row))
+            if outcome is not None:
+                kind, res, dest = outcome
+                if kind == "to_jpeg":
+                    if res is None:
+                        filed.unconverted.append(row["original_filename"] or current.name)
+                    elif isinstance(res, Path):
+                        current.unlink()
+                        was, current, extension = extension, res, ".jpg"
+                        info = {"converted_from": was, "to": ".jpg", "quality": JPEG_QUALITY}
+                        filed.converted += 1
+                elif kind == "date_jpeg":
+                    if res:
+                        was, info = "dated", {"date_taken": "from the message"}
+                        filed.dated += 1
+                elif kind == "transcode":
+                    assert dest is not None
+                    if res:
+                        current.unlink()
+                        if current_rel:
+                            taken.pop(current_rel, None)
+                        was, current, extension = extension, dest, PLAYABLE
+                        info = {"converted_from": was, "to": PLAYABLE}
+                        current_rel = None
+                        filed.playable_made += 1
+                    elif extension in UNPLAYABLE:  # (an MP3 left as it is still plays)
+                        filed.unplayable.append(row["original_filename"] or current.name)
+                        filed.ffmpeg_missing = filed.ffmpeg_missing or not have_ffmpeg
             if inside and row["_info"]:
                 again = _staged(row["sha256"], staging, staged_index)  # the same original, imported again
                 if again:

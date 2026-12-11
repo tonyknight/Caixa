@@ -50,7 +50,7 @@ Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest
 Files: `tools/chattr/src/chattr/filing.py`, `tools/chattr/src/chattr/commands.py`, `caixa/collectors/chattr.py`, `tools/chattr/tests/test_filing.py`.
 Notes: Add `workers: int = 1` to `file_attachments()` (passed from `commands.publish()`). Add lazy `_ExifToolSession` context manager (`exiftool -stay_open True -@ -`, guaranteed `-stay_open False`/wait/kill cleanup) and pass into `_date_jpeg()` so existing-EXIF undated JPEGs share 1 `exiftool` process. Run new image/audio conversions (`_to_jpeg`, `_transcode`, `_date_jpeg`) concurrently across up to `workers` threads on staged/spare files while keeping `_move()`, `taken`, `_free_name()`, `_record()`, and `db.commit()` serial on the main thread.
 Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_filing.py tests/test_attachment_pipeline.py tests/test_attachment_services.py tests/test_commands.py) && .venv/bin/python -m mypy --python-version 3.12 tools/chattr/src/chattr/filing.py tools/chattr/src/chattr/commands.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 

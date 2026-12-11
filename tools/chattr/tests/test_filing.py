@@ -907,3 +907,104 @@ def test_filing_again_skips_locate_glob_and_collision_probes_for_stationary_file
     moved = archive.file(make_playable=False)
     assert len(moved.moved) == 1
     assert any("People/Maria Silva/Voicemail/Attachments/" in f for f in archive.files())
+
+
+def test_multiple_exif_jpegs_reuse_single_exiftool_stay_open_session(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import subprocess
+    from PIL import Image
+    from chattr import filing
+
+    def jpeg_with_exif(tag_value: str) -> bytes:
+        img = Image.new("RGB", (8, 8), (10, 20, 30))
+        exif = Image.Exif()
+        exif[0x010F] = tag_value  # Make (EXIF present, no DateTimeOriginal)
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", exif=exif)
+        return buf.getvalue()
+
+    for idx in range(3):
+        archive.add(
+            ConversationRecord("iMessage", f"chat-exif-{idx}", name=ANA, participants=(ANA,)),
+            MessageRecord(
+                timestamp=_at(2024, 3, 1, 14, 5, idx),
+                sender=ANA,
+                sender_name=ANA,
+                attachments=(_blob(archive.staging, jpeg_with_exif(f"Cam-{idx}"), ".jpg", f"p{idx}.jpg"),),
+            ),
+        )
+
+    popen_cmds: list[list[str]] = []
+    procs: list[subprocess.Popen[Any]] = []
+    orig_popen = subprocess.Popen
+    exif_run_calls = 0
+    orig_run = subprocess.run
+
+    def spy_popen(cmd, *args, **kwargs):
+        popen_cmds.append(list(cmd) if isinstance(cmd, (list, tuple)) else [str(cmd)])
+        proc = orig_popen(cmd, *args, **kwargs)
+        procs.append(proc)
+        return proc
+
+    def spy_run(cmd, *args, **kwargs):
+        nonlocal exif_run_calls
+        if cmd and "exiftool" in str(cmd[0]):
+            exif_run_calls += 1
+        return orig_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", spy_popen)
+    monkeypatch.setattr(subprocess, "run", spy_run)
+
+    filed = archive.file()
+    assert filed.dated == 3
+    assert exif_run_calls == 0
+    assert len(popen_cmds) == 1
+    assert "-stay_open" in popen_cmds[0] and "True" in popen_cmds[0]
+    assert procs[0].poll() is not None  # session cleanly closed
+    files = archive.files()
+    assert len(files) == 3
+    assert all(_taken(archive.out / f) == f"2024:03:01 14:05:0{i}" for i, f in enumerate(sorted(files)))
+
+
+def test_file_attachments_runs_media_conversions_concurrently_with_workers(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import threading
+    from PIL import Image
+    from chattr import filing
+
+    for idx in range(4):
+        buf = io.BytesIO()
+        Image.new("RGB", (8, 8), (idx * 40, 10, 20)).save(buf, format="PNG")
+        archive.add(
+            ConversationRecord("iMessage", f"chat-par-{idx}", name=ANA, participants=(ANA,)),
+            MessageRecord(
+                timestamp=_at(2024, 3, 1, 16, 0, idx),
+                sender=ANA,
+                sender_name=ANA,
+                attachments=(_blob(archive.staging, buf.getvalue(), ".png", f"p{idx}.png"),),
+            ),
+        )
+
+    barrier = threading.Barrier(2, timeout=2.0)
+    entered = 0
+    lock = threading.Lock()
+    orig_to_jpeg = filing._to_jpeg
+
+    def barrier_to_jpeg(source: Path, taken: object) -> object:
+        nonlocal entered
+        with lock:
+            entered += 1
+            first_pair = entered <= 2
+        if first_pair:
+            barrier.wait()  # deadlocks unless >= 2 workers run _to_jpeg concurrently
+        return orig_to_jpeg(source, taken)
+
+    monkeypatch.setattr(filing, "_to_jpeg", barrier_to_jpeg)
+    with DatabaseManager(archive.database) as db:
+        filed = file_attachments(db, Renderer(db), archive.out, [archive.staging], workers=4)
+    assert filed.converted == 4
+    assert len(archive.files()) == 4
