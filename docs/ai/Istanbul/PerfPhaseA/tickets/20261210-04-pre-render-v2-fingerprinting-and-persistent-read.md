@@ -3,17 +3,17 @@ id: 20261210-04-pre-render-v2-fingerprinting-and-persistent-read
 title: Pre-render v2 fingerprinting and persistent read-only worker pool
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: Pre-render v2 fingerprinting and persistent read-only worker pool complete
 parent:
 depends_on:
 - 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
+current_task:
 ---
 ## Description
 
@@ -21,11 +21,11 @@ Replace post-render context hashing with pre-render `"v2:"` input fingerprinting
 
 ## Acceptance criteria
 
-- [ ] `_page_fingerprint()` hashes all inputs affecting rendered HTML (`_templates`, `PageSpec` metadata, message hashes/versions, conversations, handles, attachments + playable state, reactions, summaries, `page_links`, `identity`, `identity_documents`, `relations`) with a `"v2:"` prefix before building contexts or data islands.
-- [ ] Unchanged pages skip `_message_page` / `_mail_page` / Jinja / island serialization completely.
-- [ ] Clean break (D2): legacy `v1` entries in `pages.fingerprints.json` without `"v2:"` trigger a one-time redraw and record `"v2:"`; subsequent runs skip unchanged pages.
-- [ ] `_draw_in_workers()` filters dirty pages in parent first, skips pool spawn when 0 or few pages are dirty, and uses `initializer=_init_worker` opening `DatabaseManager(..., read_only=True)` once per worker process.
-- [ ] Explicit tests verify invalidation for every input type and byte-identical HTML output between full and incremental renders.
+- [x] `_page_fingerprint()` hashes all inputs affecting rendered HTML (`_templates`, `PageSpec` metadata, message hashes/versions, conversations, handles, attachments + playable state, reactions, summaries, `page_links`, `identity`, `identity_documents`, `relations`) with a `"v2:"` prefix before building contexts or data islands.
+- [x] Unchanged pages skip `_message_page` / `_mail_page` / Jinja / island serialization completely.
+- [x] Clean break (D2): legacy `v1` entries in `pages.fingerprints.json` without `"v2:"` trigger a one-time redraw and record `"v2:"`; subsequent runs skip unchanged pages.
+- [x] `_draw_in_workers()` filters dirty pages in parent first, skips pool spawn when 0 or few pages are dirty, and uses `initializer=_init_worker` opening `DatabaseManager(..., read_only=True)` once per worker process.
+- [x] Explicit tests verify invalidation for every input type and byte-identical HTML output between full and incremental renders.
 
 ## Context
 
@@ -40,8 +40,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task:
 
 ### T01: Pre-render v2 input fingerprinting and single related lookup
 Files: `tools/chattr/src/chattr/pages.py`, `tools/chattr/tests/test_render_unchanged.py`.
@@ -57,10 +57,11 @@ Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Replaced post-render context hashing in `tools/chattr/src/chattr/pages.py` with pre-render `"v2:"` input fingerprinting (clean break per D2), deduplicated `relations.related(spec, up)` in `_message_page()`, filtered dirty pages in the parent before worker dispatch (skipping pool spawn below threshold / at zero dirty), and introduced `_init_worker` opening `DatabaseManager(..., read_only=True)` once per worker process for `_draw_share`.
+- **Files:** `tools/chattr/src/chattr/pages.py`, `tools/chattr/tests/test_render_unchanged.py`, `tools/chattr/tests/test_render_workers.py`.
+- **Errors:** Fixed one `index` variable type reuse error flagged by `mypy`; `tools/chattr/src/chattr/pages.py` now reports `5` pre-existing errors (down from `7`), `0` new errors, and `caixa` `mypy` holds at `41 errors in 16 files`.
+- **Verify:** `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_render_unchanged.py tests/test_render_workers.py tests/test_render_pages.py tests/test_rebuild.py)` -> `78 passed in 5.22s`.
+- **Review:** Clean (zero `caixa` imports in `tools/chattr/src/`, full byte-for-byte parity verified between incremental, fresh, and parallel worker renders).
 
 ## Notes
 
@@ -68,3 +69,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-10
 Completed T01: pre-render v2 input fingerprinting, clean break for v1 entries, single related lookup (76 passed).
+
+### 2026-12-10
+Completed T02 & review clean: parent dirty filtering + persistent read-only worker pool (78 passed, 0 new mypy errors).
