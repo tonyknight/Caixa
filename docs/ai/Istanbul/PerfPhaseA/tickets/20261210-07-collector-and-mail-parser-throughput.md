@@ -3,16 +3,16 @@ id: 20261210-07-collector-and-mail-parser-throughput
 title: Collector and mail parser throughput
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: Collector and mail parser throughput work complete
 parent:
 depends_on: []
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
+current_task:
 ---
 ## Description
 
@@ -20,10 +20,10 @@ Fix parser and mail verification throughput bottlenecks (Requirement R7): bulk i
 
 ## Acceptance criteria
 
-- [ ] `imessage_database_parser.py` loads attachments in bulk (1 connection, not per message) and caches `_enhance_contact_name` and `_generate_chat_name` per handle/chat.
-- [ ] `google_voice_parser.py` and `voicemail_parser.py` cache directory contents once instead of calling `.glob()` per attachment.
-- [ ] `mbox_parser.py` reads the `From ` envelope from raw bytes without calling `box.get_message(key)`, avoids reading/pickling full raw bytes into worker IPC, and decodes/hashes inline attachments once (not twice across `_content_ids` + `_attachments`).
-- [ ] `caixa/mail/write.py` verifies written `.part` files using contiguous chunk ranges (not strided `[i::count]` slicing) and filters `wanted` positions in SQL.
+- [x] `imessage_database_parser.py` loads attachments in bulk (1 connection, not per message) and caches `_enhance_contact_name` and `_generate_chat_name` per handle/chat.
+- [x] `google_voice_parser.py` and `voicemail_parser.py` cache directory contents once instead of calling `.glob()` per attachment.
+- [x] `mbox_parser.py` reads the `From ` envelope from raw bytes without calling `box.get_message(key)`, avoids reading/pickling full raw bytes into worker IPC, and decodes/hashes inline attachments once (not twice across `_content_ids` + `_attachments`).
+- [x] `caixa/mail/write.py` verifies written `.part` files using contiguous chunk ranges (not strided `[i::count]` slicing) and filters `wanted` positions in SQL.
 
 ## Context
 
@@ -37,8 +37,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task:
 
 ### T01: Bulk iMessage attachments, contact/chat caches, and GV/Voicemail directory caches
 Files: `tools/chattr/src/chattr/parsers/imessage_database_parser.py`, `tools/chattr/src/chattr/parsers/google_voice_parser.py`, `tools/chattr/src/chattr/parsers/voicemail_parser.py`, `tools/chattr/tests/test_imessage_attachments.py`, `tools/chattr/tests/test_google_voice_parser.py`, `tools/chattr/tests/test_voicemail_parser.py`.
@@ -54,10 +54,11 @@ Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_mail_write.
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Eliminated per-message attachment DB connections and repeated contact/chat formatting in `iMessageDatabaseParser`, replaced `.glob()` calls in `GoogleVoiceParser` and `VoicemailParser` with `os.scandir`/`os.walk` directory caches, replaced `mailbox.mbox` full-message loading and raw IPC byte pickling in `MboxParser` with single-pass `_scan_mbox` offset ranges and single-pass `_extract_attachments()` decoding, and switched `caixa/mail/write.py` to chunked SQL position filtering and contiguous range verification.
+- **Files:** `tools/chattr/src/chattr/parsers/{imessage_database_parser,google_voice_parser,voicemail_parser,mbox_parser}.py`, `caixa/mail/write.py`, `tools/chattr/tests/{test_imessage_attachments,test_google_voice_parser,test_voicemail_parser,test_mbox_accounts}.py`, `tests/test_mail_write.py`.
+- **Errors:** Fixed reused `entries`/`matches` local variable names flagged by `mypy` in `voicemail_parser.py`; `mypy` reports `0` errors across all four modified Chattr parsers and `caixa/mail/write.py`, while `caixa` holds at `41 errors in 16 files`.
+- **Verify:** T01 (`113 passed`, `0` mypy errors), T02 (`test_mail_write.py` + `test_mail_scale.py` -> `14 passed, 1 deselected`; Chattr `test_mbox_threads.py`, `test_mbox_accounts.py`, `test_noisy_mbox.py` -> `35 passed in 1.99s`; `0` new mypy errors).
+- **Review:** Clean (zero `caixa` imports in `tools/chattr/src/chattr/parsers/`, diff scoped cleanly to R7).
 
 ## Notes
 
@@ -65,3 +66,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-10
 Completed T01: bulk iMessage attachments, contact/chat caches, and GV/Voicemail os.scandir caches (113 passed, 0 mypy errors).
+
+### 2026-12-10
+Completed T02 & review clean: offset-based MboxParser, single-pass attachments/CIDs, and contiguous mail/write.py checks (14 Caixa + 35 Chattr passed, 0 new mypy errors).
