@@ -967,3 +967,101 @@ def test_names_to_match_is_a_view_only_caixa_shows(full_archive, tmp_path: Path)
         '<a class="child" href="#names"' not in plain
         and '<section class="list" id="names"' not in plain
     )
+
+
+def test_stats_uses_sqlite_attachment_size_without_stat_and_falls_back_when_null(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import datetime, timezone
+
+    from chattr import pages
+    from chattr.records import AttachmentRecord, ConversationRecord, MessageRecord
+
+    db_path = tmp_path / "stats.sqlite"
+    out = tmp_path / "out"
+    media = tmp_path / "media"
+    media.mkdir()
+    shared_file = out / "People" / "Ana" / "WhatsApp" / "Attachments" / "a.jpg"
+    shared_file.parent.mkdir(parents=True)
+    shared_file.write_bytes(b"x" * 1024)
+    distinct_file = out / "People" / "Ana" / "WhatsApp" / "Attachments" / "b.jpg"
+    distinct_file.write_bytes(b"y" * 2048)
+
+    with DatabaseManager(db_path) as db:
+        db.upsert(
+            ConversationRecord(service="WhatsApp", source_id="ana", type="individual", name="Ana"),
+            [
+                MessageRecord(
+                    timestamp=datetime(2024, 3, 1, 10, 0, tzinfo=timezone.utc),
+                    sender="Ana",
+                    body="1",
+                    attachments=(
+                        AttachmentRecord(
+                            sha256="s1",
+                            original_filename="a.jpg",
+                            mime_type="image/jpeg",
+                            size=1024,
+                            storage_path="People/Ana/WhatsApp/Attachments/a.jpg",
+                        ),
+                    ),
+                ),
+                MessageRecord(
+                    timestamp=datetime(2024, 3, 1, 10, 1, tzinfo=timezone.utc),
+                    sender="Ana",
+                    body="2",
+                    attachments=(
+                        AttachmentRecord(
+                            sha256="s1",
+                            original_filename="a.jpg",
+                            mime_type="image/jpeg",
+                            size=1024,
+                            storage_path="People/Ana/WhatsApp/Attachments/a.jpg",
+                        ),
+                        AttachmentRecord(
+                            sha256="s2",
+                            original_filename="b.jpg",
+                            mime_type="image/jpeg",
+                            size=2048,
+                            storage_path="People/Ana/WhatsApp/Attachments/b.jpg",
+                        ),
+                        AttachmentRecord(
+                            sha256="px",
+                            original_filename="pixel.gif",
+                            mime_type="image/gif",
+                            size=999,
+                            storage_path=None,
+                        ),
+                    ),
+                ),
+            ],
+        )
+        db.commit()
+        renderer = Renderer(db)
+
+    site = pages._Site(renderer, out, [media])
+    stat_calls = 0
+    orig_stat = Path.stat
+
+    def spy_stat(self: Path, *args: object, **kwargs: object):
+        nonlocal stat_calls
+        if "Attachments" in str(self):
+            stat_calls += 1
+        return orig_stat(self, *args, **kwargs)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "stat", spy_stat)
+        stats = pages._stats(site)
+
+    assert stat_calls == 0
+    assert stats["files"] == "2"
+    assert stats["size"] == "3.0 KB"
+
+    # When size IS NULL in SQLite, _stats falls back to resolving & stat()ing the file
+    with DatabaseManager(db_path) as db:
+        db.connection.execute("UPDATE attachments SET size = NULL WHERE sha256 = 's2'")
+        db.commit()
+        renderer_null = Renderer(db)
+    site_null = pages._Site(renderer_null, out, [media])
+    stats_null = pages._stats(site_null)
+    assert stats_null["files"] == "2"
+    assert stats_null["size"] == "3.0 KB"

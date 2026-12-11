@@ -135,3 +135,131 @@ def test_chattr_publish_builds_renderer_and_draws_documents_once(
     assert renderer_calls == 1
     assert doc_calls == 1
     assert (box.root / "index.html").is_file()
+
+
+def _write_test_mbox(path: Path) -> None:
+    import email.message
+    import mailbox
+
+    box_file = mailbox.mbox(path)
+    try:
+        m = email.message.EmailMessage()
+        m["From"] = "Ana Costa <ana@example.com>"
+        m["To"] = "Maria Costa <maria@example.com>"
+        m["Subject"] = "Summer lunch"
+        m["Message-ID"] = "<perf-1@example.com>"
+        m["Date"] = "Fri, 01 Mar 2024 12:00:00 +0000"
+        m.set_content("Hi Maria, shall we meet next Saturday for lunch in Sintra?")
+        box_file.add(m)
+        box_file.flush()
+    finally:
+        box_file.close()
+
+
+def test_mail_import_with_summaries_and_cancellation_publishes_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from stub_server import StubServer
+
+    from caixa import summaries
+    from caixa.service import JobCancelled, Service
+
+    srv = StubServer()
+    srv.reply = {
+        "choices": [
+            {
+                "message": {
+                    "content": (
+                        "Ana wrote to Maria suggesting lunch next Saturday in Sintra and asking "
+                        "whether she would like to meet there together as planned earlier."
+                    )
+                }
+            }
+        ]
+    }
+    try:
+        box_root = tmp_path / "Box"
+        mbox = tmp_path / "family.mbox"
+        _write_test_mbox(mbox)
+
+        svc = Service(roots=[tmp_path])
+        svc.box_create(str(box_root), name="MailBox", owner="Maria Costa")
+        svc.call(
+            "settings.set",
+            {
+                "values": {
+                    "summaries.enabled": True,
+                    "summaries.provider": "endpoint",
+                    "summaries.endpoint": srv.endpoint,
+                    "summaries.model": "test-model",
+                }
+            },
+        )
+        try:
+            publish_calls = 0
+            orig_publish = chattr_mod._Chattr._publish
+
+            def counted_publish(self, b, s, progress):
+                nonlocal publish_calls
+                publish_calls += 1
+                return orig_publish(self, b, s, progress)
+
+            monkeypatch.setattr(chattr_mod._Chattr, "_publish", counted_publish)
+
+            read_job = svc.wait(
+                svc.call("mail.read", {"source": str(mbox), "account": "Gmail"})["id"], timeout=60
+            )
+            src_id = int(read_job["result"]["sources"][0]["source_id"])
+            svc.call("mail.choose", {"source": src_id, "addresses": ["ana@example.com"]})
+            done = svc.wait(svc.call("mail.import", {"source": src_id})["id"], timeout=120)
+            assert done["status"] == "done", done["error"]
+            assert done["result"]["summaries"]["written"] == 1
+            assert publish_calls == 1
+            ana_page = (box_root / "People" / "Ana Costa" / "Ana Costa.html").read_text(
+                encoding="utf-8"
+            )
+            assert "Summary written by test-model" in ana_page
+        finally:
+            svc.close()
+
+        # Cancellation during summarize must still publish once
+        box2 = tmp_path / "Box2"
+        svc2 = Service(roots=[tmp_path])
+        svc2.box_create(str(box2), name="MailBox2", owner="Maria Costa")
+        svc2.call(
+            "settings.set",
+            {
+                "values": {
+                    "summaries.enabled": True,
+                    "summaries.provider": "endpoint",
+                    "summaries.endpoint": srv.endpoint,
+                    "summaries.model": "test-model",
+                }
+            },
+        )
+        try:
+            cancel_publish_calls = 0
+
+            def counted_publish2(self, b, s, progress):
+                nonlocal cancel_publish_calls
+                cancel_publish_calls += 1
+                return orig_publish(self, b, s, progress)
+
+            def cancel_summaries(*_a: object, **_k: object) -> dict[str, object]:
+                raise JobCancelled("stopped")
+
+            monkeypatch.setattr(chattr_mod._Chattr, "_publish", counted_publish2)
+            monkeypatch.setattr(summaries, "run", cancel_summaries)
+            read_job = svc2.wait(
+                svc2.call("mail.read", {"source": str(mbox), "account": "Gmail"})["id"], timeout=60
+            )
+            src_id = int(read_job["result"]["sources"][0]["source_id"])
+            svc2.call("mail.choose", {"source": src_id, "addresses": ["ana@example.com"]})
+            done2 = svc2.wait(svc2.call("mail.import", {"source": src_id})["id"], timeout=120)
+            assert done2["status"] == "done", done2["error"]
+            assert cancel_publish_calls == 1
+            assert (box2 / "People" / "Ana Costa" / "Ana Costa.html").is_file()
+        finally:
+            svc2.close()
+    finally:
+        srv.close()

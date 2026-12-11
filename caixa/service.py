@@ -1644,6 +1644,12 @@ class Service:
                 )
             mail_write.extract(index, source, positions, target)
         collector = self._collector("mail")
+        publish_fn = getattr(collector, "publish_box", None)
+        want_summaries = (
+            bool(job["options"].get("summarize", True))
+            and summaries.ready({**settings.load(box), "summaries.enabled": True})
+            and callable(publish_fn)
+        )
         undo.begin(box, job["id"], "mail", job["source"])
         try:
             result = asdict(
@@ -1655,6 +1661,7 @@ class Service:
                         "workers": workers,
                         "folder": folder,
                         "translate": job["options"].get("translate", True),
+                        **({"publish": False} if want_summaries else {}),
                     },
                     progress,
                 )
@@ -1663,18 +1670,39 @@ class Service:
                 recorded = mail_records.record_mail(
                     master, mail_records.chattr_database(box), account, seen
                 )
-        finally:
+        except BaseException:
             undo.finish(box, job["id"])
             target.unlink(missing_ok=True)
+            raise
+        target.unlink(missing_ok=True)
         with mail_index.MailIndex.for_box(box) as index:  # what this import took, for Reduce
             index.connection.executemany(
                 "INSERT OR IGNORE INTO imported (source_id, position, job) VALUES (?, ?, ?)",
                 [(source, p, int(job["id"])) for p in positions],
             )
         warnings = list(result.get("warnings") or [])
-        result["summaries"] = self._summarize(
-            box, progress, warnings, after_import=True, wanted=job["options"].get("summarize", True)
-        )
+        if want_summaries and callable(publish_fn):
+            try:
+                result["summaries"] = self._summarize(
+                    box, progress, warnings, after_import=True, wanted=True, refresh=False
+                )
+            finally:
+                try:
+                    published = publish_fn(box, progress)
+                    result["pages"] = published.pages
+                    result["moved"] = list(published.moved)
+                    warnings = [*warnings, *published.warnings]
+                finally:
+                    undo.finish(box, job["id"])
+        else:
+            undo.finish(box, job["id"])
+            result["summaries"] = self._summarize(
+                box,
+                progress,
+                warnings,
+                after_import=True,
+                wanted=job["options"].get("summarize", True),
+            )
         result["warnings"] = warnings
         return {
             **result,
@@ -1705,6 +1733,7 @@ class Service:
         warnings: list[str],
         after_import: bool = False,
         wanted: bool = True,
+        refresh: bool = True,
     ) -> dict[str, Any]:
         """Write the summaries that are missing, then redraw the pages when any was written.
         After an import nothing here fails it: what went wrong is a warning, the entries show
@@ -1749,7 +1778,7 @@ class Service:
                 f"{outcome['model']}'s safety filter; {'their entries' if count != 1 else 'its entry'} "
                 "show the first words instead."
             )
-        if outcome["written"]:
+        if outcome["written"] and refresh:
             self._refresh_all(box, progress)  # the pages, with the summaries
         outcome["reason"] = (
             "failed" if outcome["error"] and not outcome["written"]

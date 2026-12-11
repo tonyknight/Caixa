@@ -51,7 +51,7 @@ Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_publis
 Files: `caixa/collectors/chattr.py`, `caixa/service.py`, `tools/chattr/src/chattr/pages.py`, `tests/test_perf_publish.py`, `tools/chattr/tests/test_render_pages.py`.
 Notes: Add `"publish"` option (`True` default) / `_sync_only()` and `publish_box()` to `_Chattr`; in `Service._mail_import()`, when summaries are wanted & ready and collector supports `publish_box()`, run `collector.run(..., {"publish": False})`, `record_mail`, `_summarize(..., refresh=False)` inside `try`, and single `collector.publish_box()` in `finally` before `undo.finish`. In `pages.py:_stats()`, sum SQLite `attachment["size"]` (deduplicated by `storage_path`) when `size is not None`, falling back to `site._file` + `stat().st_size` only when `size is None`.
 Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_publish.py tests/test_mail_service.py tests/test_summaries.py tests/test_undo.py && (cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_render_pages.py tests/test_render_unchanged.py tests/test_commands.py) && .venv/bin/python -m mypy --python-version 3.12 tools/chattr/src/chattr/pages.py tools/chattr/src/chattr/commands.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 

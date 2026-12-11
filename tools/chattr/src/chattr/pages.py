@@ -931,7 +931,7 @@ def _stats(site: _Site, extras: Optional[list[dict[str, Any]]] = None) -> dict[s
     """The dashboard: how much came from each source, and how much room its files take."""
     renderer = site.renderer
     sources: dict[str, dict[str, Any]] = {}
-    seen_files: set[Path] = set()
+    seen_files: set[str] = set()
     for message in renderer.messages.values():
         entry = sources.setdefault(
             message["service"],
@@ -952,10 +952,19 @@ def _stats(site: _Site, extras: Optional[list[dict[str, Any]]] = None) -> dict[s
         )
         entry["last"] = local if entry["last"] is None or local > entry["last"] else entry["last"]
         for attachment in renderer.attachments.get(message["id"], []):
-            file = site._file(attachment["storage_path"])
-            if file is None or file in seen_files:
+            storage_path = attachment["storage_path"]
+            if not storage_path or storage_path in seen_files:
                 continue
-            seen_files.add(file)
+            size = attachment.get("size")
+            if size is not None:
+                seen_files.add(str(storage_path))
+                entry["files"] += 1
+                entry["bytes"] += int(size)
+                continue
+            file = site._file(storage_path)
+            if file is None:
+                continue
+            seen_files.add(str(storage_path))
             entry["files"] += 1
             entry["bytes"] += file.stat().st_size
     rows = []

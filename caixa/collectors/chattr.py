@@ -596,7 +596,10 @@ class _Chattr:
         translated, said = (
             self._translate(box, settings, progress) if opts.get("translate") else (0, [])
         )
-        result = self._publish(box, settings, progress)
+        if opts.get("publish", True):
+            result = self._publish(box, settings, progress)
+        else:
+            result = self._sync_only(box, settings)
         result.translated = translated
         result.warnings[:0] = [*notes, *said]
         return result
@@ -666,6 +669,30 @@ class _Chattr:
                     "WHERE collector = 'chattr' AND file_path IS NOT NULL"
                 )
             }
+
+    def _sync_only(self, box: Box, settings: Settings) -> RunResult:
+        """Sync imported messages into the box's master without filing or drawing pages."""
+        db_path = commands.central_database(settings)
+        if not db_path.exists():
+            return RunResult()
+        with DatabaseManager(db_path, read_only=True) as db:
+            renderer = Renderer(db)
+            pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}
+            page_count = len(renderer.pages)
+        with box.master() as master:
+            synced = sync_chattr(master, db_path, pages)
+        unresolved = [f"{h.service}: {h.identifier}" for h in synced.unresolved]
+        return RunResult(
+            inserted=synced.inserted,
+            updated=synced.updated,
+            unchanged=synced.unchanged,
+            pages=page_count,
+            unresolved=unresolved,
+        )
+
+    def publish_box(self, box: Box, progress: Callable[[Progress], None]) -> RunResult:
+        """File attachments, draw every page and the index, and finish syncing the box."""
+        return self._publish(box, self._settings(box.work_dir("chattr")), progress)
 
     def _publish(
         self, box: Box, settings: Settings, progress: Callable[[Progress], None]
