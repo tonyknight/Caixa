@@ -139,3 +139,14 @@ def test_missing_or_broken_input_is_an_error(tmp_path: Path) -> None:
     broken.write_text("not sqlite")
     with pytest.raises(sqlite3.DatabaseError):
         VoicemailParser().parse(broken)
+
+
+def test_voicemail_database_entries_avoid_per_row_glob(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def forbid_glob(*_a: object, **_k: object) -> object:
+        raise AssertionError("VoicemailParser must use os.scandir cache rather than glob()")
+
+    monkeypatch.setattr(Path, "glob", forbid_glob)
+    recs = _records(VoicemailParser().parse(folder))
+    assert len(recs) == 2 and all(len(r.attachments) == 1 for r in recs)

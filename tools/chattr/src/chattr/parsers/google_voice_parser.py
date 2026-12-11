@@ -31,8 +31,8 @@ The page is read with a small tree built on the standard library's `html.parser`
 from __future__ import annotations
 
 import dataclasses
-import glob
 import mimetypes
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -204,6 +204,7 @@ class GoogleVoiceParser(BaseParser):
         self.owner = owner
         self.aliases = aliases or {}
         self.attachments_dir = Path(attachments_dir) if attachments_dir else None
+        self._dir_cache: dict[Path, tuple[dict[str, Path], dict[str, list[Path]]]] = {}
 
     # --- BaseParser -------------------------------------------------------------------------
 
@@ -215,10 +216,33 @@ class GoogleVoiceParser(BaseParser):
         names: dict[str, dict[str, Optional[str]]] = {}
         self._used: set[Path] = set()
         self._recordings: dict[int, Path] = {}  # a voicemail record (by identity) → its audio
+        self._dir_cache.clear()
+        html_pages: list[Path] = []
+        audio_candidates: list[Path] = []
+        for dirpath, _dirnames, filenames in os.walk(folder):
+            dpath = Path(dirpath)
+            exact: dict[str, Path] = {}
+            prefixes: dict[str, list[Path]] = {}
+            for filename in filenames:
+                fpath = dpath / filename
+                exact[filename] = fpath
+                lower = filename.lower()
+                if lower.endswith(".html"):
+                    html_pages.append(fpath)
+                else:
+                    idx = filename.find(".")
+                    while idx != -1:
+                        prefixes.setdefault(filename[:idx], []).append(fpath)
+                        idx = filename.find(".", idx + 1)
+                    if os.path.splitext(lower)[1] in _AUDIO_SUFFIXES:
+                        audio_candidates.append(fpath)
+            for matches in prefixes.values():
+                matches.sort()
+            self._dir_cache[dpath] = (exact, prefixes)
         found: list[tuple[list[_Person], MessageRecord]] = []
-        for page in sorted(folder.rglob("*.html")):
+        for page in sorted(html_pages):
             found.extend(self._page(page))
-        found.extend(self._loose_voicemail(folder))
+        found.extend(self._loose_voicemail(folder, sorted(audio_candidates)))
         if self.transcriber:
             found = self._transcribed(found)
         # A name that always goes with one number stands for that number where only the name is
@@ -383,29 +407,56 @@ class GoogleVoiceParser(BaseParser):
                 found.append(self._file(path))
         return tuple(found)
 
-    @staticmethod
-    def _beside(page: Path, source: str) -> Optional[Path]:
+    def _folder_index(self, folder: Path) -> tuple[dict[str, Path], dict[str, list[Path]]]:
+        cached = self._dir_cache.get(folder)
+        if cached is not None:
+            return cached
+        exact: dict[str, Path] = {}
+        prefixes: dict[str, list[Path]] = {}
+        if folder.is_dir():
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if not entry.is_file():
+                        continue
+                    p = Path(entry.path)
+                    exact[entry.name] = p
+                    if not entry.name.lower().endswith(".html"):
+                        idx = entry.name.find(".")
+                        while idx != -1:
+                            prefixes.setdefault(entry.name[:idx], []).append(p)
+                            idx = entry.name.find(".", idx + 1)
+        for matches in prefixes.values():
+            matches.sort()
+        self._dir_cache[folder] = (exact, prefixes)
+        return exact, prefixes
+
+    def _beside(self, page: Path, source: str) -> Optional[Path]:
         """The file a page links: Google leaves the extension off, and may escape the name."""
         if not source or "://" in source:
             return None
-        for name in dict.fromkeys((source, unquote(source))):
-            exact = page.parent / name
-            if exact.is_file():
-                return exact
-            matches = sorted(
-                f
-                for f in page.parent.glob(glob.escape(name) + ".*")
-                if f.is_file() and f.suffix.lower() != ".html"
-            )
+        for candidate in dict.fromkeys((source, unquote(source))):
+            rel_dir, sep, leaf = candidate.rpartition("/")
+            folder = page.parent / rel_dir if sep else page.parent
+            exact, prefixes = self._folder_index(folder)
+            direct = exact.get(leaf)
+            if direct is not None:
+                return direct
+            matches = prefixes.get(leaf)
             if matches:
                 return matches[0]
         return None
 
-    def _loose_voicemail(self, folder: Path) -> list[tuple[list[_Person], MessageRecord]]:
+    def _loose_voicemail(
+        self, folder: Path, candidates: Optional[list[Path]] = None
+    ) -> list[tuple[list[_Person], MessageRecord]]:
         """Voicemail recordings that no page carried, read from their names:
         `Mary Afraimi - Voicemail - 2021-01-06T18_05_49Z.mp3`."""
+        if candidates is None:
+            candidates = sorted(
+                p for p in folder.rglob("*") if p.suffix.lower() in _AUDIO_SUFFIXES
+            )
         result = []
-        for path in sorted(p for p in folder.rglob("*") if p.suffix.lower() in _AUDIO_SUFFIXES):
+        for path in candidates:
             parts = path.stem.split(" - ")
             stamp = _STAMP.match(parts[-1]) if len(parts) >= 3 else None
             if path in self._used or not stamp or parts[-2].strip().lower() != "voicemail":
