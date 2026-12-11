@@ -400,3 +400,65 @@ def test_enrich_header_normalizes_document_text_once_and_caches_author_knowledge
     assert res["done"] == 3
     assert loads == 1
 
+
+def test_vector_search_close_uses_argpartition_and_deduplicates_pages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import numpy as np
+    from caixa.documents import search as doc_search
+
+    box = Box.create(tmp_path / "Box", name="Our box")
+    with box.master() as master:
+        for doc_idx in range(12):
+            rec = records.DocumentRecord(
+                format="pdf",
+                original_filename=f"doc{doc_idx}.pdf",
+                source_sha256=f"{doc_idx + 10:064x}",
+                size=10,
+                file_path=f"Documents/PDF/Unrecognized/doc{doc_idx}.pdf",
+                archived_sha256=f"{doc_idx + 10:064x}",
+                pages=2,
+            )
+            item_id, _ = records.save_document(master, rec, None)
+            records.set_pages(master, item_id, [records.PageText(1, f"text {doc_idx}", "pdf", "text", 1.0)])
+            for chunk_idx in range(4):
+                # Give doc 9 highest score, doc 3 second highest, etc.
+                angle = 0.05 * doc_idx + 0.002 * chunk_idx
+                if doc_idx == 9:
+                    vec = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+                elif doc_idx == 3:
+                    vec = np.array([0.95, 0.31225, 0.0, 0.0], dtype=np.float32)
+                else:
+                    vec = np.array([max(0.3, 0.85 - angle * 0.5), 0.5, 0.1, 0.0], dtype=np.float32)
+                vec = vec / np.linalg.norm(vec)
+                master.connection.execute(
+                    "INSERT INTO chunks (item_id, page, start, end, text, embedding, embedding_model) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        item_id,
+                        1,
+                        chunk_idx * 10,
+                        (chunk_idx + 1) * 10,
+                        f"passage {doc_idx}-{chunk_idx}",
+                        vec.tobytes(),
+                        "test-model",
+                    ),
+                )
+        master.commit()
+
+    calls = 0
+    real_argpartition = np.argpartition
+
+    def tracking_argpartition(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return real_argpartition(*args, **kwargs)
+
+    monkeypatch.setattr(np, "argpartition", tracking_argpartition)
+    with box.master(read_only=True) as master:
+        hits = doc_search._close(master, [1.0, 0.0, 0.0, 0.0], "test-model", [], [], most=3)
+    assert len(hits) == 3
+    assert hits[0]["original_filename"] == "doc9.pdf"
+    assert hits[1]["original_filename"] == "doc3.pdf"
+    assert calls >= 1
+

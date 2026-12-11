@@ -177,3 +177,37 @@ def test_a_mac_without_apple_silicon_is_told_at_once(mac: _Calls) -> None:
     found = apple.check()
     assert found["ready"] is False and found["reason"] == "not_eligible"
     assert not any("build" in c or c[-1] == "--version" for c, _ in mac.seen)
+
+
+def test_helper_timeout_and_bad_json_never_leak_worker_slots(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    script = tmp_path / "flaky_helper.py"
+    script.write_text(
+        "import json, sys, time\n"
+        "for line in sys.stdin:\n"
+        "    req = json.loads(line)\n"
+        "    prompt = req.get('prompt', '')\n"
+        "    if prompt == 'HANG':\n"
+        "        time.sleep(10)\n"
+        "    elif prompt == 'GARBAGE':\n"
+        "        sys.stdout.write('{not valid json\\n')\n"
+        "        sys.stdout.flush()\n"
+        "    else:\n"
+        "        sys.stdout.write(json.dumps({'id': req['id'], 'text': 'ok:' + prompt}) + '\\n')\n"
+        "        sys.stdout.flush()\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(
+        apple.OVERRIDE, f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"
+    )
+    with apple.AppleIntelligence(workers=1, timeout=0.25) as model:
+        with pytest.raises(TranslationError, match="timed out"):
+            model.chat([{"role": "user", "content": "HANG"}])
+        # Slot must still be usable immediately after timeout (no leak / deadlock)
+        assert model.chat([{"role": "user", "content": "after timeout"}])[0] == "ok:after timeout"
+
+        # Malformed JSON from helper must also drop that broken helper without leaking the slot
+        with pytest.raises(TranslationError):
+            model.chat([{"role": "user", "content": "GARBAGE"}])
+        assert model.chat([{"role": "user", "content": "after garbage"}])[0] == "ok:after garbage"

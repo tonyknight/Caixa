@@ -213,22 +213,37 @@ def _close(
     usable = [i for i, v in enumerate(vectors) if v.shape == query.shape]
     if not usable:
         return []
+    if most <= 0:
+        return []
     scores = np.vstack([vectors[i] for i in usable]) @ (
         query / (float(np.linalg.norm(query)) or 1.0)
     )
-    best: dict[tuple[str, int], dict[str, Any]] = {}
-    for at in np.argsort(-scores):
-        score = float(scores[at])
-        if score < CLOSEST or len(best) >= most:
-            break
-        row = dict(rows[usable[int(at)]])
-        key = (str(row["item_id"]), int(row["page"]))
-        if key in best:
-            continue
-        passage = " ".join(str(row.pop("passage") or "").split())
-        row.pop("embedding")
-        cut = passage[:PASSAGE] + (ELLIPSIS if len(passage) > PASSAGE else "")
-        best[key] = {**row, "snippet": cut, "rank": -score, "semantic": True}
+    k = min(len(scores), max(most * 4, most + 32))
+    if k < len(scores):
+        top = np.argpartition(scores, -k)[-k:]
+        order = top[np.argsort(-scores[top], kind="mergesort")]
+    else:
+        order = np.argsort(-scores, kind="mergesort")
+
+    def collect(indices: Any) -> dict[tuple[str, int], dict[str, Any]]:
+        found: dict[tuple[str, int], dict[str, Any]] = {}
+        for at in indices:
+            score = float(scores[at])
+            if score < CLOSEST or len(found) >= most:
+                break
+            row = dict(rows[usable[int(at)]])
+            key = (str(row["item_id"]), int(row["page"]))
+            if key in found:
+                continue
+            passage = " ".join(str(row.pop("passage") or "").split())
+            row.pop("embedding")
+            cut = passage[:PASSAGE] + (ELLIPSIS if len(passage) > PASSAGE else "")
+            found[key] = {**row, "snippet": cut, "rank": -score, "semantic": True}
+        return found
+
+    best = collect(order)
+    if k < len(scores) and len(best) < most and len(order) > 0 and float(scores[order[-1]]) >= CLOSEST:
+        best = collect(np.argsort(-scores, kind="mergesort"))
     return list(best.values())
 
 

@@ -27,6 +27,7 @@ import json
 import os
 import queue
 import re
+import select
 import shlex
 import shutil
 import subprocess
@@ -228,37 +229,82 @@ def check(build: bool = True) -> dict[str, Any]:
 class _Helper:
     """One running helper: a request in, its answer out, one at a time."""
 
-    def __init__(self, command: list[str]) -> None:
+    def __init__(self, command: list[str], timeout: float = 120.0) -> None:
+        self.timeout = max(0.05, float(timeout))
         self.process = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            bufsize=1,
+            text=False,
+            bufsize=0,
         )
+        self._buf = bytearray()
+
+    def _readline(self, deadline: float) -> bytes:
+        assert self.process.stdout is not None
+        fd = self.process.stdout.fileno()
+        while True:
+            newline = self._buf.find(b"\n")
+            if newline >= 0:
+                line = bytes(self._buf[: newline + 1])
+                del self._buf[: newline + 1]
+                return line
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TranslationError(
+                    f"{NAME} timed out after {self.timeout:g}s."
+                )
+            ready, _, _ = select.select([fd], [], [], remaining)
+            if not ready:
+                raise TranslationError(
+                    f"{NAME} timed out after {self.timeout:g}s."
+                )
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                if not self._buf:
+                    return b""
+                line = bytes(self._buf)
+                self._buf.clear()
+                return line
+            self._buf.extend(chunk)
 
     def ask(self, request: dict[str, Any]) -> dict[str, Any]:
         assert self.process.stdin is not None and self.process.stdout is not None
         try:
-            self.process.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
+            payload = (json.dumps(request, ensure_ascii=False) + "\n").encode("utf-8")
+            self.process.stdin.write(payload)
             self.process.stdin.flush()
-            line = self.process.stdout.readline()
+            raw = self._readline(time.monotonic() + self.timeout)
+        except TranslationError:
+            raise
         except (OSError, ValueError) as error:
-            raise TranslationError(f"Apple Intelligence stopped answering: {error}") from error
-        if not line:
-            raise TranslationError("Apple Intelligence stopped answering.")
-        answer: dict[str, Any] = json.loads(line)
+            raise TranslationError(f"{NAME} stopped answering: {error}") from error
+        if not raw:
+            raise TranslationError(f"{NAME} stopped answering.")
+        try:
+            answer: dict[str, Any] = json.loads(raw.decode("utf-8", "replace"))
+        except ValueError as error:
+            raise TranslationError(f"{NAME} sent invalid JSON: {error}") from error
+        if not isinstance(answer, dict):
+            raise TranslationError(f"{NAME} sent an unexpected reply.")
         return answer
 
     def close(self) -> None:
+        for stream in (self.process.stdin, self.process.stdout):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
         try:
-            if self.process.stdin:
-                self.process.stdin.close()
-            self.process.wait(timeout=5)
+            self.process.wait(timeout=2)
         except (OSError, subprocess.SubprocessError):
             self.process.kill()
+            try:
+                self.process.wait(timeout=2)
+            except (OSError, subprocess.SubprocessError):
+                pass
 
 
 class AppleIntelligence:
@@ -272,9 +318,12 @@ class AppleIntelligence:
     model = NAME
     api_key = None
 
-    def __init__(self, workers: int = 4, target_language: str = "English") -> None:
+    def __init__(
+        self, workers: int = 4, target_language: str = "English", timeout: float = 120.0
+    ) -> None:
         self.workers = max(1, int(workers))
         self.target_language = target_language
+        self.timeout = max(0.05, float(timeout))
         self.retries = 0
         self._idle: queue.Queue[_Helper] = queue.Queue()
         self._all: list[_Helper] = []
@@ -290,7 +339,7 @@ class AppleIntelligence:
     def _take(self) -> _Helper:
         with self._lock:
             if self._idle.empty() and len(self._all) < self.workers:
-                started = _Helper(helper())
+                started = _Helper(helper(), timeout=self.timeout)
                 self._all.append(started)
                 return started
         return self._idle.get()
@@ -319,8 +368,8 @@ class AppleIntelligence:
         one = self._take()
         try:
             answer = one.ask(request)
-        except TranslationError:
-            with self._lock:  # a helper that stopped is not lent again
+        except BaseException:
+            with self._lock:  # a helper that stopped or timed out is not lent again
                 if one in self._all:
                     self._all.remove(one)
             one.close()
