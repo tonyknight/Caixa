@@ -140,6 +140,14 @@ def _find(text: str, needle: str) -> Optional[tuple[int, int]]:
     return start, end
 
 
+def contains_words(plain_text: str, needle: str) -> bool:
+    """Whether `needle` occurs as whole words in already `_plain()`-normalized `plain_text`."""
+    folded = _plain(needle)
+    if not folded:
+        return False
+    return re.search(rf"(?<!\w){re.escape(folded)}(?!\w)", plain_text) is not None
+
+
 def _valid(year: int, month: int, day: int = 1) -> bool:
     try:
         _date(year, month, day)

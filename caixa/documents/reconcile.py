@@ -550,6 +550,7 @@ def reconcile_document(
     pages: Mapping[int, str],
     ai_ok: bool,
     doc: Optional[Document] = None,
+    knowledge: Optional[Any] = None,
 ) -> list[tuple[str, str]]:
     """Decide and apply for one document (see `decide` and `apply_decision`); the session log
     gets the decision's trail and where the document ended up."""
@@ -559,12 +560,15 @@ def reconcile_document(
     from caixa.documents.archive import UNRECOGNIZED
 
     document = records.get_document(master, item_id)
-    from caixa.documents import author_knowledge
+    if knowledge is None:
+        from caixa.documents import author_knowledge
+
+        knowledge = author_knowledge.load(box)
 
     decision = decide(
         document["fields"], pages, known_authors(master), ai_ok,
         fallback_title=Path(str(document["original_filename"])).stem,
-        knowledge=author_knowledge.load(box),
+        knowledge=knowledge,
     )  # fmt: skip
     moves = apply_decision(box, master, item_id, decision)
     record = records.load_record(master, item_id)

@@ -19,11 +19,11 @@ subtasks:
 - id: T02
   title: Non-blocking in_parallel(ordered=True) refill and enrich._header() NFKD &
     author knowledge cache
-  status: in-progress
+  status: done
 - id: T03
   title: OpenAICompatibleTranslator keep-alive, AppleIntelligence timeout/slot safety,
     and np.argpartition search
-  status: todo
+  status: in-progress
 ---
 ## Description
 
@@ -45,13 +45,13 @@ Speed up PDF import/OCR/validation, local AI enrichment, Apple Intelligence help
 ## Subtasks
 
 - [x] T01: PDF pre-OCR dedup, cached `ocr.tools()`, targeted `validate.py`, `library/analyze.py`, single-hash organized import
-- [ ] T02: Non-blocking `in_parallel(ordered=True)` refill & `enrich._header()` NFKD + author-knowledge cache
+- [x] T02: Non-blocking `in_parallel(ordered=True)` refill & `enrich._header()` NFKD + author-knowledge cache
 - [ ] T03: `OpenAICompatibleTranslator` keep-alive, `apple_intelligence.py` timeout/slot safety, `np.argpartition` search
 
 ## Implementation plan
 
 Status: approved
-Current task: T02
+Current task: T03
 
 ### T01: PDF pre-OCR dedup, cached `ocr.tools()`, targeted `validate.py`, `library/analyze.py`, single-hash organized import
 1. `caixa/documents/records.py`: Add `find_by_sources(master, sha256s)` chunked `IN` batch lookup (`{source_sha256: item_id}`).
@@ -80,3 +80,4 @@ Current task: T02
 ## Notes
 
 - 2026-12-10: T01 done — 105 passed across test_perf_pdf_ai, test_pdf_collector, test_pdf_ocr, test_pdf_validate, test_documents_named_import, test_library_analyze; mypy held at 41 pre-existing errors. Starting T02.
+- 2026-12-10: T02 done — 113 passed across test_perf_pdf_ai, test_parallel, test_documents_enrich, test_documents_reconcile; mypy held at 41 pre-existing errors. Starting T03.

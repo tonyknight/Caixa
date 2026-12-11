@@ -276,3 +276,127 @@ def test_organized_only_import_avoids_duplicate_disk_hashes(
     assert result.inserted == 1 and result.originals_removed == 1
     assert examine_hashes == 1
     assert archive_hashes == 0
+
+
+def test_in_parallel_ordered_refills_workers_while_head_is_blocked() -> None:
+    import threading
+    import time
+    from concurrent.futures import Future
+
+    from caixa.parallel import in_parallel
+
+    gate = threading.Event()
+    started: list[int] = []
+    saved: list[int] = []
+    lock = threading.Lock()
+
+    def ask(item: int) -> int:
+        with lock:
+            started.append(item)
+        if item == 0:
+            assert gate.wait(timeout=3.0), "item 0 timed out waiting for worker refill"
+        else:
+            time.sleep(0.01)
+            with lock:
+                if 2 in started:
+                    gate.set()
+        return item
+
+    def save(item: int, future: "Future[int]") -> None:
+        saved.append(future.result())
+
+    in_parallel(range(4), ask, save, workers=2, ordered=True)
+    assert saved == [0, 1, 2, 3]
+    assert 2 in started  # item 2 started while item 0 was still blocked on worker 0
+
+
+def test_enrich_header_normalizes_document_text_once_and_caches_author_knowledge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from caixa import settings
+    from caixa.documents import author_knowledge, enrich, evidence
+
+    doc = enrich.DocumentInput(
+        filename="statement.pdf",
+        properties={},
+        pages=[(1, "Statement from Banco Atlântico"), (2, "Page two text")],
+        page_count=2,
+        authors=[f"Author {i}" for i in range(25)] + ["Banco Atlântico"],
+        accepted=["Accepted One", "Banco Atlântico"],
+    )
+
+    body_find_calls = 0
+    real_find = evidence._find
+
+    def counting_find(*args: Any, **kwargs: Any) -> Any:
+        nonlocal body_find_calls
+        if args and "Statement from Banco Atlântico" in str(args[0]):
+            body_find_calls += 1
+        return real_find(*args, **kwargs)
+
+    monkeypatch.setattr(evidence, "_find", counting_find)
+    text_plain_calls = 0
+    real_plain = evidence._plain
+
+    def counting_plain(text: str) -> str:
+        nonlocal text_plain_calls
+        if "Statement from Banco Atlântico" in text:
+            text_plain_calls += 1
+        return real_plain(text)
+
+    monkeypatch.setattr(evidence, "_plain", counting_plain)
+    header1 = enrich._header(doc, "all of them")
+    header2 = enrich._header(doc, "second look")
+    assert "Banco Atlântico" in header1 and "Banco Atlântico" in header2
+    assert body_find_calls == 0
+    assert text_plain_calls == 1
+
+    # Also verify author_knowledge.load is called once per enrich_documents() run across multiple docs
+    box = Box.create(tmp_path / "Box", name="Our box")
+    settings.save(box, {"documents.enrich": False})
+    with box.master() as master:
+        for i in range(3):
+            rec = records.DocumentRecord(
+                format="pdf",
+                original_filename=f"doc{i}.pdf",
+                source_sha256=f"{i + 1:064x}",
+                size=10,
+                file_path=f"Documents/PDF/Unrecognized/doc{i}.pdf",
+                archived_sha256=f"{i + 1:064x}",
+                pages=1,
+            )
+            item_id, _ = records.save_document(master, rec, None)
+            records.set_pages(master, item_id, [records.PageText(1, "Body text", "pdf", "text", 1.0)])
+        master.commit()
+
+    loads = 0
+    real_load = author_knowledge.load
+
+    def counting_load(b: object) -> Any:
+        nonlocal loads
+        loads += 1
+        return real_load(b)
+
+    monkeypatch.setattr(author_knowledge, "load", counting_load)
+
+    class FakeClient:
+        model = "fake"
+
+        def chat(self, messages: Any, **kwargs: Any) -> tuple[str, dict[str, Any]]:
+            return (
+                '{"type":"bill","category":"financial","title":"Bill","author":{"name":null,"evidence":null,"page":null},'
+                '"date":{"value":null,"kind":"issue","evidence":null,"page":null},"other_dates":[],"tags":[],'
+                '"summary":"One bill.","filename_conflicts":[]}',
+                {},
+            )
+
+    settings.save(box, {"documents.enrich": True, "workers": 1})
+    monkeypatch.setattr(
+        enrich,
+        "provider",
+        lambda values, reading=True: (FakeClient(), {"provider": "endpoint", "model": "fake", "budget": 4000}),
+    )
+    res = enrich.enrich_documents(box)
+    assert res["done"] == 3
+    assert loads == 1
+
