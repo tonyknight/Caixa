@@ -57,7 +57,7 @@ Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_querie
 Files: `caixa/collectors/inputs.py`, `tools/chattr/src/chattr/blobs.py`, `tools/chattr/src/chattr/records.py`, `tools/chattr/src/chattr/parsers/google_voice_parser.py`, `tools/chattr/src/chattr/parsers/voicemail_parser.py`, `tests/test_perf_queries.py`, `tools/chattr/tests/test_records.py`.
 Notes: Replace `Path.read_bytes()` with streaming 1 MiB chunk SHA-256 (`sha256_file`) and `blobs.store_file_by_hash` where staging files from disk.
 Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_queries.py tests/test_input_diagnostics.py && (cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_records.py tests/test_google_voice_parser.py tests/test_voicemail_parser.py tests/test_blobs_race.py)`
-- [ ] done
+- [x] done
 
 ## Completion report
 

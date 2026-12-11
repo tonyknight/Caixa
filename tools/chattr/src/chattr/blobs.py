@@ -46,6 +46,15 @@ def _place(target: Path, write: Callable[[Path], object]) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def sha256_file(path: Union[str, Path], chunk_size: int = 1 << 20) -> str:
+    """Return the hex SHA-256 digest of `path`, read in fixed-size chunks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def store_file_by_hash(root: Union[str, Path], source: Union[str, Path], digest: str) -> str:
     """Copy the file `source` (whose SHA-256 is `digest`) under its hash; returns the path relative
     to `root`. The file is copied, never moved, and never read into memory whole."""

@@ -357,3 +357,26 @@ def test_maintenance_rows_uses_grouped_aggregation_and_correct_counts(tmp_path: 
         # Grouped aggregation instead of scalar correlated subqueries in SELECT list
         sql_lower = queries[0].lower()
         assert "group by" in sql_lower
+
+
+def test_unpack_streams_sha256_without_read_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+    import zipfile
+
+    from caixa.collectors import inputs
+
+    archive = tmp_path / "export.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("chat/message.txt", "hello world\n" * 1024)
+    with open(archive, "rb") as handle:
+        expected_prefix = hashlib.sha256(handle.read()).hexdigest()[:10]
+
+    def fail_read_bytes(_self: Path) -> bytes:
+        raise AssertionError("unpack should stream SHA-256 rather than calling Path.read_bytes()")
+
+    monkeypatch.setattr(Path, "read_bytes", fail_read_bytes)
+    out = inputs.unpack(archive, tmp_path / "work")
+    assert out.name == f"export-{expected_prefix}"
+    assert (out / "chat" / "message.txt").is_file()

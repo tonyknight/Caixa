@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import dataclasses
 import glob
-import hashlib
 import mimetypes
 import re
 from dataclasses import dataclass, field
@@ -492,11 +491,16 @@ class GoogleVoiceParser(BaseParser):
         return ()
 
     def _file(self, path: Path) -> AttachmentRecord:
-        data = path.read_bytes()
-        if self.attachments_dir:
-            digest, relative = blobs.store_by_hash(self.attachments_dir, data, path.suffix)
-        else:
-            digest, relative = hashlib.sha256(data).hexdigest(), None
+        digest = blobs.sha256_file(path)
+        relative = (
+            blobs.store_file_by_hash(self.attachments_dir, path, digest)
+            if self.attachments_dir
+            else None
+        )
         return AttachmentRecord(
-            digest, path.name, mimetypes.guess_type(path.name)[0], len(data), relative
+            digest,
+            path.name,
+            mimetypes.guess_type(path.name)[0],
+            path.stat().st_size,
+            relative,
         )
