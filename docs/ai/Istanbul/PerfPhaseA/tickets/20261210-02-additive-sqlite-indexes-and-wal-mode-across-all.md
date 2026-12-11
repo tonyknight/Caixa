@@ -11,8 +11,7 @@ notes: ''
 parent:
 depends_on: []
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
 ---
 ## Description
 
@@ -38,8 +37,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task: 
 
 ### T01: Master Migration 11, read-only v10 tolerance, JobStore WAL, and Library index
 Files: `caixa/schema.py` (`MIGRATION_11`, `MIN_READ_VERSION = 10`), `caixa/master.py` (`MIN_READ_VERSION <= version <= CURRENT_VERSION` on read-only open + 30s timeout), `caixa/jobs.py` (WAL mode), `caixa/library/store.py` (`proposals_by_state_confidence` index + 30s timeout), `tests/test_perf_migrations.py` (new).
@@ -51,7 +50,7 @@ Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_migrat
 Files: `tools/chattr/src/chattr/schema.py` (`MIGRATION_7`: `attachments_by_message`, `attachments_by_sha`), `tools/chattr/src/chattr/database_manager.py` (`read_only: bool = False`, `timeout=30`, WAL on writable opens), `tools/chattr/tests/test_schema.py`, `caixa/mail/index.py` (non-destructive `mails_by_sha256` & `mails_by_sender_address` + WAL + `timeout=30`), `tests/test_perf_migrations.py`.
 Notes: Verify pre-Phase-A `chattr.sqlite` (v6) upgrades cleanly to v7 + WAL, `DatabaseManager(..., read_only=True)` reads v6 and v7 without mutating files, and pre-Phase-A `mail/index.sqlite` (v4 with rows) adds indexes in-place without dropping tables.
 Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_perf_migrations.py tests/test_mail_index.py && (cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_schema.py tests/test_store.py)`
-- [ ] done
+- [x] done
 
 ## Completion report
 

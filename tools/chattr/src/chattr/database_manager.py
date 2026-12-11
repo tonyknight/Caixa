@@ -140,8 +140,9 @@ def unresolved_rows(conn: sqlite3.Connection, schema: str = "") -> list[dict[str
 class DatabaseManager:
     """Handles all interactions with Chattr's SQLite database."""
 
-    def __init__(self, db_path: Union[str, Path]):
+    def __init__(self, db_path: Union[str, Path], read_only: bool = False):
         self.db_path = str(db_path)
+        self.read_only = read_only
         self.conn: Optional[sqlite3.Connection] = None
 
     @property
@@ -151,15 +152,23 @@ class DatabaseManager:
         return self.conn
 
     def __enter__(self) -> "DatabaseManager":
-        self.conn = sqlite3.connect(self.db_path)
+        if self.read_only:
+            uri = f"{Path(self.db_path).resolve().as_uri()}?mode=ro"
+            self.conn = sqlite3.connect(uri, uri=True, timeout=30)
+            self.conn.row_factory = sqlite3.Row
+            self.conn.execute("PRAGMA foreign_keys = ON")
+            self.conn.execute("PRAGMA query_only = ON")
+            return self
+        self.conn = sqlite3.connect(self.db_path, timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
+        self.conn.execute("PRAGMA journal_mode = WAL")
         apply_migrations(self.conn)
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         if self.conn:
-            if exc_type is None:
+            if not self.read_only and exc_type is None:
                 self.conn.commit()
             self.conn.close()
             self.conn = None

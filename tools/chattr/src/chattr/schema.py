@@ -196,6 +196,12 @@ MIGRATION_6 = """
 ALTER TABLE handles ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;
 """
 
+# Version 7: additive attachment indexes for filing and message lookup (PerfPhaseA R2).
+MIGRATION_7 = """
+CREATE INDEX IF NOT EXISTS attachments_by_message ON attachments (message_id);
+CREATE INDEX IF NOT EXISTS attachments_by_sha ON attachments (sha256);
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -203,6 +209,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (4, MIGRATION_4),
     (5, MIGRATION_5),
     (6, MIGRATION_6),
+    (7, MIGRATION_7),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
 
