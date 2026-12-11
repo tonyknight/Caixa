@@ -800,3 +800,110 @@ def test_a_drawing_stopped_part_way_is_finished_by_the_next(
     assert len(files) == 3 and all("/Voicemail/Attachments/" in f for f in files)
     assert archive.paths() == files
     assert _broken_links(archive.out) == []
+
+
+def test_mail_noise_memoizes_dimensions_and_skips_pillow_on_rerun(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import json
+    from PIL import Image
+    from chattr import filing
+
+    def png_bytes(w: int, h: int, color: tuple[int, int, int]) -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (w, h), color).save(buf, format="PNG")
+        return buf.getvalue()
+
+    def _img_blob(data: bytes, name: str) -> AttachmentRecord:
+        digest, relative = blobs.store_by_hash(archive.staging, data, ".png")
+        return AttachmentRecord(digest, name, "image/png", len(data), relative)
+
+    px = png_bytes(1, 1, (255, 255, 255))
+    sig1 = png_bytes(4, 4, (10, 20, 30))
+    sig2 = png_bytes(4, 4, (40, 50, 60))
+
+    conv = ConversationRecord(
+        "Mail",
+        "thread-1",
+        name="Hello",
+        participants=("alice@example.com",),
+        service_specific={"account": "Gmail"},
+    )
+    archive.add(
+        conv,
+        MessageRecord(
+            timestamp=_at(2024, 3, 1, 10, 0),
+            sender="alice@example.com",
+            sender_name="Alice",
+            content_type="email",
+            service_specific={"account": "Gmail"},
+            attachments=(
+                _img_blob(px, "track.png"),
+                _img_blob(sig1, "sig.png"),
+            ),
+        ),
+        MessageRecord(
+            timestamp=_at(2024, 3, 2, 10, 0),
+            sender="alice@example.com",
+            sender_name="Alice",
+            content_type="email",
+            service_specific={"account": "Gmail"},
+            attachments=(_img_blob(sig2, "sig.png"),),
+        ),
+    )
+
+    first = archive.file()
+    assert len(first.created) == 1
+    before_files = archive.files()
+
+    with sqlite3.connect(archive.database) as conn:
+        infos = [
+            json.loads(r[0] or "{}")
+            for r in conn.execute("SELECT processing_info FROM attachments ORDER BY rowid")
+        ]
+    assert all("w" in info and "h" in info for info in infos)
+    assert infos[0].get("dropped") == "tracking pixel"
+    assert infos[2].get("signature") is True
+
+    monkeypatch.setattr(
+        filing, "_pixels", lambda _p: (_ for _ in ()).throw(AssertionError("Pillow called again"))
+    )
+    second = archive.file()
+    assert second.created == [] and second.moved == []
+    assert archive.files() == before_files
+
+
+def test_filing_again_skips_locate_glob_and_collision_probes_for_stationary_files(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from chattr import filing
+
+    _voicemail(archive, ANA, _at(2018, 12, 21, 15, 2, 31), amr(1))
+    _voicemail(archive, ANA, _at(2018, 12, 21, 15, 3, 0), amr(1))  # shared copy
+    _voicemail(archive, "+15550101", _at(2018, 12, 21, 15, 4, 0), amr(2))
+
+    archive.file(make_playable=False)
+    before_files = archive.files()
+
+    def forbid(*_a: object, **_k: object) -> object:
+        raise AssertionError("stationary file should skip disk probe")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(filing, "_locate", forbid)
+        mp.setattr(filing, "_free_name", forbid)
+        mp.setattr(Path, "glob", forbid)
+        with DatabaseManager(archive.database) as db:
+            again = file_attachments(
+                db, Renderer(db), archive.out, [archive.staging], make_playable=False
+            )
+        assert again.created == [] and again.moved == []
+        assert again.shared == 1
+    assert archive.files() == before_files
+
+    # Renaming a person moves their stationary files cleanly
+    with sqlite3.connect(archive.database) as conn:
+        conn.execute("UPDATE handles SET person = 'Maria Silva' WHERE identifier = '+15550101'")
+    moved = archive.file(make_playable=False)
+    assert len(moved.moved) == 1
+    assert any("People/Maria Silva/Voicemail/Attachments/" in f for f in archive.files())

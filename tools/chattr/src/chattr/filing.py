@@ -261,13 +261,84 @@ def _date_jpeg(path: Path, taken: Any) -> bool:
         return False
 
 
-def _staged(sha256: str, staging: list[Path]) -> Optional[tuple[Path, Path]]:
+def _index_staging(staging: list[Path]) -> dict[str, list[tuple[Path, Path]]]:
+    """Pre-scan `<staging>/<2-hex>/<sha256>*` once so `_staged()` avoids per-attachment `.glob()` calls."""
+    index: dict[str, list[tuple[Path, Path]]] = {}
+    for root in staging:
+        if not root.is_dir():
+            continue
+        try:
+            with os.scandir(root) as buckets:
+                for bucket in buckets:
+                    if len(bucket.name) != 2 or not bucket.is_dir():
+                        continue
+                    with os.scandir(bucket.path) as files:
+                        for entry in files:
+                            if entry.is_file():
+                                sha = entry.name.split(".", 1)[0]
+                                index.setdefault(sha, []).append((Path(entry.path), root))
+        except OSError:
+            continue
+    return index
+
+
+def _staged(
+    sha256: str,
+    staging: list[Path],
+    staged_index: Optional[dict[str, list[tuple[Path, Path]]]] = None,
+) -> Optional[tuple[Path, Path]]:
     """A file an importer staged under this hash, if one is waiting."""
+    if staged_index is not None:
+        candidates = staged_index.get(sha256)
+        if not candidates:
+            return None
+        for idx, (candidate, root) in enumerate(candidates):
+            if candidate.is_file():
+                return candidate, root
+            if idx == len(candidates) - 1:
+                candidates.clear()
+        return None
     for root in staging:
         for candidate in (root / sha256[:2]).glob(f"{sha256}*"):
             if candidate.is_file():
                 return candidate, root
     return None
+
+
+def _is_stationary(
+    row: dict[str, Any],
+    folder: str,
+    stem: str,
+    mail: bool,
+    make_playable: bool,
+    staged_index: dict[str, list[tuple[Path, Path]]],
+) -> bool:
+    """True when an already-filed row sits at its final destination with no work remaining."""
+    storage_path = row.get("storage_path")
+    info = row["_info"]
+    if (
+        not storage_path
+        or not info
+        or info.get("dropped")
+        or info.get("shared")
+        or row["sha256"] in staged_index
+    ):
+        return False
+    prefix = f"{folder}/"
+    if not storage_path.startswith(prefix):
+        return False
+    filename = storage_path[len(prefix) :]
+    if "/" in filename:
+        return False
+    p_stem, ext = os.path.splitext(filename)
+    ext = ext.lower()
+    if make_playable and not mail and (ext in UNPLAYABLE or ext in ALSO_M4A):
+        return False
+    if p_stem == stem:
+        return True
+    if p_stem.startswith(f"{stem} (") and p_stem.endswith(")"):
+        return p_stem[len(stem) + 2 : -1].isdigit()
+    return False
 
 
 def _own_rate(original: Path) -> str:
@@ -345,18 +416,39 @@ def file_attachments(
         ),
         key=lambda item: (item[1]["local"].replace(tzinfo=None), item[1]["id"]),
     )
-    signatures = _mail_noise(renderer, work, everywhere, staging)
+    for _, _, rows in work:
+        for row in rows:
+            row["_info"] = _info(row)
+    staged_index = _index_staging(staging)
+    signatures = _mail_noise(db, renderer, work, everywhere, staging, staged_index)
     # Where each filed attachment is now: a name is free unless other content holds it.
     taken: dict[str, str] = {}
     # One copy of each content: the row it is filed for. An already filed copy stays where it is;
     # otherwise the earliest message has it.
     homes: dict[tuple[str, bool], tuple[int, int]] = {}
-    for _, _, rows in work:
-        for row in rows:
-            row["_info"] = _info(row)
-    for spec, _, rows in work:
-        for row in rows:
-            key = (row["sha256"], spec.kind == "mail")
+    for spec, message, rows in work:
+        folder = _folder(spec, message["service"])
+        mail = spec.kind == "mail"
+        for number, row in enumerate(rows, 1):
+            row["_stationary"] = False
+            key = (row["sha256"], mail)
+            if row.get("_noise"):
+                continue
+            stem = _stem(renderer, spec, message, row, number if len(rows) > 1 else None)
+            if _is_stationary(row, folder, stem, mail, make_playable, staged_index):
+                row["_stationary"] = True
+                taken[row["storage_path"]] = row["sha256"]
+                homes[key] = (0, id(row))
+                continue
+            if (
+                row["_info"].get("shared")
+                and row.get("storage_path")
+                and taken.get(row["storage_path"]) == row["sha256"]
+                and row["sha256"] not in staged_index
+            ):
+                if key not in homes:
+                    homes[key] = (1, id(row))
+                continue
             there = _locate(row["storage_path"], [out])
             if there:
                 taken[_inside(there[0], out)] = row["sha256"]
@@ -364,7 +456,9 @@ def file_attachments(
                 rank = 0
             elif there:
                 rank = 1
-            elif _locate(row["storage_path"], staging) or _staged(row["sha256"], staging):
+            elif _locate(row["storage_path"], staging) or _staged(
+                row["sha256"], staging, staged_index
+            ):
                 rank = 2
             else:
                 continue
@@ -387,7 +481,7 @@ def file_attachments(
                 db.connection.commit()
             if row.get("_noise") == "pixel":
                 if row["_info"].get("dropped") != "tracking pixel":
-                    _record(db, row, None, {"dropped": "tracking pixel"})  # type: ignore[arg-type]
+                    _record(db, row, None, {**row["_info"], "dropped": "tracking pixel"})  # type: ignore[arg-type]
                 continue
             if row.get("_noise") == "signature":
                 continue  # linked to the first copy afterwards
@@ -395,9 +489,13 @@ def file_attachments(
             if key in homes and homes[key][1] != id(row):
                 links.append((key, row))  # another message has the copy: link to it afterwards
                 continue
+            if row.get("_stationary"):
+                home_rows[key] = row
+                waiting[row["sha256"]] -= 1
+                continue
             found = _locate(row["storage_path"], everywhere)
             if found is None and (row["_info"] or key in homes):
-                found = _staged(row["sha256"], staging)  # its filed copy has gone: file it again
+                found = _staged(row["sha256"], staging, staged_index)  # its filed copy has gone: file it again
             if found is None and row["storage_path"] and row["_info"]:
                 stem = _stem(renderer, spec, message, row, number if len(rows) > 1 else None)
                 found = _recover(out, folder, stem, row, taken)  # moved, but not recorded
@@ -447,7 +545,7 @@ def file_attachments(
                     filed.unplayable.append(row["original_filename"] or current.name)
                     filed.ffmpeg_missing = filed.ffmpeg_missing or not have_ffmpeg
             if inside and row["_info"]:
-                again = _staged(row["sha256"], staging)  # the same original, imported again
+                again = _staged(row["sha256"], staging, staged_index)  # the same original, imported again
                 if again:
                     again[0].unlink()
                     _tidy(again[0].parent, again[1])
@@ -477,7 +575,8 @@ def file_attachments(
                     taken.pop(current_rel, None)
                 _tidy(current.parent, root)
                 taken[target_rel] = row["sha256"]
-                _record(db, row, target_rel, info or row["_info"] or {"filed": True})
+                merged = {**row["_info"], **info} if info else (row["_info"] or {"filed": True})
+                _record(db, row, target_rel, merged)
             elif (
                 row["_info"].get("shared") or not row["_info"] or row["storage_path"] != target_rel
             ):
@@ -486,20 +585,38 @@ def file_attachments(
                 taken[target_rel] = row["sha256"]
 
     for row, first in signatures:
-        if not _locate(first["storage_path"], [out]):
+        if not first.get("_stationary") and not _locate(first["storage_path"], [out]):
             continue
-        own = _locate(row["storage_path"], staging) or _staged(row["sha256"], staging)
+        own = _locate(row["storage_path"], staging) or _staged(
+            row["sha256"], staging, staged_index
+        )
         if own:
             own[0].unlink()
             _tidy(own[0].parent, own[1])
         filed.shared += 1
-        if row["storage_path"] != first["storage_path"]:
-            _record(db, row, first["storage_path"], {"shared": True, "signature": True})
+        if row["storage_path"] != first["storage_path"] or not row["_info"].get("signature"):
+            _record(
+                db,
+                row,
+                first["storage_path"],
+                {**row["_info"], "shared": True, "signature": True},
+            )
     for key, row in links:
         home = home_rows.get(key)
-        if home is None or not _locate(home["storage_path"], [out]):
+        if home is None:
             continue
-        own = _locate(row["storage_path"], everywhere) or _staged(row["sha256"], staging)
+        if (
+            row.get("storage_path") == home["storage_path"]
+            and row["_info"].get("shared")
+            and row["sha256"] not in staged_index
+        ):
+            filed.shared += 1
+            continue
+        if not home.get("_stationary") and not _locate(home["storage_path"], [out]):
+            continue
+        own = _locate(row["storage_path"], everywhere) or _staged(
+            row["sha256"], staging, staged_index
+        )
         if own and own[0] != (out / home["storage_path"]).resolve():
             relative = _inside(own[0], out) if own[1] == out else None
             if relative is None or taken.get(relative) == row["sha256"]:
@@ -536,14 +653,17 @@ def _pixels(file: Path) -> Optional[tuple[int, int]]:
 
 
 def _mail_noise(
+    db: DatabaseManager,
     renderer: Renderer,
     work: list[tuple[PageSpec, dict[str, Any], list[dict[str, Any]]]],
     everywhere: list[Path],
     staging: list[Path],
+    staged_index: dict[str, list[tuple[Path, Path]]],
 ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     """Mark the noise among the pictures of Caixa's mail: tracking pixels (one pixel; not filed)
     and repeated signatures (a small picture a sender sends again with the same name and size:
-    every later copy is linked to the first). Returns (later copy, first copy) pairs."""
+    every later copy is linked to the first). Caches dimensions in `processing_info` and returns
+    (later copy, first copy) pairs."""
     firsts: dict[tuple[Any, str, tuple[int, int]], dict[str, Any]] = {}
     later: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for spec, message, rows in work:
@@ -552,16 +672,35 @@ def _mail_noise(
         for row in rows:
             if not str(row.get("mime_type") or "").startswith("image/"):
                 continue
-            found = _locate(row["storage_path"], everywhere) or _staged(row["sha256"], staging)
-            if found is None:
+            info = row["_info"]
+            if info.get("dropped") == "tracking pixel":
+                row["_noise"] = "pixel"
                 continue
-            size = _pixels(found[0])
-            if size is None:
-                continue
+            size: Optional[tuple[int, int]]
+            byte_size = row.get("size")
+            if "w" in info and "h" in info and (byte_size is not None or info.get("signature")):
+                size = (int(info["w"]), int(info["h"]))
+            else:
+                found = _locate(row["storage_path"], everywhere) or _staged(
+                    row["sha256"], staging, staged_index
+                )
+                if found is None:
+                    continue
+                size = _pixels(found[0])
+                if size is None:
+                    continue
+                info["w"], info["h"] = size
+                row["processing_info"] = json.dumps(info)
+                db.connection.execute(
+                    "UPDATE attachments SET processing_info = ? WHERE sha256 = ? AND message_id = ?",
+                    (row["processing_info"], row["sha256"], row["message_id"]),
+                )
+                if byte_size is None:
+                    byte_size = found[0].stat().st_size
             if size == (1, 1):
                 row["_noise"] = "pixel"
                 continue
-            if (row.get("size") or found[0].stat().st_size) > SIGNATURE_BYTES:
+            if (byte_size or 0) > SIGNATURE_BYTES:
                 continue
             key = (
                 message["sender_handle_id"],

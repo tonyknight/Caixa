@@ -1,19 +1,20 @@
 ---
 id: 20261210-06-incremental-and-parallel-attachment-filing
-title: "Incremental and parallel attachment filing"
+title: Incremental and parallel attachment filing
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all
 subtasks: []
+plan_status: in-progress
+current_task: T02
 ---
-
 ## Description
 
 Make attachment filing incremental and parallel (Requirement R6): memoize mail image dimensions in `attachments.processing_info` so `_mail_noise()` stops opening already-measured images with Pillow on every redraw, skip disk probes for already-filed rows whose destination is unchanged, parallelize Pillow/FFmpeg/ffprobe conversions, and batch EXIF writes with a persistent `exiftool -stay_open` session.
@@ -36,8 +37,20 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T02
+
+### T01: Memoize _mail_noise() image dimensions and fast-skip stationary attachments
+Files: `tools/chattr/src/chattr/filing.py`, `tools/chattr/tests/test_filing.py`.
+Notes: Pre-index staging directories via `_index_staging` (2-level `os.scandir`) replacing repeated `.glob()` calls. Load `row["_info"]` before `_mail_noise()`, cache `{"w", "h"}` in `attachments.processing_info` and skip `PIL.Image.open()` when already recorded (preserve `w`/`h` across dropped/signature updates). Add `_is_stationary()` check so already-filed unchanged attachments register `taken`/`homes`/`home_rows` directly without `_locate()`, `.glob()`, or `_free_name()` collision probes, while preserving rename/merge/recovery/audio-upgrade paths.
+Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_filing.py tests/test_attachment_pipeline.py tests/test_attachment_services.py)`
+- [x] done
+
+### T02: Parallel media conversions and persistent _ExifToolSession (-stay_open True)
+Files: `tools/chattr/src/chattr/filing.py`, `tools/chattr/src/chattr/commands.py`, `caixa/collectors/chattr.py`, `tools/chattr/tests/test_filing.py`.
+Notes: Add `workers: int = 1` to `file_attachments()` (passed from `commands.publish()`). Add lazy `_ExifToolSession` context manager (`exiftool -stay_open True -@ -`, guaranteed `-stay_open False`/wait/kill cleanup) and pass into `_date_jpeg()` so existing-EXIF undated JPEGs share 1 `exiftool` process. Run new image/audio conversions (`_to_jpeg`, `_transcode`, `_date_jpeg`) concurrently across up to `workers` threads on staged/spare files while keeping `_move()`, `taken`, `_free_name()`, `_record()`, and `db.commit()` serial on the main thread.
+Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_filing.py tests/test_attachment_pipeline.py tests/test_attachment_services.py tests/test_commands.py) && .venv/bin/python -m mypy --python-version 3.12 tools/chattr/src/chattr/filing.py tools/chattr/src/chattr/commands.py`
+- [ ] done
 
 ## Completion report
 
@@ -49,3 +62,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-10
+Completed T01: _mail_noise dimension caching, staging os.scandir pre-index, and stationary attachment fast-skip (72 passed, 0 mypy errors).
