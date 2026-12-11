@@ -69,6 +69,15 @@ def alias_kind(service: str, identifier: str) -> tuple[str, Optional[str]]:
     return ("name" if " " in identifier.strip() else "username"), service
 
 
+def _readonly_uri(source: Path) -> str:
+    """Open an idle WAL database with `immutable=1` so read-only ATTACH creates no -wal/-shm."""
+    has_wal = (
+        source.with_name(source.name + "-wal").exists()
+        or source.with_name(source.name + "-shm").exists()
+    )
+    return f"{source.as_uri()}?mode=ro" if has_wal else f"{source.as_uri()}?mode=ro&immutable=1"
+
+
 def sync_chattr(
     master: Master, chattr_db: PathLike, pages: Optional[Mapping[str, str]] = None
 ) -> SyncResult:
@@ -80,7 +89,7 @@ def sync_chattr(
     import_id = master.start_import(COLLECTOR, source)
     master.commit()
     result = SyncResult(import_id)
-    db.execute("ATTACH DATABASE ? AS chattr", (f"{source.as_uri()}?mode=ro",))
+    db.execute("ATTACH DATABASE ? AS chattr", (_readonly_uri(source),))
     try:
         db.execute("SAVEPOINT sync")
         try:

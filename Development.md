@@ -99,7 +99,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-01 → 12-02 | InterfaceUpdates built and approved ticket by ticket: sidebar, dashboard, kinds, filter and sort, identity page, PDF page, index at scale, Names to match, find, read-only; full-text search of messages. |
 | 2026-12-02 | Round two, from the maintainer's live use of the box with the real 2,100 PDFs: one identity system (a PDF author is a name found for an identity, not a second kind of thing), Business only as a category, the PDF page as a list of documents. Six more tickets (17 to 22 of the project). |
 | 2026-12-10 | A hot fix on `working` readies the left bar (Identities, Categories, Collections, all folding; a Social group). Then `Istanbul/Social`: Facebook and Instagram posts as a domain of the box, planned with the maintainer and built in a day, 15 tickets on `2026-Istanbul/Social`, tested on synthetic exports; waiting for the maintainer's real exports. |
-| 2026-12-10 | `Istanbul/PerfPhaseA`: 11 tickets on `2026-Istanbul/PerfPhaseA` (branched from `working`) eliminating Python, SQLite, rendering, attachment filing, parser, PDF/OCR, AI, HTTP server, and UI bottlenecks while keeping HTML templates (`LAYOUT = 2`) and Chattr standalone. Synthetic benchmark shows `16.98x` faster document linking, `4.39x` faster 3-page incremental rebuild, `6.85x` faster `list_names`, and zero regressions across all stages. |
+| 2026-12-10 → 12-11 | `Istanbul/PerfPhaseA`: 11 tickets on `2026-Istanbul/PerfPhaseA` (branched from `working`) eliminating Python, SQLite, rendering, attachment filing, parser, PDF/OCR, AI, HTTP server, and UI bottlenecks while keeping HTML templates (`LAYOUT = 2`) and Chattr standalone. Synthetic benchmark shows `16.30x` faster document linking, `4.57x` faster 3-page incremental rebuild, `6.93x` faster `list_names`, and zero regressions across all stages. |
 
 ---
 
@@ -585,24 +585,31 @@ Measured with `.venv/bin/python tests/perf_benchmark.py --people 600 --threads 2
 
 | Stage | Ticket 1 Baseline (s) | Post-PerfPhaseA (s) | Speedup |
 | --- | ---: | ---: | ---: |
-| `build_fixture` | 0.5978 | 0.5349 | 1.12x |
-| `link_documents` | 0.8573 | 0.0505 | 16.98x |
-| `publish_initial` | 5.7184 | 3.4928 | 1.64x |
-| `publish_incremental_3` | 5.4512 | 1.2422 | 4.39x |
-| `publish_index_only` | 1.3593 | 0.4585 | 2.96x |
-| `list_names` | 1.0623 | 0.1550 | 6.85x |
-| `maintenance` | 0.0207 | 0.0193 | 1.07x |
-| `search_documents` | 0.0053 | 0.0051 | 1.04x |
-| `search_text` | 0.0147 | 0.0142 | 1.04x |
+| `build_fixture` | 0.5978 | 0.5944 | 1.01x |
+| `link_documents` | 0.8573 | 0.0526 | 16.30x |
+| `publish_initial` | 5.7184 | 3.6364 | 1.57x |
+| `publish_incremental_3` | 5.4512 | 1.1929 | 4.57x |
+| `publish_index_only` | 1.3593 | 0.4630 | 2.94x |
+| `list_names` | 1.0623 | 0.1533 | 6.93x |
+| `maintenance` | 0.0207 | 0.0199 | 1.04x |
+| `search_documents` | 0.0053 | 0.0052 | 1.02x |
+| `search_text` | 0.0147 | 0.0141 | 1.04x |
 
-### What benchmarking caught
+### What benchmarking and verification caught
 
 - **Transient `DISTINCT` subqueries can beat indexed `EXISTS` — backwards.** Ticket 3 initially converted three
   `EXISTS (...)` checks in `caixa/documents/maintenance.py:_rows()` into `LEFT JOIN (SELECT DISTINCT item_id FROM ...)`
   subqueries. The post-optimization benchmark caught `maintenance` regressing from `0.0207s` to `0.0473s` because SQLite
   materialized three transient tables per query. Keeping grouped aggregations for `document_pages` and `document_tags`
   while restoring `EXISTS` checks backed by `chunks_by_item`, `document_fields_by_field`, and `document_runs_by_stage`
-  cut `_rows()` from `0.0125s` to `0.0032s` and dropped `maintenance` to `0.0193s`.
+  cut `_rows()` from `0.0125s` to `0.0032s` and dropped `maintenance` to `0.0199s`.
+- **Transient filing flags leaked into `"v2:"` fingerprints.** Filing set `_stationary = False` on newly written
+  attachments on run 1 and `_stationary = True` on run 2, forcing every untouched attachment page to redraw once after
+  an import. Ignoring `_`-prefixed keys in `_page_fingerprint()` and popping `_stationary` at the end of `file_attachments()`
+  fixed `tests/test_redraw_log.py` and trimmed `publish_incremental_3` from `1.2422s` to `1.1929s`.
+- **Idle WAL databases create `-shm`/`-wal` even under `?mode=ro`.** Opening an idle WAL `chattr.sqlite` with
+  `immutable=1` (only when neither `-wal` nor `-shm` exists on disk) prevents `sync_chattr` and read-only
+  `DatabaseManager` opens from leaving `-shm`/`-wal` sidecars next to clean copies or failing on read-only media.
 - **Symlinked `TMPDIR` on macOS hides PNG intermediates from Tesseract.** Resolving `TMPDIR` via `os.path.realpath`
   prevents `ocrmypdf`/Leptonica errors when `/tmp` is symlinked to `/private/tmp`.
 
@@ -738,6 +745,15 @@ Measured with `.venv/bin/python tests/perf_benchmark.py --people 600 --threads 2
 - **Social** (`Istanbul/Social`, 2026-12-10) is built on `2026-Istanbul/Social`, not yet merged:
   the project's full run passed but for two tests that fail on `working` too (a PDF date read from
   a scan, and the Chattr mirror's history, which this container cannot fetch).
+- **PerfPhaseA** (`Istanbul/PerfPhaseA`, 2026-12-10 → 12-11) is built on `2026-Istanbul/PerfPhaseA` (branched from
+  `working`), not yet merged: `981 passed` in Chattr standalone tests (zero `caixa` imports), `75 passed` in post-fix
+  targeted Caixa regression/perf/web-server suites (after fixing `_stationary` in `_page_fingerprint()` and idle-WAL
+  `immutable=1` read-only opens), `315 passed | 105 skipped` in web unit/jsdom tests (Playwright E2E tests skipped
+  because Playwright is not installed in `web/`), `mypy` unchanged at `41` pre-existing errors in `16` Caixa files (`0`
+  new), and a prior full Caixa pytest run (`2,809 passed, 5 failed, 1 deselected`) whose only two PerfPhaseA failures
+  were fixed and re-verified while the other three reflect environment state (`caixa/.venv` leftover scanned by
+  `test_dependencies.py`, stale `.venv` entry points predating `social`, and hardcoded `PATH=/usr/bin:/bin` in
+  `test_social_filing.py` hiding Homebrew `exiftool`).
 - **Not yet tried on real data**: Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by

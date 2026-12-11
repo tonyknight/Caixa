@@ -787,6 +787,9 @@ def file_attachments(
         filed.shared += 1
         if row["storage_path"] != home["storage_path"] or not row["_info"].get("shared"):
             _record(db, row, home["storage_path"], {**home["_info"], "shared": True})
+    for _, _, rows in work:
+        for row in rows:
+            row.pop("_stationary", None)
     db.connection.commit()
     if progress:
         progress(total, total)

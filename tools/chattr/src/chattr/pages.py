@@ -1591,7 +1591,8 @@ def _page_fingerprint(site: _Site, relations: _Relations, spec: PageSpec) -> str
                     inline_stat = (st.st_size, st.st_mtime_ns)
                 except OSError:
                     inline_stat = None
-            att_data.append((a, resolved, has_playable, inline_stat))
+            att_row = {k: v for k, v in a.items() if not k.startswith("_")}
+            att_data.append((att_row, resolved, has_playable, inline_stat))
 
         reply_data = None
         if spec.kind != "mail" and msg["reply_to"]:

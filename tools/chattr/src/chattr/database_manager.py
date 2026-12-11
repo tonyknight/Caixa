@@ -153,7 +153,12 @@ class DatabaseManager:
 
     def __enter__(self) -> "DatabaseManager":
         if self.read_only:
-            uri = f"{Path(self.db_path).resolve().as_uri()}?mode=ro"
+            resolved = Path(self.db_path).resolve()
+            has_wal = (
+                resolved.with_name(resolved.name + "-wal").exists()
+                or resolved.with_name(resolved.name + "-shm").exists()
+            )
+            uri = f"{resolved.as_uri()}?mode=ro" if has_wal else f"{resolved.as_uri()}?mode=ro&immutable=1"
             self.conn = sqlite3.connect(uri, uri=True, timeout=30)
             self.conn.row_factory = sqlite3.Row
             self.conn.execute("PRAGMA foreign_keys = ON")
