@@ -201,3 +201,35 @@ def test_a_failed_check_or_a_cancel_leaves_nothing(
         write_mbox(index, source.source_id, keep, "Cleaned", today=TODAY, progress=progress)
     assert sorted(p.name for p in copied.parent.iterdir()) == [MAILBOX_NAME]
     assert len(index.sources()) == 1
+
+
+def test_write_mbox_uses_contiguous_hash_ranges_and_sql_position_filter(
+    tmp_path: Path, copied: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import concurrent.futures
+
+    index = MailIndex(tmp_path / "index.sqlite")
+    (source,) = index.read(copied, account="Gmail")
+    all_rows = _ranges(index, source.source_id)
+    keep = [p for p, _, _ in all_rows if p < 20]
+
+    chunk_args: list[list[tuple[int, int]]] = []
+    orig_pool_map = concurrent.futures.ProcessPoolExecutor.map
+
+    def spy_pool_map(self, fn, paths, chunks, **kwargs):
+        chunk_args.extend(chunks)
+        return orig_pool_map(self, fn, paths, chunks, **kwargs)
+
+    queries: list[str] = []
+    index.connection.set_trace_callback(queries.append)
+    monkeypatch.setattr(concurrent.futures.ProcessPoolExecutor, "map", spy_pool_map)
+    try:
+        write_mbox(index, source.source_id, keep, "Cleaned", today=TODAY, workers=3)
+    finally:
+        index.connection.set_trace_callback(None)
+
+    assert len(chunk_args) >= 2
+    # Each chunk must be a contiguous monotonic slice, not strided interleaving
+    for prev, nxt in zip(chunk_args, chunk_args[1:]):
+        assert prev[-1][0] + prev[-1][1] == nxt[0][0]
+    assert any("position in (" in q.lower() for q in queries)

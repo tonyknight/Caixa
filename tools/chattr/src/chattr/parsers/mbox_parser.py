@@ -19,7 +19,6 @@ from __future__ import annotations
 import email
 import email.policy
 import hashlib
-import mailbox
 import mimetypes
 import re
 from datetime import datetime, timezone
@@ -165,6 +164,23 @@ def _attachment_parts(message: EmailMessage) -> list[MIMEPart]:
     return parts
 
 
+def _scan_mbox(path: Path) -> list[tuple[int, int]]:
+    """Return `(offset, length)` byte spans for every message in an mbox in one sequential pass."""
+    ranges: list[tuple[int, int]] = []
+    start: Optional[int] = None
+    pos = 0
+    with open(path, "rb") as handle:
+        for line in handle:
+            if line.startswith(b"From "):
+                if start is not None:
+                    ranges.append((start, pos - start))
+                start = pos
+            pos += len(line)
+    if start is not None and pos > start:
+        ranges.append((start, pos - start))
+    return ranges
+
+
 class MboxParser(BaseParser):
     """Parse an MBOX file into conversations of mail."""
 
@@ -202,36 +218,52 @@ class MboxParser(BaseParser):
 
     def _records(self, path: Path) -> list[MessageRecord]:
         """Every mail's record, in file order; built by worker processes when there are several."""
-        box = mailbox.mbox(str(path), create=False)
-        try:
-            if self.workers == 1:
-                return [
-                    self._from_bytes(box.get_bytes(key), box.get_message(key).get_from())
-                    for key in box.keys()
-                ]
-            import concurrent.futures
-            import multiprocessing
+        ranges = _scan_mbox(path)
+        if not ranges:
+            return []
+        if self.workers == 1 or len(ranges) == 1:
+            records: list[MessageRecord] = []
+            with open(path, "rb") as handle:
+                for offset, length in ranges:
+                    if handle.tell() != offset:
+                        handle.seek(offset)
+                    records.append(self._from_raw(handle.read(length)))
+            return records
+        import concurrent.futures
+        import multiprocessing
 
-            batches: list[list[tuple[bytes, Optional[str]]]] = [[]]
-            held = 0
-            for key in box.keys():
-                data = box.get_bytes(key)
-                batches[-1].append((data, box.get_message(key).get_from()))
-                held += len(data)
-                if held >= BATCH:
-                    batches.append([])
-                    held = 0
-        finally:
-            box.close()
+        batches: list[list[tuple[int, int]]] = [[]]
+        held = 0
+        for offset, length in ranges:
+            batches[-1].append((offset, length))
+            held += length
+            if held >= BATCH:
+                batches.append([])
+                held = 0
+        if not batches[-1]:
+            batches.pop()
         settings = (self.owner, self.aliases, self.attachments_dir, self.account, self.folder)
         pool = concurrent.futures.ProcessPoolExecutor(
-            max_workers=self.workers, mp_context=multiprocessing.get_context("spawn")
+            max_workers=min(self.workers, len(batches)),
+            mp_context=multiprocessing.get_context("spawn"),
         )
         try:
-            parts = pool.map(_build_batch, [settings] * len(batches), batches)
+            parts = pool.map(
+                _build_batch, [settings] * len(batches), [str(path)] * len(batches), batches
+            )
             return [record for part in parts for record in part]
         finally:
             pool.shutdown()
+
+    def _from_raw(self, raw: bytes) -> MessageRecord:
+        first_line, _, rest = raw.partition(b"\n")
+        if first_line.startswith(b"From "):
+            from_line: Optional[str] = first_line[5:].rstrip(b"\r\n").decode("latin-1")
+            body_bytes = rest
+        else:
+            from_line = None
+            body_bytes = raw
+        return self._from_bytes(body_bytes, from_line)
 
     def _from_bytes(self, data: bytes, from_line: Optional[str]) -> MessageRecord:
         message = email.message_from_bytes(data, policy=email.policy.default)
@@ -328,7 +360,7 @@ class MboxParser(BaseParser):
         extras: dict[str, Any] = {"body_html": html} if html else {}
         # What a page of the mail needs that the record has no field for: which file each
         # `cid:` in the HTML means, and the header block (shown folded under each mail).
-        content_ids = self._content_ids(message)
+        attachments_list, content_ids = self._extract_attachments(message)
         if content_ids:
             extras["content_ids"] = content_ids
         extras["headers"] = "".join(f"{k}: {v}\n" for k, v in message.raw_items())[:HEADERS]
@@ -336,7 +368,7 @@ class MboxParser(BaseParser):
             extras["account"] = self.account
         if self.folder:
             extras["folder"] = self.folder
-        attachments = tuple(self._attachments(message))
+        attachments = tuple(attachments_list)
         source_id = message_id or self._synthetic_id(sender, timestamp, subject, text)
         record = MessageRecord(
             timestamp=timestamp,
@@ -354,22 +386,16 @@ class MboxParser(BaseParser):
         )
         return repair(record)
 
-    @staticmethod
-    def _content_ids(message: EmailMessage) -> dict[str, str]:
-        """Content-ID → the SHA-256 of the file it names (the files a mail's HTML shows inline)."""
-        found: dict[str, str] = {}
-        for part in _attachment_parts(message):
-            content_id = str(part.get("Content-ID", "") or "").strip().strip("<>").strip()
-            payload = part.get_payload(decode=True)
-            if content_id and isinstance(payload, bytes) and payload:
-                found[content_id] = hashlib.sha256(payload).hexdigest()
-        return found
-
-    def _attachments(self, message: EmailMessage) -> list[AttachmentRecord]:
-        """Every file the mail carries (attachments, inline files, forwarded mails), by hash."""
-        records = []
+    def _extract_attachments(
+        self, message: EmailMessage
+    ) -> tuple[list[AttachmentRecord], dict[str, str]]:
+        """Every file the mail carries and its Content-ID SHA-256 map in a single decode pass."""
+        records: list[AttachmentRecord] = []
+        content_ids: dict[str, str] = {}
         for index, part in enumerate(_attachment_parts(message), start=1):
-            if part.get_content_type() == "message/rfc822":
+            mime = part.get_content_type()
+            is_rfc822 = mime == "message/rfc822"
+            if is_rfc822:
                 inner = part.get_payload(0)
                 data = inner.as_bytes() if hasattr(inner, "as_bytes") else b""
             else:
@@ -377,7 +403,6 @@ class MboxParser(BaseParser):
                 data = payload if isinstance(payload, bytes) else b""
             if not data:
                 continue
-            mime = part.get_content_type()
             name = part.get_filename()
             name = repair_text(name) if name else name
             if not name:
@@ -389,8 +414,12 @@ class MboxParser(BaseParser):
                 )
             else:
                 digest, relative = hashlib.sha256(data).hexdigest(), None
+            if not is_rfc822:
+                content_id = str(part.get("Content-ID", "") or "").strip().strip("<>").strip()
+                if content_id:
+                    content_ids[content_id] = digest
             records.append(AttachmentRecord(digest, name, mime, len(data), relative))
-        return records
+        return records, content_ids
 
     @staticmethod
     def _time(message: EmailMessage, from_line: Optional[str]) -> tuple[datetime, bool]:
@@ -449,9 +478,16 @@ BATCH = 16 * 1024 * 1024
 
 def _build_batch(
     settings: tuple[str, dict[str, str], Optional[Path], Optional[str], Optional[str]],
-    batch: list[tuple[bytes, Optional[str]]],
+    path_str: str,
+    batch: list[tuple[int, int]],
 ) -> list[MessageRecord]:
-    """Records for a batch of mails (runs in a worker process)."""
+    """Records for a batch of `(offset, length)` mbox slices (runs in a worker process)."""
     owner, aliases, attachments_dir, account, folder = settings
     parser = MboxParser(owner, aliases, attachments_dir, account, folder=folder)
-    return [parser._from_bytes(data, from_line) for data, from_line in batch]
+    records: list[MessageRecord] = []
+    with open(path_str, "rb") as handle:
+        for offset, length in batch:
+            if handle.tell() != offset:
+                handle.seek(offset)
+            records.append(parser._from_raw(handle.read(length)))
+    return records

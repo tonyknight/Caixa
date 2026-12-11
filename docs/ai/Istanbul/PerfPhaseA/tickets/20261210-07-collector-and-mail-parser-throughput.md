@@ -50,7 +50,7 @@ Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest
 Files: `tools/chattr/src/chattr/parsers/mbox_parser.py`, `caixa/mail/write.py`, `tools/chattr/tests/test_mbox_accounts.py`, `tests/test_mail_write.py`.
 Notes: Scan mbox offsets/lengths once without `mailbox.mbox.get_message()`, pass `(offset, length)` ranges to `_build_batch` (no raw bytes in worker IPC), and combine `_content_ids()` + `_attachments()` into one `_extract_attachments()` pass over MIME parts. In `caixa/mail/write.py`, filter wanted positions in SQL via `_selected_rows()`, replace strided `chunks` with contiguous slices in `_check()`, and avoid redundant seeks in `hash_ranges()`.
 Verify: `PYTHONUNBUFFERED=1 .venv/bin/python -m pytest -q tests/test_mail_write.py tests/test_mail_scale.py && (cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest -q tests/test_mbox_threads.py tests/test_mbox_accounts.py tests/test_noisy_mbox.py) && .venv/bin/python -m mypy --python-version 3.12 tools/chattr/src/chattr/parsers/mbox_parser.py tools/chattr/src/chattr/parsers/google_voice_parser.py tools/chattr/src/chattr/parsers/voicemail_parser.py caixa/mail/write.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 
