@@ -55,11 +55,12 @@ class JobStore:
         if not read_only:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with closing(self._connect()) as db:
+                db.execute("PRAGMA journal_mode = WAL")
                 db.executescript(SCHEMA)
 
     def _connect(self) -> sqlite3.Connection:
         if self.read_only:
-            db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True)
+            db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, timeout=30)
         else:
             db = sqlite3.connect(self.path, timeout=30)
         db.row_factory = sqlite3.Row

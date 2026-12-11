@@ -16,7 +16,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Iterable, Optional, Union
 
-from caixa.schema import CURRENT_VERSION, apply_migrations, current_version
+from caixa.schema import CURRENT_VERSION, MIN_READ_VERSION, apply_migrations, current_version
 
 PathLike = Union[str, Path]
 ALIAS_KINDS = ("phone", "email", "username", "name")
@@ -115,9 +115,11 @@ class Master:
         if read_only:
             if not self.path.is_file():
                 raise FileNotFoundError(self.path)
-            self._db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True)
+            self._db = sqlite3.connect(
+                f"{self.path.resolve().as_uri()}?mode=ro", uri=True, timeout=30
+            )
             self._db.row_factory = sqlite3.Row
-            if current_version(self._db) != CURRENT_VERSION:
+            if not (MIN_READ_VERSION <= current_version(self._db) <= CURRENT_VERSION):
                 self._db.close()
                 raise RuntimeError(
                     f"{self.path} needs updating before it can be read; open it once without "
