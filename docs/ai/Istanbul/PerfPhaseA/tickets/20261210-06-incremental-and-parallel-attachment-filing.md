@@ -3,17 +3,17 @@ id: 20261210-06-incremental-and-parallel-attachment-filing
 title: Incremental and parallel attachment filing
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-10
 updated: 2026-12-10
-closed:
-notes: ''
+closed: 2026-12-10
+notes: Incremental and parallel attachment filing complete
 parent:
 depends_on:
 - 20261210-02-additive-sqlite-indexes-and-wal-mode-across-all
 subtasks: []
-plan_status: in-progress
-current_task: T02
+plan_status: done
+current_task:
 ---
 ## Description
 
@@ -21,9 +21,9 @@ Make attachment filing incremental and parallel (Requirement R6): memoize mail i
 
 ## Acceptance criteria
 
-- [ ] `_mail_noise()` caches `{"w", "h"}` inside `attachments.processing_info` and performs 0 `PIL.Image.open()` calls on subsequent publishes for already-measured images.
-- [ ] `file_attachments()` skips `_locate()`, `.glob()`, and collision probes for already-filed attachments whose target path hasn't changed, while still moving/refiling correctly after person rename/merge.
-- [ ] New Pillow/FFmpeg/ffprobe conversions execute concurrently up to `workers` (with serial DB/file placement), and EXIF `DateTimeOriginal` writes on existing-EXIF JPEGs reuse one `_ExifToolSession` (`-stay_open True`) with guaranteed cleanup.
+- [x] `_mail_noise()` caches `{"w", "h"}` inside `attachments.processing_info` and performs 0 `PIL.Image.open()` calls on subsequent publishes for already-measured images.
+- [x] `file_attachments()` skips `_locate()`, `.glob()`, and collision probes for already-filed attachments whose target path hasn't changed, while still moving/refiling correctly after person rename/merge.
+- [x] New Pillow/FFmpeg/ffprobe conversions execute concurrently up to `workers` (with serial DB/file placement), and EXIF `DateTimeOriginal` writes on existing-EXIF JPEGs reuse one `_ExifToolSession` (`-stay_open True`) with guaranteed cleanup.
 
 ## Context
 
@@ -37,8 +37,8 @@ Detailed checklist. Major subtasks should also appear in the frontmatter
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T02
+Status: done
+Current task:
 
 ### T01: Memoize _mail_noise() image dimensions and fast-skip stationary attachments
 Files: `tools/chattr/src/chattr/filing.py`, `tools/chattr/tests/test_filing.py`.
@@ -54,10 +54,11 @@ Verify: `(cd tools/chattr && PYTHONUNBUFFERED=1 ../../.venv/bin/python -m pytest
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Memoized mail image dimensions (`w`, `h`) in `attachments.processing_info` inside `_mail_noise()`, added `_index_staging` two-level `os.scandir` staging lookup and `_is_stationary()` fast-skip for unchanged already-filed & shared rows, parallelized image/audio conversions up to `workers` threads via `ThreadPoolExecutor` while keeping DB and file placement serial, and introduced a lazy persistent `_ExifToolSession` (`-stay_open True`) for batching existing-EXIF JPEG dating.
+- **Files:** `tools/chattr/src/chattr/{filing,commands}.py`, `tools/chattr/tests/test_filing.py`.
+- **Errors:** None (`filing.py` and `commands.py` report `0` mypy errors; `caixa` holds at `41 errors in 16 files`). Note: `tests/test_social_filing.py` (`14 passed, 1 failed`) hits a pre-existing `PATH="/usr/bin:/bin"` test bug invoking `/opt/homebrew/bin/exiftool` on line 149 (unrelated to `chattr.filing`).
+- **Verify:** T01 (`72 passed`, `0` mypy errors), T02 (`test_filing.py`, `test_attachment_pipeline.py`, `test_attachment_services.py`, `test_commands.py` -> `81 passed in 6.68s`, `0` mypy errors across `filing.py` and `commands.py`).
+- **Review:** Clean (diff scoped strictly to R6, zero `caixa` imports in `tools/chattr/src/`).
 
 ## Notes
 
@@ -65,3 +66,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-10
 Completed T01: _mail_noise dimension caching, staging os.scandir pre-index, and stationary attachment fast-skip (72 passed, 0 mypy errors).
+
+### 2026-12-10
+Completed T02 & review clean: concurrent media conversions with workers + persistent _ExifToolSession (81 passed, 0 mypy errors).
