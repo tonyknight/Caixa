@@ -28,6 +28,7 @@ service opened read-only.
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import io
 import json
@@ -92,9 +93,21 @@ PAGE_SCRIPTS = (
 SCRIPT_TAIL = 512 * 1024
 
 
-def page_scripts() -> list[tuple[bytes, bytes]]:
-    """(how it begins, its current text) for each page script, as the pages hold it: as Jinja
-    includes it, without its last newline."""
+_SCRIPT_LOCK = threading.Lock()
+_SCRIPT_CACHE: Optional[
+    tuple[tuple[tuple[int, int], ...], list[tuple[bytes, bytes]], list[str], str]
+] = None
+GZIP_MIN_BYTES = 512
+
+
+def _clear_script_cache() -> None:
+    """Reset the in-memory `page_scripts()` cache (for tests)."""
+    global _SCRIPT_CACHE
+    with _SCRIPT_LOCK:
+        _SCRIPT_CACHE = None
+
+
+def _script_paths() -> list[tuple[bytes, Path]]:
     import chattr
 
     folders = {
@@ -102,20 +115,43 @@ def page_scripts() -> list[tuple[bytes, bytes]]:
         "caixa": Path(__file__).resolve().parent / "documents" / "templates",
         "social": Path(__file__).resolve().parent / "social" / "templates",
     }
-    found = []
-    for name, start, where in PAGE_SCRIPTS:
-        text = (folders[where] / name).read_bytes()
-        found.append((start, text[:-1] if text.endswith(b"\n") else text))
-    return found
+    return [(start, folders[where] / name) for name, start, where in PAGE_SCRIPTS]
+
+
+def _script_bundle() -> tuple[list[tuple[bytes, bytes]], list[str], str]:
+    """Cached `(scripts, csp_hashes, version_token)`, reloaded automatically when mtime/size changes."""
+    global _SCRIPT_CACHE
+    located = _script_paths()
+    stamp = tuple((st.st_mtime_ns, st.st_size) for st in (path.stat() for _, path in located))
+    with _SCRIPT_LOCK:
+        if _SCRIPT_CACHE is not None and _SCRIPT_CACHE[0] == stamp:
+            return _SCRIPT_CACHE[1], _SCRIPT_CACHE[2], _SCRIPT_CACHE[3]
+    scripts: list[tuple[bytes, bytes]] = []
+    hashes: list[str] = []
+    digest = hashlib.sha256()
+    for start, path in located:
+        text = path.read_bytes()
+        trimmed = text[:-1] if text.endswith(b"\n") else text
+        scripts.append((start, trimmed))
+        raw_hash = hashlib.sha256(trimmed).digest()
+        hashes.append("sha256-" + base64.b64encode(raw_hash).decode())
+        digest.update(raw_hash)
+    token = digest.hexdigest()[:16]
+    with _SCRIPT_LOCK:
+        _SCRIPT_CACHE = (stamp, scripts, hashes, token)
+    return scripts, hashes, token
+
+
+def page_scripts() -> list[tuple[bytes, bytes]]:
+    """(how it begins, its current text) for each page script, as the pages hold it: as Jinja
+    includes it, without its last newline."""
+    return list(_script_bundle()[0])
 
 
 def page_script_hashes() -> list[str]:
     """The SHA-256 of each script the box's pages carry (Chattr's lightbox, index and conversation
     scripts, Caixa's document overlay), in the form a Content-Security-Policy takes."""
-    return [
-        "sha256-" + base64.b64encode(hashlib.sha256(text).digest()).decode()
-        for _, text in page_scripts()
-    ]
+    return list(_script_bundle()[1])
 
 
 def current_scripts(tail: bytes, scripts: list[tuple[bytes, bytes]]) -> bytes:
@@ -277,18 +313,77 @@ class _Handler(BaseHTTPRequestHandler):
     # --- Answers ----------------------------------------------------------------------------
 
     def _headers(
-        self, status: int, kind: str, length: Optional[int], extra: dict[str, str]
+        self, status: int, kind: Optional[str], length: Optional[int], extra: dict[str, str]
     ) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", kind)
+        if kind is not None:
+            self.send_header("Content-Type", kind)
         if length is not None:
             self.send_header("Content-Length", str(length))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Cache-Control", "no-store")
+        cache_control = extra.get("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache_control)
         self.send_header("Referrer-Policy", "no-referrer")
         for name, value in extra.items():
+            if name.lower() == "cache-control":
+                continue
             self.send_header(name, value)
         self.end_headers()
+
+    @staticmethod
+    def _mime_compressible(mime: str) -> bool:
+        base = mime.split(";")[0].strip().lower()
+        return base.startswith("text/") or base in {
+            "application/javascript",
+            "application/json",
+            "application/xml",
+            "image/svg+xml",
+        }
+
+    def _accepts_gzip(self) -> bool:
+        header = self.headers.get("Accept-Encoding") or ""
+        for part in header.split(","):
+            tokens = [item.strip().lower() for item in part.split(";")]
+            if tokens[0] == "gzip" and not any(t.replace(" ", "") == "q=0" for t in tokens[1:]):
+                return True
+        return False
+
+    def _etag_matches(self, etag: str) -> bool:
+        header = self.headers.get("If-None-Match")
+        if not header:
+            return False
+        stripped = header.strip()
+        if stripped == "*":
+            return True
+        target = etag.removeprefix("W/")
+        return any(
+            candidate.strip().removeprefix("W/") == target for candidate in header.split(",")
+        )
+
+    def _send_304(self, etag: str, extra: dict[str, str]) -> None:
+        kept = {
+            name: value
+            for name, value in extra.items()
+            if name.lower() in {"cache-control", "content-security-policy", "vary", "set-cookie"}
+        }
+        kept.setdefault("Cache-Control", "no-cache")
+        kept["ETag"] = etag
+        self._headers(304, None, None, kept)
+
+    def _send_static(self, file: Path, kind: str, extra: dict[str, str]) -> None:
+        st = file.stat()
+        etag = f'W/"{st.st_size}-{st.st_mtime_ns}"'
+        compressible = self._mime_compressible(kind)
+        headers = {"Cache-Control": "no-cache", "ETag": etag, **extra}
+        if compressible:
+            headers["Vary"] = "Accept-Encoding"
+        if self._etag_matches(etag):
+            return self._send_304(etag, headers)
+        body = file.read_bytes()
+        if compressible and len(body) >= GZIP_MIN_BYTES and self._accepts_gzip():
+            body = gzip.compress(body, compresslevel=5)
+            headers["Content-Encoding"] = "gzip"
+        self._send(200, body, kind, headers)
 
     def _send(
         self, status: int, body: bytes, kind: str, extra: Optional[dict[str, str]] = None
@@ -356,14 +451,13 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._admitted():
             return
         if url.path in ("/", "/index.html") or url.path in MAIL_WINDOWS:
-            body = (APP / "index.html").read_bytes()
-            return self._send(200, body, "text/html; charset=utf-8",
-                              {"Content-Security-Policy": APP_CSP})  # fmt: skip
+            return self._send_static(
+                APP / "index.html", "text/html; charset=utf-8", {"Content-Security-Policy": APP_CSP}
+            )
         if url.path.startswith("/app/") and url.path[5:] in APP_FILES:
             name = url.path[5:]
             kind = APP_FILES[name] + "; charset=utf-8"
-            return self._send(200, (APP / name).read_bytes(), kind,
-                              {"Content-Security-Policy": APP_CSP})  # fmt: skip
+            return self._send_static(APP / name, kind, {"Content-Security-Policy": APP_CSP})
         if url.path == "/api/caixa/status":
             return self._json({"worker": "running", "shell": True})
         if url.path == "/api/caixa/events":
@@ -446,7 +540,7 @@ class _Handler(BaseHTTPRequestHandler):
         if "\0" in path:
             return self._text(400, "That is not a file of the box.")
         try:
-            info = self.server.service.call("browse.file", {"path": path})
+            info = self.server.service.resolve_box_file(path)
         except ServiceError as error:
             status = {"not_found": 404, "outside_roots": 403, "no_box": 404}.get(error.kind, 400)
             return self._text(status, str(error))
@@ -469,8 +563,10 @@ class _Handler(BaseHTTPRequestHandler):
             info.get("mime") or mimetypes.guess_type(file.name)[0] or "application/octet-stream"
         )
         size = int(info["size"])
+        mtime_ns = int(info.get("mtime_ns") or file.stat().st_mtime_ns)
         policy = PDF_CSP if mime == "application/pdf" else self.server.box_policy
         extra = {"Content-Security-Policy": policy, "Accept-Ranges": "bytes",
+                 "Cache-Control": "no-cache",
                  "Set-Cookie": "caixa-mode=" + ("read-only" if self.server.service.read_only else "writable")
                  + "; Path=/; SameSite=Strict"}  # (the pages read it to show no tool when read-only)  # fmt: skip
         if not INLINE.match(mime):
@@ -479,8 +575,15 @@ class _Handler(BaseHTTPRequestHandler):
             )
         kind = f"{mime}; charset=utf-8" if mime.startswith("text/") else mime
         if mime == "text/html":
-            return self._box_page(file, size, kind, extra)
+            return self._box_page(file, size, mtime_ns, kind, extra)
+        etag = f'W/"{size}-{mtime_ns}"'
+        extra["ETag"] = etag
+        compressible = self._mime_compressible(mime)
+        if compressible:
+            extra["Vary"] = "Accept-Encoding"
         wanted = self.headers.get("Range")
+        if not wanted and self._etag_matches(etag):
+            return self._send_304(etag, extra)
         chosen = parse_range(wanted, size) if wanted else None
         if chosen == "unsatisfiable":
             return self._send(416, b"", kind, {**extra, "Content-Range": f"bytes */{size}"})
@@ -488,6 +591,15 @@ class _Handler(BaseHTTPRequestHandler):
         length = 0 if size == 0 else end - start + 1
         if chosen:
             extra["Content-Range"] = f"bytes {start}-{end}/{size}"
+        elif compressible and size >= GZIP_MIN_BYTES and self._accepts_gzip():
+            buf = io.BytesIO()
+            with open(file, "rb") as handle, gzip.GzipFile(
+                fileobj=buf, mode="wb", compresslevel=5
+            ) as gz:
+                for block in iter(lambda: handle.read(CHUNK), b""):
+                    gz.write(block)
+            extra["Content-Encoding"] = "gzip"
+            return self._send(200, buf.getvalue(), kind, extra)
         self._headers(206 if chosen else 200, kind, length, extra)
         if self.command == "HEAD" or length == 0:
             return
@@ -504,10 +616,16 @@ class _Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
 
-    def _box_page(self, file: Path, size: int, kind: str, extra: dict[str, str]) -> None:
+    def _box_page(
+        self, file: Path, size: int, mtime_ns: int, kind: str, extra: dict[str, str]
+    ) -> None:
         """A page of the box, whole (no ranges), with its scripts brought up to date (see
         `current_scripts`). Only its end is read into memory: the rest is sent as it is."""
-        extra = {**extra, "Accept-Ranges": "none"}
+        scripts, _, script_token = _script_bundle()
+        etag = f'W/"{size}-{mtime_ns}-{script_token}"'
+        extra = {**extra, "Accept-Ranges": "none", "ETag": etag, "Vary": "Accept-Encoding"}
+        if self._etag_matches(etag):
+            return self._send_304(etag, extra)
         cut = max(0, size - SCRIPT_TAIL)
         with open(file, "rb") as handle:
             handle.seek(cut)
@@ -515,8 +633,23 @@ class _Handler(BaseHTTPRequestHandler):
             start = tail.find(b"<")  # never begin in the middle of a tag
             if cut and start > 0:
                 cut, tail = cut + start, tail[start:]
-            tail = current_scripts(tail, page_scripts())
-            self._headers(200, kind, cut + len(tail), extra)
+            tail = current_scripts(tail, scripts)
+            total = cut + len(tail)
+            if total >= GZIP_MIN_BYTES and self._accepts_gzip():
+                buf = io.BytesIO()
+                with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=5) as gz:
+                    handle.seek(0)
+                    left = cut
+                    while left > 0:
+                        piece = handle.read(min(CHUNK, left))
+                        if not piece:
+                            break
+                        gz.write(piece)
+                        left -= len(piece)
+                    gz.write(tail)
+                extra["Content-Encoding"] = "gzip"
+                return self._send(200, buf.getvalue(), kind, extra)
+            self._headers(200, kind, total, extra)
             if self.command == "HEAD":
                 return
             try:

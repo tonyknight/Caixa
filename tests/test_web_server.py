@@ -454,3 +454,97 @@ def test_a_library_pdf_is_refused_to_another_site_and_when_it_is_no_longer_in_it
     link.symlink_to(tmp_path / "Box" / ".caixa" / "owner.json")  # (a link to the box's own data)
     status, _, body = browser.ask("GET", f"/library/{number}")
     assert status == 404 and b"owner" not in body
+
+
+def test_box_file_does_not_eagerly_read_content_and_page_scripts_cache_by_mtime(
+    running, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, browser, service = running
+    box = tmp_path / "Box"
+    (box / "note.txt").write_text("hello plain world", encoding="utf-8")
+
+    monkeypatch.setattr(
+        service,
+        "browse_file",
+        lambda *a, **kw: (_ for _ in ()).throw(AssertionError("browse_file must not be called")),
+    )
+    status, _, body = browser.ask("GET", "/box/note.txt")
+    assert status == 200 and body == b"hello plain world"
+
+    # page_scripts caches disk reads until an underlying script mtime/size changes
+    web._clear_script_cache()  # type: ignore[attr-defined]
+    reads = 0
+    real_read_bytes = Path.read_bytes
+
+    def counting_read(self: Path) -> bytes:
+        nonlocal reads
+        if self.name in {name for name, _, _ in web.PAGE_SCRIPTS}:
+            reads += 1
+        return real_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counting_read)
+    first = web.page_scripts()
+    second = web.page_scripts()
+    assert first == second and reads == len(web.PAGE_SCRIPTS)
+
+    # Bumping an underlying script's mtime invalidates the cache automatically
+    real_stat = Path.stat
+
+    def bumped_stat(self: Path, *args: Any, **kwargs: Any) -> Any:
+        st = real_stat(self, *args, **kwargs)
+        if self.name == "index.js":
+            class Bumped:
+                st_mtime_ns = st.st_mtime_ns + 1
+                st_size = st.st_size
+            return Bumped()
+        return st
+
+    monkeypatch.setattr(Path, "stat", bumped_stat)
+    web.page_scripts()
+    assert reads == 2 * len(web.PAGE_SCRIPTS)
+
+
+def test_etag_304_cache_control_and_gzip_for_static_and_box_files(running, tmp_path: Path) -> None:
+    import gzip
+
+    _, browser, _ = running
+    box = tmp_path / "Box"
+    big_text = "Linha de mensagem longa.\n" * 60
+    (box / "long.html").write_text(f"<!DOCTYPE html><body><p>{big_text}</p></body>", encoding="utf-8")
+    (box / "small.txt").write_text("short", encoding="utf-8")
+    (box / "audio.m4a").write_bytes(bytes(range(256)) * 4)
+
+    # /app/* and /box/* carry Cache-Control: no-cache + ETag and answer 304 on If-None-Match
+    status, headers, body = browser.ask("GET", "/app/app.js", headers={"Accept-Encoding": "gzip"})
+    assert status == 200
+    assert headers["cache-control"] == "no-cache"
+    assert "etag" in headers and "gzip" in headers.get("content-encoding", "")
+    assert "accept-encoding" in headers.get("vary", "").lower()
+    assert gzip.decompress(body) == (web.APP / "app.js").read_bytes()
+
+    status304, _, body304 = browser.ask(
+        "GET", "/app/app.js", headers={"If-None-Match": headers["etag"]}
+    )
+    assert status304 == 304 and body304 == b""
+
+    # /box/* HTML gzip + ETag + 304
+    status, headers, gz_html = browser.ask("GET", "/box/long.html", headers={"Accept-Encoding": "gzip"})
+    assert status == 200 and headers["cache-control"] == "no-cache"
+    assert headers.get("content-encoding") == "gzip"
+    assert big_text.encode("utf-8") in gzip.decompress(gz_html)
+    status304, _, body304 = browser.ask(
+        "GET", "/box/long.html", headers={"If-None-Match": headers["etag"]}
+    )
+    assert status304 == 304 and body304 == b""
+
+    # Small (< 512B) text and Range requests are not gzipped; binary media stays uncompressed
+    status, headers, _ = browser.ask("GET", "/box/small.txt", headers={"Accept-Encoding": "gzip"})
+    assert status == 200 and "content-encoding" not in headers
+    status, headers, part = browser.ask(
+        "GET", "/box/audio.m4a", headers={"Accept-Encoding": "gzip", "Range": "bytes=0-15"}
+    )
+    assert status == 206 and "content-encoding" not in headers and len(part) == 16
+
+    # /api/caixa/* retains Cache-Control: no-store
+    status, headers, _ = browser.ask("GET", "/api/caixa/status")
+    assert status == 200 and headers["cache-control"] == "no-store"

@@ -626,23 +626,32 @@ class Service:
             entries.append(_entry(child, shown))
         return {"path": here, "entries": entries}
 
-    @method("browse.file")
-    def browse_file(self, path: str) -> dict[str, Any]:
+    def resolve_box_file(self, path: str) -> dict[str, Any]:
+        """Resolve a visible file inside the open box without eagerly reading its contents."""
         file = self._inside_box(path)
         if not file.is_file():
             raise ServiceError("not_found", f"'{path}' is not a file.")
         info = file.stat()
         mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-        result: dict[str, Any] = {
+        return {
             "path": file.relative_to(self._require_box().root.resolve()).as_posix(),
             "name": file.name,
             "mime": mime,
             "size": info.st_size,
+            "mtime_ns": info.st_mtime_ns,
             "modified": _iso(info.st_mtime),
             "absolute": str(file),
         }
-        if mime.startswith("text/") and info.st_size <= TEXT_LIMIT:
-            result["content"] = file.read_text(encoding="utf-8", errors="replace")
+
+    @method("browse.file")
+    def browse_file(self, path: str) -> dict[str, Any]:
+        result = self.resolve_box_file(path)
+        mime = str(result["mime"])
+        size = int(result["size"])
+        if mime.startswith("text/") and size <= TEXT_LIMIT:
+            result["content"] = Path(str(result["absolute"])).read_text(
+                encoding="utf-8", errors="replace"
+            )
         return result
 
     # --- The file picker and the inbox ------------------------------------------------------
