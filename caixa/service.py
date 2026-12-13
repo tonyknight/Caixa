@@ -626,23 +626,32 @@ class Service:
             entries.append(_entry(child, shown))
         return {"path": here, "entries": entries}
 
-    @method("browse.file")
-    def browse_file(self, path: str) -> dict[str, Any]:
+    def resolve_box_file(self, path: str) -> dict[str, Any]:
+        """Resolve a visible file inside the open box without eagerly reading its contents."""
         file = self._inside_box(path)
         if not file.is_file():
             raise ServiceError("not_found", f"'{path}' is not a file.")
         info = file.stat()
         mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-        result: dict[str, Any] = {
+        return {
             "path": file.relative_to(self._require_box().root.resolve()).as_posix(),
             "name": file.name,
             "mime": mime,
             "size": info.st_size,
+            "mtime_ns": info.st_mtime_ns,
             "modified": _iso(info.st_mtime),
             "absolute": str(file),
         }
-        if mime.startswith("text/") and info.st_size <= TEXT_LIMIT:
-            result["content"] = file.read_text(encoding="utf-8", errors="replace")
+
+    @method("browse.file")
+    def browse_file(self, path: str) -> dict[str, Any]:
+        result = self.resolve_box_file(path)
+        mime = str(result["mime"])
+        size = int(result["size"])
+        if mime.startswith("text/") and size <= TEXT_LIMIT:
+            result["content"] = Path(str(result["absolute"])).read_text(
+                encoding="utf-8", errors="replace"
+            )
         return result
 
     # --- The file picker and the inbox ------------------------------------------------------
@@ -1630,17 +1639,26 @@ class Service:
             folder = self._mail_folder(index, source)
             chosen, _, _, picked = self._mail_choice(box, index, source)
             positions = sorted(p for mails in picked.threads.values() for p in mails)
-            marks = ", ".join("?" for _ in positions) or "NULL"
-            seen = {
-                str(r[0])
-                for r in index.connection.execute(
-                    f"SELECT message_id FROM mails WHERE source_id = ? AND position IN ({marks}) "
-                    "AND message_id IS NOT NULL",
-                    (source, *positions),
+            seen: set[str] = set()
+            for start in range(0, len(positions), 500):
+                batch = positions[start : start + 500]
+                marks = ", ".join("?" for _ in batch)
+                seen.update(
+                    str(r[0])
+                    for r in index.connection.execute(
+                        f"SELECT message_id FROM mails WHERE source_id = ? AND position IN ({marks}) "
+                        "AND message_id IS NOT NULL",
+                        (source, *batch),
+                    )
                 )
-            }
             mail_write.extract(index, source, positions, target)
         collector = self._collector("mail")
+        publish_fn = getattr(collector, "publish_box", None)
+        want_summaries = (
+            bool(job["options"].get("summarize", True))
+            and summaries.ready({**settings.load(box), "summaries.enabled": True})
+            and callable(publish_fn)
+        )
         undo.begin(box, job["id"], "mail", job["source"])
         try:
             result = asdict(
@@ -1652,6 +1670,7 @@ class Service:
                         "workers": workers,
                         "folder": folder,
                         "translate": job["options"].get("translate", True),
+                        **({"publish": False} if want_summaries else {}),
                     },
                     progress,
                 )
@@ -1660,18 +1679,39 @@ class Service:
                 recorded = mail_records.record_mail(
                     master, mail_records.chattr_database(box), account, seen
                 )
-        finally:
+        except BaseException:
             undo.finish(box, job["id"])
             target.unlink(missing_ok=True)
+            raise
+        target.unlink(missing_ok=True)
         with mail_index.MailIndex.for_box(box) as index:  # what this import took, for Reduce
             index.connection.executemany(
                 "INSERT OR IGNORE INTO imported (source_id, position, job) VALUES (?, ?, ?)",
                 [(source, p, int(job["id"])) for p in positions],
             )
         warnings = list(result.get("warnings") or [])
-        result["summaries"] = self._summarize(
-            box, progress, warnings, after_import=True, wanted=job["options"].get("summarize", True)
-        )
+        if want_summaries and callable(publish_fn):
+            try:
+                result["summaries"] = self._summarize(
+                    box, progress, warnings, after_import=True, wanted=True, refresh=False
+                )
+            finally:
+                try:
+                    published = publish_fn(box, progress)
+                    result["pages"] = published.pages
+                    result["moved"] = list(published.moved)
+                    warnings = [*warnings, *published.warnings]
+                finally:
+                    undo.finish(box, job["id"])
+        else:
+            undo.finish(box, job["id"])
+            result["summaries"] = self._summarize(
+                box,
+                progress,
+                warnings,
+                after_import=True,
+                wanted=job["options"].get("summarize", True),
+            )
         result["warnings"] = warnings
         return {
             **result,
@@ -1702,6 +1742,7 @@ class Service:
         warnings: list[str],
         after_import: bool = False,
         wanted: bool = True,
+        refresh: bool = True,
     ) -> dict[str, Any]:
         """Write the summaries that are missing, then redraw the pages when any was written.
         After an import nothing here fails it: what went wrong is a warning, the entries show
@@ -1746,7 +1787,7 @@ class Service:
                 f"{outcome['model']}'s safety filter; {'their entries' if count != 1 else 'its entry'} "
                 "show the first words instead."
             )
-        if outcome["written"]:
+        if outcome["written"] and refresh:
             self._refresh_all(box, progress)  # the pages, with the summaries
         outcome["reason"] = (
             "failed" if outcome["error"] and not outcome["written"]
@@ -2883,7 +2924,7 @@ class Service:
             pending = box.pending()
         with box.master(read_only=True) as master:
             source = str(row[0]) if row else None
-            name = next(n for n in list_names(master, source=source, status=None) if n["id"] == found)
+            name = list_names(master, source=source, status=None, found_id=found)[0]
         return {"name": name, "moved": len(moves), "pending": pending}
 
     @method("identities.automatic")
@@ -2946,7 +2987,8 @@ class Service:
             return {"count": len(ids), "matched": [], "pending": box.pending()}
         self._documents_after(box, [tuple(pair) for pair in moves])
         with box.master(read_only=True) as master:
-            matched = [n for n in list_names(master, source=source, status=None) if n["id"] in ids]
+            wanted = set(ids)
+            matched = [n for n in list_names(master, source=source, status=None) if n["id"] in wanted]
         return {"count": len(ids), "matched": matched, "pending": box.pending()}
 
     @method("identities.refile", write=True)
@@ -3195,7 +3237,7 @@ class Service:
 
     def _after_people_change(self, master: Any, person: int) -> dict[str, Any]:
         """The person as it now stands, plus the job that redraws the pages."""
-        summary = next(p for p in master.summary() if p["id"] == person)
+        summary = master.summary(person_id=person)[0]
         master.commit()
         owner_file.save(self._require_box(), master)
         undo.note_people_change(self._require_box())  # undoing the newest import would undo this
@@ -3281,14 +3323,16 @@ class Service:
             if not ids and not gone:
                 raise ServiceError("invalid_params", "Nobody was chosen to remove.")
             chosen = len(gone) + len(dict.fromkeys(ids))  # (who was chosen, not what is recorded)
+            aliases_by_person: dict[int, list[Any]] = {}
+            for a in master.aliases():
+                aliases_by_person.setdefault(a.person_id, []).append(a)
             for found in dict.fromkeys(ids):
                 gone.append({"person": known[found].name})
                 # and their numbers and addresses: a name given since the pages were last drawn is
                 # not in the archive yet (changes wait for Update), so the name alone could miss them
                 gone.extend(
                     {"identifier": a.value, "service": a.service}
-                    for a in master.aliases()
-                    if a.person_id == found
+                    for a in aliases_by_person.get(found, ())
                 )
                 master.delete_person(found)
             master.commit()
@@ -3356,10 +3400,11 @@ class Service:
                 f"Unknown category '{category}'; use one of {', '.join(CATEGORIES)}.",
             )
         with box.master() as master:
+            known_ids = {p.id for p in master.people()}
             ids = []
             for who in people:
                 found = who if isinstance(who, int) else master.person_id(str(who))
-                if found is None or not any(p.id == found for p in master.people()):
+                if found is None or found not in known_ids:
                     raise ServiceError("not_found", f"There is no person '{who}' in this box.")
                 ids.append(found)
             try:

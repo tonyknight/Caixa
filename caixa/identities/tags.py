@@ -55,21 +55,32 @@ def _found(master: Master, tag: str) -> Optional[tuple[int, str, Optional[int]]]
 def sync_tags(master: Master) -> dict[str, set[int]]:
     """Link documents to the identities their tags name, and let the other tags wait (see the
     module text). Returns `{item_id: {identity}}`, the `named` links wanted."""
-    from caixa.documents.people import match
+    from caixa.documents.people import _names, match
 
     db = master.connection
+    by_item = organized_tags(master)
+    if not by_item:
+        return {}
     owner = master.owner_id()
+    names = _names(master)
+    found_map: dict[str, tuple[int, str, Optional[int]]] = {
+        str(norm): (int(fid), str(status), int(pid) if pid is not None else None)
+        for fid, norm, status, pid in db.execute(
+            "SELECT id, normalized, status, person_id FROM found_names WHERE source = 'filename_tag'"
+        )
+    }
     named: dict[str, set[int]] = defaultdict(set)
-    for item, tags in organized_tags(master).items():
+    for item, tags in by_item.items():
         for tag in tags:
-            found = _found(master, tag)
+            key = fold(tag)
+            found = found_map.get(key)
             if found is not None and found[1] == "tag":
                 continue
             person: Optional[int] = None
             if found is not None and found[1] == "matched" and found[2] is not None:
                 person = int(found[2])
             if person is None:
-                person = match(master, tag)
+                person = match(master, tag, names=names)
             if person is not None:
                 if person != owner:
                     named[item].add(person)
@@ -79,18 +90,20 @@ def sync_tags(master: Master) -> dict[str, set[int]]:
                         "WHERE id = ?",
                         (person, _now(), found[0]),
                     )
+                    found_map[key] = (found[0], "matched", person)
                 continue
             if found is None:  # (another drawing may have added it meanwhile: then that one is it)
                 db.execute(
                     "INSERT OR IGNORE INTO found_names (name, normalized, source, created_at) "
                     "VALUES (?, ?, 'filename_tag', ?)",
-                    (tag, fold(tag), _now()),
+                    (tag, key, _now()),
                 )
                 (number,) = db.execute(
                     "SELECT id FROM found_names WHERE source = 'filename_tag' AND normalized = ?",
-                    (fold(tag),),
+                    (key,),
                 ).fetchone()
                 found = (int(number), "pending", None)
+                found_map[key] = found
             db.execute(
                 "INSERT OR IGNORE INTO found_name_items (found_name_id, item_id, role) "
                 "VALUES (?, ?, 'named')",

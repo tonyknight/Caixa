@@ -48,9 +48,18 @@ def shape(name: str) -> str:
     return hide(stem) + dot + suffix.lower()
 
 
+def _sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
+    """Return the hex SHA-256 digest of `path`, read in fixed-size chunks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def unpack(archive: Path, workdir: Path) -> Path:
     """Extract a zip into `workdir/<name>-<hash>/` (once); returns that folder."""
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()[:10]
+    digest = _sha256_file(archive)[:10]
     target = workdir / f"{archive.stem}-{digest}"
     marker = target / ".unpacked"
     if marker.exists():

@@ -13,6 +13,7 @@ together.
 - [Phase 1.5: Mail without the noise](#phase-15-mail-without-the-noise-2026-11-19-to-2026-11-24)
 - [Phase 1.5 - PDF: Documents](#phase-15---pdf-documents-2026-11-24-to-2026-11-30)
 - [Social: Facebook and Instagram posts](#social-facebook-and-instagram-posts-2026-12-10)
+- [PerfPhaseA: Python, SQLite, rendering and UI performance](#perfphasea-python-sqlite-rendering-and-ui-performance-2026-12-10)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -98,6 +99,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-01 → 12-02 | InterfaceUpdates built and approved ticket by ticket: sidebar, dashboard, kinds, filter and sort, identity page, PDF page, index at scale, Names to match, find, read-only; full-text search of messages. |
 | 2026-12-02 | Round two, from the maintainer's live use of the box with the real 2,100 PDFs: one identity system (a PDF author is a name found for an identity, not a second kind of thing), Business only as a category, the PDF page as a list of documents. Six more tickets (17 to 22 of the project). |
 | 2026-12-10 | A hot fix on `working` readies the left bar (Identities, Categories, Collections, all folding; a Social group). Then `Istanbul/Social`: Facebook and Instagram posts as a domain of the box, planned with the maintainer and built in a day, 15 tickets on `2026-Istanbul/Social`, tested on synthetic exports; waiting for the maintainer's real exports. |
+| 2026-12-10 → 12-11 | `Istanbul/PerfPhaseA`: 11 tickets on `2026-Istanbul/PerfPhaseA` (branched from `working`) eliminating Python, SQLite, rendering, attachment filing, parser, PDF/OCR, AI, HTTP server, and UI bottlenecks while keeping HTML templates (`LAYOUT = 2`) and Chattr standalone. Synthetic benchmark shows `16.30x` faster document linking, `4.57x` faster 3-page incremental rebuild, `6.93x` faster `list_names`, and zero regressions across all stages. |
 
 ---
 
@@ -524,6 +526,93 @@ identity's page; every Social page checked from disk, served and read-only in a 
   once Social's tree opened, and the export's label "Videos" as every video's caption were all seen
   first in screenshots.
 
+## PerfPhaseA: Python, SQLite, rendering and UI performance (2026-12-10)
+
+**Board:** `Istanbul/PerfPhaseA` (11 tickets, on `2026-Istanbul/PerfPhaseA`). **Briefing, Requirements and Decisions:**
+[`(2026-12-10) PerfPhaseA.md`](docs/ai/Istanbul/PerfPhaseA/(2026-12-10)%20PerfPhaseA.md),
+[`(2026-12-10) PerfPhaseA Requirements.md`](docs/ai/Istanbul/PerfPhaseA/(2026-12-10)%20PerfPhaseA%20Requirements.md), and decisions
+D1–D4 (keep HTML templates and `chattr-cli rebuild` untouched for now; clean break to `"v2:"` pre-render
+fingerprints; dependency-free vector indexing ahead of Stage 2's custom LLM store; branch `2026-Istanbul/PerfPhaseA`
+from `working`).
+
+### What we set out to do
+
+Profile and fix the structural Python, SQLite, rendering, I/O, HTTP, and browser UI bottlenecks identified across
+`caixa` and `tools/chattr` before importing full real archives or considering Rust extensions — keeping Chattr
+standalone (zero imports from `caixa`) and leaving generated box HTML structure (`LAYOUT = 2`) unchanged.
+
+### What was built
+
+- **Synthetic benchmark harness (Ticket 1):** Deterministic generator and timing runner (`tests/perf_benchmark.py`)
+  creating 600 identities, 2,500 mail/message threads, 1,000 attachments, 600 PDFs (1,200 chunks), and 250 pending
+  names (3,100 rendered pages, 9,903 items) to measure baseline and post-change wall times.
+- **SQLite indexes & WAL mode (Ticket 2):** Additive migrations and WAL mode across `caixa.sqlite` (Migration 11),
+  `chattr.sqlite` (Migration 7 + WAL + `?mode=ro` read-only support), `mail/index.sqlite` (in-place additive indexes
+  preserving all sources), `library.sqlite`, and `jobs.sqlite`, with read-only compatibility on un-migrated boxes.
+- **Linear queries, >32k chunking & streaming hashes (Ticket 3):** Eliminated O(N²)/N+1 queries in author/tag linking,
+  identity listing, and service people queries; chunked `IN (...)` queries past SQLite's parameter limit in mail import
+  and people removal; two-step `summaries.pending()` filtering; grouped aggregation + covering-index `EXISTS` checks in
+  `maintenance._rows()`; streaming SHA-256 in Chattr inputs, blobs, and Caixa parsers without whole-file reads.
+- **`"v2:"` pre-render fingerprints & persistent read-only worker pool (Ticket 4, D2):** Replaced post-render `v1` hashes
+  with `"v2:"` pre-render input fingerprints covering every page input (messages, attachments, reactions, handles/people,
+  summaries, `page_links`, `identity`, `identity_documents`, templates), skipping unchanged pages before rendering and
+  reusing a persistent read-only `ProcessPoolExecutor` with one `Renderer` per worker.
+- **Single-pass publish, deferred mail-import publish & SQLite `_stats()` (Ticket 5):** Returned rendered page paths from
+  `commands.publish()`, dropped redundant `Renderer(db)` and `draw_documents()` passes in `_Chattr._publish()`, moved
+  final publish after `_summarize()` in `_mail_import`, and read attachment sizes from SQLite in `_stats()`.
+- **Incremental & parallel attachment filing (Ticket 6):** Memoized image dimensions (`w`, `h`) in
+  `attachments.processing_info` for `_mail_noise()`, skipped disk probes on unchanged filed rows, parallelized
+  Pillow/FFmpeg/ffprobe conversions, and added a persistent `exiftool -stay_open` session helper.
+- **Collector & mail parser throughput (Ticket 7):** Bulk SQL attachment joins plus handle/group caches in iMessage,
+  cached directory maps in Google Voice and Voicemail, single-pass offset-based `MboxParser` (removing `get_message()`
+  for `From ` parsing and passing byte offsets to workers), and contiguous range checks in `mail/write.py`.
+- **PDF, OCR, validation & local AI throughput (Ticket 8, D3):** Pre-OCR `source_sha256` dedup, cached `ocr.tools()`
+  probe, OCR-page-only pixel-diff validation (with skip flags for throwaway `library/analyze.py` copies), single-pass
+  SHA-256 on organized imports, non-blocking `FIRST_COMPLETED` worker refill in `in_parallel` while preserving
+  consecutive-failure stops, single-pass NFKD normalization and run-level `knowledge` reuse in `enrich`, persistent HTTP
+  keep-alive in `OpenAICompatibleTranslator`, `select`-based read timeout + leak-free slot cleanup in
+  `apple_intelligence.py`, and `np.argpartition` top-k search in `documents/search.py:_close()`.
+- **Web server, box scripts & React UI responsiveness (Tickets 9–10):** Removed `_box_file()`'s eager 2 MB read,
+  cached `page_scripts()` by mtime in `_box_page()`, added weak `ETag`/`304`, `Cache-Control: no-cache`, and gzip
+  compression while keeping `/api/caixa/*` at `no-store`, added `/api/caixa/events` SSE updates in `index.js` replacing
+  700 ms `jobs.list` polling, debounced filters with cached folded text and `requestAnimationFrame` marquee rect caching
+  in box JS, windowed `MailList.tsx` above 200 rows, paginated and memoized `LeftoversSection.tsx` past 300 rows, and
+  rebuilt `caixa/data/web/`.
+
+### Synthetic benchmark comparison
+
+Measured with `.venv/bin/python tests/perf_benchmark.py --people 600 --threads 2500 --pdfs 600 --attachments 1000 --found-names 250 --workers 4` (`3,100` pages, `9,903` items, `600` documents, `1,200` chunks):
+
+| Stage | Ticket 1 Baseline (s) | Post-PerfPhaseA (s) | Speedup |
+| --- | ---: | ---: | ---: |
+| `build_fixture` | 0.5978 | 0.5944 | 1.01x |
+| `link_documents` | 0.8573 | 0.0526 | 16.30x |
+| `publish_initial` | 5.7184 | 3.6364 | 1.57x |
+| `publish_incremental_3` | 5.4512 | 1.1929 | 4.57x |
+| `publish_index_only` | 1.3593 | 0.4630 | 2.94x |
+| `list_names` | 1.0623 | 0.1533 | 6.93x |
+| `maintenance` | 0.0207 | 0.0199 | 1.04x |
+| `search_documents` | 0.0053 | 0.0052 | 1.02x |
+| `search_text` | 0.0147 | 0.0141 | 1.04x |
+
+### What benchmarking and verification caught
+
+- **Transient `DISTINCT` subqueries can beat indexed `EXISTS` — backwards.** Ticket 3 initially converted three
+  `EXISTS (...)` checks in `caixa/documents/maintenance.py:_rows()` into `LEFT JOIN (SELECT DISTINCT item_id FROM ...)`
+  subqueries. The post-optimization benchmark caught `maintenance` regressing from `0.0207s` to `0.0473s` because SQLite
+  materialized three transient tables per query. Keeping grouped aggregations for `document_pages` and `document_tags`
+  while restoring `EXISTS` checks backed by `chunks_by_item`, `document_fields_by_field`, and `document_runs_by_stage`
+  cut `_rows()` from `0.0125s` to `0.0032s` and dropped `maintenance` to `0.0199s`.
+- **Transient filing flags leaked into `"v2:"` fingerprints.** Filing set `_stationary = False` on newly written
+  attachments on run 1 and `_stationary = True` on run 2, forcing every untouched attachment page to redraw once after
+  an import. Ignoring `_`-prefixed keys in `_page_fingerprint()` and popping `_stationary` at the end of `file_attachments()`
+  fixed `tests/test_redraw_log.py` and trimmed `publish_incremental_3` from `1.2422s` to `1.1929s`.
+- **Idle WAL databases create `-shm`/`-wal` even under `?mode=ro`.** Opening an idle WAL `chattr.sqlite` with
+  `immutable=1` (only when neither `-wal` nor `-shm` exists on disk) prevents `sync_chattr` and read-only
+  `DatabaseManager` opens from leaving `-shm`/`-wal` sidecars next to clean copies or failing on read-only media.
+- **Symlinked `TMPDIR` on macOS hides PNG intermediates from Tesseract.** Resolving `TMPDIR` via `os.path.realpath`
+  prevents `ocrmypdf`/Leptonica errors when `/tmp` is symlinked to `/private/tmp`.
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -656,6 +745,15 @@ identity's page; every Social page checked from disk, served and read-only in a 
 - **Social** (`Istanbul/Social`, 2026-12-10) is built on `2026-Istanbul/Social`, not yet merged:
   the project's full run passed but for two tests that fail on `working` too (a PDF date read from
   a scan, and the Chattr mirror's history, which this container cannot fetch).
+- **PerfPhaseA** (`Istanbul/PerfPhaseA`, 2026-12-10 → 12-11) is built on `2026-Istanbul/PerfPhaseA` (branched from
+  `working`), not yet merged: `981 passed` in Chattr standalone tests (zero `caixa` imports), `75 passed` in post-fix
+  targeted Caixa regression/perf/web-server suites (after fixing `_stationary` in `_page_fingerprint()` and idle-WAL
+  `immutable=1` read-only opens), `315 passed | 105 skipped` in web unit/jsdom tests (Playwright E2E tests skipped
+  because Playwright is not installed in `web/`), `mypy` unchanged at `41` pre-existing errors in `16` Caixa files (`0`
+  new), and a prior full Caixa pytest run (`2,809 passed, 5 failed, 1 deselected`) whose only two PerfPhaseA failures
+  were fixed and re-verified while the other three reflect environment state (`caixa/.venv` leftover scanned by
+  `test_dependencies.py`, stale `.venv` entry points predating `social`, and hardcoded `PATH=/usr/bin:/bin` in
+  `test_social_filing.py` hiding Homebrew `exiftool`).
 - **Not yet tried on real data**: Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by

@@ -596,7 +596,10 @@ class _Chattr:
         translated, said = (
             self._translate(box, settings, progress) if opts.get("translate") else (0, [])
         )
-        result = self._publish(box, settings, progress)
+        if opts.get("publish", True):
+            result = self._publish(box, settings, progress)
+        else:
+            result = self._sync_only(box, settings)
         result.translated = translated
         result.warnings[:0] = [*notes, *said]
         return result
@@ -667,6 +670,30 @@ class _Chattr:
                 )
             }
 
+    def _sync_only(self, box: Box, settings: Settings) -> RunResult:
+        """Sync imported messages into the box's master without filing or drawing pages."""
+        db_path = commands.central_database(settings)
+        if not db_path.exists():
+            return RunResult()
+        with DatabaseManager(db_path, read_only=True) as db:
+            renderer = Renderer(db)
+            pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}
+            page_count = len(renderer.pages)
+        with box.master() as master:
+            synced = sync_chattr(master, db_path, pages)
+        unresolved = [f"{h.service}: {h.identifier}" for h in synced.unresolved]
+        return RunResult(
+            inserted=synced.inserted,
+            updated=synced.updated,
+            unchanged=synced.unchanged,
+            pages=page_count,
+            unresolved=unresolved,
+        )
+
+    def publish_box(self, box: Box, progress: Callable[[Progress], None]) -> RunResult:
+        """File attachments, draw every page and the index, and finish syncing the box."""
+        return self._publish(box, self._settings(box.work_dir("chattr")), progress)
+
     def _publish(
         self, box: Box, settings: Settings, progress: Callable[[Progress], None]
     ) -> RunResult:
@@ -717,8 +744,8 @@ class _Chattr:
             page_progress=lambda done, total: progress(
                 Progress("rendering", done, total, f"Writing the pages ({_workers(workers)})")
             ),
+            draw_index=False,
         )
-        self._document_pages(box)  # (they carry the index's sidebar, counts and all)
         if published and published.drawn:
             d = published.drawn
             progress(Progress(
@@ -729,10 +756,8 @@ class _Chattr:
             ))  # fmt: skip
         shutil.rmtree(incoming, ignore_errors=True)  # what is left there is already filed
         box.mark_pages(templates_fingerprint())  # what drew them (redrawn when Caixa changes)
-        with DatabaseManager(commands.central_database(settings)) as db:
-            renderer = Renderer(db)
-            pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}
-            page_count = len(renderer.pages)
+        pages = published.message_pages if published else {}
+        page_count = published.page_count if published else 0
 
         progress(Progress("syncing", message="Updating the box"))
         started = time.monotonic()
@@ -740,9 +765,9 @@ class _Chattr:
             synced = sync_chattr(master, commands.central_database(settings), pages)
         self._remove_stale(box, before - self._page_files(box))
         progress(Progress("syncing", message=f"Box updated · {_took(started)}", summary=True))
-        # The index was drawn before the master knew this import: what it shows from the master
-        # (recently added, the kinds, the names waiting) is drawn again now.
-        self._draw_index(box, box.work_dir("chattr"))
+        # The index is drawn once now that the master knows this import (recently added, kinds,
+        # names waiting), followed by document and social pages that carry its sidebar.
+        self._draw_index(box, box.work_dir("chattr"), renderer=published.renderer if published else None)
         unresolved = [f"{h.service}: {h.identifier}" for h in synced.unresolved]
         progress(Progress("done", synced.inserted + synced.updated + synced.unchanged))
         return RunResult(
@@ -865,7 +890,9 @@ class _Chattr:
             }
         return categories, subcategories, summaries
 
-    def _draw_index(self, box: Box, root: Path) -> None:
+    def _draw_index(
+        self, box: Box, root: Path, renderer: Optional[Renderer] = None
+    ) -> None:
         """Draw the index alone, and the document pages that carry its sidebar, from what the
         master holds now."""
         categories, subcategories, summaries = self._sorting(box)
@@ -879,6 +906,7 @@ class _Chattr:
             subcategories=subcategories,
             links=index_links(box),
             overview=overview(box),
+            renderer=renderer,
         )
         self._document_pages(box)
 

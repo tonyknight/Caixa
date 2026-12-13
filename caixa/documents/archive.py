@@ -120,8 +120,12 @@ def copy_into(
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
     try:
-        shutil.copyfile(source, part)
-        if _sha256(part) != sha256:
+        digest = hashlib.sha256()
+        with source.open("rb") as src, part.open("wb") as dst:
+            for block in iter(lambda: src.read(1 << 20), b""):
+                digest.update(block)
+                dst.write(block)
+        if digest.hexdigest() != sha256:
             raise OSError(f"The copy of {source.name} does not match it; nothing was filed.")
         os.replace(part, target)
         if modified is not None:

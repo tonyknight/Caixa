@@ -536,7 +536,7 @@ run('sorting people on the index page, in a browser', () => {
       expect(everyone.length).toBeGreaterThan(1)
       // the filter narrows as you type, accents and case aside; Backspace in it removes no one
       await index.locator('#filter').fill('PEDRO')
-      expect(await names()).toEqual(everyone.filter(n => /pedro/i.test(n)))
+      await expect.poll(names).toEqual(everyone.filter(n => /pedro/i.test(n)))
       await index.locator('#filter').press('Backspace')
       expect(await index.locator('dialog.confirm').isVisible()).toBe(false)
       await index.locator('#filter').fill('')

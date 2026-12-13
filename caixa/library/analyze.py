@@ -141,7 +141,8 @@ def analyze(
     options = {
         "ocr": (
             {"enabled": True, "languages": str(values.get("documents.ocr_languages") or "eng"),
-             "workdir": str(box.work_dir("library") / "ocr")}
+             "workdir": str(box.work_dir("library") / "ocr"),
+             "validate": False, "restore_metadata": False}
             if ocr else None
         ),
         "identities": names.identity_names(box),

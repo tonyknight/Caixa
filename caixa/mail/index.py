@@ -134,6 +134,8 @@ CREATE TABLE mails (
 CREATE INDEX mails_by_message_id ON mails (source_id, message_id);
 CREATE INDEX mails_by_sender ON mails (source_id, sender_address);
 CREATE INDEX mails_by_thread ON mails (source_id, thread_key);
+CREATE INDEX mails_by_sha256 ON mails (sha256);
+CREATE INDEX mails_by_sender_address ON mails (sender_address);
 CREATE TABLE imported (
     source_id INTEGER NOT NULL REFERENCES sources (id),
     position INTEGER NOT NULL,
@@ -347,15 +349,20 @@ class MailIndex:
         if read_only:  # look, never change (and never create): a missing index reads as empty
             if self.path.is_file():
                 uri = f"{self.path.resolve().as_uri()}?mode=ro"
-                self.connection = sqlite3.connect(uri, uri=True, check_same_thread=False)
+                self.connection = sqlite3.connect(
+                    uri, uri=True, timeout=30, check_same_thread=False
+                )
             else:
                 self.connection = sqlite3.connect(":memory:", check_same_thread=False)
                 self.connection.executescript(SCHEMA)
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(self.path.parent, 0o700)
-        self.connection = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
+        self.connection = sqlite3.connect(
+            self.path, isolation_level=None, timeout=30, check_same_thread=False
+        )
         os.chmod(self.path, 0o600)
+        self.connection.execute("PRAGMA journal_mode = WAL")
         self._schema()
 
     @classmethod
@@ -392,6 +399,10 @@ class MailIndex:
         if "meta" in tables:
             row = db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
             if row and row[0] == SCHEMA_VERSION:
+                db.execute("CREATE INDEX IF NOT EXISTS mails_by_sha256 ON mails (sha256)")
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS mails_by_sender_address ON mails (sender_address)"
+                )
                 return
         for table in tables - {"sqlite_sequence"}:
             db.execute(f'DROP TABLE "{table}"')

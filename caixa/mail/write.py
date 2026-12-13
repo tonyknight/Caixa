@@ -104,7 +104,8 @@ def hash_ranges(path: str, ranges: Sequence[tuple[int, int]]) -> list[str]:
     found = []
     with open(path, "rb") as handle:
         for offset, length in ranges:
-            handle.seek(offset)
+            if handle.tell() != offset:
+                handle.seek(offset)
             digest = hashlib.sha256()
             left = length
             while left > 0:
@@ -115,6 +116,29 @@ def hash_ranges(path: str, ranges: Sequence[tuple[int, int]]) -> list[str]:
                 left -= len(chunk)
             found.append(digest.hexdigest())
     return found
+
+
+def _selected_rows(
+    index: MailIndex, source_id: int, positions: Iterable[int]
+) -> list[tuple[int, int, int, str]]:
+    """Fetch `(position, offset, length, sha256)` for `positions` using chunked SQL `IN` filters."""
+    ordered = sorted({int(p) for p in positions})
+    if not ordered:
+        return []
+    rows: list[tuple[int, int, int, str]] = []
+    for start in range(0, len(ordered), 500):
+        batch = ordered[start : start + 500]
+        marks = ", ".join("?" for _ in batch)
+        rows.extend(
+            (int(p), int(o), int(n), str(s))
+            for p, o, n, s in index.connection.execute(
+                "SELECT position, offset, length, sha256 FROM mails "
+                f"WHERE source_id = ? AND position IN ({marks}) ORDER BY position",
+                (source_id, *batch),
+            )
+        )
+    rows.sort(key=lambda r: r[0])
+    return rows
 
 
 def _runs(rows: Sequence[tuple[int, int, int, str]]) -> list[tuple[int, int]]:
@@ -164,19 +188,22 @@ def _check(part: Path, rows: Sequence[tuple[int, int, int, str]], workers: int,
             "The new mbox did not pass its check (its size is wrong); nothing was kept."
         )
     count = max(1, min(len(offsets), workers * 4))
-    chunks = [offsets[i::count] for i in range(count)]
+    size = max(1, (len(offsets) + count - 1) // count)
+    spans = [(start, min(start + size, len(offsets))) for start in range(0, len(offsets), size)]
+    chunks = [offsets[start:end] for start, end in spans]
+    chunk_count = len(chunks)
     if workers > 1 and len(offsets) > 1:
         pool = concurrent.futures.ProcessPoolExecutor(
-            max_workers=workers, mp_context=multiprocessing.get_context("spawn")
+            max_workers=min(workers, chunk_count), mp_context=multiprocessing.get_context("spawn")
         )
         try:
-            hashed = list(pool.map(hash_ranges, [str(part)] * count, chunks))
+            hashed = list(pool.map(hash_ranges, [str(part)] * chunk_count, chunks))
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
     else:
         hashed = [hash_ranges(str(part), chunk) for chunk in chunks]
-    for number, (chunk, digests) in enumerate(zip(chunks, hashed)):
-        expected = [rows[i * count + number][3] for i in range(len(chunk))]
+    for (start, end), digests in zip(spans, hashed):
+        expected = [rows[i][3] for i in range(start, end)]
         if digests != expected:
             raise MailError(
                 "The new mbox did not pass its check (a mail differs from its source); "
@@ -202,16 +229,7 @@ def write_mbox(
     if source is None or source[3] != "read":
         raise MailError("That mbox has not been read into the index yet.")
     path, member, account = Path(source[0]), str(source[1]), str(source[2])
-    wanted = set(keep)
-    rows = [
-        (int(p), int(o), int(n), str(s))
-        for p, o, n, s in index.connection.execute(
-            "SELECT position, offset, length, sha256 FROM mails WHERE source_id = ? "
-            "ORDER BY position",
-            (source_id,),
-        )
-        if p in wanted
-    ]
+    rows = _selected_rows(index, source_id, keep)
     needed = sum(n for _, _, n, _ in rows)
     target = output_path(path, member, tag, today or date.today())
     preflight(target.parent, needed)
@@ -253,16 +271,7 @@ def extract(index: MailIndex, source_id: int, positions: Iterable[int], target: 
     ).fetchone()
     if source is None:
         raise MailError("That mbox has not been read into the index yet.")
-    wanted = set(positions)
-    rows = [
-        (int(p), int(o), int(n), str(s))
-        for p, o, n, s in index.connection.execute(
-            "SELECT position, offset, length, sha256 FROM mails WHERE source_id = ? "
-            "ORDER BY position",
-            (source_id,),
-        )
-        if p in wanted
-    ]
+    rows = _selected_rows(index, source_id, positions)
     target.parent.mkdir(parents=True, exist_ok=True)
     path, member = Path(source[0]), str(source[1])
     with target.open("wb") as out:

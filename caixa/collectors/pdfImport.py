@@ -107,6 +107,7 @@ class Examined:
     #: What OCR did (`caixa.documents.pdf.ocr.OcrOutcome` as plain values), when it was asked to.
     ocr: Optional[dict[str, Any]] = None
     seconds: float = 0.0  # how long examining it took, OCR and validation included
+    stat_sig: Optional[tuple[int, int, int, int]] = None
 
     @property
     def ocr_pages(self) -> int:
@@ -118,6 +119,9 @@ class Examined:
         return Path(self.path).name
 
 
+Prehashed = tuple[str, int, str, tuple[int, int, int, int]]
+
+
 def _hash(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as file:
@@ -126,17 +130,29 @@ def _hash(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _stat_and_hash(path: Path) -> Prehashed:
+    stat = path.stat()
+    sha256 = _hash(path)
+    modified = datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
+    sig = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+    return sha256, stat.st_size, modified, sig
+
+
 def _empty(page: Any) -> bool:
     return not page.get_text().strip() and not page.get_images() and not page.get_drawings()
 
 
-def examine(path: Path, ocr: Optional[Mapping[str, Any]] = None) -> Examined:
+def examine(
+    path: Path,
+    ocr: Optional[Mapping[str, Any]] = None,
+    prehashed: Optional[Prehashed] = None,
+) -> Examined:
     """Read one file, never writing to it; with `ocr` (`enabled`, `languages`, `workdir`), also
     OCR the pages that need it into the working folder. A file that raises anything unexpected
     is reported as one that could not be examined (its traceback printed), so the others go on."""
     began = time.monotonic()
     try:
-        seen = _examine(path, ocr)
+        seen = _examine(path, ocr, prehashed=prehashed)
     except Exception as error:  # in a worker: one file's surprise must not end the import
         traceback.print_exc()
         seen = Examined(
@@ -145,20 +161,27 @@ def examine(path: Path, ocr: Optional[Mapping[str, Any]] = None) -> Examined:
     return replace(seen, seconds=round(time.monotonic() - began, 2))
 
 
-def _examine(path: Path, ocr: Optional[Mapping[str, Any]]) -> Examined:
+def _examine(
+    path: Path,
+    ocr: Optional[Mapping[str, Any]],
+    prehashed: Optional[Prehashed] = None,
+) -> Examined:
     import pymupdf
 
     pymupdf.TOOLS.mupdf_display_errors(False)  # a damaged file says so in `error`, not on stderr
     try:
-        stat = path.stat()
-        sha256 = _hash(path)
+        if prehashed is not None:
+            sha256, size, modified, stat_sig = prehashed
+        else:
+            sha256, size, modified, stat_sig = _stat_and_hash(path)
     except OSError as error:
         return Examined(str(path), error=f"it could not be read ({error.strerror or error})")
     seen = Examined(
         str(path),
         sha256=sha256,
-        size=stat.st_size,
-        modified=datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+        size=size,
+        modified=modified,
+        stat_sig=stat_sig,
     )
     try:
         doc = pymupdf.open(path)
@@ -197,11 +220,15 @@ def _examine(path: Path, ocr: Optional[Mapping[str, Any]]) -> Examined:
     return replace(seen, text_hash=text_hash(texts))
 
 
-def _examine_one(item: tuple[Path, Optional[Mapping[str, Any]]]) -> Examined:
-    return examine(item[0], ocr=item[1])
+def _examine_one(item: tuple[Any, ...]) -> Examined:
+    prehashed = item[2] if len(item) > 2 else None
+    return examine(item[0], ocr=item[1], prehashed=prehashed)
 
 
-def _second_copies(files: list[Path]) -> set[Path]:
+def _second_copies(
+    files: list[Path],
+    hashes: Optional[Mapping[Path, str]] = None,
+) -> set[Path]:
     """The files whose bytes an earlier file in the list has: they are filed as a second source of
     the first, so they are not OCR'd again. Only files of the same size are hashed."""
     from collections import defaultdict
@@ -218,10 +245,12 @@ def _second_copies(files: list[Path]) -> set[Path]:
             continue
         seen: set[str] = set()
         for file in same:
-            try:
-                digest = _hash(file)
-            except OSError:
-                continue
+            digest = hashes.get(file) if hashes else None
+            if digest is None:
+                try:
+                    digest = _hash(file)
+                except OSError:
+                    continue
             if digest in seen:
                 again.add(file)
             seen.add(digest)
@@ -233,14 +262,19 @@ def _examine_all(
     workers: int,
     progress: Callable[[Progress], None],
     ocr: Optional[Mapping[str, Any]] = None,
+    prehashed: Optional[Mapping[Path, Prehashed]] = None,
 ) -> list[Examined]:
     """Every file examined (and, with `ocr`, OCR'd where it needs it), in the order given, by up
     to `workers` processes."""
     total = len(files)
     progress(Progress("reading", 0, total, f"Reading {total} PDFs"))
-    again = _second_copies(files) if ocr is not None else set()
+    hashes = {f: v[0] for f, v in prehashed.items()} if prehashed else None
+    again = _second_copies(files, hashes=hashes) if ocr is not None else set()
     asked = dict(ocr) if ocr is not None else None
-    work = [(file, None if file in again else asked) for file in files]
+    work = [
+        (file, None if file in again else asked, prehashed.get(file) if prehashed else None)
+        for file in files
+    ]
     if workers <= 1 or total <= 1:
         found = []
         for number, item in enumerate(work, start=1):
@@ -255,6 +289,65 @@ def _examine_all(
             found.append(seen)
             progress(Progress("reading", number, total, seen.name))
         return found
+
+
+def _try_stat_and_hash(path: Path) -> Optional[Prehashed]:
+    try:
+        return _stat_and_hash(path)
+    except OSError:
+        return None
+
+
+def _examine_with_known(
+    box: Box,
+    files: list[Path],
+    workers: int,
+    progress: Callable[[Progress], None],
+    ocr: Optional[Mapping[str, Any]] = None,
+) -> list[Examined]:
+    """Hash candidates once, skip PyMuPDF/OCR on sources already recorded in `master.sqlite`, and
+    examine only new/unreadable files in original order."""
+    if not files:
+        return []
+    if workers > 1 and len(files) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(files))) as pool:
+            hashed = list(pool.map(_try_stat_and_hash, files))
+    else:
+        hashed = [_try_stat_and_hash(file) for file in files]
+    prehashed: dict[Path, Prehashed] = {
+        file: value for file, value in zip(files, hashed) if value is not None
+    }
+    known_ids: dict[str, str] = {}
+    if box.master_path.exists() and prehashed:
+        from caixa.documents import records
+
+        with box.master(read_only=True) as master:
+            known_ids = records.find_by_sources(master, (v[0] for v in prehashed.values()))
+    known_examined: dict[int, Examined] = {}
+    unknown_files: list[Path] = []
+    for index, file in enumerate(files):
+        info = prehashed.get(file)
+        if info is not None and info[0] in known_ids:
+            sha256, size, modified, stat_sig = info
+            known_examined[index] = Examined(
+                str(file),
+                sha256=sha256,
+                size=size,
+                modified=modified,
+                stat_sig=stat_sig,
+            )
+        else:
+            unknown_files.append(file)
+    if not unknown_files:
+        progress(Progress("reading", len(files), len(files), files[-1].name))
+        return [known_examined[i] for i in range(len(files))]
+    examined_unknown = iter(
+        _examine_all(unknown_files, workers, progress, ocr, prehashed=prehashed)
+    )
+    return [
+        known_examined[i] if i in known_examined else next(examined_unknown)
+        for i in range(len(files))
+    ]
 
 
 def _named(files: list[Path]) -> tuple[list[Path], dict[str, list[str]]]:
@@ -367,7 +460,7 @@ class PdfCollector:
             from caixa.documents import records
 
             with box.master(read_only=True) as master:
-                known = {s.sha256 for s in seen if records.find_by_source(master, s.sha256)}
+                known = set(records.find_by_sources(master, (s.sha256 for s in seen if s.sha256)))
         new: dict[str, Examined] = {}
         already, copies, locked, unreadable = 0, 0, 0, []
         for one in seen:
@@ -437,7 +530,7 @@ class PdfCollector:
             workers=workers, ocr=ocr["enabled"], languages=ocr["languages"],
         )  # fmt: skip
         with log.stage("examine"):
-            seen = _examine_all(files, workers, progress, ocr)
+            seen = _examine_with_known(box, files, workers, progress, ocr)
         with log.stage("file"):
             result = import_examined(
                 box, source, seen, progress, FORMAT, workdir,
@@ -494,7 +587,7 @@ class PdfCollector:
         )  # fmt: skip
         _clear_tags(box)
         with log.stage("examine"):
-            seen = _examine_all(keep, workers, progress)  # (no OCR)
+            seen = _examine_with_known(box, keep, workers, progress)  # (no OCR)
         with log.stage("file"):
             result = import_examined(
                 box, source, seen, progress, FORMAT, self._workdir(box, source),

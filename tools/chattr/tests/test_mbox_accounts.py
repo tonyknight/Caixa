@@ -104,3 +104,66 @@ def test_the_folder_a_mail_came_from_is_kept(tmp_path: Path) -> None:
         assert records and all(r.service_specific["folder"] == "Family" for r in records)
     plain = MboxParser(account="Work").parse(noisy.work)
     assert all("folder" not in r.service_specific for b in plain for r in b.records)
+
+
+def test_mbox_parser_avoids_mailbox_module_raw_ipc_bytes_and_double_decode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import concurrent.futures
+    import email.message
+    import mailbox
+
+    noisy = build_noisy_mbox(tmp_path / "noisy")
+    captured_batches: list[object] = []
+    orig_pool_map = concurrent.futures.ProcessPoolExecutor.map
+
+    def spy_pool_map(self, fn, *iterables, **kwargs):
+        args_list = list(zip(*iterables))
+        captured_batches.extend(args_list)
+        return orig_pool_map(self, fn, *zip(*args_list), **kwargs)
+
+    monkeypatch.setattr(
+        mailbox,
+        "mbox",
+        lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("MboxParser must not use mailbox.mbox")),
+    )
+    monkeypatch.setattr(concurrent.futures.ProcessPoolExecutor, "map", spy_pool_map)
+
+    one = MboxParser(attachments_dir=tmp_path / "f1", account="Gmail", workers=1).parse(noisy.gmail)
+    two = MboxParser(attachments_dir=tmp_path / "f2", account="Gmail", workers=2).parse(noisy.gmail)
+    assert [(b.conversation, b.records) for b in one] == [
+        (b.conversation, b.records) for b in two
+    ]
+    assert captured_batches
+    for item in captured_batches:
+        assert isinstance(item, tuple) and len(item) == 3
+        assert isinstance(item[1], str)
+        assert isinstance(item[2], list) and item[2]
+        assert all(isinstance(o, int) and isinstance(n, int) for o, n in item[2])
+
+    # Verify each inline CID attachment is decoded once, not twice
+    from chattr.parsers import mbox_parser as mp_mod
+
+    orig_get_payload = email.message.MIMEPart.get_payload
+    decode_calls: list[str] = []
+
+    def spy_get_payload(self, i=None, decode=False):
+        if decode and self.get("Content-ID"):
+            decode_calls.append(str(self.get("Content-ID")))
+        return orig_get_payload(self, i=i, decode=decode)
+
+    monkeypatch.setattr(email.message.MIMEPart, "get_payload", spy_get_payload)
+    # Force inline single-message parse on one CID email
+    sample = (
+        b"From beatriz@example.net Fri Mar 01 12:00:00 2024\n"
+        b"Message-ID: <cid1@example.net>\n"
+        b"Date: Fri, 01 Mar 2024 12:00:00 +0000\n"
+        b"Content-Type: multipart/related; boundary=\"B\"\n\n"
+        b"--B\nContent-Type: text/html\n\n<img src=\"cid:logo@ex\">\n"
+        b"--B\nContent-Type: image/png\nContent-ID: <logo@ex>\nContent-Transfer-Encoding: base64\n\n"
+        b"iVBORw0KGgo=\n--B--\n"
+    )
+    rec = MboxParser(attachments_dir=tmp_path / "f3", account="Gmail")._from_raw(sample)
+    assert rec.service_specific.get("content_ids", {}).get("logo@ex")
+    assert len(decode_calls) == 1
+    assert hasattr(mp_mod, "_scan_mbox")

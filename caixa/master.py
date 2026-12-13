@@ -16,7 +16,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Iterable, Optional, Union
 
-from caixa.schema import CURRENT_VERSION, apply_migrations, current_version
+from caixa.schema import CURRENT_VERSION, MIN_READ_VERSION, apply_migrations, current_version
 
 PathLike = Union[str, Path]
 ALIAS_KINDS = ("phone", "email", "username", "name")
@@ -115,9 +115,11 @@ class Master:
         if read_only:
             if not self.path.is_file():
                 raise FileNotFoundError(self.path)
-            self._db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True)
+            self._db = sqlite3.connect(
+                f"{self.path.resolve().as_uri()}?mode=ro", uri=True, timeout=30
+            )
             self._db.row_factory = sqlite3.Row
-            if current_version(self._db) != CURRENT_VERSION:
+            if not (MIN_READ_VERSION <= current_version(self._db) <= CURRENT_VERSION):
                 self._db.close()
                 raise RuntimeError(
                     f"{self.path} needs updating before it can be read; open it once without "
@@ -356,8 +358,10 @@ class Master:
             )
         }
 
-    def summary(self) -> list[dict[str, object]]:
+    def summary(self, person_id: Optional[int] = None) -> list[dict[str, object]]:
         """Each person with how many aliases they have and how many items they appear in."""
+        where = "WHERE p.id = ? " if person_id is not None else ""
+        params = (int(person_id),) if person_id is not None else ()
         return [
             {
                 "id": r["id"],
@@ -372,7 +376,8 @@ class Master:
                 "SELECT p.id, p.name, p.is_owner, p.category, p.subcategory_id, "
                 "(SELECT COUNT(*) FROM aliases a WHERE a.person_id = p.id) AS aliases, "
                 "(SELECT COUNT(DISTINCT item_id) FROM item_people i WHERE i.person_id = p.id) "
-                "AS items FROM people p ORDER BY p.name COLLATE NOCASE"
+                f"AS items FROM people p {where}ORDER BY p.name COLLATE NOCASE",
+                params,
             )
         ]
 

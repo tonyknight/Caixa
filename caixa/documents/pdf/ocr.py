@@ -18,6 +18,7 @@ without OCRmyPDF or Tesseract, the pages are still `needs_ocr` and the import go
 
 from __future__ import annotations
 
+import functools
 import logging
 import shutil
 import subprocess
@@ -60,8 +61,9 @@ def _languages(tesseract: str) -> tuple[str, ...]:
     return tuple(sorted(line.strip() for line in lines[1:] if line.strip()))  # after the heading
 
 
-def tools() -> OcrTools:
-    """Whether OCR can run here, with which versions and languages, and what is missing."""
+@functools.lru_cache(maxsize=4)
+def _probe_tools(tesseract: Optional[str]) -> OcrTools:
+    """Probe OCRmyPDF and Tesseract versions/languages once per process per executable path."""
     versions: dict[str, str] = {}
     missing: list[str] = []
     try:
@@ -70,7 +72,6 @@ def tools() -> OcrTools:
         versions["ocrmypdf"] = str(ocrmypdf.__version__)
     except ImportError:
         missing.append("ocrmypdf")
-    tesseract = shutil.which("tesseract")
     languages: tuple[str, ...] = ()
     if tesseract:
         versions["tesseract"] = _first_line([tesseract, "--version"]).removeprefix("tesseract ")
@@ -78,6 +79,14 @@ def tools() -> OcrTools:
     else:
         missing.append("tesseract")
     return OcrTools(not missing, versions, languages, tuple(missing))
+
+
+def tools() -> OcrTools:
+    """Whether OCR can run here, with which versions and languages, and what is missing."""
+    return _probe_tools(shutil.which("tesseract"))
+
+
+tools.cache_clear = _probe_tools.cache_clear  # type: ignore[attr-defined]
 
 
 @dataclass
@@ -155,6 +164,7 @@ def ocr_document(
     inspection: Sequence[dict[str, Any]],
     languages: str = "eng",
     enabled: bool = True,
+    restore_meta: bool = True,
 ) -> OcrOutcome:
     """OCR the pages `inspection` says need it (see the module text); `output` is written only
     when pages are given a text layer, and is gone again if that fails."""
@@ -225,14 +235,15 @@ def ocr_document(
             outcome.notes.append(
                 f"OCRmyPDF judged its output {verdict}; Caixa's validation decides"
             )
-        try:
-            restore_metadata(source, output)  # the source's own words about itself, not OCRmyPDF's
-        except Exception as error:
-            output.unlink(missing_ok=True)
-            return OcrOutcome(
-                "failed", versions=found.versions, settings=settings, mode=outcome.mode,
-                error=f"the source's metadata could not be kept: {type(error).__name__}: {error}",
-            )  # fmt: skip
+        if restore_meta:
+            try:
+                restore_metadata(source, output)  # the source's own words about itself, not OCRmyPDF's
+            except Exception as error:
+                output.unlink(missing_ok=True)
+                return OcrOutcome(
+                    "failed", versions=found.versions, settings=settings, mode=outcome.mode,
+                    error=f"the source's metadata could not be kept: {type(error).__name__}: {error}",
+                )  # fmt: skip
         import pymupdf
 
         with pymupdf.open(output) as doc:

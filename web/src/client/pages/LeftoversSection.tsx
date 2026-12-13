@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import type { CaixaKey } from '../locales.ts'
 import type { Job } from '../api.ts'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
@@ -61,6 +61,46 @@ const MOST = 300
 /** Whether a name is one the organized import takes: (YYYY), (YYYY-MM) or (YYYY-MM-DD), then a subject, then an author in brackets. */
 const looksReady = (name: string): boolean => /^\((\d{4}(?:-\d{2}){0,2})\)\s+\S.*\([^()]+\)/.test(name.trim())
 
+interface LeftoverRowProps {
+  readonly proposal: Proposal
+  readonly name: string
+  readonly ticked: boolean
+  readonly readOnly: boolean
+  readonly onTick: (p: Proposal, event: ReactMouseEvent<HTMLInputElement>) => void
+  readonly onRename: (fileId: number, value: string) => void
+  readonly onOpen: (p: Proposal) => void
+  readonly t: ReturnType<typeof useT>
+}
+
+export const LeftoverRow = memo(function LeftoverRow({
+  proposal: p, name, ticked, readOnly, onTick, onRename, onOpen, t,
+}: LeftoverRowProps) {
+  const ready = looksReady(name)
+  return (
+    <tr>
+      <td>
+        <input type="checkbox" aria-label={t('mt.l.tick', { name: p.name })} checked={ticked} disabled={readOnly || !ready}
+          onChange={() => undefined} onClick={event => onTick(p, event)} />
+      </td>
+      <td className={css.breakAll}>{p.name}</td>
+      <td>
+        <input className={`${css.input} ${css.nameBox}`} aria-label={t('mt.l.nameFor', { name: p.name })} value={name} disabled={readOnly}
+          onChange={event => onRename(p.file_id, event.target.value)} />
+        {p.missing.length > 0 && <><br /><span className={css.badge}>{t('mt.l.missing', { parts: p.missing.join(', ') })}</span></>}
+        {!ready && <><br /><span className={css.muted}>{t('mt.l.notReady')}</span></>}
+      </td>
+      <td>{Math.round(p.confidence * 100)}%</td>
+      <td>
+        <details>
+          <summary>{t('mt.l.col.why')}</summary>
+          <ul>{p.evidence.map((row, at) => <li key={at}>{row.quote ? t('mt.l.evidence.quote', { part: row.part, source: row.source, quote: row.quote, page: row.page ?? '-', note: row.note }) : t('mt.l.evidence.note', { part: row.part, source: row.source, note: row.note })}</li>)}</ul>
+        </details>
+      </td>
+      <td><button type="button" className={css.link} onClick={() => onOpen(p)}>{t('mt.l.open')}</button></td>
+    </tr>
+  )
+})
+
 /** Name the PDFs an import left behind: look at a folder, see what was found in three groups, rename and import the
  * ones ticked in one step, and see what is left. */
 export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => void }) {
@@ -91,13 +131,17 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   const scope = useRef<string | undefined>(undefined)  // (the folder shown: the one last looked at; none yet means the newest scanned)
   const looking = useRef(false)  // (a look is running: nothing of an earlier run is read or shown meanwhile)
   const [lookingNow, setLookingNow] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const shownRef = useRef<readonly Proposal[]>([])
+  const namesRef = useRef<Record<number, string>>({})
+  namesRef.current = names
 
   const load = useCallback(async (which: Group, order: Sort) => {
     if (looking.current) return
     const where = scope.current ? { folder: scope.current } : {}
     const [found, proposals] = await Promise.all([
       store.api.call<Status>('library.status', { status: 'leftover', limit: 50, ...where }),
-      store.api.call<Review>('library.proposals', { group: which, limit: MOST, sort: order, ...where }),
+      store.api.call<Review>('library.proposals', { group: which, limit: MOST, offset: 0, sort: order, ...where }),
     ])
     if (looking.current) return
     if (found.ok) setStatus(found.result)
@@ -108,6 +152,32 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
       setTicks(old => ({ ...old, ...Object.fromEntries(fresh.filter(p => p.group === 'ready' && p.confidence >= CONFIDENT).map(p => [p.file_id, true])) }))
     }
   }, [store])
+
+  const loadMore = useCallback(async () => {
+    if (looking.current || loadingMore || !review) return
+    setLoadingMore(true)
+    try {
+      const where = scope.current ? { folder: scope.current } : {}
+      const reply = await store.api.call<Review>('library.proposals', {
+        group, limit: MOST, offset: review.proposals.length, sort, ...where,
+      })
+      if (looking.current || !reply.ok) return
+      const fresh = reply.result.proposals.filter(p => !seen.current.has(p.file_id))
+      for (const p of fresh) seen.current.add(p.file_id)
+      setReview(old => {
+        if (!old) return reply.result
+        const have = new Set(old.proposals.map(p => p.file_id))
+        const extra = reply.result.proposals.filter(p => !have.has(p.file_id))
+        return { ...reply.result, proposals: [...old.proposals, ...extra] }
+      })
+      const autoTick = fresh.filter(p => p.group === 'ready' && p.confidence >= CONFIDENT)
+      if (autoTick.length) {
+        setTicks(old => ({ ...old, ...Object.fromEntries(autoTick.map(p => [p.file_id, true])) }))
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [store, group, sort, loadingMore, review])
   useEffect(() => { anchor.current = undefined; void load(group, sort) }, [group, sort, load])
   useEffect(() => { try { localStorage.setItem(WIDTH_STORED, String(nameWidth)) } catch { /* (nothing to remember it in) */ } }, [nameWidth])
   useEffect(() => { void store.api.call<Tools>('maintenance.tools').then(reply => { if (reply.ok) setTools(reply.result) }) }, [store])
@@ -159,18 +229,22 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
   }
   /** Tick one file; with Shift held, tick or untick the whole run from the one clicked before to this one (the files
    * whose names the import would not take are left as they are). */
-  const tick = (p: Proposal, event: ReactMouseEvent<HTMLInputElement>) => {
+  const tick = useCallback((p: Proposal, event: ReactMouseEvent<HTMLInputElement>) => {
     const on = event.currentTarget.checked
-    const here = shownIds.indexOf(p.file_id)
-    const from = anchor.current === undefined ? -1 : shownIds.indexOf(anchor.current)
+    const current = shownRef.current
+    const here = current.findIndex(x => x.file_id === p.file_id)
+    const from = anchor.current === undefined ? -1 : current.findIndex(x => x.file_id === anchor.current)
     anchor.current = p.file_id
     if (event.shiftKey && from >= 0 && here >= 0) {
-      const run = (review?.proposals ?? []).slice(Math.min(from, here), Math.max(from, here) + 1).filter(x => looksReady(nameOf(x)))
+      const run = current.slice(Math.min(from, here), Math.max(from, here) + 1).filter(x => looksReady(namesRef.current[x.file_id] ?? x.proposed))
       setTicks(old => ({ ...old, ...Object.fromEntries(run.map(x => [x.file_id, on])) }))
     } else setTicks(old => ({ ...old, [p.file_id]: on }))
-  }
+  }, [])
+  const onRename = useCallback((fileId: number, value: string) => {
+    setNames(old => ({ ...old, [fileId]: value }))
+  }, [])
   const nameOf = (p: Proposal): string => names[p.file_id] ?? p.proposed
-  const ticked = Object.entries(ticks).filter(([, on]) => on).map(([id]) => Number(id))
+  const ticked = useMemo(() => Object.entries(ticks).filter(([, on]) => on).map(([id]) => Number(id)), [ticks])
   const named = status?.counts.ready ?? 0
   const look = () => void start('library.look', { folder: folder.trim() }, 'look')
   const handOff = async () => {
@@ -192,7 +266,7 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
     column === 'name' ? (sort === 'name' ? 'ascending' : 'none') : sort === 'name' ? 'none' : sort === 'confidence' ? 'descending' : 'ascending'
   const counts = review?.counts.groups
   const shown = review?.proposals ?? []
-  const shownIds = shown.map(p => p.file_id)
+  shownRef.current = shown
   const modelLine = tools?.model.available
     ? t('mt.l.model.ready', { model: tools.model.model ?? '' })
     : tools ? t('mt.l.model.none') : ''
@@ -265,35 +339,31 @@ export function LeftoversSection({ onShowJob }: { onShowJob: (id: number) => voi
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map(p => {
-                    const ready = looksReady(nameOf(p))
-                    return (
-                      <tr key={p.file_id}>
-                        <td><input type="checkbox" aria-label={t('mt.l.tick', { name: p.name })} checked={ticks[p.file_id] === true} disabled={readOnly || !ready}
-                          onChange={() => undefined} onClick={event => tick(p, event)} /></td>
-                        <td className={css.breakAll}>{p.name}</td>
-                        <td>
-                          <input className={`${css.input} ${css.nameBox}`} aria-label={t('mt.l.nameFor', { name: p.name })} value={nameOf(p)} disabled={readOnly}
-                            onChange={event => setNames({ ...names, [p.file_id]: event.target.value })} />
-                          {p.missing.length > 0 && <><br /><span className={css.badge}>{t('mt.l.missing', { parts: p.missing.join(', ') })}</span></>}
-                          {!ready && <><br /><span className={css.muted}>{t('mt.l.notReady')}</span></>}
-                        </td>
-                        <td>{Math.round(p.confidence * 100)}%</td>
-                        <td>
-                          <details>
-                            <summary>{t('mt.l.col.why')}</summary>
-                            <ul>{p.evidence.map((row, at) => <li key={at}>{row.quote ? t('mt.l.evidence.quote', { part: row.part, source: row.source, quote: row.quote, page: row.page ?? '-', note: row.note }) : t('mt.l.evidence.note', { part: row.part, source: row.source, note: row.note })}</li>)}</ul>
-                          </details>
-                        </td>
-                        <td><button type="button" className={css.link} onClick={() => setViewing(p)}>{t('mt.l.open')}</button></td>
-                      </tr>
-                    )
-                  })}
+                  {shown.map(p => (
+                    <LeftoverRow
+                      key={p.file_id}
+                      proposal={p}
+                      name={names[p.file_id] ?? p.proposed}
+                      ticked={ticks[p.file_id] === true}
+                      readOnly={readOnly}
+                      onTick={tick}
+                      onRename={onRename}
+                      onOpen={setViewing}
+                      t={t}
+                    />
+                  ))}
                 </tbody>
               </table>
               </div>
             )}
-            {counts[group] > shown.length && <p className={css.muted}>{t('mt.l.more', { shown: shown.length, count: counts[group] })}</p>}
+            {counts[group] > shown.length && (
+              <p className={css.muted}>
+                {t('mt.l.more', { shown: shown.length, count: counts[group] })}{' '}
+                <button type="button" className={css.button} disabled={loadingMore} onClick={() => void loadMore()}>
+                  {t('mt.l.loadMore')}
+                </button>
+              </p>
+            )}
           </>
         )}
       </div>

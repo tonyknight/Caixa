@@ -362,3 +362,29 @@ def test_without_a_transcriber_googles_words_are_the_transcript(tmp_path: Path) 
         record.transcript == "what Google heard"
         and "google_transcript" not in record.service_specific
     )
+
+
+def test_google_voice_caches_directory_listing_without_glob(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    msg1 = (
+        '<div class="message"><abbr class="dt" title="2020-01-02T03:04:05Z">x</abbr>: '
+        '<cite class="sender vcard"><a class="tel" href="tel:+15550101"><span class="fn">Ana</span></a></cite>: '
+        '<q>Photo<br/><img src="Ana - Text - 2020-01-02-1-1"/><img src="photo.2020"/></q></div>'
+    )
+    (tmp_path / "Ana - Text - 2020-01-02T03_04_05Z.html").write_text(
+        _page(f'<div class="hChatLog hfeed">{msg1}</div>')
+    )
+    (tmp_path / "Ana - Text - 2020-01-02-1-1.jpg").write_bytes(b"jpgdata")
+    (tmp_path / "photo.2020.jpg").write_bytes(b"dotteddata")
+
+    def forbid_glob(*_a: object, **_k: object) -> object:
+        raise AssertionError("GoogleVoiceParser must use os.scandir cache rather than glob()")
+
+    monkeypatch.setattr(Path, "glob", forbid_glob)
+    (record,) = _all(GoogleVoiceParser().parse(tmp_path))
+    assert len(record.attachments) == 2
+    assert {a.original_filename for a in record.attachments} == {
+        "Ana - Text - 2020-01-02-1-1.jpg",
+        "photo.2020.jpg",
+    }

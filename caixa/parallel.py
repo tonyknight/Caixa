@@ -9,9 +9,9 @@ once. Saving what came back (the database, files moved, the session log) must st
 - `save(item, future)` runs on the caller's thread as each finishes, in the order they finish; the
   future holds the answer, or the error `ask` raised. With `ordered`, in the order the items came
   instead, so what is saved does not depend on which answer came first (two documents that would
-  take the same name get it in the same order every time). No more than `workers` items are
-  waiting to be saved either way, so a stop holds as tightly (one slow answer can then leave the
-  others idle until it comes);
+  take the same name get it in the same order every time). Completed futures buffer in a
+  bounded queue when an earlier item is still running so other workers stay fed rather than going
+  idle behind one slow answer;
 - `items` is drawn lazily, on the caller's thread, only when a thread is free, so preparing an item
   (reading the database) also stays on the caller's thread and never runs far ahead;
 - once `stop()` is true no new item starts; those already asked are still saved;
@@ -62,9 +62,11 @@ def in_parallel(
     )
     finished = False
     order: deque["Future[Answer]"] = deque()  # (with `ordered`: as submitted)
+    ready: dict["Future[Answer]", Item] = {}
+    max_ready = max(count * 2, 8)
 
     def fill() -> None:
-        while len(running) < count and not stop():
+        while len(running) < count and (not ordered or len(ready) < max_ready) and not stop():
             try:
                 item = next(source)
             except StopIteration:
@@ -77,13 +79,14 @@ def in_parallel(
     try:
         fill()
         while running:
+            done, _ = wait(running, return_when=FIRST_COMPLETED)
             if ordered:
-                wait([order[0]])
-                while order and order[0].done():
+                for future in done:
+                    ready[future] = running.pop(future)
+                while order and order[0] in ready:
                     future = order.popleft()
-                    save(running.pop(future), future)
+                    save(ready.pop(future), future)
             else:
-                done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for future in done:
                     save(running.pop(future), future)
             fill()

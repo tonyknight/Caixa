@@ -244,3 +244,70 @@ def test_the_key_never_appears_in_an_error(server: StubServer) -> None:
     with pytest.raises(TranslationError) as raised:
         OpenAICompatibleTranslator(server.endpoint, "m", api_key="sk-very-secret").translate("a b")
     assert "sk-very-secret" not in str(raised.value)
+
+
+def test_http_11_keep_alive_reuses_connection_and_recovers_on_close() -> None:
+    import socketserver
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+
+    connections = 0
+    drop_next = False
+    lock = threading.Lock()
+
+    class KeepAliveServer(ThreadingHTTPServer):
+        daemon_threads = True
+
+        def get_request(self) -> tuple[Any, Any]:
+            nonlocal connections
+            sock, addr = super().get_request()
+            with lock:
+                connections += 1
+            return sock, addr
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_POST(self) -> None:  # noqa: N802
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            payload = json.loads(body)
+            user_text = payload["messages"][-1]["content"]
+            with lock:
+                close_now = drop_next
+            reply = json.dumps(
+                {"choices": [{"message": {"content": f"ok:{user_text}"}}]}
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(reply)))
+            if close_now:
+                self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(reply)
+            if close_now:
+                self.close_connection = True
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    srv = KeepAliveServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    endpoint = f"http://127.0.0.1:{srv.server_address[1]}/v1"
+    translator = OpenAICompatibleTranslator(endpoint, "m", retries=0)
+    try:
+        assert translator.translate("one two three").text == "ok:one two three"
+        assert translator.translate("four five six").text == "ok:four five six"
+        assert translator.translate("seven eight nine").text == "ok:seven eight nine"
+        assert connections == 1
+
+        # Simulate server closing an idle keep-alive socket unexpectedly after replying
+        drop_next = True
+        assert translator.translate("ten eleven twelve").text == "ok:ten eleven twelve"
+        drop_next = False
+        assert translator.translate("next fresh request").text == "ok:next fresh request"
+        assert connections == 2
+    finally:
+        translator.close()
+        srv.shutdown()
+        srv.server_close()

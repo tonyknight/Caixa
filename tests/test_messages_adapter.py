@@ -306,15 +306,15 @@ def test_chattrs_database_is_read_only_to_the_adapter(chattr_copy: Path, tmp_pat
     before = hashlib.sha256(chattr_copy.read_bytes()).hexdigest()
     with Master(tmp_path / "caixa.sqlite") as master:
         sync_chattr(master, chattr_copy)
+        assert sorted(p.name for p in chattr_copy.parent.iterdir() if p.name.startswith("chattr")) == [
+            "chattr.sqlite"
+        ]
         with pytest.raises(sqlite3.OperationalError):
             master.connection.execute(
                 "ATTACH DATABASE ? AS probe", (f"file:{chattr_copy}?mode=ro",)
             )
             master.connection.execute("CREATE TABLE probe.intruder (a)")
     assert hashlib.sha256(chattr_copy.read_bytes()).hexdigest() == before
-    assert sorted(p.name for p in chattr_copy.parent.iterdir() if p.name.startswith("chattr")) == [
-        "chattr.sqlite"
-    ]
 
 
 def test_a_missing_chattr_database_is_a_plain_error(tmp_path: Path) -> None:

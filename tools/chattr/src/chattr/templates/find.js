@@ -71,7 +71,8 @@
     return letters[letter];
   }
   function matches(row, words) {
-    var have = [row.n].concat(row.a || []).join(" ").split(/\s+/).map(fold);
+    if (!row._have) row._have = [row.n].concat(row.a || []).join(" ").split(/\s+/).map(fold);
+    var have = row._have;
     return words.every(function (word) { return have.some(function (h) { return h.indexOf(word) === 0; }); });
   }
   function el(tag, className, text) {
@@ -161,10 +162,16 @@
       });
     });
   }
-  input.addEventListener("input", function () { run(); });
-  input.addEventListener("keydown", function (event) { if (event.key === "Escape") { input.value = ""; run(); } });
-  input.addEventListener("focus", function () { if (input.value.trim()) run(); });
-  form.addEventListener("submit", function (event) { event.preventDefault(); run(); });
+  var inputTimer = null;
+  function scheduleRun(immediate) {
+    clearTimeout(inputTimer);
+    if (immediate) { run(); return; }
+    inputTimer = setTimeout(run, 100);
+  }
+  input.addEventListener("input", function () { scheduleRun(!input.value.trim()); });
+  input.addEventListener("keydown", function (event) { if (event.key === "Escape") { input.value = ""; scheduleRun(true); } });
+  input.addEventListener("focus", function () { if (input.value.trim()) scheduleRun(true); });
+  form.addEventListener("submit", function (event) { event.preventDefault(); scheduleRun(true); });
   document.addEventListener("click", function (event) { if (!form.contains(event.target) && !results.contains(event.target)) results.hidden = true; });
   window.addEventListener("resize", function () { if (!results.hidden) place(); });
 })();

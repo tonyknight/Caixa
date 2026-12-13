@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import traceback
 import unicodedata
@@ -216,6 +217,7 @@ class DocumentInput:
     #: The owner's author knowledge (D29, D31): authors confirmed, and names that are not authors.
     accepted: list[str] = field(default_factory=list)
     rejected: list[str] = field(default_factory=list)
+    _plain_text: Optional[str] = field(default=None, init=False, repr=False, compare=False)
 
 
 def _said_by_name(named: evidence.FilenameEvidence) -> str:
@@ -292,8 +294,12 @@ def _header(document: DocumentInput, shown: str) -> str:
     properties say, how many pages and which are given, the box's authors and tags."""
     named = evidence.read_filename(document.filename, document.authors)
     stated = evidence.read_properties(document.properties)
-    text = "\n".join(t for _, t in document.pages)
-    known = [a for a in sorted(set(document.authors)) if a.strip() and evidence._find(text, a)]
+    if document._plain_text is None:
+        document._plain_text = evidence._plain("\n".join(t for _, t in document.pages))
+    plain_text = document._plain_text
+    known = [
+        a for a in sorted(set(document.authors)) if a.strip() and evidence.contains_words(plain_text, a)
+    ]
     head = [
         f"File name: {document.filename}",
         f"What the file name says: {_said_by_name(named)}",
@@ -304,7 +310,9 @@ def _header(document: DocumentInput, shown: str) -> str:
         head.append(f"Authors already in the box named in the text: {', '.join(known)}")
     if document.tags:
         head.append(f"Tags to use when they fit: {', '.join(document.tags)}")
-    accepted = [a for a in document.accepted if a.strip() and evidence._find(text, a)]
+    accepted = [
+        a for a in document.accepted if a.strip() and evidence.contains_words(plain_text, a)
+    ]
     if accepted:
         head.append(f"Accepted authors named in the text: {', '.join(accepted)}")
     if document.rejected:
@@ -860,6 +868,8 @@ def enrich_documents(
     log.event("read", "workers", workers=workers)
     state = {"in_a_row": 0, "done": 0, "started": 0}
     errors: list[str] = []  # of the failures in a row
+    fail_lock = threading.Lock()
+    failed_ids: set[str] = set()
 
     def prepared() -> Iterator[_Reading]:
         """Each document's input, made on this thread as a worker comes free."""
@@ -879,15 +889,28 @@ def enrich_documents(
 
     def asked(reading: _Reading) -> _Answers:
         if reading.error is not None or reading.document is None:
+            with fail_lock:
+                failed_ids.add(reading.item_id)
             raise reading.error or ValueError("no input")
-        return _ask_model(client, info, reading.document, reading.organized)
+        try:
+            ans = _ask_model(client, info, reading.document, reading.organized)
+        except Exception:
+            with fail_lock:
+                failed_ids.add(reading.item_id)
+            raise
+        if ans.found is None:
+            with fail_lock:
+                failed_ids.add(reading.item_id)
+        return ans
 
     def save(reading: _Reading, future: "Future[_Answers]") -> None:
         state["done"] += 1
+        with fail_lock:
+            failed_ids.discard(reading.item_id)
         progress(Progress("enriching", state["done"], len(chosen), reading.doc.name))
         try:
             answers = future.result()
-            status, problem = _save_reading(box, info, reading, answers, moved)
+            status, problem = _save_reading(box, info, reading, answers, moved, knowledge=known)
         except Cancelled:
             raise
         except Exception as error:  # one document's surprise must not cost the others
@@ -903,9 +926,20 @@ def enrich_documents(
             state["in_a_row"] = 0
             errors.clear()
 
+    def should_stop() -> bool:
+        with fail_lock:
+            pending_failures = len(failed_ids)
+        return (state["in_a_row"] + pending_failures) >= FAILURES_IN_A_ROW or limits.reached() is not None
+
     try:
-        in_parallel(limits.draw(prepared()), asked, save, workers, ordered=True,  # (names given in order)
-                    stop=lambda: state["in_a_row"] >= FAILURES_IN_A_ROW or limits.reached() is not None)  # fmt: skip
+        in_parallel(
+            limits.draw(prepared()),
+            asked,
+            save,
+            workers,
+            ordered=True,
+            stop=should_stop,
+        )
     finally:
         close(client)
     if state["in_a_row"] >= FAILURES_IN_A_ROW:
@@ -996,6 +1030,7 @@ def _save_reading(
     reading: _Reading,
     answers: _Answers,
     moved: list[tuple[str, str]],
+    knowledge: Optional[Any] = None,
 ) -> tuple[str, Optional[str]]:
     """Record what the model proposed for one document and reconcile it (on the saving thread);
     returns its status and what went wrong."""
@@ -1045,7 +1080,8 @@ def _save_reading(
             from caixa.documents.reconcile import reconcile_document
 
             moved += reconcile_document(
-                box, master, item_id, dict(document.pages), status == "completed", doc
+                box, master, item_id, dict(document.pages), status == "completed", doc,
+                knowledge=knowledge,
             )
     return status, problem
 

@@ -24,10 +24,12 @@ German, Italian); it returns None rather than guess when the evidence is thin.
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -203,16 +205,24 @@ def clean_reply(source: str, reply: str) -> str:
     return text
 
 
-def _server_said(error: urllib.error.HTTPError) -> str:
-    """The server's own explanation of an error, when it sent one (short, on one line)."""
+def _error_detail(raw: bytes) -> str:
+    """Short, single-line error message from a JSON error body, when present."""
     try:
-        data = json.loads(error.read(4000).decode("utf-8", "replace"))
+        data = json.loads(raw.decode("utf-8", "replace"))
     except (OSError, ValueError):
         return ""
     detail = data.get("error") if isinstance(data, dict) else None
     if isinstance(detail, dict):
         detail = detail.get("message")
     return " ".join(str(detail).split())[:200] if detail else ""
+
+
+def _server_said(error: urllib.error.HTTPError) -> str:
+    """The server's own explanation of an error, when it sent one (short, on one line)."""
+    try:
+        return _error_detail(error.read(4000))
+    except OSError:
+        return ""
 
 
 class OpenAICompatibleTranslator:
@@ -240,8 +250,46 @@ class OpenAICompatibleTranslator:
         self.retries = retries
         self._wait = wait
         # Local servers are never reached through a proxy configured for the internet.
-        handlers = [] if not is_local_endpoint(endpoint) else [urllib.request.ProxyHandler({})]
+        local = is_local_endpoint(endpoint)
+        handlers = [] if not local else [urllib.request.ProxyHandler({})]
         self._opener = urllib.request.build_opener(*handlers)
+        parsed = urlparse(self.url)
+        use_keepalive = (
+            parsed.scheme in ("http", "https")
+            and bool(parsed.hostname)
+            and (
+                local
+                or not (
+                    parsed.scheme in urllib.request.getproxies()
+                    and parsed.hostname
+                    and not urllib.request.proxy_bypass(parsed.hostname)
+                )
+            )
+        )
+        self._scheme = parsed.scheme
+        self._host = parsed.hostname if use_keepalive else None
+        self._port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        self._path = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
+        self._local = threading.local()
+        self._conn_lock = threading.Lock()
+        self._connections: set[http.client.HTTPConnection] = set()
+
+    def __enter__(self) -> "OpenAICompatibleTranslator":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close all persistent HTTP(S) connections held by worker threads."""
+        with self._conn_lock:
+            conns = list(self._connections)
+            self._connections.clear()
+        for conn in conns:
+            try:
+                conn.close()
+            except OSError:
+                pass
 
     #: What the server is called in what goes wrong ("the translation server", "the summary
     #: server"), so a person knows which setting to look at.
@@ -285,7 +333,87 @@ class OpenAICompatibleTranslator:
             int(usage.get("completion_tokens") or 0),
         )
 
+    def _acquire_conn(self) -> tuple[http.client.HTTPConnection, bool]:
+        conn: Optional[http.client.HTTPConnection] = getattr(self._local, "conn", None)
+        if conn is not None:
+            return conn, True
+        assert self._host is not None
+        if self._scheme == "https":
+            conn = http.client.HTTPSConnection(self._host, self._port, timeout=self.timeout)
+        else:
+            conn = http.client.HTTPConnection(self._host, self._port, timeout=self.timeout)
+        with self._conn_lock:
+            self._connections.add(conn)
+        self._local.conn = conn
+        return conn, False
+
+    def _discard_conn(self, conn: http.client.HTTPConnection) -> None:
+        if getattr(self._local, "conn", None) is conn:
+            self._local.conn = None
+        with self._conn_lock:
+            self._connections.discard(conn)
+        try:
+            conn.close()
+        except OSError:
+            pass
+
     def _post(self, body: bytes, headers: dict[str, str]) -> Any:
+        if self._host is None:
+            return self._post_opener(body, headers)
+        return self._post_keepalive(body, headers)
+
+    def _post_keepalive(self, body: bytes, headers: dict[str, str]) -> Any:
+        attempt = 0
+        reconnected = False
+        req_headers = {"Connection": "keep-alive", **headers}
+        while True:
+            conn, was_cached = self._acquire_conn()
+            try:
+                conn.request("POST", self._path, body=body, headers=req_headers)
+                response = conn.getresponse()
+                raw = response.read()
+                if response.will_close:
+                    self._discard_conn(conn)
+            except (
+                http.client.RemoteDisconnected,
+                http.client.BadStatusLine,
+                ConnectionResetError,
+                BrokenPipeError,
+            ) as error:
+                self._discard_conn(conn)
+                if was_cached and not reconnected:
+                    reconnected = True
+                    continue
+                raise TranslationError(
+                    f"Could not reach the {self.server_name}: {error}"
+                ) from error
+            except (http.client.HTTPException, TimeoutError, OSError) as error:
+                self._discard_conn(conn)
+                raise TranslationError(
+                    f"Could not reach the {self.server_name}: {error}"
+                ) from error
+
+            if response.status >= 400:
+                if response.status in _RETRY and attempt < self.retries:
+                    attempt += 1
+                    try:
+                        pause = float(response.getheader("Retry-After") or 0)
+                    except ValueError:
+                        pause = 0.0
+                    self._wait(min(30.0, pause or 2.0 * attempt))
+                    reconnected = False
+                    continue
+                why = _WHY.get(response.status, f"The {self.server_name} answered with an error")
+                said = _error_detail(raw[:4000])
+                raise TranslationError(
+                    f"{why} (HTTP {response.status})" + (f": {said}" if said else ".")
+                )
+            try:
+                return json.loads(raw.decode("utf-8"))
+            except ValueError as error:
+                raise TranslationError(f"The {self.server_name} did not send JSON.") from error
+
+    def _post_opener(self, body: bytes, headers: dict[str, str]) -> Any:
         attempt = 0
         while True:
             request = urllib.request.Request(self.url, data=body, headers=headers, method="POST")

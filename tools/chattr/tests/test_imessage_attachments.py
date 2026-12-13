@@ -165,3 +165,68 @@ def test_the_command_line_prints_the_report(
     listing = ["--attachment-root", str(root), "--list", family.ANA.phones[0][-4:]]
     assert cli.main([*command, *listing]) == 0
     assert "IMG_0001.PNG" in capsys.readouterr().out
+
+
+def test_enrich_messages_uses_single_bulk_query_and_caches_names(
+    fixture_family: FamilyExports, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from chattr.parsers import imessage_database_parser as idp
+    from chattr.parsers.imessage_database_parser import Chat, iMessageDatabaseParser
+
+    reader = iMessageDatabaseParser(
+        str(fixture_family.paths["imessage"]),
+        vcf_path=str(fixture_family.paths["contacts"]),
+    )
+    try:
+        msgs = reader.get_all_messages_parallel()
+        for m in msgs:
+            m.attachments = None
+
+        def forbid_connect(*_a: object, **_k: object) -> object:
+            raise AssertionError("enrich_messages_with_attachments_parallel must reuse self.conn")
+
+        monkeypatch.setattr(idp, "connect_readonly", forbid_connect)
+        enriched = reader.enrich_messages_with_attachments_parallel(msgs)
+        with_att = [m for m in enriched if m.num_attachments > 0]
+        assert with_att and all(m.attachments for m in with_att)
+
+        # Contact enhancement cached per raw_handle
+        norm_calls = 0
+        orig_norm = reader._normalize_phone_number
+
+        def counted_norm(phone: str, reg: str = "US"):
+            nonlocal norm_calls
+            norm_calls += 1
+            return orig_norm(phone, reg)
+
+        monkeypatch.setattr(reader, "_normalize_phone_number", counted_norm)
+        first = reader._enhance_contact_name(family.ANA.phones[0])
+        before = norm_calls
+        for _ in range(5):
+            assert reader._enhance_contact_name(family.ANA.phones[0]) == first
+        assert norm_calls == before
+
+        # Chat name generation cached per (chat.rowid, max_length)
+        grp = Chat(
+            rowid=9999,
+            chat_identifier="chat9999",
+            service_name="iMessage",
+            display_name=None,
+            is_group_chat=True,
+            participants=[family.ANA.phones[0], "+15550199"],
+        )
+        enhance_calls = 0
+        orig_enh = reader._enhance_contact_name
+
+        def counted_enh(raw: str):
+            nonlocal enhance_calls
+            enhance_calls += 1
+            return orig_enh(raw)
+
+        monkeypatch.setattr(reader, "_enhance_contact_name", counted_enh)
+        name1 = reader._generate_chat_name(grp)
+        after_first = enhance_calls
+        name2 = reader._generate_chat_name(grp)
+        assert name1 == name2 and after_first > 0 and enhance_calls == after_first
+    finally:
+        reader.close()

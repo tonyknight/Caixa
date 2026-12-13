@@ -468,6 +468,9 @@ class Published:
     drawn: dict[str, Any] = field(
         default_factory=dict
     )  # pages, written, unchanged, workers, seconds
+    message_pages: dict[str, str] = field(default_factory=dict)
+    page_count: int = 0
+    renderer: Optional[Renderer] = None
 
 
 def publish(
@@ -489,6 +492,7 @@ def publish(
     links: Optional[Sequence[Mapping[str, Any]]] = None,
     page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
     overview: Optional[Mapping[str, Any]] = None,
+    draw_index: bool = True,
 ) -> Optional[Published]:
     """File every attachment beside the person it came from, then draw every page (with several
     `workers`, shared out among worker processes; `page_progress(done, total)` follows them).
@@ -512,8 +516,10 @@ def publish(
         emptied = pages_list is not None and Path(pages_list).is_file()  # it had pages before
         if not renderer.pages and not emptied:
             return None
+        message_pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}
+        page_count = len(renderer.pages)
         filed = file_attachments(
-            db, renderer, folder, roots, make_playable, progress, convert_images
+            db, renderer, folder, roots, make_playable, progress, convert_images, workers=workers
         )
         if on_filed:
             on_filed(filed)  # what filing did, before the pages
@@ -525,8 +531,17 @@ def publish(
             renderer, folder, roots, pages_list, categories, title, summaries, subcategories,
             workers=workers, database=central_database(settings), progress=page_progress,
             stats=drawn, links=links, page_links=page_links, overview=overview,
+            draw_index=draw_index,
         )  # fmt: skip
-    return Published(folder / "index.html", pages, filed, drawn)
+    return Published(
+        folder / "index.html",
+        pages,
+        filed,
+        drawn,
+        message_pages=message_pages,
+        page_count=page_count,
+        renderer=renderer,
+    )
 
 
 def publish_index(
@@ -539,13 +554,18 @@ def publish_index(
     subcategories: Optional[Mapping[str, Any]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
     overview: Optional[Mapping[str, Any]] = None,
+    renderer: Optional[Renderer] = None,
 ) -> Optional[Path]:
     """Draw the index alone (people sorted into other categories or subcategories): no filing,
     no other page. None when the archive is empty."""
-    if not central_database(settings).exists():
+    if renderer is None and not central_database(settings).exists():
         return None
     folder = Path(out) if out else output_folder(settings, "Chattr")
     roots = attachment_roots(settings, attachments_dirs)
+    if renderer is not None:
+        return render_index(
+            renderer, folder, roots, categories, title, summaries, subcategories, links, overview
+        )
     with DatabaseManager(central_database(settings)) as db:
         return render_index(
             Renderer(db), folder, roots, categories, title, summaries, subcategories, links,

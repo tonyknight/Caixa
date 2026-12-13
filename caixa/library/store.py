@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS proposals (
     size INTEGER,
     mtime_ns INTEGER
 );
+CREATE INDEX IF NOT EXISTS proposals_by_state_confidence ON proposals (state, confidence DESC);
 CREATE TABLE IF NOT EXISTS renames (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     file_id INTEGER REFERENCES files (id) ON DELETE SET NULL,
@@ -99,7 +100,7 @@ class Library:
     def open(cls, box: Box, read_only: bool = False) -> "Library":
         if read_only:  # (a box open read-only is only looked at: nothing is made or changed)
             sidecar = (box.caixa_dir / "work" / "library" / "library.sqlite").resolve()
-            db = sqlite3.connect(f"{sidecar.as_uri()}?mode=ro", uri=True)
+            db = sqlite3.connect(f"{sidecar.as_uri()}?mode=ro", uri=True, timeout=30)
             db.row_factory = sqlite3.Row
             return cls(db)
         folder = box.work_dir("library")
@@ -114,9 +115,10 @@ class Library:
             path.chmod(0o600)
         except OSError:
             pass
-        db = sqlite3.connect(path)
+        db = sqlite3.connect(path, timeout=30)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
+        db.execute("PRAGMA journal_mode = WAL")
         db.executescript(SCHEMA)
         columns = {r["name"] for r in db.execute("PRAGMA table_info(proposals)")}
         for column in ("size", "mtime_ns"):  # (a sidecar made before proposals knew which file they were of)

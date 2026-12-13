@@ -20,8 +20,8 @@ inside it, are searched but only files named that way are imported.
 
 from __future__ import annotations
 
-import hashlib
 import mimetypes
+import os
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -162,6 +162,18 @@ class VoicemailParser(BaseParser):
         return sorted(batches, key=lambda b: b.records[0].timestamp)
 
     def _database_entries(self, database: Path) -> list["_Entry"]:
+        by_rowid: dict[str, list[Path]] = {}
+        if database.parent.is_dir():
+            with os.scandir(database.parent) as scan_entries:
+                for entry in scan_entries:
+                    if not entry.is_file():
+                        continue
+                    stem, dot, _ = entry.name.partition(".")
+                    if dot and os.path.splitext(entry.name)[1].lower() != ".db":
+                        by_rowid.setdefault(stem, []).append(Path(entry.path))
+        for candidates in by_rowid.values():
+            candidates.sort()
+
         entries = []
         for row in self._rows(database):
             moment = datetime.fromtimestamp(int(row["date"] or 0), tz=timezone.utc)
@@ -171,9 +183,8 @@ class VoicemailParser(BaseParser):
             if row["trashed_date"]:
                 extras["trashed"] = True
             number = (row["callback_num"] or row["sender"] or "").strip() or None
-            entries.append(
-                _Entry(moment, number, self._audio_for(database.parent, row["ROWID"]), extras)
-            )
+            audio_matches = by_rowid.get(str(row["ROWID"]))
+            entries.append(_Entry(moment, number, audio_matches[0] if audio_matches else None, extras))
         return entries
 
     @staticmethod
@@ -190,11 +201,16 @@ class VoicemailParser(BaseParser):
         return matches[0] if matches else None
 
     def _attachment(self, path: Path) -> AttachmentRecord:
-        data = path.read_bytes()
-        if self.attachments_dir:
-            digest, relative = blobs.store_by_hash(self.attachments_dir, data, path.suffix)
-        else:
-            digest, relative = hashlib.sha256(data).hexdigest(), None
+        digest = blobs.sha256_file(path)
+        relative = (
+            blobs.store_file_by_hash(self.attachments_dir, path, digest)
+            if self.attachments_dir
+            else None
+        )
         return AttachmentRecord(
-            digest, path.name, mimetypes.guess_type(path.name)[0], len(data), relative
+            digest,
+            path.name,
+            mimetypes.guess_type(path.name)[0],
+            path.stat().st_size,
+            relative,
         )

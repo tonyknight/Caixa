@@ -800,3 +800,211 @@ def test_a_drawing_stopped_part_way_is_finished_by_the_next(
     assert len(files) == 3 and all("/Voicemail/Attachments/" in f for f in files)
     assert archive.paths() == files
     assert _broken_links(archive.out) == []
+
+
+def test_mail_noise_memoizes_dimensions_and_skips_pillow_on_rerun(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import json
+    from PIL import Image
+    from chattr import filing
+
+    def png_bytes(w: int, h: int, color: tuple[int, int, int]) -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (w, h), color).save(buf, format="PNG")
+        return buf.getvalue()
+
+    def _img_blob(data: bytes, name: str) -> AttachmentRecord:
+        digest, relative = blobs.store_by_hash(archive.staging, data, ".png")
+        return AttachmentRecord(digest, name, "image/png", len(data), relative)
+
+    px = png_bytes(1, 1, (255, 255, 255))
+    sig1 = png_bytes(4, 4, (10, 20, 30))
+    sig2 = png_bytes(4, 4, (40, 50, 60))
+
+    conv = ConversationRecord(
+        "Mail",
+        "thread-1",
+        name="Hello",
+        participants=("alice@example.com",),
+        service_specific={"account": "Gmail"},
+    )
+    archive.add(
+        conv,
+        MessageRecord(
+            timestamp=_at(2024, 3, 1, 10, 0),
+            sender="alice@example.com",
+            sender_name="Alice",
+            content_type="email",
+            service_specific={"account": "Gmail"},
+            attachments=(
+                _img_blob(px, "track.png"),
+                _img_blob(sig1, "sig.png"),
+            ),
+        ),
+        MessageRecord(
+            timestamp=_at(2024, 3, 2, 10, 0),
+            sender="alice@example.com",
+            sender_name="Alice",
+            content_type="email",
+            service_specific={"account": "Gmail"},
+            attachments=(_img_blob(sig2, "sig.png"),),
+        ),
+    )
+
+    first = archive.file()
+    assert len(first.created) == 1
+    before_files = archive.files()
+
+    with sqlite3.connect(archive.database) as conn:
+        infos = [
+            json.loads(r[0] or "{}")
+            for r in conn.execute("SELECT processing_info FROM attachments ORDER BY rowid")
+        ]
+    assert all("w" in info and "h" in info for info in infos)
+    assert infos[0].get("dropped") == "tracking pixel"
+    assert infos[2].get("signature") is True
+
+    monkeypatch.setattr(
+        filing, "_pixels", lambda _p: (_ for _ in ()).throw(AssertionError("Pillow called again"))
+    )
+    second = archive.file()
+    assert second.created == [] and second.moved == []
+    assert archive.files() == before_files
+
+
+def test_filing_again_skips_locate_glob_and_collision_probes_for_stationary_files(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from chattr import filing
+
+    _voicemail(archive, ANA, _at(2018, 12, 21, 15, 2, 31), amr(1))
+    _voicemail(archive, ANA, _at(2018, 12, 21, 15, 3, 0), amr(1))  # shared copy
+    _voicemail(archive, "+15550101", _at(2018, 12, 21, 15, 4, 0), amr(2))
+
+    archive.file(make_playable=False)
+    before_files = archive.files()
+
+    def forbid(*_a: object, **_k: object) -> object:
+        raise AssertionError("stationary file should skip disk probe")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(filing, "_locate", forbid)
+        mp.setattr(filing, "_free_name", forbid)
+        mp.setattr(Path, "glob", forbid)
+        with DatabaseManager(archive.database) as db:
+            again = file_attachments(
+                db, Renderer(db), archive.out, [archive.staging], make_playable=False
+            )
+        assert again.created == [] and again.moved == []
+        assert again.shared == 1
+    assert archive.files() == before_files
+
+    # Renaming a person moves their stationary files cleanly
+    with sqlite3.connect(archive.database) as conn:
+        conn.execute("UPDATE handles SET person = 'Maria Silva' WHERE identifier = '+15550101'")
+    moved = archive.file(make_playable=False)
+    assert len(moved.moved) == 1
+    assert any("People/Maria Silva/Voicemail/Attachments/" in f for f in archive.files())
+
+
+def test_multiple_exif_jpegs_reuse_single_exiftool_stay_open_session(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import subprocess
+    from PIL import Image
+    from chattr import filing
+
+    def jpeg_with_exif(tag_value: str) -> bytes:
+        img = Image.new("RGB", (8, 8), (10, 20, 30))
+        exif = Image.Exif()
+        exif[0x010F] = tag_value  # Make (EXIF present, no DateTimeOriginal)
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", exif=exif)
+        return buf.getvalue()
+
+    for idx in range(3):
+        archive.add(
+            ConversationRecord("iMessage", f"chat-exif-{idx}", name=ANA, participants=(ANA,)),
+            MessageRecord(
+                timestamp=_at(2024, 3, 1, 14, 5, idx),
+                sender=ANA,
+                sender_name=ANA,
+                attachments=(_blob(archive.staging, jpeg_with_exif(f"Cam-{idx}"), ".jpg", f"p{idx}.jpg"),),
+            ),
+        )
+
+    popen_cmds: list[list[str]] = []
+    procs: list[subprocess.Popen[Any]] = []
+    orig_popen = subprocess.Popen
+    exif_run_calls = 0
+    orig_run = subprocess.run
+
+    def spy_popen(cmd, *args, **kwargs):
+        popen_cmds.append(list(cmd) if isinstance(cmd, (list, tuple)) else [str(cmd)])
+        proc = orig_popen(cmd, *args, **kwargs)
+        procs.append(proc)
+        return proc
+
+    def spy_run(cmd, *args, **kwargs):
+        nonlocal exif_run_calls
+        if cmd and "exiftool" in str(cmd[0]):
+            exif_run_calls += 1
+        return orig_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", spy_popen)
+    monkeypatch.setattr(subprocess, "run", spy_run)
+
+    filed = archive.file()
+    assert filed.dated == 3
+    assert exif_run_calls == 0
+    assert len(popen_cmds) == 1
+    assert "-stay_open" in popen_cmds[0] and "True" in popen_cmds[0]
+    assert procs[0].poll() is not None  # session cleanly closed
+    files = archive.files()
+    assert len(files) == 3
+    assert all(_taken(archive.out / f) == f"2024:03:01 14:05:0{i}" for i, f in enumerate(sorted(files)))
+
+
+def test_file_attachments_runs_media_conversions_concurrently_with_workers(
+    archive: Archive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import threading
+    from PIL import Image
+    from chattr import filing
+
+    for idx in range(4):
+        buf = io.BytesIO()
+        Image.new("RGB", (8, 8), (idx * 40, 10, 20)).save(buf, format="PNG")
+        archive.add(
+            ConversationRecord("iMessage", f"chat-par-{idx}", name=ANA, participants=(ANA,)),
+            MessageRecord(
+                timestamp=_at(2024, 3, 1, 16, 0, idx),
+                sender=ANA,
+                sender_name=ANA,
+                attachments=(_blob(archive.staging, buf.getvalue(), ".png", f"p{idx}.png"),),
+            ),
+        )
+
+    barrier = threading.Barrier(2, timeout=2.0)
+    entered = 0
+    lock = threading.Lock()
+    orig_to_jpeg = filing._to_jpeg
+
+    def barrier_to_jpeg(source: Path, taken: object) -> object:
+        nonlocal entered
+        with lock:
+            entered += 1
+            first_pair = entered <= 2
+        if first_pair:
+            barrier.wait()  # deadlocks unless >= 2 workers run _to_jpeg concurrently
+        return orig_to_jpeg(source, taken)
+
+    monkeypatch.setattr(filing, "_to_jpeg", barrier_to_jpeg)
+    with DatabaseManager(archive.database) as db:
+        filed = file_attachments(db, Renderer(db), archive.out, [archive.staging], workers=4)
+    assert filed.converted == 4
+    assert len(archive.files()) == 4

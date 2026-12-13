@@ -140,8 +140,9 @@ def unresolved_rows(conn: sqlite3.Connection, schema: str = "") -> list[dict[str
 class DatabaseManager:
     """Handles all interactions with Chattr's SQLite database."""
 
-    def __init__(self, db_path: Union[str, Path]):
+    def __init__(self, db_path: Union[str, Path], read_only: bool = False):
         self.db_path = str(db_path)
+        self.read_only = read_only
         self.conn: Optional[sqlite3.Connection] = None
 
     @property
@@ -151,15 +152,28 @@ class DatabaseManager:
         return self.conn
 
     def __enter__(self) -> "DatabaseManager":
-        self.conn = sqlite3.connect(self.db_path)
+        if self.read_only:
+            resolved = Path(self.db_path).resolve()
+            has_wal = (
+                resolved.with_name(resolved.name + "-wal").exists()
+                or resolved.with_name(resolved.name + "-shm").exists()
+            )
+            uri = f"{resolved.as_uri()}?mode=ro" if has_wal else f"{resolved.as_uri()}?mode=ro&immutable=1"
+            self.conn = sqlite3.connect(uri, uri=True, timeout=30)
+            self.conn.row_factory = sqlite3.Row
+            self.conn.execute("PRAGMA foreign_keys = ON")
+            self.conn.execute("PRAGMA query_only = ON")
+            return self
+        self.conn = sqlite3.connect(self.db_path, timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
+        self.conn.execute("PRAGMA journal_mode = WAL")
         apply_migrations(self.conn)
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         if self.conn:
-            if exc_type is None:
+            if not self.read_only and exc_type is None:
                 self.conn.commit()
             self.conn.close()
             self.conn = None
@@ -419,12 +433,17 @@ class DatabaseManager:
             ).fetchone()
             if not still:
                 result.files.append(path)
-        marks = ",".join("?" for _ in targets)
-        result.handles = db.execute(
-            f"UPDATE handles SET person = NULL, removed = 1 WHERE id IN ({marks}) "
-            "AND (removed = 0 OR person IS NOT NULL)",
-            sorted(targets),
-        ).rowcount
+        targets_list = sorted(targets)
+        updated = 0
+        for start in range(0, len(targets_list), 500):
+            batch = targets_list[start : start + 500]
+            marks = ",".join("?" for _ in batch)
+            updated += db.execute(
+                f"UPDATE handles SET person = NULL, removed = 1 WHERE id IN ({marks}) "
+                "AND (removed = 0 OR person IS NOT NULL)",
+                batch,
+            ).rowcount
+        result.handles = updated
         db.commit()
         return result
 

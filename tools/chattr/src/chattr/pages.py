@@ -41,7 +41,7 @@ from markupsafe import Markup, escape
 from chattr import blobs, datapieces, find, mail_html
 from chattr.database_manager import DatabaseManager
 from chattr.filing import playable_copy
-from chattr.render import GROUPS, PEOPLE, PageSpec, Renderer, compact
+from chattr.render import GROUPS, PEOPLE, SCHEMA, PageSpec, Renderer, compact
 
 PathLike = Union[str, Path]
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -144,10 +144,6 @@ def _attachment_kind(mime: Optional[str], name: str) -> str:
     return "file"
 
 
-class _Unchanged(Exception):
-    """A page is just as it was written the last time: leave its file be."""
-
-
 def _plain(value: Any) -> Any:
     """What JSON cannot say, said steadily (a page's fingerprint must not vary between runs)."""
     if isinstance(value, (set, frozenset)):
@@ -186,25 +182,7 @@ class _Site:
         self._page: Optional[str] = None  # the page being drawn (its path under out_root)
 
     def draw(self, template: str, **context: Any) -> str:
-        """The page from its template and its data, unless both are what it was drawn from the last
-        time and its file is still as written then: then `_Unchanged` (leave the file be)."""
-        digest = hashlib.sha256(f"{self._templates}\0{template}\0".encode())
-        digest.update(
-            json.dumps(context, sort_keys=True, default=_plain, ensure_ascii=False).encode()
-        )
-        fingerprint = digest.hexdigest()
-        page = self._page
-        if page is not None:
-            self.drawn[page] = [fingerprint]
-            was = self.known.get(page)
-            if was and was[0] == fingerprint:
-                try:
-                    status = os.stat(self.out_root / page)
-                except OSError:
-                    status = None
-                if status and [status.st_size, status.st_mtime_ns] == was[1:3]:
-                    self.drawn[page] = was
-                    raise _Unchanged()
+        """Render `template` with `context`."""
         return self.env.get_template(template).render(**context)
 
     def _file(self, storage_path: Optional[str]) -> Optional[Path]:
@@ -540,6 +518,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
     tagged = sum(len(g["links"]) for g in links if g.get("source", "PDF") != "PDF")
     if tagged:
         linked.append(("Posts they are tagged in", tagged))
+    related = relations.related(spec, up)
     return site.draw(
         "page.html",
         title=spec.title,
@@ -554,7 +533,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             {"name": name, "slug": _slug(name), "count": _plural(count, "item"), "n": f"{count:,}"}
             for name, count in sorted(services.items())
         ],
-        related=relations.related(spec, up),
+        related=related,
         mail=relations.mail(spec, up),
         page_links=links,
         conversations=bool(spec.mail),
@@ -566,7 +545,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         identity_kind="business" if identity.get("category") == "Business" else "person",
         identity_category=identity.get("category", ""),
         linked=[{"label": label, "n": f"{n:,}"} for label, n in linked if n],
-        in_common=[r for r in relations.related(spec, up) if r.get("href")][:3],
+        in_common=[r for r in related if r.get("href")][:3],
         back=f"{up}index.html",
         island=Markup(island_json(compact(renderer.document(spec)))),
     )
@@ -952,7 +931,7 @@ def _stats(site: _Site, extras: Optional[list[dict[str, Any]]] = None) -> dict[s
     """The dashboard: how much came from each source, and how much room its files take."""
     renderer = site.renderer
     sources: dict[str, dict[str, Any]] = {}
-    seen_files: set[Path] = set()
+    seen_files: set[str] = set()
     for message in renderer.messages.values():
         entry = sources.setdefault(
             message["service"],
@@ -973,10 +952,19 @@ def _stats(site: _Site, extras: Optional[list[dict[str, Any]]] = None) -> dict[s
         )
         entry["last"] = local if entry["last"] is None or local > entry["last"] else entry["last"]
         for attachment in renderer.attachments.get(message["id"], []):
-            file = site._file(attachment["storage_path"])
-            if file is None or file in seen_files:
+            storage_path = attachment["storage_path"]
+            if not storage_path or storage_path in seen_files:
                 continue
-            seen_files.add(file)
+            size = attachment.get("size")
+            if size is not None:
+                seen_files.add(str(storage_path))
+                entry["files"] += 1
+                entry["bytes"] += int(size)
+                continue
+            file = site._file(storage_path)
+            if file is None:
+                continue
+            seen_files.add(str(storage_path))
             entry["files"] += 1
             entry["bytes"] += file.stat().st_size
     rows = []
@@ -1554,22 +1542,176 @@ def _forget_old_pages(out_root: Path, record: Path, written: list[Path]) -> None
 PARALLEL_FROM = 300
 
 
-def _draw(site: _Site, relations: "_Relations", spec: PageSpec) -> Path:
-    """Write a page, unless it is just as it was written the last time (see `_Site.draw`)."""
+def _page_fingerprint(site: _Site, relations: _Relations, spec: PageSpec) -> str:
+    """Pre-render v2 hash of every input that determines a page's HTML and #chattr-data."""
+    renderer = site.renderer
+    template = (
+        "conversation.html"
+        if (spec.kind == "mail" and spec.account)
+        else ("mail.html" if spec.kind == "mail" else "page.html")
+    )
+    up = "../" * (spec.folder.count("/") + 1)
+    handle_ids: set[int] = set()
+    conversations_data = []
+    for cid in spec.conversation_ids:
+        parts = renderer.participants.get(cid, [])
+        handle_ids.update(parts)
+        conversations_data.append((cid, renderer.conversations[cid], parts))
+
+    is_conv_mail = spec.kind == "mail" and bool(spec.account)
+    messages_data = []
+    for mid in spec.message_ids:
+        msg = renderer.messages[mid]
+        if msg["sender_handle_id"]:
+            handle_ids.add(msg["sender_handle_id"])
+        rxns = renderer.reactions.get(mid, [])
+        for r in rxns:
+            if r["sender_handle_id"]:
+                handle_ids.add(r["sender_handle_id"])
+        msg_raw = {k: v for k, v in msg.items() if k != "local"}
+
+        cids_map: dict[str, str] = {}
+        if is_conv_mail and msg["service_specific"]:
+            spec_json = json.loads(msg["service_specific"])
+            cids_map = spec_json.get("content_ids") or {}
+        needed_cids = set(cids_map.values())
+
+        att_data = []
+        for a in renderer.attachments.get(mid, []):
+            file = site._file(a["storage_path"])
+            resolved = str(file) if file else None
+            has_playable = False
+            if spec.kind != "mail" and file is not None:
+                copy = playable_copy(file)
+                has_playable = bool(copy and copy.is_file())
+            inline_stat = None
+            if is_conv_mail and file is not None and a["sha256"] in needed_cids:
+                try:
+                    st = file.stat()
+                    inline_stat = (st.st_size, st.st_mtime_ns)
+                except OSError:
+                    inline_stat = None
+            att_row = {k: v for k, v in a.items() if not k.startswith("_")}
+            att_data.append((att_row, resolved, has_playable, inline_stat))
+
+        reply_data = None
+        if spec.kind != "mail" and msg["reply_to"]:
+            target_id = renderer.by_source.get(msg["reply_to"] or "")
+            target = renderer.messages.get(target_id or "")
+            if target is not None:
+                target_spec = renderer.page_of.get(target["id"])
+                tsender = target["sender_handle_id"]
+                reply_data = (
+                    target["id"],
+                    target_spec.path if target_spec else None,
+                    target["body"],
+                    target["transcript"],
+                    target["is_from_owner"],
+                    site.label(tsender) if tsender else None,
+                )
+        messages_data.append((msg_raw, rxns, att_data, reply_data))
+
+    mail_entries = []
+    related_data: Any = None
+    rel_mail_data: Any = None
+    page_links_data: Any = None
+    identity_data: Any = None
+    identity_docs_data: Any = None
+    if spec.kind != "mail":
+        for m in spec.mail:
+            first = renderer.messages[m.message_ids[0]]
+            sender = first["sender_handle_id"]
+            if sender:
+                handle_ids.add(sender)
+            files = 0
+            for mid in m.message_ids:
+                for row in renderer.attachments.get(mid, []):
+                    info = json.loads(row["processing_info"] or "{}")
+                    files += not (info.get("dropped") or info.get("signature"))
+            thread = renderer.conversations[m.conversation_ids[0]]["source_id"]
+            mail_entries.append((
+                m.path,
+                m.title,
+                m.account,
+                len(m.message_ids),
+                first["id"],
+                first["is_from_owner"],
+                sender,
+                first["timestamp_utc"],
+                first["tz_offset_minutes"],
+                first["tz_assumed"],
+                first["time_precision"],
+                first["body"],
+                files,
+                site.summaries.get(thread),
+            ))
+        related_data = relations.related(spec, up)
+        rel_mail_data = relations.mail(spec, up)
+        if spec.kind == "person":
+            page_links_data = site.page_links.get(spec.title, [])
+            identity_data = site.identity.get(spec.title.casefold(), {})
+            identity_docs_data = site.identity_documents.get(spec.title)
+
+    handles_data = [
+        (h, renderer.handles.get(h), h in renderer.owner_handles)
+        for h in sorted(handle_ids)
+    ]
+    payload = {
+        "templates": site._templates,
+        "template": template,
+        "schema": SCHEMA,
+        "spec": (
+            spec.kind,
+            spec.title,
+            spec.year,
+            spec.folder,
+            spec.filename,
+            spec.account,
+            spec.home,
+            spec.correspondent,
+            spec.extra,
+            spec.handles,
+        ),
+        "conversations": conversations_data,
+        "messages": messages_data,
+        "handles": handles_data,
+        "mail": mail_entries,
+        "related": related_data,
+        "rel_mail": rel_mail_data,
+        "page_links": page_links_data,
+        "identity": identity_data,
+        "identity_documents": identity_docs_data,
+    }
+    encoded = json.dumps(payload, sort_keys=True, default=_plain, ensure_ascii=False).encode("utf-8")
+    return "v2:" + hashlib.sha256(encoded).hexdigest()
+
+
+def _draw(
+    site: _Site, relations: "_Relations", spec: PageSpec, fingerprint: Optional[str] = None
+) -> Path:
+    """Write a page, unless its v2 input fingerprint and file stat match the last run."""
     path = site.out_root / spec.path
+    fp = fingerprint if fingerprint is not None else _page_fingerprint(site, relations, spec)
+    was = site.known.get(spec.path)
+    if was and was[0] == fp:
+        try:
+            status = os.stat(path)
+        except OSError:
+            status = None
+        if status and [status.st_size, status.st_mtime_ns] == was[1:3]:
+            site.drawn[spec.path] = was
+            return path
     site._page = spec.path
     try:
         text = (
             _mail_page(site, spec) if spec.kind == "mail" else _message_page(site, spec, relations)
         )
-    except _Unchanged:
-        return path
     finally:
         site._page = None
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     status = path.stat()
-    site.drawn[spec.path] = [site.drawn[spec.path][0], status.st_size, status.st_mtime_ns]
+    site.drawn[spec.path] = [fp, status.st_size, status.st_mtime_ns]
     return path
 
 
@@ -1598,79 +1740,93 @@ def _keep_known(record: Path, drawn: Mapping[str, list[Any]]) -> None:
     os.replace(temporary, target)
 
 
-def _draw_share(
-    job: tuple[
+_WORKER: Optional[tuple[_Site, _Relations]] = None
+
+
+def _init_worker(
+    args: tuple[
         str,
         str,
         list[str],
-        dict[str, Any],
-        list[tuple[int, str]],
-        dict[str, list[Any]],
+        dict[str, tuple[str, str]],
         dict[str, list[dict[str, Any]]],
         dict[str, dict[str, str]],
         list[dict[str, Any]],
         dict[str, dict[str, Any]],
+        str,
     ],
-) -> dict[str, list[Any]]:
-    """A worker's share of the pages: it reads the archive itself and writes the pages it is given
-    (by their place in the plan, and their path, to be sure it plans the same pages). Returns
-    what each was drawn from."""
-    database, out_root, roots, summaries, share, known, page_links, identity, extra, said = job
-    with DatabaseManager(database) as db:
+) -> None:
+    """Open the archive read-only once per worker process and build Site and Relations."""
+    global _WORKER
+    database, out_root, roots, summaries, page_links, identity, extra, said, templates = args
+    with DatabaseManager(database, read_only=True) as db:
         renderer = Renderer(db)
-        renderer.add_people(extra)
-        site = _Site(renderer, Path(out_root), roots)
-        site.summaries = {k: tuple(v) for k, v in summaries.items()}  # type: ignore[misc]
-        site.known = known
-        site.page_links = page_links
-        site.identity = identity
-        site.identity_documents = said
-        relations = _Relations(renderer)
-        for index, path in share:
-            spec = renderer.pages[index] if index < len(renderer.pages) else None
-            if spec is None or spec.path != path:
-                raise RuntimeError("The archive changed while its pages were being written.")
-            _draw(site, relations, spec)
-    return site.drawn
+    renderer.add_people(extra)
+    site = _Site(renderer, Path(out_root), roots)
+    site.summaries = summaries
+    site.page_links = page_links
+    site.identity = identity
+    site.identity_documents = said
+    site._templates = templates
+    _WORKER = (site, _Relations(renderer))
+
+
+def _draw_share(share: list[tuple[int, str, str]]) -> dict[str, list[Any]]:
+    """Draw this worker's dirty pages using the process-local loaded Site and Relations."""
+    assert _WORKER is not None, "Worker not initialized"
+    site, relations = _WORKER
+    renderer = site.renderer
+    drawn: dict[str, list[Any]] = {}
+    for index, path, fingerprint in share:
+        spec = renderer.pages[index] if index < len(renderer.pages) else None
+        if spec is None or spec.path != path:
+            raise RuntimeError("The archive changed while its pages were being written.")
+        _draw(site, relations, spec, fingerprint=fingerprint)
+        drawn[spec.path] = site.drawn[spec.path]
+    return drawn
 
 
 def _draw_in_workers(
-    renderer: Renderer,
     site: _Site,
     database: PathLike,
     workers: int,
     progress: Optional[Callable[[int, int], None]],
-    extra: Sequence[Mapping[str, Any]] = (),
+    extra: Sequence[Mapping[str, Any]],
+    dirty: list[tuple[int, str, str]],
+    total: int,
 ) -> None:
     import concurrent.futures
     import multiprocessing
 
-    plan = [(index, spec.path) for index, spec in enumerate(renderer.pages)]
-    count = min(len(plan), workers * 4)  # several shares each, so a slow one does not hold the rest
-    shares = [plan[n::count] for n in range(count)]
-    roots = [str(r) for r in site.roots[1:]]
-    summaries = {k: list(v) for k, v in site.summaries.items()}
-    done, total = 0, len(plan)
+    count = min(len(dirty), workers * 4)  # several shares each, so a slow one does not hold the rest
+    shares = [dirty[n::count] for n in range(count)]
+    initargs = (
+        str(database),
+        str(site.out_root),
+        [str(r) for r in site.roots[1:]],
+        dict(site.summaries),
+        site.page_links,
+        site.identity,
+        [dict(e) for e in extra],
+        site.identity_documents,
+        site._templates,
+    )
+    done = total - len(dirty)
+    worker_drawn: dict[str, list[Any]] = {}
     with concurrent.futures.ProcessPoolExecutor(
-        max_workers=workers, mp_context=multiprocessing.get_context("spawn")
+        max_workers=min(workers, len(shares)),
+        mp_context=multiprocessing.get_context("spawn"),
+        initializer=_init_worker,
+        initargs=(initargs,),
     ) as pool:
-        futures = [
-            pool.submit(
-                _draw_share,
-                (str(database), str(site.out_root), roots, summaries, share,
-                 {path: site.known[path] for _, path in share if path in site.known},
-                 site.page_links, site.identity, list(extra), site.identity_documents),
-            )  # fmt: skip
-            for share in shares
-        ]
-        drawn: dict[str, list[Any]] = {}
+        futures = [pool.submit(_draw_share, share) for share in shares]
         for future in concurrent.futures.as_completed(futures):
             part = future.result()
-            drawn.update(part)
+            worker_drawn.update(part)
             done += len(part)
             if progress:
                 progress(done, total)
-        site.drawn = drawn
+    site.drawn.update(worker_drawn)
 
 
 def render_index(
@@ -1712,6 +1868,7 @@ def render_pages(
     links: Optional[Sequence[Mapping[str, Any]]] = None,
     page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
     overview: Optional[Mapping[str, Any]] = None,
+    draw_index: bool = True,
 ) -> list[Path]:
     """Write every page and the index under `out_root`; returns the files written.
 
@@ -1744,33 +1901,57 @@ def render_pages(
     # the pages, as Caixa keeps it: never a file of its own among them.)
     site.known = _known(record) if pages_list else {}
     total = len(renderer.pages)
+    relations = _Relations(renderer)
+    dirty: list[tuple[int, str, str]] = []
+    for index, spec in enumerate(renderer.pages):
+        fp = _page_fingerprint(site, relations, spec)
+        was = site.known.get(spec.path)
+        if was and was[0] == fp:
+            try:
+                status = os.stat(site.out_root / spec.path)
+            except OSError:
+                status = None
+            if status and [status.st_size, status.st_mtime_ns] == was[1:3]:
+                site.drawn[spec.path] = was
+                continue
+        dirty.append((index, spec.path, fp))
+    unchanged_count = total - len(dirty)
     shared = False
-    if workers > 1 and database is not None and total and total >= parallel_from:
+    if dirty and workers > 1 and database is not None and len(dirty) >= parallel_from:
         try:
-            _draw_in_workers(renderer, site, database, workers, progress, extra)
+            _draw_in_workers(site, database, workers, progress, extra, dirty, total)
             shared = True
         except Exception as error:  # (a worker that could not start, or fell over)
             print(f"Writing the pages with {workers} workers failed ({error}); writing them here.")
-            site.drawn = {}
-    written = []
-    if shared:
-        written = [site.out_root / spec.path for spec in renderer.pages]
+    if not shared:
+        if dirty:
+            for offset, (index, _path, fp) in enumerate(dirty, 1):
+                _draw(site, relations, renderer.pages[index], fingerprint=fp)
+                done = unchanged_count + offset
+                if progress and (done % 25 == 0 or done == total):
+                    progress(done, total)
+        elif progress and total:
+            progress(total, total)
+    written = [site.out_root / spec.path for spec in renderer.pages]
+    index_path = site.out_root / "index.html"
+    if draw_index:
+        index_path.parent.mkdir(parents=True, exist_ok=True)
+        index_path.write_text(
+            _index(site, categories, title, subcategories, links, overview), encoding="utf-8"
+        )
+        written.append(index_path)
+        _forget_old_pages(site.out_root, record, written)
     else:
-        relations = _Relations(renderer)
-        for number, spec in enumerate(renderer.pages, 1):
-            written.append(_draw(site, relations, spec))
-            if progress and (number % 25 == 0 or number == total):
-                progress(number, total)
-    index = site.out_root / "index.html"
-    index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(_index(site, categories, title, subcategories, links, overview), encoding="utf-8")
-    written.append(index)
-    _forget_old_pages(site.out_root, record, written)
+        _forget_old_pages(site.out_root, record, [*written, index_path])
     if pages_list:
         _keep_known(record, site.drawn)
     if stats is not None:  # (what was done, for whoever reports it)
         rewritten = sum(1 for page, was in site.drawn.items() if site.known.get(page) != was)
-        stats.update(pages=total, written=rewritten if site.known else total,
-                     unchanged=total - (rewritten if site.known else total),
-                     workers=workers if shared else 1, seconds=time.monotonic() - started)  # fmt: skip
+        stats.update(
+            pages=total,
+            written=rewritten if site.known else total,
+            unchanged=total - (rewritten if site.known else total),
+            workers=min(workers, len(dirty)) if shared else 1,
+            seconds=time.monotonic() - started,
+        )
     return written

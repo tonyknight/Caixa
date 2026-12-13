@@ -532,6 +532,18 @@ CREATE TABLE social_connections (
 );
 """
 
+# Version 11: additive query indexes (PerfPhaseA R2). No tables or columns change, so an un-migrated
+# version-10 master remains readable under `read_only=True`.
+MIGRATION_11 = """
+CREATE INDEX IF NOT EXISTS aliases_by_normalized ON aliases (normalized, service);
+CREATE INDEX IF NOT EXISTS items_by_service ON items (service);
+CREATE INDEX IF NOT EXISTS chunks_by_model ON chunks (embedding_model);
+CREATE INDEX IF NOT EXISTS document_tags_by_tag ON document_tags (tag);
+CREATE INDEX IF NOT EXISTS document_fields_by_field ON document_fields (field, item_id);
+CREATE INDEX IF NOT EXISTS document_runs_by_stage ON document_runs (stage, item_id);
+CREATE INDEX IF NOT EXISTS documents_by_status ON documents (ocr_status, ai_status, processing_status);
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -543,8 +555,10 @@ MIGRATIONS: list[tuple[int, str]] = [
     (8, MIGRATION_8),
     (9, MIGRATION_9),
     (10, MIGRATION_10),
+    (11, MIGRATION_11),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
+MIN_READ_VERSION = 10
 
 
 def current_version(conn: sqlite3.Connection) -> int:

@@ -22,6 +22,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+from chattr import blobs
+
 
 def _digest(*parts: object) -> str:
     joined = "\x1f".join("" if p is None else str(p) for p in parts)
@@ -161,9 +163,10 @@ def _attachments_from_parser(message: dict[str, Any]) -> tuple[AttachmentRecord,
             continue
         mime = mimetypes.guess_type(name)[0]
         stored = entry.get("archival_path")
-        if path and Path(path).is_file():
-            digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
-            records.append(AttachmentRecord(digest, name, mime, Path(path).stat().st_size, stored))
+        file_path = Path(path) if path else None
+        if file_path and file_path.is_file():
+            digest = blobs.sha256_file(file_path)
+            records.append(AttachmentRecord(digest, name, mime, file_path.stat().st_size, stored))
         else:  # the export names a file that wasn't included: identify it by name instead
             records.append(AttachmentRecord(_digest("attachment", name), name, mime, None, stored))
     return tuple(records)

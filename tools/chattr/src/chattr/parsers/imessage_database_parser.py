@@ -442,6 +442,10 @@ class iMessageDatabaseParser:
         else:
             self.spam_filter = None
 
+        # Load handles/chats/contacts caches
+        self._contact_cache: Dict[str, Optional[str]] = {}
+        self._chat_name_cache: Dict[Tuple[int, int], str] = {}
+
         # Cache handles and chats for lookups
         # What this database's schema holds; queries ask only for columns that exist.
         self.capabilities = Capabilities.determine(self.conn)
@@ -629,9 +633,16 @@ class iMessageDatabaseParser:
 
         The approach follows imessage-exporter's chat naming (see NOTICE).
         """
+        cache_key = (chat.rowid, max_length)
+        cached = self._chat_name_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         # If there's a display name, use that
         if chat.display_name and chat.display_name.strip():
-            return chat.display_name.strip()
+            result = chat.display_name.strip()
+            self._chat_name_cache[cache_key] = result
+            return result
 
         # For group chats, generate name from participants
         if chat.is_group_chat and chat.participants:
@@ -671,9 +682,12 @@ class iMessageDatabaseParser:
                         break
 
                 if name_parts:
-                    return ", ".join(name_parts)
+                    result = ", ".join(name_parts)
+                    self._chat_name_cache[cache_key] = result
+                    return result
 
         # Fallback to chat identifier
+        self._chat_name_cache[cache_key] = chat.chat_identifier
         return chat.chat_identifier
 
     def _row_get(self, row: sqlite3.Row, key: str, default=None):
@@ -827,26 +841,33 @@ class iMessageDatabaseParser:
 
     def _enhance_contact_name(self, raw_handle: str) -> Optional[str]:
         """Enhance a raw handle (phone/email) with contact name if available"""
+        if raw_handle in self._contact_cache:
+            return self._contact_cache[raw_handle]
         if not self.contacts:
+            self._contact_cache[raw_handle] = None
             return None
 
+        resolved: Optional[str] = None
         # Direct lookup for emails
         if "@" in raw_handle:
-            return self.contacts.get(raw_handle.lower())
+            resolved = self.contacts.get(raw_handle.lower())
+        else:
+            # For phone numbers, try to normalize and lookup
+            if CONTACTS_AVAILABLE:
+                # Try different regions for normalization
+                for region in ["US", "CA", "GB", None]:
+                    try:
+                        normalized = self._normalize_phone_number(raw_handle, region or "US")
+                        if normalized and normalized in self.contacts:
+                            resolved = self.contacts[normalized]
+                            break
+                    except Exception:
+                        continue
+            if resolved is None:
+                resolved = self.contacts.get(raw_handle)
 
-        # For phone numbers, try to normalize and lookup
-        if CONTACTS_AVAILABLE:
-            # Try different regions for normalization
-            for region in ["US", "CA", "GB", None]:
-                try:
-                    normalized = self._normalize_phone_number(raw_handle, region or "US")
-                    if normalized and normalized in self.contacts:
-                        return self.contacts[normalized]
-                except:
-                    continue
-
-        # Fallback: direct string lookup
-        return self.contacts.get(raw_handle)
+        self._contact_cache[raw_handle] = resolved
+        return resolved
 
     def _get_chat_name(self, chat_id: Optional[int]) -> str:
         """Get enhanced chat name from chat ID"""
@@ -1139,48 +1160,50 @@ class iMessageDatabaseParser:
     def enrich_messages_with_attachments_parallel(
         self, messages: List[Message], max_workers: int = 4
     ) -> List[Message]:
-        """
-        Enrich messages with attachments using parallel processing
-
-        This method efficiently loads attachment metadata for messages that have attachments.
-        Uses parallel processing to handle large datasets with thousands of attachments.
-
-        Performance: Processes 8,731 attachments in ~7.0s
-        Memory usage: Optimized to only process messages with attachments
-
-        Args:
-            messages: List of Message objects to enrich
-            max_workers: Number of parallel worker threads (default: 4)
-
-        Returns:
-            List of Message objects with attachment metadata populated
-        """
-
-        # Filter messages that have attachments
+        """Populate `attachments` for messages that have them via bulk queries on `self.conn`."""
         messages_with_attachments = [m for m in messages if m.num_attachments > 0]
-
         if not messages_with_attachments:
             return messages
 
-        print(f"Loading attachments for {len(messages_with_attachments):,} messages...")
+        by_message: Dict[int, List[Attachment]] = {}
+        ids = [m.rowid for m in messages_with_attachments]
+        base_sql = (
+            "SELECT maj.message_id, a.rowid, a.filename, a.mime_type, a.transfer_name, "
+            "a.total_bytes, a.is_sticker, a.guid "
+            "FROM attachment a "
+            "JOIN message_attachment_join maj ON a.rowid = maj.attachment_id "
+        )
 
-        # Process attachments in parallel
-        with tqdm(
-            total=len(messages_with_attachments), desc="Loading attachments", unit="msg"
-        ) as pbar:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
-                # Submit all attachment loading jobs
-                future_to_message = {
-                    executor.submit(self._get_attachments_for_message_thread, msg.rowid): msg
-                    for msg in messages_with_attachments
-                }
+        def _collect(cursor: sqlite3.Cursor) -> None:
+            for row in cursor:
+                by_message.setdefault(int(row["message_id"]), []).append(
+                    Attachment(
+                        rowid=row["rowid"],
+                        filename=self._row_get(row, "filename"),
+                        mime_type=self._row_get(row, "mime_type"),
+                        transfer_name=self._row_get(row, "transfer_name"),
+                        total_bytes=self._row_get(row, "total_bytes", 0),
+                        is_sticker=bool(self._row_get(row, "is_sticker", False)),
+                        guid=self._row_get(row, "guid"),
+                    )
+                )
 
-                # Collect results as they complete
-                for future in concurrent.futures.as_completed(future_to_message):
-                    message = future_to_message[future]
-                    attachments = future.result()
-                    message.attachments = attachments
-                    pbar.update(1)
+        if len(ids) <= 2000:
+            for start in range(0, len(ids), 500):
+                batch = ids[start : start + 500]
+                marks = ",".join("?" for _ in batch)
+                _collect(
+                    self.conn.execute(
+                        f"{base_sql}WHERE maj.message_id IN ({marks}) "
+                        "ORDER BY maj.message_id, maj.rowid",
+                        batch,
+                    )
+                )
+        else:
+            _collect(self.conn.execute(f"{base_sql}ORDER BY maj.message_id, maj.rowid"))
+
+        for message in messages_with_attachments:
+            message.attachments = by_message.get(message.rowid, [])
 
         return messages
 
