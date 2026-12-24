@@ -1,0 +1,275 @@
+// The photos in the middle of the page: any number of them, of which only those near the screen are
+// in the page. Their small thumbnails come first; where one is drawn larger than it is, the large
+// one takes its place once scrolling rests.
+(function (root) {
+  "use strict";
+  const qfoto = (root.qfoto = root.qfoto || {});
+  const GAP = 4;
+  const MARGIN = 8;
+  const TALLEST = 8e6; // pixels: browsers stop short of what 200,000 photos would need
+  const RESTED = 90; // milliseconds without scrolling
+  const FAST = 4; // screens a second, beyond which thumbnails wait until it slows
+
+  class Grid {
+    /** `said`: the manifest. `open(row)` is called when a photo is opened, `choose(row)` when one
+     * is chosen. */
+    constructor(host, store, said, { open = () => {}, choose = () => {}, thumbs = ".qfoto/thumbs" } = {}) {
+      Object.assign(this, { store, said, open, choose, thumbs });
+      this.rows = new Uint32Array(0);
+      this.height = 200;
+      this.chosen = -1; // a place in `rows`
+      this.drawn = new Map(); // place -> its element
+      this.spare = [];
+      this.offset = 0; // how far the page is from where the photos are, when there are too many
+      this.last = { y: 0, at: 0, speed: 0 };
+      this.photos = qfoto.make("div.photos");
+      this.scroller = qfoto.make("div.grid", { role: "region", "aria-label": "Photos", tabindex: "-1" }, this.photos);
+      this.when = qfoto.make("div.when", { "aria-hidden": "true" });
+      host.append(this.scroller, this.when);
+      this.scroller.addEventListener("scroll", () => this.scrolled(), { passive: true });
+      this.photos.addEventListener("click", (event) => this.clicked(event));
+      new ResizeObserver(() => this.resized()).observe(this.scroller);
+      this.lay();
+    }
+
+    /** Show these photos. The place on the page is kept when `keep` and the photo is still there. */
+    show(rows, keep = false) {
+      const row = keep ? this.rows[this.middle()] : -1;
+      const chosen = this.chosen >= 0 ? this.rows[this.chosen] : -1;
+      this.rows = rows;
+      this.chosen = chosen >= 0 ? rows.indexOf(chosen) : -1;
+      this.lay();
+      const place = row >= 0 ? rows.indexOf(row) : -1;
+      this.clear();
+      this.scrollTo(place >= 0 ? this.layout.top[qfoto.lineOf(this.layout, place)] - this.scroller.clientHeight / 3 : 0);
+    }
+
+    /** Draw photos about this high. */
+    size(height) {
+      if (height === this.height) return;
+      this.height = height;
+      this.again();
+    }
+
+    resized() {
+      const { clientWidth: wide, clientHeight: high } = this.scroller;
+      if (wide && wide !== this.wide) this.again();
+      else if (high !== this.high) this.draw();
+    }
+
+    /** Lay the same photos out again, and keep what is in the middle of the screen there. */
+    again() {
+      const place = this.middle();
+      const within = place >= 0 ? this.layout.top[qfoto.lineOf(this.layout, place)] - this.y : 0;
+      this.lay();
+      this.clear();
+      if (place >= 0) this.scrollTo(this.layout.top[qfoto.lineOf(this.layout, place)] - within);
+      else this.draw();
+    }
+
+    /** The place of the photo nearest the middle of the screen; the first at the top; -1 for none. */
+    middle() {
+      if (!this.rows.length) return -1;
+      if (this.y < 1) return 0;
+      const line = qfoto.lineAt(this.layout, this.y + this.scroller.clientHeight / 2);
+      return this.layout.first[line];
+    }
+
+    lay() {
+      this.wide = this.scroller.clientWidth;
+      this.layout = qfoto.layout(this.rows, this.store.shape, Math.max(80, this.wide - 2 * MARGIN), this.height, GAP);
+      this.tall = Math.min(this.layout.total, TALLEST);
+      this.photos.style.height = `${this.tall}px`;
+      this.offset = 0;
+    }
+
+    clear() {
+      for (const [place, photo] of this.drawn) this.drop(place, photo);
+    }
+
+    // Where the screen is among the photos. When they would make the page taller than a browser
+    // allows, the page is shorter than they are: `offset` is the difference at this moment. It stays
+    // the same while scrolling, so that movement is true, and is set afresh by a jump.
+
+    get y() {
+      return this.scroller.scrollTop + this.offset;
+    }
+
+    scrollTo(y) {
+      const most = Math.max(0, this.layout.total + 2 * MARGIN - this.scroller.clientHeight);
+      y = Math.min(most, Math.max(0, y));
+      const lost = this.layout.total - this.tall;
+      this.offset = lost ? Math.round((y / Math.max(1, most)) * lost) : 0;
+      this.scroller.scrollTop = y - this.offset;
+      this.last = { y: this.y, at: performance.now(), speed: 0 };
+      this.draw();
+    }
+
+    scrolled() {
+      if (this.waiting) return;
+      this.waiting = requestAnimationFrame((now) => {
+        this.waiting = 0;
+        const lost = this.layout.total - this.tall;
+        const high = this.scroller.clientHeight;
+        if (lost) {
+          const top = this.scroller.scrollTop;
+          const most = this.tall + 2 * MARGIN - high;
+          const moved = Math.abs(top + this.offset - this.last.y);
+          if (moved > 2 * high || top <= 0 || top >= most - 1) {
+            const y = (top / Math.max(1, most)) * (this.layout.total + 2 * MARGIN - high);
+            this.offset = Math.round(y - top);
+          } else if ((top < high && this.offset > 0) || (top > most - high && this.offset < lost)) {
+            return this.scrollTo(this.y); // near an end of the page but not of the photos
+          }
+        }
+        const y = this.y;
+        const passed = Math.max(1, now - this.last.at);
+        this.last = { y, at: now, speed: (Math.abs(y - this.last.y) / high / passed) * 1000 };
+        this.draw();
+        this.say(y);
+      });
+    }
+
+    /** Put in the page what is near the screen, and take out what is not. */
+    draw() {
+      this.high = this.scroller.clientHeight;
+      clearTimeout(this.resting);
+      const { layout, rows } = this;
+      if (!layout.lines) return;
+      const y = this.y - MARGIN;
+      const from = layout.first[qfoto.lineAt(layout, y - this.high * 0.75)];
+      const to = layout.first[qfoto.lineAt(layout, y + this.high * 1.75) + 1];
+      for (const [place, photo] of this.drawn) if (place < from || place >= to) this.drop(place, photo);
+      const fast = this.last.speed > FAST;
+      let line = qfoto.lineOf(layout, from);
+      let x = 0;
+      for (let place = from; place < to; place++) {
+        if (place >= layout.first[line + 1]) (line += 1), (x = 0);
+        const high = layout.high[line];
+        const wide = qfoto.proportion(this.store.shape[rows[place]]) * high;
+        let photo = this.drawn.get(place);
+        if (!photo) {
+          photo = this.photo(place, wide, high);
+          this.drawn.set(place, photo);
+        }
+        const top = layout.top[line] - this.offset;
+        if (photo.top !== top) {
+          photo.top = top;
+          photo.style.transform = `translate(${x}px, ${top}px)`;
+        }
+        if (!fast && !photo.asked) this.ask(photo);
+        x += wide + GAP;
+      }
+      this.resting = setTimeout(() => this.rest(), RESTED);
+    }
+
+    photo(place, wide, high) {
+      const { store } = this;
+      const row = this.rows[place];
+      const photo = this.spare.pop() || this.blank();
+      photo.row = row;
+      photo.place = place;
+      photo.top = NaN;
+      photo.asked = false;
+      photo.needs = Math.max(wide, high) * (root.devicePixelRatio || 1);
+      photo.style.width = `${wide}px`;
+      photo.style.height = `${high}px`;
+      photo.className = store.video[row] ? "photo video" : "photo";
+      if (place === this.chosen) photo.classList.add("chosen");
+      photo.tabIndex = place === Math.max(0, this.chosen) ? 0 : -1;
+      photo.href = `#photo=${store.mark(row)}`;
+      photo.setAttribute("aria-label", this.label(row));
+      this.photos.append(photo);
+      return photo;
+    }
+
+    blank() {
+      const image = qfoto.make("img", { alt: "", decoding: "async", draggable: "false" });
+      const photo = qfoto.make("a", {}, image);
+      photo.image = image;
+      image.onload = () => photo.classList.add("here"); // (until then its place is plain)
+      image.onerror = () => {
+        if (!photo.asked) return;
+        photo.classList.add("none");
+        photo.dataset.type = this.store.name(photo.row).split(".").pop().toUpperCase();
+      };
+      return photo;
+    }
+
+    drop(place, photo) {
+      this.drawn.delete(place);
+      photo.asked = false;
+      photo.larger = null;
+      photo.image.removeAttribute("src");
+      photo.remove();
+      if (this.spare.length < 200) this.spare.push(photo);
+    }
+
+    thumbnail(row, size) {
+      return `${this.thumbs}/${size}/${qfoto.address(this.store.path(row))}.jpg`;
+    }
+
+    ask(photo) {
+      photo.asked = true;
+      photo.image.src = this.thumbnail(photo.row, "small");
+    }
+
+    /** Scrolling has paused: fetch what was passed over, and the large thumbnails that are needed. */
+    rest() {
+      this.last.speed = 0;
+      this.when.classList.remove("shown");
+      const top = this.y;
+      const low = top + this.high;
+      const enough = this.said.small * 1.2;
+      for (const photo of this.drawn.values()) {
+        if (!photo.asked) this.ask(photo);
+        const y = photo.top + this.offset;
+        if (photo.needs <= enough || photo.larger || y > low || y + 2000 < top) continue;
+        const larger = (photo.larger = new Image());
+        larger.src = this.thumbnail(photo.row, "large");
+        larger.decode().then(
+          () => photo.larger === larger && (photo.image.src = larger.src),
+          () => {},
+        );
+      }
+    }
+
+    /** While scrolling, say which month is on the screen. */
+    say(y) {
+      const line = qfoto.lineAt(this.layout, y + this.high / 3);
+      this.when.textContent = qfoto.month(this.store.date[this.rows[this.layout.first[line]]]);
+      this.when.classList.add("shown");
+    }
+
+    label(row) {
+      const day = qfoto.day(this.store.date[row]);
+      return `${this.store.video[row] ? "Video" : "Photo"}, ${day}, ${this.store.name(row)}`;
+    }
+
+    clicked(event) {
+      const photo = event.target.closest(".photo");
+      if (!photo || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      this.choose(photo.row);
+      this.open(photo.row);
+    }
+  }
+
+  const MONTHS = "January February March April May June July August September October November December".split(" ");
+
+  /** `July 2023`, `2023` or `Undated`, from a date's number. */
+  qfoto.month = (date) => {
+    const year = Math.floor(date / 1e10);
+    const month = Math.floor(date / 1e8) % 100;
+    return !year ? "Undated" : month ? `${MONTHS[month - 1]} ${year}` : String(year);
+  };
+
+  /** `4 July 2023`, as far as it is known. */
+  qfoto.day = (date) => {
+    const day = Math.floor(date / 1e6) % 100;
+    return day ? `${day} ${qfoto.month(date)}` : qfoto.month(date);
+  };
+
+  qfoto.MONTHS = MONTHS;
+  qfoto.Grid = Grid;
+})(typeof window === "undefined" ? globalThis : window);

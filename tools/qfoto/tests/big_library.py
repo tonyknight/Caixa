@@ -10,8 +10,10 @@ a browser still loads and draws each one by itself.
 from __future__ import annotations
 
 import argparse
+import colorsys
 import hashlib
 import io
+import math
 import os
 import random
 import time
@@ -19,7 +21,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from qfoto import index
 from qfoto.library import Library
@@ -57,24 +59,56 @@ CAMERAS = [
 
 
 def _photo_like(shape: tuple[int, int], seed: int) -> Image.Image:
-    """A picture with a photo's mix of smooth areas, edges and fine texture."""
+    """A landscape with a photo's mix of smooth areas, edges and fine texture."""
     chance = random.Random(f"{shape}{seed}")
     w, h = 1080, round(1080 * shape[1] / shape[0])
     if h > w:
         w, h = round(1080 * shape[0] / shape[1]), 1080
-    channels = []
-    for _ in range(3):
-        base = Image.linear_gradient("L").rotate(chance.choice([0, 90, 180, 270])).resize((w, h))
-        for blocks, strength in ((5, 0.5), (17, 0.35), (60, 0.2)):
-            random.seed(chance.random())
-            rough = Image.frombytes(
-                "L", (blocks, blocks), bytes(chance.randrange(256) for _ in range(blocks * blocks))
+
+    def colour(hue: float, strength: float, light: float) -> tuple[int, int, int]:
+        r, g, b = colorsys.hsv_to_rgb(hue % 1, strength, light)
+        return round(r * 255), round(g * 255), round(b * 255)
+
+    warm = chance.random()  # the time of day: blue at noon, orange in the evening
+    high = colour(0.6 - 0.1 * warm, 0.55, 0.85 - 0.35 * warm)
+    low = colour(0.55 if warm < 0.5 else 0.08, 0.15 + 0.4 * warm, 0.95)
+    image = Image.composite(
+        Image.new("RGB", (w, h), low),
+        Image.new("RGB", (w, h), high),
+        Image.linear_gradient("L").resize((w, h)),
+    )
+    pen = ImageDraw.Draw(image)
+    x, y, r = chance.randrange(w), chance.randrange(h // 8, h // 2), min(w, h) // 14
+    pen.ellipse([x - r, y - r, x + r, y + r], fill=colour(0.12, 0.25, 1))
+    ground = chance.choice((0.28, 0.33, 0.09, 0.58, 0.95))
+    for layer in range(4):
+        base, waves = h * (0.45 + 0.15 * layer), [
+            (chance.uniform(0.5, 6), chance.uniform(0, 6.3), chance.random()) for _ in range(5)
+        ]
+        edge = [
+            (
+                x,
+                base
+                + h
+                * 0.05
+                * sum(size * math.sin(x / w * 6.3 * often + shift) for often, shift, size in waves),
             )
-            base = Image.blend(base, rough.resize((w, h), Image.Resampling.BICUBIC), strength)
-        channels.append(base)
-    image = Image.merge("RGB", channels)
-    grain = Image.frombytes("L", (w, h), random.Random(seed).randbytes(w * h)).filter(
-        ImageFilter.GaussianBlur(1)
+            for x in range(0, w + 8, 8)
+        ]
+        pen.polygon(
+            [(0, h), *edge, (w, h)],
+            fill=colour(ground + 0.02 * layer, 0.3 + 0.12 * layer, 0.75 - 0.15 * layer),
+        )
+        for _ in range(chance.randrange(0, 14)):  # trees, or people
+            x = chance.randrange(0, len(edge) - 1)
+            tall = h * chance.uniform(0.02, 0.05) * (layer + 1)
+            px, py = edge[x]
+            pen.ellipse(
+                [px - tall / 3, py - tall, px + tall / 3, py + 2],
+                fill=colour(ground + chance.uniform(-0.06, 0.06), 0.6, 0.3),
+            )
+    grain = Image.frombytes("L", (w, h), chance.randbytes(w * h)).filter(
+        ImageFilter.GaussianBlur(0.8)
     )
     grain = grain.point([min(255, max(0, 128 + (v - 128) // 2)) for v in range(256)])
     return ImageChops.overlay(image, Image.merge("RGB", (grain, grain, grain)))

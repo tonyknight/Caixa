@@ -16,19 +16,28 @@
     let y = 0;
     let begin = 0;
     let sum = 0;
+    const close = (end, fits) => {
+      first.push(begin);
+      top.push(y);
+      high.push(fits);
+      y += fits + gap;
+      begin = end;
+    };
     for (let k = 0; k < rows.length; k++) {
-      sum += qfoto.proportion(shape[rows[k]]);
+      const wide = qfoto.proportion(shape[rows[k]]);
       const gaps = (k - begin) * gap;
-      if (sum * height + gaps >= width) {
-        // Closer to the height asked for with this photo in the line, or without it?
-        const fits = (width - gaps) / sum;
-        first.push(begin);
-        top.push(y);
-        high.push(fits);
-        y += fits + gap;
-        begin = k + 1;
-        sum = 0;
-      }
+      if ((sum + wide) * height + gaps >= width) {
+        // Is the line closer to the height asked for with this photo, or without it?
+        const lower = (width - gaps) / (sum + wide);
+        const higher = k > begin ? (width - gaps + gap) / sum : Infinity;
+        if (higher / height < height / lower) {
+          close(k, higher);
+          sum = wide;
+        } else {
+          close(k + 1, lower);
+          sum = 0;
+        }
+      } else sum += wide;
     }
     if (begin < rows.length) {
       first.push(begin);

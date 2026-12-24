@@ -39,7 +39,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The gallery's data files
 Files: `src/qfoto/words.py` (text as it is searched), `src/qfoto/index.py` (pieces of 5,000 photos in columns, full metadata in pieces of 100, only those that changed; `index.html`), `src/qfoto/gallery/index.html`, `tests/test_index.py`, `tests/photos/words.json` (the same cases for Python and the page).
@@ -54,7 +54,7 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs'`
 ### T03: The page that draws only what is on the screen
 Files: `src/qfoto/gallery/grid.js`, `gallery.js`, `gallery.css`, `tests/browser/open.mjs`, `tests/browser/grid.test.mjs`, `tests/big_library.py` (writes the index too).
 Verify: `node --test 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ## Completion report
 

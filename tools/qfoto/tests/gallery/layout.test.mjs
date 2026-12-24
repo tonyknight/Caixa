@@ -16,7 +16,7 @@ test("lines fill the width and keep near the height asked for", () => {
     assert.ok(of.length > 0);
     const wide = of.reduce((sum, row) => sum + qfoto.proportion(shape[row]) * layout.high[line], 0) + 4 * (of.length - 1);
     if (line < layout.lines - 1) assert.ok(Math.abs(wide - 1200) < 0.5, `${wide}`);
-    assert.ok(layout.high[line] <= 200.01 && layout.high[line] > 60);
+    assert.ok(layout.high[line] < 290 && layout.high[line] > 130, `${layout.high[line]}`);
     assert.ok(Math.abs(layout.top[line + 1] - layout.top[line] - layout.high[line] - 4) < 1e-3);
   }
   for (const y of [0, 1, 999, 5000.5, layout.total - 1]) {
