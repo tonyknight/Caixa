@@ -1,0 +1,166 @@
+// Everything the gallery knows about every photo, in columns: the pieces of the index joined.
+//
+// A photo is a row, a number from 0. `byDate` lists the rows newest first, undated ones last; every
+// list of photos in the gallery is a part of it, so it is sorted once.
+(function (root) {
+  "use strict";
+  const qfoto = (root.qfoto = root.qfoto || {});
+
+  /** Different values, each kept once, across pieces that number them in their own ways. */
+  class Values {
+    constructor(key = (value) => value) {
+      this.list = [];
+      this.key = key;
+      this.place = new Map();
+    }
+    of(value) {
+      const key = this.key(value);
+      let place = this.place.get(key);
+      if (place === undefined) {
+        place = this.list.length;
+        this.place.set(key, place);
+        this.list.push(value);
+      }
+      return place;
+    }
+  }
+
+  class Store {
+    constructor(count) {
+      this.count = 0; // grows as pieces arrive
+      const many = (Kind) => new Kind(count);
+      this.id = many(Int32Array);
+      this.date = many(Float64Array); // 20230704183005; zeros for what is not known; 0 for no date
+      this.shape = many(Float32Array); // width / height
+      this.folder = many(Int32Array);
+      this.place = many(Int32Array); // -1 for none, like camera and event
+      this.camera = many(Int16Array);
+      this.event = many(Int32Array);
+      this.video = many(Uint8Array);
+      this.latitude = many(Float32Array).fill(NaN);
+      this.longitude = many(Float32Array).fill(NaN);
+      this.names = new Array(count); // of files, shortened (see `name`)
+      this.text = new Array(count); // caption, headline and source, as they are searched
+      this.marks = []; // the original fingerprints, 16 letters each, a string for each piece
+      this.starts = []; // the row each piece begins at
+      this.who = new Many(count); // people
+      this.tags = new Many(count);
+      this.folders = new Values();
+      this.places = new Values((place) => place.join("\n")); // [country, state, city, sublocation]
+      this.cameras = new Values((camera) => camera.join("\n")); // [make, model]
+      this.events = new Values();
+      this.people = new Values();
+      this.paths = new Values(); // tags: `Places|Portugal|Lisbon`
+      this.byDate = null;
+    }
+
+    /** Take in one piece of the index (qfoto's `index.py` writes them). */
+    add(piece) {
+      const from = this.count;
+      const n = piece.n;
+      let row = from;
+      for (const [first, many] of piece.ids) for (let k = 0; k < many; k++) this.id[row++] = first + k;
+      this.date.set(piece.date, from);
+      const numbered = (column, values, known) => {
+        const places = values.map((value) => known.of(value));
+        return (given, to) => {
+          for (let k = 0; k < n; k++) to[from + k] = given[k] < 0 ? -1 : places[given[k]];
+        };
+      };
+      numbered("folder", piece.folders, this.folders)(piece.folder, this.folder);
+      numbered("place", piece.places, this.places)(piece.place, this.place);
+      numbered("camera", piece.cameras, this.cameras)(piece.camera, this.camera);
+      numbered("event", piece.events, this.events)(piece.event, this.event);
+      for (let k = 0; k < n; k++) {
+        this.shape[from + k] = piece.shape[k] / 1000 || 4 / 3;
+        this.names[from + k] = piece.name[k];
+        this.text[from + k] = piece.text[k];
+      }
+      for (const k of piece.videos) this.video[from + k] = 1;
+      for (let k = 0; k < piece.at.length; k += 3) {
+        this.latitude[from + piece.at[k]] = piece.at[k + 1] / 1e5;
+        this.longitude[from + piece.at[k]] = piece.at[k + 2] / 1e5;
+      }
+      this.who.add(from, piece.people, piece.who, piece.names.map((name) => this.people.of(name)));
+      this.tags.add(from, piece.tags, piece.tag, piece.paths.map((path) => this.paths.of(path)));
+      this.marks.push(piece.mark);
+      this.starts.push(from);
+      this.count += n;
+    }
+
+    /** All pieces are in: put the photos in order. */
+    finish() {
+      const order = new Float64Array(this.count);
+      // A date has 14 digits and a row up to 2: sorting date and row as one number is quickest, but
+      // both do not fit in one, so photos of the same second are put in order afterwards.
+      for (let row = 0; row < this.count; row++) order[row] = this.date[row];
+      const rows = new Uint32Array(this.count);
+      for (let row = 0; row < this.count; row++) rows[row] = row;
+      const names = this.names;
+      rows.sort((a, b) => order[b] - order[a] || (names[a] < names[b] ? 1 : names[a] > names[b] ? -1 : b - a));
+      this.byDate = rows;
+      return this;
+    }
+
+    /** A file's name. The index leaves out a date that the name only repeats. */
+    name(row) {
+      const name = this.names[row];
+      if (name.charCodeAt(0) !== 47) return name;
+      const d = String(this.date[row]);
+      return `(${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}) ${d.slice(8, 10)}-${d.slice(10, 12)}-${d.slice(12)} [${name.slice(1)}`;
+    }
+
+    /** Where a photo is in the Master Folder. */
+    path(row) {
+      const folder = this.folders.list[this.folder[row]];
+      return folder ? `${folder}/${this.name(row)}` : this.name(row);
+    }
+
+    /** A photo's lasting name: the first 16 letters of its original fingerprint. */
+    mark(row) {
+      let piece = this.starts.length - 1;
+      while (this.starts[piece] > row) piece--;
+      const at = (row - this.starts[piece]) * 16;
+      return this.marks[piece].slice(at, at + 16);
+    }
+
+    /** The photo of a lasting name, of 16 letters or more; -1 when it is not here. When several
+     * share it, the one that came first. */
+    find(mark) {
+      const wanted = String(mark).slice(0, 16).toLowerCase();
+      if (!/^[0-9a-f]{16}$/.test(wanted)) return -1;
+      let found = -1;
+      this.marks.forEach((marks, piece) => {
+        for (let at = marks.indexOf(wanted); at >= 0; at = marks.indexOf(wanted, at + 1)) {
+          if (at % 16) continue;
+          const row = this.starts[piece] + at / 16;
+          if (found < 0 || this.id[row] < this.id[found]) found = row;
+        }
+      });
+      return found;
+    }
+  }
+
+  /** A column where a photo may have many values: how far each goes, and the values in one list. */
+  class Many {
+    constructor(count) {
+      this.start = new Uint32Array(count + 1);
+      this.values = new Uint32Array(count);
+    }
+    add(from, counts, given, places) {
+      let at = this.start[from];
+      while (at + given.length > this.values.length) {
+        const more = new Uint32Array(this.values.length * 2 + 16);
+        more.set(this.values);
+        this.values = more;
+      }
+      for (let k = 0; k < given.length; k++) this.values[at + k] = places[given[k]];
+      for (let k = 0; k < counts.length; k++) this.start[from + k + 1] = at += counts[k];
+    }
+    of(row) {
+      return this.values.subarray(this.start[row], this.start[row + 1]);
+    }
+  }
+
+  qfoto.Store = Store;
+})(typeof window === "undefined" ? globalThis : window);
