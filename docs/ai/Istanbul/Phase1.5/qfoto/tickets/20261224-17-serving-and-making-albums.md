@@ -74,7 +74,7 @@ none of it), remove, put photos in, take them out. Only from the gallery's own p
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
 
 ### T03: Selecting several photos
 

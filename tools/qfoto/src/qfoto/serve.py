@@ -1,4 +1,5 @@
-"""`qfoto serve`: the library's gallery, for a browser on this computer and no one else.
+"""`qfoto serve`: the library's gallery, for a browser on this computer and no one else. There, smart
+albums and albums can also be made and changed.
 
 A page anywhere on the web can ask this computer for things, and hope for an answer. So every request
 is looked at twice: whether it came to this address by its own name, and whether the gallery itself
@@ -10,16 +11,19 @@ from __future__ import annotations
 
 import errno
 import hashlib
+import json
 import os
 import re
+import sqlite3
 import stat
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 from urllib.parse import unquote_to_bytes
 
-from qfoto import index
+from qfoto import album_changes, index
 from qfoto.errors import Busy, QfotoError
 from qfoto.kinds import content_of
 from qfoto.library import FOLDER, Library
@@ -46,6 +50,8 @@ MEDIA = {
     "avi": "video/x-msvideo",
 }
 PAGES = ("/", "/index.html", "/qfoto.html")
+CHANGES = f"/{FOLDER}/changes"  # where the gallery asks for albums to be changed
+LARGEST = 1 << 25  # bytes of such a request: an album of millions of photos
 AT_ONCE = 1 << 18  # bytes sent at a time, where the system does not send files itself
 
 
@@ -71,6 +77,7 @@ class Server(ThreadingHTTPServer):
             super().__init__((ADDRESS, 0), Handler)
         number = self.server_address[1]
         self.address = f"http://{ADDRESS}:{number}/"
+        self.changing = threading.Lock()
         self.names = {f"{ADDRESS}:{number}", f"localhost:{number}"}
 
     def handle_error(self, request: object, client_address: object) -> None:
@@ -116,6 +123,23 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def do_POST(self) -> None:
+        if self.path != CHANGES:
+            return self._refuse(404, "Nothing here can be changed.")
+        origin = f"http://{self.headers.get('Host', '').lower()}"
+        if not self._for_us(self.path) or self.headers.get("Origin") != origin:
+            return self._refuse(403, "Only the gallery itself changes albums.")
+        if self.server.read_only:
+            return self._refuse(403, "The gallery is served read-only.")
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            return self._refuse(415, "This is not how the gallery asks.")
+        length = self.headers.get("Content-Length", "")
+        if not re.fullmatch(r"[0-9]{1,18}", length):
+            return self._refuse(411, "It does not say how long it is.")
+        if int(length) > LARGEST:
+            return self._refuse(413, "This is too much at once.")
+        self._answer(*_changed(self.server, self.rfile.read(int(length))))
+
     # --- who is asking ---
 
     def _for_us(self, path: str) -> bool:
@@ -152,11 +176,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def _answer(self, status: int, said: dict[str, Any]) -> None:
+        body = json.dumps(said, ensure_ascii=False, separators=(",", ":")).encode()
+        self._send(status, body, Content_Type="application/json", Cache_Control="no-store")
+
     def _page(self) -> None:
         path = index.page(self.server.root)
         if path is None:
             return self._refuse(404, "The gallery is gone. Make it again with: qfoto scan")
         body = path.read_bytes()
+        if not self.server.read_only:
+            mark = f'<meta name="qfoto-changes" content="{CHANGES}">\n</head>'
+            body = body.replace(b"</head>", mark.encode(), 1)
         mark = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
         if self._has(mark):
             return self._begin(304, ETag=mark, Cache_Control="no-cache")
@@ -259,3 +290,91 @@ def _public(parts: list[str] | tuple[str, ...]) -> bool:
 def _media(path: Path) -> str | None:
     content = content_of(path)
     return MEDIA.get(content) if content else None
+
+
+# --- changing albums ---
+
+
+def _changed(server: Server, body: bytes) -> tuple[int, dict[str, Any]]:
+    """Do what the gallery asks, and answer with all the albums as they are then."""
+    try:
+        asked = _Asked(json.loads(body))
+        with server.changing, Library.open(server.root) as library:
+            said = _change(library, asked)
+            said["albums"], said["mark"] = index.all_albums(library)
+        return 200, said
+    except (ValueError, RecursionError):
+        return 400, {"wrong": "The gallery asked for something this qfoto does not know."}
+    except QfotoError as error:
+        return 409, {"wrong": str(error)}
+    except (OSError, sqlite3.Error) as error:
+        return 500, {"wrong": f"The library could not be changed: {error}"}
+
+
+class _Asked:
+    """What the gallery asks, each part of it as it should be: a ValueError when it is not."""
+
+    def __init__(self, said: object) -> None:
+        if not isinstance(said, dict):
+            raise ValueError
+        self.said = said
+
+    def text(self, name: str) -> str:
+        value = self.said.get(name)
+        if not isinstance(value, str):
+            raise ValueError
+        return value
+
+    def number(self, name: str) -> int:
+        return _number(self.said.get(name))
+
+    def numbers(self, name: str) -> list[int]:
+        value = self.said.get(name)
+        if not isinstance(value, list):
+            raise ValueError
+        return [_number(one) for one in value]
+
+    def folder(self) -> int | None:
+        return None if self.said.get("folder") is None else self.number("folder")
+
+    def one(self, *kinds: str) -> album_changes.One:
+        value = self.said.get("one")
+        if not isinstance(value, list) or len(value) != 2 or value[0] not in kinds:
+            raise ValueError
+        return value[0], _number(value[1])
+
+
+def _number(value: object) -> int:
+    if type(value) is not int or not 0 <= value < 1 << 53:
+        raise ValueError
+    return value
+
+
+def _change(library: Library, asked: _Asked) -> dict[str, Any]:
+    do = asked.text("do")
+    if do == "make":
+        made = album_changes.make(
+            library,
+            asked.text("kind"),
+            asked.text("name"),
+            query=asked.text("query") if "query" in asked.said else "",
+            photos=asked.numbers("photos") if "photos" in asked.said else (),
+            folder=asked.folder(),
+            about=asked.text("about") if "about" in asked.said else None,
+        )
+        return {"made": made}
+    if do == "change":
+        words = {
+            name: asked.text(name) for name in ("name", "about", "query") if name in asked.said
+        }
+        moves = "folder" in asked.said or "place" in asked.said
+        to = (asked.folder(), asked.number("place")) if moves else None
+        album_changes.change(library, asked.one(*album_changes.TABLES), to=to, **words)
+        return {}
+    if do == "remove":
+        album_changes.remove(library, asked.one(*album_changes.TABLES))
+        return {}
+    if do in ("put in", "take out"):
+        work = album_changes.put_in if do == "put in" else album_changes.take_out
+        return {"number": work(library, asked.one("album")[1], asked.numbers("photos"))}
+    raise ValueError

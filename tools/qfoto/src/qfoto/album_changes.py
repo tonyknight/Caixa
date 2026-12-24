@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
-from typing import Iterable, Iterator
+from typing import Iterable, Iterator, Optional
 
 from qfoto import albums, index
 from qfoto.errors import QfotoError
@@ -16,6 +16,7 @@ from qfoto.library import Library
 from qfoto.words import fold
 
 One = tuple[str, int]
+Place = tuple[Optional[int], int]
 TABLES = {
     "smart": ("cx_smart_album", "smart_album_id"),
     "album": ("cx_album", "album_id"),
@@ -59,13 +60,18 @@ def change(
     name: str | None = None,
     about: str | None = None,
     query: str | None = None,
+    to: Place | None = None,
 ) -> None:
-    """Change what is given; an empty `about` takes it away."""
+    """Change what is given, all of it or, when a part cannot be done, nothing. An empty `about` takes
+    it away. `to`: the folder it goes to, None for the top level, and its place there, from 0."""
+    table, key = TABLES.get(one[0], ("", ""))
     with _changing(library) as database:
-        folder = _where(database, one)
-        table, key = TABLES[one[0]]
-        said: dict[str, str | None] = {}
-        if name is not None:
+        before = _where(database, one)
+        folder = to[0] if to else before
+        _outside(database, one, folder)
+        said: dict[str, str | int | None] = {"parent_album_id": folder}
+        if name is not None or folder != before:
+            name = _called(database, one) if name is None else name
             said["album_name"] = _name(database, name, folder, one)
         if about is not None:
             said["description"] = about.strip() or None
@@ -73,27 +79,15 @@ def change(
             said["query"] = _query(query)
         for column, value in said.items():
             database.execute(f"UPDATE {table} SET {column} = ? WHERE {key} = ?", (value, one[1]))
+        if to:
+            there = [other for other in _in_order(database, folder) if other != one]
+            there.insert(max(0, to[1]), one)
+            _number(database, there)
 
 
 def move(library: Library, one: One, folder: int | None, place: int) -> None:
     """Move it into a folder, or None for the top level, to be the one at `place` there, from 0."""
-    with _changing(library) as database:
-        before = _where(database, one)
-        _folder(database, folder)
-        above = folder
-        while above is not None:
-            if one == ("folder", above):
-                raise QfotoError("A folder cannot be moved into itself.")
-            above = _where(database, ("folder", above))
-        if folder != before:
-            _name(database, _called(database, one), folder)
-        there = [other for other in _in_order(database, folder) if other != one]
-        there.insert(max(0, place), one)
-        table, key = TABLES[one[0]]
-        database.execute(
-            f"UPDATE {table} SET parent_album_id = ? WHERE {key} = ?", (folder, one[1])
-        )
-        _number(database, there)
+    change(library, one, to=(folder, place))
 
 
 def remove(library: Library, one: One) -> None:
@@ -159,6 +153,14 @@ def _where(database: sqlite3.Connection, one: One) -> int | None:
 def _folder(database: sqlite3.Connection, folder: int | None) -> None:
     if folder is not None:
         _where(database, ("folder", folder))
+
+
+def _outside(database: sqlite3.Connection, one: One, folder: int | None) -> None:
+    """The folder must be there, and be neither this one nor in it."""
+    while folder is not None:
+        if one == ("folder", folder):
+            raise QfotoError("A folder cannot be moved into itself.")
+        folder = _where(database, ("folder", folder))
 
 
 def _called(database: sqlite3.Connection, one: One) -> str:

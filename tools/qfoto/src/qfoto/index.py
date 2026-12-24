@@ -64,9 +64,10 @@ def _write(library: Library, ids: set[int] | None) -> int:
         written += write_text(data / f"photos-{number}.js", text)
         pieces.append((number, hashlib.sha256(text.encode()).hexdigest()[:8]))
     written += _write_full(library, ids)
-    said = _call("albums", _albums(library.database)) if _any_albums(library.database) else ""
+    said = _albums(library.database)
+    albums_mark = _mark_of(said)
     if said:
-        written += write_text(data / "albums.js", said)
+        written += write_text(data / "albums.js", _call("albums", said))
     else:
         (data / "albums.js").unlink(missing_ok=True)
     manifest = {
@@ -75,7 +76,7 @@ def _write(library: Library, ids: set[int] | None) -> int:
         "title": library.root.name,
         "photos": count,
         "pieces": pieces,
-        "albums": hashlib.sha256(said.encode()).hexdigest()[:8] if said else None,
+        "albums": albums_mark,
         "full": FULL,
         "small": SMALL.longest,
         "large": LARGE.longest,
@@ -331,9 +332,14 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
 # The page
 
 
-def _any_albums(database: sqlite3.Connection) -> bool:
-    ask = "SELECT EXISTS (SELECT 1 FROM cx_album) OR EXISTS (SELECT 1 FROM cx_smart_album)"
-    return bool(database.execute(ask).fetchone()[0])
+def all_albums(library: Library) -> tuple[list[dict[str, Any]], str | None]:
+    """The smart albums and albums as the page has them, and their mark in the manifest."""
+    said = _albums(library.database)
+    return said, _mark_of(said)
+
+
+def _mark_of(said: list[dict[str, Any]]) -> str | None:
+    return hashlib.sha256(_call("albums", said).encode()).hexdigest()[:8] if said else None
 
 
 def _albums(database: sqlite3.Connection) -> list[dict[str, Any]]:

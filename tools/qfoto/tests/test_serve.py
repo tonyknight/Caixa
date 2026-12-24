@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import json
 import os
 import re
 import shutil
@@ -389,3 +390,160 @@ def test_the_command(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "Stopped" in out
     assert cli.main(["serve", str(root / "2023")]) == 2
     assert "no qfoto library" in capsys.readouterr().err
+
+
+# --- changing albums ---
+
+
+def change(client: Client, asked: Any, **headers: str) -> tuple[int, Any]:
+    body = asked if isinstance(asked, bytes) else json.dumps(asked).encode()
+    said = {
+        "Origin": f"http://{client.host}",
+        "Content_Type": "application/json",
+        "Sec_Fetch_Site": "same-origin",
+    } | headers
+    said = {name: value for name, value in said.items() if value}
+    status, about, answer = client.ask(serve.CHANGES, method="POST", body=body, **said)
+    if about["content-type"].startswith("application/json"):
+        return status, json.loads(answer)
+    return status, answer.decode()
+
+
+def albums_js(root: Path) -> Any:
+    text = (root / ".qfoto/gallery/data/albums.js").read_text("utf-8")
+    return json.loads(text[len("qfoto.albums(") : -len(");\n")])
+
+
+def test_the_page_knows_whether_albums_can_be_changed(root: Path, client: Client) -> None:
+    mark = b'<meta name="qfoto-changes"'
+    assert mark in client.ask("/")[2]
+    assert mark not in (root / "index.html").read_bytes()
+    with serving(root, read_only=True) as other:
+        assert mark not in other.ask("/")[2]
+
+
+def test_making_changing_and_removing(root: Path, client: Client) -> None:
+    with Library.open(root) as library:
+        ids = [id for (id,) in library.database.execute("SELECT photo_id FROM cx_photo LIMIT 5")]
+    status, said = change(
+        client, {"do": "make", "kind": "smart", "name": "Ana", "query": 'person:"Ana Silva"'}
+    )
+    assert status == 200
+    assert said["made"][0] == "smart"
+    assert said["albums"] == albums_js(root)
+    assert said["mark"] in client.ask("/.qfoto/gallery/data/manifest.js")[2].decode()
+    ana = said["made"]
+    trips = change(client, {"do": "make", "kind": "folder", "name": "Trips"})[1]["made"]
+    asked = {"do": "make", "kind": "album", "name": "Lisbon", "photos": ids, "folder": trips[1]}
+    status, said = change(client, asked | {"about": "In July"})
+    lisbon = said["made"]
+    assert [one["name"] for one in said["albums"]] == ["Ana", "Trips"]
+    assert said["albums"][1]["holds"][0] | {"id": 0} == {
+        "kind": "album", "id": 0, "name": "Lisbon", "about": "In July", "photos": ids,
+    }  # fmt: skip
+
+    everything = {"do": "change", "one": ana, "name": "Ana and Rosa", "about": "Sisters"}
+    everything |= {"query": "person:Rosa", "folder": trips[1], "place": 0}
+    status, said = change(client, everything)
+    assert status == 200
+    (folder,) = said["albums"]
+    assert [one["name"] for one in folder["holds"]] == ["Ana and Rosa", "Lisbon"]
+    assert (folder["holds"][0]["query"], folder["holds"][0]["about"]) == ("person:Rosa", "Sisters")
+    status, said = change(client, {"do": "change", "one": ana, "folder": None, "place": 0})
+    assert [one["name"] for one in said["albums"]] == ["Ana and Rosa", "Trips"]
+    status, said = change(client, {"do": "change", "one": ana, "about": ""})
+    assert "about" not in said["albums"][0] and said["albums"][0]["name"] == "Ana and Rosa"
+
+    asked = {"do": "take out", "one": lisbon, "photos": ids[:2]}
+    assert change(client, asked)[1]["number"] == 2
+    assert change(client, asked)[1]["number"] == 0
+    asked = {"do": "put in", "one": lisbon, "photos": ids[:3]}
+    said = change(client, asked)[1]
+    assert said["number"] == 2
+    assert sorted(said["albums"][1]["holds"][0]["photos"]) == ids
+
+    for one in (ana, trips, lisbon):
+        status, said = change(client, {"do": "remove", "one": one})
+        assert status == 200
+    assert (said["albums"], said["mark"]) == ([], None)
+    assert all((root / path).is_file() for path in paths(root))
+
+
+def test_what_cannot_be_done_is_said_and_nothing_is_changed(root: Path, client: Client) -> None:
+    smart = {"do": "make", "kind": "smart", "name": "Ana", "query": "ana"}
+    one = change(client, smart)[1]["made"]
+    before = (root / ".qfoto/albums.yaml").read_bytes()
+    folder = {"do": "make", "kind": "folder", "name": "A"}
+    for asked, why in [
+        (smart, "already a smart album called “Ana”"),
+        (smart | {"name": "  "}, "needs a name"),
+        (smart | {"name": "B", "query": ""}, "needs a query"),
+        (smart | {"name": "B", "folder": 999}, "not there any more"),
+        ({"do": "remove", "one": ["album", 999]}, "not there any more"),
+        ({"do": "make", "kind": "album", "name": "B", "photos": [999999]}, "not in the library"),
+        ({"do": "change", "one": one, "name": "B", "folder": 999, "place": 0}, "not there"),
+        (folder | {"kind": "box"}, "no such kind"),
+    ]:
+        status, said = change(client, asked)
+        assert status == 409, asked
+        assert why in said["wrong"], asked
+    for asked in [
+        b"", b"[]", b"{", b'"make"', b"\xff", {}, {"do": "drop"}, {"do": ["make"]},
+        {"do": "remove"}, {"do": "remove", "one": "smart 1"}, {"do": "remove", "one": ["smart"]},
+        {"do": "remove", "one": ["smart", "1"]}, {"do": "remove", "one": ["smart", True]},
+        {"do": "remove", "one": ["cx_photo", 1]}, {"do": "remove", "one": ["smart", 2**80]},
+        folder | {"name": 5}, folder | {"name": None}, folder | {"folder": "1"},
+        {"do": "put in", "one": ["album", 1]}, {"do": "put in", "one": ["smart", 1], "photos": [1]},
+        {"do": "put in", "one": ["album", 1], "photos": [1, "2"]},
+        {"do": "change", "one": one, "folder": None}, {"do": "change", "one": one, "place": 1.5},
+    ]:  # fmt: skip
+        status, said = change(client, asked)
+        assert status == 400, asked
+        assert said["wrong"], asked
+    assert (root / ".qfoto/albums.yaml").read_bytes() == before
+
+
+def test_only_the_gallery_itself_changes_albums(root: Path, client: Client) -> None:
+    asked = {"do": "make", "kind": "folder", "name": "A"}
+    for headers in [
+        {"Origin": "https://example.com"},
+        {"Origin": "null"},
+        {"Origin": ""},
+        {"Origin": f"http://localhost:{client.port}"},  # (a page of the other name)
+        {"Origin": "http://127.0.0.1:1"},
+        {"Sec_Fetch_Site": "cross-site"},
+        {"Sec_Fetch_Site": "same-site"},
+        {"Host": "example.com", "Origin": "http://example.com"},
+    ]:
+        assert change(client, asked, **headers)[0] == 403, headers
+    for kind in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data", ""):
+        assert change(client, asked, Content_Type=kind)[0] == 415
+    assert change(client, asked, Content_Length=str(10**9))[0] == 413
+    assert change(client, asked, Content_Length="-1")[0] == 411
+    assert client.status("/", method="POST", body=b"{}") == 404
+    assert client.status(serve.CHANGES) == 404
+    with serving(root, read_only=True) as other:
+        assert change(other, asked)[0] == 403
+    assert not (root / ".qfoto/albums.yaml").exists()
+    other_name = f"localhost:{client.port}"
+    assert change(client, asked, Host=other_name, Origin=f"http://{other_name}")[0] == 200
+
+
+def test_changes_wait_for_each_other_and_not_for_an_import(root: Path, client: Client) -> None:
+    done: list[int] = []
+
+    def make(number: int) -> None:
+        done.append(change(client, {"do": "make", "kind": "folder", "name": str(number)})[0])
+
+    threads = [threading.Thread(target=make, args=(number,)) for number in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert done == [200] * 8
+    assert len(albums_js(root)) == 8
+    with Library.open(root):  # an import, say
+        status, said = change(client, {"do": "make", "kind": "folder", "name": "Later"})
+        assert status == 409 and "Try again when it is done" in said["wrong"]
+        assert client.status("/") == 200
+    assert change(client, {"do": "make", "kind": "folder", "name": "Later"})[0] == 200

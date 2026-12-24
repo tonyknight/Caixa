@@ -318,3 +318,16 @@ def test_photos_that_are_missing_are_not_counted_in_the_gallery(root: Path) -> N
         scan(library)
         assert len(albums.read(library.database)[1].holds[1].photos) == 3
     assert len(page(root)[1]["holds"][1]["photos"]) == 2
+
+
+def test_a_change_is_whole_or_not_at_all(root: Path) -> None:
+    with Library.open(root) as library:
+        _, trips = change.make(library, "folder", "Trips")
+        change.make(library, "smart", "Lisbon", query="Lisbon", folder=trips)
+        one = change.make(library, "smart", "Lisbon", query="place:Lisbon")
+        before = text(root)
+        with pytest.raises(QfotoError, match="already a smart album called “Lisbon”"):
+            change.change(library, one, query="Porto", about="x", to=(trips, 0))
+        assert text(root) == before
+        change.change(library, one, name="Lisbon too", query="Porto", to=(trips, 0))
+        assert outline(library) == [{"Trips": [["Lisbon too", "Porto"], ["Lisbon", "Lisbon"]]}]
