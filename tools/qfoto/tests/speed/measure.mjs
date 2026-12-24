@@ -14,6 +14,7 @@ const TARGETS = {
   "The photos after a change of the query": [100, 300],
   "The same, the longest of seven": null, // the first word, when it is typed before all is ready
   "The left panel's counts after it": null,
+  "The next photo, from its neighbour": [100, 300],
 };
 const [folder] = process.argv.slice(2).filter((word) => !word.startsWith("--"));
 const browser = await browserOf();
@@ -88,6 +89,24 @@ async function change() {
   return [photos, counts];
 }
 
+/** Goes from one photo to the next, and says how long until it is on the screen: the middle of nine.
+ * (The files themselves are not in a made-up library: what is measured is the large thumbnail.) */
+async function next() {
+  const { gallery } = qfoto;
+  const { detail, grid } = gallery;
+  gallery.open(grid.rows.find((row, k) => k > 40 && ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].some((n) => gallery.store.video[grid.rows[k + n]])));
+  const took = [];
+  for (let k = 0; k < 9; k++) {
+    await new Promise((done) => setTimeout(done, 700)); // a look at it
+    const from = performance.now();
+    detail.step(1);
+    while (!(detail.shows.complete && detail.shows.naturalWidth)) await new Promise(requestAnimationFrame);
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    took.push(performance.now() - from);
+  }
+  return took;
+}
+
 async function once(slow) {
   const page = await visit(browser, folder, { slow, before: watch });
   await page.waitForFunction(() => window.firstPhotos, null, { polling: 50 });
@@ -99,6 +118,7 @@ async function once(slow) {
   took["The photos after a change of the query"] = middle(photos);
   took["The same, the longest of seven"] = Math.max(...photos);
   took["The left panel's counts after it"] = middle(counts);
+  took["The next photo, from its neighbour"] = middle(await page.evaluate(next));
   await page.context().close();
   return took;
 }

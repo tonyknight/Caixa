@@ -38,7 +38,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: A photo in plain words, and its panel
 Files: `src/qfoto/gallery/about.js`, `info.js`, `tree.js`, `gallery.js`, `grid.js`, `gallery.css`, `src/qfoto/index.py`, `tests/gallery/about.test.mjs`, `tests/browser/info.test.mjs`, `tests/browser/open.mjs`, `tests/test_index.py`.
@@ -53,7 +53,7 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/b
 ### T03: Speed measured again, the next photo with it
 Files: `tests/speed/measure.mjs`.
 Verify: `node tests/speed/measure.mjs <the large library>`
-- [ ] done
+- [x] done
 
 ## Completion report
 
