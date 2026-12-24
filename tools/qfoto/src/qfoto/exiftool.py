@@ -74,6 +74,7 @@ class Exiftool:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 env=environment,
+                start_new_session=True,  # so that Ctrl-C does not reach it
             )
             threading.Thread(target=self._listen, args=(self._process,), daemon=True).start()
         return self._process

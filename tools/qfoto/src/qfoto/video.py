@@ -48,7 +48,9 @@ def still(path: Path) -> Image.Image:
         ]
         words += ["-vf", "scale=iw*sar:ih,setsar=1", "-f", "image2pipe", "-c:v", "ppm", "-"]
         try:
-            ran = subprocess.run(words, capture_output=True, timeout=LONGEST, check=False)
+            ran = subprocess.run(
+                words, capture_output=True, timeout=LONGEST, check=False, start_new_session=True
+            )
         except subprocess.TimeoutExpired as error:
             raise QfotoError("FFmpeg took too long to make its picture") from error
         if ran.stdout:

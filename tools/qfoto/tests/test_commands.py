@@ -109,7 +109,9 @@ def test_who_is_in_the_photos(root: Path) -> None:
     assert commands.photos_of(root, "Nobody") == []
 
 
-def test_long_work_tells_how_far_it_is_and_stops_when_asked(tmp_path: Path, family: Family) -> None:
+def test_long_work_tells_how_far_it_is_and_stops_when_asked(
+    tmp_path: Path, family: Family, unhurried: None
+) -> None:
     root = tmp_path / "photos"
     told: list[tuple[int, int, str]] = []
     caller = threading.current_thread()

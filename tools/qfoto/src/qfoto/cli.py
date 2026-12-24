@@ -266,7 +266,7 @@ def scanned(report: Report, again: bool = False) -> str:
         lines += _some([f"{path}: {why}" for path, why in report.failed])
     if report.stopped:
         lines.append(
-            "Stopped before the end. Run it again to go on."
+            "Stopped before the end. Run it again to pick up where it left off."
             + (" The database there was is as it was." if again and not report.drawn.photos else "")
         )
     if report.log:
@@ -336,7 +336,9 @@ def said(result: Result) -> str:
         lines.append(f"{count(len(failed), 'file')} failed:")
         lines += _some([f"{one.source}: {one.reason}" for one in failed])
     if result.stopped:
-        lines.append("Stopped before the end. Run the same import again to go on.")
+        lines.append(
+            "Stopped before the end. Run the same import again to pick up where it left off."
+        )
     if result.log:
         lines.append(f"The log: {result.log}")
     return "\n".join(lines)
@@ -344,7 +346,7 @@ def said(result: Result) -> str:
 
 @contextmanager
 def progress(what: str) -> Iterator[tuple[Callable[[int, int, str], None], Callable[[], bool]]]:
-    """Say how far the work is, on a screen; and let Ctrl-C stop it after the photos in hand."""
+    """Say how far the work is, on a screen; and let Ctrl-C stop it once the photos begun are finished."""
     shown = sys.stderr.isatty()
     asked = False
 
@@ -357,7 +359,11 @@ def progress(what: str) -> Iterator[tuple[Callable[[int, int, str], None], Calla
         if asked:
             raise KeyboardInterrupt
         asked = True
-        print("\nStopping after the photos in hand. Again, to stop at once.", file=sys.stderr)
+        print(
+            "\nStopping as soon as the photos being worked on are finished."
+            " Press Ctrl-C again to stop right away.",
+            file=sys.stderr,
+        )
 
     before = None
     try:
@@ -379,7 +385,7 @@ def progress(what: str) -> Iterator[tuple[Callable[[int, int, str], None], Calla
 def _serve(chosen: argparse.Namespace) -> int:
     with serve.Server(chosen.folder, chosen.port, chosen.read_only) as server:
         print(f"The gallery is at {server.address}", flush=True)
-        print("Only this computer can open it. Ctrl-C stops it.", flush=True)
+        print("Only this computer can open it. Press Ctrl-C to stop it.", flush=True)
         if chosen.open:
             webbrowser.open(server.address)
         try:

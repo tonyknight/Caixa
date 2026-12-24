@@ -18,7 +18,7 @@ from photo_family import SIZE, Family
 
 from PIL import Image
 
-from qfoto import exiftool, intake, thumbnails, video
+from qfoto import exiftool, intake, parallel, thumbnails, video
 from qfoto.errors import QfotoError
 from qfoto.exiftool import Exiftool
 from qfoto.library import Library
@@ -219,7 +219,9 @@ def test_a_copied_edit_of_a_photo_is_known_by_what_it_is_now(library: Library, f
     assert not intake.take_in(library, few).of("transferred")
 
 
-def test_cancelling_leaves_whole_photos_and_goes_on_later(library: Library, family: Family) -> None:
+def test_cancelling_leaves_whole_photos_and_goes_on_later(
+    library: Library, family: Family, unhurried: None
+) -> None:
     calls = []
     stopped = intake.take_in(
         library, family.folder, workers=2, cancelled=lambda: bool(calls) or bool(calls.append(1))
@@ -234,6 +236,7 @@ def test_cancelling_leaves_whole_photos_and_goes_on_later(library: Library, fami
 def test_exiftool_is_started_once_for_each_worker(
     library: Library, family: Family, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(parallel, "FEW", 1000)  # (or each is in a process of its own, with one)
     started = []
     start = subprocess.Popen
 
@@ -318,7 +321,7 @@ def test_a_library_may_move_videos_and_copy_photos(tmp_path: Path, family: Famil
 
 STEPS = {
     "copying": "intake.shutil.copyfile",
-    "reading": "intake._Intake._read",
+    "reading": "metadata.read",
     "placing": "intake.naming.place",
     "a sidecar": "intake._Intake._place_sidecar",
     "the rows": "intake.rows.add_photo",

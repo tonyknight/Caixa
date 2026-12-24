@@ -427,7 +427,7 @@ def test_a_name_with_its_accents_apart(library: Library, family: Family) -> None
     assert quiet(scan.scan(library))
 
 
-def test_stopping_and_going_on(library: Library, family: Family) -> None:
+def test_stopping_and_going_on(library: Library, family: Family, unhurried: None) -> None:
     for number in range(40):
         file = library.root / f"new {number}.png"
         file.write_bytes(family["Saved/picture.png"].read_bytes() + bytes([number]))

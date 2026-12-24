@@ -125,21 +125,13 @@ def refresh(
     wanted = list(_wanted(library, report))
     done = 0
 
-    def make(some: list[_Wanted]) -> list[tuple[_Wanted, Drawn | str]]:
-        made: list[tuple[_Wanted, Drawn | str]] = []
-        for one in some:
-            try:
-                path = library.root / one.path
-                drawn = draw(path, content_of(path) or "", pool.exiftool)
-                for file, data in zip(paths(library.folder, one.name), (drawn.large, drawn.small)):
-                    write_bytes(file, data)
-                made.append((one, drawn))
-            except (OSError, QfotoError) as error:
-                made.append((one, said(error)))
-        return made
-
     with Workers(workers) as pool:
-        for some in pool.in_order(make, _some(wanted, 8)):
+        pool.expect(len(wanted))
+        for some in pool.in_order(
+            lambda some: pool.do(_make, some, library.root, library.folder),
+            _some(wanted, 8),
+            cancelled,
+        ):
             with library.database:
                 for one, drawn in some:
                     failed = drawn if isinstance(drawn, str) else None
@@ -147,8 +139,8 @@ def refresh(
                     rows.set_thumbnails(
                         library.database, one.photo_id, VERSION, now(), failed, name
                     )
-                    if isinstance(drawn, Drawn):
-                        rows.set_size(library.database, one.photo_id, drawn.size)
+                    if not isinstance(drawn, str):
+                        rows.set_size(library.database, one.photo_id, drawn)
                     report.photos.add(one.photo_id)
                     if failed:
                         report.failed.append((one.path, failed))
@@ -157,10 +149,25 @@ def refresh(
             done += len(some)
             if progress is not None:
                 progress(done, len(wanted), some[-1][0].path)
-            if cancelled():
-                report.stopped = done < len(wanted)
-                break
+        report.stopped = done < len(wanted)
     return report
+
+
+def _make(
+    some: list[_Wanted], root: Path, folder: Path, tool: Exiftool
+) -> list[tuple[_Wanted, tuple[int, int] | str]]:
+    """Make the thumbnails of a few photos: how large each photo is, or why it has none."""
+    made: list[tuple[_Wanted, tuple[int, int] | str]] = []
+    for one in some:
+        try:
+            path = root / one.path
+            drawn = draw(path, content_of(path) or "", tool)
+            for file, data in zip(paths(folder, one.name), (drawn.large, drawn.small)):
+                write_bytes(file, data)
+            made.append((one, drawn.size))
+        except (OSError, QfotoError) as error:
+            made.append((one, said(error)))
+    return made
 
 
 def said(error: Exception) -> str:

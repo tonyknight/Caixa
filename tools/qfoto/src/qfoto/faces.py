@@ -120,14 +120,11 @@ def refresh(
     photos = [list(some) for _, some in groupby(missing, key=lambda one: one.path)]
     made: set[str] = set()
     with Workers(workers) as pool:
-
-        def work(some: list[Face]) -> list[str]:
-            return _cut_all(library.root, folder, some, pool.exiftool)
-
-        for names in pool.in_order(work, photos):
+        pool.expect(len(photos))
+        for names in pool.in_order(
+            lambda some: pool.do(_cut_all, library.root, folder, some), photos, cancelled
+        ):
             made.update(names)
-            if cancelled():
-                break
     listed: dict[str, list[dict[str, Any]]] = {}
     for one in faces:
         if one.file in there or one.file in made:

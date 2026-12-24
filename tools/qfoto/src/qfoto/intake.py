@@ -23,11 +23,11 @@ from qfoto import albums, config, convert, faces, index, metadata, naming, rows,
 from qfoto import source as sources
 from qfoto.database import now
 from qfoto.errors import QfotoError
-from qfoto.exiftool import find
+from qfoto.exiftool import Exiftool, find
 from qfoto.library import FOLDER, Library
 from qfoto.log import Log
 from qfoto.metadata import Reading, Tags
-from qfoto.parallel import Workers
+from qfoto.parallel import Gone, Workers
 from qfoto.source import Photo
 
 BATCH = 8  # photos a worker takes at a time, and one transaction in the database
@@ -102,6 +102,26 @@ class _Ready:
     not_drawn: str | None = None  # why there are none
 
 
+@dataclass
+class _Marked:
+    """A photo that is to come in, and what it was when it was looked at."""
+
+    photo: Photo
+    stat: os.stat_result
+    sha256: str
+    name: str = ""  # what our copy is called
+
+
+@dataclass(frozen=True)
+class _How:
+    """What the workers need to know of the import."""
+
+    config: config.Config
+    incoming: Path
+    pretend: bool
+    videos: bool  # FFmpeg is there, to make their pictures
+
+
 def take_in(
     library: Library,
     source: Path | str,
@@ -168,6 +188,7 @@ class _Intake:
         self.pretend = pretend
         self.incoming = root / FOLDER / INCOMING
         self.ffmpeg = video.find()
+        self.how = _How(settings, self.incoming, pretend, self.ffmpeg is not None)
         self.numbers = count(1)
         self.changed: set[int] = set()  # the photos written, for the gallery
         self.here: dict[str, _Known] = {}  # by original fingerprint, and by what the file is now
@@ -207,14 +228,15 @@ class _Intake:
             self.incoming.mkdir(parents=True, exist_ok=True)
         try:
             with Workers(workers) as self.workers:
-                for batch in self.workers.in_order(self._prepare, _batches(found.photos)):
+                self.workers.expect(total)
+                for batch in self.workers.in_order(
+                    self._prepare, _batches(found.photos), cancelled
+                ):
                     self._finish(batch)
                     done += len(batch)
                     if progress is not None:
                         progress(done, total, str(batch[-1][0].path))
-                    if cancelled():
-                        self.result.stopped = done < total
-                        break
+                self.result.stopped = done < total
         finally:
             self._end()
         return self.result
@@ -251,83 +273,35 @@ class _Intake:
             return self.move
         return self.config.for_kind(photo.kind.media)[1] == "move"
 
-    # --- on the workers ---
+    # --- on the workers' threads: most of the work is done in their processes ---
 
     def _prepare(self, photos: list[Photo]) -> list[tuple[Photo, _Ready | Outcome]]:
         """Copy, check and read a few photos."""
-        done: list[tuple[Photo, _Ready | Outcome]] = []
-        for photo in photos:
-            try:
-                done.append((photo, self._bring(photo)))
-            except (OSError, QfotoError) as error:
-                done.append((photo, self._failed(photo, error)))
-        ready = [one for _, one in done if isinstance(one, _Ready)]
-        read = iter(
-            self.workers.exiftool.read([p for one in ready for p in (one.file, *one.sidecars)])
-        )
-        for one in ready:
-            said = next(read)
-            files = [Tags(said)] + [Tags(next(read), sidecar=True) for _ in one.sidecars]
-            self._read(one, files)
-            if not self.pretend:
-                self._draw(one)
-        return done
-
-    def _bring(self, photo: Photo) -> _Ready | Outcome:
-        path = photo.path
-        before = path.stat()
-        sha256 = hash_of(path)
-        if self.config.duplicates == "skip" and sha256 in self.here:
-            return self._duplicate(photo, sha256)
-        if photo.kind.convert and convert.way(path, photo.kind, self.workers.exiftool) is None:
-            return Outcome(path, "skipped", reason=convert.NO_WAY, sha256=sha256)
-        converted = convert.type_of(path, photo.kind.content)
-        if self.pretend:
-            one = _Ready(photo, path, sha256, sha256, before, list(photo.sidecars))
-            one.converted_from = converted if photo.kind.convert else None
-            return one
-        file = self._copy(path, path.suffix)
-        if hash_of(file) != sha256 or changed(path, before):
-            raise QfotoError("it changed while it was being copied")
-        sidecars = [self._copy(beside, ".xmp") for beside in photo.sidecars]
-        if not photo.kind.convert:
-            return _Ready(photo, file, sha256, sha256, before, sidecars)
-        jpeg = file.with_suffix(".converted.jpg")
-        convert.to_jpeg(file, photo.kind, sha256, jpeg, sidecars, self.workers.exiftool)
-        file.unlink()
-        one = _Ready(photo, jpeg, sha256, hash_of(jpeg), before, sidecars)
-        one.converted_from = converted
-        return one
-
-    def _copy(self, path: Path, extension: str) -> Path:
-        file = self.incoming / f"{next(self.numbers)}{extension}"
-        shutil.copyfile(path, file)
-        shutil.copystat(path, file)
-        os.chmod(file, 0o644)
-        return file
-
-    def _read(self, one: _Ready, files: list[Tags]) -> None:
-        extension = "jpg" if one.converted_from else one.photo.path.suffix
-        kind, zone = one.photo.kind.media, self.config.time_zone
-        one.reading = metadata.read(files, kind, zone, extension)
-
-    def _draw(self, one: _Ready) -> None:
-        """Draw the thumbnails. A photo that has none comes in all the same."""
-        kind = one.photo.kind
-        if kind.media == "video" and self.ffmpeg is None:
-            return  # they wait for a scan once it is installed
         try:
-            content = "jpg" if one.converted_from else kind.content
-            drawn = thumbnails.draw(one.file, content, self.workers.exiftool)
-        except (OSError, QfotoError) as error:
-            one.not_drawn = thumbnails.said(error)
-            return
-        large, small = one.file.with_suffix(".large"), one.file.with_suffix(".small")
-        large.write_bytes(drawn.large)
-        small.write_bytes(drawn.small)
-        one.thumbnails = (large, small)
-        if one.reading.values.get("cx_width"):  # what the decoder says counts
-            one.reading.values["cx_width"], one.reading.values["cx_height"] = drawn.size
+            return self._prepare_all(photos)
+        except Gone as error:  # one of them was too much for it: which?
+            if len(photos) == 1:
+                return [(photos[0], self._failed(photos[0], error))]
+            return [one for photo in photos for one in self._prepare([photo])]
+
+    def _prepare_all(self, photos: list[Photo]) -> list[tuple[Photo, _Ready | Outcome]]:
+        done: dict[Path, _Ready | Outcome] = {}
+        wanted: list[_Marked] = []
+        for photo, one in zip(photos, self.workers.do(_mark, photos)):
+            if isinstance(one, Exception):
+                done[photo.path] = self._failed(photo, one)
+            elif self.config.duplicates == "skip" and one.sha256 in self.here:
+                done[photo.path] = self._duplicate(photo, one.sha256)
+            else:
+                # (a worker may outlive a qfoto that was killed: its files are never the next one's)
+                one.name = f"{os.getpid()}-{next(self.numbers)}"
+                wanted.append(one)
+        if wanted:
+            for one, ready in zip(wanted, self.workers.do(_make_ready, wanted, self.how)):
+                if isinstance(ready, Exception):
+                    ready = self._failed(one.photo, ready)
+                done[one.photo.path] = ready
+        return [(photo, done[photo.path]) for photo in photos]
 
     def _failed(self, photo: Photo, error: Exception) -> Outcome:
         if isinstance(error, OSError) and error.errno in FULL:
@@ -548,6 +522,93 @@ class _Intake:
             outcome.reason += "; the original was removed"
         except OSError as error:
             outcome.reason += f"; the original was left: {error.strerror}"
+
+
+# --- in the workers' processes ---
+
+
+def _mark(photos: list[Photo], tool: Exiftool) -> list[_Marked | Exception]:
+    """Take the fingerprint of a few photos."""
+    done: list[_Marked | Exception] = []
+    for photo in photos:
+        try:
+            done.append(_Marked(photo, photo.path.stat(), hash_of(photo.path)))
+        except OSError as error:
+            done.append(error)
+    return done
+
+
+def _make_ready(
+    wanted: list[_Marked], how: _How, tool: Exiftool
+) -> list[_Ready | Outcome | Exception]:
+    """Copy or convert a few photos, check the copies, read them and draw their thumbnails."""
+    done: list[_Ready | Outcome | Exception] = []
+    for marked in wanted:
+        try:
+            done.append(_bring(marked, how, tool))
+        except (OSError, QfotoError) as error:
+            done.append(error)
+    ready = [one for one in done if isinstance(one, _Ready)]
+    read = iter(tool.read([path for one in ready for path in (one.file, *one.sidecars)]))
+    for one in ready:
+        files = [Tags(next(read))] + [Tags(next(read), sidecar=True) for _ in one.sidecars]
+        extension = "jpg" if one.converted_from else one.photo.path.suffix
+        one.reading = metadata.read(files, one.photo.kind.media, how.config.time_zone, extension)
+        if not how.pretend:
+            _draw(one, how, tool)
+    return done
+
+
+def _bring(marked: _Marked, how: _How, tool: Exiftool) -> _Ready | Outcome:
+    photo, before, sha256 = marked.photo, marked.stat, marked.sha256
+    path = photo.path
+    if photo.kind.convert and convert.way(path, photo.kind, tool) is None:
+        return Outcome(path, "skipped", reason=convert.NO_WAY, sha256=sha256)
+    converted = convert.type_of(path, photo.kind.content)
+    if how.pretend:
+        one = _Ready(photo, path, sha256, sha256, before, list(photo.sidecars))
+        one.converted_from = converted if photo.kind.convert else None
+        return one
+    file = _copy(path, how.incoming / f"{marked.name}{path.suffix}")
+    if hash_of(file) != sha256 or changed(path, before):
+        raise QfotoError("it changed while it was being copied")
+    sidecars = [
+        _copy(beside, how.incoming / f"{marked.name}-{place}.xmp")
+        for place, beside in enumerate(photo.sidecars, 1)
+    ]
+    if not photo.kind.convert:
+        return _Ready(photo, file, sha256, sha256, before, sidecars)
+    jpeg = file.with_suffix(".converted.jpg")
+    convert.to_jpeg(file, photo.kind, sha256, jpeg, sidecars, tool)
+    file.unlink()
+    one = _Ready(photo, jpeg, sha256, hash_of(jpeg), before, sidecars)
+    one.converted_from = converted
+    return one
+
+
+def _copy(path: Path, file: Path) -> Path:
+    shutil.copyfile(path, file)
+    shutil.copystat(path, file)
+    os.chmod(file, 0o644)
+    return file
+
+
+def _draw(one: _Ready, how: _How, tool: Exiftool) -> None:
+    """Draw the thumbnails. A photo that has none comes in all the same."""
+    kind = one.photo.kind
+    if kind.media == "video" and not how.videos:
+        return  # they wait for a scan once it is installed
+    try:
+        drawn = thumbnails.draw(one.file, "jpg" if one.converted_from else kind.content, tool)
+    except (OSError, QfotoError) as error:
+        one.not_drawn = thumbnails.said(error)
+        return
+    large, small = one.file.with_suffix(".large"), one.file.with_suffix(".small")
+    large.write_bytes(drawn.large)
+    small.write_bytes(drawn.small)
+    one.thumbnails = (large, small)
+    if one.reading.values.get("cx_width"):  # what the decoder says counts
+        one.reading.values["cx_width"], one.reading.values["cx_height"] = drawn.size
 
 
 def hash_of(path: Path) -> str:

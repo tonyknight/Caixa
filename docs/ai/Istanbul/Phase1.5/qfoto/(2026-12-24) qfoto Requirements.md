@@ -138,7 +138,9 @@ Not at all:
   it does it. The commands stay for those who know them, and for scripts.
 
 **For Caixa**
-
+  In a long job each worker is a process of its own, not a thread: Python runs one thread at a time in a
+  process, and with many cores the threads waited for each other (found with the maintainer's 54,028 photos on
+  a Mac, 2026-12-24). A job of 50 items or fewer is done by threads, being over before processes have started.
 - **D24. The lasting link:** `index.html#photo=<fingerprint>`, from the photo's original fingerprint,
   so it survives edits, moves, renames and a rebuilt database. The first 16 characters are enough. If
   photos share a fingerprint, it opens the one that came first.

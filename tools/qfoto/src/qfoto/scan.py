@@ -18,7 +18,8 @@ from typing import Callable, Iterable, Iterator, NamedTuple
 
 from qfoto import albums, faces, index, metadata, naming, originals, rows, thumbnails
 from qfoto.database import now
-from qfoto.exiftool import find
+from qfoto.config import Config
+from qfoto.exiftool import Exiftool, find
 from qfoto.intake import hash_of
 from qfoto.kinds import RAW, Kind, kind_of
 from qfoto.library import Library
@@ -190,15 +191,18 @@ class Scan:
                 ]
                 self._note_gone(gone)
                 done = 0
-                for looked in self.pool.in_order(self._look, _some(tasks)):
+                self.pool.expect(len(tasks))
+                for looked in self.pool.in_order(
+                    lambda some: self.pool.do(_look, some, self.config),
+                    _some(tasks),
+                    self.cancelled,
+                ):
                     self._settle_all(looked)
                     done += len(looked)
                     self.log.flush()
                     if progress is not None:
                         progress(done, len(tasks), looked[-1].task.file.stored)
-                    if self.cancelled():
-                        self.report.stopped = done < len(tasks)
-                        break
+                self.report.stopped = done < len(tasks)
             if not self.report.stopped:
                 with self.database:
                     self._mark_missing()
@@ -300,40 +304,6 @@ class Scan:
         if any(self.beside.get(path) != file for path, file in here.items()):
             return True
         return any(path not in here for path in self.sidecars_of.get(row.photo_id, ()))
-
-    # --- on the workers ---
-
-    def _look(self, tasks: list[_Task]) -> list[_Looked]:
-        done = [self._look_at(task) for task in tasks]
-        ready = [one for one in done if one.reading is not None]
-        paths = [p for one in ready for p in (one.task.file, *one.task.sidecars)]
-        read = iter(self.pool.exiftool.read([one.path for one in paths]))
-        for one in ready:
-            files = [Tags(next(read))] + [Tags(next(read), sidecar=True) for _ in one.task.sidecars]
-            assert one.kind is not None
-            suffix = one.task.file.path.suffix
-            one.reading = metadata.read(files, one.kind.media, self.config.time_zone, suffix)
-        return done
-
-    def _look_at(self, task: _Task) -> _Looked:
-        one = _Looked(task)
-        path, row = task.file.path, task.row
-        try:
-            one.kind = kind_of(path, self.config)
-            if one.kind is None:
-                one.left = no_kind(path)
-                return one
-            one.sha256 = hash_of(path)
-            stat = path.stat()
-            if (stat.st_size, rows.modified_at(stat)) != (task.file.size, task.file.modified):
-                one.problem = "it was changing while it was read; scan again"
-                return one
-            if task.read or row is None or one.sha256 != row.sha256:
-                one.reading = Reading()  # to be read, with others
-                one.sidecars = [(beside.stored, hash_of(beside.path)) for beside in task.sidecars]
-        except OSError as error:
-            one.problem = error.strerror or str(error)
-        return one
 
     # --- on one thread ---
 
@@ -563,3 +533,40 @@ def _some(tasks: Iterable[_Task]) -> Iterator[list[_Task]]:
     remaining = iter(tasks)
     while some := list(islice(remaining, BATCH)):
         yield some
+
+
+# --- in the workers' processes ---
+
+
+def _look(tasks: list[_Task], settings: Config, tool: Exiftool) -> list[_Looked]:
+    done = [_look_at(task, settings) for task in tasks]
+    ready = [one for one in done if one.reading is not None]
+    paths = [p for one in ready for p in (one.task.file, *one.task.sidecars)]
+    read = iter(tool.read([one.path for one in paths]))
+    for one in ready:
+        files = [Tags(next(read))] + [Tags(next(read), sidecar=True) for _ in one.task.sidecars]
+        assert one.kind is not None
+        suffix = one.task.file.path.suffix
+        one.reading = metadata.read(files, one.kind.media, settings.time_zone, suffix)
+    return done
+
+
+def _look_at(task: _Task, settings: Config) -> _Looked:
+    one = _Looked(task)
+    path, row = task.file.path, task.row
+    try:
+        one.kind = kind_of(path, settings)
+        if one.kind is None:
+            one.left = no_kind(path)
+            return one
+        one.sha256 = hash_of(path)
+        stat = path.stat()
+        if (stat.st_size, rows.modified_at(stat)) != (task.file.size, task.file.modified):
+            one.problem = "it was changing while it was read; scan again"
+            return one
+        if task.read or row is None or one.sha256 != row.sha256:
+            one.reading = Reading()  # to be read, with others
+            one.sidecars = [(beside.stored, hash_of(beside.path)) for beside in task.sidecars]
+    except OSError as error:
+        one.problem = error.strerror or str(error)
+    return one

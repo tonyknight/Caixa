@@ -88,9 +88,7 @@ class _Interview:
         self._import(root, source, move, own)
 
     def _import(self, root: Path, source: Path, move: bool, own: dict[str, Any]) -> None:
-        print(
-            "\nCtrl-C stops it after the photos in hand. The same import then goes on from there."
-        )
+        print("\nPress Ctrl-C to stop. Run the same import again to pick up where it left off.")
         with cli.progress("photos") as (tell, cancelled):
             with Library.open(root) if Library.exists(root) else Library.create(root, **own) as to:
                 result = intake.take_in(to, source, move=move, progress=tell, cancelled=cancelled)
