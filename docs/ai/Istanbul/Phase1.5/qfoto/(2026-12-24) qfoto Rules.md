@@ -104,8 +104,7 @@ digits, `[000]` to `[999]`.
      the photos present. A match is "already in the library as <path>", with "(in the trash)" when it
      is trashed. This finds a photo that has been edited, redated or converted since it first came
      in. A match with a photo marked missing is placed, and the next scan reattaches it.
-- When files are moved rather than copied, a duplicate's source is removed only after its content has
-  been compared and found equal.
+- When files are moved rather than copied, section 5 says when a duplicate's source may be removed.
 
 ## 4. Reading dates
 
@@ -143,11 +142,12 @@ there is one, and the **precision** (year, month, day, minute, second or sub-sec
 
 **In what order**, for each file:
 
-1. claim the destination name and copy (or move) the file;
+1. claim the destination name and copy the file;
 2. check its size and hash;
 3. read the metadata from the copy;
 4. make the thumbnails;
-5. write the database rows in one transaction.
+5. write the database rows in one transaction;
+6. when moving, remove the original.
 
 If a step fails, what the earlier steps made is removed. One file's failure never stops the others,
 and progress always finishes.
@@ -158,6 +158,26 @@ and progress always finishes.
   the `.jpg` extension wherever it is filed, and is recorded as a conversion.
 - If the metadata reader's output for a batch cannot be understood, the files are read one by one. If
   the reader is missing, that is reported once, as a setup problem.
+
+**Copy or move.** Copying is the default (`handling: copy`), and never changes the source. Moving
+(`handling: move`) is always the user's choice, and is made safe this way:
+
+- A move is a copy, a check that the copy holds the same bytes, the database rows, and only then the
+  removal of the original. If it stops part way, every photo is still in at least one place.
+- A duplicate's original is removed only after its bytes are compared with the copy already kept. When
+  the kept photo has been changed since it came in, the bytes differ, so the original stays and is
+  reported.
+- An original that is converted on the way in (`heic_to_jpeg`) is not removed: the library does not
+  hold its bytes.
+- A photo's sidecar moves with it. Skipped, unsupported and failed files stay where they are, and so
+  do the source's folders.
+- Nothing is removed from inside a `.zip`.
+- The user is told before it starts that the library will hold the only copy, and the log records
+  where each file came from.
+
+In Caixa, an import that moved its photos **cannot be undone** by the usual undo, which removes the
+files an import brought in: the box holds the only copy. Imports of organized PDFs already work this
+way.
 
 **The log** is a CSV file (RFC 4180, UTF-8) with the columns
 `timestamp,source,action,destination,renamed,outcome,reason,sha256`. `outcome` is `transferred`,
@@ -272,6 +292,7 @@ synthetic.
 | 50 files with one name, 10 workers | none lost |
 | A photo in two albums is edited | same `photo_id`, still in both, new thumbnails |
 | A photo is renamed | same `photo_id`; its thumbnails move |
+| A move is stopped half way | every photo is in the library, at its source, or both |
 | The library's drive is unplugged, then scanned | nothing deleted |
 | 4032 × 3024 with orientation 6 | an upright 810 × 1080 large thumbnail, no location in it |
 | 800 × 600 | an 800 × 600 large thumbnail |
