@@ -133,6 +133,9 @@ Not at all:
   Folder.
 - **D23. Long jobs use several workers,** one for each processor core but one unless told otherwise
   (the maintainer, 2026-12-24). Database writes, file moves and the log stay on one thread.
+- **D28. `qfoto` by itself asks, step by step** (the maintainer, 2026-12-24): what to do, where the library
+  should be, where to import from, copy or move, and a new library's settings. It says what it will do before
+  it does it. The commands stay for those who know them, and for scripts.
 
 **For Caixa**
 

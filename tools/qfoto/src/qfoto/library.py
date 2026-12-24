@@ -107,7 +107,7 @@ class Library:
             raise QfotoError(f"There is already a qfoto library in {root}.")
         cls.check_free(root)
         # A folder qfoto did not fill stays filed as its owner filed it, unless they say otherwise.
-        settings.setdefault("file_undated", not _has_files(root))
+        settings.setdefault("file_undated", not has_files(root))
         settled = config.new(**settings)
         folder = root / FOLDER
         (folder / "data").mkdir(parents=True, exist_ok=True)
@@ -251,7 +251,8 @@ def language_found(root: Path) -> str | None:
     return best if fits[best] else None
 
 
-def _has_files(root: Path) -> bool:
+def has_files(root: Path) -> bool:
+    """Whether a folder has any file in it, hidden ones aside."""
     for _folder, folders, files in os.walk(root):
         folders[:] = [name for name in folders if not name.startswith(".")]
         if any(not name.startswith(".") for name in files):
