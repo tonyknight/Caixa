@@ -1,13 +1,13 @@
 ---
 id: 20261224-11-scan-and-rebuild
-title: "Scan and rebuild"
+title: Scan and rebuild
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-10-thumbnails-video-stills-and-face-pictures
@@ -33,12 +33,27 @@ R8, D8, D14; Rules section 6.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: Looking at what is there, and what became of each photo
+Files: `src/qfoto/scan.py`, `src/qfoto/rows.py`, `src/qfoto/thumbnails.py`, `tests/test_scan.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T02: Filing undated photos that have gained a date
+Files: `src/qfoto/scan.py`, `tests/test_scan.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T03: Rebuild, and the two commands
+Files: `src/qfoto/rebuild.py`, `src/qfoto/library.py`, `src/qfoto/convert.py` and `src/qfoto/metadata.py` (what a JPEG was made from, in the file), `src/qfoto/cli.py`, the Schema 5.2, `tests/test_rebuild.py`, `tests/test_cli.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
 
 ## Completion report
 
