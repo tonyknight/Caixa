@@ -47,7 +47,11 @@
       this.lay();
       const place = row >= 0 ? rows.indexOf(row) : -1;
       this.clear();
+      // What can be seen first, and in the next frame what is above and below it.
+      this.first = true;
       this.scrollTo(place >= 0 ? this.layout.top[qfoto.lineOf(this.layout, place)] - this.high / 3 : 0);
+      this.first = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => this.draw()));
     }
 
     /** Draw photos about this high. */
@@ -154,7 +158,7 @@
       if (!layout.lines) return;
       const y = this.y - MARGIN;
       const fast = this.last.speed > FAST;
-      const [above, below] = fast ? [0.1, 0.1] : this.last.down === false ? [1.25, 0.5] : [0.5, 1.25]; // screens
+      const [above, below] = fast || this.first ? [0.1, 0.1] : this.last.down === false ? [1.25, 0.5] : [0.5, 1.25]; // screens
       const from = layout.first[qfoto.lineAt(layout, y - this.high * above)];
       const to = layout.first[qfoto.lineAt(layout, y + this.high * (1 + below)) + 1];
       for (const [place, photo] of this.drawn) if (place < from || place >= to) this.drop(place, photo);

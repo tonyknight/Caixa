@@ -40,6 +40,8 @@ export async function library({ photos = 3000, pictures = 3 } = {}) {
     root,
     address: pathToFileURL(join(root, "index.html")).href,
     browser,
+    /** Close the pages a test opened: many at once are more than a small computer can hold. */
+    tidy: () => Promise.all(browser.contexts().map((context) => context.close())),
     async close() {
       await browser.close();
       rmSync(folder, { recursive: true, force: true });

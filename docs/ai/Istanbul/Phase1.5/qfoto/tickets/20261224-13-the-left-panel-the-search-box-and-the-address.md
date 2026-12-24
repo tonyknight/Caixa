@@ -44,7 +44,7 @@ Current task: T01
 ### T01: The address, and the search box
 Files: `src/qfoto/gallery/address.js`, `box.js`, `gallery.js`, `gallery.css`, `index.html`, `src/qfoto/index.py`, `tests/browser/search.test.mjs`.
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ### T02: The left panel
 Files: `src/qfoto/gallery/panel.js`, `tree.js`, `gallery.js`, `gallery.css`, `tests/browser/panel.test.mjs`, `tests/gallery/suggest.test.mjs`.

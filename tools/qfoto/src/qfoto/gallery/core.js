@@ -70,7 +70,7 @@
       else if (name in element && typeof value !== "string") element[name] = value;
       else element.setAttribute(name, value === true ? "" : value);
     }
-    element.append(...inside.flat().filter((one) => one !== null && one !== undefined));
+    element.append(...inside.flat().filter((one) => one !== null && one !== undefined && one !== false));
     return element;
   };
 

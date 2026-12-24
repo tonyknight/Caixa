@@ -1,10 +1,11 @@
 // The bare gallery in a browser, opened from its folder.
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 import { library } from "./open.mjs";
 
 let made;
 before(async () => (made = await library()));
+afterEach(() => made.tidy());
 after(() => made?.close());
 
 const inPage = (page) => page.evaluate(() => qfoto.gallery.grid.drawn.size);
@@ -41,7 +42,7 @@ test("wherever the page is scrolled, only what is near the screen is in it", asy
     const empty = await page.evaluate(() => {
       const box = document.querySelector(".grid").getBoundingClientRect();
       let missed = 0;
-      for (let y = box.top + 60; y < box.bottom - 60; y += 53) for (let x = 40; x < 1000; x += 97) {
+      for (let y = box.top + 60; y < box.bottom - 60; y += 53) for (let x = box.left + 40; x < box.right - 40; x += 97) {
         if (!document.elementFromPoint(x, y)?.closest(".photo")) missed++;
       }
       return missed;

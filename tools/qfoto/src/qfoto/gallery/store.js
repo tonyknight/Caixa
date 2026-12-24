@@ -90,16 +90,28 @@
       this.count += n;
     }
 
-    /** All pieces are in: put the photos in order. */
+    /** All pieces are in: put the photos in order, the newest first; within one second by name. */
     finish() {
-      const order = new Float64Array(this.count);
-      // A date has 14 digits and a row up to 2: sorting date and row as one number is quickest, but
-      // both do not fit in one, so photos of the same second are put in order afterwards.
-      for (let row = 0; row < this.count; row++) order[row] = this.date[row];
-      const rows = new Uint32Array(this.count);
-      for (let row = 0; row < this.count; row++) rows[row] = row;
-      const names = this.names;
-      rows.sort((a, b) => order[b] - order[a] || (names[a] < names[b] ? 1 : names[a] > names[b] ? -1 : b - a));
+      const { count, date, names } = this;
+      // Sorting plain numbers is ten times quicker than comparing photos. A number of 64 bits holds
+      // both the date (39 bits) and the row (25), and is written here as two halves.
+      const numbers = new BigUint64Array(count);
+      const halves = new Uint32Array(numbers.buffer);
+      for (let row = 0; row < count; row++) {
+        const day = Math.floor(date[row] / 1e6);
+        const time = date[row] - day * 1e6;
+        const days = (Math.floor(day / 1e4) * 13 + (Math.floor(day / 100) % 100)) * 32 + (day % 100);
+        const moment = ((days * 32 + Math.floor(time / 1e4)) * 64 + (Math.floor(time / 100) % 100)) * 64 + (time % 100);
+        halves[2 * row] = (moment % 128) * 2 ** 25 + row;
+        halves[2 * row + 1] = Math.floor(moment / 128);
+      }
+      numbers.sort();
+      const rows = new Uint32Array(count);
+      for (let k = 0; k < count; k++) rows[k] = halves[2 * (count - 1 - k)] % 2 ** 25;
+      for (let from = 0, to; from < count; from = to) {
+        for (to = from + 1; to < count && date[rows[to]] === date[rows[from]]; ) to++;
+        if (to - from > 1) rows.subarray(from, to).sort((a, b) => (names[a] < names[b] ? 1 : names[a] > names[b] ? -1 : b - a));
+      }
       this.byDate = rows;
       return this;
     }
@@ -166,6 +178,14 @@
     }
     of(row) {
       return this.values.subarray(this.start[row], this.start[row + 1]);
+    }
+    /** The row of each value. */
+    get rows() {
+      if (this.owner) return this.owner;
+      const { start } = this;
+      this.owner = new Uint32Array(start[start.length - 1]);
+      for (let row = 0; row + 1 < start.length; row++) this.owner.fill(row, start[row], start[row + 1]);
+      return this.owner;
     }
   }
 

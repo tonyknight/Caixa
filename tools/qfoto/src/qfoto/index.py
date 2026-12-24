@@ -31,7 +31,9 @@ PIECE = 5000  # photos in a piece of the index
 FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
 SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
-SCRIPTS = ("query", "store", "search", "tree", "suggest", "layout", "grid")  # core comes before them, gallery after
+SCRIPTS = (
+    "query address store search tree suggest layout grid box panel".split()
+)  # core comes before them, gallery after
 
 
 def write(library: Library, changed: Iterable[int] | None = None) -> int:
