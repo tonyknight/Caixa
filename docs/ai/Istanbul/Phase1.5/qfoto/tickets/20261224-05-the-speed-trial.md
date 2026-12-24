@@ -3,7 +3,7 @@ id: 20261224-05-the-speed-trial
 title: The speed trial
 type: spike
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
@@ -33,12 +33,22 @@ R4; Rules section 7.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: The measurements, as a test that can be run again
+Files: `tests/speed/measure.mjs` (first photos, a scripted scroll, thumbnails; fast and slowed six times; a table, and a failure when a target is missed), `tests/test_speed.py` (marked slow), `tests/browser/open.mjs`.
+Verify: `node tools/qfoto/tests/speed/measure.mjs <the very large library>`
+- [ ] done
+
+### T02: Tuning, and the thumbnails' size
+Files: whatever the measurements point at; `tests/speed/thumbnails.mjs` and `tests/speed/thumbnails.py` (sizes and qualities compared); the Requirements' R4 and the Rules' section 7 with what was found; what the maintainer should look at.
+Verify: `node tools/qfoto/tests/speed/measure.mjs <the very large library>`
+- [ ] done
 
 ## Completion report
 
