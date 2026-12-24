@@ -1,13 +1,13 @@
 ---
 id: 20261224-06-dates-names-and-collisions
-title: "Dates, names and collisions"
+title: Dates, names and collisions
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-02-made-up-photos-a-small-family-and-a-very-large
@@ -33,12 +33,22 @@ R5, D5, D13; Rules sections 2 to 4 and 10.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: The one parser that reads every date
+Files: `src/qfoto/dates.py`, `tests/photos/dates.json` (the table), `tests/test_dates.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests/test_dates.py && python -m mypy`
+- [ ] done
+
+### T02: Folders, names, and names already taken
+Files: `src/qfoto/naming.py`, `tests/photos/names.json`, `tests/test_naming.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
 
 ## Completion report
 
