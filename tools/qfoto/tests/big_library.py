@@ -21,6 +21,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter
 
+from qfoto import index
 from qfoto.library import Library
 from qfoto.months import MONTHS
 
@@ -101,6 +102,7 @@ def build(
     chance = random.Random(4)
     with Library.create(root, time_zone="UTC") as library:
         rows = _rows(library, chance, photos)
+        index.write(library)
         if not pictures:
             return
         pool = library.folder / "drawn"

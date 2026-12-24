@@ -1,0 +1,299 @@
+"""The gallery's data files, and the page that reads them (D16).
+
+A page opened from a folder may only load scripts, so the data are scripts too: each file hands one
+piece to the page. `photos-<n>.js` holds, for 5,000 photos in columns, only what the panels, the
+query and the grid need; `full/<n>.js` holds everything about 100 photos, loaded when one is looked
+at. A photo is always in the same piece, worked out from its id, so a change rewrites few files.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+import re
+import sqlite3
+from importlib import resources
+from itertools import groupby
+from typing import Any, Iterable
+
+from qfoto.files import write_bytes, write_text
+from qfoto.library import Library
+from qfoto.months import MONTHS
+from qfoto.thumbnails import LARGE, SMALL
+from qfoto.words import fold, words
+
+VERSION = 1  # of these files' form
+PIECE = 5000  # photos in a piece of the index
+FULL = 100  # photos in a piece of full metadata
+MARK = 16  # characters of the original fingerprint: enough to name a photo
+SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
+SCRIPTS = ("store", "layout", "grid")  # core comes before them, gallery after
+
+
+def write(library: Library, changed: Iterable[int] | None = None) -> int:
+    """Bring the gallery's files up to date, and say how many were written.
+
+    `changed`: the photos that are new, changed or gone since the last time; None looks at all.
+    """
+    ids = None if changed is None else set(changed)
+    data = library.gallery / "data"
+    before = _marks(library)
+    written = 0
+    pieces: list[tuple[int, str]] = []
+    count = 0
+    for number, photos in _pieces(library.database):
+        count += photos
+        if ids is not None and number in before and not any(i // PIECE == number for i in ids):
+            pieces.append((number, before[number]))
+            continue
+        text = _call("piece", number, _piece(library.database, number))
+        written += write_text(data / f"photos-{number}.js", text)
+        pieces.append((number, hashlib.sha256(text.encode()).hexdigest()[:8]))
+    written += _write_full(library, ids)
+    manifest = {
+        "version": VERSION,
+        "library": library.config.library_id,
+        "title": library.root.name,
+        "photos": count,
+        "pieces": pieces,
+        "full": FULL,
+        "small": SMALL.longest,
+        "large": LARGE.longest,
+    }
+    written += write_text(data / "manifest.js", _call("manifest", manifest))
+    written += _write_page(library, count)
+    _tidy(library, {number for number, _ in pieces})
+    return written
+
+
+def _call(name: str, *values: Any) -> str:
+    said = ",".join(json.dumps(v, ensure_ascii=False, separators=(",", ":")) for v in values)
+    return f"qfoto.{name}({said});\n"
+
+
+def _marks(library: Library) -> dict[int, str]:
+    """Which pieces there are, and the mark of each, from the last time."""
+    try:
+        text = (library.gallery / "data" / "manifest.js").read_text("utf-8")
+        said = json.loads(text[len("qfoto.manifest(") : -len(");\n")])
+        same = said["version"] == VERSION and said["full"] == FULL
+        return {number: mark for number, mark in said["pieces"]} if same else {}
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def _pieces(database: sqlite3.Connection) -> list[tuple[int, int]]:
+    return database.execute(
+        f"SELECT photo_id / {PIECE}, count(*) FROM cx_photo WHERE {SHOWN} GROUP BY 1 ORDER BY 1"
+    ).fetchall()
+
+
+class _Numbers:
+    """The different values of a column, each written once and named by its place in the list."""
+
+    def __init__(self) -> None:
+        self.values: list[Any] = []
+        self._place: dict[Any, int] = {}
+
+    def of(self, value: Any) -> int:
+        place = self._place.get(value)
+        if place is None:
+            place = self._place[value] = len(self.values)
+            self.values.append(value)
+        return place
+
+
+def _many(database: sqlite3.Connection, sql: str, first: int, last: int) -> dict[int, list[Any]]:
+    """A photo's many values, by photo; `sql` gives (photo_id, value) and ends in WHERE."""
+    rows = database.execute(f"{sql} photo_id BETWEEN ? AND ? ORDER BY photo_id, 2", (first, last))
+    return {photo: [row[1:] for row in group] for photo, group in groupby(rows, key=lambda r: r[0])}
+
+
+KEYWORDS = "SELECT photo_id, keyword FROM cx_photo_keyword JOIN cx_keyword USING (keyword_id) WHERE"
+TAGS = "SELECT DISTINCT photo_id, tag_path FROM cx_photo_tag JOIN cx_tag USING (tag_id) WHERE"
+PEOPLE = "SELECT DISTINCT photo_id, person_name FROM cx_photo_person JOIN cx_person USING (person_id) WHERE"
+
+
+def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
+    first, last = number * PIECE, number * PIECE + PIECE - 1
+    keywords = _many(database, KEYWORDS, first, last)
+    nested = _many(database, TAGS, first, last)
+    people = _many(database, PEOPLE, first, last)
+    folders, places, cameras, events, names, paths = (_Numbers() for _ in range(6))
+    columns = "name folder date shape place camera event text people tags".split()
+    piece: dict[str, Any] = {column: [] for column in columns}
+    marks: list[str] = []
+    ids: list[list[int]] = []
+    who: list[int] = []
+    tag: list[int] = []
+    videos: list[int] = []
+    at: list[int] = []
+    rows = database.execute(
+        "SELECT photo_id, file_path, file_name, original_sha256, media_kind, cx_date_taken, cx_width,"
+        " cx_height, cx_country, cx_state_province, cx_city, cx_sublocation, cx_camera_make,"
+        " cx_camera_model, cx_event, cx_caption, cx_headline, cx_source, cx_latitude, cx_longitude"
+        f" FROM cx_photo WHERE {SHOWN} AND photo_id BETWEEN ? AND ? ORDER BY photo_id",
+        (first, last),
+    )
+    for row, (photo, path, name, mark, kind, taken, width, height, *said) in enumerate(rows):
+        place, camera = tuple(said[0:4]), tuple(said[4:6])
+        event, texts, position = said[6], said[7:10], said[10:12]
+        if ids and ids[-1][0] + ids[-1][1] == photo:
+            ids[-1][1] += 1
+        else:
+            ids.append([photo, 1])  # a run: the first id, and how many follow one another
+        date = date_number(taken)
+        piece["name"].append(_short(name, date))
+        piece["folder"].append(folders.of(path[: -len(name) - 1]))
+        piece["date"].append(date)
+        piece["shape"].append(round(1000 * width / height) if width and height else 0)
+        piece["place"].append(places.of(place) if any(place) else -1)
+        piece["camera"].append(cameras.of(camera) if any(camera) else -1)
+        piece["event"].append(events.of(event) if event else -1)
+        piece["text"].append(words(" ".join(filter(None, texts))))
+        marks.append((mark or "").ljust(MARK, "-")[:MARK])
+        if kind == "video":
+            videos.append(row)
+        if position[0] is not None:
+            at += [row, round(position[0] * 1e5), round(position[1] * 1e5)]
+        named = [names.of(one) for (one,) in people.get(photo, [])]
+        piece["people"].append(len(named))
+        who += named
+        tagged = [paths.of(one) for one in _tags(keywords.get(photo, []), nested.get(photo, []))]
+        piece["tags"].append(len(tagged))
+        tag += tagged
+    return {
+        "n": len(marks), "ids": ids, **piece, "mark": "".join(marks), "videos": videos, "at": at, "who": who, "tag": tag,
+        "folders": folders.values, "places": places.values, "cameras": cameras.values,
+        "events": events.values, "names": names.values, "paths": paths.values,
+    }  # fmt: skip
+
+
+def date_number(taken: str | None) -> int:
+    """`2023-07-04T18:30:05` as 20230704183005; what is not known is zeros, and no date is 0."""
+    return int(re.sub(r"\D", "", taken)[:14].ljust(14, "0")) if taken else 0
+
+
+def _short(name: str, date: int) -> str:
+    """A name qfoto gave, without the date it repeats: `(2023-07-04) 18-30-05 [042].JPG` as
+    `/042].JPG`. No other name can begin with `/`."""
+    d = f"{date:014}"
+    start = f"({d[:4]}-{d[4:6]}-{d[6:8]}) {d[8:10]}-{d[10:12]}-{d[12:]} ["
+    return "/" + name[len(start) :] if name.startswith(start) else name
+
+
+def _tags(keywords: list[Any], nested: list[Any]) -> list[str]:
+    """A photo's tags as paths. Programs that write nested tags often write each level again as a
+    keyword; those are one tag here, not two."""
+    paths = [path for (path,) in nested]
+    levels = {fold(level) for path in paths for level in path.split("|")} if paths else ()
+    plain = (keyword.replace("|", "¦") for (keyword,) in keywords)
+    return paths + [keyword for keyword in plain if fold(keyword) not in levels]
+
+
+# Full metadata
+
+ONE = [
+    "file_path", "media_kind", "file_size_bytes", "converted_from", "original_sha256", "cx_width", "cx_height",
+    "cx_date_taken", "cx_date_taken_precision", "cx_date_taken_utc_offset", "cx_caption", "cx_headline",
+    "cx_event", "cx_source", "cx_camera_make", "cx_camera_model", "cx_camera_serial_number", "cx_lens_model",
+    "cx_software", "cx_aperture", "cx_exposure_seconds", "cx_iso", "cx_sublocation", "cx_city",
+    "cx_state_province", "cx_country", "cx_country_code", "cx_latitude", "cx_longitude",
+    "cx_altitude_meters", "cx_gps_map_datum", "cx_gps_version",
+]  # fmt: skip
+CONFLICTS = (
+    "SELECT photo_id, field, source_tag, from_sidecar, losing_value FROM cx_value_conflict WHERE"
+)
+FACES = (
+    "SELECT photo_id, region_id, coalesce(person_name, name_as_written), region_type"
+    " FROM cx_face_region LEFT JOIN cx_person USING (person_id) WHERE"
+)
+
+
+def _write_full(library: Library, ids: set[int] | None) -> int:
+    folder = library.gallery / "data" / "full"
+    if ids is not None:
+        numbers = sorted({i // FULL for i in ids})
+    else:
+        found = library.database.execute(
+            f"SELECT DISTINCT photo_id / {FULL} FROM cx_photo WHERE {SHOWN} ORDER BY 1"
+        ).fetchall()
+        numbers = [number for (number,) in found]
+        there = set(numbers)
+        for path in folder.glob("*.js"):
+            if int(path.stem) not in there:
+                path.unlink()
+    written = 0
+    for number in numbers:
+        photos = _full(library.database, number)
+        path = folder / f"{number}.js"
+        if photos:
+            written += write_text(path, _call("full", number, photos))
+        else:
+            path.unlink(missing_ok=True)
+    return written
+
+
+def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]]:
+    first, last = number * FULL, number * FULL + FULL - 1
+    keywords = _many(database, KEYWORDS, first, last)
+    nested = _many(database, TAGS, first, last)
+    people = _many(database, PEOPLE, first, last)
+    conflicts = _many(database, CONFLICTS, first, last)
+    faces = _many(database, FACES, first, last)
+    photos: dict[int, dict[str, Any]] = {}
+    for photo, *values in database.execute(
+        f"SELECT photo_id, {', '.join(ONE)} FROM cx_photo WHERE {SHOWN} AND photo_id BETWEEN ? AND ?"
+        " ORDER BY photo_id",
+        (first, last),
+    ):
+        said = {name: value for name, value in zip(ONE, values) if value is not None}
+        said["people"] = [name for (name,) in people.get(photo, [])]
+        said["tags"] = _tags(keywords.get(photo, []), nested.get(photo, []))
+        said["conflicts"] = conflicts.get(photo, [])
+        said["faces"] = [name for _, name, kind in faces.get(photo, []) if kind == "face"]
+        photos[photo] = {name: value for name, value in said.items() if value not in ([], "")}
+    return photos
+
+
+# The page
+
+
+def _write_page(library: Library, count: int) -> int:
+    """`index.html` and the scripts it runs, which are copied into the library whole."""
+    source = resources.files("qfoto") / "gallery"
+    written = _copy(library, source, "app")
+    names = MONTHS[library.config.month_language]
+    scripts = "\n".join(f'<script src=".qfoto/gallery/app/{s}.js"></script>' for s in SCRIPTS)
+    page = (source / "index.html").read_text("utf-8")
+    for name, text in {
+        "title": html.escape(library.root.name or "Photos"),
+        "count": "one photo" if count == 1 else f"{count:,} photos and videos",
+        "example": f"2023/7 - {names[6]}",
+        "scripts": scripts,
+    }.items():
+        page = page.replace("{{" + name + "}}", text)
+    path = library.root / "index.html"
+    if path.exists() and 'name="generator" content="qfoto"' not in path.read_text(
+        "utf-8", "replace"
+    ):
+        path = library.root / "qfoto.html"  # someone's own page keeps its name
+    return written + write_text(path, page)
+
+
+def _copy(library: Library, source: Any, to: str) -> int:
+    written = 0
+    for item in source.iterdir():
+        if item.is_dir():
+            written += _copy(library, item, f"{to}/{item.name}")
+        elif item.name != "index.html" and not item.name.startswith("."):
+            written += write_bytes(library.gallery / to / item.name, item.read_bytes())
+    return written
+
+
+def _tidy(library: Library, pieces: set[int]) -> None:
+    """Remove the pieces no photo is in any more."""
+    for path in (library.gallery / "data").glob("photos-*.js"):
+        if int(path.stem.split("-")[1]) not in pieces:
+            path.unlink()

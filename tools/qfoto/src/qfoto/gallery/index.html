@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="qfoto">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<link rel="stylesheet" href=".qfoto/gallery/app/gallery.css">
+</head>
+<body>
+<noscript>
+<article class="plain">
+<h1>{{title}}</h1>
+<p>This folder is a photo library of {{count}}. This page is its gallery, and needs a browser that runs
+scripts. Nothing else does: the photos are ordinary files, and you can open them without it.</p>
+<h2>How the folder is arranged</h2>
+<ul>
+<li><strong>A folder for each year,</strong> and in it one for each month, such as <em>{{example}}</em>. A photo's
+name is the date and time it was taken.</li>
+<li><strong>Undated</strong> holds the photos that do not say when they were taken.</li>
+<li><strong>.qfoto</strong> is hidden on most computers. It holds what is known about the photos.</li>
+</ul>
+<h2>What is known about the photos</h2>
+<p>Captions, people, places and albums are in <em>.qfoto/data/qfoto.db</em>, an SQLite database that many
+programs can open. Its table <em>cx_photo_overview</em> is a good place to start. The albums are also in
+<em>.qfoto/albums.yaml</em>, which any text editor can open.</p>
+</article>
+</noscript>
+<script src=".qfoto/gallery/app/core.js"></script>
+{{scripts}}
+<script src=".qfoto/gallery/data/manifest.js"></script>
+<script src=".qfoto/gallery/app/gallery.js"></script>
+</body>
+</html>
