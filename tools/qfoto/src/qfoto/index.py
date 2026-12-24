@@ -35,7 +35,7 @@ MARK = 16  # characters of the original fingerprint: enough to name a photo
 SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
 SCRIPTS = (
     "query address store search tree suggest albums layout grid box panel about info detail"
-    " marks chart map".split()
+    " marks chart map changes".split()
 )  # core comes before them, gallery after
 
 

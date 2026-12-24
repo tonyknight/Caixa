@@ -31,9 +31,10 @@
   }
 
   class Info {
-    /** `link(parts)` and `add(part)` as for the left panel; `albums(row)` says which a photo is in. */
-    constructor(store, trees, full, { link, add, albums }) {
-      Object.assign(this, { store, trees, full, link, add, albums });
+    /** `link(parts)` and `add(part)` as for the left panel; `albums(row)` says which a photo is in;
+     * `put(row)`, where albums can be changed, puts it in one. */
+    constructor(store, trees, full, { link, add, albums, put }) {
+      Object.assign(this, { store, trees, full, link, add, albums, put });
       this.row = -1;
       this.element = make("aside.right", { "aria-label": "About the photo" });
       this.element.addEventListener("click", (event) => {
@@ -123,7 +124,7 @@
         }
         setTimeout(() => (copy.textContent = "Copy link"), 1500);
       });
-      return [make("p.links", {}, make("a.button", { href: qfoto.address(this.store.path(row)), target: "_blank", rel: "noopener" }, "Open the file"), copy)];
+      return [make("p.links", {}, make("a.button", { href: qfoto.address(this.store.path(row)), target: "_blank", rel: "noopener" }, "Open the file"), copy, this.put && make("button.button", { type: "button", onclick: () => this.put(row) }, "Add to an album…"))];
     }
   }
 

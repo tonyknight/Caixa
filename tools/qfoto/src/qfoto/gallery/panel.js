@@ -58,11 +58,12 @@
       });
     }
 
-    /** A section with its title, which folds it. What is in it is only worked out while it is open. */
-    fold(name, title, inside) {
+    /** A section with its title, which folds it. What is in it is only worked out while it is open.
+     * `beside` is shown at the end of the title. */
+    fold(name, title, inside, beside = null) {
       const folded = this.folded.has(name);
       return make("section", { "aria-label": title },
-        make("h2", {}, make("button", { type: "button", "data-fold": name, "data-key": `fold ${name}`, "aria-expanded": String(!folded) }, title)),
+        make("h2", {}, make("button", { type: "button", "data-fold": name, "data-key": `fold ${name}`, "aria-expanded": String(!folded) }, title), beside),
         ...(folded ? [] : inside().filter(Boolean)));
     }
 

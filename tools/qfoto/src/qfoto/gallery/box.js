@@ -7,8 +7,8 @@
   const PAUSE = 80; // milliseconds after a key before the photos follow
 
   class Box {
-    /** `changed(text, typing)` is called with the new query. */
-    constructor(suggestions, changed) {
+    /** `changed(text, typing)` is called with the new query; `save()`, where there is one, to keep it. */
+    constructor(suggestions, changed, save = null) {
       Object.assign(this, { suggestions, changed });
       this.parts = [];
       this.listed = [];
@@ -19,7 +19,8 @@
         "aria-controls": "suggestions", "aria-autocomplete": "list", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
       });
       this.clear = make("button.clear", { type: "button", "aria-label": "Show all photos", title: "Show all photos", hidden: true, onclick: () => this.remove() }, "×");
-      this.field = make("div.field", {}, this.tags, this.input, this.clear);
+      this.save = save && make("button.save", { type: "button", title: "Save as a smart album", hidden: true, onclick: () => (this.finish() ? save() : null) }, "Save");
+      this.field = make("div.field", {}, this.tags, this.input, make("span.ends", {}, this.save, this.clear));
       this.list = make("ul.suggestions", { id: "suggestions", role: "listbox", "aria-label": "Suggestions", hidden: true });
       this.wrong = make("p.wrong", { role: "status", hidden: true });
       this.element = make("div.search", { role: "search" }, this.field, this.list, this.wrong);
@@ -71,10 +72,16 @@
             make("button.gone", { type: "button", "aria-label": `Remove ${text}`, title: "Remove", onclick: () => this.remove(k) }, "×"));
         }),
       );
-      this.clear.hidden = !this.parts.length && !this.input.value;
+      this.ends();
       this.input.placeholder = this.parts.length ? "" : "Search";
       // (once, with the page's own layout: asking for the width now would need one more)
       requestAnimationFrame(() => (this.field.scrollLeft = 1e6));
+    }
+
+    /** The buttons at the end of the box are there when there is something for them to do. */
+    ends() {
+      this.clear.hidden = !this.parts.length && !this.input.value;
+      if (this.save) this.save.hidden = this.clear.hidden;
     }
 
     // --- changing it ---
@@ -106,7 +113,7 @@
     /** A key was typed: the photos follow after a moment. */
     typed() {
       this.suggest();
-      this.clear.hidden = !this.parts.length && !this.input.value;
+      this.ends();
       clearTimeout(this.waiting);
       this.waiting = setTimeout(() => {
         const parts = this.read();

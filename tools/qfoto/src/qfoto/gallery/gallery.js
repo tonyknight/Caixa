@@ -17,14 +17,15 @@
       this.places = new Map(); // a query -> how far its photos were scrolled
       const link = (query) => qfoto.place.write({ ...this.state, photo: "", q: qfoto.query.write(query) });
       const add = (...parts) => this.add(...parts);
-      this.box = new qfoto.Box(this.suggestions, (q, typing) => this.go({ q }, typing));
+      this.changes = qfoto.changes ? new qfoto.Changes(this) : null;
+      this.box = new qfoto.Box(this.suggestions, (q, typing) => this.go({ q }, typing), this.changes && (() => this.changes.save()));
       this.panel = new qfoto.Panel(store, this.trees, { link, add });
-      this.albums = new qfoto.Albums(store, this.search, link);
+      this.albums = new qfoto.Albums(store, this.search, link, this.changes);
       this.suggestions.albums = this.albums;
       this.panel.before.push((panel) => this.albums.draw(panel));
       this.full = new qfoto.Full(store, said);
-      this.info = new qfoto.Info(store, this.trees, this.full, { link, add, albums: (row) => this.albums.of(row) });
-      this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row), pick: qfoto.changes && (() => this.selected()) });
+      this.info = new qfoto.Info(store, this.trees, this.full, { link, add, albums: (row) => this.albums.of(row), put: this.changes && ((row) => this.changes.put([row])) });
+      this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row), pick: this.changes && (() => this.selected()) });
       this.detail = new qfoto.Detail(store, { to: (row) => this.open(row), close: () => this.close() });
       const world = new qfoto.World(".qfoto/gallery/app/world");
       this.map = new qfoto.MapView(store, world, { photos: (part) => this.here(part) });
@@ -51,8 +52,9 @@
 
     // --- what is shown ---
 
-    /** Show something else. `instead`: in the place of what is shown now, as far as going back goes. */
-    go(change, instead = false) {
+    /** Show something else. `instead`: in the place of what is shown now, as far as going back goes.
+     * `keep` as for `find`. */
+    go(change, instead = false, keep = false) {
       const state = { ...this.state, ...change };
       const address = qfoto.place.write(state);
       if (address === qfoto.place.write(this.state)) return;
@@ -63,7 +65,7 @@
         this.write();
         root.location.hash = address;
       }
-      this.show(state);
+      this.show(state, false, keep);
     }
 
     /** Write in the address what is shown. */
@@ -82,10 +84,10 @@
     }
 
     /** `back`: return to where these photos were scrolled to. */
-    show(state, back = false) {
+    show(state, back = false, keep = false) {
       const before = this.state;
       this.state = state;
-      if (!before || before.q !== state.q || before.order !== state.order) this.find(before, back);
+      if (!before || before.q !== state.q || before.order !== state.order) this.find(before, back, keep);
       if (!before || before.view !== state.view || state.view === "map") this.view(before?.view);
       if ((before?.photo ?? "") !== state.photo) this.look(state.photo, !before);
       this.name();
@@ -97,7 +99,8 @@
       this.go({ photo: "", q: qfoto.query.write([...this.parts, ...parts.filter((part) => !there.has(qfoto.query.writePart(part)))]) });
     }
 
-    find(before, back) {
+    /** `keep`: the photos may be others although the query is the same, and those on the screen stay. */
+    find(before, back, keep = false) {
       const { q, order } = this.state;
       if (before) this.places.set(`${before.order} ${before.q}`, this.grid.y);
       try {
@@ -107,7 +110,7 @@
         this.parts = [];
       }
       const found = this.search.find(this.parts);
-      this.grid.show(order === "oldest" ? found.toReversed() : found);
+      this.grid.show(order === "oldest" ? found.toReversed() : found, keep);
       const place = back && this.places.get(`${order} ${q}`);
       if (place) this.grid.scrollTo(place);
       this.box.show(q);
@@ -123,6 +126,33 @@
       else setTimeout(count, 200);
     }
 
+    // --- after a change of the albums ---
+
+    /** The server's answer: all the albums there are now. A query that named one which has another name
+     * or place now goes on naming it; one that is gone is left out. */
+    changed({ albums, mark }) {
+      const before = this.albums.parts();
+      this.setAlbums(albums, JSON.stringify([this.said.pieces, mark]));
+      const now = this.albums.parts();
+      const texts = new Map([...before].map(([key, text]) => [text, now.get(key)]));
+      const was = this.parts.map(qfoto.query.writePart);
+      const is = was.map((text) => (texts.has(text) ? texts.get(text) : text));
+      if (is.some((text, k) => text !== was[k])) this.go({ q: is.filter(Boolean).join(" ") }, true, true);
+      else this.find(this.state, false, true);
+      this.info.show();
+    }
+
+    /** Say something for a while, with a link to an album when one is given. */
+    say(text, album) {
+      const [one] = album === undefined ? [] : this.albums.albums().filter(({ id }) => id === album);
+      const link = one && make("a", { href: qfoto.place.write({ ...this.state, view: "photos", photo: "", q: qfoto.query.write([this.albums.part(one.path)]) }) }, "Show it");
+      this.told?.remove();
+      this.told = make("p.note.told", { role: "status" }, text, link ? " · " : null, link);
+      (this.detail.shown ? this.detail.body.firstChild : this.middle).append(this.told);
+      clearTimeout(this.telling);
+      this.telling = setTimeout(() => this.told.remove(), 6000);
+    }
+
     // --- several photos ---
 
     /** Say how many are selected, and what can be done with them. */
@@ -130,8 +160,12 @@
       const n = this.grid.picked.size;
       this.several.hidden = !n || this.state.view === "map";
       if (!n) return;
+      const button = (text, onclick) => make("button.button", { type: "button", onclick }, text);
+      const album = this.albums.named(this.parts);
       this.several.replaceChildren(
         make("p", { role: "status" }, n === 1 ? "1 photo selected" : `${qfoto.number(n)} photos selected`),
+        button("Add to an album…", () => this.changes.put(this.grid.picked)),
+        ...(album ? [button(`Take out of “${album.name}”`, () => this.changes.take(album, this.grid.picked))] : []),
         make("button.button", { type: "button", title: "Select none (Escape)", onclick: () => (this.grid.select([]), this.grid.focus()) }, "Clear"),
       );
     }

@@ -39,7 +39,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 `qfoto serve <Master Folder> [--port N] [--read-only] [--open]` serves the library's own `index.html`
 and files. The page learns from a mark the server puts in it that albums can be changed; without that
@@ -99,7 +99,7 @@ What is shown follows: an album renamed while it is looked at is still looked at
 
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

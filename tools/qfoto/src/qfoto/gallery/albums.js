@@ -8,9 +8,9 @@
   const later = root.requestIdleCallback?.bind(root) || ((work) => setTimeout(() => work({ timeRemaining: () => 8 }), 30));
 
   class Albums {
-    /** `link(parts)` as for the panel. */
-    constructor(store, search, link) {
-      Object.assign(this, { store, search, link });
+    /** `link(parts)` as for the panel. `changes`, where albums can be changed, does that. */
+    constructor(store, search, link, changes = null) {
+      Object.assign(this, { store, search, link, changes });
       this.waiting = new Map(); // a query -> where in the panel its count is to be shown
       this.counts = new Map(); // a query -> how many photos it finds
       this.open = new Set(qfoto.remember("open albums") || []); // folders
@@ -53,6 +53,22 @@
     /** The query that finds an album's photos, and no others. */
     part(path) {
       return qfoto.query.pair("album", this.tree.value(this.tree.find(path)));
+    }
+
+    /** How a query names each album, and each folder with albums in it: "album 3" -> its text. */
+    parts() {
+      const texts = new Map();
+      for (const kind of ["album", "folder"]) {
+        for (const { id, path } of this.each(kind)) if (this.tree.find(path) !== undefined) texts.set(`${kind} ${id}`, qfoto.query.writePart(this.part(path)));
+      }
+      return texts;
+    }
+
+    /** The one album these parts of a query name; undefined when it is none, or several. */
+    named(parts) {
+      const texts = new Set(parts.map(qfoto.query.writePart));
+      const found = this.albums().filter(({ path }) => texts.has(qfoto.query.writePart(this.part(path))));
+      return found.length === 1 ? found[0] : undefined;
     }
 
     /** The albums a photo is in. */
@@ -103,8 +119,18 @@
       this.waiting.clear();
       return [["smart", "Smart albums"], ["album", "Albums"]].map(([kind, title]) => {
         const list = this.only(kind, this.list);
-        return list.length ? panel.fold(kind, title, () => [make("ul", {}, list.map((one) => this.entry(one, kind, panel, [])))]) : null;
+        if (!list.length && !this.changes) return null;
+        const inside = () => (list.length ? [make("ul", {}, list.map((one) => this.entry(one, kind, panel, [])))] : [make("p.empty", {}, kind === "smart" ? "Search for something, then save it here." : "None yet.")]);
+        const anew = this.changes && kind === "album" && make("button.new", { type: "button", "data-key": "new album", "aria-label": "New album or folder", title: "New album or folder", onclick: () => this.changes.make() }, "+");
+        return panel.fold(kind, title, inside, anew || null);
       });
+    }
+
+    /** The button beside an entry that changes it. */
+    edit(one, kind, key) {
+      if (!this.changes) return null;
+      const label = `Change ${one.name}`;
+      return make("button.edit", { type: "button", "data-key": `change ${key}`, "aria-label": label, title: label, onclick: () => this.changes.change(one, kind) }, "…");
     }
 
     /** One kind, in its folders. A folder with nothing in it is among the albums. */
@@ -127,7 +153,7 @@
           panel.draw();
         };
         return make("li", {},
-          make("button.entry.folder", { type: "button", "aria-expanded": String(open), "data-key": key, title: one.about, onclick: turn }, make("span.name", {}, one.name)),
+          make("button.entry.folder", { type: "button", "aria-expanded": String(open), "data-key": key, title: one.about, onclick: turn }, make("span.name", {}, one.name)), this.edit(one, kind, key),
           open ? make("ul", {}, one.holds.map((inside) => this.entry(inside, kind, panel, path))) : null);
       }
       const parts = kind === "smart" ? this.read(one.query) : [this.part(path)];
@@ -144,7 +170,7 @@
         this.waiting.set(one.query, [...(this.waiting.get(one.query) || []), show]);
       } else show(this.rows.get(one.id).length);
       link.narrows = parts;
-      return make("li", {}, link);
+      return make("li", {}, link, this.edit(one, kind, key));
     }
 
     /** The parts of a smart album's query; null when it cannot be read. */
