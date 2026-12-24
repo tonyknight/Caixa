@@ -83,9 +83,9 @@ def name_of(file_path: str, photo_id: int) -> tuple[str, bool]:
     return f"{folder}/{own}" if folder else own, long
 
 
-def paths(library: Library, name: str) -> tuple[Path, Path]:
-    """Where the large and the small thumbnail of that name are."""
-    return library.thumbnails / LARGE.folder / name, library.thumbnails / SMALL.folder / name
+def paths(folder: Path, name: str) -> tuple[Path, Path]:
+    """Where the large and the small thumbnail of that name are, in a library's own folder."""
+    return folder / "thumbs" / LARGE.folder / name, folder / "thumbs" / SMALL.folder / name
 
 
 # --- making them again ---
@@ -127,7 +127,7 @@ def refresh(
             try:
                 path = library.root / one.path
                 drawn = draw(path, content_of(path) or "", pool.exiftool)
-                for file, data in zip(paths(library, one.name), (drawn.large, drawn.small)):
+                for file, data in zip(paths(library.folder, one.name), (drawn.large, drawn.small)):
                     write_bytes(file, data)
                 made.append((one, drawn))
             except (OSError, QfotoError) as error:

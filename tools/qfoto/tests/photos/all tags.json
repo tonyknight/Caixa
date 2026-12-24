@@ -122,7 +122,8 @@
     "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
     "metadata_status": "ok",
     "metadata_reader_version": 1,
-    "thumbnail_status": "pending"
+    "thumbnail_status": "ok",
+    "thumbnail_spec_version": 2
    }
   ],
   "cx_photo_tag": [
@@ -487,7 +488,8 @@
     "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
     "metadata_status": "ok",
     "metadata_reader_version": 1,
-    "thumbnail_status": "pending"
+    "thumbnail_status": "ok",
+    "thumbnail_spec_version": 2
    }
   ],
   "cx_photo_tag": [
@@ -681,7 +683,8 @@
     "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
     "metadata_status": "ok",
     "metadata_reader_version": 1,
-    "thumbnail_status": "pending"
+    "thumbnail_status": "ok",
+    "thumbnail_spec_version": 2
    }
   ],
   "cx_sidecar": [

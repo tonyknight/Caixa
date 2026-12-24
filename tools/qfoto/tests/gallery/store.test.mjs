@@ -59,3 +59,9 @@ test("a lasting link finds the photo that came first, and only a whole one", () 
   assert.equal(store.find("aaaa"), -1);
   assert.equal(store.find("a000000000000100"), -1); // there only across two photos
 });
+
+test("a thumbnail has its photo's name, or another when that was too long", () => {
+  const store = storeOf([{ name: "a.jpg", folder: "2020" }, { name: "b.jpg", folder: "2020", long: "2020/b~2.jpg" }]);
+  assert.equal(store.thumbnail(0), "2020/a.jpg.jpg");
+  assert.equal(store.thumbnail(1), "2020/b~2.jpg");
+});

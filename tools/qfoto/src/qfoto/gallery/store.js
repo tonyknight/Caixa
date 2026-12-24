@@ -51,6 +51,7 @@
       this.events = new Values();
       this.people = new Values();
       this.paths = new Values(); // tags: `Places|Portugal|Lisbon`
+      this.long = new Map(); // row -> its thumbnail's path, where the photo's name was too long for it
       this.byDate = null;
     }
 
@@ -77,6 +78,7 @@
         this.text[from + k] = piece.text[k];
       }
       for (const k of piece.videos) this.video[from + k] = 1;
+      for (let k = 0; k < piece.long.length; k += 2) this.long.set(from + piece.long[k], piece.long[k + 1]);
       for (let k = 0; k < piece.at.length; k += 3) {
         this.latitude[from + piece.at[k]] = piece.at[k + 1] / 1e5;
         this.longitude[from + piece.at[k]] = piece.at[k + 2] / 1e5;
@@ -114,6 +116,11 @@
     path(row) {
       const folder = this.folders.list[this.folder[row]];
       return folder ? `${folder}/${this.name(row)}` : this.name(row);
+    }
+
+    /** Where its thumbnails are, below the folder of their size. */
+    thumbnail(row) {
+      return this.long.get(row) || `${this.path(row)}.jpg`;
     }
 
     /** A photo's lasting name: the first 16 letters of its original fingerprint. */

@@ -19,12 +19,12 @@ from itertools import count, islice
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from qfoto import config, convert, metadata, naming, rows
+from qfoto import config, convert, metadata, naming, rows, thumbnails, video
 from qfoto import source as sources
 from qfoto.database import now
 from qfoto.errors import QfotoError
 from qfoto.exiftool import find
-from qfoto.library import Library
+from qfoto.library import FOLDER, Library
 from qfoto.log import Log
 from qfoto.metadata import Reading, Tags
 from qfoto.parallel import Workers
@@ -61,6 +61,8 @@ class Result:
     dry_run: bool = False
     stopped: bool = False
     originals_left: list[Path] = field(default_factory=list)  # converted, so left where they are
+    videos_waiting: int = 0  # taken in without a picture, because FFmpeg is not installed
+    not_drawn: list[tuple[str, str]] = field(default_factory=list)  # which has none, and why
 
     def of(self, outcome: str) -> list[Outcome]:
         return [one for one in self.outcomes if one.outcome == outcome]
@@ -96,6 +98,8 @@ class _Ready:
     sidecars: list[Path] = field(default_factory=list)
     converted_from: str | None = None
     reading: Reading = field(default_factory=Reading)
+    thumbnails: tuple[Path, Path] | None = None  # ours, large and small
+    not_drawn: str | None = None  # why there are none
 
 
 def take_in(
@@ -155,7 +159,8 @@ class _Intake:
         self.database = database
         self.move = move
         self.pretend = pretend
-        self.incoming = root / ".qfoto" / INCOMING
+        self.incoming = root / FOLDER / INCOMING
+        self.ffmpeg = video.find()
         self.numbers = count(1)
         self.here: dict[str, _Known] = {}  # by original fingerprint, and by what the file is now
         self.gone: dict[str, int] = {}  # photos that are missing, by the same
@@ -186,7 +191,7 @@ class _Intake:
     ) -> Result:
         found = sources.look(source, self.config, self.root)
         self.result = Result(found.folder, dry_run=self.pretend)
-        self.log = Log(self.root / ".qfoto" / "logs", "import")
+        self.log = Log(self.root / FOLDER / "logs", "import")
         total, done = len(found.photos), 0
         self._tell([Outcome(path, "failed", reason=why) for path, why in found.failed])
         self._tell([Outcome(path, "skipped", reason=why) for path, why in found.left])
@@ -256,6 +261,8 @@ class _Intake:
             said = next(read)
             files = [Tags(said)] + [Tags(next(read), sidecar=True) for _ in one.sidecars]
             self._read(one, files)
+            if not self.pretend:
+                self._draw(one)
         return done
 
     def _bring(self, photo: Photo) -> _Ready | Outcome:
@@ -295,6 +302,24 @@ class _Intake:
         extension = "jpg" if one.converted_from else one.photo.path.suffix
         kind, zone = one.photo.kind.media, self.config.time_zone
         one.reading = metadata.read(files, kind, zone, extension)
+
+    def _draw(self, one: _Ready) -> None:
+        """Draw the thumbnails. A photo that has none comes in all the same."""
+        kind = one.photo.kind
+        if kind.media == "video" and self.ffmpeg is None:
+            return  # they wait for a scan once it is installed
+        try:
+            content = "jpg" if one.converted_from else kind.content
+            drawn = thumbnails.draw(one.file, content, self.workers.exiftool)
+        except (OSError, QfotoError) as error:
+            one.not_drawn = thumbnails.said(error)
+            return
+        large, small = one.file.with_suffix(".large"), one.file.with_suffix(".small")
+        large.write_bytes(drawn.large)
+        small.write_bytes(drawn.small)
+        one.thumbnails = (large, small)
+        if one.reading.values.get("cx_width"):  # what the decoder says counts
+            one.reading.values["cx_width"], one.reading.values["cx_height"] = drawn.size
 
     def _failed(self, photo: Photo, error: Exception) -> Outcome:
         if isinstance(error, OSError) and error.errno in FULL:
@@ -425,7 +450,25 @@ class _Intake:
             )
         rows.set_reading(database, photo_id, one.reading, moment)
         rows.set_sidecars(database, self.root, photo_id, sidecars)
+        self._place_thumbnails(one, path, photo_id)
         return photo_id
+
+    def _place_thumbnails(self, one: _Ready, path: str, photo_id: int) -> None:
+        assert self.database is not None
+        if one.thumbnails is None and one.not_drawn is None:
+            self.result.videos_waiting += 1
+            return
+        name, long = thumbnails.name_of(path, photo_id)
+        if one.thumbnails is not None:
+            for file, place in zip(one.thumbnails, thumbnails.paths(self.root / FOLDER, name)):
+                place.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(file, place)
+        else:
+            self.result.not_drawn.append((path, one.not_drawn or ""))
+        rows.set_thumbnails(
+            *(self.database, photo_id, thumbnails.VERSION, now(), one.not_drawn),
+            name if long else None,
+        )
 
     def _in_database(self, path: Path) -> bool:
         return naming.as_stored(path, self.root).casefold() in self.paths

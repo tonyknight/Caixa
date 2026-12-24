@@ -13,9 +13,11 @@ from pathlib import Path
 from typing import Any, Sequence
 
 import pytest
-from photo_family import Family
+from photo_family import SIZE, Family
 
-from qfoto import exiftool, intake
+from PIL import Image
+
+from qfoto import exiftool, intake, thumbnails, video
 from qfoto.errors import QfotoError
 from qfoto.exiftool import Exiftool
 from qfoto.library import Library
@@ -215,7 +217,7 @@ def test_exiftool_is_started_once_for_each_worker(
     start = subprocess.Popen
 
     def counted(words: list[str], **how: Any) -> Any:
-        started.append(words[0])
+        started.extend(words[:1] if "exiftool" in words[0] else [])
         return start(words, **how)
 
     monkeypatch.setattr(exiftool.subprocess, "Popen", counted)
@@ -300,6 +302,7 @@ STEPS = {
     "a sidecar": "intake._Intake._place_sidecar",
     "the rows": "intake.rows.add_photo",
     "what was read": "intake.rows.set_reading",
+    "the thumbnails": "intake._Intake._place_thumbnails",
     "removing": "intake._Intake._remove_original",
     "a duplicate": "intake._Intake._remove_duplicate",
     "the log": "intake.Log.add",
@@ -364,6 +367,7 @@ def test_stopped_at_any_step_and_run_again(
     with Library.open(whole) as library:
         assert ended == library.database.execute(rows).fetchall()
     assert contents(stopped) == contents(whole)
+    assert contents(stopped / ".qfoto/thumbs") == contents(whole / ".qfoto/thumbs")
     assert contents(few) == contents(other)
 
 
@@ -444,3 +448,45 @@ def test_a_photo_whose_metadata_cannot_be_read_comes_in_and_is_said(
         )
     )
     assert states["a broken.jpg"].startswith("error: ") and "ok" in states.values()
+
+
+def rows_of(library: Library, kind: str) -> int:
+    counted = "SELECT count(*) FROM cx_photo WHERE media_kind = ?"
+    return int(library.database.execute(counted, (kind,)).fetchone()[0])
+
+
+def test_every_photo_has_its_thumbnails(
+    library: Library, family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(video, "find", lambda: None)  # a computer without FFmpeg
+    result = intake.take_in(library, family.folder)
+    assert not result.not_drawn and result.videos_waiting == rows_of(library, "video")
+    rows = library.database.execute(
+        "SELECT file_path, media_kind, thumbnail_status, thumbnail_spec_version, cx_width, cx_height"
+        " FROM cx_photo JOIN cx_photo_status USING (photo_id)"
+    ).fetchall()
+    for path, kind, status, version, width, height in rows:
+        large, small = thumbnails.paths(library.folder, f"{path}.jpg")
+        if kind == "video":
+            assert (status, version) == ("pending", None) and not large.exists()
+            continue
+        assert (status, version) == ("ok", thumbnails.VERSION), path
+        with Image.open(large) as image:
+            assert (width, height) == image.size == SIZE, path
+        with Image.open(small) as image:
+            assert max(image.size) == 250
+    assert not list(library.folder.glob("incoming/*"))
+
+
+def test_a_photo_that_cannot_be_drawn_comes_in_and_is_said(
+    library: Library, tmp_path: Path
+) -> None:
+    (tmp_path / "bad.jpg").write_bytes(b"\xff\xd8\xff" + b"\0" * 200)
+    result = intake.take_in(library, tmp_path / "bad.jpg")
+    assert len(result.of("transferred")) == 1
+    [(path, why)] = result.not_drawn
+    assert path == "Undated/bad.jpg" and "cannot be read" in why
+    [(status, said)] = library.database.execute(
+        "SELECT thumbnail_status, thumbnail_error FROM cx_photo_status"
+    )
+    assert status == "error" and said == why

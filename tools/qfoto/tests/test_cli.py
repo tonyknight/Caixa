@@ -13,6 +13,7 @@ from photo_family import Family
 import qfoto
 from qfoto import cli
 from qfoto.cli import main
+from qfoto.intake import Result
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -116,3 +117,10 @@ def test_a_failure_shows_in_the_exit_status(
     monkeypatch.setattr(shutil, "copyfile", failing)
     assert main(["import", str(family["Same name"]), "--to", str(tmp_path / "library")]) == 1
     assert "5 files failed:" in capsys.readouterr().out
+
+
+def test_what_has_no_picture_is_said_once() -> None:
+    result = Result(Path("in"), videos_waiting=3, not_drawn=[("Undated/x.jpg", "it is broken")])
+    said = cli.said(result)
+    assert said.count("FFmpeg") == 1 and "3 videos have no picture" in said
+    assert "1 file has no picture" in said and "Undated/x.jpg: it is broken" in said

@@ -35,7 +35,7 @@ export function storeOf(photos) {
   const qfoto = load("core", "store");
   const store = new qfoto.Store(photos.length);
   const piece = { n: photos.length, ids: [], name: [], folders: [], folder: [], date: [], shape: [], places: [], place: [],
-    cameras: [], camera: [], events: [], event: [], text: [], mark: "", videos: [], at: [], names: [], people: [], who: [],
+    cameras: [], camera: [], events: [], event: [], text: [], mark: "", videos: [], long: [], at: [], names: [], people: [], who: [],
     paths: [], tags: [], tag: [] };
   const put = (list, value) => (value === undefined || value === null ? -1 : list.push(value) - 1);
   photos.forEach((photo, row) => {
@@ -50,6 +50,7 @@ export function storeOf(photos) {
     piece.text.push(qfoto.words(photo.text ?? ""));
     piece.mark += photo.mark ?? String(row + 1).padStart(16, "0");
     if (photo.video) piece.videos.push(row);
+    if (photo.long) piece.long.push(row, photo.long);
     if (photo.at) piece.at.push(row, Math.round(photo.at[0] * 1e5), Math.round(photo.at[1] * 1e5));
     piece.people.push((photo.people ?? []).length);
     for (const name of photo.people ?? []) piece.who.push(put(piece.names, name));

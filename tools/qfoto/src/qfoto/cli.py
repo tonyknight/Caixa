@@ -10,7 +10,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Callable, Iterator, Sequence
 
-from qfoto import __version__, intake
+from qfoto import __version__, intake, video
 from qfoto.errors import QfotoError
 from qfoto.intake import Result
 from qfoto.library import Library, language_found
@@ -172,6 +172,14 @@ def said(result: Result) -> str:
         lines.append(
             f"{_count(len(result.originals_left), 'original')} left where they were: {some}"
         )
+    if result.videos_waiting:
+        many = _count(result.videos_waiting, "video has", "videos have")
+        lines.append(f"{many} no picture, as FFmpeg is not installed.")
+        lines.append(f"  Install it ({video.how_to_install()}), then run: qfoto scan")
+    if result.not_drawn:
+        many = _count(len(result.not_drawn), "file has", "files have")
+        lines.append(f"{many} no picture, as nothing could be drawn from them:")
+        lines += [f"  {path}: {why}" for path, why in result.not_drawn[:20]]
     for reason, number in sorted(result.reasons.items(), key=lambda one: -one[1]):
         lines.append(f"{_count(number, 'file')} skipped: {reason}")
     failed = result.of("failed")

@@ -129,11 +129,13 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
     tag: list[int] = []
     videos: list[int] = []
     at: list[int] = []
+    long: list[Any] = []
     rows = database.execute(
         "SELECT photo_id, file_path, file_name, original_sha256, media_kind, cx_date_taken, cx_width,"
         " cx_height, cx_country, cx_state_province, cx_city, cx_sublocation, cx_camera_make,"
-        " cx_camera_model, cx_event, cx_caption, cx_headline, cx_source, cx_latitude, cx_longitude"
-        f" FROM cx_photo WHERE {SHOWN} AND photo_id BETWEEN ? AND ? ORDER BY photo_id",
+        " cx_camera_model, cx_event, cx_caption, cx_headline, cx_source, cx_latitude, cx_longitude,"
+        " thumbnail_path_override FROM cx_photo LEFT JOIN cx_photo_status USING (photo_id)"
+        f" WHERE {SHOWN} AND photo_id BETWEEN ? AND ? ORDER BY photo_id",
         (first, last),
     )
     for row, (photo, path, name, mark, kind, taken, width, height, *said) in enumerate(rows):
@@ -155,6 +157,8 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         marks.append((mark or "").ljust(MARK, "-")[:MARK])
         if kind == "video":
             videos.append(row)
+        if said[12]:
+            long += [row, said[12]]  # a thumbnail that could not have its photo's name
         if position[0] is not None:
             at += [row, round(position[0] * 1e5), round(position[1] * 1e5)]
         named = [names.of(one) for (one,) in people.get(photo, [])]
@@ -164,7 +168,7 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         piece["tags"].append(len(tagged))
         tag += tagged
     return {
-        "n": len(marks), "ids": ids, **piece, "mark": "".join(marks), "videos": videos, "at": at, "who": who, "tag": tag,
+        "n": len(marks), "ids": ids, **piece, "mark": "".join(marks), "videos": videos, "long": long, "at": at, "who": who, "tag": tag,
         "folders": folders.values, "places": places.values, "cameras": cameras.values,
         "events": events.values, "names": names.values, "paths": paths.values,
     }  # fmt: skip

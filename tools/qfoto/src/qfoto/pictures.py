@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 from functools import cache
 from io import BytesIO
 from pathlib import Path
@@ -21,8 +22,10 @@ def _with_heic() -> None:
 
 @cache
 def srgb() -> bytes:
-    """The sRGB colour profile."""
-    return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    """The sRGB colour profile. It says when it was made: always the same, so that the same photo
+    always gives the same thumbnail."""
+    made = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    return made[:24] + struct.pack(">6H", 2000, 1, 1, 0, 0, 0) + made[36:]
 
 
 END = b"\xff\xd9"  # of a JPEG

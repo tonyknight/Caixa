@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Iterator
 
 import pytest
 from conftest import needs
@@ -13,9 +13,10 @@ from photo_family import SIZE, STORED, Family, draw
 
 from PIL import Image
 
-from qfoto import pictures, thumbnails, video
+from qfoto import index, intake, pictures, thumbnails, video
 from qfoto.errors import QfotoError
 from qfoto.exiftool import Exiftool
+from qfoto.library import Library
 
 
 @pytest.fixture(scope="module")
@@ -145,3 +146,86 @@ def test_names() -> None:
         named, long = thumbnails.name_of(f"Undated/{name}", 1234)
         assert long and named.endswith("~1234.jpg") and named.startswith(f"Undated/{letter * 60}")
         assert len(named.split("/")[1].encode()) <= 255
+
+
+# --- made again ---
+
+
+@pytest.fixture
+def library(tmp_path: Path, family: Family) -> Iterator[Library]:
+    source = tmp_path / "in"
+    source.mkdir()
+    for name in ("Camera/IMG_0001.JPG", "Faces/face 6.jpg", "Saved/drawing.webp"):
+        shutil.copy2(family[name], source)
+    with Library.create(tmp_path / "library", time_zone="UTC") as opened:
+        assert len(intake.take_in(opened, source).of("transferred")) == 3
+        yield opened
+
+
+def held(library: Library) -> dict[str, bytes]:
+    files = (path for path in library.thumbnails.rglob("*") if path.is_file())
+    return {str(path.relative_to(library.thumbnails)): path.read_bytes() for path in files}
+
+
+def test_what_is_gone_is_made_again_and_nothing_else(library: Library) -> None:
+    before = held(library)
+    assert len(before) == 6 and thumbnails.refresh(library) == thumbnails.Report()
+    next(library.thumbnails.glob("small/Undated/*")).unlink()
+    report = thumbnails.refresh(library)
+    assert report.made == 1 and held(library) == before
+    shutil.rmtree(library.thumbnails)
+    assert thumbnails.refresh(library).made == 3 and held(library) == before
+
+
+def test_a_newer_specification_makes_them_all_again(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(thumbnails, "VERSION", 3)
+    monkeypatch.setattr(thumbnails, "SMALL", thumbnails.Size("small", 100, 40))
+    assert thumbnails.refresh(library).made == 3 and thumbnails.refresh(library).made == 0
+    [small] = library.thumbnails.glob("small/Undated/*")
+    assert opened(small.read_bytes()).size == (100, 75)
+
+
+def test_what_failed_waits_until_its_photo_changes(library: Library) -> None:
+    photo = library.root / "Undated/drawing.webp"
+    photo.write_bytes(b"RIFF\0\0\0\0WEBP")
+    shutil.rmtree(library.thumbnails)
+    report = thumbnails.refresh(library)
+    assert report.made == 2 and [path for path, _ in report.failed] == ["Undated/drawing.webp"]
+    assert thumbnails.refresh(library) == thumbnails.Report()
+
+
+def test_it_can_be_stopped(library: Library) -> None:
+    shutil.rmtree(library.thumbnails)
+    told: list[tuple[int, int, str]] = []
+    report = thumbnails.refresh(
+        library, progress=lambda *said: told.append(said), cancelled=lambda: True
+    )
+    assert told[0][:2] == (3, 3) and not report.stopped  # (they were all in hand)
+
+
+def test_strays_and_empty_folders_go(library: Library) -> None:
+    before = held(library)
+    stray = library.thumbnails / "large/2001/1 - January/x.jpg.jpg"
+    stray.parent.mkdir(parents=True)
+    stray.write_bytes(b"x")
+    assert thumbnails.tidy(library) == 1 and held(library) == before
+    assert not (library.thumbnails / "large/2001").exists()
+
+
+def test_a_very_long_name(library: Library, tmp_path: Path, family: Family) -> None:
+    photo = tmp_path / ("a" * 251 + ".jpg")
+    shutil.copy2(family["Same name/1/x.jpg"], photo)
+    [one] = intake.take_in(library, photo).of("transferred")
+    assert one.destination == f"Undated/{photo.name}"
+    [(photo_id, name)] = library.database.execute(
+        "SELECT photo_id, thumbnail_path_override FROM cx_photo_status"
+        " WHERE thumbnail_path_override IS NOT NULL"
+    )
+    assert name.endswith(f"~{photo_id}.jpg")
+    assert all(path.is_file() for path in thumbnails.paths(library.folder, name))
+    assert thumbnails.refresh(library).made == 0 and thumbnails.tidy(library) == 0
+    index.write(library)
+    text = (library.gallery / "data/photos-0.js").read_text("utf-8")
+    assert f'"long":[3,"{name}"]' in text

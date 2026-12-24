@@ -240,7 +240,7 @@
     }
 
     thumbnail(row, size) {
-      return `${this.thumbs}/${size}/${qfoto.address(this.store.path(row))}.jpg`;
+      return `${this.thumbs}/${size}/${qfoto.address(this.store.thumbnail(row))}`;
     }
 
     ask(photo) {
