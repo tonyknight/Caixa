@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, NamedTuple
+from typing import Callable, Iterable, NamedTuple
 
 from qfoto import __version__
 from qfoto.errors import QfotoError
@@ -85,6 +85,9 @@ def _directory(data: bytes) -> list[_Entry]:
     return entries
 
 
+Each = Callable[[Callable[[_Entry], list[_Entry]], list[_Entry]], Iterable[list[_Entry]]]
+
+
 class Archive:
     """A PMTiles file, by its path or its address. May be read by many threads at once."""
 
@@ -135,19 +138,26 @@ class Archive:
                 time.sleep(0.5 * 2**again)
         raise QfotoError(f"The map could not be downloaded: {wrong}")
 
-    def find(self, places: Iterable[Place]) -> dict[Place, Part]:
-        """Where these tiles are; those the archive does not have are left out."""
+    def find(self, places: Iterable[Place], each: Each = map) -> dict[Place, Part]:
+        """Where these tiles are; those the archive does not have are left out. `each` works as `map`
+        does, and may read several directories at once."""
         found = {}
-        for number, place in sorted((number_of(*place), place) for place in places):
-            entries = self._root
-            for _ in range(4):
-                one = _at(entries, number)
-                if one is None:
-                    break
-                if one.run:
-                    found[place] = Part(self._tiles + one.first, one.length)
-                    break
-                entries = self._directory(one)
+        looking = [(self._root, sorted((number_of(*place), place) for place in places))]
+        for _ in range(4):
+            further: dict[int, tuple[_Entry, list[tuple[int, Place]]]] = {}
+            for entries, some in looking:
+                for number, place in some:
+                    one = _at(entries, number)
+                    if one is None:
+                        continue
+                    if one.run:
+                        found[place] = Part(self._tiles + one.first, one.length)
+                    else:
+                        further.setdefault(one.first, (one, []))[1].append((number, place))
+            if not further:
+                break
+            read = each(self._directory, [one for one, _ in further.values()])
+            looking = list(zip(read, [some for _, some in further.values()]))
         return found
 
     def _directory(self, one: _Entry) -> list[_Entry]:

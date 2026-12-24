@@ -919,6 +919,7 @@ qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 | Smart albums and albums, as readable text | `.qfoto/albums.yaml` |
 | Which names are one person (optional) | `.qfoto/people.yaml` |
 | The gallery's data and scripts | `.qfoto/gallery/…` |
+| Street maps, if asked for | `.qfoto/map-cache/…` |
 | Logs | `.qfoto/logs/…` |
 | A note for whoever finds the folder: what it is, and how to read it without qfoto | `.qfoto/README.txt` |
 
@@ -953,6 +954,7 @@ duplicates: skip                  # skip | keep
 time_zone_policy: local_wall_clock   # the only value so far
 time_zone: America/New_York       # for videos dated only in UTC; the computer's zone when the library is made
 file_undated: true                # a scan files undated photos that gained a date; false for a folder qfoto did not make
+street_maps: false                # true: download street maps of where photos were taken
 overrides:                        # optional, per media type
   video:
     naming: original

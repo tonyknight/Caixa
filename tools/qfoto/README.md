@@ -20,10 +20,11 @@ that opens in any browser **with nothing running and nothing installed**.
   and exposure, from EXIF, IPTC and XMP, and from sidecar files. The metadata you have written over the
   years is where a photo's story is, and here you can see it, search it and follow it.
 - **Smart albums** that keep themselves up to date, and albums you fill by hand.
-- **A map** of its own that needs no service.
+- **A map** of its own that needs no service, with streets where your photos were taken, if you want them.
 - **Files that last.** HEIC, camera RAW and TIFF come in as full-size JPEGs with all their metadata. Your
   originals stay where they are.
-- **Yours alone.** Nothing is sent anywhere. There is no account, no cloud, and no lock-in.
+- **Yours alone.** Your photos and what they say are sent nowhere. There is no account, no cloud, and no
+  lock-in. Only [street maps](#street-maps), if you ask for them, need a server.
 
 > **Status: new.** Everything below works and is tested on made-up photos. It has not yet seen many real
 > libraries, so begin with a copy (which is what it makes unless you say otherwise), and keep your
@@ -129,6 +130,30 @@ link to a photo that goes on working when the photo is edited, moved or renamed.
 
 ![The map, at night, with the photos of 2019 where they were taken](docs/map.jpg)
 
+### Street maps
+
+The map that comes with qfoto shows countries, towns and main roads. For streets, buildings and parks with
+their names, wherever a photo has a position:
+
+```bash
+qfoto maps ~/Photos
+```
+
+This downloads only the map around those places, and keeps it in the library, so it is there without the
+internet and in any copy of the folder. From then on `import`, `scan` and `rebuild` download what is
+missing for new places. To have all of it again as the map is today:
+
+```bash
+qfoto rebuild ~/Photos --maps
+```
+
+(`qfoto maps ~/Photos --again` does the same and leaves the database alone, and `--off` ends it.) The
+middle of a big city takes a megabyte or so, a small town less than half of one, and the wild a tenth.
+
+> **What this tells others.** The map comes from [Protomaps](https://protomaps.com). Its server is sent no
+> photo and no position, but it can tell which pieces of the map were asked for, each a mile or so across,
+> and so roughly where your photos were taken. Nothing is asked for until you ask for street maps.
+
 ### Searching
 
 Type words, and the photos follow. Everything the panels do is a search too, so you can write it, change it
@@ -201,6 +226,7 @@ Photos/
     library.yaml                              the settings, with what each is for
     albums.yaml                               your albums, as text
     people.yaml                               optional: which names are one person
+    map-cache/                                the street maps, if you asked for them
     thumbs/  faces/  gallery/  logs/
 ```
 
@@ -258,4 +284,6 @@ qfoto is free software under the [MIT License](LICENSE). It stands on
 
 The map is made with [Natural Earth](https://www.naturalearthdata.com), which is in the public domain. Its
 borders are those in force on the ground (*de facto*), which is not to take a side: borders that are
-disputed are dashed.
+disputed are dashed. Street maps are made from [OpenStreetMap](https://www.openstreetmap.org/copyright), ©
+OpenStreetMap contributors, under the Open Database License, as built by
+[Protomaps](https://protomaps.com). If you publish a picture of them, say so there too.

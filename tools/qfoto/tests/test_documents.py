@@ -24,7 +24,13 @@ def test_every_command_is_one_qfoto_has() -> None:
     commands = [
         line for block in blocks for line in block.splitlines() if line.startswith("qfoto ")
     ]
-    assert {command.split()[1] for command in commands} == {"import", "scan", "rebuild", "serve"}
+    assert {command.split()[1] for command in commands} == {
+        "import",
+        "scan",
+        "rebuild",
+        "serve",
+        "maps",
+    }
     for command in commands:
         cli._parser().parse_args(shlex.split(command)[1:])
 

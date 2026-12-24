@@ -191,26 +191,28 @@ def update(
     report = Report(len(places), made=cache.made)
     missing = places if again else places - cache.there - cache.empty
     if missing:
+        total = len(missing)
+        if progress is not None:
+            progress(0, total, "")
         archive, made = _open(source)
-        found = archive.find(missing)
-        report.made = cache.made = made
-        cache.empty = (cache.empty | (missing - found.keys())) - found.keys()
-        done, total = len(missing) - len(found), len(missing)
-        jobs = list(_together(found))
-        try:
-            with Workers(workers) as pool:
-                pool.expect(len(found))
+        with Workers(workers) as pool:
+            found = archive.find(missing, pool.in_order)
+            report.made = cache.made = made
+            cache.empty = (cache.empty | (missing - found.keys())) - found.keys()
+            done = total - len(found)
+            pool.expect(len(found))
 
-                def get(job: list[tuple[Place, Part]]) -> list[tuple[Place, str | None]]:
-                    first = job[0][1].first
-                    data = archive.read(first, max(p.first + p.length for _, p in job) - first)
-                    tiles = [
-                        (place, data[part.first - first : part.first - first + part.length])
-                        for place, part in job
-                    ]
-                    return pool.do(_squares, tiles, archive.packed)
+            def get(job: list[tuple[Place, Part]]) -> list[tuple[Place, str | None]]:
+                first = job[0][1].first
+                data = archive.read(first, max(p.first + p.length for _, p in job) - first)
+                tiles = [
+                    (place, data[part.first - first : part.first - first + part.length])
+                    for place, part in job
+                ]
+                return pool.do(_squares, tiles, archive.packed)
 
-                for squares in pool.in_order(get, jobs, cancelled):
+            try:
+                for squares in pool.in_order(get, list(_together(found)), cancelled):
                     for place, text in squares:
                         if text is None:
                             cache.empty.add(place)
@@ -221,9 +223,9 @@ def update(
                     done += len(squares)
                     if progress is not None:
                         progress(done, total, "")
-            report.stopped = done < total
-        finally:
-            cache.save()
+            finally:
+                cache.save()
+        report.stopped = done < total
     if again and not report.stopped:
         cache.there &= places
         cache.empty &= places

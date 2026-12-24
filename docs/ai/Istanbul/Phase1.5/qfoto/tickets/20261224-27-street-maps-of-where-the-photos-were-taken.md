@@ -41,7 +41,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The maps, from the archive to the cache
 Files: `src/qfoto/pmtiles.py`, `src/qfoto/streets.py`, `src/qfoto/config.py`, `src/qfoto/index.py`, `src/qfoto/serve.py`, `tests/made_map.py`, `tests/test_streets.py`.
@@ -61,7 +61,7 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/b
 ### T04: The live source, and the documentation
 Files: `README.md`, `docs/`, the Rules.
 Verify: `qfoto maps` on a library with positions, against the live source.
-- [ ] done
+- [x] done
 
 ## Completion report
 

@@ -286,7 +286,7 @@
         return how !== "drawn";
       });
       this.done = !this.todo.length;
-      if (this.done && this.streetNames(...this.writes).length !== this.knew) {
+      if (this.done && this.writes && this.streetNames(...this.writes).length !== this.knew) {
         // Streets have come since the names were written, and they have names of their own.
         Object.assign(this, { written: false, done: false });
         return this.again();

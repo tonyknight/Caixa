@@ -118,12 +118,13 @@ nothing.
 | `take_in(root, source, move=None, dry_run=False, …, **settings)` | what `qfoto import` does: takes in every photo and video of the folder `source`, each only once. `move=True` removes each original once its copy is checked; left out, the library's own setting decides. `dry_run=True` only says what would happen | `Result` |
 | `scan(root, …, **settings)` | what `qfoto scan` does: brings the library in step with the files. In a folder of photos without a library, it makes one and moves nothing | `Report` |
 | `rebuild(root, …)` | what `qfoto rebuild` does: makes a lost or broken database again | `Report` |
+| `maps(root, again=False, source=None, …)` | what `qfoto maps` does: downloads the street maps that are missing of where the photos were taken; with `again=True`, all of them. Its server can tell from this roughly where that was, so ask first. `take_in`, `scan` and `rebuild` never download any | `streets.Report` |
 | `Server(root, port=None, read_only=False)` | what `qfoto serve` does. Use it in a `with`, and call its `serve_forever()`; `address` is where the gallery is, and `shutdown()`, from another thread, ends it | |
 | `people(root)` | everyone named in the photos, those in most photos first | a list of `Someone` |
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
 | `write_people(root, people, back=None)` | writes the people file whole and shows it in the gallery. `people` is a list of `Person(name, names, link)`, `back` a `Back(name, link)` | |
 
-**The long ones,** `take_in`, `scan` and `rebuild`, also take:
+**The long ones,** `take_in`, `scan`, `rebuild` and `maps`, also take:
 
 - `workers`: how many photos to work on at once. Left out, one for each processor core but one.
 - `progress(done, total, name)`: called after every few photos, from the thread that made the call.
