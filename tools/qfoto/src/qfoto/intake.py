@@ -19,7 +19,7 @@ from itertools import count, islice
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from qfoto import config, convert, faces, index, metadata, naming, rows, thumbnails, video
+from qfoto import albums, config, convert, faces, index, metadata, naming, rows, thumbnails, video
 from qfoto import source as sources
 from qfoto.database import now
 from qfoto.errors import QfotoError
@@ -122,6 +122,7 @@ def take_in(
         finally:
             intake.empty_incoming()
         if changes:
+            albums.follow(library, changes.photos)
             faces.refresh(library, workers=workers)
     return result
 

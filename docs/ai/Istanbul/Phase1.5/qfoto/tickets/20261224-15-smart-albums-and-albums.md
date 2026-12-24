@@ -44,7 +44,7 @@ Current task: T01
 Files: `src/qfoto/albums.py`, `album_changes.py`, `index.py`, `rebuild.py`, `scan.py`, `intake.py`, `cli.py`, `tests/test_albums.py`, `tests/test_index.py`
 Making, changing, ordering and removing them, each time followed by `albums.yaml` and by `gallery/data/albums.js`. In the file each is a readable entry, folders with what they hold; an album's photo is a line with the first 16 characters of its original fingerprint and its path. A rebuild reads the file: by fingerprint and path, by fingerprint, by path. Photos that are not found stay in the file, and join their album when they are back.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T02: Smart albums and albums in the gallery
 Files: `src/qfoto/gallery/albums.js`, `search.js`, `suggest.js`, `tree.js`, `panel.js`, `about.js`, `info.js`, `gallery.js`, `gallery.css`, `index.py`, `tests/gallery/albums.test.mjs`, `tests/browser/albums.test.mjs`

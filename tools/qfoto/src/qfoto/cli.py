@@ -211,6 +211,11 @@ def scanned(report: Report, again: bool = False) -> str:
         lines += _waiting(report.drawn.videos_waiting)
     if report.drawn.failed:
         lines += _not_drawn(report.drawn.failed)
+    if report.waiting:
+        lines.append(
+            f"{_count(report.waiting, 'photo')} of the albums not found. They stay in"
+            " .qfoto/albums.yaml, and are in their albums again when they are back."
+        )
     if report.failed:
         lines.append(f"{_count(len(report.failed), 'file')} failed:")
         lines += _some([f"{path}: {why}" for path, why in report.failed])

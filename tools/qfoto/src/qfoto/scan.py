@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, NamedTuple
 
-from qfoto import faces, index, metadata, naming, rows, thumbnails
+from qfoto import albums, faces, index, metadata, naming, rows, thumbnails
 from qfoto.database import now
 from qfoto.exiftool import find
 from qfoto.intake import hash_of
@@ -46,6 +46,7 @@ class Report:
     left: list[tuple[str, str]] = field(default_factory=list)  # not taken up, and why
     failed: list[tuple[str, str]] = field(default_factory=list)
     drawn: thumbnails.Report = field(default_factory=thumbnails.Report)
+    waiting: int = 0  # of the photos of albums, those a rebuild did not find
     log: Path | None = None
     stopped: bool = False
 
@@ -104,6 +105,7 @@ def scan(
         one = Scan(library, workers, cancelled, filing=library.config.file_undated)
         one.run(progress)
         changes.photos.update(one.touched)
+        albums.follow(library, one.touched)
         draw(library, one.report, one.touched, workers, progress, cancelled)
     return one.report
 

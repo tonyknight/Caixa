@@ -20,6 +20,7 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
+from qfoto import albums
 from qfoto.files import write_bytes, write_text
 from qfoto.library import Library
 from qfoto.months import MONTHS
@@ -61,12 +62,18 @@ def _write(library: Library, ids: set[int] | None) -> int:
         written += write_text(data / f"photos-{number}.js", text)
         pieces.append((number, hashlib.sha256(text.encode()).hexdigest()[:8]))
     written += _write_full(library, ids)
+    said = _call("albums", _albums(library.database)) if _any_albums(library.database) else ""
+    if said:
+        written += write_text(data / "albums.js", said)
+    else:
+        (data / "albums.js").unlink(missing_ok=True)
     manifest = {
         "version": VERSION,
         "library": library.config.library_id,
         "title": library.root.name,
         "photos": count,
         "pieces": pieces,
+        "albums": hashlib.sha256(said.encode()).hexdigest()[:8] if said else None,
         "full": FULL,
         "small": SMALL.longest,
         "large": LARGE.longest,
@@ -320,6 +327,32 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
 
 
 # The page
+
+
+def _any_albums(database: sqlite3.Connection) -> bool:
+    ask = "SELECT EXISTS (SELECT 1 FROM cx_album) OR EXISTS (SELECT 1 FROM cx_smart_album)"
+    return bool(database.execute(ask).fetchone()[0])
+
+
+def _albums(database: sqlite3.Connection) -> list[dict[str, Any]]:
+    """The smart albums and albums, as the page has them: photos by their number."""
+    hidden = {
+        id for (id,) in database.execute(f"SELECT photo_id FROM cx_photo WHERE NOT ({SHOWN})")
+    }
+
+    def said(entry: albums.Entry) -> dict[str, Any]:
+        one: dict[str, Any] = {"kind": entry.kind, "id": entry.id, "name": entry.name}
+        if entry.about:
+            one["about"] = entry.about
+        if entry.kind == "smart":
+            one["query"] = entry.query
+        elif entry.kind == "album":
+            one["photos"] = [photo for photo in entry.photos if photo not in hidden]
+        else:
+            one["holds"] = [said(inside) for inside in entry.holds]
+        return one
+
+    return [said(entry) for entry in albums.read(database)]
 
 
 def _write_page(library: Library, count: int) -> int:
