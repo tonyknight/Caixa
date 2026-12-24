@@ -1,0 +1,25 @@
+{
+  "about": "What a photo is called and where it goes: its date as metadata says it, its own name, its original fingerprint, settings, and the result (Rules, section 10).",
+  "cases": [
+    {"date": "2023:07:04 18:30:05.042", "name": "IMG_1.JPG", "becomes": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG"},
+    {"date": "2023:07:04 18:30:05.5", "name": "IMG_1.JPG", "becomes": "2023/7 - July/(2023-07-04) 18-30-05 [500].JPG"},
+    {"date": "2023:07:04 18:30:05.1234", "name": "IMG_1.JPG", "becomes": "2023/7 - July/(2023-07-04) 18-30-05 [123].JPG"},
+    {"date": "2023:07:04 18:30:05", "name": "IMG_1.JPG", "fingerprint": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "becomes": "2023/7 - July/(2023-07-04) 18-30-05 [319].JPG"},
+    {"date": "2023:07:04 18:30:05", "name": "empty.png", "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "becomes": "2023/7 - July/(2023-07-04) 18-30-05 [610].png"},
+    {"date": "2024:12:30 10:00:00.0", "name": "a.jpeg", "becomes": "2024/12 - December/(2024-12-30) 10-00-00 [000].jpeg"},
+    {"date": "2023:07:04 18:30:05.042", "name": "IMG_1.JPG", "settings": {"month_language": "de"}, "becomes": "2023/7 - Juli/(2023-07-04) 18-30-05 [042].JPG"},
+    {"date": "2023:03:04 18:30:05.042", "name": "IMG_1.JPG", "settings": {"month_language": "de", "tree_style": "simple"}, "becomes": "2023/März/(2023-03-04) 18-30-05 [042].JPG"},
+    {"date": "2023:07:04 18:30:05.042", "name": "IMG_1.JPG", "settings": {"naming": "original"}, "becomes": "2023/7 - July/IMG_1.JPG"},
+    {"date": "2023:07:04 18:30:05.042", "name": "IMG_1.JPG", "settings": {"photo_folder": "Photos"}, "becomes": "Photos/2023/7 - July/(2023-07-04) 18-30-05 [042].JPG"},
+    {"date": "2023:07:04 18:30:05.042", "name": "clip.mov", "kind": "video", "settings": {"video_folder": "Videos", "overrides": {"video": {"naming": "original"}}}, "becomes": "Videos/2023/7 - July/clip.mov"},
+    {"date": null, "name": "scan.jpg", "becomes": "Undated/scan.jpg"},
+    {"date": "0000:00:00 00:00:00", "name": "scan.jpg", "becomes": "Undated/scan.jpg"},
+    {"date": "1975", "name": "scan.jpg", "becomes": "1975/(1975) scan.jpg"},
+    {"date": "1975", "name": "(1975) scan.jpg", "becomes": "1975/(1975) scan.jpg"},
+    {"date": "1975", "name": "scan.jpg", "settings": {"naming": "original"}, "becomes": "1975/scan.jpg"},
+    {"date": "2019:07", "name": "scan.jpg", "becomes": "2019/7 - July/(2019-07) scan.jpg"},
+    {"date": "2019:07:04", "name": "scan.jpg", "becomes": "2019/7 - July/(2019-07-04) scan.jpg"},
+    {"date": "2019:07:04 18:30", "name": "scan.jpg", "becomes": "2019/7 - July/(2019-07-04) 18-30 scan.jpg"},
+    {"date": "2023:07:04 18:30:05.042", "name": "no extension", "becomes": "2023/7 - July/(2023-07-04) 18-30-05 [042]"}
+  ]
+}
