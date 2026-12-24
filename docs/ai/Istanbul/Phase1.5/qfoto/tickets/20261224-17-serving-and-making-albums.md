@@ -3,10 +3,10 @@ id: 20261224-17-serving-and-making-albums
 title: Serving, and making albums
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on:
@@ -21,12 +21,12 @@ changing smart albums and albums.
 
 ## Acceptance criteria
 
-- [ ] It listens on this computer's own address only, and refuses requests made for another name or by another site.
-- [ ] Nothing outside the Master Folder is served, by any path; the database and logs are not served.
-- [ ] No script runs but qfoto's own.
-- [ ] The current query is saved as a smart album, renamed, changed, moved and removed; an album is made and photos put in and taken out.
-- [ ] From the folder and with `--read-only`, none of that is offered, and all albums work.
-- [ ] Videos can be moved through.
+- [x] It listens on this computer's own address only, and refuses requests made for another name or by another site.
+- [x] Nothing outside the Master Folder is served, by any path; the database and logs are not served.
+- [x] No script runs but qfoto's own.
+- [x] The current query is saved as a smart album, renamed, changed, moved and removed; an album is made and photos put in and taken out.
+- [x] From the folder and with `--read-only`, none of that is offered, and all albums work.
+- [x] Videos can be moved through.
 
 ## Context
 
@@ -38,7 +38,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 `qfoto serve <Master Folder> [--port N] [--read-only] [--open]` serves the library's own `index.html`
@@ -103,10 +103,22 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/b
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `qfoto serve <Master Folder>` serves the gallery to a browser on this computer, always at `http://127.0.0.1:8367/` unless that is in use (`--port`, `--open`, `--read-only`). There, **Save** in the search box keeps a query as a smart album; **+** makes an album or a folder; **…** beside an entry changes its name, query, description, folder and place, or removes it; several photos are selected (⌘ or Ctrl, Shift, ⌘A, X) and put in an album or taken out. What is shown follows: an album renamed while it is looked at is still looked at. From the folder and with `--read-only` nothing of this is offered, and all albums work.
+- **Files:** `src/qfoto/serve.py`, `src/qfoto/album_changes.py`, `src/qfoto/{cli,index,errors,lock}.py`, `src/qfoto/gallery/changes.js`, `gallery/{core,grid,gallery,albums,panel,box,info}.js`, `gallery.css`, `tests/test_serve.py`, `tests/test_albums.py`, `tests/browser/{serve.test,open}.mjs`.
+- **Errors:** A gallery made by another version of qfoto was only partly made anew: the full metadata stayed as it was (all of it is now, tested). The window that removes a smart album failed on its count of photos (tested now). The message about a change covered the bar of selected photos.
+- **Verify:** `python -m pytest -q tests` 477 passed; `python -m mypy` no issues in 36 files; `node --test` gallery and browser 87 passed; screenshots light and dark looked at. With 200,000 photos: first photos at 0.7 s (1.4 s slowed 6 times), a change in 0.3 to 0.4 s, an album of all 200,000 photos in 4.4 s.
+
+## Review
+
+2026-12-24, in session.
+
+- Spec: every acceptance criterion has a test. Paths are tried by spelling, by encoding, by links and by a database named as a photo; requests by name, by origin and by what the browser says of them.
+- Quality: what is given outside `.qfoto` is decided by the file's content, so a file that is no photo or video is never served, whatever it is called. The library is locked only during a change.
+- Minor: other people signed in on the same computer at that moment can open the address too, as with any local server. To be said in the documentation (ticket 20).
+- Minor: a smart album whose query names an album (`album:Summer`) does not follow when that album is renamed; it then finds nothing until its query is changed.
+- Minor: a page that is open while an import or a scan runs shows the new photos after it is loaded again.
+
+**Verdict: clean, three minors.**
 
 ## Notes
 
