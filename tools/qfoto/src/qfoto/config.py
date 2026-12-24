@@ -52,6 +52,7 @@ EXPLAINED = {
     "time_zone_policy": "dates are the time the camera showed",
     "time_zone": "for videos that only say the time in UTC",
     "file_undated": "true: a scan files a photo in Undated that has gained a date",
+    "street_maps": "true: download street maps of where photos were taken, from Protomaps' server",
     "overrides": "other rules for videos, if any",
 }
 
@@ -74,6 +75,7 @@ class Config:
     duplicates: str = "skip"
     time_zone_policy: str = "local_wall_clock"
     file_undated: bool = True
+    street_maps: bool = False
     overrides: dict[str, dict[str, str]] = field(default_factory=dict)
     other: dict[str, Any] = field(default_factory=dict)  # keys this qfoto does not know
 
@@ -154,8 +156,9 @@ def _check(path: Path, config: Config) -> None:
         refuse("month_language", "one of " + ", ".join(sorted(MONTHS)))
     if not _is_zone(config.time_zone):
         refuse("time_zone", "a time zone's name, such as Europe/Lisbon")
-    if not isinstance(config.file_undated, bool):
-        refuse("file_undated", "true or false")
+    for key in ("file_undated", "street_maps"):
+        if not isinstance(getattr(config, key), bool):
+            refuse(key, "true or false")
     if not isinstance(config.overrides, dict):
         refuse("overrides", "settings for `video`")
 

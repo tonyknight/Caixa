@@ -21,7 +21,7 @@ def test_a_new_file_holds_every_key_and_explains_them(tmp_path: Path) -> None:
     assert set(raw) >= {
         "config_version", "library_id", "app", "photo_folder", "video_folder", "naming", "tree_style",
         "month_language", "photo_types", "convert_types", "video_types", "handling", "duplicates",
-        "time_zone_policy", "time_zone", "file_undated",
+        "time_zone_policy", "time_zone", "file_undated", "street_maps",
     }  # fmt: skip
     assert (
         raw["time_zone"] == "Europe/Lisbon"
@@ -61,6 +61,7 @@ def test_missing_keys_take_the_defaults(tmp_path: Path) -> None:
         ("time_zone: Mars/Base", "time_zone"),
         ("month_language: xx", "month_language"),
         ("file_undated: perhaps", "file_undated"),
+        ("street_maps: perhaps", "street_maps"),
         ("photo_folder: ../elsewhere", "photo_folder"),
         ("- a list", "library.yaml"),
         ("naming: [", "library.yaml"),

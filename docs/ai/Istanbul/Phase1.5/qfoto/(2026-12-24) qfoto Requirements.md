@@ -46,7 +46,6 @@ In this version:
 
 - Editing a photo's metadata, or deleting photos, from the gallery.
 - Use from other devices or by other people, and the accounts that needs.
-- Detailed maps of urban areas.
 - Converting videos, or joining a Live Photo's clip to its picture.
 - Importing from the browser: importing is a command here, and a screen in Caixa in the second project.
 
@@ -136,6 +135,12 @@ Not at all:
 - **D28. `qfoto` by itself asks, step by step** (the maintainer, 2026-12-24): what to do, where the library
   should be, where to import from, copy or move, and a new library's settings. It says what it will do before
   it does it. The commands stay for those who know them, and for scripts.
+- **D29. Street maps of where the photos were taken** (the maintainer, 2026-12-24). They are cut from
+  Protomaps' daily build of OpenStreetMap, only around photos with a position, and kept in
+  `.qfoto/map-cache/` in the form of the built-in map, so they work from the folder with no network. Once
+  asked for (`street_maps` in `library.yaml`), an import, a scan and a rebuild get those that are missing;
+  `rebuild --maps` gets them all again. Off until its owner asks: the map's server can tell from what is
+  asked for roughly where photos were taken. OpenStreetMap is credited on the map, as its licence asks.
 
 **For Caixa**
   In a long job each worker is a process of its own, not a thread: Python runs one thread at a time in a
@@ -504,7 +509,9 @@ Each item becomes a ticket, in this order. Each stage ends with something the ma
 - **Everything in the index can be read** by whoever has the folder, as the photos themselves can. When
   other people are let in, in a later project, each must be given an index of only what they may see.
 - **The built-in map is made for a region, not a town.** Closer than about 100 km across it has little to
-  show, until detailed maps come in a later project.
+  show without the street maps (D29).
+- **The street maps come from others' server.** Protomaps keeps a week of builds and says its addresses may
+  change. What is downloaded stays; `qfoto maps --from` takes another copy of the same kind of file.
 - **A Master Folder in a synchronized folder** (iCloud Drive, Dropbox) may be read while it is being
   written. The single-file state helps; two computers working on one library at once is not supported.
 - **Safari and Firefox** cannot be tested in the container.
