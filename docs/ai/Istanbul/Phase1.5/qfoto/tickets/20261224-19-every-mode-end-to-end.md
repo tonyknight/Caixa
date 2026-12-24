@@ -59,7 +59,7 @@ checker (axe-core, not added to the repository) is run over the same views once.
 
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T02: Every mode, end to end
 

@@ -1,7 +1,8 @@
-/* qfoto's gallery, in Nord (nordtheme.com): Snow Storm by day, Polar Night by night. */
+/* qfoto's gallery, in Nord (nordtheme.com): Snow Storm by day, Polar Night by night. The blue by day
+ * is a little deeper than Nord's own, so that white text on it is easy to read. */
 :root {
   --page: #eceff4; --panel: #e5e9f0; --card: #ffffff; --line: #d3dae6; --text: #2e3440;
-  --quiet: #4c566a; --link: #46658c; --accent: #5e81ac; --on-accent: #ffffff; --blank: #d8dee9;
+  --quiet: #4c566a; --link: #46658c; --accent: #5474a0; --on-accent: #ffffff; --blank: #d8dee9;
   --warm: #a3542b; --shade: rgba(46, 52, 64, .18);
   --map-sea: #c3d1e2; --map-land: #f2f4f8; --map-urban: #dfe4ed; --map-river: #b1c4da; --map-road: #dcdfe8;
   --map-highway: #d9cbab; --map-state: #c3cad8; --map-border: #8794ad; --map-name: #3b4252; --map-country: #5b6780;
@@ -23,6 +24,8 @@ button, input, select { font: inherit; color: inherit; }
 a { color: var(--link); }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
 
 .plain { max-width: 44rem; margin: 3rem auto; padding: 0 1.25rem; font-size: 16px; }
 
@@ -58,14 +61,14 @@ a { color: var(--link); }
 .ends { position: sticky; right: 0; flex: none; display: flex; align-items: center; background: var(--card); }
 .field .save { height: 1.45rem; padding: 0 .5rem; border-radius: .35rem; color: var(--link); }
 .field .save:hover { background: var(--page); }
-.field .clear { width: 1.4rem; height: 1.4rem; border-radius: 1rem; color: var(--quiet); background: var(--card); font-size: 1.05rem; line-height: 1; }
+.field .clear { width: 1.5rem; height: 1.5rem; border-radius: 1rem; color: var(--quiet); background: var(--card); font-size: 1.05rem; line-height: 1; }
 .field .clear:hover { color: var(--text); }
 .tags { display: contents; }
 .tag { flex: none; display: inline-flex; align-items: center; max-width: 22rem; height: 1.45rem; border-radius: .4rem; background: var(--page); border: 1px solid var(--line); }
 .tag .change { padding: 0 .1rem 0 .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag .name { color: var(--quiet); }
 .tag i { color: var(--warm); font-style: normal; }
-.tag .gone { width: 1.3rem; height: 100%; color: var(--quiet); }
+.tag .gone { width: 1.5rem; height: 1.5rem; color: var(--quiet); }
 .tag .gone:hover, .tag .change:hover { color: var(--accent); }
 .suggestions, .wrong { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: .3rem; background: var(--card); border: 1px solid var(--line); border-radius: .55rem; box-shadow: 0 6px 24px var(--shade); }
 .suggestions { list-style: none; max-height: 24rem; overflow-y: auto; }
@@ -111,7 +114,7 @@ a.beside { line-height: 1.5rem; text-align: center; text-decoration: none; }
 .entry:hover { background: var(--card); }
 .entry .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry .n { color: var(--quiet); font-size: .88em; font-variant-numeric: tabular-nums; }
-.entry .n small { font-size: .92em; opacity: .75; }
+.entry .n small { font-size: .92em; }
 .entry.none .name, .entry.none .n { color: var(--quiet); }
 .entry[aria-current="true"], .entry[aria-current="true"] * { background: var(--accent); color: var(--on-accent); }
 button.entry { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; }
@@ -119,7 +122,7 @@ button.entry { width: 100%; border: 0; background: none; text-align: left; curso
 .entry.folder::before { content: ""; width: .38em; height: .38em; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: translate(.3em, -.12em) rotate(-45deg); margin-right: .1em; transition: transform .12s; }
 .entry.folder[aria-expanded="true"]::before { transform: translate(.3em, -.22em) rotate(45deg); }
 .entry.all { padding-left: .5rem; font-weight: 600; }
-.more { position: absolute; left: .1rem; top: .12rem; width: 1.3rem; height: 1.5rem; border: 0; background: none; cursor: pointer; padding: 0; color: var(--quiet); z-index: 1; }
+.more { position: absolute; left: 0; top: .12rem; width: 1.5rem; height: 1.5rem; border: 0; background: none; cursor: pointer; padding: 0; color: var(--quiet); z-index: 1; }
 .more:hover { color: var(--accent); }
 .show { border: 0; background: none; color: var(--link); cursor: pointer; padding: .2rem .5rem .2rem 1.45rem; font-size: .92em; }
 .show:hover { text-decoration: underline; }
@@ -207,7 +210,6 @@ button.entry { width: 100%; border: 0; background: none; text-align: left; curso
 .when { position: absolute; right: 1.6rem; top: .8rem; z-index: 2; padding: .2rem .7rem; border-radius: 1rem; background: var(--card); box-shadow: 0 1px 6px var(--shade); font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .when.shown { opacity: 1; }
 .nothing { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--quiet); gap: .6rem; padding: 2rem; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* A small window: to name an album, or choose one. */
 .window { width: min(26rem, calc(100vw - 2rem)); padding: 0; border: 1px solid var(--line); border-radius: .8rem; background: var(--panel); color: var(--text); box-shadow: 0 12px 48px var(--shade); }
