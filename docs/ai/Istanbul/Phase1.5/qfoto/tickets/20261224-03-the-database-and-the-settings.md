@@ -3,10 +3,10 @@ id: 20261224-03-the-database-and-the-settings
 title: The database and the settings
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on:
@@ -20,12 +20,12 @@ qfoto works on a library at a time.
 
 ## Acceptance criteria
 
-- [ ] The Schema's conformance checks 1 to 12 pass.
-- [ ] A version 1 and a version 2 database are brought to version 3 with nothing lost.
-- [ ] Every key of `library.yaml` is read and written back, with the comments that explain them.
-- [ ] A second qfoto on the same library says so and stops; a lock left by one that crashed does not block the next.
-- [ ] When qfoto is done, the database is one file that opens from a read-only folder.
-- [ ] A Python whose SQLite is older than 3.37 is told so in plain words.
+- [x] The Schema's conformance checks 1 to 12 pass.
+- [x] A version 1 and a version 2 database are brought to version 3 with nothing lost.
+- [x] Every key of `library.yaml` is read and written back, with the comments that explain them.
+- [x] A second qfoto on the same library says so and stops; a lock left by one that crashed does not block the next.
+- [x] When qfoto is done, the database is one file that opens from a read-only folder.
+- [x] A Python whose SQLite is older than 3.37 is told so in plain words.
 
 ## Context
 
@@ -37,7 +37,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: The tables and their versions
@@ -57,10 +57,16 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** A library can be made, opened to work on and opened to look at. Its database is the Schema's at version 3, word for word (a test compares them), and older versions are brought up in one transaction each. `library.yaml` holds every setting with what it means, keeps what other programs wrote, and names a setting that is wrong. A second qfoto is told so; a crash leaves no lock and loses nothing; when qfoto is done the database is one ordinary file that opens from a read-only folder.
+- **Files:** `src/qfoto/schema.py`, `data/schema/*.sql`, `config.py`, `months.py`, `files.py`, `errors.py`, `lock.py`, `database.py`, `library.py`; `tests/test_schema.py`, `test_config.py`, `test_library.py`.
+- **Errors:** YAML's "block or flow as it fits" put each setting in braces; each value is now written on its own.
+- **Verify:** `python -m pytest -q tests`: 40 passed; `python -m mypy`: no issues.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, one minor.**
+
+- *Minor:* the lock is the system's own (`flock`). A few network drives have none; work then goes on without it, as the code says.
 
 ## Notes
 
