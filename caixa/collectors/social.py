@@ -22,6 +22,7 @@ from caixa.box import Box
 from caixa.collectors import inputs
 from caixa.collectors.base import CollectorInfo, Preview, Progress, RunResult
 from caixa.collectors.options import defaults
+from caixa.parallel import MOST_WORKERS
 from caixa.social import facebook, instagram
 from caixa.social.model import Export
 
@@ -52,7 +53,7 @@ def _schema() -> dict[str, Any]:
             "workers": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 12,
+                "maximum": MOST_WORKERS,
                 "title": "Workers",
                 "description": "Pictures filed at once (default: the box's Workers setting).",
             },

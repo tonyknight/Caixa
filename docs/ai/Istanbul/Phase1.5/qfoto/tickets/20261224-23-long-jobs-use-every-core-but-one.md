@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Every core but one
 Files: `src/qfoto/parallel.py`, `src/qfoto/cli.py`, `tests/test_parallel.py`, `tests/big_library.py`, `docs/Using qfoto from another program.md`; the Requirements (D23).
@@ -47,7 +47,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T02: Caixa's Workers setting, and the rule
 Files: Caixa's `caixa/settings.py`, `caixa/collectors/pdfImport.py`, `caixa/collectors/social.py`, `tests/test_mail_service.py`, `AGENTS.md`.
 Verify: Caixa's tests of the setting and of what reads it.
-- [ ] done
+- [x] done
 
 ## Completion report
 

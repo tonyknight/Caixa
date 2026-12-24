@@ -74,13 +74,14 @@ def test_reading_is_refused_when_the_box_is_read_only(
 
 def test_the_workers_setting(service: Service) -> None:
     spec = settings.SCHEMA["properties"]["workers"]
-    assert spec["default"] == min(os.cpu_count() or 1, 12)
-    assert spec["minimum"] == 1 and spec["maximum"] == 12
+    cores = os.cpu_count() or 1
+    assert spec["default"] == max(1, cores - 1)
+    assert spec["minimum"] == 1 and spec["maximum"] == max(12, cores)
     assert service.call("settings.get")["values"]["workers"] == spec["default"]
     service.call("settings.set", {"values": {"workers": 3}})
     assert service.call("settings.get")["values"]["workers"] == 3
     with pytest.raises(ServiceError):
-        service.call("settings.set", {"values": {"workers": 13}})
+        service.call("settings.set", {"values": {"workers": max(12, cores) + 1}})
 
 
 def test_the_command_line_reads_and_says_what_it_read(
