@@ -6,21 +6,19 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (2)
+## In progress (1)
 
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 5/7
-- **20261224-14-the-metadata-panel-and-the-detail-view** The metadata panel and the detail view [medium]
-  - checkboxes: 3/9
 
 ## Blocked (4)
 
 - **20261224-17-serving-and-making-albums** Serving, and making albums [medium]
-  - depends on: 20261224-14-the-metadata-panel-and-the-detail-view, 20261224-15-smart-albums-and-albums (not yet marked blocked)
+  - depends on: 20261224-15-smart-albums-and-albums (not yet marked blocked)
 - **20261224-18-what-caixa-will-use** What Caixa will use [medium]
   - depends on: 20261224-15-smart-albums-and-albums, 20261224-17-serving-and-making-albums (not yet marked blocked)
 - **20261224-19-every-mode-end-to-end** Every mode, end to end [medium]
-  - depends on: 20261224-14-the-metadata-panel-and-the-detail-view, 20261224-15-smart-albums-and-albums, 20261224-16-the-map, 20261224-17-serving-and-making-albums, 20261224-18-what-caixa-will-use (not yet marked blocked)
+  - depends on: 20261224-15-smart-albums-and-albums, 20261224-16-the-map, 20261224-17-serving-and-making-albums, 20261224-18-what-caixa-will-use (not yet marked blocked)
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - depends on: 20261224-05-the-speed-trial, 20261224-19-every-mode-end-to-end (not yet marked blocked)
 
@@ -29,7 +27,7 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 - **20261224-15-smart-albums-and-albums** Smart albums and albums [medium]
 - **20261224-16-the-map** The map [medium]
 
-## Recently completed (last 10 of 13)
+## Recently completed (last 10 of 14)
 
 - **20261224-01-a-place-of-its-own-for-qfoto** A place of its own for qfoto (closed 2026-12-24)
 - **20261224-02-made-up-photos-a-small-family-and-a-very-large** Made-up photos: a small family and a very large library (closed 2026-12-24)
@@ -44,5 +42,5 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 
 ## Stats
 
-- Total: 21 tickets · 13 done · 6 todo · 2 in-progress · 0 blocked
+- Total: 21 tickets · 14 done · 6 todo · 1 in-progress · 0 blocked
 - By type: 17 feature · 2 chore · 1 spike · 1 bug
