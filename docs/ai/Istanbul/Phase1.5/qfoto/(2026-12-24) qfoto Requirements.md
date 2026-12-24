@@ -170,6 +170,12 @@ Words and `field:value` pairs, separated by spaces. A photo must match them all.
 | `-tag:Work` | not |
 
 - Capitals and accents make no difference: `sao` finds `São`.
+- A word finds the words that begin with it, so that photos appear as it is typed: `beach` finds
+  `beaches`. In quotes it is that word only. Signs between words make no difference.
+- Levels work for places and cameras as they do for tags: `place:Portugal/Lisbon`,
+  `camera:"Apple/iPhone 6"`. A `/` in front means from the top level only: `place:/Georgia` is the
+  country. The panels write a level only where the name alone would find other photos too.
+- A maker may be called by its first words: `camera:Nikon` finds `NIKON CORPORATION`.
 - A comma between values means either of them; in `area` it separates the four numbers. A value that
   itself holds a space or a comma is put in quotes. A `/` inside a tag's own name is written `\/`.
 - A photo dated only `1975` is found by `date:1975` and `date:1970..1979`, and not by `date:1975-07`.
