@@ -46,12 +46,12 @@ Current task: T01
 ### T01: The running exiftool, and the date a photo is filed by
 Files: `src/qfoto/exiftool.py`, `src/qfoto/metadata.py` (tags looked up by the Schema's names; the date), `src/qfoto/data/cx_value_sources.json` (the dates), `tests/test_exiftool.py`, `tests/test_metadata.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T02: What is in a folder: photos, videos, sidecars, and what is left
 Files: `src/qfoto/kinds.py` (a file's type, by its content), `src/qfoto/source.py`, `tests/test_source.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T03: Copying in
 Files: `src/qfoto/intake.py`, `src/qfoto/rows.py` (the database's rows for a photo), `src/qfoto/log.py`, `src/qfoto/parallel.py`, `tests/test_intake.py`.
