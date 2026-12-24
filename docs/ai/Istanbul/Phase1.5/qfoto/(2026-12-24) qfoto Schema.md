@@ -966,6 +966,6 @@ These run in qfoto's test suite.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | **Smart albums.** The gallery has them ("Missing location", "Beach, 1990s"), and the schema does not yet. What does a rule look like? | A table added by a forward-only migration, with each rule stored as readable JSON (field, comparison, value), so another program can run it. |
+| 1 | **Smart albums.** The gallery has them ("Missing location", "Beach, 1990s"), and the schema does not yet. What does a rule look like? | A table added by a forward-only migration: a name and the query as text, such as `date:1990..1999 beach`. A person can read it, and another program can run it. The briefing proposes the query's form. |
 | 2 | **Matching people.** One person can be written `Ana` in one tag and `Ana Silva` in another. | Store names as written. Caixa already matches names to identities; on its own, qfoto can gain an alias table later. |
 | 3 | **Precedence for camera fields** (section 6.4). They follow the general order, XMP first, although EXIF is where the camera wrote them. | Confirm. It matters only when a tool rewrote the camera's data in XMP, which is rare. |

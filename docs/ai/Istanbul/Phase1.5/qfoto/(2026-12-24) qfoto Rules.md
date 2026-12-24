@@ -43,7 +43,8 @@ When a rule seems to conflict with a principle, the principle wins.
 - **Repeatable.** The same files and settings give the same names, rows and thumbnails. Running
   anything again is safe.
 - **Files a browser can show.** A photo browsers can show is copied byte for byte. HEIC and camera RAW,
-  which most cannot, come in as a JPEG, and the original is left where it was.
+  which most cannot, come in as a JPEG, and the original is left where it was. The library never holds
+  a HEIC or RAW it took in.
 - **EXIF, IPTC and XMP agree.** Whatever writes metadata updates all three; whatever reads it merges
   them in one documented order.
 
@@ -315,7 +316,7 @@ The parser has its own table of at least 20 date strings, valid and invalid.
 | 3 | **Videos dated only in UTC.** `QuickTime:CreateDate` has no local time. Convert it with the computer's own time zone, or keep it as UTC? | Convert it only when the zone is known from the video itself; otherwise use the library's time zone, set once, so that the result does not depend on the computer. |
 | 4 | **PNG and WebP.** Take them in as they are? | Yes. Every current browser shows them. |
 | 5 | **Live Photos** (a HEIC with its MOV) and **RAW with JPEG** pairs. | Live Photo: file the JPEG and the MOV next to each other; linking them in the gallery can come later. RAW with JPEG: take the camera's JPEG and leave the RAW, rather than make a second JPEG of it. |
-| 6 | **TIFF**, common for scans, which most browsers cannot show. Convert it too? | Keep the TIFF, since a scan may be the only master, and show its large thumbnail in the gallery. |
+| 6 | **TIFF**, common for scans, which most browsers cannot show. Convert it too? | Yes, like HEIC and RAW: one rule for everything a browser cannot show, and the original is left where it was. |
 | 7 | **HEIC and RAW already in a Master Folder** that qfoto is pointed at. | Index them and leave them alone (section 1), and show their large thumbnail. |
-| 8 | **JPEG quality** for conversions. Messages use 85. | Higher here, about 95: this JPEG is the library's only copy of the photo. |
+| 8 | **JPEG quality** for conversions. Messages use 85. | Higher here, about 95, at full size and with the photo's own colour profile: this JPEG is the library's only copy of the photo. |
 | 9 | **How a RAW is turned into a JPEG.** | Use the full-size JPEG the camera put inside the RAW when there is one, since it looks as the camera meant; otherwise develop it with an open source library. |
