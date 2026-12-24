@@ -17,6 +17,9 @@ const TARGETS = {
   "Longest pause while smart albums are counted": [50, 150],
   "All thirty of them counted, at rest": null,
   "The next photo, from its neighbour": [100, 300],
+  "The map of all the photos, opened": null,
+  "Longest pause while the map moves": [50, 150],
+  "Longest pause while the map comes closer": [50, 150],
 };
 const [folder] = process.argv.slice(2).filter((word) => !word.startsWith("--"));
 const browser = await browserOf();
@@ -131,6 +134,35 @@ async function next() {
   return took;
 }
 
+/** Opens the map of all the photos, moves it and brings it closer: how long until it was drawn, and the
+ * longest pauses. */
+async function map() {
+  const { gallery } = qfoto;
+  const from = performance.now();
+  gallery.go({ view: "map", photo: "" });
+  const { map } = gallery;
+  while (map.frame || !map.chart.done || !map.chart.world.names) await new Promise((done) => setTimeout(done, 10));
+  const opened = performance.now() - from;
+  const pause = async (frames, step) => {
+    let longest = 0;
+    let last = await new Promise(requestAnimationFrame);
+    for (let k = 0; k < frames; k++) {
+      step(k);
+      const now = await new Promise(requestAnimationFrame);
+      longest = Math.max(longest, now - last);
+      last = now;
+    }
+    return longest;
+  };
+  map.look({ x: 0.47, y: 0.38, zoom: 5.4 });
+  await new Promise((done) => setTimeout(done, 1500));
+  const moved = await pause(150, () => map.pan(12, 5, false));
+  map.look({ x: 0.474, y: 0.383, zoom: 3 });
+  await new Promise((done) => setTimeout(done, 1500));
+  const closer = await pause(150, () => map.closer(0.04, undefined, undefined, false));
+  return [opened, moved, closer];
+}
+
 async function once(slow) {
   const page = await visit(browser, folder, { slow, before: watch });
   await page.waitForFunction(() => window.firstPhotos, null, { polling: 50 });
@@ -146,6 +178,7 @@ async function once(slow) {
   await page.waitForTimeout(1000);
   [took["Longest pause while smart albums are counted"], took["All thirty of them counted, at rest"]] = await page.evaluate(count);
   took["The next photo, from its neighbour"] = middle(await page.evaluate(next));
+  [took["The map of all the photos, opened"], took["Longest pause while the map moves"], took["Longest pause while the map comes closer"]] = await page.evaluate(map);
   await page.context().close();
   return took;
 }
