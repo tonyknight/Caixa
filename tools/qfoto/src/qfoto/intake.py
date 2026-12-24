@@ -141,6 +141,7 @@ def dry_run(
     find()
     root = Path(root)
     if not Library.exists(root):
+        Library.check_free(root)
         settled = config.new(**settings)
         return _Intake(root.resolve(), settled, None, move, pretend=True).run(
             Path(source), workers, progress, cancelled

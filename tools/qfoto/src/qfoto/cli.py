@@ -180,6 +180,7 @@ def _agreed() -> bool:
 def _open_or_make(root: Path) -> Library:
     if Library.exists(root):
         return Library.open(root)
+    Library.check_free(root)
     settings = {}
     found = language_found(root)
     if found and found != "en":

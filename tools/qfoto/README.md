@@ -202,6 +202,8 @@ photos keep their own names, the time zone for videos, whether imports copy or m
 - **HEIC, RAW and TIFF become JPEGs** at full size and high quality, upright, with their metadata and colours.
   Their originals are never removed, even in a move, and the import tells you where they are.
 - **It never writes into a photo you have,** and never deletes one from the library.
+- **It leaves other programs' libraries alone.** Where another program already keeps a `.qfoto` folder, it
+  says so and changes nothing.
 - **It reads the standard metadata:** EXIF, IPTC and XMP, and `.xmp` sidecars. When they disagree it follows
   one written order, and keeps the others for you to see. What a program keeps only in its own database,
   such as the names Apple Photos gives to faces, is not in the photos, and qfoto cannot see it: have that

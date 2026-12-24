@@ -5,9 +5,11 @@ from __future__ import annotations
 import os
 import shlex
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+from urllib.parse import quote
 
 from qfoto import __version__, config, database, schema
 from qfoto.errors import QfotoError
@@ -24,6 +26,7 @@ class Library:
         self.root = root.resolve()
         self.folder = self.root / FOLDER
         self.read_only = read_only
+        _only_ours(self.root)
         self._lock = None if read_only else Lock(self.folder / "lock")
         try:
             self.config = config.read(self.folder / "library.yaml")
@@ -76,17 +79,39 @@ class Library:
             raise QfotoError(f"There is no qfoto library in {root}.")
         return cls(root, read_only)
 
+    @staticmethod
+    def check_free(root: Path) -> None:
+        """Whether a new library can be made in a folder that has none: not where `.qfoto` holds
+        something already, unless it is only what qfoto itself had begun when it was stopped."""
+        _only_ours(root)
+        folder = root / FOLDER
+        maker, photos = _look(folder / "data" / "qfoto.db")
+        data = [path.name for path in _files_of(folder / "data" / "qfoto.db")]
+        if not photos and _holds(folder, ["data", "lock"]) and _holds(folder / "data", data):
+            return
+        if maker:
+            raise QfotoError(
+                f"The settings of the library in {root} are gone ({folder / 'library.yaml'}). Put the"
+                f" file back from a copy; or, to begin a new library, move {folder} away first."
+            )
+        raise QfotoError(
+            f"{folder} is there already, and qfoto did not make it. It is left as it is. Choose"
+            " another folder, or move that one away first."
+        )
+
     @classmethod
     def create(cls, root: Path | str, **settings: Any) -> Library:
         """Make a new library in a folder, which may already have photos in it."""
         root = Path(root)
         if cls.exists(root):
             raise QfotoError(f"There is already a qfoto library in {root}.")
+        cls.check_free(root)
         # A folder qfoto did not fill stays filed as its owner filed it, unless they say otherwise.
         settings.setdefault("file_undated", not _has_files(root))
         settled = config.new(**settings)
         folder = root / FOLDER
         (folder / "data").mkdir(parents=True, exist_ok=True)
+        _remove_database(folder / "data" / "qfoto.db")  # (one only begun)
         _new_database(folder / "data" / "qfoto.db", settled.library_id)
         config.write(folder / "library.yaml", settled)  # last: with it, the library exists
         return cls(root)
@@ -97,6 +122,7 @@ class Library:
         root = Path(root)
         if not cls.exists(root):
             raise QfotoError(f"There is no qfoto library in {root}.")
+        _only_ours(root)
         library = cls.__new__(cls)
         library.root = root.resolve()
         library.folder = library.root / FOLDER
@@ -152,6 +178,44 @@ class Library:
         trace: TracebackType | None,
     ) -> None:
         self.close()
+
+
+def _holds(folder: Path, names: list[str]) -> bool:
+    """Whether a folder has only these in it, or is not there."""
+    return not folder.is_dir() or set(os.listdir(folder)) <= {".DS_Store", *names}
+
+
+def _look(path: Path) -> tuple[str | None, bool]:
+    """Which program made a library, as its database says, and whether it has photos. The program is
+    "" when the tables are not a photo library's, and None when there is nothing to ask."""
+    if not path.is_file():
+        return None, False
+    # Not even SQLite's side files are left beside it. What is still only in them is asked for second.
+    for how in ("immutable=1", "mode=ro") if _files_of(path)[0].exists() else ("immutable=1",):
+        try:
+            with closing(sqlite3.connect(f"file:{quote(str(path))}?{how}", uri=True)) as asked:
+                tables = {name for (name,) in asked.execute("SELECT name FROM sqlite_master")}
+                if not tables:
+                    continue
+                if not {"cx_library", "cx_photo"} <= tables:
+                    return "", True
+                maker = asked.execute("SELECT created_by_app FROM cx_library").fetchone()
+                photos = asked.execute("SELECT 1 FROM cx_photo LIMIT 1").fetchone()
+                return maker and str(maker[0]), bool(photos)
+        except sqlite3.DatabaseError:
+            continue  # broken, or in use
+    return None, False
+
+
+def _only_ours(root: Path) -> None:
+    """Refuse a library that another program made, before anything in it is touched."""
+    maker, _photos = _look(root / FOLDER / "data" / "qfoto.db")
+    if maker not in (None, "qfoto"):
+        raise QfotoError(
+            f"The library in {root / FOLDER} was made by {maker or 'another program'}, not by qfoto,"
+            " and is left as it is. To have its photos in qfoto too, import them into another folder:"
+            f" qfoto import {shlex.quote(str(root))} --to <another folder>"
+        )
 
 
 def _new_database(path: Path, library_id: str) -> None:

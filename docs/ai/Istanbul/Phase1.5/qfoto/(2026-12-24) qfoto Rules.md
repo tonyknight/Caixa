@@ -137,6 +137,11 @@ there is one, and the **precision** (year, month, day, minute, second or sub-sec
 
 ## 5. Taking files in
 
+**Whose library it is.** A library is changed only by the program that made it, which its database names
+(`cx_library.created_by_app`). qfoto looks there before it writes anything, a lock too. It refuses a library
+of another program, and a `.qfoto` folder that has something in it and no `library.yaml`, unless that is
+only what qfoto itself had begun when it was stopped.
+
 **What is taken.**
 
 - Folders are read all the way down. Anything with a name starting with `.` anywhere in its path, and
