@@ -156,4 +156,4 @@ working on the library. A photo that fails does not end the work: it is in the r
 `.qfoto/data/qfoto.db` is an ordinary SQLite file, and any program may read it. The view
 `cx_photo_overview` has one line for each photo, and is a good place to begin. Only qfoto should write to
 it: what people make is also kept in `albums.yaml`, and the gallery has files of its own to keep in step.
-Its tables are described in the Schema.
+Its tables are described in the [Schema](<(2026-12-24) qfoto Schema.md>).

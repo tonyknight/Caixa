@@ -12,7 +12,7 @@ from qfoto import schema
 from qfoto.errors import QfotoError
 
 NOW = "2026-12-24T08:00:00.000Z"
-DOCUMENTS = Path(__file__).resolve().parents[3] / "docs/ai/Istanbul/Phase1.5/qfoto"
+DOCUMENTS = Path(__file__).resolve().parents[1] / "docs"
 
 
 def new(version: int = schema.VERSION) -> sqlite3.Connection:
@@ -183,8 +183,6 @@ def test_12_wrong_values_are_refused(values: dict[str, object]) -> None:
 
 
 def test_the_tables_are_word_for_word_the_schema_document() -> None:
-    found = list(DOCUMENTS.glob("*qfoto Schema.md"))
-    if not found:
-        pytest.skip("the Schema document is not beside this copy of qfoto")
-    blocks = re.findall(r"```sql\n(.*?)```", found[0].read_text("utf-8"), re.S)
+    [document] = DOCUMENTS.glob("*qfoto Schema.md")
+    blocks = re.findall(r"```sql\n(.*?)```", document.read_text("utf-8"), re.S)
     assert [b for b in blocks if "user_version" in b] == [schema.sql(v) for v in (1, 2, 3)]

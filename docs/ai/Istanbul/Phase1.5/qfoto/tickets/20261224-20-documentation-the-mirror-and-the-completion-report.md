@@ -69,7 +69,7 @@ README: the commands it names exist, its searches can be read, its links lead so
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
 
 ### T03: The mirror
 

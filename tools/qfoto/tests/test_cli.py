@@ -61,6 +61,7 @@ def test_import_makes_the_library_and_says_what_happened(
     said = capsys.readouterr().out
     assert "Making a new library" in said and "5 files copied" in said
     assert "5 with no date, in Undated" in said and "The log: " in said
+    assert said.endswith(f"The gallery: {root / 'index.html'}\n")
     assert len(list(root.glob("Undated/*.jpg"))) == 5
     assert main(words) == 0
     assert "Nothing taken in\n5 files skipped: duplicate" in capsys.readouterr().out
@@ -135,11 +136,13 @@ def test_scan_and_rebuild(
     assert main(["scan", str(root)]) == 0
     said = capsys.readouterr().out
     assert "Making a new library" in said and "1 file new" in said and "The log: " in said
+    assert said.endswith(f"The gallery: {root / 'index.html'}\n")
     assert (root / "index.html").exists() and (root / "one.jpg").exists()
     assert main(["scan", str(root)]) == 0
     assert capsys.readouterr().out == "Nothing has changed.\n"
     assert main(["rebuild", str(root)]) == 0
-    assert "1 file read again" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "1 file read again" in said and "The gallery: " in said
     (root / "nothing.jpg").write_bytes(b"\xff\xd8\xff")
     assert main(["scan", str(root)]) == 0  # nothing says what it is, nor can it be drawn
     assert "1 file has no picture" in capsys.readouterr().out

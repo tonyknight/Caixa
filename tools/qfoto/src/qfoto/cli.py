@@ -12,7 +12,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Callable, Iterator, Sequence
 
-from qfoto import __version__, intake, rebuild, scan, serve, video
+from qfoto import __version__, index, intake, rebuild, scan, serve, video
 from qfoto.errors import QfotoError
 from qfoto.intake import Result
 from qfoto.library import Library, language_found
@@ -152,7 +152,15 @@ def _import(chosen: argparse.Namespace) -> int:
         for one in result.of("transferred"):
             print(f"{one.source}  ->  {one.destination}")
     print(said(result))
+    if not chosen.dry_run:
+        _say_where(root)
     return 1 if result.failed_or_stopped else 0
+
+
+def _say_where(root: Path) -> None:
+    page = index.page(root)
+    if page:
+        print(f"The gallery: {page}")
 
 
 def _moves(library: Library, chosen: argparse.Namespace) -> bool:
@@ -195,6 +203,8 @@ def _scan(chosen: argparse.Namespace) -> int:
     with _progress("files") as (tell, cancelled), _open_or_make(chosen.folder) as library:
         report = scan.scan(library, workers=chosen.workers, progress=tell, cancelled=cancelled)
     print(scanned(report))
+    if report.log:  # (something changed)
+        _say_where(chosen.folder)
     return 1 if report.stopped or report.failed else 0
 
 
@@ -204,6 +214,7 @@ def _rebuild(chosen: argparse.Namespace) -> int:
             chosen.folder, workers=chosen.workers, progress=tell, cancelled=cancelled
         )
     print(scanned(report, again=True))
+    _say_where(chosen.folder)
     return 1 if report.stopped or report.failed else 0
 
 
