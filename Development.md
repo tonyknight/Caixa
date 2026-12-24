@@ -809,7 +809,7 @@ under the MIT License, developed here and mirrored to its own repository.
   `test_dependencies.py`, stale `.venv` entry points predating `social`, and hardcoded `PATH=/usr/bin:/bin` in
   `test_social_filing.py` hiding Homebrew `exiftool`).
 - **qfoto** (`Istanbul/Phase1.5/qfoto`, 2026-12-24) is built on `2026-Istanbul/Phase1.5-qfoto` (branched from
-  `working`), not yet merged: 533 Python tests and 119 of the gallery (in Node and in Chromium) passed. The
+  `working`), not yet merged: 562 Python tests and 119 of the gallery (in Node and in Chromium) passed. The
   speed trial (its ticket 05) is the maintainer's to judge, and settles the size of the thumbnails.
 - **Not yet tried on real data**: photos in qfoto, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,

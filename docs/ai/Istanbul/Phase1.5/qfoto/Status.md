@@ -6,12 +6,10 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (3)
+## In progress (2)
 
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 5/7
-- **20261224-22-a-library-that-another-program-made-is-left-alone** A library that another program made is left alone [high]
-  - checkboxes: 1/5
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - checkboxes: 8/11
 
@@ -24,20 +22,20 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 
 _No actionable todo tickets._
 
-## Recently completed (last 10 of 19)
+## Recently completed (last 10 of 20)
 
 - **20261224-01-a-place-of-its-own-for-qfoto** A place of its own for qfoto (closed 2026-12-24)
 - **20261224-02-made-up-photos-a-small-family-and-a-very-large** Made-up photos: a small family and a very large library (closed 2026-12-24)
 - **20261224-03-the-database-and-the-settings** The database and the settings (closed 2026-12-24)
 - **20261224-04-the-index-and-a-bare-gallery** The index and a bare gallery (closed 2026-12-24)
 - **20261224-21-exiftool-goes-on-when-qfoto-is-killed** exiftool goes on when qfoto is killed (closed 2026-12-24)
+- **20261224-22-a-library-that-another-program-made-is-left-alone** A library that another program made is left alone (closed 2026-12-24)
 - **20261224-06-dates-names-and-collisions** Dates, names and collisions (closed 2026-12-24)
 - **20261224-07-import-copy-move-duplicates-and-the-log** Import: copy, move, duplicates and the log (closed 2026-12-24)
 - **20261224-08-jpegs-from-heic-raw-and-tiff** JPEGs from HEIC, RAW and TIFF (closed 2026-12-24)
 - **20261224-09-reading-all-the-metadata** Reading all the metadata (closed 2026-12-24)
-- **20261224-10-thumbnails-video-stills-and-face-pictures** Thumbnails, video stills and face pictures (closed 2026-12-24)
 
 ## Stats
 
-- Total: 22 tickets · 19 done · 0 todo · 3 in-progress · 0 blocked
+- Total: 22 tickets · 20 done · 0 todo · 2 in-progress · 0 blocked
 - By type: 17 feature · 2 chore · 2 bug · 1 spike
