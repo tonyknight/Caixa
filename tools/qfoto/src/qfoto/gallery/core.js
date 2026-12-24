@@ -37,6 +37,10 @@
       document.head.append(script);
     });
 
+  /** Where `qfoto serve` takes changes of albums; nothing when they cannot be changed here, as when the
+   * page was opened from its folder. */
+  qfoto.changes = root.document?.querySelector('meta[name="qfoto-changes"]')?.content;
+
   // --- text ---
 
   const LETTERS = { ß: "ss", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", æ: "ae", œ: "oe", ı: "i" };

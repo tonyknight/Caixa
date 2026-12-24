@@ -24,13 +24,14 @@
       this.panel.before.push((panel) => this.albums.draw(panel));
       this.full = new qfoto.Full(store, said);
       this.info = new qfoto.Info(store, this.trees, this.full, { link, add, albums: (row) => this.albums.of(row) });
-      this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row) });
+      this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row), pick: qfoto.changes && (() => this.selected()) });
       this.detail = new qfoto.Detail(store, { to: (row) => this.open(row), close: () => this.close() });
       const world = new qfoto.World(".qfoto/gallery/app/world");
       this.map = new qfoto.MapView(store, world, { photos: (part) => this.here(part) });
       this.info.small = new qfoto.SmallMap(world, (at) => this.onMap(at));
       this.nothing = make("div.nothing", { hidden: true }, make("p", {}, "No photos match."), make("button.button", { type: "button", onclick: () => this.go({ q: "" }) }, "Show all photos"));
-      this.middle.append(this.map.element, this.nothing);
+      this.several = make("div.foot.several", { hidden: true });
+      this.middle.append(this.map.element, this.nothing, this.several);
       this.searching.append(this.box.element);
       this.body.prepend(this.panel.element);
       this.body.append(this.info.element);
@@ -122,6 +123,19 @@
       else setTimeout(count, 200);
     }
 
+    // --- several photos ---
+
+    /** Say how many are selected, and what can be done with them. */
+    selected() {
+      const n = this.grid.picked.size;
+      this.several.hidden = !n || this.state.view === "map";
+      if (!n) return;
+      this.several.replaceChildren(
+        make("p", { role: "status" }, n === 1 ? "1 photo selected" : `${qfoto.number(n)} photos selected`),
+        make("button.button", { type: "button", title: "Select none (Escape)", onclick: () => (this.grid.select([]), this.grid.focus()) }, "Clear"),
+      );
+    }
+
     // --- the map ---
 
     /** The photos, or the map in their place. */
@@ -134,6 +148,7 @@
       this.mapping.setAttribute("aria-pressed", String(is));
       grid.scroller.inert = is;
       this.order.hidden = this.size.parentNode.hidden = is;
+      this.selected();
       if (is && !this.detail.shown) map.element.focus({ preventScroll: true });
       // The links of the panels keep what is shown now: the photos, or the map.
       if (this.panel.parts) this.panel.draw();
@@ -243,8 +258,13 @@
     }
 
     key(event) {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.target.closest("input, textarea, select")) return;
+      if (event.defaultPrevented || event.altKey) return;
+      if (event.target.closest("input, textarea, select, dialog")) return;
+      if (event.metaKey || event.ctrlKey) {
+        const all = qfoto.changes && event.key.toLowerCase() === "a" && !this.detail.shown && this.state.view !== "map";
+        if (all) event.preventDefault(), this.grid.select(this.grid.rows);
+        return;
+      }
       if (this.keys(event)) event.preventDefault();
     }
 

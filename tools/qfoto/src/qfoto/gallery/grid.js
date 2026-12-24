@@ -14,12 +14,14 @@
 
   class Grid {
     /** `said`: the manifest. `open(row)` is called when a photo is opened, `choose(row)` when one
-     * is chosen. */
-    constructor(host, store, said, { open = () => {}, choose = () => {}, thumbs = ".qfoto/thumbs" } = {}) {
-      Object.assign(this, { store, said, open, choose, thumbs });
+     * is chosen, `pick()` when others are selected; without it, only one photo can be. */
+    constructor(host, store, said, { open = () => {}, choose = () => {}, pick = null, thumbs = ".qfoto/thumbs" } = {}) {
+      Object.assign(this, { store, said, open, choose, pick, thumbs });
       this.rows = new Uint32Array(0);
       this.height = 200;
       this.chosen = -1; // a place in `rows`
+      this.picked = new Set(); // rows: several photos selected, to do something with
+      this.stretch = null; // the first and last place of those Shift selected
       this.drawn = new Map(); // place -> its element
       this.spare = [];
       this.wanted = []; // photos whose thumbnails are still to be asked for
@@ -44,6 +46,7 @@
       const chosen = this.chosen >= 0 ? this.rows[this.chosen] : -1;
       this.rows = rows;
       this.chosen = chosen >= 0 ? rows.indexOf(chosen) : -1;
+      if (this.picked.size) this.select(keep ? rows.filter((row) => this.picked.has(row)) : []);
       this.lay();
       const place = row >= 0 ? rows.indexOf(row) : -1;
       this.clear();
@@ -213,6 +216,7 @@
       photo.style.height = `${high}px`;
       photo.className = store.video[row] ? "photo video" : "photo";
       if (place === this.chosen) photo.classList.add("chosen");
+      if (this.picked.has(row)) photo.classList.add("picked");
       photo.tabIndex = place === Math.max(0, this.chosen) ? 0 : -1;
       photo.href = `#photo=${store.mark(row)}`;
       photo.setAttribute("aria-label", this.label(row));
@@ -292,7 +296,7 @@
 
     label(row) {
       const day = qfoto.day(this.store.date[row]);
-      return `${this.store.video[row] ? "Video" : "Photo"}, ${day}, ${this.store.name(row)}`;
+      return `${this.store.video[row] ? "Video" : "Photo"}, ${day}, ${this.store.name(row)}${this.picked.has(row) ? ", selected" : ""}`;
     }
 
     // --- choosing one ---
@@ -300,7 +304,12 @@
     /** A click chooses a photo, two open it. On glass, where there is no pointer, one opens it. */
     clicked(event) {
       const photo = event.target.closest(".photo");
-      if (!photo || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (!photo) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey) {
+        if (!this.pick || event.type !== "click") return; // the browser's own: a new tab or window
+        event.preventDefault();
+        return event.shiftKey ? this.reach(photo.place) : this.turn(photo.place);
+      }
       event.preventDefault();
       this.take(photo.place);
       if (event.type === "dblclick" || event.pointerType === "touch") this.open(photo.row);
@@ -315,8 +324,55 @@
       this.drawn.get(place)?.classList.add("chosen");
     }
 
-    /** Choose the photo at a place, and tell. */
+    // --- selecting several ---
+
+    /** Select these, and no others. */
+    select(rows) {
+      this.picked = new Set(rows);
+      this.stretch = null;
+      this.redraw();
+    }
+
+    redraw() {
+      for (const photo of this.drawn.values()) {
+        photo.classList.toggle("picked", this.picked.has(photo.row));
+        photo.setAttribute("aria-label", this.label(photo.row));
+      }
+      this.photos.classList.toggle("several", this.picked.size > 0);
+      this.pick();
+    }
+
+    /** Add the photo at a place, or take it away. The one that was chosen before is the first. */
+    turn(place) {
+      const { rows, picked, chosen } = this;
+      if (!picked.size && chosen >= 0 && chosen !== place) picked.add(rows[chosen]);
+      if (!picked.delete(rows[place])) picked.add(rows[place]);
+      this.stretch = null;
+      this.go(place);
+      this.redraw();
+    }
+
+    /** Select all from the photo last chosen up to a place. */
+    reach(place) {
+      const { rows, picked } = this;
+      const from = this.stretch ? this.stretch[0] : Math.max(0, this.chosen);
+      const each = (to, what) => {
+        for (let k = Math.min(from, to); k <= Math.max(from, to); k++) what(rows[k]);
+      };
+      if (this.stretch) each(this.stretch[1], (row) => picked.delete(row));
+      each(place, (row) => picked.add(row));
+      this.stretch = [from, place];
+      this.go(place);
+      this.redraw();
+    }
+
+    /** Choose the photo at a place, and it alone, and tell. */
     take(place, focus = true) {
+      if (this.picked.size) this.select([]);
+      this.go(place, focus);
+    }
+
+    go(place, focus = true) {
       this.mark(place);
       this.reveal(place);
       if (focus) this.focus();
@@ -349,6 +405,8 @@
     key(event) {
       const { rows, layout, chosen } = this;
       if (!rows.length) return false;
+      if (this.pick && event.key.toLowerCase() === "x") return chosen >= 0 && (this.turn(chosen), true);
+      if (event.key === "Escape" && this.picked.size) return this.select([]), true;
       if (event.key === "Enter" || event.key === " ") return chosen >= 0 && (this.open(rows[chosen]), true);
       const screen = (by) => {
         const y = this.y + by * (this.high - 60);
@@ -366,8 +424,8 @@
       }[event.key];
       if (!to) return false;
       this.look();
-      const place = chosen < 0 && event.key.startsWith("Arrow") ? this.middle() : to();
-      this.take(Math.min(rows.length - 1, Math.max(0, place)));
+      const place = Math.min(rows.length - 1, Math.max(0, chosen < 0 && event.key.startsWith("Arrow") ? this.middle() : to()));
+      this.pick && event.shiftKey && chosen >= 0 ? this.reach(place) : this.take(place);
       return true;
     }
 

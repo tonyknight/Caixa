@@ -86,7 +86,7 @@ how many there are and what can be done with them.
 
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T04: Making and changing smart albums and albums in the gallery
 

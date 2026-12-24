@@ -1,10 +1,11 @@
 // A library in a real browser, opened from its folder. Used by every test here.
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { python } from "../gallery/load.mjs";
+import { PYTHON, QFOTO, python } from "../gallery/load.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -51,18 +52,35 @@ export async function library({ photos = 3000, pictures = 3, family = false } = 
   if (family) python("-c", IMPORT, join(folder, "family"), root);
   else python("tests/big_library.py", root, "--photos", String(photos), "--pictures", String(pictures));
   const browser = await browserOf();
+  const servers = [];
   return {
     root,
     address: pathToFileURL(join(root, "index.html")).href,
     browser,
     /** Close the pages a test opened: many at once are more than a small computer can hold. */
     tidy: () => Promise.all(browser.contexts().map((context) => context.close())),
+    /** Serve it with `qfoto serve`: the address, for `open(…, { at })`. */
+    async serve(...options) {
+      const server = spawn(PYTHON, ["-u", "-m", "qfoto", "serve", root, "--port", "0", ...options], { cwd: QFOTO });
+      servers.push(server);
+      return new Promise((resolve, reject) => {
+        let said = "";
+        server.stdout.on("data", (data) => {
+          const at = (said += data).match(/http:\/\/\S+/);
+          if (at) resolve(at[0]);
+        });
+        server.stderr.on("data", (data) => (said += data));
+        server.on("exit", () => reject(new Error(said)));
+      });
+    },
     async close() {
+      for (const server of servers) server.kill();
       await browser.close();
       rmSync(folder, { recursive: true, force: true });
     },
-    /** Open the gallery. The page must never complain, nor ask for anything outside its folder. */
-    async open(hash = "", options = {}) {
+    /** Open the gallery, from its folder or as it is served. The page must never complain, nor ask for
+     * anything from elsewhere. */
+    async open(hash = "", { at, ...options } = {}) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
       const page = await context.newPage();
       page.setDefaultTimeout(10000);
@@ -70,9 +88,9 @@ export async function library({ photos = 3000, pictures = 3, family = false } = 
       page.on("pageerror", (error) => page.complaints.push(String(error)));
       page.on("console", (message) => message.type() === "error" && page.complaints.push(message.text()));
       page.on("request", (request) => {
-        if (!request.url().startsWith(pathToFileURL(root).href)) page.complaints.push(`asked for ${request.url()}`);
+        if (!request.url().startsWith(at || pathToFileURL(root).href)) page.complaints.push(`asked for ${request.url()}`);
       });
-      await page.goto(this.address + hash);
+      await page.goto((at || this.address) + hash);
       if (options.javaScriptEnabled !== false) await page.waitForFunction(() => window.qfoto?.gallery);
       return page;
     },
