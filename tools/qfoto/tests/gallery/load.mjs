@@ -47,7 +47,7 @@ export function storeOf(photos) {
     piece.place.push(put(piece.places, photo.place));
     piece.camera.push(put(piece.cameras, photo.camera));
     piece.event.push(put(piece.events, photo.event));
-    piece.text.push(qfoto.words(photo.text ?? ""));
+    piece.text.push(qfoto.words(photo.text ?? "") + (photo.other ? `|${qfoto.words(photo.other)}` : ""));
     piece.mark += photo.mark ?? String(row + 1).padStart(16, "0");
     if (photo.video) piece.videos.push(row);
     if (photo.long) piece.long.push(row, photo.long);

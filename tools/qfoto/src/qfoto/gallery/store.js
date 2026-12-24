@@ -40,7 +40,7 @@
       this.latitude = many(Float32Array).fill(NaN);
       this.longitude = many(Float32Array).fill(NaN);
       this.names = new Array(count); // of files, shortened (see `name`)
-      this.text = new Array(count); // caption, headline and source, as they are searched
+      this.texts = []; // for each piece, its photos' captions, and after a `|` other texts, as searched
       this.marks = []; // the original fingerprints, 16 letters each, a string for each piece
       this.starts = []; // the row each piece begins at
       this.who = new Many(count); // people
@@ -75,8 +75,8 @@
       for (let k = 0; k < n; k++) {
         this.shape[from + k] = piece.shape[k] / 1000 || 4 / 3;
         this.names[from + k] = piece.name[k];
-        this.text[from + k] = piece.text[k];
       }
+      this.texts.push(piece.text);
       for (const k of piece.videos) this.video[from + k] = 1;
       for (let k = 0; k < piece.long.length; k += 2) this.long.set(from + piece.long[k], piece.long[k + 1]);
       for (let k = 0; k < piece.at.length; k += 3) {

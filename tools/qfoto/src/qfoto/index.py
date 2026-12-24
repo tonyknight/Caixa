@@ -26,12 +26,12 @@ from qfoto.months import MONTHS
 from qfoto.thumbnails import LARGE, SMALL
 from qfoto.words import fold, words
 
-VERSION = 1  # of these files' form
+VERSION = 2  # of these files' form
 PIECE = 5000  # photos in a piece of the index
 FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
 SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
-SCRIPTS = ("store", "layout", "grid")  # core comes before them, gallery after
+SCRIPTS = ("query", "store", "search", "tree", "suggest", "layout", "grid")  # core comes before them, gallery after
 
 
 def write(library: Library, changed: Iterable[int] | None = None) -> int:
@@ -191,7 +191,7 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         piece["place"].append(places.of(place) if any(place) else -1)
         piece["camera"].append(cameras.of(camera) if any(camera) else -1)
         piece["event"].append(events.of(event) if event else -1)
-        piece["text"].append(words(" ".join(filter(None, texts))))
+        piece["text"].append(_text(*texts))
         marks.append((mark or "").ljust(MARK, "-")[:MARK])
         if kind == "video":
             videos.append(row)
@@ -210,6 +210,13 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         "folders": folders.values, "places": places.values, "cameras": cameras.values,
         "events": events.values, "names": names.values, "paths": paths.values,
     }  # fmt: skip
+
+
+def _text(caption: str | None, *others: str | None) -> str:
+    """The caption as it is searched, then a `|` and the headline and source. A caption of signs only
+    is a space, so that it is not taken for none."""
+    rest = words(" ".join(filter(None, others)))
+    return (words(caption or "") or (" " if caption else "")) + (f"|{rest}" if rest else "")
 
 
 def date_number(taken: str | None) -> int:
