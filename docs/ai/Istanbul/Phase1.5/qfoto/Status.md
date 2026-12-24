@@ -6,17 +6,13 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (2)
+## In progress (1)
 
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 5/7
-- **20261224-12-the-query** The query [medium]
-  - checkboxes: 3/9
 
-## Blocked (8)
+## Blocked (7)
 
-- **20261224-13-the-left-panel-the-search-box-and-the-address** The left panel, the search box and the address [medium]
-  - depends on: 20261224-12-the-query (not yet marked blocked)
 - **20261224-14-the-metadata-panel-and-the-detail-view** The metadata panel and the detail view [medium]
   - depends on: 20261224-13-the-left-panel-the-search-box-and-the-address (not yet marked blocked)
 - **20261224-15-smart-albums-and-albums** Smart albums and albums [medium]
@@ -32,11 +28,11 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - depends on: 20261224-05-the-speed-trial, 20261224-19-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (0)
+## Up next (1)
 
-_No actionable todo tickets._
+- **20261224-13-the-left-panel-the-search-box-and-the-address** The left panel, the search box and the address [medium]
 
-## Recently completed (last 10 of 10)
+## Recently completed (last 10 of 11)
 
 - **20261224-01-a-place-of-its-own-for-qfoto** A place of its own for qfoto (closed 2026-12-24)
 - **20261224-02-made-up-photos-a-small-family-and-a-very-large** Made-up photos: a small family and a very large library (closed 2026-12-24)
@@ -51,5 +47,5 @@ _No actionable todo tickets._
 
 ## Stats
 
-- Total: 20 tickets · 10 done · 8 todo · 2 in-progress · 0 blocked
+- Total: 20 tickets · 11 done · 8 todo · 1 in-progress · 0 blocked
 - By type: 17 feature · 2 chore · 1 spike
