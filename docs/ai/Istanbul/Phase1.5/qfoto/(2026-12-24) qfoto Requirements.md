@@ -438,7 +438,9 @@ Each item becomes a ticket, in this order. Each stage ends with something the ma
 4. **The index and a bare gallery:** the data files, and the grid that draws only what is on the screen,
    from the folder (D16, R4).
 5. **The speed trial:** measure loading, scrolling and thumbnails, fast and slowed; tune; settle the
-   thumbnail sizes and the targets. **The maintainer looks here before the work goes on.**
+   thumbnail sizes and the targets. The maintainer said on 2026-12-24 to go on with the other tickets
+   meanwhile, and will judge the trial on return: this ticket stays open until then, and the project is
+   not finished without it.
 
 **Stage 2. Taking photos in**
 

@@ -1,13 +1,13 @@
 ---
 id: 20261224-05-the-speed-trial
-title: "The speed trial"
+title: The speed trial
 type: spike
 priority: high
 status: todo
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-04-the-index-and-a-bare-gallery
@@ -50,3 +50,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-24
+The maintainer lifted the stop here on 2026-12-24 ("work on all the tickets… will conduct the speed test when I return"). Tickets 06, 10 and 12 no longer wait for this one; ticket 20 does.

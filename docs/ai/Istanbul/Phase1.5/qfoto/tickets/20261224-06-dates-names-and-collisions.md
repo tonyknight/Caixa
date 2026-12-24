@@ -12,7 +12,6 @@ parent:
 depends_on:
 - 20261224-02-made-up-photos-a-small-family-and-a-very-large
 - 20261224-03-the-database-and-the-settings
-- 20261224-05-the-speed-trial
 subtasks: []
 ---
 ## Description

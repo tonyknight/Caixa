@@ -10,6 +10,7 @@ closed:
 notes: ""
 parent:
 depends_on:
+- 20261224-05-the-speed-trial
 - 20261224-19-every-mode-end-to-end
 subtasks: []
 ---

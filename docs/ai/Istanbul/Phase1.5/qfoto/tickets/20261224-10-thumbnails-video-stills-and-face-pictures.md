@@ -10,7 +10,6 @@ closed:
 notes: ""
 parent:
 depends_on:
-- 20261224-05-the-speed-trial
 - 20261224-08-jpegs-from-heic-raw-and-tiff
 - 20261224-09-reading-all-the-metadata
 subtasks: []
