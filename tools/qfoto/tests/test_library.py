@@ -18,7 +18,9 @@ from qfoto.library import Library
 def test_a_new_library_has_its_folder_settings_and_database(tmp_path: Path) -> None:
     with Library.create(tmp_path / "Photos") as library:
         assert library.database.execute("PRAGMA foreign_keys").fetchone() == (1,)
-        row = library.database.execute("SELECT library_id, schema_version, created_by_app FROM cx_library").fetchone()
+        row = library.database.execute(
+            "SELECT library_id, schema_version, created_by_app FROM cx_library"
+        ).fetchone()
         assert row == (library.config.library_id, schema.VERSION, "qfoto")
     folder = tmp_path / "Photos" / ".qfoto"
     assert (folder / "library.yaml").is_file()
@@ -64,7 +66,9 @@ def test_a_crash_leaves_no_lock_behind_and_loses_nothing(tmp_path: Path) -> None
     )
     assert subprocess.run([sys.executable, "-c", program, str(tmp_path)]).returncode == 9
     with Library.open(tmp_path) as library:
-        assert library.database.execute("SELECT person_name FROM cx_person").fetchall() == [("Rosa",)]
+        assert library.database.execute("SELECT person_name FROM cx_person").fetchall() == [
+            ("Rosa",)
+        ]
     assert sorted(p.name for p in (tmp_path / ".qfoto" / "data").iterdir()) == ["qfoto.db"]
 
 

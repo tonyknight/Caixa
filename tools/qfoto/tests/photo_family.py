@@ -62,8 +62,14 @@ def draw(seed: str, size: tuple[int, int] = SIZE) -> Image.Image:
         part = y / h
         pen.line([(0, y), (w, y)], fill=tuple(int(a + (b - a) * part) for a, b in zip(top, low)))
     for _ in range(6):
-        x, y, r = chance.randrange(w), chance.randrange(h // 2, h), chance.randrange(w // 12, w // 4)
-        pen.ellipse([x - r, y, x + r, y + r], fill=tuple(chance.randrange(40, 200) for _ in range(3)))
+        x, y, r = (
+            chance.randrange(w),
+            chance.randrange(h // 2, h),
+            chance.randrange(w // 12, w // 4),
+        )
+        pen.ellipse(
+            [x - r, y, x + r, y + r], fill=tuple(chance.randrange(40, 200) for _ in range(3))
+        )
     pen.rectangle([0, 0, w, h // 16], fill=BLUE)
     cx, cy, fw, fh = FACE[0] * w, FACE[1] * h, FACE[2] * w * 0.8, FACE[3] * h * 0.8
     pen.ellipse([cx - fw / 2, cy - fh / 2, cx + fw / 2, cy + fh / 2], fill=SKIN)
@@ -90,7 +96,11 @@ def region(orientation: int, stored: tuple[int, int]) -> dict[str, Any]:
     return {
         "AppliedToDimensions": {"W": stored[0], "H": stored[1], "Unit": "pixel"},
         "RegionList": [
-            {"Area": {"X": x, "Y": y, "W": w, "H": h, "Unit": "normalized"}, "Name": NAMED, "Type": "Face"}
+            {
+                "Area": {"X": x, "Y": y, "W": w, "H": h, "Unit": "normalized"},
+                "Name": NAMED,
+                "Type": "Face",
+            }
         ],
     }
 
@@ -172,7 +182,11 @@ def dng(image: Image.Image, embedded: bool) -> bytes:
 
 
 def _ffmpeg(path: Path, seed: int) -> None:
-    codec = ["-c:v", "mjpeg"] if path.suffix.lower() == ".avi" else ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+    codec = (
+        ["-c:v", "mjpeg"]
+        if path.suffix.lower() == ".avi"
+        else ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+    )
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size=320x240:rate=10:duration={1 + seed / 10}",
          *codec, "-threads", "1", "-fflags", "+bitexact", "-flags:v", "+bitexact", "-map_metadata", "-1", str(path)],
@@ -233,7 +247,9 @@ def build(folder: Path) -> Family:
         if tags:
             said.append({"SourceFile": str(path), **tags})
         if "sidecar" in entry:
-            said.append({"SourceFile": str(folder / entry["sidecar"]["name"]), **entry["sidecar"]["tags"]})
+            said.append(
+                {"SourceFile": str(folder / entry["sidecar"]["name"]), **entry["sidecar"]["tags"]}
+            )
     _say(folder, said)
     short = folder / "Broken/cut short.jpg"
     short.write_bytes(short.read_bytes()[:-9000])
@@ -289,7 +305,9 @@ def _turn_heic(data: bytes, quarters: int) -> bytes:
     properties = box(b"iprp", *meta, 12)
     every = box(b"ipco", *properties)
     owners = box(b"ipma", *properties)
-    assert data[owners[0] + 8] == 0 and data[owners[0] + 11] & 1 == 0  # short item and property numbers
+    assert (
+        data[owners[0] + 8] == 0 and data[owners[0] + 11] & 1 == 0
+    )  # short item and property numbers
     count, at = 0, every[0] + 8
     while at < every[1]:
         count, at = count + 1, at + int.from_bytes(data[at : at + 4], "big")
@@ -300,7 +318,9 @@ def _turn_heic(data: bytes, quarters: int) -> bytes:
     out[first + 1 + has : first + 1 + has] = bytes([0x80 | (count + 1)])
     out[every[1] : every[1]] = struct.pack(">I4sB", 9, b"irot", quarters)
     for start, more in ((meta[0], 10), (properties[0], 10), (every[0], 9), (owners[0] + 9, 1)):
-        out[start : start + 4] = (int.from_bytes(out[start : start + 4], "big") + more).to_bytes(4, "big")
+        out[start : start + 4] = (int.from_bytes(out[start : start + 4], "big") + more).to_bytes(
+            4, "big"
+        )
     # The picture itself moved by ten bytes: say so where it is (one item, one base offset).
     assert data[places[0] + 8 : places[0] + 16] == bytes([0, 0, 0, 0, 0x44, 0x40, 0, 1])
     base = places[0] + 20

@@ -38,13 +38,23 @@ def test_every_photo_of_the_list_is_there(family: Family) -> None:
 def test_one_photo_has_all_67_tags(family: Family) -> None:
     assert sum(len(names.split()) for names in TAGS.values()) == 67
     ran = subprocess.run(
-        ["exiftool", "-j", "-G0", "-n", str(family["Camera/IMG_0001.JPG"])], capture_output=True, check=True
+        ["exiftool", "-j", "-G0", "-n", str(family["Camera/IMG_0001.JPG"])],
+        capture_output=True,
+        check=True,
     )
     has = set(json.loads(ran.stdout)[0])
-    assert [f"{group}:{tag}" for group, names in TAGS.items() for tag in names.split() if f"{group}:{tag}" not in has] == []
+    assert [
+        f"{group}:{tag}"
+        for group, names in TAGS.items()
+        for tag in names.split()
+        if f"{group}:{tag}" not in has
+    ] == []
 
 
-@pytest.mark.parametrize("name", [f"Faces/face {n}.jpg" for n in range(1, 9)] + ["Faces/turned.tif", "Camera/IMG_0003.HEIC"])
+@pytest.mark.parametrize(
+    "name",
+    [f"Faces/face {n}.jpg" for n in range(1, 9)] + ["Faces/turned.tif", "Camera/IMG_0003.HEIC"],
+)
 def test_a_turned_photo_shows_its_face_in_the_same_place(family: Family, name: str) -> None:
     if name.endswith("HEIC"):
         import pi_heif
@@ -60,6 +70,8 @@ def test_a_turned_photo_shows_its_face_in_the_same_place(family: Family, name: s
 def test_the_same_script_gives_the_same_photos(family: Family, tmp_path: Path) -> None:
     def marks(folder: Path) -> dict[str, str]:
         files = [p for p in folder.rglob("*") if p.is_file()]
-        return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+        return {
+            str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files
+        }
 
     assert marks(build(tmp_path).folder) == marks(family.folder)

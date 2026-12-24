@@ -38,7 +38,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The small family
 Files: `tests/photos/family.json` (what each photo contains, and where it should end), `tests/photo_family.py` (draws and writes them: Pillow, exiftool, FFmpeg, and a small DNG writer), `tests/photos/flat.heic`, `tests/photos/turned.heic` (drawn by the same script, kept because no HEIC writer can be relied on), `tests/conftest.py`, `tests/test_photo_family.py`.
@@ -48,7 +48,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T02: The very large library
 Files: `tests/big_library.py` (a library of any size with its database, thumbnails and some originals; a command of its own), `tests/test_big_library.py`.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ## Completion report
 

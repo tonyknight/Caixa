@@ -23,16 +23,22 @@ def test_a_new_file_holds_every_key_and_explains_them(tmp_path: Path) -> None:
         "month_language", "photo_types", "convert_types", "video_types", "handling", "duplicates",
         "time_zone_policy", "time_zone", "file_undated",
     }  # fmt: skip
-    assert raw["time_zone"] == "Europe/Lisbon" and raw["handling"] == "copy" and raw["config_version"] == 3
+    assert (
+        raw["time_zone"] == "Europe/Lisbon"
+        and raw["handling"] == "copy"
+        and raw["config_version"] == 3
+    )
     assert text.count("#") > 10
     assert config.read(path) == settings
 
 
 def test_changed_and_unknown_keys_come_back(tmp_path: Path) -> None:
     path = tmp_path / "library.yaml"
-    settings = config.new(time_zone="UTC", naming="original", month_language="pt", file_undated=False)
+    settings = config.new(
+        time_zone="UTC", naming="original", month_language="pt", file_undated=False
+    )
     settings.overrides = {"video": {"naming": "date", "handling": "copy"}}
-    settings.other = {"from_another_program": {"a": [1, 2]}, "note": "São João: \"quoted\""}
+    settings.other = {"from_another_program": {"a": [1, 2]}, "note": 'São João: "quoted"'}
     config.write(path, settings)
     again = config.read(path)
     assert again == settings
