@@ -92,7 +92,7 @@ one's own photos, on a Mac, in Safari and Firefox too.
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_mirror.py`
 
-- [ ] done
+- [x] done
 
 ### T05: The project verify command and the completion report
 

@@ -14,6 +14,7 @@ together.
 - [Phase 1.5 - PDF: Documents](#phase-15---pdf-documents-2026-11-24-to-2026-11-30)
 - [Social: Facebook and Instagram posts](#social-facebook-and-instagram-posts-2026-12-10)
 - [PerfPhaseA: Python, SQLite, rendering and UI performance](#perfphasea-python-sqlite-rendering-and-ui-performance-2026-12-10)
+- [qfoto: photos](#qfoto-photos-2026-12-24)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -100,6 +101,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-02 | Round two, from the maintainer's live use of the box with the real 2,100 PDFs: one identity system (a PDF author is a name found for an identity, not a second kind of thing), Business only as a category, the PDF page as a list of documents. Six more tickets (17 to 22 of the project). |
 | 2026-12-10 | A hot fix on `working` readies the left bar (Identities, Categories, Collections, all folding; a Social group). Then `Istanbul/Social`: Facebook and Instagram posts as a domain of the box, planned with the maintainer and built in a day, 15 tickets on `2026-Istanbul/Social`, tested on synthetic exports; waiting for the maintainer's real exports. |
 | 2026-12-10 → 12-11 | `Istanbul/PerfPhaseA`: 11 tickets on `2026-Istanbul/PerfPhaseA` (branched from `working`) eliminating Python, SQLite, rendering, attachment filing, parser, PDF/OCR, AI, HTTP server, and UI bottlenecks while keeping HTML templates (`LAYOUT = 2`) and Chattr standalone. Synthetic benchmark shows `16.30x` faster document linking, `4.57x` faster 3-page incremental rebuild, `6.93x` faster `list_names`, and zero regressions across all stages. |
+| 2026-12-24 | `Istanbul/Phase1.5/qfoto`: photos get a tool of their own, planned with the maintainer and built in a day, 21 tickets on `2026-Istanbul/Phase1.5-qfoto`, tested on made-up photos, 200,000 of them for speed; waiting for the maintainer's speed trial and real photos. |
 
 ---
 
@@ -613,6 +615,55 @@ Measured with `.venv/bin/python tests/perf_benchmark.py --people 600 --threads 2
 - **Symlinked `TMPDIR` on macOS hides PNG intermediates from Tesseract.** Resolving `TMPDIR` via `os.path.realpath`
   prevents `ocrmypdf`/Leptonica errors when `/tmp` is symlinked to `/private/tmp`.
 
+## qfoto: photos (2026-12-24)
+
+Project files: [`docs/ai/Istanbul/Phase1.5/qfoto/`](docs/ai/Istanbul/Phase1.5/qfoto/). The tool:
+[`tools/qfoto/`](tools/qfoto/).
+
+### What we set out to do
+
+Photos are where a family's story is, and the best of it is in their metadata: who, where, what was
+happening, written there by someone over years. We found no open source tool that puts that first *and*
+leaves something an heir can open with nothing installed. An open source project should not send its users to a paid app
+for it either. So qfoto is to photos what Chattr is to messages: a tool of its own, useful without Caixa,
+under the MIT License, developed here and mirrored to its own repository.
+
+### What was built
+
+- **A Master Folder** of photos and videos filed by date, each copy checked byte for byte. HEIC, RAW and
+  TIFF come in as JPEG; their originals are never removed. `import`, `scan`, `rebuild` and `serve`.
+- **Everything the standard metadata says** (67 tags of EXIF, IPTC and XMP, sidecars, the nested tags of six
+  programs, face regions) in an SQLite database described column by column. Where sources disagree, one
+  order decides and the others are kept.
+- **A static gallery,** in Nord, light and dark: narrowing down on the left, metadata on the right, the
+  photos between, a detail view and a map of its own. One query, in the page's address, runs the panels,
+  the search box, smart albums, the map and links from elsewhere.
+- **The same gallery served,** where smart albums and albums can be made and changed.
+- **What Caixa will build on:** lasting links to a photo, pictures of faces, a file that says which names
+  are one person and where their page is, and Python calls.
+
+### What building it taught us
+
+- **Speed first, and measured.** The first five tickets built the made-up library of 200,000 photos and a
+  bare gallery, before any feature. Later tickets measured again, and several found something: sorting
+  by comparing, joining text in the browser, drawing what cannot be seen yet, a map drawn twice in one
+  frame.
+- **Slow the computer down.** Most of these passed at full speed. With the browser slowed six times, they
+  showed as what would hold up an older laptop.
+- **A page can only be so tall.** Browsers stop short of what 200,000 large photos need; the grid keeps the
+  difference itself.
+- **Stop it everywhere.** The import's test ends the process before and after each step, 36 cases, and runs
+  it again. It found a sidecar left behind by a move, and faces never made.
+- **A helper outlives its parent.** exiftool processes went on after a killed test run; after some hours of
+  work there were 700. Each one now looks whether the qfoto that started it is still there.
+- **What is only in the database is lost with it.** Writing down "the database can be made again" and then
+  testing it found the one thing that could not: the first fingerprint of a photo edited elsewhere.
+- **Run it all somewhere else.** The project's whole verify command, in an environment without one optional
+  package and beside Chattr's tests, found what each ticket's own runs had not: tests that cannot live beside
+  another tool's, and an error in the map when the window changes its size at the wrong moment.
+- **An outside check sees more.** After every screen had been looked at, an accessibility checker still found
+  white on Nord's own blue too faint, and photos off the screen read aloud.
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -757,7 +808,10 @@ Measured with `.venv/bin/python tests/perf_benchmark.py --people 600 --threads 2
   were fixed and re-verified while the other three reflect environment state (`caixa/.venv` leftover scanned by
   `test_dependencies.py`, stale `.venv` entry points predating `social`, and hardcoded `PATH=/usr/bin:/bin` in
   `test_social_filing.py` hiding Homebrew `exiftool`).
-- **Not yet tried on real data**: Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
+- **qfoto** (`Istanbul/Phase1.5/qfoto`, 2026-12-24) is built on `2026-Istanbul/Phase1.5-qfoto` (branched from
+  `working`), not yet merged: 533 Python tests and 119 of the gallery (in Node and in Chromium) passed. The
+  speed trial (its ticket 05) is the maintainer's to judge, and settles the size of the thumbnails.
+- **Not yet tried on real data**: photos in qfoto, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
@@ -780,7 +834,11 @@ Items to plan into future projects. Each names where it came from.
   instructions, using the dry run's preview to compare.
 - Financial transactions from statements and bills, cheques linked to bills (the PDF draft's phase
   7); other document formats, each with its own collector (Phase 1.5 - PDF).
-- Photos and home videos as their own domain; Obsidian vaults (Stage 1.5).
+- **Photos in the box**: the project after qfoto, not yet named. `caixa` imports photos through qfoto, their
+  people are matched to identities, and identities, days and the box's index lead to the gallery and back.
+- Obsidian vaults (Stage 1.5).
+- For qfoto, later: writing metadata and deleting from the gallery; the other pages of a multi-page TIFF;
+  the page noticing new photos by itself; sharing it on the home network.
 - **Person page redesign**: the calendar at the top is a stopgap (Phase 1.5, `20261123-02`).
 - Further message sources: Slack, Telegram, Google Chat (Phase 1).
 - Stage 2: the search index, the personal model and the heirs' "Ask" experience.
@@ -830,7 +888,8 @@ Items to plan into future projects. Each names where it came from.
   recipient not recorded" for iMessages that name nobody; the sign-in link valid until Caixa stops;
   original HEIC/PNG not kept beside the JPEG; voicemail audio at 16 kbit/s; three undo snapshots.
 - Real-data trials still to do: WhatsApp, Instagram, a vCard, faster-whisper, Windows, and the
-  Chattr mirror (it needs the `CHATTR_MIRROR_TOKEN` secret and runs on every push to `main`).
+  mirrors of Chattr and qfoto (they need the `CHATTR_MIRROR_TOKEN` and `QFOTO_MIRROR_TOKEN` secrets and run on
+  every push to `main`).
 
 ## Next
 

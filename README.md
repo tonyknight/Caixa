@@ -161,7 +161,12 @@ attachment of their own database, never by writing into each other.
   .caixa/          Caixa's own working files: the databases, logs, working copies
 ```
 
-Photos and video will be their own domain with their own tool: a later project.
+**Photos and video are their own domain, with their own tool: [qfoto](tools/qfoto/).** It files them by
+date into one folder, reads everything their metadata says (captions, people and their faces, nested
+tags, events, places) into a readable database, and draws a gallery with smart albums and a map that
+opens from the folder with nothing running. It works on its own today, without Caixa, and is under the
+MIT License, so that anyone can use it for their photos alone. Bringing its photos into a box, with the
+people in them matched to the box's identities, is the project after it.
 
 ## Part 2: A personal model
 
@@ -251,6 +256,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **PDF documents** (Phase 1.5 - PDF): import, OCR of scans, validation, archival names by year and author, reading by a local model with checked evidence, review and corrections, tags, search by words and by meaning, Ask with checked citations, documents on person pages | Built, tested on a synthetic family of PDFs and in a real browser; to be tried by the maintainer on a Mac with real documents |
 | **PDF maintenance** (Istanbul/PDF-Maintenance): a Maintenance tab with two jobs: name leftover PDFs (look for names, review in groups with evidence, rename and import in one step) and improve the PDFs already in Caixa (OCR, summaries tried before kept, search by meaning, by identity, with every worker) | Built, tested on synthetic PDFs and in a real browser; to be tried by the maintainer on a copy of the real library |
 | **Social posts** (Istanbul/Social): Facebook and Instagram exports, only the owner's own photo and video posts, albums and stories (no statuses, link-shares, reshares, comments or likes); each picture filed once by its post's date with the date and place inside; friends, followers and tags matched to identities; a Social section in the left bar with each platform's dashboard, Posts, Photos by album, Videos and Friends or Followers; posts in the find box and on identity pages | Built, tested on synthetic exports shaped as the maintainer's export guide describes, and in a real browser from disk, served and read-only; to be tried by the maintainer on real exports and in Safari |
+| **Photos and video** (Istanbul/Phase1.5/qfoto): [qfoto](tools/qfoto/), a tool of its own: import, scan and rebuild; HEIC, RAW and TIFF as JPEG; all of the standard metadata; a gallery from the folder or served, with search, smart albums, albums and a map; links, faces and Python calls for other programs | Built, tested on made-up photos and at 200,000 of them in a real browser; to be tried by the maintainer on real photos, and in Safari and Firefox. Not yet part of a box |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
 | **Browser interface**: create a box, import wizard, jobs, people, browse, settings, Clean mail and Sort mail | Built, and tested in a real browser against the real `caixa serve` |
@@ -260,7 +266,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **Search inside messages and mail** (full text, from the find box and an identity's page) | Built |
 | **Personal model, the heirs' "Ask" experience** | Planned |
 | **Read-only** (`caixa serve --read-only`: no tool on any page, every change refused), **Presentation mode** on its own port, **Docker image** | Read-only built; the rest planned |
-| **More sources** (Twitter/X next; Slack, Telegram, Google Chat, photos, other document formats) | Planned |
+| **More sources** (Twitter/X next; Slack, Telegram, Google Chat, photos in the box, other document formats) | Planned |
 | **Windows** | Untested |
 
 The known gaps of the collectors (for example, that iMessage attachments still in iCloud cannot be
@@ -268,7 +274,8 @@ fetched) are listed in [`docs/Documentation/Collector.md`](docs/Documentation/Co
 Each project's briefing, requirements and ticket history are in
 [`docs/ai/Istanbul/Phase1-Collector/`](docs/ai/Istanbul/Phase1-Collector/) and
 [`docs/ai/Istanbul/Phase 1.5 - Mbox/`](docs/ai/Istanbul/Phase%201.5%20-%20Mbox/) and
-[`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/).
+[`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/); qfoto's are in
+[`docs/ai/Istanbul/Phase1.5/qfoto/`](docs/ai/Istanbul/Phase1.5/qfoto/).
 
 ## Installation
 
@@ -432,5 +439,5 @@ data.
 ## License
 
 Caixa is free software, licensed under the **GNU General Public License, version 3 or later
-(GPL-3.0-or-later)**. See [`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE) for
+(GPL-3.0-or-later)**; qfoto, in `tools/qfoto/`, is under the MIT License. See [`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE) for
 copyright and included components.
