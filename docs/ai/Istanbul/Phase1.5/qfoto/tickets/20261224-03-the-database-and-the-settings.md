@@ -1,13 +1,13 @@
 ---
 id: 20261224-03-the-database-and-the-settings
-title: "The database and the settings"
+title: The database and the settings
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-01-a-place-of-its-own-for-qfoto
@@ -33,12 +33,27 @@ D7, R3; Schema sections 4, 8, 9 and 10.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: The tables and their versions
+Files: `src/qfoto/data/schema/1.sql`, `2.sql`, `3.sql` (the Schema's, word for word), `src/qfoto/schema.py` (create, migrate, the SQLite version), `tests/test_schema.py` (the Schema's checks 1 to 12, migrations, the same text as the Schema document when it is there).
+Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T02: The settings file
+Files: `src/qfoto/config.py`, `src/qfoto/errors.py`, `tests/test_config.py`.
+Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T03: A library: its folder, one qfoto at a time, one ordinary file
+Files: `src/qfoto/database.py`, `src/qfoto/lock.py`, `src/qfoto/library.py`, `tests/test_library.py`.
+Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
+- [ ] done
 
 ## Completion report
 

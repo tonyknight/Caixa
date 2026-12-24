@@ -1,16 +1,17 @@
 ---
 id: 20261224-02-made-up-photos-a-small-family-and-a-very-large
-title: "Made-up photos: a small family and a very large library"
+title: 'Made-up photos: a small family and a very large library'
 type: feature
 priority: high
 status: todo
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-01-a-place-of-its-own-for-qfoto
+- 20261224-03-the-database-and-the-settings
 subtasks: []
 ---
 ## Description
@@ -49,3 +50,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-24
+Waits for ticket 03 too: the very large library is written in the database's own form.
