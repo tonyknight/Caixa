@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Tony Knight" }]
 # Everything here is compatible with MIT. HEIC is read with pi-heif, not pillow-heif: the latter's
 # ready-made packages also carry x265, an encoder under the GPL.
-dependencies = ["Pillow>=10.1", "pi-heif>=0.18", "PyYAML>=6.0"]
+dependencies = ["Pillow>=10.1", "pi-heif>=0.18", "PyYAML>=6.0", "tzdata; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 # Developing camera RAW files that have no full-size JPEG inside.
