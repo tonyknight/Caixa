@@ -44,8 +44,8 @@ def write(library: Library, changed: Iterable[int] | None = None) -> int:
 
     `changed`: the photos that are new, changed or gone since the last time; None looks at all.
     """
-    if changed is None or _unfinished(library).exists():
-        return _write(library, None)  # (the last time was cut off before it came here)
+    if changed is None or _unfinished(library).exists() or not _marks(library):
+        return _write(library, None)  # (or the last time was cut off, or by another version)
     return _write(library, set(changed))
 
 
@@ -372,11 +372,21 @@ def _write_page(library: Library, count: int) -> int:
     }.items():
         page = page.replace("{{" + name + "}}", text)
     path = library.root / "index.html"
-    if path.exists() and 'name="generator" content="qfoto"' not in path.read_text(
-        "utf-8", "replace"
-    ):
+    if path.exists() and not _ours(path):
         path = library.root / "qfoto.html"  # someone's own page keeps its name
     return written + write_text(path, page)
+
+
+def _ours(path: Path) -> bool:
+    return 'name="generator" content="qfoto"' in path.read_text("utf-8", "replace")
+
+
+def page(root: Path) -> Path | None:
+    """Where a library's gallery is; None when it has none yet."""
+    for path in (root / "index.html", root / "qfoto.html"):
+        if path.is_file() and _ours(path):
+            return path
+    return None
 
 
 def _copy(library: Library, source: Any, to: str) -> int:

@@ -5,13 +5,14 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
+import webbrowser
 from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
 from typing import Callable, Iterator, Sequence
 
-from qfoto import __version__, intake, rebuild, scan, video
+from qfoto import __version__, intake, rebuild, scan, serve, video
 from qfoto.errors import QfotoError
 from qfoto.intake import Result
 from qfoto.library import Library, language_found
@@ -74,6 +75,25 @@ def _parser() -> argparse.ArgumentParser:
     again.add_argument("folder", type=Path, help="the Master Folder")
     _workers(again)
     again.set_defaults(run=_rebuild)
+
+    serving = commands.add_parser(
+        "serve",
+        help="the gallery, with albums that can be changed",
+        description="Serve the gallery to a browser on this computer, and to no other. There, smart"
+        " albums and albums can be made and changed; everything else is as when index.html is opened"
+        " from its folder.",
+    )
+    serving.add_argument("folder", type=Path, help="the Master Folder")
+    serving.add_argument(
+        "--port",
+        type=int,
+        metavar="N",
+        help=f"where the browser finds it (usual: {serve.PORT}, or another if that is in use;"
+        " 0: any that is free)",
+    )
+    serving.add_argument("--read-only", action="store_true", help="change nothing")
+    serving.add_argument("--open", action="store_true", help="open it in the browser at once")
+    serving.set_defaults(run=_serve)
     return parser
 
 
@@ -325,3 +345,19 @@ def _progress(what: str) -> Iterator[tuple[Callable[[int, int, str], None], Call
             signal.signal(signal.SIGINT, before)
         if shown:
             print("\r\033[K", end="", file=sys.stderr, flush=True)
+
+
+# --- serve ---
+
+
+def _serve(chosen: argparse.Namespace) -> int:
+    with serve.Server(chosen.folder, chosen.port, chosen.read_only) as server:
+        print(f"The gallery is at {server.address}", flush=True)
+        print("Only this computer can open it. Ctrl-C stops it.", flush=True)
+        if chosen.open:
+            webbrowser.open(server.address)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopped.")
+    return 0

@@ -62,7 +62,7 @@ anew, also the full metadata.
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
 
 ### T02: Changing albums through the server
 

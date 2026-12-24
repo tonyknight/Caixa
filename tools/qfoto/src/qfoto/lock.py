@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-from qfoto.errors import QfotoError
+from qfoto.errors import Busy
 
 BUSY = (errno.EACCES, errno.EAGAIN, errno.EDEADLK)
 
@@ -25,7 +25,7 @@ class Lock:
             os.close(self._handle)
             self._handle = None
             if error.errno in BUSY:
-                raise QfotoError(
+                raise Busy(
                     f"Another qfoto is working on {path.parent.parent}. Try again when it is done."
                 ) from error
             raise
