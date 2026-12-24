@@ -13,7 +13,7 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 19 of its 21 tickets are done. Two
+**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 20 of its 22 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
 which follows it. Nothing has been published to qfoto's own repository, and nothing merged into `working`.
 
@@ -197,6 +197,13 @@ Verify command (Requirements, *Testing requirements*):
 - **Errors:** the fault itself; it had been slowing this computer while other tickets were built and measured.
 - **Verify:** `python -m pytest -q tests`: 422 passed; `python -m mypy`: no issues; no exiftool left afterwards (before: 700 after some hours of work). The new tests failed before the change, for `SIGKILL` and `SIGTERM` both.
 
+### 20261224-22-a-library-that-another-program-made-is-left-alone — A library that another program made is left alone
+
+- **Outcome:** Before anything is written, a lock too, qfoto reads from the library's database which program made it. A library of another program, or a `.qfoto` folder with something in it and no settings, is refused by `import`, its dry run, `scan`, `rebuild` and `serve`, in words that say what to do; nothing in it changes. A library that qfoto had only begun when it was stopped, which could not be begun again before, now is. One that lost its settings says so.
+- **Files:** `src/qfoto/library.py`, `intake.py`, `cli.py`; `tests/test_library.py`; the Rules, section 5; qfoto's README.
+- **Errors:** the fault itself: a new library was made among another program's files, and tables added to its database. Found by asking, before the maintainer's trial, what happens in a folder that such a program already keeps.
+- **Verify:** `python -m pytest -q tests`: 562 passed; `python -m mypy`: no issues in 39 files; `node --test` (gallery and browser): 119 passed. Of the new tests, 21 failed before the change. The other's folder is compared byte for byte before and after each command, with a database left in SQLite's write-ahead mode too.
+
 ---
 
 ## Errors and deviations
@@ -222,6 +229,7 @@ Verify command (Requirements, *Testing requirements*):
 - **20261224-19-every-mode-end-to-end**: Found and put right: white text on the blue by day stood out 4.0 to 1 instead of 4.5 (the blue is a little deeper now), counts were faint, some buttons were under 24 pixels; elements kept for reuse were still read out by a screen reader, in no order, and Tab could lead to a photo off the screen; the focus could stay on an element that had become another photo; in a narrow window a panel stayed over the photos after a choice; the map was drawn twice in one frame and as two layers (its longest pause was 50 to 83 ms, now 17).
 - **20261224-20-documentation-the-mirror-and-the-completion-report**: The project's verify command found what the tickets' own runs had not. The map threw an error when its window changed size within a moment of it moving (tested now). A helper of qfoto's tests was imported from `conftest`, which beside Chattr's tests is another file; three tests failed without the optional rawpy, where they should have skipped or counted for themselves; one click in a browser test could come in the very frame the panel was drawn anew. On a slowed computer the map coming closer took 167 ms in one run against a target of 150: it is now drawn no larger than the screen while it comes closer, and its names go straight onto it, which brings the slow frames down by about 15%. The made-up camera RAW said its colours the wrong way round, and a test had looked away; the photo is right now, and the test looks at the colours of a developed RAW.
 - **20261224-21-exiftool-goes-on-when-qfoto-is-killed**: the fault itself; it had been slowing this computer while other tickets were built and measured.
+- **20261224-22-a-library-that-another-program-made-is-left-alone**: the fault itself: a new library was made among another program's files, and tables added to its database. Found by asking, before the maintainer's trial, what happens in a folder that such a program already keeps.
 
 ---
 
@@ -229,6 +237,8 @@ Verify command (Requirements, *Testing requirements*):
 
 - **20261224-21**: exiftool went on when qfoto was killed. Fixed, and tested on Linux; the same on macOS, and on
   Windows, is untried.
+- **20261224-22**: where another program kept a library in the same way, qfoto made its own inside it. It refuses
+  now, before anything is written.
 
 What else was found was put right in the ticket that found it: see *Errors* of each, above.
 
@@ -287,6 +297,9 @@ choose) beside it, use your own photos of step 2: in `tools/qfoto/src/qfoto/thum
 
 Choose a few hundred with a bit of everything: an iPhone's HEIC photos, a camera's JPEG and RAW, scans, some
 with captions, people and nested keywords, some videos.
+
+Give qfoto a Master Folder of its own. Where another program keeps its library in the same way, qfoto refuses
+to work in it; you can still import from there, which copies and changes nothing.
 
 ```bash
 qfoto import ~/some-photos --to ~/qfoto-mine --dry-run
