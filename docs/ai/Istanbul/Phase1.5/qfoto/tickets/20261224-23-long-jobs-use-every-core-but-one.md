@@ -3,10 +3,10 @@ id: 20261224-23-long-jobs-use-every-core-but-one
 title: Long jobs use every core but one
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on: []
@@ -21,9 +21,9 @@ the cores, 12 at most.
 
 ## Acceptance criteria
 
-- [ ] Unless told otherwise, qfoto's import, scan and rebuild use one worker for each core but one, with no upper limit, and at least one.
-- [ ] Caixa's Workers setting begins at the same number, and can be set to all the cores of any computer.
-- [ ] The rule is in `AGENTS.md`, for every contributor.
+- [x] Unless told otherwise, qfoto's import, scan and rebuild use one worker for each core but one, with no upper limit, and at least one.
+- [x] Caixa's Workers setting begins at the same number, and can be set to all the cores of any computer.
+- [x] The rule is in `AGENTS.md`, for every contributor.
 
 ## Context
 
@@ -36,7 +36,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: Every core but one
@@ -51,10 +51,17 @@ Verify: Caixa's tests of the setting and of what reads it.
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** qfoto's import, scan and rebuild use one worker for each processor core but one, with no upper limit and at least one, unless `--workers` says otherwise; `--help` says how many that is on this computer. Caixa's Workers setting begins at the same number and can be set to all the cores. The rule is in `AGENTS.md`.
+- **Files:** qfoto's `parallel.py`, `cli.py`, `tests/test_parallel.py`, `tests/big_library.py`; Caixa's `parallel.py`, `settings.py`, `collectors/pdfImport.py`, `collectors/social.py`, `tests/test_mail_service.py`; `AGENTS.md`; the Requirements, D23.
+- **Errors:** none.
+- **Verify:** qfoto: 569 passed, mypy clean. Caixa, the 62 test files that touch workers or settings: 942 passed, 3 failed, the same that fail on `working` without this branch. An import of 240 photos of 12 megapixels on 4 cores: 40 s with one worker, 21 with two, 15 with the usual three.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, two minors.**
+
+- *Minor:* a box whose Workers setting was saved before keeps its number.
+- *Minor:* Chattr still begins at 4, a number kept in each user's own settings files. It needs a ticket of its own.
 
 ## Notes
 
