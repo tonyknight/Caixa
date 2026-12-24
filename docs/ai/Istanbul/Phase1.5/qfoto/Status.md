@@ -6,17 +6,13 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (2)
+## In progress (1)
 
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 5/7
-- **20261224-10-thumbnails-video-stills-and-face-pictures** Thumbnails, video stills and face pictures [medium]
-  - checkboxes: 3/9
 
-## Blocked (9)
+## Blocked (8)
 
-- **20261224-11-scan-and-rebuild** Scan and rebuild [medium]
-  - depends on: 20261224-10-thumbnails-video-stills-and-face-pictures (not yet marked blocked)
 - **20261224-13-the-left-panel-the-search-box-and-the-address** The left panel, the search box and the address [medium]
   - depends on: 20261224-12-the-query (not yet marked blocked)
 - **20261224-14-the-metadata-panel-and-the-detail-view** The metadata panel and the detail view [medium]
@@ -28,17 +24,18 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 - **20261224-17-serving-and-making-albums** Serving, and making albums [medium]
   - depends on: 20261224-14-the-metadata-panel-and-the-detail-view, 20261224-15-smart-albums-and-albums (not yet marked blocked)
 - **20261224-18-what-caixa-will-use** What Caixa will use [medium]
-  - depends on: 20261224-10-thumbnails-video-stills-and-face-pictures, 20261224-15-smart-albums-and-albums, 20261224-17-serving-and-making-albums (not yet marked blocked)
+  - depends on: 20261224-15-smart-albums-and-albums, 20261224-17-serving-and-making-albums (not yet marked blocked)
 - **20261224-19-every-mode-end-to-end** Every mode, end to end [medium]
   - depends on: 20261224-11-scan-and-rebuild, 20261224-14-the-metadata-panel-and-the-detail-view, 20261224-15-smart-albums-and-albums, 20261224-16-the-map, 20261224-17-serving-and-making-albums, 20261224-18-what-caixa-will-use (not yet marked blocked)
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - depends on: 20261224-05-the-speed-trial, 20261224-19-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (1)
+## Up next (2)
 
+- **20261224-11-scan-and-rebuild** Scan and rebuild [medium]
 - **20261224-12-the-query** The query [medium]
 
-## Recently completed (last 8 of 8)
+## Recently completed (last 9 of 9)
 
 - **20261224-01-a-place-of-its-own-for-qfoto** A place of its own for qfoto (closed 2026-12-24)
 - **20261224-02-made-up-photos-a-small-family-and-a-very-large** Made-up photos: a small family and a very large library (closed 2026-12-24)
@@ -48,8 +45,9 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 - **20261224-07-import-copy-move-duplicates-and-the-log** Import: copy, move, duplicates and the log (closed 2026-12-24)
 - **20261224-08-jpegs-from-heic-raw-and-tiff** JPEGs from HEIC, RAW and TIFF (closed 2026-12-24)
 - **20261224-09-reading-all-the-metadata** Reading all the metadata (closed 2026-12-24)
+- **20261224-10-thumbnails-video-stills-and-face-pictures** Thumbnails, video stills and face pictures (closed 2026-12-24)
 
 ## Stats
 
-- Total: 20 tickets · 8 done · 10 todo · 2 in-progress · 0 blocked
+- Total: 20 tickets · 9 done · 10 todo · 1 in-progress · 0 blocked
 - By type: 17 feature · 2 chore · 1 spike
