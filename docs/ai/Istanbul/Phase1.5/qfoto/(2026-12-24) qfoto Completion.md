@@ -13,7 +13,7 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 20 of its 22 tickets are done. Two
+**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 22 of its 24 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
 which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
 <https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
@@ -207,6 +207,20 @@ Verify command (Requirements, *Testing requirements*):
 - **Errors:** the fault itself: a new library was made among another program's files, and tables added to its database. Found by asking, before the maintainer's trial, what happens in a folder that such a program already keeps.
 - **Verify:** `python -m pytest -q tests`: 562 passed; `python -m mypy`: no issues in 39 files; `node --test` (gallery and browser): 119 passed. Of the new tests, 21 failed before the change. The other's folder is compared byte for byte before and after each command, with a database left in SQLite's write-ahead mode too.
 
+### 20261224-23-long-jobs-use-every-core-but-one — Long jobs use every core but one
+
+- **Outcome:** qfoto's import, scan and rebuild use one worker for each processor core but one, with no upper limit and at least one, unless `--workers` says otherwise; `--help` says how many that is on this computer. Caixa's Workers setting begins at the same number and can be set to all the cores. The rule is in `AGENTS.md`.
+- **Files:** qfoto's `parallel.py`, `cli.py`, `tests/test_parallel.py`, `tests/big_library.py`; Caixa's `parallel.py`, `settings.py`, `collectors/pdfImport.py`, `collectors/social.py`, `tests/test_mail_service.py`; `AGENTS.md`; the Requirements, D23.
+- **Errors:** none.
+- **Verify:** qfoto: 569 passed, mypy clean. Caixa, the 62 test files that touch workers or settings: 942 passed, 3 failed, the same that fail on `working` without this branch. An import of 240 photos of 12 megapixels on 4 cores: 40 s with one worker, 21 with two, 15 with the usual three.
+
+### 20261224-24-qfoto-asks-step-by-step — qfoto asks step by step
+
+- **Outcome:** `qfoto` alone, in a terminal, asks what to do: import, open the gallery, make albums, bring a library up to date. An import asks for the library, the photos, copy or move, and a new library's settings; it then says how many photos there are, how much there is to copy and the room for it, and starts when told to. `./tools/install.sh` sets qfoto up in `.venv` inside its checkout, as Caixa's does, with a Python that pi-heif has a package for.
+- **Files:** `src/qfoto/interview.py`, `src/qfoto/cli.py`, `src/qfoto/library.py`, `tools/install.sh`, `README.md`, `tests/test_interview.py`, `tests/test_install.py`; the Requirements (D28), the testing guide.
+- **Errors:** `brew install python` now brings 3.15, for which pi-heif has no ready-made package, so qfoto could not be installed with it. The installer and the README ask for 3.14.
+- **Verify:** `python -m pytest -q tests`: 592 passed; `python -m mypy`: no issues in 40 files. The interview was also answered in a real terminal, and the installer run from a fresh clone, twice, and refused an environment of Python 3.15.
+
 ---
 
 ## Errors and deviations
@@ -233,6 +247,8 @@ Verify command (Requirements, *Testing requirements*):
 - **20261224-20-documentation-the-mirror-and-the-completion-report**: The project's verify command found what the tickets' own runs had not. The map threw an error when its window changed size within a moment of it moving (tested now). A helper of qfoto's tests was imported from `conftest`, which beside Chattr's tests is another file; three tests failed without the optional rawpy, where they should have skipped or counted for themselves; one click in a browser test could come in the very frame the panel was drawn anew. On a slowed computer the map coming closer took 167 ms in one run against a target of 150: it is now drawn no larger than the screen while it comes closer, and its names go straight onto it, which brings the slow frames down by about 15%. The made-up camera RAW said its colours the wrong way round, and a test had looked away; the photo is right now, and the test looks at the colours of a developed RAW.
 - **20261224-21-exiftool-goes-on-when-qfoto-is-killed**: the fault itself; it had been slowing this computer while other tickets were built and measured.
 - **20261224-22-a-library-that-another-program-made-is-left-alone**: the fault itself: a new library was made among another program's files, and tables added to its database. Found by asking, before the maintainer's trial, what happens in a folder that such a program already keeps.
+- **20261224-23-long-jobs-use-every-core-but-one**: none.
+- **20261224-24-qfoto-asks-step-by-step**: `brew install python` now brings 3.15, for which pi-heif has no ready-made package, so qfoto could not be installed with it. The installer and the README ask for 3.14.
 
 ---
 
@@ -260,18 +276,15 @@ git clone https://github.com/tonyknight/qfoto ~/qfoto && cd ~/qfoto
 ```
 
 ```bash
-brew install exiftool ffmpeg
+./tools/install.sh
 ```
-
-qfoto needs Python 3.10 or newer. macOS has an older one, so if `python3 --version` says less, `brew install
-python` first.
 
 ```bash
-python3 -m venv ~/qfoto-try && source ~/qfoto-try/bin/activate && pip install -e ".[dev,raw]"
+source .venv/bin/activate
 ```
 
-The commands below are run from `~/qfoto`, in that environment (`source ~/qfoto-try/bin/activate`). To have a
-later version: `git pull`.
+The commands below are run from `~/qfoto`, in that environment: `source .venv/bin/activate` again in each new
+window. To have a later version: `git pull`.
 
 ### 1. The speed trial (ticket 05)
 
@@ -301,6 +314,8 @@ with captions, people and nested keywords, some videos.
 
 Give qfoto a Master Folder of its own. Where another program keeps its library in the same way, qfoto refuses
 to work in it; you can still import from there, which copies and changes nothing.
+
+`qfoto` alone asks for everything, step by step. The same in one line:
 
 ```bash
 qfoto import ~/some-photos --to ~/qfoto-mine --dry-run
