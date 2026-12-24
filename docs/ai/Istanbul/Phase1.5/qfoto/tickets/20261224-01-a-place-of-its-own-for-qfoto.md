@@ -37,17 +37,17 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The qfoto repository's history joined to Caixa's
 Files: `tools/qfoto/README.md`, `tools/qfoto/LICENSE` (by `git subtree add`, unchanged).
 Verify: `git merge-base --is-ancestor fda79ee HEAD && bash tools/mirror/mirror-chattr.sh --remote https://github.com/tonyknight/qfoto --branch main --prefix tools/qfoto --dry-run`
-- [ ] done
+- [x] done
 
 ### T02: The package, its command, its tests and types
 Files: `tools/qfoto/pyproject.toml`, `tools/qfoto/.gitignore`, `tools/qfoto/src/qfoto/__init__.py`, `cli.py`, `__main__.py`, `py.typed`, `tools/qfoto/tests/test_cli.py`, `tools/qfoto/tests/conftest.py`, `pyproject.toml` (`testpaths`), `NOTICE`, `Development.md`.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ## Completion report
 

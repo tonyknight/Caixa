@@ -23,6 +23,16 @@ tools/chattr/  Chattr, Copyright (C) 2025-2026 Tony Knight, GPL-3.0-or-later.
                (Copyright (C) Christopher Sardegna, GPL-3.0-or-later).
                See tools/chattr/NOTICE.
 
+tools/qfoto/   qfoto, Copyright (C) 2026 Tony Knight, MIT License.
+               See tools/qfoto/LICENSE. A tool of its own: it can be used
+               and passed on under the MIT License without the rest of Caixa,
+               and nothing in it comes from Caixa, Chattr or imessage-exporter.
+               It installs Pillow (MIT-CMU), pi-heif (BSD-3-Clause; its
+               packages carry libheif and libde265, LGPL-3.0-or-later), PyYAML
+               (MIT) and, if asked for, rawpy (MIT; its packages carry LibRaw,
+               LGPL-2.1 or CDDL-1.0). It runs exiftool (Artistic License or
+               GPL) and, if present, FFmpeg as separate programs.
+
 
 Libraries and programs used for PDF documents
 ---------------------------------------------

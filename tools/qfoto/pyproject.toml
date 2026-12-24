@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qfoto"
+version = "0.1.0"
+description = "Organize photos into dated folders that last, and look through them in a fast gallery that opens with nothing running."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Tony Knight" }]
+# Everything here is compatible with MIT. HEIC is read with pi-heif, not pillow-heif: the latter's
+# ready-made packages also carry x265, an encoder under the GPL.
+dependencies = ["Pillow>=10.1", "pi-heif>=0.18", "PyYAML>=6.0"]
+
+[project.optional-dependencies]
+# Developing camera RAW files that have no full-size JPEG inside.
+raw = ["rawpy>=0.21"]
+dev = ["pytest>=8.0", "mypy>=1.10", "types-PyYAML>=6.0", "black>=24.0"]
+
+[project.scripts]
+qfoto = "qfoto.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+qfoto = ["py.typed", "data/**/*", "gallery/**/*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/qfoto"]
+
+[[tool.mypy.overrides]]
+module = ["pi_heif", "rawpy"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib -m 'not slow'"
+# Speed at 200,000 photos: `python -m pytest -m slow`.
+markers = ["slow: a long-running scale test, left out of the default run"]

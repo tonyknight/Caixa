@@ -722,6 +722,9 @@ Measured with `.venv/bin/python tests/perf_benchmark.py --people 600 --threads 2
 - **Install the way the user does.** The development container hid two install bugs: numpy came
   with other packages, and a fresh `pip install -e` recorded the new entry points. Test the
   install script in a fresh environment, and run it again after every pull.
+- **The whole test suite includes qfoto's.** Caixa does not need qfoto yet, but its tests run with
+  Caixa's: install it beside them with `pip install -e "tools/qfoto[dev,raw]"`. They also use
+  exiftool and FFmpeg; a test whose tool is missing is skipped and says so.
 - **Make decisions visible before tuning them.** The session log turned "most documents are in
   Unrecognized" into reasons that could be counted, and `prepare` turned a hunch about the models
   into a diff.

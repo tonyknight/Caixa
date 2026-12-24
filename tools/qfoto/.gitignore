@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.DS_Store
+# Libraries made while trying things out: their databases describe real photos.
+*.db
+.qfoto/
