@@ -12,7 +12,8 @@ from pathlib import Path
 from types import FrameType
 from typing import Callable, Iterator, Sequence
 
-from qfoto import __version__, index, intake, rebuild, scan, serve, video
+from qfoto import __version__, index, intake, rebuild, scan, serve, streets, video
+from qfoto.commands import maps
 from qfoto.errors import QfotoError
 from qfoto.intake import Result
 from qfoto.library import Library, language_found
@@ -79,8 +80,34 @@ def _parser() -> argparse.ArgumentParser:
         " when it is lost or broken. The one there was stays until the new one is complete.",
     )
     again.add_argument("folder", type=Path, help="the Master Folder")
+    again.add_argument(
+        "--maps",
+        action="store_true",
+        help="download the street maps again as well, as they are today",
+    )
     _workers(again)
     again.set_defaults(run=_rebuild)
+
+    mapping = commands.add_parser(
+        "maps",
+        help="street maps of where the photos were taken",
+        description="Download street maps (OpenStreetMap, from Protomaps) of the places where photos"
+        " were taken, and keep them in the library, so that the gallery shows them without a network."
+        " From then on an import, a scan and a rebuild download those that are missing. The map's"
+        " server can tell from this roughly where your photos were taken.",
+    )
+    mapping.add_argument("folder", type=Path, help="the Master Folder")
+    mapping.add_argument(
+        "--again", action="store_true", help="download all of them again, as they are today"
+    )
+    mapping.add_argument(
+        "--off", action="store_true", help="download no more; those that are there stay"
+    )
+    mapping.add_argument(
+        "--from", dest="source", metavar="MAP", help="another map: a .pmtiles file or its address"
+    )
+    _workers(mapping)
+    mapping.set_defaults(run=_maps)
 
     serving = commands.add_parser(
         "serve",
@@ -166,6 +193,8 @@ def _import(chosen: argparse.Namespace) -> int:
             print(f"{one.source}  ->  {one.destination}")
     print(said(result))
     if not chosen.dry_run:
+        if not result.stopped:
+            follow_maps(root, workers=chosen.workers)
         _say_where(root)
     return 1 if result.failed_or_stopped else 0
 
@@ -217,6 +246,8 @@ def _scan(chosen: argparse.Namespace) -> int:
     with progress("files") as (tell, cancelled), _open_or_make(chosen.folder) as library:
         report = scan.scan(library, workers=chosen.workers, progress=tell, cancelled=cancelled)
     print(scanned(report))
+    if not report.stopped:
+        follow_maps(chosen.folder, workers=chosen.workers)
     if report.log:  # (something changed)
         _say_where(chosen.folder)
     return 1 if report.stopped or report.failed else 0
@@ -228,8 +259,49 @@ def _rebuild(chosen: argparse.Namespace) -> int:
             chosen.folder, workers=chosen.workers, progress=tell, cancelled=cancelled
         )
     print(scanned(report, again=True))
+    if not report.stopped:
+        follow_maps(chosen.folder, again=chosen.maps, workers=chosen.workers)
     _say_where(chosen.folder)
     return 1 if report.stopped or report.failed else 0
+
+
+# --- street maps ---
+
+
+def _maps(chosen: argparse.Namespace) -> int:
+    if not Library.exists(chosen.folder):
+        raise QfotoError(f"There is no qfoto library in {chosen.folder}.")
+    if chosen.off:
+        with Library.open(chosen.folder) as library:
+            streets.want(library, False)
+        print("No more street maps are downloaded. Those that are there stay.")
+        return 0
+    report = get_maps(chosen.folder, chosen.again, chosen.source, chosen.workers)
+    print(streets.said(report))
+    return 1 if report.stopped else 0
+
+
+def get_maps(
+    root: Path, again: bool = False, source: str | None = None, workers: int | None = None
+) -> streets.Report:
+    """Download street maps, and remember that this library is to have them."""
+    with progress("pieces of the map") as (tell, cancelled):
+        return maps(*(root, again, source), workers=workers, progress=tell, cancelled=cancelled)
+
+
+def follow_maps(root: Path, again: bool = False, workers: int | None = None) -> None:
+    """After an import, a scan or a rebuild: the street maps that are missing, when this library is to
+    have any; with `again`, all of them. What goes wrong is said, and is no fault of the work done.
+    """
+    with Library.open(root, read_only=True) as library:
+        if not (again or library.config.street_maps):
+            return
+    try:
+        report = get_maps(root, again, workers=workers)
+        if report.got or report.stopped:
+            print(streets.said(report))
+    except QfotoError as error:
+        print(f"The street maps were not brought up to date. {error}")
 
 
 def scanned(report: Report, again: bool = False) -> str:

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from qfoto import index, intake, thumbnails
+from qfoto import index, intake, streets, thumbnails
 from qfoto import faces as faces_of_photos
 from qfoto import people as people_file
 from qfoto import rebuild as again
@@ -30,7 +30,7 @@ from qfoto.serve import Server
 
 __all__ = [
     "Back", "Busy", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result", "Server",
-    "Someone", "people", "photos_of", "rebuild", "scan", "take_in", "write_people",
+    "Someone", "maps", "people", "photos_of", "rebuild", "scan", "take_in", "write_people",
 ]  # fmt: skip
 
 Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
@@ -102,6 +102,33 @@ def rebuild(
 ) -> Report:
     """`qfoto rebuild`: make the database again from the photos, when it is lost or broken."""
     return again.rebuild(root, workers=workers, progress=progress, cancelled=cancelled)
+
+
+def maps(
+    root: Path | str,
+    again: bool = False,
+    source: str | None = None,
+    *,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = _never,
+) -> streets.Report:
+    """`qfoto maps`: download the street maps that are missing of where the photos were taken; with
+    `again`, all of them. The library is to have them from then on (`street_maps`)."""
+    with Library.open(root) as library:
+        streets.want(library)
+        try:
+            return streets.update(
+                library,
+                again=again,
+                source=source,
+                workers=workers,
+                progress=progress,
+                cancelled=cancelled,
+            )
+        finally:
+            with index.keeping(library):
+                pass  # the gallery is to know of them
 
 
 def _library(root: Path, settings: dict[str, Any]) -> Library:

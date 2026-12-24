@@ -21,7 +21,7 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from qfoto import albums, people
+from qfoto import albums, people, streets
 from qfoto.errors import QfotoError
 from qfoto.files import write_bytes, write_text
 from qfoto.library import Library
@@ -85,6 +85,9 @@ def _write(library: Library, ids: set[int] | None) -> int:
         "small": SMALL.longest,
         "large": LARGE.longest,
     }
+    mark = streets.mark(library)
+    if mark:
+        manifest["streets"] = mark
     written += write_text(data / "manifest.js", _call("manifest", manifest))
     written += _write_page(library, count)
     _tidy(library, {number for number, _ in pieces})

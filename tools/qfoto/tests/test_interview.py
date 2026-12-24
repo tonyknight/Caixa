@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 from photo_family import Family
 
-from qfoto import cli, serve
+from qfoto import cli, serve, streets
 from qfoto.library import Library
 
-IMPORT, OPEN, ALBUMS, UPDATE, EXIT = "1", "2", "3", "4", "5"
+IMPORT, OPEN, ALBUMS, UPDATE, MAPS, EXIT = "1", "2", "3", "4", "5", "6"
 COPY, MOVE = "1", "2"
 NOW, TRY, NOT = "1", "2", "3"
 Say = Callable[..., tuple[int, list[str]]]
@@ -251,3 +251,23 @@ def test_control_c_ends_it(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     monkeypatch.setattr("builtins.input", stop)
     assert cli.main([]) == 130
+
+
+def test_street_maps_are_asked_for_and_said_what_they_tell(
+    say: Say,
+    photos: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, asked = tmp_path / "library", []
+    say(IMPORT, root, "y", photos, COPY, "y", NOW, "n", EXIT)
+    monkeypatch.setattr(
+        streets, "update", lambda library, **how: (asked.append(how["again"]), streets.Report())[1]
+    )
+    capsys.readouterr()
+    say(MAPS, root, "n", EXIT)
+    assert not asked and "can tell from this roughly where" in capsys.readouterr().out
+    say(MAPS, root, "y", EXIT)
+    say(MAPS, root, "1", MAPS, "", "2", EXIT)
+    assert asked == [False, False, True]

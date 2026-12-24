@@ -51,7 +51,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T02: The command, the hooks and the interview
 Files: `src/qfoto/cli.py`, `src/qfoto/commands.py`, `src/qfoto/interview.py`, `tests/test_streets.py`, `tests/test_interview.py`.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T03: The gallery draws them
 Files: `src/qfoto/gallery/chart.js`, `map.js`, `gallery.js`, `gallery.css`, `tests/browser/streets.test.mjs`.

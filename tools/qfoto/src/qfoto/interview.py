@@ -22,6 +22,7 @@ MENU = (
     "Open the gallery",
     "Make or change albums",
     "Bring a library up to date, or make one of photos where they are",
+    "Download street maps of where the photos were taken",
     "Exit",
 )
 THUMBNAILS = 200_000  # bytes for the two of a photo, about
@@ -40,7 +41,7 @@ def run() -> int:
             if chosen == len(MENU) - 1:
                 return 0
             try:
-                (asking.take_in, asking.open, asking.albums, asking.update)[chosen]()
+                (asking.take_in, asking.open, asking.albums, asking.update, asking.maps)[chosen]()
             except QfotoError as error:
                 print(f"\n{error}")
     except EOFError:
@@ -186,6 +187,30 @@ class _Interview:
             if not _yes("Go on?", True):
                 return
         cli.main(["scan", str(root)])
+
+    def maps(self) -> None:
+        root = self._library_there()
+        if not Library.exists(root):
+            raise QfotoError(f"There is no qfoto library in {root}.")
+        there = _settings_of(root).street_maps
+        if there:
+            how = _choose(
+                "This library has street maps already.",
+                ("Download what is missing", "Download all of them again, as they are today"),
+                0,
+            )
+            cli.main(["maps", str(root), *(["--again"] if how else [])])
+            return
+        print(
+            "\nThe gallery's own map shows countries, towns and main roads. Street maps are downloaded"
+        )
+        print("only for the places in your photos, and kept in the library, so they work offline.")
+        print(
+            "The map's server (Protomaps) can tell from this roughly where your photos were taken."
+        )
+        print("Later imports download what is missing for new places.")
+        if _yes("Download them?", True):
+            cli.main(["maps", str(root)])
 
 
 # --- the steps of an import ---
