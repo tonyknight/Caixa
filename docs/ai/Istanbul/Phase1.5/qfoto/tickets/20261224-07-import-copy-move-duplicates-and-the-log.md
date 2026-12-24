@@ -56,7 +56,7 @@ Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
 ### T03: Copying in
 Files: `src/qfoto/intake.py`, `src/qfoto/rows.py` (the database's rows for a photo), `src/qfoto/log.py`, `src/qfoto/parallel.py`, `tests/test_intake.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T04: Moving, being stopped at every step, dry run, and the command
 Files: the same, `src/qfoto/cli.py`, `tests/test_cli.py`; the Rules, section 5 (the order of the steps, said more exactly).

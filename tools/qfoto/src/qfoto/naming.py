@@ -9,7 +9,7 @@ import shutil
 import unicodedata
 from itertools import count
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 from qfoto.config import Config
 from qfoto.dates import Date
@@ -77,15 +77,20 @@ def choices(file_name: str) -> Iterator[str]:
         yield _fit(file_name, f" {number}")
 
 
-def place(file: Path, to: Path, file_name: str) -> Path:
+def place(
+    file: Path, to: Path, file_name: str, taken: Callable[[Path], bool] = lambda path: False
+) -> Path:
     """Move a file of our own into a folder, under the first name that is free.
 
     The name is taken in one step that never replaces anything, so many workers can do this at once,
-    and so names that differ only in capitals are safe on disks that do not tell them apart.
+    and so names that differ only in capitals are safe on disks that do not tell them apart. `taken`
+    may refuse a name that is free on the disk.
     """
     to.mkdir(parents=True, exist_ok=True)
     for chosen in choices(file_name):
         target = to / chosen
+        if taken(target):
+            continue
         try:
             _move_without_replacing(file, target)
         except FileExistsError:
