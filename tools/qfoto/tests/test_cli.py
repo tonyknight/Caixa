@@ -148,3 +148,23 @@ def test_scan_and_rebuild(
     assert "1 file has no picture" in capsys.readouterr().out
     assert main(["scan", str(tmp_path / "nowhere")]) == 2
     assert "There is no folder" in capsys.readouterr().err
+
+
+def test_nothing_is_said_of_what_is_no_photo(
+    family: Family, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source, root = tmp_path / "in", tmp_path / "library"
+    shutil.copytree(family["Same name"], source)
+    for name in (".DS_Store", "notes.txt", "Thumbs.db"):
+        (source / name).write_text("not a photo")
+    assert main(["import", str(source), "--to", str(root)]) == 0
+    said = capsys.readouterr().out
+    assert "5 files copied" in said and "skipped" not in said
+    [log] = root.glob(".qfoto/logs/*import.csv")
+    assert "notes.txt" in log.read_text("utf-8")
+    (source / "drawing.psd").write_text("a picture")
+    main(["import", str(source), "--to", str(root)])
+    assert "1 file skipped: a photo or video qfoto cannot take in" in capsys.readouterr().out
+    (root / "notes.txt").write_text("not a photo")
+    assert main(["scan", str(root)]) == 0
+    assert capsys.readouterr().out.strip() == "Nothing has changed."

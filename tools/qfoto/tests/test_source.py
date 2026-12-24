@@ -15,7 +15,7 @@ from qfoto.kinds import content_of
 SETTINGS = config.new(time_zone="UTC")
 WHY = {
     "hidden": {source.HIDDEN, source.PACKAGE},
-    "unsupported": {source.UNSUPPORTED},
+    "unsupported": {source.UNSUPPORTED, source.OTHER_KIND},
     "raw with its jpeg": {source.PAIRED},
 }
 
@@ -60,7 +60,7 @@ def test_both_sidecars_of_a_photo_the_longer_name_first(family: Family, tmp_path
         (tmp_path / name).write_text("x")
     found = source.look(tmp_path, SETTINGS)
     assert [s.name for s in found.photos[0].sidecars] == ["A.JPG.XMP", "a.xmp"]
-    assert found.left == [(tmp_path / "alone.xmp", "a sidecar with no photo")]
+    assert found.left == [(tmp_path / "alone.xmp", source.ALONE)]
     assert [p.sidecars for p in source.look(tmp_path / "a.jpg", SETTINGS).photos] == [
         found.photos[0].sidecars
     ]
@@ -99,3 +99,41 @@ def test_a_folder_that_cannot_be_opened_is_said(
 
     monkeypatch.setattr(os, "scandir", refusing)
     assert source.look(tmp_path, SETTINGS).failed == [(tmp_path / "closed", "Permission denied")]
+
+
+@pytest.fixture
+def mixed(family: Family, tmp_path: Path) -> Path:
+    """A folder as people have them: three photos among many other things."""
+    folder, photo = tmp_path / "mixed", family["Same name/1/x.jpg"].read_bytes()
+    (folder / "Old.photoslibrary").mkdir(parents=True)
+    (folder / "Program.app").mkdir()
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        (folder / name).write_bytes(photo)
+    (folder / "a.CR2").write_bytes(b"II*\0" + bytes(100))
+    for name in (
+        ".DS_Store",
+        "._a.jpg",
+        "Thumbs.db",
+        "notes.txt",
+        "a.aae",
+        "alone.xmp",
+        "list.pdf",
+    ):
+        (folder / name).write_bytes(b"not a photo")
+    for name in ("drawing.psd", "old.bmp", "film.mkv", "empty.jpg"):
+        (folder / name).write_bytes(b"")
+    return folder
+
+
+def test_only_what_concerns_photos_is_told(mixed: Path) -> None:
+    found = source.look(mixed, SETTINGS)
+    told = {path.name: why for path, why in found.left if why not in source.QUIET}
+    assert told == {
+        "a.CR2": source.PAIRED,
+        "Old.photoslibrary": source.PACKAGE,
+        "drawing.psd": source.OTHER_KIND,
+        "old.bmp": source.OTHER_KIND,
+        "film.mkv": source.OTHER_KIND,
+        "empty.jpg": source.OTHER_KIND,
+    }
+    assert len(found.left) == 14 and len(found.photos) == 3  # (the log has them all)

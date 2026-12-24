@@ -7,17 +7,31 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from qfoto.config import Config
+from qfoto.config import CONVERT_TYPES, PHOTO_TYPES, VIDEO_TYPES, Config
 from qfoto.errors import QfotoError
-from qfoto.kinds import RAW, Kind, kind_of
+from qfoto.kinds import RAW, Kind, content_of, kind_of
 
 # Folders that macOS shows as one file. What is inside belongs to the program that made them.
 PACKAGES = {".photoslibrary", ".photolibrary", ".aplibrary", ".migratedphotolibrary", ".lrdata", ".lrlibrary", ".app", ".imovielibrary", ".fcpbundle", ".cocatalog"}  # fmt: skip
 
-HIDDEN = "hidden"
-PACKAGE = "inside another program's library"
-UNSUPPORTED = "not a photo or video qfoto takes in"
+PHOTO_PACKAGES = {".photoslibrary", ".photolibrary", ".aplibrary", ".migratedphotolibrary"}
+
+# Why something is left where it is.
+PACKAGE = "another program's photo library"
 PAIRED = "a RAW whose JPEG is taken in"
+OTHER_KIND = "a photo or video qfoto cannot take in"
+# What is no photo is nobody's concern: only the log says these.
+HIDDEN = "hidden"
+OTHER_PACKAGE = "inside another program's files"
+ALONE = "a sidecar with no photo"
+UNSUPPORTED = "not a photo or video"
+QUIET = {HIDDEN, OTHER_PACKAGE, ALONE, UNSUPPORTED}
+
+# Names of photos and videos, those qfoto cannot read too.
+PICTURES = RAW | set(PHOTO_TYPES + CONVERT_TYPES + VIDEO_TYPES) | {
+    "avif", "bmp", "jfif", "jp2", "jpe", "jxl", "pcd", "psb", "psd", "tga",
+    "3gp", "dv", "flv", "m2ts", "mkv", "mpeg", "mpg", "mts", "vob", "webm", "wmv",
+}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -63,7 +77,7 @@ def look(source: Path, config: Config, library: Path | None = None) -> Found:
             if name.startswith("."):
                 found.left.append((here / name, HIDDEN))
             elif Path(name).suffix.lower() in PACKAGES:
-                found.left.append((here / name, PACKAGE))
+                found.left.append((here / name, package(here / name)))
             elif library is None or (here / name).resolve() != library:
                 continue
             folders.remove(name)
@@ -82,10 +96,13 @@ def _folder(files: list[Path], beside: list[Path], config: Config, found: Found)
         try:
             kind = kind_of(path, config)
         except OSError as error:
-            found.failed.append((path, error.strerror or str(error)))
+            if path.suffix and not named_a_picture(path):
+                found.left.append((path, UNSUPPORTED))
+            else:
+                found.failed.append((path, error.strerror or str(error)))
             continue
         if kind is None:
-            found.left.append((path, UNSUPPORTED))
+            found.left.append((path, no_kind(path)))
         else:
             kinds[path] = kind
     with_jpeg = {path.stem.lower() for path, kind in kinds.items() if kind.content == "jpg"}
@@ -101,7 +118,21 @@ def _folder(files: list[Path], beside: list[Path], config: Config, found: Found)
         own = tuple(sidecars[path.name.lower()] + sidecars[path.stem.lower()])
         used.update(own)
         found.photos.append(Photo(path, kind, own))
-    found.left += [(path, "a sidecar with no photo") for path in beside if path not in used]
+    found.left += [(path, ALONE) for path in beside if path not in used]
+
+
+def named_a_picture(path: Path) -> bool:
+    return path.suffix.lower().lstrip(".") in PICTURES
+
+
+def no_kind(path: Path) -> str:
+    """Why a file is left that the library does not take in: whether it is a photo or video at all,
+    by its name or by its content."""
+    return OTHER_KIND if named_a_picture(path) or content_of(path) else UNSUPPORTED
+
+
+def package(path: Path) -> str:
+    return PACKAGE if path.suffix.lower() in PHOTO_PACKAGES else OTHER_PACKAGE
 
 
 def _is_sidecar(path: Path) -> bool:

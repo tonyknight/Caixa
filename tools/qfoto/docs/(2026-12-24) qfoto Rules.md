@@ -145,11 +145,13 @@ only what qfoto itself had begun when it was stopped.
 **What is taken.**
 
 - Folders are read all the way down. Anything with a name starting with `.` anywhere in its path, and
-  macOS packages such as `.photoslibrary`, are skipped and counted.
+  macOS packages such as `.photoslibrary`, are skipped.
 - An XMP sidecar next to a photo (`IMG_1.xmp` or `IMG_1.JPG.xmp`) belongs to that photo.
 - Whether a file is a photo or a video is decided by its content, not only its extension.
-- Unsupported files are left where they are and counted by type. A run with only unsupported files
-  still shows a summary.
+- Files that are no photos or videos are left where they are, and nothing is said of them: only the log lists
+  them. What is left and does concern photos is counted and said, with the reason: a photo or video of a kind
+  that is not taken in, a RAW whose JPEG is, another program's photo library, a photo that cannot be opened. A
+  run that takes in nothing still shows a summary.
 
 **In what order**, for each file:
 

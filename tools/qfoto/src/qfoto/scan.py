@@ -25,7 +25,7 @@ from qfoto.library import Library
 from qfoto.log import Log
 from qfoto.metadata import VERSION, Reading, Tags
 from qfoto.parallel import Workers
-from qfoto.source import PACKAGE, PACKAGES, PAIRED, UNSUPPORTED
+from qfoto.source import PACKAGES, PAIRED, no_kind, package
 
 BATCH = 8
 OUR_PAGES = {"index.html", "qfoto.html"}
@@ -248,7 +248,7 @@ class Scan:
                     file = path / entry.name
                     if entry.is_dir():
                         if file.suffix.lower() in PACKAGES:
-                            listed.left.append((self._stored(file), PACKAGE))
+                            listed.left.append((self._stored(file), package(file)))
                         elif not entry.is_symlink():
                             listed.folders.append(file)
                     elif entry.is_file() and not (path == self.root and entry.name in OUR_PAGES):
@@ -321,7 +321,7 @@ class Scan:
         try:
             one.kind = kind_of(path, self.config)
             if one.kind is None:
-                one.left = UNSUPPORTED
+                one.left = no_kind(path)
                 return one
             one.sha256 = hash_of(path)
             stat = path.stat()

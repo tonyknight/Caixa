@@ -19,6 +19,7 @@ from qfoto.library import Library, language_found
 from qfoto.months import MONTHS
 from qfoto.parallel import usual
 from qfoto.scan import Report
+from qfoto.source import QUIET
 
 DESCRIPTION = """\
 Organize photos into a Master Folder of dated folders, keep everything they say about themselves in
@@ -249,7 +250,7 @@ def scanned(report: Report, again: bool = False) -> str:
         lines += _some([f"{old}  ->  {new}" for old, new in report.filed])
     if not lines and not report.stopped:
         lines.append("Nothing has changed.")
-    for reason, number in Counter(why for _, why in report.left).most_common():
+    for reason, number in Counter(why for _, why in report.left if why not in QUIET).most_common():
         lines.append(f"{count(number, 'file')} left out: {reason}")
     if report.drawn.videos_waiting:
         lines += _waiting(report.drawn.videos_waiting)
@@ -328,7 +329,8 @@ def said(result: Result) -> str:
     if result.not_drawn:
         lines += _not_drawn(result.not_drawn)
     for reason, number in sorted(result.reasons.items(), key=lambda one: -one[1]):
-        lines.append(f"{count(number, 'file')} skipped: {reason}")
+        if reason not in QUIET:
+            lines.append(f"{count(number, 'file')} skipped: {reason}")
     failed = result.of("failed")
     if failed:
         lines.append(f"{count(len(failed), 'file')} failed:")

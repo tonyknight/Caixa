@@ -6,6 +6,7 @@ import os
 import shlex
 import shutil
 import webbrowser
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -257,8 +258,10 @@ def _counted(found: sources.Found) -> str:
     said = " and ".join(part for part in parts if part)
     if convert:
         said += f"; {convert:,} of them HEIC, RAW or TIFF, which become JPEGs"
-    if found.left or found.failed:
-        said += f"\n          {cli.count(len(found.left) + len(found.failed), 'other')} left where they are"
+    left = Counter(why for _path, why in found.left if why not in sources.QUIET)
+    left["it could not be opened"] += len(found.failed)
+    for why, number in (+left).most_common():
+        said += f"\n          {number:,} left where {'it is' if number == 1 else 'they are'}: {why}"
     return said
 
 

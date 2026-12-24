@@ -180,6 +180,19 @@ def test_a_path_typed_quoted_or_dragged(
     assert len(files(root)) == 5
 
 
+def test_only_what_concerns_photos_is_said_before_it_starts(
+    say: Say, photos: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ask = [IMPORT, tmp_path / "library", "y", photos, COPY, "y", NOT, EXIT]
+    for name in (".DS_Store", "notes.txt", "Thumbs.db"):
+        (photos / name).write_text("not a photo")
+    say(*ask)
+    assert "left where" not in capsys.readouterr().out
+    (photos / "drawing.psd").write_text("a picture")
+    say(*ask)
+    assert "1 left where it is: a photo or video qfoto cannot take in" in capsys.readouterr().out
+
+
 def test_too_little_room_is_said_before_it_starts(
     say: Say,
     photos: Path,
