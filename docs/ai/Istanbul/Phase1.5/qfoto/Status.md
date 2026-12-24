@@ -6,12 +6,10 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (3)
+## In progress (2)
 
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 6/8
-- **20261224-26-every-core-but-one-is-really-at-work** Every core but one is really at work [high]
-  - checkboxes: 2/7
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - checkboxes: 8/11
 
@@ -24,7 +22,7 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 
 _No actionable todo tickets._
 
-## Recently completed (last 10 of 23)
+## Recently completed (last 10 of 24)
 
 - **20261224-01-a-place-of-its-own-for-qfoto** A place of its own for qfoto (closed 2026-12-24)
 - **20261224-02-made-up-photos-a-small-family-and-a-very-large** Made-up photos: a small family and a very large library (closed 2026-12-24)
@@ -35,9 +33,9 @@ _No actionable todo tickets._
 - **20261224-23-long-jobs-use-every-core-but-one** Long jobs use every core but one (closed 2026-12-24)
 - **20261224-24-qfoto-asks-step-by-step** qfoto asks step by step (closed 2026-12-24)
 - **20261224-25-only-what-concerns-photos-is-told** Only what concerns photos is told (closed 2026-12-24)
-- **20261224-06-dates-names-and-collisions** Dates, names and collisions (closed 2026-12-24)
+- **20261224-26-every-core-but-one-is-really-at-work** Every core but one is really at work (closed 2026-12-24)
 
 ## Stats
 
-- Total: 26 tickets · 23 done · 0 todo · 3 in-progress · 0 blocked
+- Total: 26 tickets · 24 done · 0 todo · 2 in-progress · 0 blocked
 - By type: 20 feature · 3 bug · 2 chore · 1 spike
