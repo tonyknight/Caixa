@@ -114,7 +114,7 @@
     }
 
     scrollTo(y) {
-      const most = Math.max(0, this.layout.total + 2 * MARGIN - this.scroller.clientHeight);
+      const most = Math.max(0, this.layout.total + 2 * MARGIN - this.high);
       y = Math.min(most, Math.max(0, y));
       const lost = this.layout.total - this.tall;
       this.offset = lost ? Math.round((y / Math.max(1, most)) * lost) : 0;

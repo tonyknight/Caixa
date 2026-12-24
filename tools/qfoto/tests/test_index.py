@@ -49,9 +49,9 @@ def test_the_pieces_hold_every_photo_once(library: Library) -> None:
     for _, _, piece in pieces:
         count = piece["n"]
         assert {
-            len(piece[c])
-            for c in ("name", "folder", "date", "shape", "place", "camera", "event", "text")
+            len(piece[c]) for c in ("name", "folder", "date", "shape", "place", "camera", "event")
         } == {count}
+        assert len(piece["text"].split("\n")) == count
         assert len(piece["mark"]) == 16 * count and sum(many for _, many in piece["ids"]) == count
         assert sum(piece["people"]) == len(piece["who"]) and sum(piece["tags"]) == len(piece["tag"])
 

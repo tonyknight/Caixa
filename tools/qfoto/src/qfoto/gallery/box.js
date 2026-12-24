@@ -73,7 +73,8 @@
       );
       this.clear.hidden = !this.parts.length && !this.input.value;
       this.input.placeholder = this.parts.length ? "" : "Search";
-      this.field.scrollLeft = this.field.scrollWidth;
+      // (once, with the page's own layout: asking for the width now would need one more)
+      requestAnimationFrame(() => (this.field.scrollLeft = 1e6));
     }
 
     // --- changing it ---

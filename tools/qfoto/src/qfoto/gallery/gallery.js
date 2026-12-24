@@ -62,18 +62,18 @@
     find(before, back) {
       const { q, order } = this.state;
       if (before) this.places.set(`${before.order} ${before.q}`, this.grid.y);
-      this.box.show(q);
-      this.order.textContent = order === "oldest" ? "Oldest first" : "Newest first";
       try {
         this.parts = qfoto.query.parse(q);
       } catch (error) {
-        if (before) return; // the box says what is wrong, and the photos stay as they were
+        if (before) return this.box.show(q); // it says what is wrong, and the photos stay as they were
         this.parts = [];
       }
       const found = this.search.find(this.parts);
       this.grid.show(order === "oldest" ? found.toReversed() : found);
       const place = back && this.places.get(`${order} ${q}`);
       if (place) this.grid.scrollTo(place);
+      this.box.show(q);
+      this.order.textContent = order === "oldest" ? "Oldest first" : "Newest first";
       this.nothing.hidden = found.length > 0 || !this.store.count;
       this.count.textContent = found.length === 1 ? "1 photo" : `${qfoto.number(found.length)} photos`;
       root.document.title = q ? `${q} – ${this.said.title}` : this.said.title;

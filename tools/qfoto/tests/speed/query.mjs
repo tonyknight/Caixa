@@ -24,9 +24,11 @@ for (const piece of all) store.add(piece);
 store.finish();
 const search = new qfoto.Search(store);
 const trees = new qfoto.Trees(store);
-time("the files' names, one piece", () => ((search.names[0] = null), search.name(0), undefined));
-time("the files' names, all", () => (search.names.fill(null), store.starts.forEach((_, piece) => search.name(piece))));
-for (const text of ["beach", "a", '"the beach"', "zzz", "wedding dinner -snow", 'person:"Ana Silva"', "person:Ana", "tag:Places", "tag:Places/France", "place:France", "camera:Apple",
+const numbers = store.starts.map((_, piece) => piece);
+time("names that were given, all", () => (search.named.fill(null), numbers.forEach((piece) => search.others(piece))));
+time("names by date, one piece", () => ((search.dated[0] = null), search.dates(0), undefined));
+time("names by date, all", () => (search.dated.fill(null), numbers.forEach((piece) => search.dates(piece))));
+for (const text of ["beach", "a", '"the beach"', "zzz", "0427", "2019-07-04", "wedding dinner -snow", 'person:"Ana Silva"', "person:Ana", "tag:Places", "tag:Places/France", "place:France", "camera:Apple",
   "date:2010..2015", "missing:caption", "missing:person", "kind:video", "area:36,-10,42,-5", 'beach date:2010.. tag:Places place:Portugal -kind:video']) {
   time(text, () => (search.kept.clear(), search.find(qfoto.query.parse(text)).length));
 }

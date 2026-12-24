@@ -10,16 +10,18 @@
    * `first[r]` is the place in `rows` where line r begins; `top[r]` is how far down it is.
    */
   qfoto.layout = (rows, shape, width, height, gap) => {
-    const first = [];
-    const top = [];
-    const high = [];
+    // (as long as they could ever be, and cut at the end: growing them line by line takes longer)
+    const first = new Uint32Array(rows.length + 2);
+    const top = new Float64Array(rows.length + 2);
+    const high = new Float32Array(rows.length + 1);
+    let lines = 0;
     let y = 0;
     let begin = 0;
     let sum = 0;
     const close = (end, fits) => {
-      first.push(begin);
-      top.push(y);
-      high.push(fits);
+      first[lines] = begin;
+      top[lines] = y;
+      high[lines++] = fits;
       y += fits + gap;
       begin = end;
     };
@@ -39,19 +41,14 @@
         }
       } else sum += wide;
     }
-    if (begin < rows.length) {
-      first.push(begin);
-      top.push(y);
-      high.push(height); // the last line is as high as was asked, and may be short
-      y += height + gap;
-    }
-    first.push(rows.length);
-    top.push(y);
+    if (begin < rows.length) close(rows.length, height); // the last line is as high as was asked, and may be short
+    first[lines] = rows.length;
+    top[lines] = y;
     return {
-      lines: high.length,
-      first: Uint32Array.from(first),
-      top: Float64Array.from(top),
-      high: Float32Array.from(high),
+      lines,
+      first: first.slice(0, lines + 1),
+      top: top.slice(0, lines + 1),
+      high: high.slice(0, lines),
       total: Math.max(0, y - gap),
       gap,
     };

@@ -26,7 +26,7 @@ from qfoto.months import MONTHS
 from qfoto.thumbnails import LARGE, SMALL
 from qfoto.words import fold, words
 
-VERSION = 2  # of these files' form
+VERSION = 3  # of these files' form
 PIECE = 5000  # photos in a piece of the index
 FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
@@ -161,8 +161,9 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
     nested = _many(database, TAGS, first, last)
     people = _many(database, PEOPLE, first, last)
     folders, places, cameras, events, names, paths = (_Numbers() for _ in range(6))
-    columns = "name folder date shape place camera event text people tags".split()
+    columns = "name folder date shape place camera event people tags".split()
     piece: dict[str, Any] = {column: [] for column in columns}
+    text: list[str] = []
     marks: list[str] = []
     ids: list[list[int]] = []
     who: list[int] = []
@@ -193,7 +194,7 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         piece["place"].append(places.of(place) if any(place) else -1)
         piece["camera"].append(cameras.of(camera) if any(camera) else -1)
         piece["event"].append(events.of(event) if event else -1)
-        piece["text"].append(_text(*texts))
+        text.append(_text(*texts))
         marks.append((mark or "").ljust(MARK, "-")[:MARK])
         if kind == "video":
             videos.append(row)
@@ -208,7 +209,7 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         piece["tags"].append(len(tagged))
         tag += tagged
     return {
-        "n": len(marks), "ids": ids, **piece, "mark": "".join(marks), "videos": videos, "long": long, "at": at, "who": who, "tag": tag,
+        "n": len(marks), "ids": ids, **piece, "text": "\n".join(text), "mark": "".join(marks), "videos": videos, "long": long, "at": at, "who": who, "tag": tag,
         "folders": folders.values, "places": places.values, "cameras": cameras.values,
         "events": events.values, "names": names.values, "paths": paths.values,
     }  # fmt: skip

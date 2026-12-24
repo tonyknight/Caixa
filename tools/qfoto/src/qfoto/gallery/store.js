@@ -34,13 +34,13 @@
       this.shape = many(Float32Array); // width / height
       this.folder = many(Int32Array);
       this.place = many(Int32Array); // -1 for none, like camera and event
-      this.camera = many(Int16Array);
+      this.camera = many(Int32Array);
       this.event = many(Int32Array);
       this.video = many(Uint8Array);
       this.latitude = many(Float32Array).fill(NaN);
       this.longitude = many(Float32Array).fill(NaN);
       this.names = new Array(count); // of files, shortened (see `name`)
-      this.texts = []; // for each piece, its photos' captions, and after a `|` other texts, as searched
+      this.texts = []; // each piece's captions, and after a `|` other texts, as searched: a line for each photo
       this.marks = []; // the original fingerprints, 16 letters each, a string for each piece
       this.starts = []; // the row each piece begins at
       this.who = new Many(count); // people

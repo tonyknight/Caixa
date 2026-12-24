@@ -11,6 +11,9 @@ const TARGETS = {
   "Longest pause while scrolling": [50, 150],
   "Longest pause in flicks of 50,000 pixels/s": null, // told, without a target
   "A full screen of photos after a jump": [300, 900],
+  "The photos after a change of the query": [100, 300],
+  "The same, the longest of seven": null, // the first word, when it is typed before all is ready
+  "The left panel's counts after it": null,
 };
 const [folder] = process.argv.slice(2).filter((word) => !word.startsWith("--"));
 const browser = await browserOf();
@@ -66,6 +69,25 @@ async function jump() {
   return took.sort((a, b) => a - b)[2];
 }
 
+/** Changes the query as a click or a key does, and says how long the photos took to change, and then
+ * the panel's counts: seven queries, each asked for the first time. */
+async function change() {
+  const { gallery } = qfoto;
+  const queries = ["beach", "date:2010..2015", 'person:"Ana Silva"', "tag:Places wedding", "", "place:Portugal -kind:video snow", "missing:caption"];
+  const [photos, counts] = [[], []];
+  for (const q of queries) {
+    const from = performance.now();
+    // Right after the next frame has been drawn, before anything the page itself does then.
+    const drawn = new Promise((done) => requestAnimationFrame(() => setTimeout(() => done(performance.now()))));
+    gallery.go({ q });
+    photos.push((await drawn) - from);
+    while (gallery.panel.parts !== gallery.parts) await new Promise(requestAnimationFrame);
+    counts.push(performance.now() - from);
+    await new Promise((done) => setTimeout(done, 300));
+  }
+  return [photos, counts];
+}
+
 async function once(slow) {
   const page = await visit(browser, folder, { slow, before: watch });
   await page.waitForFunction(() => window.firstPhotos, null, { polling: 50 });
@@ -73,6 +95,10 @@ async function once(slow) {
   took["Longest pause while scrolling"] = await page.evaluate(scroll, ["steady", 200]);
   took["Longest pause in flicks of 50,000 pixels/s"] = await page.evaluate(scroll, ["race", 200]);
   took["A full screen of photos after a jump"] = await page.evaluate(jump);
+  const [photos, counts] = await page.evaluate(change);
+  took["The photos after a change of the query"] = middle(photos);
+  took["The same, the longest of seven"] = Math.max(...photos);
+  took["The left panel's counts after it"] = middle(counts);
   await page.context().close();
   return took;
 }

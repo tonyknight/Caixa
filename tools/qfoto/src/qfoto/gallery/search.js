@@ -119,7 +119,7 @@
         rows.push(row);
         lines.push(` ${d.slice(0, 4)} ${d.slice(4, 6)} ${d.slice(6, 8)} ${d.slice(8, 10)} ${d.slice(10, 12)} ${d.slice(12)} ${name.slice(1, end)}\x01${name.slice(end + 2).toLowerCase()}`);
       }
-      return (this.dated[piece] = asLines(lines, rows));
+      return (this.dated[piece] = asLines(lines.join("\n"), rows));
     }
 
     /** The other files of a piece: names that were given, or that say more than the date. */
@@ -134,7 +134,7 @@
         rows.push(row);
         lines.push(dot > 0 ? `${qfoto.words(name.slice(0, dot))}\x01${qfoto.fold(name.slice(dot + 1))}` : qfoto.words(name));
       }
-      return (this.named[piece] = asLines(lines, rows));
+      return (this.named[piece] = asLines(lines.join("\n"), rows));
     }
 
     /** The rows of a piece. */
@@ -237,9 +237,11 @@
     }
 
     one(known, column, matches, bytes) {
-      const wanted = Uint8Array.from(this.said(known), (said) => (matches(said) ? 1 : 0));
+      const said = this.said(known);
+      const wanted = new Uint8Array(said.length + 1); // the first is for none, which is -1
+      for (let k = 0; k < said.length; k++) if (matches(said[k])) wanted[k + 1] = 1;
       if (!wanted.includes(1)) return;
-      for (let row = 0; row < column.length; row++) if (column[row] >= 0 && wanted[column[row]]) bytes[row] = 1;
+      for (let row = 0; row < column.length; row++) bytes[row] |= wanted[column[row] + 1];
     }
 
     many(known, { rows, values }, matches, bytes) {
@@ -274,9 +276,8 @@
   /** Whether a word ends here. */
   const ends = (text, at) => at >= text.length || !LETTER.test(text[at]);
 
-  /** Lines of text, one for each of these rows. */
-  function asLines(lines, rows) {
-    const text = lines.join("\n");
+  /** Text with a line for each of these rows. */
+  function asLines(text, rows) {
     const starts = [0];
     for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
     return {

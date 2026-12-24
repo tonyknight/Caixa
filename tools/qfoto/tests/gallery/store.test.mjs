@@ -50,6 +50,11 @@ print(json.dumps([
   const dates = [...store.byDate].map((row) => store.date[row]);
   assert.deepEqual(dates, dates.toSorted((a, b) => b - a));
   assert.equal(new Set(store.byDate).size, 5200);
+  // Within one second by name, and photos of one name (in different folders) by their row.
+  const { names, date } = store;
+  const one = (a, b) => date[b] - date[a] || (names[a] < names[b] ? 1 : names[a] > names[b] ? -1 : b - a);
+  assert.deepEqual([...store.byDate], [...store.byDate.keys()].sort(one));
+  assert.ok(dates.some((date, k) => date === dates[k + 1]), "some have the same date");
 });
 
 test("a lasting link finds the photo that came first, and only a whole one", () => {

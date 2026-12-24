@@ -39,7 +39,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The address, and the search box
 Files: `src/qfoto/gallery/address.js`, `box.js`, `gallery.js`, `gallery.css`, `index.html`, `src/qfoto/index.py`, `tests/browser/search.test.mjs`.
@@ -54,7 +54,7 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/b
 ### T03: Speed measured again, a change to the query with it
 Files: `tests/speed/measure.mjs`.
 Verify: `node tests/speed/measure.mjs <the large library>`
-- [ ] done
+- [x] done
 
 ## Completion report
 
