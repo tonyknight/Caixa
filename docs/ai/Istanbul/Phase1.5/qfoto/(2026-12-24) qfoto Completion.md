@@ -13,7 +13,7 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 23 of its 25 tickets are done. Two
+**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 24 of its 26 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
 which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
 <https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
@@ -228,6 +228,13 @@ Verify command (Requirements, *Testing requirements*):
 - **Errors:** none.
 - **Verify:** `python -m pytest -q tests`: 595 passed; `python -m mypy`: no issues in 40 files.
 
+### 20261224-26-every-core-but-one-is-really-at-work — Every core but one is really at work
+
+- **Outcome:** in a long job each worker is a process of its own, with its own exiftool, for imports, scans, thumbnails and faces. With 13 workers in a stand-in for many cores, the program that saves went from 94% of one core to 7%. A slow file has eight pieces of work for each worker behind it before anyone waits. Ctrl-C stops an import of 12-megapixel photos in 1.7 seconds, not 19, and keeps what was ready. A photo that ends its process fails alone. The messages are in plain English.
+- **Files:** `src/qfoto/helper.py` (new), `parallel.py`, `intake.py`, `scan.py`, `thumbnails.py`, `faces.py`, `exiftool.py`, `video.py`, `cli.py`, `interview.py`; `tests/test_workers.py` (new).
+- **Errors:** none left. Three tests stopped work that could now be over before they said so; they slow it down first.
+- **Verify:** `python -m pytest -q tests`: 606 passed; `python -m mypy`: no issues in 41 files.
+
 ---
 
 ## Errors and deviations
@@ -257,6 +264,7 @@ Verify command (Requirements, *Testing requirements*):
 - **20261224-23-long-jobs-use-every-core-but-one**: none.
 - **20261224-24-qfoto-asks-step-by-step**: `brew install python` now brings 3.15, for which pi-heif has no ready-made package, so qfoto could not be installed with it. The installer and the README ask for 3.14.
 - **20261224-25-only-what-concerns-photos-is-told**: none.
+- **20261224-26-every-core-but-one-is-really-at-work**: none left. Three tests stopped work that could now be over before they said so; they slow it down first.
 
 ---
 
