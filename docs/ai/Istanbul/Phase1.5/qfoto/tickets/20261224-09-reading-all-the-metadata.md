@@ -3,10 +3,10 @@ id: 20261224-09-reading-all-the-metadata
 title: Reading all the metadata
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on:
@@ -20,11 +20,11 @@ disagreed with it; from the photo, its sidecars, and videos.
 
 ## Acceptance criteria
 
-- [ ] Conformance check 13 passes: all 67 tags, a photo with only XMP, and one with a sidecar.
-- [ ] Each value's source is recorded, and values that disagreed are kept.
-- [ ] Which tag feeds which column is data (`cx_value_sources.json`), and every `cx_` column is in it.
-- [ ] A video dated only in UTC uses the zone in the video, else the library's.
-- [ ] A photo that cannot be read is reported, and the others are read.
+- [x] Conformance check 13 passes: all 67 tags, a photo with only XMP, and one with a sidecar.
+- [x] Each value's source is recorded, and values that disagreed are kept.
+- [x] Which tag feeds which column is data (`cx_value_sources.json`), and every `cx_` column is in it.
+- [x] A video dated only in UTC uses the zone in the video, else the library's.
+- [x] A photo that cannot be read is reported, and the others are read.
 
 ## Context
 
@@ -36,7 +36,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: From tags to columns, with their sources and conflicts
@@ -56,10 +56,17 @@ Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** an import reads everything the Schema lists into the database: values by their order, each with its source, and those that disagreed beside them; keywords, tags of six programs, people and face regions; from the photo, its sidecars and videos. Which tag feeds which column is data.
+- **Files:** `src/qfoto/metadata.py`, `nested.py`, `regions.py`, `rows.py`, `intake.py`, `exiftool.py`, `data/cx_value_sources.json`; `tests/test_metadata.py`, `test_nested.py`, `test_67_tags.py`, `dump.py`, `photos/all tags.json`.
+- **Errors:** photo sizes were asked for by a name exiftool did not give; reading the expected rows showed it. A name that a second program gives the same face was lost; it is a conflict now.
+- **Verify:** `python -m pytest -q tests`: 335 passed; `python -m mypy`: no issues. For each of the 67 tags, changing it in the photo changes the rows.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, two minors.**
+
+- *Minor:* a caption written only in a language other than the default (`x-default`) is not read, as the Schema says.
+- *Minor:* numbers count as the same when they differ only by rounding (0.1 % for aperture and exposure, about a metre for a position), so rounding is not shown as a disagreement.
 
 ## Notes
 
