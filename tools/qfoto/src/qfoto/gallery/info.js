@@ -31,9 +31,9 @@
   }
 
   class Info {
-    /** `link(parts)` and `add(part)` as for the left panel; `open(row)` opens the detail view. */
-    constructor(store, trees, full, { link, add, open }) {
-      Object.assign(this, { store, trees, full, link, add, open });
+    /** `link(parts)` and `add(part)` as for the left panel; `albums(row)` says which a photo is in. */
+    constructor(store, trees, full, { link, add, albums }) {
+      Object.assign(this, { store, trees, full, link, add, albums });
       this.row = -1;
       this.element = make("aside.right", { "aria-label": "About the photo" });
       this.element.addEventListener("click", (event) => {
@@ -68,7 +68,7 @@
         const at = tree.find(levels);
         return at === undefined ? qfoto.query.nested(levels, true) : tree.value(at);
       };
-      this.element.replaceChildren(...(photo ? this.sections(qfoto.about(photo, value)) : [make("p.hint", {}, "Nothing is known about this photo.")]), ...this.links(row));
+      this.element.replaceChildren(...(photo ? this.sections(qfoto.about({ ...photo, albums: this.albums(row) }, value)) : [make("p.hint", {}, "Nothing is known about this photo.")]), ...this.links(row));
       this.element.scrollTop = 0;
       this.shown?.(row, photo);
     }
@@ -86,7 +86,7 @@
     line({ label, values, note, others }) {
       const said = values.map((value) =>
         value.levels ? make("span.path", {}, value.levels.flatMap((level, k) => [k ? make("i", {}, "›") : null, this.value(level)])) : this.value(value));
-      const many = label === "people" || label === "tags" || label === "place";
+      const many = label === "people" || label === "tags" || label === "place" || label === "albums";
       const more = [note ? make("small", {}, note) : null, others ? this.others(label, others) : null];
       if (label === "caption" || label === "headline") return make(`p.${label}`, { "aria-label": label }, said, more);
       return make("div", { class: `is-${label.replace(/ /g, "-")}` }, make("dt", {}, label), make("dd", { class: many ? "many" : null }, said, more));

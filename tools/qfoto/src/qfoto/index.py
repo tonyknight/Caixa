@@ -33,7 +33,7 @@ FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
 SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
 SCRIPTS = (
-    "query address store search tree suggest layout grid box panel about info detail".split()
+    "query address store search tree suggest albums layout grid box panel about info detail".split()
 )  # core comes before them, gallery after
 
 

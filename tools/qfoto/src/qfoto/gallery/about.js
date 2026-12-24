@@ -83,7 +83,8 @@
       line("event", text(p.cx_event, { part: p.cx_event && pair("event", p.cx_event) })),
     );
     section("Who and what", line("people", (p.people || []).map((name) => ({ text: name, part: pair("person", name) }))),
-      line("tags", (p.tags || []).map((path) => ({ levels: path.split("|").filter(Boolean).map((name, k, all) => linked("tag", all.slice(0, k + 1))) }))));
+      line("tags", (p.tags || []).map((path) => ({ levels: path.split("|").filter(Boolean).map((name, k, all) => linked("tag", all.slice(0, k + 1))) }))),
+      line("albums", (p.albums || []).map(({ name, part }) => ({ text: name, part }))));
     section(
       "Where",
       line("place", [...text(p.cx_sublocation), ...[3, 2, 1].filter((k) => place[k - 1]).map((k) => linked("place", levels(k)))]),

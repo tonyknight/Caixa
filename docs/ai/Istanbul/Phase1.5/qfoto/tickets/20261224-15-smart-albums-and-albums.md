@@ -50,7 +50,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 Files: `src/qfoto/gallery/albums.js`, `search.js`, `suggest.js`, `tree.js`, `panel.js`, `about.js`, `info.js`, `gallery.js`, `gallery.css`, `index.py`, `tests/gallery/albums.test.mjs`, `tests/browser/albums.test.mjs`
 Two sections at the top of the left panel, smart albums first, with their folders. A smart album's link is its query; an album's is `album:`, with its folder when the name alone is not enough. Counts of smart albums are worked out when nothing else is going on, in steps, and remembered until the library changes. The panel on the right names a photo's albums.
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' && node --test 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ### T03: Thirty smart albums at 200,000 photos
 Files: `tests/speed/measure.mjs`, `tests/big_library.py`

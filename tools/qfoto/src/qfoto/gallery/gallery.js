@@ -7,7 +7,7 @@
   const DATA = ".qfoto/gallery/data";
 
   class Gallery {
-    constructor(store, said, parts) {
+    constructor(store, said, albums, parts) {
       Object.assign(this, { store, said, ...parts });
       this.search = new qfoto.Search(store);
       this.trees = new qfoto.Trees(store);
@@ -16,11 +16,14 @@
       this.parts = [];
       this.places = new Map(); // a query -> how far its photos were scrolled
       const link = (query) => qfoto.place.write({ ...this.state, photo: "", q: qfoto.query.write(query) });
-      const add = (part) => this.add(part);
+      const add = (...parts) => this.add(...parts);
       this.box = new qfoto.Box(this.suggestions, (q, typing) => this.go({ q }, typing));
       this.panel = new qfoto.Panel(store, this.trees, { link, add });
+      this.albums = new qfoto.Albums(store, this.search, link);
+      this.suggestions.albums = this.albums;
+      this.panel.before.push((panel) => this.albums.draw(panel));
       this.full = new qfoto.Full(store, said);
-      this.info = new qfoto.Info(store, this.trees, this.full, { link, add, open: (row) => this.open(row) });
+      this.info = new qfoto.Info(store, this.trees, this.full, { link, add, albums: (row) => this.albums.of(row) });
       this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row) });
       this.detail = new qfoto.Detail(store, { to: (row) => this.open(row), close: () => this.close() });
       this.nothing = make("div.nothing", { hidden: true }, make("p", {}, "No photos match."), make("button.button", { type: "button", onclick: () => this.go({ q: "" }) }, "Show all photos"));
@@ -30,10 +33,16 @@
       this.body.append(this.info.element);
       root.document.body.append(this.detail.element);
       this.controls();
+      this.setAlbums(albums, JSON.stringify([said.pieces, said.albums]));
       root.addEventListener("hashchange", () => this.follow());
       root.document.addEventListener("keydown", (event) => this.key(event));
       this.show(qfoto.place.read(root.location.hash), true);
       this.search.prepare();
+    }
+
+    setAlbums(list, mark) {
+      this.albums.set(list, mark);
+      delete this.suggestions.counts.album;
     }
 
     // --- what is shown ---
@@ -77,11 +86,10 @@
       this.name();
     }
 
-    /** Add a part to the query. */
-    add(part) {
-      const text = qfoto.query.writePart(part);
-      const there = this.parts.some((one) => qfoto.query.writePart(one) === text);
-      this.go({ photo: "", q: qfoto.query.write(there ? this.parts : [...this.parts, part]) });
+    /** Add parts to the query; those it has already are not added. */
+    add(...parts) {
+      const there = new Set(this.parts.map(qfoto.query.writePart));
+      this.go({ photo: "", q: qfoto.query.write([...this.parts, ...parts.filter((part) => !there.has(qfoto.query.writePart(part)))]) });
     }
 
     find(before, back) {
@@ -234,14 +242,17 @@
         make("header.bar", {}, parts.left, make("h1.title", {}, said.title), parts.searching, parts.count, parts.order, make("label.size", {}, make("span", {}, "Size"), parts.size), parts.right),
         parts.body),
     );
+    let albums = [];
     try {
       // The pieces are asked for at the same time and joined in their own order.
       const pieces = said.pieces.map(([number, mark]) => qfoto.load(`${DATA}/photos-${number}.js?${mark}`, `piece ${number}`));
+      if (said.albums) albums = qfoto.load(`${DATA}/albums.js?${said.albums}`, "albums");
       for (const piece of pieces) store.add(await piece);
+      albums = await albums;
     } catch (error) {
       return sorry(`${error.message}. The gallery can be made again with: qfoto scan`);
     }
-    qfoto.gallery = new Gallery(store.finish(), said, parts);
+    qfoto.gallery = new Gallery(store.finish(), said, albums, parts);
     root.dispatchEvent(new Event("qfoto ready"));
   }
 

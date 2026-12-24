@@ -109,7 +109,7 @@ test("sections fold, long ones open whole, and the gallery remembers what is fol
 test("a section with nothing in it is not shown, and undated photos have their entry", async () => {
   const page = await made.open();
   const sections = () => page.evaluate(() => [...document.querySelectorAll(".left section")].map((one) => one.getAttribute("aria-label")));
-  assert.deepEqual(await sections(), ["Dates", "People", "Tags", "Places", "Cameras", "Photos and videos"]);
+  assert.deepEqual(await sections(), ["Smart albums", "Albums", "Dates", "People", "Tags", "Places", "Cameras", "Photos and videos"]);
   await page.getByRole("region", { name: "Dates" }).getByRole("button", { name: /^Show all/ }).click();
   const undated = page.getByRole("link", { name: /^Undated/ });
   const expected = await n(undated);
@@ -124,7 +124,7 @@ test("a section with nothing in it is not shown, and undated photos have their e
     panel.counts.clear();
     panel.draw();
   });
-  assert.deepEqual(await sections(), ["Dates", "Places", "Photos and videos"]);
+  assert.deepEqual(await sections(), ["Smart albums", "Albums", "Dates", "Places", "Photos and videos"]);
   assert.deepEqual(page.complaints, []);
 });
 

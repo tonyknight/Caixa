@@ -90,6 +90,10 @@ a { color: var(--link); }
 .entry .n small { font-size: .92em; opacity: .75; }
 .entry.none .name, .entry.none .n { color: var(--quiet); }
 .entry[aria-current="true"], .entry[aria-current="true"] * { background: var(--accent); color: var(--on-accent); }
+button.entry { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; }
+.entry.folder { padding-left: .3rem; }
+.entry.folder::before { content: ""; width: .38em; height: .38em; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: translate(.3em, -.12em) rotate(-45deg); margin-right: .1em; transition: transform .12s; }
+.entry.folder[aria-expanded="true"]::before { transform: translate(.3em, -.22em) rotate(45deg); }
 .entry.all { padding-left: .5rem; font-weight: 600; }
 .more { position: absolute; left: .1rem; top: .12rem; width: 1.3rem; height: 1.5rem; border: 0; background: none; cursor: pointer; padding: 0; color: var(--quiet); z-index: 1; }
 .more:hover { color: var(--accent); }

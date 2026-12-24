@@ -16,7 +16,7 @@
   ];
 
   class Panel {
-    /** `link(parts)` gives the address of a query; `add(part)` adds to the one there is. */
+    /** `link(parts)` gives the address of a query; `add(...parts)` adds to the one there is. */
     constructor(store, trees, { link, add }) {
       Object.assign(this, { store, trees, link, add });
       this.folded = new Set(qfoto.remember("folded") || []);
@@ -40,7 +40,7 @@
       const focused = root.document.activeElement?.closest?.(".left [data-key]")?.dataset.key;
       const all = make("a.entry.all", { href: this.link([]), "data-key": "all", "aria-current": this.parts.length ? null : "true" },
         make("span.name", {}, "All photos"), make("span.n", {}, qfoto.number(this.store.count)));
-      this.element.replaceChildren(all, ...this.before.flatMap((draw) => draw()), ...SECTIONS.map(([field, title]) => this.section(field, title)).filter(Boolean));
+      this.element.replaceChildren(all, ...this.before.flatMap((draw) => draw(this)).filter(Boolean), ...SECTIONS.map(([field, title]) => this.section(field, title)).filter(Boolean));
       this.element.scrollTop = scrolled;
       if (focused) this.element.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
     }
@@ -173,7 +173,7 @@
         const link = event.target.closest("a");
         if (!link?.narrows || !(event.metaKey || event.ctrlKey)) return; // a plain click follows the link
         event.preventDefault();
-        return this.add(link.narrows);
+        return this.add(...[link.narrows].flat());
       }
       this.draw();
     }

@@ -86,7 +86,7 @@
       const { store } = search;
       if (field === "kind") return ["photo", "video"].map((value) => ({ text: value, value, count: 0 }));
       if (field === "missing") return qfoto.MISSING.map((value) => ({ text: value, value, count: 0 }));
-      if (field === "album") return [...search.albums.values()].map((rows) => ({ text: rows.name, value: rows.name, count: rows.length }));
+      if (field === "album") return search.albums.map(({ levels, rows }) => ({ text: levels.at(-1), about: levels.slice(0, -1).join(" › ") || undefined, value: this.albums.part(levels).values[0], count: rows.length }));
       if (field === "date") {
         const years = new Map();
         for (const date of store.date) if (date) years.set(Math.floor(date / 1e10), (years.get(Math.floor(date / 1e10)) || 0) + 1);

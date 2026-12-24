@@ -18,7 +18,7 @@
       this.texts = store.starts.map(() => null); // each piece's captions, headlines and sources
       this.values = new Map(); // a list of values -> each as it is searched and as it is compared
       this.sameAs = new Map(); // a name as it is compared -> all the names of that person
-      this.albums = new Map(); // an album's name as it is compared -> the rows in it
+      this.albums = []; // `{ levels, rows }`: an album's folders and name, and the photos in it
     }
 
     /** Get the files' names ready while nothing else is going on: what is typed is then found at once. */
@@ -55,20 +55,46 @@
       return rows.slice(0, many);
     }
 
+    /** How many photos match, in steps, so that whoever counts can stop to let something else go
+     * first: `yield`s, and returns the number. What it finds is not kept. */
+    *counting(parts) {
+      const { count } = this.store;
+      const all = new Uint8Array(count).fill(1);
+      for (const part of parts) {
+        const bytes = this.kept.get(nameOf(part)) || new Uint8Array(count);
+        if (!this.kept.has(nameOf(part))) for (const _ of this.steps(part, bytes)) yield;
+        yield;
+        const wanted = part.not ? 0 : 1;
+        for (let row = 0; row < count; row++) if (bytes[row] !== wanted) all[row] = 0;
+        yield;
+      }
+      let many = 0;
+      for (let row = 0; row < count; row++) many += all[row];
+      return many;
+    }
+
     /** One part, whatever its `not`: 1 for each photo that matches. */
     part(part) {
-      const key = qfoto.query.writePart({ ...part, not: false });
+      const key = nameOf(part);
       let bytes = this.kept.get(key);
       if (bytes) this.kept.delete(key);
       else {
         bytes = new Uint8Array(this.store.count);
-        const { field } = part;
-        if (field === "area") this.area(part.values.map(Number), bytes);
-        else part.values.forEach((value, k) => (field ? this[field](value, bytes) : this.word(value, part.exact[k], bytes)));
+        for (const _ of this.steps(part, bytes));
       }
       this.kept.set(key, bytes);
       if (this.kept.size > KEPT) this.kept.delete(this.kept.keys().next().value);
       return bytes;
+    }
+
+    *steps({ field, values, exact }, bytes) {
+      if (field === "area") this.area(values.map(Number), bytes);
+      else {
+        for (let k = 0; k < values.length; k++) {
+          if (field) yield this[field](values[k], bytes);
+          else yield* this.word(values[k], exact[k], bytes);
+        }
+      }
     }
 
     /** What people or albums are called has changed: what was found by them is not kept. */
@@ -78,18 +104,21 @@
 
     // --- words ---
 
-    word(value, exact, bytes) {
+    *word(value, exact, bytes) {
       const { store } = this;
       const words = qfoto.words(value);
       if (!words) return;
-      store.starts.forEach((_, piece) => this.captions(piece).find(words, exact, bytes));
+      const each = function* (find) {
+        for (const piece of store.starts.keys()) yield find(piece);
+      };
+      yield* each((piece) => this.captions(piece).find(words, exact, bytes));
       // A name ends in the file's type: `jpg` alone would find nearly every photo, and is not looked for.
       const typed = /^(.*[^\s.].*)\.(\w{2,4})$/.exec(value);
       const stem = typed ? qfoto.words(typed[1]) : words;
       const name = typed ? `${stem}\x01${qfoto.fold(typed[2])}` : words;
       // One or two digits are in the name of nearly every photo too, as an hour, a day or a minute.
-      if (!/^ \d\d?$/.test(name)) store.starts.forEach((_, piece) => this.others(piece).find(name, exact, bytes));
-      if (/^[ \d]{4,}$/.test(stem)) store.starts.forEach((_, piece) => this.dates(piece).find(name, exact, bytes));
+      if (!/^ \d\d?$/.test(name)) yield* each((piece) => this.others(piece).find(name, exact, bytes));
+      if (/^[ \d]{4,}$/.test(stem)) yield* each((piece) => this.dates(piece).find(name, exact, bytes));
       const has = (text) => {
         for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) if (!exact || ends(text, at + words.length)) return true;
         return false;
@@ -174,7 +203,8 @@
     }
 
     album(value, bytes) {
-      for (const row of this.albums.get(same(value)) || []) bytes[row] = 1;
+      const matches = inLevels(value);
+      for (const { levels, rows } of this.albums) if (matches({ levels: levels.map(same) })) for (const row of rows) bytes[row] = 1;
     }
 
     /** A photo dated only to the year or month is in a range that holds all of that year or month. */
@@ -250,6 +280,9 @@
       for (let k = 0; k < rows.length; k++) if (wanted[values[k]]) bytes[rows[k]] = 1;
     }
   }
+
+  /** A part as text, whatever its `not`. */
+  const nameOf = (part) => qfoto.query.writePart({ ...part, not: false });
 
   /** How two values are compared: without capitals, accents or spaces too many. */
   const same = (text) => qfoto.fold(String(text)).replace(/\s+/g, " ").trim();
