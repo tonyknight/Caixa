@@ -117,7 +117,7 @@ CREATE TABLE cx_photo_status (
     metadata_read_at      TEXT,                        -- UTC
     metadata_error        TEXT,
     thumbnail_status      TEXT    NOT NULL DEFAULT 'pending' CHECK (thumbnail_status IN ('pending', 'ok', 'error')),
-    thumbnail_spec_version INTEGER,                    -- thumbnail spec that produced the files (2 = Rules, section 7)
+    thumbnail_spec_version INTEGER,                    -- thumbnail spec that produced the files (3 = Rules, section 7)
     thumbnail_made_at     TEXT,                        -- UTC
     thumbnail_error       TEXT,
     thumbnail_path_override TEXT                       -- only for names too long for the file system; else NULL

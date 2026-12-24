@@ -50,7 +50,7 @@ PHOTOS = [
 def test_every_kind_of_photo(family: Family, tool: Exiftool, name: str, content: str) -> None:
     drawn = thumbnails.draw(family[name], content, tool)
     assert drawn.size == SIZE
-    for data, size in ((drawn.large, SIZE), (drawn.small, (250, 188))):
+    for data, size in ((drawn.large, SIZE), (drawn.small, (400, 300))):
         image = opened(data)
         assert (image.format, image.mode, image.size) == ("JPEG", "RGB", size)
         assert is_upright(image)
@@ -63,7 +63,7 @@ def test_a_large_photo_held_on_its_side(tmp_path: Path, tool: Exiftool) -> None:
     stored.save(tmp_path / "x.jpg", exif=exif, quality=80, comment="secret", xmp=b"<x>secret</x>")
     drawn = thumbnails.draw(tmp_path / "x.jpg", "jpg", tool)
     assert drawn.size == (3024, 4032)
-    assert opened(drawn.large).size == (810, 1080) and opened(drawn.small).size == (188, 250)
+    assert opened(drawn.large).size == (810, 1080) and opened(drawn.small).size == (300, 400)
     assert is_upright(opened(drawn.large)) and is_upright(opened(drawn.small))
 
 
@@ -180,7 +180,7 @@ def test_what_is_gone_is_made_again_and_nothing_else(library: Library) -> None:
 def test_a_newer_specification_makes_them_all_again(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(thumbnails, "VERSION", 3)
+    monkeypatch.setattr(thumbnails, "VERSION", thumbnails.VERSION + 1)
     monkeypatch.setattr(thumbnails, "SMALL", thumbnails.Size("small", 100, 40))
     assert thumbnails.refresh(library).made == 3 and thumbnails.refresh(library).made == 0
     [small] = library.thumbnails.glob("small/Undated/*")

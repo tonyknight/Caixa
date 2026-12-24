@@ -253,13 +253,14 @@ when its file changes, not at every start.
 
 ## 7. Thumbnails
 
-This is version 2 of the specification (`thumbnail_spec_version = 2`).
+This is version 3 of the specification (`thumbnail_spec_version = 3`). In version 2 the small one was 250 px
+at quality 0.4.
 
 | | Large | Small |
 |---|---|---|
-| Longest side | 1080 px, or the original's if smaller | 250 px, or the original's if smaller |
+| Longest side | 1080 px, or the original's if smaller | 400 px, or the original's if smaller |
 | Made from | the original | the large thumbnail |
-| JPEG quality | 0.7 | 0.4 |
+| JPEG quality | 0.7 | 0.55 |
 
 Both are upright (the orientation applied to the pixels, and `Orientation` 1), in 8-bit sRGB with its
 profile, on white where the picture was see-through, resampled at high quality, and carry **no other

@@ -26,6 +26,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from qfoto import index
 from qfoto.library import Library
 from qfoto.months import MONTHS
+from qfoto.thumbnails import LARGE, SMALL, VERSION
 
 SHAPES = [
     (4032, 3024),
@@ -130,7 +131,7 @@ def _draw(job: tuple[Path, int, int, tuple[tuple[int, int], ...]]) -> None:
 
 def build(
     root: Path, photos: int = 200_000, pictures: int = 40, workers: int = os.cpu_count() or 4,
-    large: tuple[int, int] = (1080, 70), small: tuple[int, int] = (250, 40),
+    large: tuple[int, int] = LARGE[1:], small: tuple[int, int] = SMALL[1:],
 ) -> None:  # fmt: skip
     """Make the library. `pictures`: how many are drawn for each shape; 0 makes no files."""
     chance = random.Random(4)
@@ -264,7 +265,7 @@ def _rows(library: Library, chance: random.Random, count: int) -> list[tuple[str
     )  # fmt: skip
     run.executemany(
         "INSERT INTO cx_photo_status (photo_id, metadata_status, metadata_reader_version, thumbnail_status,"
-        " thumbnail_spec_version) VALUES (?, 'ok', 1, 'ok', 2)", status,
+        f" thumbnail_spec_version) VALUES (?, 'ok', 1, 'ok', {VERSION})", status,
     )  # fmt: skip
     run.executemany("INSERT OR IGNORE INTO cx_photo_person VALUES (?, ?, 'face_region')", named)
     run.executemany(

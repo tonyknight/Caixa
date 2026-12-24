@@ -1,6 +1,6 @@
 """Other sizes of the small thumbnail beside a very large library's own, for the speed trial.
 
-    python tests/speed/thumbnails.py <Master Folder> 400x55 512x60
+    python tests/speed/thumbnails.py <Master Folder> 250x40 512x60
 
 Each goes in `.qfoto/thumbs/small-<size>/`, drawn from the large ones as qfoto draws them.
 """

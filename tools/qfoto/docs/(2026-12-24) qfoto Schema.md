@@ -251,7 +251,7 @@ CREATE TABLE cx_photo_status (
     metadata_read_at      TEXT,                        -- UTC
     metadata_error        TEXT,
     thumbnail_status      TEXT    NOT NULL DEFAULT 'pending' CHECK (thumbnail_status IN ('pending', 'ok', 'error')),
-    thumbnail_spec_version INTEGER,                    -- thumbnail spec that produced the files (2 = Rules, section 7)
+    thumbnail_spec_version INTEGER,                    -- thumbnail spec that produced the files (3 = Rules, section 7)
     thumbnail_made_at     TEXT,                        -- UTC
     thumbnail_error       TEXT,
     thumbnail_path_override TEXT                       -- only for names too long for the file system; else NULL
@@ -528,7 +528,7 @@ read. One row per photo, created with it.
 - `metadata_reader_version`: the version of the reader that filled the `cx_`
   values. When the reader learns new tags, its version goes up and every row
   with a lower version is re-read once.
-- `thumbnail_spec_version`: 2 for the spec in the Rules, section 7. A newer spec
+- `thumbnail_spec_version`: 3 for the spec in the Rules, section 7. A newer spec
   regenerates thumbnails in the background.
 - `*_error`: the reason for an `error` status, in plain words. A row in
   `error` is retried only when its file changes, not on every launch.

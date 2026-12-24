@@ -502,7 +502,7 @@ def test_every_photo_has_its_thumbnails(
         with Image.open(large) as image:
             assert (width, height) == image.size == SIZE, path
         with Image.open(small) as image:
-            assert max(image.size) == 250
+            assert max(image.size) == 400
     assert not list(library.folder.glob("incoming/*"))
 
 

@@ -50,6 +50,12 @@ Files: whatever the measurements point at; `tests/speed/thumbnails.mjs` and `tes
 Verify: `node tools/qfoto/tests/speed/measure.mjs <the very large library>`
 - [x] done
 
+### T03: The small thumbnail at 400 pixels
+Files: `src/qfoto/thumbnails.py`, `src/qfoto/data/schema/1.sql`, `tests/big_library.py`, `tests/speed/thumbnails.{py,mjs}`, `tests/test_thumbnails.py`, `tests/test_intake.py`, `tests/test_big_library.py`; the Rules (section 7), the Schema, the Requirements.
+The maintainer chose 400 on 2026-12-24. Version 3 of the specification: a scan draws the thumbnails of libraries made before again.
+Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`, then `python -m pytest -m slow tests/test_speed.py`
+- [x] done
+
 ## Completion report
 
 - **Outcome:** measured with 200,000 made-up photos in Chromium in the development container, from the folder (the middle of three tries, in milliseconds):
@@ -67,13 +73,15 @@ Verify: `node tools/qfoto/tests/speed/measure.mjs <the very large library>`
 
   | Longest side, quality | Each | 200,000 | Still blank at 12 screens a second | On a screen of twice the detail |
   |---|---|---|---|---|
-  | 250 px, 0.40 (as the Rules say now) | 5 KB | 1.0 GB | 0% | visibly soft until scrolling rests |
-  | 400 px, 0.55 (**recommended**) | 12 KB | 2.4 GB | 0% | hard to tell from the large one |
+  | 250 px, 0.40 (as the Rules first said) | 5 KB | 1.0 GB | 0% | visibly soft until scrolling rests |
+  | 400 px, 0.55 (**chosen**) | 12 KB | 2.4 GB | 0% | hard to tell from the large one |
   | 512 px, 0.60 | 22 KB | 4.4 GB | 0% | as the large one |
 
-  **For the maintainer to settle:** the small thumbnail (250 stays until then; changing it is one line, and qfoto then makes them again), the targets, and Safari on a Mac, which cannot be run here.
+  The maintainer chose 400 pixels on 2026-12-24 (T03). A library made before has its thumbnails drawn again by the next `qfoto scan`.
 
-  **How to try it:** `pip install -e "tools/qfoto[dev,raw]"`, then `python tools/qfoto/tests/big_library.py ~/qfoto-trial` (about a minute and 300 MB), then open `~/qfoto-trial/index.html`. The other sizes: `python tools/qfoto/tests/speed/thumbnails.py ~/qfoto-trial 400x55 512x60`, then `node tools/qfoto/tests/speed/thumbnails.mjs ~/qfoto-trial 250 400 512`.
+  **For the maintainer to settle:** the targets, and Safari on a Mac, which cannot be run here.
+
+  **How to try it:** `pip install -e "tools/qfoto[dev,raw]"`, then `python tools/qfoto/tests/big_library.py ~/qfoto-trial` (about a minute and 300 MB), then open `~/qfoto-trial/index.html`. The other sizes: `python tools/qfoto/tests/speed/thumbnails.py ~/qfoto-trial 250x40 512x60`, then `node tools/qfoto/tests/speed/thumbnails.mjs ~/qfoto-trial 250 400 512`.
 - **Files:** `tests/speed/measure.mjs`, `tests/speed/thumbnails.py`, `tests/speed/thumbnails.mjs`, `tests/test_speed.py` (`pytest -m slow`; `QFOTO_BIG_LIBRARY` names a library made earlier), `src/qfoto/gallery/grid.js`.
 - **Errors:** what the tuning changed, and what each step gained: thumbnails are now asked for while scrolling at any speed a person can follow (12 screens a second: from all blank to none); a few in each frame, nearest first (pauses after a change of speed); places that leave the screen are kept and used again (longest pause in flicks from about 180 to 130 ms, slowed); the browser is asked once a frame where the page is, before anything changes (scripts from 20 to 6 ms a frame, slowed); large thumbnails come two at a time and stop when the page moves. Adding photos beyond the screen more slowly gained nothing and was taken out again.
 - **Verify:** `pytest -m slow tests/test_speed.py`: 1 passed; `node --test`: 13 passed.
@@ -91,3 +99,6 @@ The maintainer lifted the stop here on 2026-12-24 ("work on all the tickets… w
 
 ### 2026-12-24
 Measured and tuned; waits for the maintainer's own trial (Mac, Safari), the small thumbnail's size and the targets.
+
+### 2026-12-24
+The small thumbnail is 400 pixels now, as the maintainer chose (T03). Measured again with 200,000 photos: every target is met, fast and slowed six times (first photos 407 and 1872 ms, longest pause while scrolling 17 and 50, a jump 133 and 214, a query 27 and 166, the next photo 10 and 70, the map 17 and 133). 562 tests pass. Open: the maintainer's trial on a Mac, and the targets.

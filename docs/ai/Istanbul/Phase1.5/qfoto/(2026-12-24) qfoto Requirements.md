@@ -512,7 +512,8 @@ The recommendations in the draft were confirmed by the maintainer's approval on 
 
 Still for the maintainer:
 
-- **Speed targets (R4)** and thumbnail sizes, after the speed trial (ticket 5).
+- **Speed targets (R4)**, after the speed trial (ticket 5). The small thumbnail is settled: 400 pixels, quality
+  0.55 (the maintainer, 2026-12-24), version 3 of the Rules' thumbnail specification.
 - **Reusing the maintainer's own code** from Caixa and Chattr (for example the full-size viewer), which is
   GPL there, in qfoto under MIT. Only the maintainer can allow that. Until then it is written anew. What
   derives from imessage-exporter is never used.

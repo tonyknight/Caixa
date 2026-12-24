@@ -123,7 +123,7 @@
     "metadata_status": "ok",
     "metadata_reader_version": 1,
     "thumbnail_status": "ok",
-    "thumbnail_spec_version": 2
+    "thumbnail_spec_version": 3
    }
   ],
   "cx_photo_tag": [
@@ -489,7 +489,7 @@
     "metadata_status": "ok",
     "metadata_reader_version": 1,
     "thumbnail_status": "ok",
-    "thumbnail_spec_version": 2
+    "thumbnail_spec_version": 3
    }
   ],
   "cx_photo_tag": [
@@ -684,7 +684,7 @@
     "metadata_status": "ok",
     "metadata_reader_version": 1,
     "thumbnail_status": "ok",
-    "thumbnail_spec_version": 2
+    "thumbnail_spec_version": 3
    }
   ],
   "cx_sidecar": [

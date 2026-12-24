@@ -28,7 +28,7 @@ def test_a_library_of_any_size_with_everything_the_gallery_shows(tmp_path: Path)
         for path, width, height in run(
             "SELECT file_path, cx_width, cx_height FROM cx_photo LIMIT 20"
         ).fetchall():
-            for size, longest in (("small", 250), ("large", 1080)):
+            for size, longest in (("small", 400), ("large", 1080)):
                 with Image.open(library.thumbnails / size / f"{path}.jpg") as image:
                     assert max(image.size) == longest
                     assert abs(image.width / image.height - width / height) < 0.02

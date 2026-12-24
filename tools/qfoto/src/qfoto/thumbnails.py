@@ -21,7 +21,7 @@ from qfoto.kinds import content_of
 from qfoto.library import Library
 from qfoto.parallel import Workers
 
-VERSION = 2  # thumbnail_spec_version
+VERSION = 3  # thumbnail_spec_version
 
 
 class Size(NamedTuple):
@@ -31,7 +31,7 @@ class Size(NamedTuple):
 
 
 LARGE = Size("large", 1080, 70)
-SMALL = Size("small", 250, 40)
+SMALL = Size("small", 400, 55)
 # A JPEG can be read at half its size, twice as fast. That still leaves enough to draw a sharp
 # thumbnail from, and most cameras' photos (4000 pixels or a little more) qualify.
 ENOUGH = LARGE.longest * 9 // 5
