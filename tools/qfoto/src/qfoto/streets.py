@@ -3,8 +3,7 @@
 They are cut from Protomaps' build of OpenStreetMap, which is made each day and kept for a week: only
 the squares around photos that have a position. Each becomes a script of its own in `.qfoto/map-cache/`,
 in the form of the built-in map (`world.py`), so that the page draws it from the folder with no
-network; `streets.js` there says which squares there are. The map's server can tell from the squares
-that are asked for roughly where photos were taken, so nothing is asked for until the owner wants it.
+network; `streets.js` there says which squares there are.
 """
 
 from __future__ import annotations
@@ -12,6 +11,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import os
 import struct
 from collections import defaultdict
 from dataclasses import dataclass
@@ -31,7 +31,7 @@ from qfoto.world import cut, packed
 FOLDER = "map-cache"
 LIST = "streets.js"
 VERSION = 1  # of what is in a square: when it changes, all are downloaded again
-SERVER = "https://build.protomaps.com"
+SERVER = os.environ.get("QFOTO_MAP_SERVER", "https://build.protomaps.com")
 DAYS = 8  # how far back to look for a build
 ZOOMS = (12, 14)  # what is kept: a town, and its streets with their names
 AROUND = 1  # squares on each side of a photo's own that come too, also so that less is told

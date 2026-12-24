@@ -138,6 +138,7 @@ def test_scan_and_rebuild(
     assert "Making a new library" in said and "1 file new" in said and "The log: " in said
     assert said.endswith(f"The gallery: {root / 'index.html'}\n")
     assert (root / "index.html").exists() and (root / "one.jpg").exists()
+    assert main(["maps", str(root), "--off"]) == 0 and capsys.readouterr()
     assert main(["scan", str(root)]) == 0
     assert capsys.readouterr().out == "Nothing has changed.\n"
     assert main(["rebuild", str(root)]) == 0

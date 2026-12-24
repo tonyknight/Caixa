@@ -137,10 +137,11 @@ Not at all:
   it does it. The commands stay for those who know them, and for scripts.
 - **D29. Street maps of where the photos were taken** (the maintainer, 2026-12-24). They are cut from
   Protomaps' daily build of OpenStreetMap, only around photos with a position, and kept in
-  `.qfoto/map-cache/` in the form of the built-in map, so they work from the folder with no network. Once
-  asked for (`street_maps` in `library.yaml`), an import, a scan and a rebuild get those that are missing;
-  `rebuild --maps` gets them all again. Off until its owner asks: the map's server can tell from what is
-  asked for roughly where photos were taken. OpenStreetMap is credited on the map, as its licence asks.
+  `.qfoto/map-cache/` in the form of the built-in map, so they work from the folder with no network. An
+  import, a scan and a rebuild get those that are missing, without asking (the maintainer, 2026-12-24: showing
+  right where a photo was taken is the point); `rebuild --maps` gets them all again, and `qfoto maps --off`,
+  or `street_maps` in `library.yaml`, ends it. The README says where they come from. OpenStreetMap is
+  credited on the map, as its licence asks.
 
 **For Caixa**
   In a long job each worker is a process of its own, not a thread: Python runs one thread at a time in a

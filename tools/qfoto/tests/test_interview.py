@@ -253,7 +253,7 @@ def test_control_c_ends_it(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.main([]) == 130
 
 
-def test_street_maps_are_asked_for_and_said_what_they_tell(
+def test_street_maps_can_be_had_again_turned_off_and_on(
     say: Say,
     photos: Path,
     tmp_path: Path,
@@ -266,8 +266,12 @@ def test_street_maps_are_asked_for_and_said_what_they_tell(
         streets, "update", lambda library, **how: (asked.append(how["again"]), streets.Report())[1]
     )
     capsys.readouterr()
-    say(MAPS, root, "n", EXIT)
-    assert not asked and "can tell from this roughly where" in capsys.readouterr().out
-    say(MAPS, root, "y", EXIT)
-    say(MAPS, root, "1", MAPS, "", "2", EXIT)
-    assert asked == [False, False, True]
+    say(MAPS, root, "", MAPS, "", "2", EXIT)
+    assert asked == [False, True]
+    say(MAPS, root, "3", EXIT)
+    with Library.open(root, read_only=True) as library:
+        assert not library.config.street_maps
+    say(MAPS, root, "n", MAPS, "", "y", EXIT)
+    assert asked == [False, True, False]
+    with Library.open(root, read_only=True) as library:
+        assert library.config.street_maps

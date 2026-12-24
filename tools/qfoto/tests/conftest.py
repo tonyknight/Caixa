@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import time
@@ -13,6 +14,8 @@ import pytest
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+
+os.environ["QFOTO_MAP_SERVER"] = "http://127.0.0.1:1"  # no test downloads real maps
 
 from photo_family import Family, build  # noqa: E402  (needs the path above)
 

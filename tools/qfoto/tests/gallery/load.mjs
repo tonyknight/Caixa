@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+process.env.QFOTO_MAP_SERVER = "http://127.0.0.1:1"; // no test downloads real maps
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const QFOTO = join(HERE, "..", "..");
 const require = createRequire(import.meta.url);

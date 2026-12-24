@@ -93,15 +93,16 @@ def _parser() -> argparse.ArgumentParser:
         help="street maps of where the photos were taken",
         description="Download street maps (OpenStreetMap, from Protomaps) of the places where photos"
         " were taken, and keep them in the library, so that the gallery shows them without a network."
-        " From then on an import, a scan and a rebuild download those that are missing. The map's"
-        " server can tell from this roughly where your photos were taken.",
+        " An import, a scan and a rebuild do this by themselves, unless it is turned off.",
     )
     mapping.add_argument("folder", type=Path, help="the Master Folder")
     mapping.add_argument(
         "--again", action="store_true", help="download all of them again, as they are today"
     )
     mapping.add_argument(
-        "--off", action="store_true", help="download no more; those that are there stay"
+        "--off",
+        action="store_true",
+        help="download no more, also not by themselves; those there stay",
     )
     mapping.add_argument(
         "--from", dest="source", metavar="MAP", help="another map: a .pmtiles file or its address"
@@ -301,7 +302,7 @@ def follow_maps(root: Path, again: bool = False, workers: int | None = None) -> 
         if report.got or report.stopped:
             print(streets.said(report))
     except QfotoError as error:
-        print(f"The street maps were not brought up to date. {error}")
+        print(f"{error} The next import or scan will try again.")
 
 
 def scanned(report: Report, again: bool = False) -> str:

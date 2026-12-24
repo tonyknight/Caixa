@@ -177,6 +177,7 @@ def server(archive: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]
 def test_the_newest_build_there_is_from_the_server(
     root: Path, server: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    assert main(["maps", str(root), "--off"]) == 0
     assert main(["maps", str(root)]) == 0
     assert "new pieces" in capsys.readouterr().out
     assert len(server) < len(places(root))  # those that are near come together
@@ -190,11 +191,10 @@ def test_an_import_a_scan_and_a_rebuild_get_what_is_missing(
     root: Path, server: list[str], family: Family, capsys: pytest.CaptureFixture[str]
 ) -> None:
     cache = root / ".qfoto/map-cache"
-    for command in (["scan", str(root)], ["rebuild", str(root)]):
-        assert main(command) == 0
-    assert not server and not cache.exists()  # nobody asked for them
-    assert main(["rebuild", "--maps", str(root)]) == 0
+    assert main(["scan", str(root)]) == 0  # nobody has to ask for them
     many = len(held(root))
+    assert main(["rebuild", "--maps", str(root)]) == 0
+    assert len(held(root)) == many
     assert many > 10
     for command in (["scan", str(root)], ["import", str(family.folder), "--to", str(root)], ["rebuild", str(root)]):  # fmt: skip
         shutil.rmtree(cache)
@@ -212,6 +212,6 @@ def test_without_a_network_the_work_itself_is_done(
     monkeypatch.setattr(streets, "SERVER", "http://127.0.0.1:1")
     monkeypatch.setattr(pmtiles, "TRIES", 1)
     assert main(["rebuild", "--maps", str(root)]) == 0
-    assert "The street maps were not brought up to date." in capsys.readouterr().out
+    assert "The next import or scan will try again." in capsys.readouterr().out
     assert main(["maps", str(root)]) == 2
     assert "could not be downloaded" in capsys.readouterr().err

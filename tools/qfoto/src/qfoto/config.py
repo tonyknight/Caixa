@@ -75,7 +75,7 @@ class Config:
     duplicates: str = "skip"
     time_zone_policy: str = "local_wall_clock"
     file_undated: bool = True
-    street_maps: bool = False
+    street_maps: bool = True
     overrides: dict[str, dict[str, str]] = field(default_factory=dict)
     other: dict[str, Any] = field(default_factory=dict)  # keys this qfoto does not know
 

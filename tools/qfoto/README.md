@@ -20,11 +20,11 @@ that opens in any browser **with nothing running and nothing installed**.
   and exposure, from EXIF, IPTC and XMP, and from sidecar files. The metadata you have written over the
   years is where a photo's story is, and here you can see it, search it and follow it.
 - **Smart albums** that keep themselves up to date, and albums you fill by hand.
-- **A map** of its own that needs no service, with streets where your photos were taken, if you want them.
+- **A map** of its own that needs no service, with streets where your photos were taken.
 - **Files that last.** HEIC, camera RAW and TIFF come in as full-size JPEGs with all their metadata. Your
   originals stay where they are.
 - **Yours alone.** Your photos and what they say are sent nowhere. There is no account, no cloud, and no
-  lock-in. Only [street maps](#street-maps), if you ask for them, need a server.
+  lock-in. The only thing qfoto ever downloads is [street maps](#street-maps).
 
 > **Status: new.** Everything below works and is tested on made-up photos. It has not yet seen many real
 > libraries, so begin with a copy (which is what it makes unless you say otherwise), and keep your
@@ -132,27 +132,24 @@ link to a photo that goes on working when the photo is edited, moved or renamed.
 
 ### Street maps
 
-The map that comes with qfoto shows countries, towns and main roads. For streets, buildings and parks with
-their names, wherever a photo has a position:
+Wherever a photo has a position, the map goes down to the street, with buildings, parks and names. `import`,
+`scan` and `rebuild` download the map around those places, and keep it in the library, so it is there without
+the internet and in any copy of the folder. The middle of a big city takes a megabyte or so, a small town
+less than half of one, and the wild a tenth.
 
-```bash
-qfoto maps ~/Photos
-```
-
-This downloads only the map around those places, and keeps it in the library, so it is there without the
-internet and in any copy of the folder. From then on `import`, `scan` and `rebuild` download what is
-missing for new places. To have all of it again as the map is today:
+Streets change. To have all of the maps again as they are today:
 
 ```bash
 qfoto rebuild ~/Photos --maps
 ```
 
-(`qfoto maps ~/Photos --again` does the same and leaves the database alone, and `--off` ends it.) The
-middle of a big city takes a megabyte or so, a small town less than half of one, and the wild a tenth.
+`qfoto maps ~/Photos --again` does the same and leaves the database alone. The maps come from
+[Protomaps](https://protomaps.com): it is asked for pieces of the map, a mile or so across, and is sent
+nothing else. To have none downloaded:
 
-> **What this tells others.** The map comes from [Protomaps](https://protomaps.com). Its server is sent no
-> photo and no position, but it can tell which pieces of the map were asked for, each a mile or so across,
-> and so roughly where your photos were taken. Nothing is asked for until you ask for street maps.
+```bash
+qfoto maps ~/Photos --off
+```
 
 ### Searching
 
@@ -226,7 +223,7 @@ Photos/
     library.yaml                              the settings, with what each is for
     albums.yaml                               your albums, as text
     people.yaml                               optional: which names are one person
-    map-cache/                                the street maps, if you asked for them
+    map-cache/                                the street maps
     thumbs/  faces/  gallery/  logs/
 ```
 

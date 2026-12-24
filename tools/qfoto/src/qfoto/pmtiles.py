@@ -136,7 +136,7 @@ class Archive:
                 wrong = str(getattr(error, "reason", "") or error)
             if again < TRIES - 1:
                 time.sleep(0.5 * 2**again)
-        raise QfotoError(f"The map could not be downloaded: {wrong}")
+        raise QfotoError(f"Street maps could not be downloaded: {wrong}.")
 
     def find(self, places: Iterable[Place], each: Each = map) -> dict[Place, Part]:
         """Where these tiles are; those the archive does not have are left out. `each` works as `map`

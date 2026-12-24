@@ -118,7 +118,7 @@ nothing.
 | `take_in(root, source, move=None, dry_run=False, …, **settings)` | what `qfoto import` does: takes in every photo and video of the folder `source`, each only once. `move=True` removes each original once its copy is checked; left out, the library's own setting decides. `dry_run=True` only says what would happen | `Result` |
 | `scan(root, …, **settings)` | what `qfoto scan` does: brings the library in step with the files. In a folder of photos without a library, it makes one and moves nothing | `Report` |
 | `rebuild(root, …)` | what `qfoto rebuild` does: makes a lost or broken database again | `Report` |
-| `maps(root, again=False, source=None, …)` | what `qfoto maps` does: downloads the street maps that are missing of where the photos were taken; with `again=True`, all of them. Its server can tell from this roughly where that was, so ask first. `take_in`, `scan` and `rebuild` never download any | `streets.Report` |
+| `maps(root, again=False, source=None, …)` | what `qfoto maps` does: downloads the street maps that are missing of where the photos were taken; with `again=True`, all of them. `take_in`, `scan` and `rebuild` download none by themselves here: call this after them | `streets.Report` |
 | `Server(root, port=None, read_only=False)` | what `qfoto serve` does. Use it in a `with`, and call its `serve_forever()`; `address` is where the gallery is, and `shutdown()`, from another thread, ends it | |
 | `people(root)` | everyone named in the photos, those in most photos first | a list of `Someone` |
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
