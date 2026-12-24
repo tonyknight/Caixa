@@ -1,13 +1,13 @@
 ---
 id: 20261224-07-import-copy-move-duplicates-and-the-log
-title: "Import: copy, move, duplicates and the log"
+title: 'Import: copy, move, duplicates and the log'
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-06-dates-names-and-collisions
@@ -36,12 +36,32 @@ R5, D3, D5, D9, D23; Rules sections 3 and 5.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: The running exiftool, and the date a photo is filed by
+Files: `src/qfoto/exiftool.py`, `src/qfoto/metadata.py` (tags looked up by the Schema's names; the date), `src/qfoto/data/cx_value_sources.json` (the dates), `tests/test_exiftool.py`, `tests/test_metadata.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T02: What is in a folder: photos, videos, sidecars, and what is left
+Files: `src/qfoto/kinds.py` (a file's type, by its content), `src/qfoto/source.py`, `tests/test_source.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T03: Copying in
+Files: `src/qfoto/intake.py`, `src/qfoto/rows.py` (the database's rows for a photo), `src/qfoto/log.py`, `src/qfoto/parallel.py`, `tests/test_intake.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T04: Moving, being stopped at every step, dry run, and the command
+Files: the same, `src/qfoto/cli.py`, `tests/test_cli.py`; the Rules, section 5 (the order of the steps, said more exactly).
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
 
 ## Completion report
 
