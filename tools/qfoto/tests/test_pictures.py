@@ -22,13 +22,13 @@ def is_blue(pixel: object) -> bool:
     [f"Faces/face {n}.jpg" for n in range(1, 9)] + ["Faces/turned.tif", "Camera/IMG_0003.HEIC"],
 )
 def test_every_photo_opens_upright(family: Family, name: str) -> None:
-    image, _ = pictures.open_upright(family[name])
+    image = pictures.open_upright(family[name]).image
     assert image.size == SIZE and image.mode == "RGB"
     assert is_blue(image.getpixel((320, 10))) and not is_blue(image.getpixel((320, 470)))
 
 
 def test_what_can_be_seen_through_is_on_white(family: Family) -> None:
-    image, _ = pictures.open_upright(family["Saved/see-through.png"])
+    image = pictures.open_upright(family["Saved/see-through.png"]).image
     pixel = image.getpixel((320, 2))
     assert isinstance(pixel, tuple) and min(pixel) > 245
 
@@ -43,7 +43,7 @@ def test_every_way_of_storing_colours(mode: str, tmp_path: Path) -> None:
     else:
         image = source.convert(mode)
     image.save(tmp_path / "x.tif")
-    opened, profile = pictures.open_upright(tmp_path / "x.tif")
+    opened, profile, _ = pictures.open_upright(tmp_path / "x.tif")
     pixel = opened.getpixel((5, 5))
     assert opened.mode == "RGB" and isinstance(pixel, tuple)
     if mode != "1":
@@ -53,7 +53,7 @@ def test_every_way_of_storing_colours(mode: str, tmp_path: Path) -> None:
 def test_a_profile_is_kept_and_can_be_left_for_srgb() -> None:
     out = BytesIO()
     Image.new("RGB", (8, 8), (10, 200, 30)).save(out, "JPEG", icc_profile=pictures.srgb())
-    image, profile = pictures.open_upright(BytesIO(out.getvalue()))
+    image, profile, _ = pictures.open_upright(BytesIO(out.getvalue()))
     assert profile == pictures.srgb()
     assert pictures.in_srgb(image, profile) is image
     assert pictures.in_srgb(image, b"broken") is image

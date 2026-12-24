@@ -170,6 +170,23 @@ def set_sidecars(
         )
 
 
+def set_thumbnails(
+    database: sqlite3.Connection,
+    photo_id: int,
+    version: int,
+    now: str,
+    error: str | None = None,
+    override: str | None = None,
+) -> None:
+    """A photo's thumbnails are made, or could not be; `override` is their name when the photo's own
+    was too long."""
+    database.execute(
+        "UPDATE cx_photo_status SET thumbnail_status = ?, thumbnail_spec_version = ?,"
+        " thumbnail_made_at = ?, thumbnail_error = ?, thumbnail_path_override = ? WHERE photo_id = ?",
+        ("error" if error else "ok", version, now, error, override, photo_id),
+    )
+
+
 def new_import(database: sqlite3.Connection, how: str, note: str | None, now: str) -> int:
     """A batch of photos added to the library."""
     added = database.execute(

@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import cache
 from io import BytesIO
 from pathlib import Path
+from typing import NamedTuple
 
 from PIL import Image, ImageCms, ImageOps
 
@@ -24,16 +25,39 @@ def srgb() -> bytes:
     return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
 
 
-def open_upright(path: Path | BytesIO) -> tuple[Image.Image, bytes | None]:
-    """A photo's first picture as it should be seen, in eight-bit RGB, and its colour profile. What
-    can be seen through is laid on white."""
+END = b"\xff\xd9"  # of a JPEG
+
+
+class Picture(NamedTuple):
+    """A picture as it should be seen: upright, in eight-bit RGB."""
+
+    image: Image.Image
+    profile: bytes | None  # of its colours
+    size: tuple[int, int]  # of the whole photo, which `image` may be smaller than
+
+
+def open_upright(path: Path | BytesIO, least: int | None = None) -> Picture:
+    """A photo's first picture. What can be seen through is laid on white. With `least`, a JPEG may
+    be read smaller, which is much quicker, but not with a longest side below that many pixels."""
     _with_heic()
     with Image.open(path) as image:
         image.seek(0)
-        image.load()
+        size = image.size
+        if least and image.format in ("JPEG", "MPO") and max(size) > least:
+            share = least / max(size)
+            image.draft(None, (int(size[0] * share), int(size[1] * share)))
+        try:
+            image.load()
+        except OSError:
+            if not least or image.format != "JPEG" or not isinstance(path, Path):
+                raise
+            whole = BytesIO(path.read_bytes() + END)  # cut short: a thumbnail shows what there is
+            return open_upright(whole, least)
         profile = image.info.get("icc_profile") or None
         turned = ImageOps.exif_transpose(image)
-    return plain(turned, profile)
+        if turned.size == image.size[::-1]:
+            size = size[::-1]
+    return Picture(*plain(turned, profile), size)
 
 
 def plain(image: Image.Image, profile: bytes | None) -> tuple[Image.Image, bytes | None]:
@@ -51,6 +75,7 @@ def plain(image: Image.Image, profile: bytes | None) -> tuple[Image.Image, bytes
         image = image.convert("RGB")
         if grey:
             profile = None  # a grey profile does not fit colours
+    image.info = {}  # (Pillow would write some of it into what is saved from this)
     return image, profile
 
 

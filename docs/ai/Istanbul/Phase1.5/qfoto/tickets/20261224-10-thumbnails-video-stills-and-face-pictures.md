@@ -44,7 +44,7 @@ Current task: T01
 ### T01: Drawing the two thumbnails, and a video's still
 Files: `src/qfoto/thumbnails.py`, `src/qfoto/pictures.py`, `src/qfoto/convert.py` (a RAW's picture), `src/qfoto/video.py`, `tests/test_thumbnails.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T02: During an import, and made again when they are gone
 Files: `src/qfoto/intake.py`, `src/qfoto/thumbnails.py` (`refresh`), `src/qfoto/rows.py`, `src/qfoto/cli.py`, `src/qfoto/index.py` and `src/qfoto/gallery/store.js` (names too long for a thumbnail), `tests/test_thumbnails.py`, `tests/test_intake.py`, `tests/gallery/store.test.mjs`.

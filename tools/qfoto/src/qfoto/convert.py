@@ -20,8 +20,10 @@ from qfoto.errors import QfotoError
 from qfoto.exiftool import Exiftool
 from qfoto.kinds import Kind
 from qfoto.metadata import sources
+from qfoto.pictures import Picture
 
 QUALITY = 95
+FULL = 0.9  # of a RAW's size: its JPEG counts as full-size from here on, as cameras trim the edges
 INSIDE = ("JpgFromRaw", "JpgFromRaw2", "PreviewImage", "OtherImage")  # JPEGs cameras put in a RAW
 NO_WAY = "a RAW with no full-size JPEG inside; qfoto can develop it once rawpy is installed (pip install rawpy)"
 
@@ -59,17 +61,11 @@ def to_jpeg(
     said = tool.read([path])[0]
     turn = int(said.get("IFD0:Orientation") or 1)
     data: bytes | None = None
-    if kind.content == "raw":
-        inside = _inside(path, tool)
-        if inside is not None:
-            data, image, profile = _upright(inside, turn, _size_of(path, tool))
-        else:
-            image, profile = _develop(path)
+    inside = _inside(path, tool) if kind.content == "raw" else None
+    if inside is not None:
+        data, image, profile = _upright(inside, turn, _size_of(path, tool))
     else:
-        try:
-            image, profile = pictures.open_upright(path)
-        except (OSError, ValueError, SyntaxError) as error:
-            raise QfotoError(f"its picture cannot be read: {error}") from error
+        image, profile, _ = picture(path, kind.content, tool)
     size = image.size
     if data is None:
         keep = {"icc_profile": profile} if profile else {}
@@ -86,6 +82,24 @@ def to_jpeg(
         _turn_regions(sidecar, tool.read([sidecar])[0], turn, stored, tool)
     shutil.copystat(path, target)
     os.chmod(target, 0o644)
+
+
+def picture(path: Path, content: str, tool: Exiftool, least: int | None = None) -> Picture:
+    """Any photo's picture, upright. With `least`, for a thumbnail: it may be read smaller, and a RAW
+    may give any JPEG it has inside."""
+    try:
+        if content != "raw":
+            return pictures.open_upright(path, least)
+        inside = _inside(path, tool, share=0.0 if least else FULL)
+        if inside is None:
+            image, profile = _develop(path)
+            return Picture(image, profile, image.size)
+        said = tool.read([path])[0]
+        turn, stored = int(said.get("IFD0:Orientation") or 1), _size_of(path, tool)
+        _, image, profile = _upright(inside, turn, stored)
+        return Picture(image, profile, stored[::-1] if turn >= 5 else stored)
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
+        raise QfotoError(f"its picture cannot be read: {error}") from error
 
 
 def _carry(
@@ -150,8 +164,8 @@ def _size_of(path: Path, tool: Exiftool) -> tuple[int, int]:
     return max(sizes, key=lambda size: size[0] * size[1])
 
 
-def _inside(path: Path, tool: Exiftool) -> bytes | None:
-    """The full-size JPEG a camera put in its RAW file; None when there is none that large."""
+def _inside(path: Path, tool: Exiftool, share: float = FULL) -> bytes | None:
+    """The JPEG a camera put in its RAW file; None when none is that share of the full size."""
     full = max(_size_of(path, tool))
     best: tuple[int, bytes] | None = None
     for tag in INSIDE:
@@ -161,9 +175,7 @@ def _inside(path: Path, tool: Exiftool) -> bytes | None:
                 longest = max(image.size) if image.format == "JPEG" else 0
         except (OSError, ValueError):
             continue
-        if longest >= 0.9 * full and (
-            best is None or longest > best[0]
-        ):  # (cameras trim the edges)
+        if longest and longest >= share * full and (best is None or longest > best[0]):
             best = (longest, data)
     return best[1] if best else None
 
@@ -183,7 +195,7 @@ def _upright(
             image.load()
             turned = image.transpose(TURNS[turn]) if turn in TURNS else image.copy()
             return None, turned.convert("RGB"), image.info.get("icc_profile")
-    turned, profile = pictures.open_upright(BytesIO(data))
+    turned, profile, _ = pictures.open_upright(BytesIO(data))
     return None, turned, profile
 
 
