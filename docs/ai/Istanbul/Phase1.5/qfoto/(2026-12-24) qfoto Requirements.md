@@ -310,10 +310,11 @@ slowed six times to stand in for a slow computer. **These targets are to be conf
 
 - **In the middle,** the photos at their own proportions, with a slider for their size, and how many
   are shown. Newest or oldest first.
-- **On the left, ways to narrow down,** each a section that folds, with counts that follow the current query: smart albums and
-  albums; dates (year, month); people; tags as a tree with their children; places (country, state,
-  city); cameras (maker, model); photos and videos; undated. A click writes the query; ⌘-click or
-  Ctrl-click adds to it. Sections with nothing in them are not shown.
+- **On the left, ways to narrow down,** each a section that folds: smart albums and albums; dates (year,
+  month); people; tags as a tree with their children; places (country, state, city); cameras (maker,
+  model); photos and videos; undated. A click writes the query; ⌘-click or Ctrl-click adds to it.
+  Sections with nothing in them are not shown. Counts follow the current query, except beside smart
+  albums and albums, where they are for the whole library (D19).
 - **On the right, the selected photo's metadata:** what it is and where its file is; date, event,
   people, caption, tags; place, with a small map; camera and exposure. Any value the query knows is a
   link to the photos that share it. Where sources disagreed, it says so and shows the others.
