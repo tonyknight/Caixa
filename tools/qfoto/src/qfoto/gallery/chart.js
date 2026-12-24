@@ -131,9 +131,7 @@
     constructor(world, again) {
       Object.assign(this, { world, again, todo: [], written: true });
       this.canvas = qfoto.make("canvas");
-      // The names are drawn apart, and copied over the tiles: one layer for the browser to stretch and
-      // move, which without a graphics chip takes half the time of two.
-      this.over = qfoto.make("canvas");
+      this.named = []; // the names on the map: [drawn, x, y], in the canvas's own pixels
       this.element = qfoto.make("div.chart", { "aria-hidden": "true" }, this.canvas);
       this.tiles = new Map(); // "z/x/y" -> its canvas, the last used last
       this.words = new Map(); // names, each drawn once
@@ -153,13 +151,13 @@
      * and in the place of the others coarser ones, until `more()` has drawn them. `named`: the names
      * of this place are written already. */
     draw({ x, y, zoom }, width, height, named = false) {
-      const { canvas, over, pen } = this;
+      const { canvas, pen } = this;
       const dense = root.devicePixelRatio || 1;
       if (dense !== this.dense) this.tiles.clear(), this.words.clear();
       this.dense = dense;
       if (canvas.width !== Math.round(width * dense) || canvas.height !== Math.round(height * dense)) {
-        canvas.width = over.width = Math.round(width * dense);
-        canvas.height = over.height = Math.round(height * dense);
+        canvas.width = Math.round(width * dense);
+        canvas.height = Math.round(height * dense);
       }
       this.colours ??= Object.fromEntries(COLOURS.map((name) => [name, getComputedStyle(canvas).getPropertyValue(`--map-${name}`).trim()]));
       pen.setTransform(1, 0, 0, 1, 0, 0);
@@ -189,7 +187,7 @@
       this.keep = Math.max(48, 3 * (Math.ceil(canvas.width / size) + 1) * (Math.ceil(canvas.height / size) + 1));
       this.writes = [{ x, y, zoom }, width, height];
       this.written = named || this.write(...this.writes);
-      pen.drawImage(over, 0, 0);
+      for (const name of this.named) pen.drawImage(...name);
       this.todo = todo.sort((a, b) => a[2] - b[2]); // those in the middle first
       this.done = this.written && !todo.length;
       if (!this.done) this.again();
@@ -208,13 +206,25 @@
         const how = this.tile(place);
         if (how !== "waits") some = true;
         if (how === "drawn") {
-          this.pen.drawImage(this.kept(place), ...box);
-          this.pen.drawImage(this.over, ...box, ...box); // the names there
+          this.show(this.kept(place), box);
         }
         return how !== "drawn";
       });
       this.done = !this.todo.length;
       if (some && !this.done) this.again(); // (a square that arrives calls it too)
+    }
+
+    /** Put a tile in its place, and the names there over it. */
+    show(tile, box) {
+      const { pen } = this;
+      const [left, top, wide, high] = box;
+      pen.save();
+      pen.beginPath();
+      pen.rect(...box);
+      pen.clip();
+      pen.drawImage(tile, ...box);
+      for (const [drawn, x, y] of this.named) if (x < left + wide && x + drawn.width > left && y < top + high && y + drawn.height > top) pen.drawImage(drawn, x, y);
+      pen.restore();
     }
 
     kept(place) {
@@ -247,7 +257,7 @@
       for (const [name, , , line] of layers) if (!this.world.path(square, name, line === undefined)) return "begun";
       const tile = root.document.createElement("canvas");
       tile.width = tile.height = Math.round(TILE * this.dense);
-      const pen = tile.getContext("2d");
+      const pen = tile.getContext("2d", { alpha: false }); // (nothing to see through: quicker to copy)
       pen.fillStyle = this.colours.sea;
       pen.fillRect(0, 0, tile.width, tile.height);
       if (square) {
@@ -275,14 +285,13 @@
 
     // --- names ---
 
-    /** Countries from afar, towns from nearer by, the more important first; none over another. A name
-     * is slow the first time: when they took their time, the others have their place kept, and it
-     * answers false. */
+    /** Which names are on the map, and where: countries from afar, towns from nearer by, the more
+     * important first; none over another. A name is slow the first time: when they took their time, the
+     * others have their place kept, and it answers false. */
     write({ x, y, zoom }, width, height) {
       const { names } = this.world;
       const { dense } = this;
-      const pen = this.over.getContext("2d");
-      pen.clearRect(0, 0, this.over.width, this.over.height);
+      this.named = [];
       if (!names) return true;
       const until = performance.now() + TIME;
       let all = true;
@@ -296,7 +305,7 @@
         const by = across / 1e6 - x;
         return [(by - Math.round(by)) * scale + width / 2, (down / 1e6 - y) * scale + height / 2];
       };
-      const put = ({ drawn }, left, middle) => pen.drawImage(drawn, Math.round((left - EDGE) * dense), Math.round((middle - HIGH / 2) * dense));
+      const put = (drawn, left, middle) => this.named.push([drawn, Math.round((left - EDGE) * dense), Math.round(middle * dense - drawn.height / 2)]);
       if (zoom >= 1.7 && zoom < 7) {
         for (const [across, down, from, name] of names.countries) {
           if (from > zoom + 0.3) continue;
@@ -305,7 +314,7 @@
           const word = this.word(name, "country", zoom < 4 ? 11 : 13, 600, until);
           const half = word.wide / 2;
           if (!free([left - half - 4, middle - 9, left + half + 4, middle + 9])) continue;
-          if (word.drawn) put(word, left - half, middle);
+          if (word.drawn) put(word.drawn, left - half, middle);
           else all = false;
         }
       }
@@ -320,14 +329,25 @@
             all = false;
             continue;
           }
-          put(word, left + 6, middle);
-          pen.fillStyle = this.colours.name;
-          pen.beginPath();
-          pen.arc(left * dense, middle * dense, (capital ? 3 : 2) * dense, 0, 7);
-          pen.fill();
+          put(word.drawn, left + 6, middle);
+          put(this.dot(capital ? 3 : 2), left, middle);
         }
       }
       return all;
+    }
+
+    /** The dot of a town, drawn once: its middle is where its name's left edge would be. */
+    dot(wide) {
+      const kept = this.words.get(wide);
+      if (kept) return kept;
+      const drawn = root.document.createElement("canvas");
+      const pen = drawn.getContext("2d");
+      drawn.width = drawn.height = 2 * EDGE * this.dense;
+      pen.fillStyle = this.colours.name;
+      pen.arc(drawn.width / 2, drawn.width / 2, wide * this.dense, 0, 7);
+      pen.fill();
+      this.words.set(wide, drawn);
+      return drawn;
     }
 
     /** A name, drawn once with a rim in the colour of the land, and how wide it is; about how wide it

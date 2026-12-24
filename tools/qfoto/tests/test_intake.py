@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -70,7 +71,9 @@ def test_the_family_ends_in_the_folders_and_names_of_its_list(
         if name in family.without or entry.get("why") == "hidden":
             continue
         one = went[name]
-        if entry["becomes"]:
+        if entry.get("needs") == "rawpy" and importlib.util.find_spec("rawpy") is None:
+            assert one.outcome == "skipped" and "pip install rawpy" in one.reason
+        elif entry["becomes"]:
             assert one.outcome == "transferred", (name, one)
             assert expected(family, entry).fullmatch(one.destination), (name, one.destination)
         elif entry["why"] == "duplicate":

@@ -156,18 +156,19 @@
 
     /** The drawing is larger than the screen. While the map moves a little, the browser moves or
      * stretches it, which costs nothing; only when it comes to its edge, or to rest, it is drawn anew, and this
-     * says so. */
+     * says so. While the map comes closer the drawing grows over the edges by itself, and is no larger. */
     paint() {
       const { at, drawn } = this;
       const { style } = this.chart.element;
-      const room = [Math.ceil(this.width * 0.15), Math.ceil(this.height * 0.15)];
       const scale = 256 * 2 ** at.zoom;
       if (drawn && !this.anew) {
         const by = 2 ** (at.zoom - drawn.zoom);
         const moved = [(drawn.x - at.x - Math.round(drawn.x - at.x)) * scale, (drawn.y - at.y) * scale];
-        const covers = moved.every((away, k) => Math.abs(away) + [this.width, this.height][k] / 2 <= ([this.width, this.height][k] / 2 + room[k]) * by);
+        const covers = moved.every((away, k) => Math.abs(away) + [this.width, this.height][k] / 2 <= ([this.width, this.height][k] / 2 + this.room[k]) * by + 0.5);
         if (covers && by < 1.4) return (style.transform = `translate(${moved[0]}px, ${moved[1]}px) scale(${by})`), false;
       }
+      const more = drawn && !this.anew && at.zoom > drawn.zoom ? 0 : 0.15;
+      const room = (this.room = [this.width, this.height].map((size) => Math.ceil(size * more)));
       const [width, height] = [this.width + 2 * room[0], this.height + 2 * room[1]];
       Object.assign(style, { left: `${-room[0]}px`, top: `${-room[1]}px`, width: `${width}px`, height: `${height}px`, transform: "" });
       this.anew = false;
@@ -238,6 +239,7 @@
 
     /** The map has stopped: its marks for this zoom, and how many photos are in it. */
     rest() {
+      if (!this.drawn) return; // its size has just changed: it rests once it is drawn
       this.lay(true);
       this.move();
       if (this.drawn !== this.at && this.drawn.zoom !== this.at.zoom) this.move(true); // it was stretched

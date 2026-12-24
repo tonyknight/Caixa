@@ -49,8 +49,7 @@ def test_every_heic_raw_and_tiff_becomes_a_whole_upright_jpeg(
         assert file.suffix == ".jpg"
         with Image.open(file) as image:
             assert image.format == "JPEG" and image.size == SIZE, name
-            if not name.endswith("5.DNG"):  # (a developed RAW has its own colours)
-                assert close(image.getpixel((320, 10)), (20, 60, 200)), name
+            assert close(image.getpixel((320, 10)), (20, 60, 200)), name
         assert said.get("IFD0:Orientation", "1") == "1" and "XMP-tiff:Orientation" not in said
         assert said["XMP-qmorig:OriginalSHA256"] == intake.hash_of(family[name])
         assert (said["ExifIFD:ExifImageWidth"], said["ExifIFD:ExifImageHeight"]) == ("640", "480")
@@ -183,6 +182,7 @@ def test_without_rawpy_such_a_raw_is_left_and_said(
 def test_a_raw_s_sidecar_is_written_into_its_jpeg(
     library: Library, family: Family, tmp_path: Path
 ) -> None:
+    pytest.importorskip("rawpy")
     source = tmp_path / "in"
     source.mkdir()
     raw(source, "a.dng", draw("a raw")).rename(source / "a.nef")

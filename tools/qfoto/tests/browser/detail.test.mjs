@@ -50,6 +50,7 @@ test("two clicks open a photo: its large thumbnail at once, then the file itself
 
 test("every key does what it should", async () => {
   const page = await made.open();
+  const last = await page.evaluate(() => qfoto.gallery.grid.rows.length - 1);
   await page.keyboard.press("ArrowDown"); // the first one: nothing was chosen
   await page.keyboard.press("ArrowRight");
   assert.equal((await now(page)).chosen, 1);
@@ -60,9 +61,9 @@ test("every key does what it should", async () => {
   await page.keyboard.press("ArrowUp");
   assert.ok((await now(page)).chosen < lines[1]);
   await page.keyboard.press("End");
-  assert.equal((await now(page)).chosen, 49);
+  assert.equal((await now(page)).chosen, last);
   await page.keyboard.press("PageUp");
-  assert.ok((await now(page)).chosen < 49);
+  assert.ok((await now(page)).chosen < last);
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await at(page, 0);
@@ -72,9 +73,9 @@ test("every key does what it should", async () => {
   await page.keyboard.press("ArrowLeft");
   await at(page, 1);
   await page.keyboard.press("End");
-  await at(page, 49);
+  await at(page, last);
   await page.keyboard.press("ArrowRight"); // there is none
-  assert.equal((await now(page)).place, 49);
+  assert.equal((await now(page)).place, last);
   await page.keyboard.press("Home");
   await at(page, 0);
   await whole(page);

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Iterator
 
 import pytest
-from conftest import needs
+from needed import needs
 from photo_family import SIZE, STORED, Family, draw
 
 from PIL import Image

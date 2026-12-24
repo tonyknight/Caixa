@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import needs
+from needed import needs
 from photo_family import Family
 
 from qfoto import exiftool

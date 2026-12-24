@@ -169,6 +169,26 @@ test("it is moved and brought closer with the pointer, the wheel, the keys and t
   assert.deepEqual(page.complaints, []);
 });
 
+test("the window can change its size while the map moves", async () => {
+  const page = await made.open("#view=map", WIDE);
+  await drawn(page);
+  await page.evaluate(async () => {
+    const { map } = qfoto.gallery;
+    for (let k = 0; k < 6; k++) {
+      map.pan(60, 20, false);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      document.body.style.width = `${1200 - k * 60}px`; // the page is slow after it: the map rests before it is drawn
+      await new Promise((done) => new ResizeObserver(done).observe(map.element));
+      for (const from = performance.now(); performance.now() - from < 140; );
+      await new Promise((done) => setTimeout(done));
+    }
+    document.body.style.width = "";
+  });
+  await drawn(page);
+  assert.deepEqual(page.complaints, []);
+});
+
 test("two fingers bring it closer", async () => {
   const page = await made.open("#view=map", { ...WIDE, hasTouch: true });
   await drawn(page);

@@ -37,7 +37,7 @@ const VIEWS = {
   "nothing found": ["#q=zzzz"],
   "photos selected": ["#q=album:%22The%20best%22", (page) => page.keyboard.press("Control+a")],
   "saving a smart album": ["#q=beach", (page) => page.getByRole("button", { name: "Save", exact: true }).click()],
-  "changing an album": ["", (page) => page.getByRole("button", { name: "Change The best" }).click({ force: true })],
+  "changing an album": ["", (page) => page.getByRole("button", { name: "Change The best" }).click()],
   "adding to an album": ["", async (page) => (await page.keyboard.press("Control+a"), page.locator(".several").getByRole("button", { name: "Add to an album…" }).click())],
 };
 

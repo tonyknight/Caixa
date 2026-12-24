@@ -157,7 +157,7 @@ const eventually = async (what, wanted) => {
 };
 const window_ = (page) => page.getByRole("dialog");
 const change = async (page, name, sort = "Albums") => {
-  await section(page, sort).getByRole("button", { name: `Change ${name}`, exact: true }).click({ force: true });
+  await section(page, sort).getByRole("button", { name: `Change ${name}`, exact: true }).click();
   await window_(page).waitFor();
 };
 const gone = (page) => window_(page).waitFor({ state: "detached" });
