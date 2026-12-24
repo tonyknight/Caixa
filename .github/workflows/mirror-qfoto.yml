@@ -1,0 +1,47 @@
+# Mirror tools/qfoto/ to qfoto's own repository (a fast-forward; never forced).
+#
+# qfoto is developed here, in Caixa. This publishes its history to its own repository so it can be
+# used and installed on its own. It needs a write token for that repository, kept as the repository
+# secret QFOTO_MIRROR_TOKEN (see tools/mirror/README.md).
+name: Mirror qfoto
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One mirror run at a time, so two pushes can't race each other.
+concurrency:
+  group: mirror-qfoto
+  cancel-in-progress: false
+
+permissions:
+  contents: read # this workflow's own token can only read Caixa
+
+env:
+  QFOTO_REPOSITORY: tonyknight/qfoto
+  QFOTO_BRANCH: main
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Caixa with its whole history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # a subtree split needs every commit
+          persist-credentials: false
+
+      - name: Push the tools/qfoto history to qfoto's repository
+        env:
+          QFOTO_MIRROR_TOKEN: ${{ secrets.QFOTO_MIRROR_TOKEN }}
+        run: |
+          if [ -z "$QFOTO_MIRROR_TOKEN" ]; then
+            echo "::error::QFOTO_MIRROR_TOKEN is not set. Add it as a repository secret: see tools/mirror/README.md."
+            exit 1
+          fi
+          echo "::add-mask::$QFOTO_MIRROR_TOKEN"
+          bash tools/mirror/mirror-chattr.sh \
+            --prefix tools/qfoto \
+            --remote "https://x-access-token:${QFOTO_MIRROR_TOKEN}@github.com/${QFOTO_REPOSITORY}.git" \
+            --branch "$QFOTO_BRANCH"

@@ -1,4 +1,4 @@
-"""The Chattr mirror: `git subtree split` pushed as a fast-forward, never forced."""
+"""The mirrors of Chattr and qfoto: `git subtree split` pushed as a fast-forward, never forced."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "mirror" / "mirror-chattr.sh"
 #: Chattr's published main branch (its own repository) when the history was imported into Caixa.
 CHATTR_PUBLISHED_MAIN = "0152912a57dfa4642f1b255507c5260779ebb4e1"
+#: The same for qfoto: the first commit of its repository.
+QFOTO_PUBLISHED_MAIN = "fda79ee58c95d75fdad54e515b5492d7ba4c6884"
 
 _probe = subprocess.run(["git", "subtree"], capture_output=True, text=True)
 pytestmark = pytest.mark.skipif(
@@ -159,54 +161,75 @@ def test_a_missing_remote_argument_is_explained(caixa: Path) -> None:
     assert result.returncode == 2 and "--remote" in result.stderr
 
 
-def test_the_real_history_descends_from_chattrs_published_main() -> None:
-    have = subprocess.run(
-        ["git", "cat-file", "-e", CHATTR_PUBLISHED_MAIN], cwd=REPO, capture_output=True
-    )
+@pytest.mark.parametrize(
+    "prefix, published",
+    [("tools/chattr", CHATTR_PUBLISHED_MAIN), ("tools/qfoto", QFOTO_PUBLISHED_MAIN)],
+)
+def test_the_real_history_descends_from_the_published_main(prefix: str, published: str) -> None:
+    have = subprocess.run(["git", "cat-file", "-e", published], cwd=REPO, capture_output=True)
     if have.returncode != 0:
-        pytest.skip("a shallow clone: Chattr's imported history isn't here")
-    split = git(REPO, "subtree", "split", "--prefix=tools/chattr")
+        pytest.skip("a shallow clone: the imported history isn't here")
+    split = git(REPO, "subtree", "split", f"--prefix={prefix}")
     assert (
         subprocess.run(
-            ["git", "merge-base", "--is-ancestor", CHATTR_PUBLISHED_MAIN, split], cwd=REPO
+            ["git", "merge-base", "--is-ancestor", published, split], cwd=REPO
         ).returncode
         == 0
-    ), "pushing the split to Chattr's repository would not be a fast-forward"
+    ), f"pushing the split of {prefix} to its repository would not be a fast-forward"
+
+
+def test_another_folder_is_mirrored_alone_and_named_in_what_is_said(
+    caixa: Path, tmp_path: Path
+) -> None:
+    commit(caixa, {"tools/qfoto/README.md": "qfoto 1"}, "qfoto: start")
+    remote = tmp_path / "qfoto.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+    result = mirror(caixa, remote, "--prefix", "tools/qfoto")
+    assert result.returncode == 0 and "mirror-qfoto: pushed 1 commit(s)" in result.stdout
+    assert git(remote, "ls-tree", "-r", "--name-only", "main") == "README.md"
 
 
 # --- The workflow, its documentation and the banner ------------------------------------------
 
-WORKFLOW = REPO / ".github" / "workflows" / "mirror-chattr.yml"
+WORKFLOWS = REPO / ".github" / "workflows"
+both = pytest.mark.parametrize("tool", ["chattr", "qfoto"])
 
 
-def test_the_workflow_runs_the_script_on_pushes_to_main_with_full_history() -> None:
-    text = WORKFLOW.read_text(encoding="utf-8")
+@both
+def test_the_workflow_runs_the_script_on_pushes_to_main_with_full_history(tool: str) -> None:
+    text = (WORKFLOWS / f"mirror-{tool}.yml").read_text(encoding="utf-8")
     assert "push:" in text and "branches: [main]" in text
     assert "workflow_dispatch" in text  # and by hand
     assert "fetch-depth: 0" in text  # a subtree split needs the whole history
     assert "tools/mirror/mirror-chattr.sh" in text
     assert "concurrency:" in text  # one mirror run at a time
     assert "--force" not in text and "force-with-lease" not in text
+    if tool != "chattr":  # (the script's usual folder)
+        assert f"--prefix tools/{tool}" in text
+        assert "CHATTR" not in text and "Chattr" not in text
 
 
-def test_the_workflow_uses_a_secret_and_fails_clearly_without_one() -> None:
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert "secrets.CHATTR_MIRROR_TOKEN" in text
-    assert "CHATTR_MIRROR_TOKEN is not set" in text  # a plain message, not a push error
+@both
+def test_the_workflow_uses_a_secret_and_fails_clearly_without_one(tool: str) -> None:
+    text = (WORKFLOWS / f"mirror-{tool}.yml").read_text(encoding="utf-8")
+    token = f"{tool.upper()}_MIRROR_TOKEN"
+    assert f"secrets.{token}" in text
+    assert f"{token} is not set" in text  # a plain message, not a push error
     assert "contents: read" in text  # the workflow's own token can only read Caixa
     assert "::add-mask::" in text  # the token never appears in a log
 
 
-def test_the_workflow_never_writes_the_token_anywhere_it_could_leak() -> None:
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert "set -x" not in text and 'echo "$CHATTR_MIRROR_TOKEN"' not in text
+@both
+def test_the_workflow_never_writes_the_token_anywhere_it_could_leak(tool: str) -> None:
+    text = (WORKFLOWS / f"mirror-{tool}.yml").read_text(encoding="utf-8")
+    assert "set -x" not in text and f'echo "${tool.upper()}_MIRROR_TOKEN"' not in text
     assert "persist-credentials: false" in text
 
 
 def test_the_token_is_documented_for_the_maintainer() -> None:
     for readme in (REPO / "README.md", REPO / "tools" / "mirror" / "README.md"):
         text = readme.read_text(encoding="utf-8")
-        assert "CHATTR_MIRROR_TOKEN" in text, readme
+        assert "CHATTR_MIRROR_TOKEN" in text and "QFOTO_MIRROR_TOKEN" in text, readme
     guide = (REPO / "tools" / "mirror" / "README.md").read_text(encoding="utf-8")
     for needed in (
         "fine-grained",
@@ -218,7 +241,8 @@ def test_the_token_is_documented_for_the_maintainer() -> None:
         assert needed in guide, needed
 
 
-def test_chattrs_readme_says_it_is_developed_in_caixa() -> None:
-    first = (REPO / "tools" / "chattr" / "README.md").read_text(encoding="utf-8").splitlines()[:6]
+@both
+def test_its_readme_says_it_is_developed_in_caixa(tool: str) -> None:
+    first = (REPO / "tools" / tool / "README.md").read_text(encoding="utf-8").splitlines()[:6]
     banner = "\n".join(first)
-    assert "Developed in" in banner and "Caixa" in banner and "tools/chattr" in banner
+    assert "Developed in" in banner and "Caixa" in banner and f"tools/{tool}" in banner

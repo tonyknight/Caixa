@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Mirror tools/chattr/ to Chattr's own repository as a fast-forward.
+# Mirror tools/chattr/ to Chattr's own repository as a fast-forward; with --prefix, another
+# tool's folder to its own, such as tools/qfoto.
 #
 #   mirror-chattr.sh --remote URL [--branch main] [--prefix tools/chattr] [--dry-run]
 #
@@ -32,8 +33,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+me="mirror-$(basename "$prefix")"
+
 if [ -z "$remote" ]; then
-  echo "mirror-chattr: --remote URL is required" >&2
+  echo "$me: --remote URL is required" >&2
   exit 2
 fi
 
@@ -43,7 +46,7 @@ shown="$(printf '%s' "$remote" | mask)"
 
 split="$(git subtree split --prefix="$prefix" 2>/dev/null | tail -n 1)"
 if [ -z "$split" ]; then
-  echo "mirror-chattr: nothing to mirror: no history under $prefix" >&2
+  echo "$me: nothing to mirror: no history under $prefix" >&2
   exit 1
 fi
 
@@ -55,25 +58,25 @@ case "$status" in
   0) remote_sha="${listing%%[[:space:]]*}" ;;
   2) remote_sha="" ;; # the remote has no such branch yet: the first push
   *)
-    printf 'mirror-chattr: cannot read %s:\n%s\n' "$shown" "$listing" | mask >&2
+    printf '%s: cannot read %s:\n%s\n' "$me" "$shown" "$listing" | mask >&2
     exit 1
     ;;
 esac
 
 if [ -n "$remote_sha" ]; then
   if [ "$remote_sha" = "$split" ]; then
-    echo "mirror-chattr: $shown $branch is already up to date ($split)."
+    echo "$me: $shown $branch is already up to date ($split)."
     exit 0
   fi
   tmp_ref="refs/mirror/remote-$branch"
   if ! fetched="$(git fetch --quiet --no-tags "$remote" "refs/heads/$branch:$tmp_ref" 2>&1)"; then
-    printf 'mirror-chattr: cannot fetch %s:\n%s\n' "$shown" "$fetched" | mask >&2
+    printf '%s: cannot fetch %s:\n%s\n' "$me" "$shown" "$fetched" | mask >&2
     exit 1
   fi
   if ! git merge-base --is-ancestor "$remote_sha" "$split"; then
     git update-ref -d "$tmp_ref" 2>/dev/null || true
     {
-      echo "mirror-chattr: not a fast-forward: $shown $branch has commits that Caixa's $prefix"
+      echo "$me: not a fast-forward: $shown $branch has commits that Caixa's $prefix"
       echo "history does not. Nothing was pushed. Bring those commits into Caixa (for example with"
       echo "'git subtree pull --prefix=$prefix <remote> $branch'), then run the mirror again."
       echo "The mirror never forces."
@@ -87,12 +90,12 @@ else
 fi
 
 if [ "$dry_run" -eq 1 ]; then
-  echo "mirror-chattr: would push $new commit(s) ($split) to $shown $branch."
+  echo "$me: would push $new commit(s) ($split) to $shown $branch."
   exit 0
 fi
 
 if ! pushed="$(git push --quiet "$remote" "$split:refs/heads/$branch" 2>&1)"; then
-  printf 'mirror-chattr: the push to %s failed:\n%s\n' "$shown" "$pushed" | mask >&2
+  printf '%s: the push to %s failed:\n%s\n' "$me" "$shown" "$pushed" | mask >&2
   exit 1
 fi
-echo "mirror-chattr: pushed $new commit(s) ($split) to $shown $branch."
+echo "$me: pushed $new commit(s) ($split) to $shown $branch."

@@ -81,7 +81,7 @@ maintainer makes. A dry run against the real qfoto repository.
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_mirror.py`
 
-- [ ] done
+- [x] done
 
 ### T04: Caixa's documents, and the maintainer's trial
 
