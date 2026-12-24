@@ -32,7 +32,7 @@
       this.when = qfoto.make("div.when", { "aria-hidden": "true" });
       host.append(this.scroller, this.when);
       this.scroller.addEventListener("scroll", () => this.scrolled(), { passive: true });
-      this.photos.addEventListener("click", (event) => this.clicked(event));
+      for (const kind of ["click", "dblclick"]) this.photos.addEventListener(kind, (event) => this.clicked(event));
       new ResizeObserver(() => this.resized()).observe(this.scroller);
       this.lay();
     }
@@ -295,30 +295,96 @@
       return `${this.store.video[row] ? "Video" : "Photo"}, ${day}, ${this.store.name(row)}`;
     }
 
+    // --- choosing one ---
+
+    /** A click chooses a photo, two open it. On glass, where there is no pointer, one opens it. */
     clicked(event) {
       const photo = event.target.closest(".photo");
       if (!photo || event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
-      this.choose(photo.row);
-      this.open(photo.row);
+      this.take(photo.place);
+      if (event.type === "dblclick" || event.pointerType === "touch") this.open(photo.row);
+    }
+
+    /** Mark the photo at a place as the chosen one. */
+    mark(place) {
+      this.drawn.get(this.chosen)?.classList.remove("chosen");
+      this.chosen = place;
+      const at = Math.max(0, place);
+      for (const [k, photo] of this.drawn) photo.tabIndex = k === at ? 0 : -1;
+      this.drawn.get(place)?.classList.add("chosen");
+    }
+
+    /** Choose the photo at a place, and tell. */
+    take(place, focus = true) {
+      this.mark(place);
+      this.reveal(place);
+      if (focus) this.focus();
+      this.choose(this.rows[place]);
+    }
+
+    /** Choose this photo, chosen elsewhere: it is brought on the screen. */
+    set(row) {
+      this.look();
+      const place = this.rows.indexOf(row);
+      this.mark(place);
+      if (place >= 0) this.reveal(place);
+    }
+
+    /** Scroll no further than is needed to see the photo at a place. */
+    reveal(place) {
+      const { layout } = this;
+      const line = qfoto.lineOf(layout, place);
+      const [top, bottom] = [layout.top[line], layout.top[line] + layout.high[line] + 2 * MARGIN];
+      if (top >= this.y && bottom <= this.y + this.high) return;
+      const far = bottom < this.y || top > this.y + this.high;
+      this.scrollTo(far ? (top + bottom - this.high) / 2 : top < this.y ? top : bottom - this.high);
+    }
+
+    focus() {
+      (this.drawn.get(this.chosen) || this.scroller).focus({ preventScroll: true });
+    }
+
+    /** Whether the key meant something here. */
+    key(event) {
+      const { rows, layout, chosen } = this;
+      if (!rows.length) return false;
+      if (event.key === "Enter" || event.key === " ") return chosen >= 0 && (this.open(rows[chosen]), true);
+      const screen = (by) => {
+        const y = this.y + by * (this.high - 60);
+        return layout.first[qfoto.lineAt(layout, Math.max(0, y + this.high / 3))];
+      };
+      const to = {
+        ArrowLeft: () => chosen - 1,
+        ArrowRight: () => chosen + 1,
+        ArrowUp: () => this.beside(-1),
+        ArrowDown: () => this.beside(1),
+        PageUp: () => screen(-1),
+        PageDown: () => screen(1),
+        Home: () => 0,
+        End: () => rows.length - 1,
+      }[event.key];
+      if (!to) return false;
+      this.look();
+      const place = chosen < 0 && event.key.startsWith("Arrow") ? this.middle() : to();
+      this.take(Math.min(rows.length - 1, Math.max(0, place)));
+      return true;
+    }
+
+    /** The photo above or below the chosen one: the one nearest its middle. */
+    beside(by) {
+      const { layout, rows, chosen } = this;
+      const line = qfoto.lineOf(layout, chosen);
+      const other = line + by;
+      if (other < 0 || other >= layout.lines) return chosen;
+      const wide = (place, line) => qfoto.proportion(this.store.shape[rows[place]]) * layout.high[line] + GAP;
+      let middle = wide(chosen, line) / 2;
+      for (let place = layout.first[line]; place < chosen; place++) middle += wide(place, line);
+      let place = layout.first[other];
+      for (let x = 0; place < layout.first[other + 1] - 1; place++) if ((x += wide(place, other)) > middle) break;
+      return place;
     }
   }
 
-  const MONTHS = "January February March April May June July August September October November December".split(" ");
-
-  /** `July 2023`, `2023` or `Undated`, from a date's number. */
-  qfoto.month = (date) => {
-    const year = Math.floor(date / 1e10);
-    const month = Math.floor(date / 1e8) % 100;
-    return !year ? "Undated" : month ? `${MONTHS[month - 1]} ${year}` : String(year);
-  };
-
-  /** `4 July 2023`, as far as it is known. */
-  qfoto.day = (date) => {
-    const day = Math.floor(date / 1e6) % 100;
-    return day ? `${day} ${qfoto.month(date)}` : qfoto.month(date);
-  };
-
-  qfoto.MONTHS = MONTHS;
   qfoto.Grid = Grid;
 })(typeof window === "undefined" ? globalThis : window);

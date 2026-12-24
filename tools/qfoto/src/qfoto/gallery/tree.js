@@ -13,7 +13,7 @@
       this.leaf = []; // for each value of the list, its node; -1 when it has no level
       this.named = new Map(); // a name as it is compared -> the nodes with it
       this.top = [];
-      const place = new Map();
+      const place = (this.place = new Map());
       for (const value of known.list) {
         let up = -1;
         for (const name of levels(value)) {
@@ -31,6 +31,11 @@
         }
         this.leaf.push(up);
       }
+    }
+
+    /** The node with these levels, from the top; undefined for none. */
+    find(levels) {
+      return levels.reduce((up, name) => this.place.get(`${up}\n${qfoto.same(name)}`), -1);
     }
 
     /** How many of these photos each node has. `column` holds a photo's value, or its many values. */

@@ -15,20 +15,24 @@
       this.state = null;
       this.parts = [];
       this.places = new Map(); // a query -> how far its photos were scrolled
+      const link = (query) => qfoto.place.write({ ...this.state, photo: "", q: qfoto.query.write(query) });
+      const add = (part) => this.add(part);
       this.box = new qfoto.Box(this.suggestions, (q, typing) => this.go({ q }, typing));
-      this.panel = new qfoto.Panel(store, this.trees, {
-        link: (query) => qfoto.place.write({ ...this.state, photo: "", q: qfoto.query.write(query) }),
-        add: (part) => this.add(part),
-      });
-      this.grid = new qfoto.Grid(this.middle, store, said);
+      this.panel = new qfoto.Panel(store, this.trees, { link, add });
+      this.full = new qfoto.Full(store, said);
+      this.info = new qfoto.Info(store, this.trees, this.full, { link, add, open: (row) => this.open(row) });
+      this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row) });
+      this.detail = new qfoto.Detail(store, { to: (row) => this.open(row), close: () => this.close() });
       this.nothing = make("div.nothing", { hidden: true }, make("p", {}, "No photos match."), make("button.button", { type: "button", onclick: () => this.go({ q: "" }) }, "Show all photos"));
       this.middle.append(this.nothing);
       this.searching.append(this.box.element);
       this.body.prepend(this.panel.element);
+      this.body.append(this.info.element);
+      root.document.body.append(this.detail.element);
       this.controls();
       root.addEventListener("hashchange", () => this.follow());
       root.document.addEventListener("keydown", (event) => this.key(event));
-      this.follow();
+      this.show(qfoto.place.read(root.location.hash), true);
       this.search.prepare();
     }
 
@@ -36,27 +40,48 @@
 
     /** Show something else. `instead`: in the place of what is shown now, as far as going back goes. */
     go(change, instead = false) {
-      const address = qfoto.place.write({ ...this.state, ...change });
+      const state = { ...this.state, ...change };
+      const address = qfoto.place.write(state);
       if (address === qfoto.place.write(this.state)) return;
-      if (instead) root.location.replace(address);
-      else root.location.hash = address;
-      this.follow(false);
+      // Browsers do not like an address that changes with every key: it is written when they rest.
+      clearTimeout(this.writing);
+      if (instead) this.writing = setTimeout(() => this.write(), 120);
+      else {
+        this.write();
+        root.location.hash = address;
+      }
+      this.show(state);
+    }
+
+    /** Write in the address what is shown. */
+    write() {
+      clearTimeout(this.writing);
+      this.writing = 0;
+      const address = qfoto.place.write(this.state);
+      if (address !== qfoto.place.write(qfoto.place.read(root.location.hash))) root.location.replace(address);
+    }
+
+    /** The address changed: by going back or forward, a link, or by hand. */
+    follow() {
+      if (this.writing) return this.write();
+      const state = qfoto.place.read(root.location.hash);
+      if (qfoto.place.write(state) !== qfoto.place.write(this.state)) this.show(state, true);
+    }
+
+    /** `back`: return to where these photos were scrolled to. */
+    show(state, back = false) {
+      const before = this.state;
+      this.state = state;
+      if (!before || before.q !== state.q || before.order !== state.order) this.find(before, back);
+      if ((before?.photo ?? "") !== state.photo) this.look(state.photo, !before);
+      this.name();
     }
 
     /** Add a part to the query. */
     add(part) {
       const text = qfoto.query.writePart(part);
-      if (this.parts.some((one) => qfoto.query.writePart(one) === text)) return;
-      this.go({ q: qfoto.query.write([...this.parts, part]) });
-    }
-
-    /** Show what the address says. `back`: the address changed by itself, so return to the same place. */
-    follow(back = true) {
-      const state = qfoto.place.read(root.location.hash);
-      const before = this.state;
-      if (before && qfoto.place.write(before) === qfoto.place.write(state)) return;
-      this.state = state;
-      if (!before || before.q !== state.q || before.order !== state.order) this.find(before, back);
+      const there = this.parts.some((one) => qfoto.query.writePart(one) === text);
+      this.go({ photo: "", q: qfoto.query.write(there ? this.parts : [...this.parts, part]) });
     }
 
     find(before, back) {
@@ -76,13 +101,70 @@
       this.order.textContent = order === "oldest" ? "Oldest first" : "Newest first";
       this.nothing.hidden = found.length > 0 || !this.store.count;
       this.count.textContent = found.length === 1 ? "1 photo" : `${qfoto.number(found.length)} photos`;
-      root.document.title = q ? `${q} – ${this.said.title}` : this.said.title;
+      if (this.grid.chosen < 0) this.info.show(-1);
       // The photos first. Once they have been drawn, the panel's counts.
       const { parts } = this;
       const count = () => parts === this.parts && this.panel.show(found, parts);
       if (before) requestAnimationFrame(() => setTimeout(count));
       else if (root.requestIdleCallback) root.requestIdleCallback(count, { timeout: 1500 });
       else setTimeout(count, 200);
+    }
+
+    name() {
+      const { q, photo } = this.state;
+      const row = this.detail.row;
+      root.document.title = photo && row >= 0 ? `${this.store.name(row)} – ${this.said.title}` : q ? `${q} – ${this.said.title}` : this.said.title;
+    }
+
+    // --- one photo ---
+
+    /** Open a photo; from one to the next, going back still leads to the gallery. */
+    open(row) {
+      this.row = row;
+      const already = this.detail.shown;
+      if (!already) this.entered = true; // so that going back is the way out
+      this.go({ photo: this.store.mark(row) }, already);
+      if (this.detail.row !== row) this.look(this.state.photo); // (two photos can have one fingerprint)
+    }
+
+    /** Back to the gallery, to the same place. */
+    close() {
+      if (!this.entered) return this.go({ photo: "" }, true);
+      this.write();
+      root.history.back();
+    }
+
+    /** Show the photo with this fingerprint, or the gallery when there is none. */
+    look(mark, first = false) {
+      const { detail, grid, info } = this;
+      let row = this.row;
+      this.row = -1;
+      if (mark && (row === undefined || row < 0 || this.store.mark(row) !== mark)) row = this.store.find(mark);
+      this.missing(Boolean(mark) && row < 0);
+      if (mark && row >= 0) {
+        detail.show(grid.rows, row);
+        detail.body.append(info.element);
+        root.document.querySelector(".page").inert = true;
+      } else if (detail.shown || first) {
+        detail.hide();
+        this.entered = false;
+        root.document.querySelector(".page").inert = false;
+        this.body.append(info.element);
+        if (!first) grid.focus();
+        return;
+      }
+      if (row < 0) return;
+      grid.set(row);
+      info.show(row);
+    }
+
+    /** A link to a photo that is not here. */
+    missing(is) {
+      this.lost?.remove();
+      if (!is) return;
+      const gone = () => this.go({ photo: "" }, true);
+      this.lost = make("div.lost", { role: "alert" }, make("p", {}, "The photo this link leads to is not in this library, or is missing from it."), make("button.button", { type: "button", onclick: gone }, "Show the gallery"));
+      this.middle.append(this.lost);
     }
 
     // --- the controls above ---
@@ -96,29 +178,39 @@
         qfoto.remember("size", grid.height);
       });
       order.addEventListener("click", () => this.go({ order: this.state.order === "oldest" ? "newest" : "oldest" }));
-      this.hiding(this.left, this.panel.element, "left", root.innerWidth > 900);
+      this.hiding([this.left], this.panel.element, "left", root.innerWidth > 900);
+      this.about = this.hiding([this.right, this.detail.about], this.info.element, "right", root.innerWidth > 1200, () => this.info.stale && this.info.show());
     }
 
-    /** A button that hides a panel; the gallery remembers. */
-    hiding(button, panel, name, usually) {
+    /** Buttons that hide a panel; the gallery remembers. What comes back does the same as a click. */
+    hiding(buttons, panel, name, usually, then = () => {}) {
       const set = (shown) => {
         panel.hidden = !shown;
-        button.setAttribute("aria-pressed", String(shown));
+        for (const button of buttons) button.setAttribute("aria-pressed", String(shown));
+        then();
       };
-      set(qfoto.remember(name) ?? usually);
-      button.addEventListener("click", () => {
+      const turn = () => {
         set(panel.hidden);
         qfoto.remember(name, !panel.hidden);
-      });
+      };
+      set(qfoto.remember(name) ?? usually);
+      for (const button of buttons) button.addEventListener("click", turn);
+      return turn;
     }
 
     key(event) {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.target.closest("input, textarea, select")) return;
-      if (event.key === "/") {
-        event.preventDefault();
-        this.box.input.focus();
-      }
+      if (this.keys(event)) event.preventDefault();
+    }
+
+    /** Whether the key meant something. */
+    keys(event) {
+      if (event.key === "i" || event.key === "I") return this.about(), true;
+      if (this.detail.shown) return this.detail.key(event);
+      if (event.key === "/") return this.box.input.focus(), true;
+      if (event.target.closest(".left, .right, .bar") && event.key !== "Escape") return false;
+      return this.grid.key(event);
     }
   }
 
@@ -129,6 +221,7 @@
     const button = (name, label, text) => make(`button.button.${name}`, { type: "button", "aria-label": label, title: label }, text);
     const parts = {
       left: button("side", "The panel on the left", make("span.icon.left-side")),
+      right: button("side", "About the photo", make("span.icon.right-side")),
       searching: make("div.searching"),
       count: make("span.count", { role: "status" }, "Reading…"),
       order: make("button.button", { type: "button", title: "Which photos come first" }, "Newest first"),
@@ -138,7 +231,7 @@
     parts.body = make("div.body", {}, parts.middle);
     document.body.append(
       make("div.page", {},
-        make("header.bar", {}, parts.left, make("h1.title", {}, said.title), parts.searching, parts.count, parts.order, make("label.size", {}, make("span", {}, "Size"), parts.size)),
+        make("header.bar", {}, parts.left, make("h1.title", {}, said.title), parts.searching, parts.count, parts.order, make("label.size", {}, make("span", {}, "Size"), parts.size), parts.right),
         parts.body),
     );
     try {

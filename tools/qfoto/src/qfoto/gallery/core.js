@@ -57,6 +57,25 @@
     return found && ` ${found}`;
   };
 
+  // --- dates ---
+
+  const MONTHS = "January February March April May June July August September October November December".split(" ");
+
+  /** `July 2023`, `2023` or `Undated`, from a date's number. */
+  qfoto.month = (date) => {
+    const year = Math.floor(date / 1e10);
+    const month = Math.floor(date / 1e8) % 100;
+    return !year ? "Undated" : month ? `${MONTHS[month - 1]} ${year}` : String(year);
+  };
+
+  /** `4 July 2023`, as far as it is known. */
+  qfoto.day = (date) => {
+    const day = Math.floor(date / 1e6) % 100;
+    return day ? `${day} ${qfoto.month(date)}` : qfoto.month(date);
+  };
+
+  qfoto.MONTHS = MONTHS;
+
   // --- the page ---
 
   /** Make an element: `make("a.tile", { href }, "text", child)`. */

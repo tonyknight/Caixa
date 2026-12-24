@@ -43,7 +43,7 @@ Current task: T01
 ### T01: A photo in plain words, and its panel
 Files: `src/qfoto/gallery/about.js`, `info.js`, `tree.js`, `gallery.js`, `grid.js`, `gallery.css`, `src/qfoto/index.py`, `tests/gallery/about.test.mjs`, `tests/browser/info.test.mjs`, `tests/browser/open.mjs`, `tests/test_index.py`.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`; `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ### T02: The detail view, and the keys
 Files: `src/qfoto/gallery/detail.js`, `gallery.js`, `grid.js`, `gallery.css`, `tests/browser/detail.test.mjs`.

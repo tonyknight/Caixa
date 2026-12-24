@@ -388,8 +388,11 @@ def test_stopped_at_any_step_and_run_again(
     with Library.open(whole) as library:
         assert ended == library.database.execute(rows).fetchall()
     assert contents(stopped) == contents(whole)
+    timeless = lambda folder: {  # noqa: E731  (when a photo was added is another moment)
+        name: re.sub(rb'"added_at":"[^"]*"', b"", held) for name, held in contents(folder).items()
+    }
     for made in ("thumbs", "faces", "gallery/data/full"):
-        assert contents(stopped / ".qfoto" / made) == contents(whole / ".qfoto" / made)
+        assert timeless(stopped / ".qfoto" / made) == timeless(whole / ".qfoto" / made)
     assert contents(few) == contents(other)
 
 

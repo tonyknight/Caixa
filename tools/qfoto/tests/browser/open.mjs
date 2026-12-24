@@ -30,11 +30,26 @@ export async function visit(browser, root, { slow = 1, before, hash = "", ...opt
   return page;
 }
 
-/** A made-up library in a folder of its own, removed by `close`. */
-export async function library({ photos = 3000, pictures = 3 } = {}) {
+const IMPORT = `
+import sys
+from pathlib import Path
+sys.path.insert(0, "tests")
+import photo_family
+from qfoto import intake
+from qfoto.library import Library
+folder, root = map(Path, sys.argv[1:])
+photo_family.build(folder)
+with Library.create(root, time_zone="Europe/Lisbon") as library:
+    intake.take_in(library, folder)
+`;
+
+/** A made-up library in a folder of its own, removed by `close`: thousands of photos that are only
+ * rows and thumbnails, or, with `family`, the small photo family taken in as anyone's photos are. */
+export async function library({ photos = 3000, pictures = 3, family = false } = {}) {
   const folder = mkdtempSync(join(tmpdir(), "qfoto-"));
   const root = join(folder, "Our photos #1");
-  python("tests/big_library.py", root, "--photos", String(photos), "--pictures", String(pictures));
+  if (family) python("-c", IMPORT, join(folder, "family"), root);
+  else python("tests/big_library.py", root, "--photos", String(photos), "--pictures", String(pictures));
   const browser = await browserOf();
   return {
     root,

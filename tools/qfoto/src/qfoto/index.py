@@ -26,13 +26,13 @@ from qfoto.months import MONTHS
 from qfoto.thumbnails import LARGE, SMALL
 from qfoto.words import fold, words
 
-VERSION = 3  # of these files' form
+VERSION = 4  # of these files' form
 PIECE = 5000  # photos in a piece of the index
 FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
 SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
 SCRIPTS = (
-    "query address store search tree suggest layout grid box panel".split()
+    "query address store search tree suggest layout grid box panel about info detail".split()
 )  # core comes before them, gallery after
 
 
@@ -247,7 +247,8 @@ def _tags(keywords: list[Any], nested: list[Any]) -> list[str]:
 # Full metadata
 
 ONE = [
-    "file_path", "media_kind", "file_size_bytes", "converted_from", "original_sha256", "cx_width", "cx_height",
+    "file_path", "media_kind", "file_size_bytes", "file_modified_at", "added_at", "converted_from",
+    "original_sha256", "cx_width", "cx_height", "cx_orientation",
     "cx_date_taken", "cx_date_taken_precision", "cx_date_taken_utc_offset", "cx_caption", "cx_headline",
     "cx_event", "cx_source", "cx_camera_make", "cx_camera_model", "cx_camera_serial_number", "cx_lens_model",
     "cx_software", "cx_aperture", "cx_exposure_seconds", "cx_iso", "cx_sublocation", "cx_city",
@@ -257,6 +258,11 @@ ONE = [
 CONFLICTS = (
     "SELECT photo_id, field, source_tag, from_sidecar, losing_value FROM cx_value_conflict WHERE"
 )
+SOURCES = (  # only where sources disagreed: which one was believed
+    "SELECT DISTINCT photo_id, field, s.source_tag, s.from_sidecar FROM cx_value_source s"
+    " JOIN cx_value_conflict USING (photo_id, field) WHERE"
+)
+SIDECARS = "SELECT photo_id, file_path FROM cx_sidecar WHERE"
 FACES = (
     "SELECT photo_id, region_id, coalesce(person_name, name_as_written), region_type"
     " FROM cx_face_region LEFT JOIN cx_person USING (person_id) WHERE"
@@ -293,6 +299,8 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
     nested = _many(database, TAGS, first, last)
     people = _many(database, PEOPLE, first, last)
     conflicts = _many(database, CONFLICTS, first, last)
+    sources = _many(database, SOURCES, first, last)
+    sidecars = _many(database, SIDECARS, first, last)
     faces = _many(database, FACES, first, last)
     photos: dict[int, dict[str, Any]] = {}
     for photo, *values in database.execute(
@@ -304,8 +312,10 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
         said["people"] = [name for (name,) in people.get(photo, [])]
         said["tags"] = _tags(keywords.get(photo, []), nested.get(photo, []))
         said["conflicts"] = conflicts.get(photo, [])
+        said["sources"] = {field: (tag, beside) for field, tag, beside in sources.get(photo, [])}
+        said["sidecars"] = [path for (path,) in sidecars.get(photo, [])]
         said["faces"] = [name for _, name, kind in faces.get(photo, []) if kind == "face"]
-        photos[photo] = {name: value for name, value in said.items() if value not in ([], "")}
+        photos[photo] = {name: value for name, value in said.items() if value not in ([], {}, "")}
     return photos
 
 
