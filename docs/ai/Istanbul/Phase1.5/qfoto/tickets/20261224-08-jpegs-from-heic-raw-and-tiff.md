@@ -1,13 +1,13 @@
 ---
 id: 20261224-08-jpegs-from-heic-raw-and-tiff
-title: "JPEGs from HEIC, RAW and TIFF"
+title: JPEGs from HEIC, RAW and TIFF
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-07-import-copy-move-duplicates-and-the-log
@@ -33,12 +33,22 @@ D10 to D12; Rules section 5.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: Upright pictures, and regions that turn with them
+Files: `src/qfoto/pictures.py` (opening any photo upright), `src/qfoto/regions.py`, `tests/test_pictures.py`, `tests/test_regions.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T02: A JPEG that can stand alone
+Files: `src/qfoto/convert.py`, `src/qfoto/data/exiftool.config` (the fingerprint's XMP name), `src/qfoto/exiftool.py`, `src/qfoto/intake.py`, `tests/test_convert.py`, `tests/test_intake.py`.
+Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
+- [ ] done
 
 ## Completion report
 
