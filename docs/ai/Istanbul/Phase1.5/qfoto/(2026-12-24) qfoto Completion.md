@@ -13,7 +13,7 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 25 of its 27 tickets are done. Two
+**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 26 of its 28 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
 which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
 <https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
@@ -242,6 +242,13 @@ Verify command (Requirements, *Testing requirements*):
 - **Errors:** The browser tests found two in the drawing: street names that never came when the map rested before its street file had arrived, and a complaint on a slow start, from the correction of the first. Both are corrected. The archive's directories were read one at a time (28 s for 310 pieces, now 20 s with three workers, and the same pieces).
 - **Verify:** `python -m pytest -q tests`: 618 passed; `python -m mypy`: no issues in 43 files; `node --test` on the gallery: 123 passed. With the live server and 64 made-up photos in 16 places: 310 pieces, 12 MB. By place: Tokyo 1.6 MB, New York 1.1, Lisbon 1.0, Faro 0.4, a Swiss valley 0.3, Yellowstone 0.1. Not tried: a library with thousands of places, a Mac, Safari and Firefox.
 
+### 20261224-28-street-maps-come-by-themselves — Street maps come by themselves
+
+- **Outcome:** An import, a scan and a rebuild download the street maps that are missing, without being asked, also in libraries made before. `qfoto maps --off`, the menu or `library.yaml` turns them off. Without a network one line says that the next import or scan will try again.
+- **Files:** `config.py`, `streets.py`, `pmtiles.py`, `cli.py`, `interview.py`, the README, the Schema, "Using qfoto from another program", and the tests.
+- **Errors:** none left.
+- **Verify:** `python -m pytest -q tests`: 618 passed; `python -m mypy`: no issues in 43 files; `node --test` on the gallery: 123 passed. With the live server: an import of 40 made-up photos brought 24 pieces, and a scan of a library without the setting brought them too.
+
 ---
 
 ## Errors and deviations
@@ -273,6 +280,7 @@ Verify command (Requirements, *Testing requirements*):
 - **20261224-25-only-what-concerns-photos-is-told**: none.
 - **20261224-26-every-core-but-one-is-really-at-work**: none left. Three tests stopped work that could now be over before they said so; they slow it down first.
 - **20261224-27-street-maps-of-where-the-photos-were-taken**: The browser tests found two in the drawing: street names that never came when the map rested before its street file had arrived, and a complaint on a slow start, from the correction of the first. Both are corrected. The archive's directories were read one at a time (28 s for 310 pieces, now 20 s with three workers, and the same pieces).
+- **20261224-28-street-maps-come-by-themselves**: none left.
 
 ---
 
