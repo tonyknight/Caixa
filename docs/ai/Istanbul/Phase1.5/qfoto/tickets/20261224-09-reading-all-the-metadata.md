@@ -47,7 +47,7 @@ Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
 ### T02: Keywords, nested tags, people and regions
 Files: `src/qfoto/metadata.py`, `src/qfoto/nested.py` (tags in six schemes), `tests/test_nested.py`, `tests/test_metadata.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T03: Into the database, during an import; the 67 tags
 Files: `src/qfoto/rows.py`, `src/qfoto/intake.py`, `src/qfoto/dump.py` (the canonical dump, Schema section 10), `tests/photos/all tags.json`, `tests/test_67_tags.py`.
