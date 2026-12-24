@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 import threading
+from contextlib import ExitStack
+from importlib import resources
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Iterable, Sequence
@@ -53,9 +55,15 @@ class Exiftool:
 
     def __init__(self) -> None:
         # In UTC, so that a video's time, which is in UTC, is not moved to this computer's zone.
+        self._files = ExitStack()
+        config = resources.files("qfoto").joinpath("data/exiftool.config")
+        self._config = self._files.enter_context(resources.as_file(config))
         environment = {**os.environ, "TZ": "UTC0", "LC_ALL": "C", "LANG": "C"}
         self._process = subprocess.Popen(
-            [find(), "-stay_open", "True", "-@", "-", "-common_args", "-charset", "filename=utf8"],
+            [
+                *(find(), "-config", str(self._config), "-stay_open", "True", "-@", "-"),
+                *("-common_args", "-charset", "filename=utf8"),
+            ],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -85,7 +93,8 @@ class Exiftool:
             raise QfotoError(f"exiftool stopped: {error}") from error
         end = ready.encode()
         answer = bytearray()
-        while not answer.rstrip().endswith(end):
+        line = b""
+        while not line.rstrip().endswith(end):
             line = process.stdout.readline()
             if not line:
                 raise QfotoError("exiftool stopped in the middle of its work.")
@@ -120,7 +129,8 @@ class Exiftool:
     def write(self, words: Iterable[str]) -> None:
         """Write tags; says what went wrong if anything did."""
         answer, wrong = self.run(words)
-        problems = [one for one in wrong.splitlines() if not one.startswith("Warning")]
+        told = [*answer.decode("utf-8", "replace").splitlines(), *wrong.splitlines()]
+        problems = [one.strip() for one in told if one.startswith("Error") or "weren't" in one]
         if problems:
             raise QfotoError(f"exiftool could not write: {'; '.join(problems)}")
 
@@ -134,9 +144,9 @@ class Exiftool:
         except (OSError, ValueError, subprocess.TimeoutExpired):
             process.kill()
             process.wait()
-        for pipe in (process.stdout,):
-            if pipe is not None:
-                pipe.close()
+        if process.stdout is not None:
+            process.stdout.close()
+        self._files.close()
 
     def __enter__(self) -> Exiftool:
         return self

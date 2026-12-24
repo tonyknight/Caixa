@@ -42,6 +42,15 @@ class Tags:
         return None
 
 
+def original_in(files: list[Tags]) -> str | None:
+    """The original fingerprint a photo carries, once a program has changed it."""
+    for file in files:
+        value = str(file.get("XMP-qmorig:OriginalSHA256") or "").strip().lower()
+        if len(value) == 64 and set(value) <= set("0123456789abcdef"):
+            return value
+    return None
+
+
 @dataclass(frozen=True)
 class Taken:
     """A photo's date, and the tags its parts came from."""

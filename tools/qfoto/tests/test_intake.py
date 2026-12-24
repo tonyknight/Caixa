@@ -68,8 +68,6 @@ def test_the_family_ends_in_the_folders_and_names_of_its_list(
         if name in family.without or entry.get("why") == "hidden":
             continue
         one = went[name]
-        if one.reason == "needs converting to JPEG":  # (ticket 8)
-            continue
         if entry["becomes"]:
             assert one.outcome == "transferred", (name, one)
             assert expected(family, entry).fullmatch(one.destination), (name, one.destination)

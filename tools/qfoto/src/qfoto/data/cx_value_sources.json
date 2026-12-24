@@ -1,5 +1,6 @@
 {
   "about": "Which tag feeds which column, and in what order (qfoto Schema, section 6). Names are exiftool's.",
+  "writable": ["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "heic", "heif", "hif", "dng", "mov", "mp4", "m4v"],
   "dates": [
     {"date": "EXIF:DateTimeOriginal", "fraction": "EXIF:SubSecTimeOriginal", "offset": "EXIF:OffsetTimeOriginal"},
     {"date": "EXIF:CreateDate", "fraction": "EXIF:SubSecTimeDigitized", "offset": "EXIF:OffsetTimeDigitized"},

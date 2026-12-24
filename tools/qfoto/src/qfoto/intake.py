@@ -19,7 +19,7 @@ from itertools import count, islice
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from qfoto import config, naming, rows
+from qfoto import config, convert, naming, rows
 from qfoto import source as sources
 from qfoto.database import now
 from qfoto.dates import Date
@@ -27,7 +27,7 @@ from qfoto.errors import QfotoError
 from qfoto.exiftool import find
 from qfoto.library import Library
 from qfoto.log import Log
-from qfoto.metadata import Tags, date_taken, settled_date
+from qfoto.metadata import Tags, date_taken, original_in, settled_date
 from qfoto.parallel import Workers
 from qfoto.source import Photo
 
@@ -267,15 +267,25 @@ class _Intake:
         sha256 = hash_of(path)
         if self.config.duplicates == "skip" and sha256 in self.here:
             return self._duplicate(photo, sha256)
-        if photo.kind.convert:
-            return Outcome(path, "skipped", reason="needs converting to JPEG", sha256=sha256)
+        if photo.kind.convert and convert.way(path, photo.kind, self.workers.exiftool) is None:
+            return Outcome(path, "skipped", reason=convert.NO_WAY, sha256=sha256)
+        converted = path.suffix.lower().lstrip(".") or photo.kind.content
         if self.pretend:
-            return _Ready(photo, path, sha256, sha256, before, list(photo.sidecars))
+            one = _Ready(photo, path, sha256, sha256, before, list(photo.sidecars))
+            one.converted_from = converted if photo.kind.convert else None
+            return one
         file = self._copy(path, path.suffix)
         if hash_of(file) != sha256 or changed(path, before):
             raise QfotoError("it changed while it was being copied")
         sidecars = [self._copy(beside, ".xmp") for beside in photo.sidecars]
-        return _Ready(photo, file, sha256, sha256, before, sidecars)
+        if not photo.kind.convert:
+            return _Ready(photo, file, sha256, sha256, before, sidecars)
+        jpeg = file.with_suffix(".converted.jpg")
+        convert.to_jpeg(file, photo.kind, sha256, jpeg, sidecars, self.workers.exiftool)
+        file.unlink()
+        one = _Ready(photo, jpeg, sha256, hash_of(jpeg), before, sidecars)
+        one.converted_from = converted
+        return one
 
     def _copy(self, path: Path, extension: str) -> Path:
         file = self.incoming / f"{next(self.numbers)}{extension}"
@@ -288,6 +298,8 @@ class _Intake:
         kind = one.photo.kind.media
         taken = settled_date(list(date_taken(files, kind, self.config.time_zone)))
         one.date = taken.date if taken else None
+        if not one.converted_from:
+            one.original = original_in(files)
         if "Error" in files[0].read:
             one.note = f"metadata unreadable: {files[0].read['Error']}"
 
