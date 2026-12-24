@@ -426,7 +426,7 @@ def _read_regions(result: Reading, file: Tags, tags: Mapping[str, str]) -> None:
     found, wrong = regions.read_mwg(file.get(tags["mwg"]))
     others, also_wrong = regions.read_microsoft(file.get(tags["microsoft"]))
     if found:
-        extra = [one for one in others if not any(regions.alike(one, known) for known in found)]
+        extra = [one for one in others if not any(regions.same(one, known) for known in found)]
         if extra:
             said = "; ".join(regions.described(one) for one in extra)
             result.lose("cx_face_region", Source(tags["microsoft"], file.sidecar), said)

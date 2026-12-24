@@ -1,0 +1,741 @@
+{
+ "all": {
+  "cx_face_region": [
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "person": "Ana Silva",
+    "region_type": "face",
+    "name_as_written": "Ana Silva",
+    "left_edge": 0.2,
+    "top_edge": 0.31665,
+    "width": 0.2,
+    "height": 0.2667,
+    "image_width": 640,
+    "image_height": 480,
+    "region_scheme": "mwg"
+   }
+  ],
+  "cx_keyword": [
+   {
+    "keyword": "Smith, John"
+   },
+   {
+    "keyword": "river"
+   },
+   {
+    "keyword": "summer"
+   }
+  ],
+  "cx_person": [
+   {
+    "person_name": "Ana Silva"
+   },
+   {
+    "person_name": "Rosa"
+   },
+   {
+    "person_name": "Tomás"
+   }
+  ],
+  "cx_photo": [
+   {
+    "file_path": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "file_name": "(2023-07-04) 18-30-05 [042].JPG",
+    "file_type": "jpg",
+    "media_kind": "photo",
+    "cx_width": 640,
+    "cx_height": 480,
+    "cx_date_taken": "2023-07-04T18:30:05.042",
+    "cx_date_taken_precision": "subsecond",
+    "cx_date_taken_utc_offset": "+01:00",
+    "cx_date_taken_year": 2023,
+    "cx_date_taken_month": 7,
+    "cx_date_taken_day": 4,
+    "cx_date_taken_utc": "2023-07-04T17:30:05.042Z",
+    "cx_caption": "The family by the river",
+    "cx_headline": "Summer in Lisbon",
+    "cx_event": "Family reunion",
+    "cx_source": "Silva family",
+    "cx_camera_make": "Canon",
+    "cx_camera_model": "Canon EOS R6",
+    "cx_camera_serial_number": "0123456789",
+    "cx_lens_model": "RF24-105mm F4 L IS USM",
+    "cx_software": "Photo Editor 5",
+    "cx_aperture": 5.6,
+    "cx_exposure_seconds": 0.004,
+    "cx_iso": 200,
+    "cx_sublocation": "Belém Tower",
+    "cx_city": "Lisbon",
+    "cx_state_province": "Lisboa",
+    "cx_country": "Portugal",
+    "cx_country_code": "PT",
+    "cx_latitude": 38.7223,
+    "cx_longitude": -9.1393,
+    "cx_altitude_meters": 12.5,
+    "cx_gps_map_datum": "WGS-84",
+    "cx_gps_version": "2.3.0.0"
+   }
+  ],
+  "cx_photo_keyword": [
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "keyword": "Smith, John"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "keyword": "river"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "keyword": "summer"
+   }
+  ],
+  "cx_photo_person": [
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "person": "Ana Silva",
+    "named_in": "face_region"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "person": "Ana Silva",
+    "named_in": "iptc_person_in_image"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "person": "Rosa",
+    "named_in": "iptc_person_in_image"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "person": "Rosa",
+    "named_in": "media_pro_people"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "person": "Tomás",
+    "named_in": "media_pro_people"
+   }
+  ],
+  "cx_photo_status": [
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "metadata_status": "ok",
+    "metadata_reader_version": 1,
+    "thumbnail_status": "pending"
+   }
+  ],
+  "cx_photo_tag": [
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "tag": "Events|Summer",
+    "tag_scheme": "media_pro",
+    "path_as_written": "Events|Summer"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "tag": "Family|Silva",
+    "tag_scheme": "lightroom",
+    "path_as_written": "Family|Silva"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "tag": "Nature|River",
+    "tag_scheme": "microsoft",
+    "path_as_written": "Nature/River"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "tag": "Places|Portugal",
+    "tag_scheme": "acdsee",
+    "path_as_written": "Places|Portugal"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "tag": "Places|Portugal|Lisbon",
+    "tag_scheme": "digikam",
+    "path_as_written": "Places/Portugal/Lisbon"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "tag": "Places|Portugal|Lisbon",
+    "tag_scheme": "lightroom",
+    "path_as_written": "Places|Portugal|Lisbon"
+   }
+  ],
+  "cx_tag": [
+   {
+    "tag_name": "Events",
+    "tag_path": "Events"
+   },
+   {
+    "parent_tag": "Events",
+    "tag_name": "Summer",
+    "tag_path": "Events|Summer"
+   },
+   {
+    "tag_name": "Family",
+    "tag_path": "Family"
+   },
+   {
+    "parent_tag": "Family",
+    "tag_name": "Silva",
+    "tag_path": "Family|Silva"
+   },
+   {
+    "tag_name": "Nature",
+    "tag_path": "Nature"
+   },
+   {
+    "parent_tag": "Nature",
+    "tag_name": "River",
+    "tag_path": "Nature|River"
+   },
+   {
+    "tag_name": "Places",
+    "tag_path": "Places"
+   },
+   {
+    "parent_tag": "Places",
+    "tag_name": "Portugal",
+    "tag_path": "Places|Portugal"
+   },
+   {
+    "parent_tag": "Places|Portugal",
+    "tag_name": "Lisbon",
+    "tag_path": "Places|Portugal|Lisbon"
+   }
+  ],
+  "cx_value_conflict": [
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_caption",
+    "source_tag": "IPTC:Caption-Abstract",
+    "from_sidecar": 0,
+    "losing_value": "The family by the river (IPTC)"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_city",
+    "source_tag": "IPTC:City",
+    "from_sidecar": 0,
+    "losing_value": "Lisboa"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_country_code",
+    "source_tag": "IPTC:Country-PrimaryLocationCode",
+    "from_sidecar": 0,
+    "losing_value": "PRT"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_face_region",
+    "source_tag": "XMP-MP:RegionInfoMP",
+    "from_sidecar": 0,
+    "losing_value": "Ana Silva: 0.2, 0.3, 0.2, 0.2667"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_software",
+    "source_tag": "EXIF:Software",
+    "from_sidecar": 0,
+    "losing_value": "Firmware 1.8"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_sublocation",
+    "source_tag": "IPTC:Sub-location",
+    "from_sidecar": 0,
+    "losing_value": "Belém"
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_sublocation",
+    "source_tag": "XMP-iptcCore:Location",
+    "from_sidecar": 0,
+    "losing_value": "Belém"
+   }
+  ],
+  "cx_value_source": [
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_altitude_meters",
+    "source_tag": "XMP-exif:GPSAltitude",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_aperture",
+    "source_tag": "EXIF:FNumber",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_camera_make",
+    "source_tag": "EXIF:Make",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_camera_model",
+    "source_tag": "EXIF:Model",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_camera_serial_number",
+    "source_tag": "EXIF:SerialNumber",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_caption",
+    "source_tag": "XMP-dc:Description",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_city",
+    "source_tag": "XMP-iptcExt:LocationCreatedCity",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_country",
+    "source_tag": "XMP-iptcExt:LocationCreatedCountryName",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_country_code",
+    "source_tag": "XMP-iptcExt:LocationCreatedCountryCode",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_date_taken",
+    "source_tag": "EXIF:DateTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_date_taken_precision",
+    "source_tag": "EXIF:DateTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_date_taken_utc_offset",
+    "source_tag": "EXIF:OffsetTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_event",
+    "source_tag": "XMP-iptcExt:Event",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_exposure_seconds",
+    "source_tag": "EXIF:ExposureTime",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_gps_map_datum",
+    "source_tag": "XMP-exif:GPSMapDatum",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_gps_version",
+    "source_tag": "XMP-exif:GPSVersionID",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_headline",
+    "source_tag": "XMP-photoshop:Headline",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_height",
+    "source_tag": "Composite:ImageSize",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_iso",
+    "source_tag": "EXIF:ISO",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_latitude",
+    "source_tag": "XMP-exif:GPSLatitude",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_lens_model",
+    "source_tag": "EXIF:LensModel",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_longitude",
+    "source_tag": "XMP-exif:GPSLongitude",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_software",
+    "source_tag": "XMP-xmp:CreatorTool",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_source",
+    "source_tag": "XMP-photoshop:Source",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_state_province",
+    "source_tag": "XMP-iptcExt:LocationCreatedProvinceState",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_sublocation",
+    "source_tag": "XMP-iptcExt:LocationCreatedSublocation",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2023/7 - July/(2023-07-04) 18-30-05 [042].JPG",
+    "field": "cx_width",
+    "source_tag": "Composite:ImageSize",
+    "from_sidecar": 0
+   }
+  ]
+ },
+ "only XMP": {
+  "cx_face_region": [
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "person": "Ana Silva",
+    "region_type": "face",
+    "name_as_written": "Ana Silva",
+    "left_edge": 0.2,
+    "top_edge": 0.31665,
+    "width": 0.2,
+    "height": 0.2667,
+    "image_width": 640,
+    "image_height": 480,
+    "region_scheme": "mwg"
+   }
+  ],
+  "cx_person": [
+   {
+    "person_name": "Ana Silva"
+   }
+  ],
+  "cx_photo": [
+   {
+    "file_path": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "file_name": "(2016-02-29) 23-59-59 [123].jpg",
+    "file_type": "jpg",
+    "media_kind": "photo",
+    "cx_width": 640,
+    "cx_height": 480,
+    "cx_date_taken": "2016-02-29T23:59:59.123",
+    "cx_date_taken_precision": "subsecond",
+    "cx_date_taken_utc_offset": "-08:00",
+    "cx_date_taken_year": 2016,
+    "cx_date_taken_month": 2,
+    "cx_date_taken_day": 29,
+    "cx_date_taken_utc": "2016-03-01T07:59:59.123Z",
+    "cx_caption": "Only XMP",
+    "cx_camera_make": "NIKON CORPORATION",
+    "cx_camera_model": "NIKON D750",
+    "cx_camera_serial_number": "777",
+    "cx_lens_model": "50mm f/1.8",
+    "cx_aperture": 1.8,
+    "cx_exposure_seconds": 0.01,
+    "cx_iso": 400,
+    "cx_city": "San Francisco",
+    "cx_state_province": "California",
+    "cx_country": "United States",
+    "cx_country_code": "US",
+    "cx_latitude": 37.8199,
+    "cx_longitude": -122.4783,
+    "cx_altitude_meters": -67.0
+   }
+  ],
+  "cx_photo_person": [
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "person": "Ana Silva",
+    "named_in": "face_region"
+   }
+  ],
+  "cx_photo_status": [
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "metadata_status": "ok",
+    "metadata_reader_version": 1,
+    "thumbnail_status": "pending"
+   }
+  ],
+  "cx_photo_tag": [
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "tag": "Places|United States|San Francisco",
+    "tag_scheme": "lightroom",
+    "path_as_written": "Places|United States|San Francisco"
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "tag": "Work",
+    "tag_scheme": "lightroom",
+    "path_as_written": "Work"
+   }
+  ],
+  "cx_tag": [
+   {
+    "tag_name": "Places",
+    "tag_path": "Places"
+   },
+   {
+    "parent_tag": "Places",
+    "tag_name": "United States",
+    "tag_path": "Places|United States"
+   },
+   {
+    "parent_tag": "Places|United States",
+    "tag_name": "San Francisco",
+    "tag_path": "Places|United States|San Francisco"
+   },
+   {
+    "tag_name": "Work",
+    "tag_path": "Work"
+   }
+  ],
+  "cx_value_source": [
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_altitude_meters",
+    "source_tag": "XMP-exif:GPSAltitude",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_aperture",
+    "source_tag": "XMP-exif:FNumber",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_camera_make",
+    "source_tag": "XMP-tiff:Make",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_camera_model",
+    "source_tag": "XMP-tiff:Model",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_camera_serial_number",
+    "source_tag": "XMP-aux:SerialNumber",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_caption",
+    "source_tag": "XMP-dc:Description",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_city",
+    "source_tag": "XMP-photoshop:City",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_country",
+    "source_tag": "XMP-photoshop:Country",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_country_code",
+    "source_tag": "XMP-iptcCore:CountryCode",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_date_taken",
+    "source_tag": "XMP-exif:DateTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_date_taken_precision",
+    "source_tag": "XMP-exif:DateTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_date_taken_utc_offset",
+    "source_tag": "XMP-exif:DateTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_exposure_seconds",
+    "source_tag": "XMP-exif:ExposureTime",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_height",
+    "source_tag": "Composite:ImageSize",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_iso",
+    "source_tag": "XMP-exif:ISO",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_latitude",
+    "source_tag": "XMP-exif:GPSLatitude",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_lens_model",
+    "source_tag": "XMP-aux:Lens",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_longitude",
+    "source_tag": "XMP-exif:GPSLongitude",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_state_province",
+    "source_tag": "XMP-photoshop:State",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2016/2 - February/(2016-02-29) 23-59-59 [123].jpg",
+    "field": "cx_width",
+    "source_tag": "Composite:ImageSize",
+    "from_sidecar": 0
+   }
+  ]
+ },
+ "with a sidecar": {
+  "cx_keyword": [
+   {
+    "keyword": "harvest"
+   }
+  ],
+  "cx_photo": [
+   {
+    "file_path": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "file_name": "(2017-09-10) 14-00-00 [010].JPG",
+    "file_type": "jpg",
+    "media_kind": "photo",
+    "cx_width": 640,
+    "cx_height": 480,
+    "cx_date_taken": "2017-09-10T14:00:00.010",
+    "cx_date_taken_precision": "subsecond",
+    "cx_date_taken_year": 2017,
+    "cx_date_taken_month": 9,
+    "cx_date_taken_day": 10,
+    "cx_caption": "Written in the photo",
+    "cx_city": "Porto"
+   }
+  ],
+  "cx_photo_keyword": [
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "keyword": "harvest"
+   }
+  ],
+  "cx_photo_status": [
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "metadata_status": "ok",
+    "metadata_reader_version": 1,
+    "thumbnail_status": "pending"
+   }
+  ],
+  "cx_sidecar": [
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "file_path": "2017/9 - September/(2017-09-10) 14-00-00 [010].xmp"
+   }
+  ],
+  "cx_value_conflict": [
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "field": "cx_caption",
+    "source_tag": "XMP-dc:Description",
+    "from_sidecar": 1,
+    "losing_value": "Written beside the photo"
+   }
+  ],
+  "cx_value_source": [
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "field": "cx_caption",
+    "source_tag": "XMP-dc:Description",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "field": "cx_city",
+    "source_tag": "XMP-photoshop:City",
+    "from_sidecar": 1
+   },
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "field": "cx_date_taken",
+    "source_tag": "EXIF:DateTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "field": "cx_date_taken_precision",
+    "source_tag": "EXIF:DateTimeOriginal",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "field": "cx_height",
+    "source_tag": "Composite:ImageSize",
+    "from_sidecar": 0
+   },
+   {
+    "photo": "2017/9 - September/(2017-09-10) 14-00-00 [010].JPG",
+    "field": "cx_width",
+    "source_tag": "Composite:ImageSize",
+    "from_sidecar": 0
+   }
+  ]
+ }
+}

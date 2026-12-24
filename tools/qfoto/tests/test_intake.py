@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import pytest
 from photo_family import Family
@@ -299,7 +299,7 @@ STEPS = {
     "placing": "intake.naming.place",
     "a sidecar": "intake._Intake._place_sidecar",
     "the rows": "intake.rows.add_photo",
-    "the date": "intake.rows.set_date",
+    "what was read": "intake.rows.set_reading",
     "removing": "intake._Intake._remove_original",
     "a duplicate": "intake._Intake._remove_duplicate",
     "the log": "intake.Log.add",
@@ -373,7 +373,7 @@ def test_an_interruption_leaves_the_library_whole(
     def interrupted(*given: Any) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(intake.rows, "set_date", interrupted)
+    monkeypatch.setattr(intake.rows, "set_reading", interrupted)
     with pytest.raises(KeyboardInterrupt):
         intake.take_in(library, few)
     assert contents(library.root) == {} and not (library.folder / "incoming").exists()
@@ -416,3 +416,31 @@ def test_a_link_to_a_photo_is_taken_in_as_the_photo(library: Library, few: Path)
     [one] = intake.take_in(library, folder).of("transferred")
     held = library.root / one.destination
     assert not held.is_symlink() and held.read_bytes() == (few / "Same name/1/x.jpg").read_bytes()
+
+
+def test_a_photo_whose_metadata_cannot_be_read_comes_in_and_is_said(
+    library: Library, family: Family, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = Exiftool.read
+
+    def read(self: Exiftool, paths: Sequence[Path]) -> list[dict[str, Any]]:
+        bad = [path.stat().st_size < 1000 for path in paths]
+        return [{"Error": "File format error"} if b else r for b, r in zip(bad, real(self, paths))]
+
+    monkeypatch.setattr(Exiftool, "read", read)
+    source = tmp_path / "in"
+    source.mkdir()
+    (source / "a broken.jpg").write_bytes(b"\xff\xd8\xff" + b"\x00" * 200)
+    shutil.copy2(family["Camera/IMG_0001.JPG"], source)
+    result = intake.take_in(library, source)
+    went = {one.source.name: one for one in result.of("transferred")}
+    assert went["a broken.jpg"].reason.startswith("metadata unreadable: ")
+    assert went["a broken.jpg"].destination == "Undated/a broken.jpg"
+    assert not went["IMG_0001.JPG"].reason
+    states = dict(
+        library.database.execute(
+            "SELECT file_name, metadata_status || coalesce(': ' || metadata_error, '')"
+            " FROM cx_photo JOIN cx_photo_status USING (photo_id)"
+        )
+    )
+    assert states["a broken.jpg"].startswith("error: ") and "ok" in states.values()

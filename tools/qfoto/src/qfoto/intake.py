@@ -19,15 +19,14 @@ from itertools import count, islice
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from qfoto import config, convert, naming, rows
+from qfoto import config, convert, metadata, naming, rows
 from qfoto import source as sources
 from qfoto.database import now
-from qfoto.dates import Date
 from qfoto.errors import QfotoError
 from qfoto.exiftool import find
 from qfoto.library import Library
 from qfoto.log import Log
-from qfoto.metadata import Tags, date_taken, original_in, settled_date
+from qfoto.metadata import Reading, Tags
 from qfoto.parallel import Workers
 from qfoto.source import Photo
 
@@ -95,10 +94,8 @@ class _Ready:
     held: str  # of what the library will hold
     stat: os.stat_result
     sidecars: list[Path] = field(default_factory=list)
-    date: Date | None = None
-    original: str | None = None
     converted_from: str | None = None
-    note: str = ""
+    reading: Reading = field(default_factory=Reading)
 
 
 def take_in(
@@ -295,13 +292,9 @@ class _Intake:
         return file
 
     def _read(self, one: _Ready, files: list[Tags]) -> None:
-        kind = one.photo.kind.media
-        taken = settled_date(list(date_taken(files, kind, self.config.time_zone)))
-        one.date = taken.date if taken else None
-        if not one.converted_from:
-            one.original = original_in(files)
-        if "Error" in files[0].read:
-            one.note = f"metadata unreadable: {files[0].read['Error']}"
+        extension = "jpg" if one.converted_from else one.photo.path.suffix
+        kind, zone = one.photo.kind.media, self.config.time_zone
+        one.reading = metadata.read(files, kind, zone, extension)
 
     def _failed(self, photo: Photo, error: Exception) -> Outcome:
         if isinstance(error, OSError) and error.errno in FULL:
@@ -360,13 +353,14 @@ class _Intake:
 
     def _settle(self, one: _Ready) -> Outcome:
         photo, kind = one.photo, one.photo.kind.media
-        original = one.original or one.sha256
+        original = one.sha256 if one.converted_from else one.reading.original or one.sha256
         called, _ = self.config.for_kind(kind)
         own_name = photo.path.name if not one.converted_from else photo.path.stem + ".jpg"
-        name = naming.name(one.date, own_name, original, called)
-        folder = self.root / naming.folder(one.date, self.config, kind)
+        name = naming.name(one.reading.date, own_name, original, called)
+        folder = self.root / naming.folder(one.reading.date, self.config, kind)
         action = "convert" if one.converted_from else "move" if self._moves(photo) else "copy"
-        outcome = Outcome(photo.path, "transferred", action, sha256=one.sha256, reason=one.note)
+        note = f"metadata unreadable: {one.reading.error}" if one.reading.unreadable else ""
+        outcome = Outcome(photo.path, "transferred", action, sha256=one.sha256, reason=note)
         if self.pretend:
             place = next(folder / n for n in naming.choices(name) if not self._is_taken(folder / n))
             self.paths.add(naming.as_stored(place, self.root).casefold())
@@ -385,10 +379,13 @@ class _Intake:
             else:
                 place = naming.place(one.file, folder, name, taken=self._in_database)
                 made.append(place)
+            sidecars = []
             for file, beside in zip(one.sidecars, photo.sidecars):
-                made += self._place_sidecar(file, beside, photo.path, place)
+                held, new = self._place_sidecar(file, beside, photo.path, place)
+                sidecars.append((naming.as_stored(held, self.root), hash_of(held)))
+                made += [held] if new else []
             path = naming.as_stored(place, self.root)
-            photo_id = self._write(one, path, original)
+            photo_id = self._write(one, path, original, sidecars)
         except BaseException as error:
             self.database.execute("ROLLBACK TO photo")
             self.database.execute("RELEASE photo")
@@ -408,7 +405,7 @@ class _Intake:
         for sha256 in (original, one.sha256, one.held):
             self.here.setdefault(sha256, known)
 
-    def _write(self, one: _Ready, path: str, original: str) -> int:
+    def _write(self, one: _Ready, path: str, original: str, sidecars: list[tuple[str, str]]) -> int:
         database, moment = self.database, now()
         assert database is not None
         photo_id = self.gone.pop(one.sha256, None)
@@ -426,7 +423,8 @@ class _Intake:
                 "UPDATE cx_import SET photos_added = photos_added + 1 WHERE import_id = ?",
                 (self.result.import_id,),
             )
-        rows.set_date(database, photo_id, one.date)
+        rows.set_reading(database, photo_id, one.reading, moment)
+        rows.set_sidecars(database, self.root, photo_id, sidecars)
         return photo_id
 
     def _in_database(self, path: Path) -> bool:
@@ -452,15 +450,17 @@ class _Intake:
                 return one
         return None
 
-    def _place_sidecar(self, file: Path, beside: Path, source: Path, place: Path) -> list[Path]:
-        """Put a sidecar beside its photo, under the photo's new name; says what was made."""
+    def _place_sidecar(
+        self, file: Path, beside: Path, source: Path, place: Path
+    ) -> tuple[Path, bool]:
+        """Put a sidecar beside its photo, under the photo's new name; says whether it is new."""
         whole = beside.stem.lower() == source.name.lower()
         for name in ([] if whole else [f"{place.stem}.xmp"]) + [f"{place.name}.xmp"]:
             target = place.with_name(name)
             if target.exists() and filecmp.cmp(file, target, shallow=False):
-                return []
+                return target, False
             if not target.exists():
-                return [naming.place(file, place.parent, name)]
+                return naming.place(file, place.parent, name), True
         raise QfotoError(f"there is another sidecar called {place.name}.xmp")
 
     def _remove_original(self, outcome: Outcome, one: _Ready) -> None:

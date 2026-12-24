@@ -132,10 +132,11 @@ def _name(value: Any) -> str | None:
     return str(value).strip() or None if value is not None else None
 
 
-def alike(one: Region, other: Region) -> bool:
-    """Whether two programs marked the same place."""
+def same(one: Region, other: Region) -> bool:
+    """Whether two programs marked the same place, and gave it no other name."""
     sides = ("left", "top", "width", "height")
-    return all(abs(getattr(one, side) - getattr(other, side)) <= 0.01 for side in sides)
+    near = all(abs(getattr(one, side) - getattr(other, side)) <= 0.01 for side in sides)
+    return near and one.name in (None, other.name)
 
 
 def described(one: Region) -> str:

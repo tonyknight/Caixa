@@ -25,7 +25,7 @@ READ = [
     "-j", "-G1", "-struct", "-n", "-api", "QuickTimeUTC=1", "-api", "LargeFileSupport=1",
     "-EXIF:all", "-IPTC:all", "-XMP:all", "-QuickTime:all",
     "-Photoshop:IPTCDigest", "-File:CurrentIPTCDigest", "-File:MIMEType",
-    "-File:ImageWidth", "-File:ImageHeight", "-ExifTool:Error",
+    "-Composite:ImageSize", "-Composite:Rotation", "-ExifTool:Error",
 ]  # fmt: skip
 PLACES = (
     "/opt/homebrew/bin",

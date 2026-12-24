@@ -330,5 +330,8 @@ def test_the_family_s_values(family: Family) -> None:
                 got = found.values.get(column)
                 same = got == pytest.approx(value) if isinstance(value, float) else got == value
                 assert same, (entry["file"], column, got, value)
+            assert (
+                "cx_width" in found.values or "Broken" in entry["file"] or media == "video"
+            ), entry
             for column in found.values:
                 assert column in found.sources, (entry["file"], column)
