@@ -3,10 +3,10 @@ id: 20261224-19-every-mode-end-to-end
 title: Every mode, end to end
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on:
@@ -25,12 +25,12 @@ targets once more.
 
 ## Acceptance criteria
 
-- [ ] Import, scan and the whole gallery, from the folder and served, in light and dark, with no error and no request to anywhere else.
-- [ ] Everything can be done by keyboard, with the focus always visible, and named for a screen reader.
-- [ ] It fits a small laptop's width.
-- [ ] Without scripts, `index.html` says what the folder is, how it is arranged and where the database is.
-- [ ] All speed targets are met at 200,000 photos.
-- [ ] Each acceptance criterion in the Requirements is matched to a passing test, listed here.
+- [x] Import, scan and the whole gallery, from the folder and served, in light and dark, with no error and no request to anywhere else.
+- [x] Everything can be done by keyboard, with the focus always visible, and named for a screen reader.
+- [x] It fits a small laptop's width.
+- [x] Without scripts, `index.html` says what the folder is, how it is arranged and where the database is.
+- [x] All speed targets are met at 200,000 photos.
+- [x] Each acceptance criterion in the Requirements is matched to a passing test, listed here.
 
 ## Context
 
@@ -42,7 +42,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 The gallery as every reader meets it: from the folder and served, light and dark, on a small laptop, and
@@ -119,10 +119,18 @@ And this ticket's own:
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** The gallery is tested in every way it can be opened: from the folder with the network off, served, and served read-only, each light and dark, from a phone's width to a large screen; and by keyboard and screen reader alone. Every acceptance criterion of the Requirements is matched to its tests in the table above. All speed targets are met at 200,000 photos.
+- **Files:** `tests/browser/access.test.mjs`, `tests/browser/modes.test.mjs`, `tests/test_rebuild.py`; `src/qfoto/gallery/grid.js`, `gallery.js`, `map.js`, `chart.js`, `gallery.css`.
+- **Errors:** Found and put right: white text on the blue by day stood out 4.0 to 1 instead of 4.5 (the blue is a little deeper now), counts were faint, some buttons were under 24 pixels; elements kept for reuse were still read out by a screen reader, in no order, and Tab could lead to a photo off the screen; the focus could stay on an element that had become another photo; in a narrow window a panel stayed over the photos after a choice; the map was drawn twice in one frame and as two layers (its longest pause was 50 to 83 ms, now 17).
+- **Verify:** `python -m pytest -q tests`: 523 passed; `python -m mypy`: no issues in 39 files; `node --test` (gallery and browser): 118 passed; `pytest -m slow tests/test_speed.py`: 1 passed; axe-core 4.14 over eleven views, light and dark: no violations. Screenshots light and dark looked at.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, two minors.**
+
+- Requirements R15 and R4 and the ticket's criteria are met; files as planned, and the map's drawing besides, for speed.
+- Minor: the map's slowed figures are at their target with nothing to spare in this container, which has no graphics chip. The maintainer's trial (ticket 05) will say more.
+- Minor: only Chromium runs here. Safari and Firefox are in the maintainer's trial.
 
 ## Notes
 
