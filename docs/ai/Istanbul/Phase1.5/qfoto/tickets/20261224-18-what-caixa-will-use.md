@@ -69,7 +69,7 @@ else is refused. The index keeps names as the photos have them; the page gets a 
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
 
 ### T02: One person under many names, their page, and the way back
 

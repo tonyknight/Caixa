@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from qfoto import albums, index
+from qfoto import albums, index, people
 from qfoto.exiftool import find
 from qfoto.library import Library
 from qfoto.scan import Progress, Report, Scan, draw
@@ -24,6 +24,7 @@ def rebuild(
 ) -> Report:
     """Read the whole library again. No photo is moved or changed."""
     find()
+    people.read(Path(root))
     with Library.anew(root) as library:
         written = albums.load(library)
         scan = Scan(library, workers, cancelled, what="rebuild")

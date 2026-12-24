@@ -21,7 +21,8 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from qfoto import albums
+from qfoto import albums, people
+from qfoto.errors import QfotoError
 from qfoto.files import write_bytes, write_text
 from qfoto.library import Library
 from qfoto.months import MONTHS
@@ -70,6 +71,8 @@ def _write(library: Library, ids: set[int] | None) -> int:
         written += write_text(data / "albums.js", _call("albums", said))
     else:
         (data / "albums.js").unlink(missing_ok=True)
+    new, people_mark = _write_people(library)
+    written += new
     manifest = {
         "version": VERSION,
         "library": library.config.library_id,
@@ -77,6 +80,7 @@ def _write(library: Library, ids: set[int] | None) -> int:
         "photos": count,
         "pieces": pieces,
         "albums": albums_mark,
+        "people": people_mark,
         "full": FULL,
         "small": SMALL.longest,
         "large": LARGE.longest,
@@ -107,6 +111,7 @@ class Changes:
 def keeping(library: Library) -> Iterator[Changes]:
     """While the photos change: note those that do. The gallery's files follow at the end, also when
     it ends early; and after a power cut, at the end of the next time."""
+    people.read(library.root)  # what is wrong with it is said now, not when the work is done
     mark = _unfinished(library)
     changes = Changes(set(), cut_off=mark.exists())
     mark.parent.mkdir(parents=True, exist_ok=True)
@@ -122,15 +127,19 @@ def _call(name: str, *values: Any) -> str:
     return f"qfoto.{name}({said});\n"
 
 
-def _marks(library: Library) -> dict[int, str]:
-    """Which pieces there are, and the mark of each, from the last time."""
+def _manifest(library: Library) -> dict[str, Any]:
+    """What the manifest said the last time; nothing when it is not there, or of another form."""
     try:
         text = (library.gallery / "data" / "manifest.js").read_text("utf-8")
         said = json.loads(text[len("qfoto.manifest(") : -len(");\n")])
-        same = said["version"] == VERSION and said["full"] == FULL
-        return {number: mark for number, mark in said["pieces"]} if same else {}
+        return dict(said) if said["version"] == VERSION and said["full"] == FULL else {}
     except (FileNotFoundError, ValueError, KeyError, TypeError):
         return {}
+
+
+def _marks(library: Library) -> dict[int, str]:
+    """Which pieces there are, and the mark of each, from the last time."""
+    return {number: mark for number, mark in _manifest(library).get("pieces", [])}
 
 
 def _pieces(database: sqlite3.Connection) -> list[tuple[int, int]]:
@@ -327,6 +336,34 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
         said["faces"] = [name for _, name, kind in faces.get(photo, []) if kind == "face"]
         photos[photo] = {name: value for name, value in said.items() if value not in ([], {}, "")}
     return photos
+
+
+# People
+
+
+def _write_people(library: Library) -> tuple[int, str | None]:
+    """What `people.yaml` says of the people in these photos, for the page: how many files were
+    written, and its mark."""
+    path = library.gallery / "data" / "people.js"
+    try:
+        said = people.read(library.root)
+    except QfotoError:  # spoiled since the work began: the page keeps what it has
+        return 0, _manifest(library).get("people")
+    named = {
+        people.same(name)
+        for (name,) in library.database.execute("SELECT person_name FROM cx_person")
+    }
+    known = [
+        {"name": one.name, "names": one.names, "link": one.link}
+        for one in said.people
+        if not named.isdisjoint(one.keys)
+    ]
+    if not known and not said.back:
+        path.unlink(missing_ok=True)
+        return 0, None
+    back = {"name": said.back.name, "link": said.back.link} if said.back else None
+    text = _call("people", {"back": back, "people": known})
+    return write_text(path, text), hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
 # The page
