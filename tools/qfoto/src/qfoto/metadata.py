@@ -91,6 +91,19 @@ def original_in(files: Sequence[Tags]) -> str | None:
     return None
 
 
+MADE_FROM = re.compile(r"from (\w+) to jpg")
+
+
+def converted_from(photo: Tags) -> str | None:
+    """What a JPEG was made from, if qfoto made it: its history says so (`convert.history`)."""
+    for one in _listed(photo.get("XMP-xmpMM:History")):
+        if isinstance(one, Mapping) and one.get("Action") == "converted":
+            made = MADE_FROM.fullmatch(str(one.get("Parameters")))
+            if made and one.get("SoftwareAgent") == "qfoto":
+                return made[1]
+    return None
+
+
 @dataclass(frozen=True)
 class Taken:
     """A photo's date, and the tags its parts came from."""
@@ -187,6 +200,7 @@ class Reading:
     people: list[tuple[str, str]] = field(default_factory=list)  # and where they are named
     regions: list[Region] = field(default_factory=list)  # as the file has them
     original: str | None = None
+    converted_from: str | None = None  # what qfoto made the file from: `heic`
     date: Date | None = None
     error: str | None = None
     unreadable: bool = False
@@ -198,7 +212,7 @@ class Reading:
 
 def read(files: Sequence[Tags], kind: str, zone: str, extension: str) -> Reading:
     """Read one photo: `files` is what the photo itself says, then what its sidecars say."""
-    result = Reading(original=original_in(files))
+    result = Reading(original=original_in(files), converted_from=converted_from(files[0]))
     if "Error" in files[0].read:
         result.error = str(files[0].read["Error"])
         result.unreadable = True

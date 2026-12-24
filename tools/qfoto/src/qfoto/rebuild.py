@@ -1,0 +1,36 @@
+"""Making the database again from the files, when it is lost or broken.
+
+What the photos say is read from them again; a photo's original fingerprint, and what it was
+converted from, are in the file too. The database there was stays until the new one is complete.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from qfoto import index
+from qfoto.exiftool import find
+from qfoto.library import Library
+from qfoto.scan import Progress, Report, Scan, draw
+
+
+def rebuild(
+    root: Path | str,
+    *,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> Report:
+    """Read the whole library again. No photo is moved or changed."""
+    find()
+    with Library.anew(root) as library:
+        scan = Scan(library, workers, cancelled, what="rebuild")
+        scan.run(progress)
+        if scan.report.stopped:
+            return scan.report  # the database there was is as it was
+        library.put_in_place()
+        with index.keeping(library) as changes:
+            changes.cut_off = True  # every photo has a new number, so everything is written again
+            draw(library, scan.report, changes.photos, workers, progress, cancelled)
+    return scan.report

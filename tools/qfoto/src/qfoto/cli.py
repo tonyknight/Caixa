@@ -5,16 +5,18 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
 from typing import Callable, Iterator, Sequence
 
-from qfoto import __version__, intake, video
+from qfoto import __version__, intake, rebuild, scan, video
 from qfoto.errors import QfotoError
 from qfoto.intake import Result
 from qfoto.library import Library, language_found
 from qfoto.months import MONTHS
+from qfoto.scan import Report
 
 DESCRIPTION = """\
 Organize photos into a Master Folder of dated folders, keep everything they say about themselves in
@@ -51,6 +53,27 @@ def _parser() -> argparse.ArgumentParser:
     taking.add_argument("--yes", action="store_true", help="do not ask before moving")
     _workers(taking)
     taking.set_defaults(run=_import)
+
+    scanning = commands.add_parser(
+        "scan",
+        help="find what changed in the Master Folder",
+        description="Bring a library in step with its files: photos that were edited, moved, renamed,"
+        " put there by hand, or are gone. A photo in Undated that has gained a date is filed under"
+        " it. In a folder that has no library yet, one is made of the photos there, and none is moved.",
+    )
+    scanning.add_argument("folder", type=Path, help="the Master Folder")
+    _workers(scanning)
+    scanning.set_defaults(run=_scan)
+
+    again = commands.add_parser(
+        "rebuild",
+        help="make the database again from the photos",
+        description="Make the database again, from the photos and what they say about themselves,"
+        " when it is lost or broken. The one there was stays until the new one is complete.",
+    )
+    again.add_argument("folder", type=Path, help="the Master Folder")
+    _workers(again)
+    again.set_defaults(run=_rebuild)
     return parser
 
 
@@ -143,6 +166,85 @@ def _open_or_make(root: Path) -> Library:
     return Library.create(root, **settings)
 
 
+# --- scan and rebuild ---
+
+
+def _scan(chosen: argparse.Namespace) -> int:
+    if not chosen.folder.is_dir():
+        raise QfotoError(f"There is no folder {chosen.folder}.")
+    with _progress("files") as (tell, cancelled), _open_or_make(chosen.folder) as library:
+        report = scan.scan(library, workers=chosen.workers, progress=tell, cancelled=cancelled)
+    print(scanned(report))
+    return 1 if report.stopped or report.failed else 0
+
+
+def _rebuild(chosen: argparse.Namespace) -> int:
+    with _progress("files") as (tell, cancelled):
+        report = rebuild.rebuild(
+            chosen.folder, workers=chosen.workers, progress=tell, cancelled=cancelled
+        )
+    print(scanned(report, again=True))
+    return 1 if report.stopped or report.failed else 0
+
+
+def scanned(report: Report, again: bool = False) -> str:
+    """How a scan or a rebuild ended, in a few lines."""
+    lines = []
+    for paths, what in (
+        (report.added, "read again" if again else "new"),
+        (report.changed, "changed, and read again"),
+        (report.found_again, "found again"),
+        (report.missing, "missing, and kept in the library in case it is only elsewhere for now"),
+    ):
+        if paths:
+            lines.append(f"{_count(len(paths), 'file')} {what}")
+    if report.moved:
+        lines.append(f"{_count(len(report.moved), 'file')} moved or renamed by someone")
+    if report.filed:
+        lines.append(f"{_count(len(report.filed), 'undated photo')} filed by the date gained:")
+        lines += _some([f"{old}  ->  {new}" for old, new in report.filed])
+    if not lines and not report.stopped:
+        lines.append("Nothing has changed.")
+    for reason, number in Counter(why for _, why in report.left).most_common():
+        lines.append(f"{_count(number, 'file')} left out: {reason}")
+    if report.drawn.videos_waiting:
+        lines += _waiting(report.drawn.videos_waiting)
+    if report.drawn.failed:
+        lines += _not_drawn(report.drawn.failed)
+    if report.failed:
+        lines.append(f"{_count(len(report.failed), 'file')} failed:")
+        lines += _some([f"{path}: {why}" for path, why in report.failed])
+    if report.stopped:
+        lines.append(
+            "Stopped before the end. Run it again to go on."
+            + (" The database there was is as it was." if again and not report.drawn.photos else "")
+        )
+    if report.log:
+        lines.append(f"The log: {report.log}")
+    return "\n".join(lines)
+
+
+def _some(lines: list[str]) -> list[str]:
+    more = [f"  and {len(lines) - 20:,} more, in the log"] if len(lines) > 20 else []
+    return [f"  {line}" for line in lines[:20]] + more
+
+
+def _waiting(videos: int) -> list[str]:
+    many = _count(videos, "video has", "videos have")
+    return [
+        f"{many} no picture, as FFmpeg is not installed.",
+        f"  Install it ({video.how_to_install()}), then run: qfoto scan",
+    ]
+
+
+def _not_drawn(files: list[tuple[str, str]]) -> list[str]:
+    many = _count(len(files), "file has", "files have")
+    return [
+        f"{many} no picture, as nothing could be drawn from them:",
+        *_some([f"{path}: {why}" for path, why in files]),
+    ]
+
+
 def _count(number: int, one: str, many: str | None = None) -> str:
     return f"{number:,} {one if number == 1 else many or one + 's'}"
 
@@ -173,21 +275,15 @@ def said(result: Result) -> str:
             f"{_count(len(result.originals_left), 'original')} left where they were: {some}"
         )
     if result.videos_waiting:
-        many = _count(result.videos_waiting, "video has", "videos have")
-        lines.append(f"{many} no picture, as FFmpeg is not installed.")
-        lines.append(f"  Install it ({video.how_to_install()}), then run: qfoto scan")
+        lines += _waiting(result.videos_waiting)
     if result.not_drawn:
-        many = _count(len(result.not_drawn), "file has", "files have")
-        lines.append(f"{many} no picture, as nothing could be drawn from them:")
-        lines += [f"  {path}: {why}" for path, why in result.not_drawn[:20]]
+        lines += _not_drawn(result.not_drawn)
     for reason, number in sorted(result.reasons.items(), key=lambda one: -one[1]):
         lines.append(f"{_count(number, 'file')} skipped: {reason}")
     failed = result.of("failed")
     if failed:
         lines.append(f"{_count(len(failed), 'file')} failed:")
-        lines += [f"  {one.source}: {one.reason}" for one in failed[:20]]
-        if len(failed) > 20:
-            lines.append(f"  and {len(failed) - 20:,} more, in the log")
+        lines += _some([f"{one.source}: {one.reason}" for one in failed])
     if result.stopped:
         lines.append("Stopped before the end. Run the same import again to go on.")
     if result.log:

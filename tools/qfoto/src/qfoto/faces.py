@@ -31,7 +31,8 @@ LONGEST = 512  # pixels
 QUALITY = 85
 LIST = "faces.json"
 
-# The largest faces of each name, in photos that are here; a photo there twice counts once.
+# The largest faces of each name; a photo there twice counts once. Photos that are missing count too:
+# their drive may only be unplugged, and what was cut from them stays.
 LARGEST = f"""
 WITH face AS (
   SELECT person_name, photo_id, file_path, substr(original_sha256, 1, 16) AS mark, left_edge, top_edge,
@@ -40,9 +41,9 @@ WITH face AS (
          row_number() OVER (PARTITION BY person_id, original_sha256, left_edge, top_edge
                             ORDER BY photo_id) AS copy
   FROM cx_face_region r JOIN cx_person USING (person_id) JOIN cx_photo USING (photo_id)
-  WHERE missing_since IS NULL AND trashed_at IS NULL AND media_kind = 'photo' AND cx_width > 0
+  WHERE trashed_at IS NULL AND media_kind = 'photo' AND cx_width > 0
 ), ranked AS (
-  SELECT *, row_number() OVER (PARTITION BY person_name ORDER BY size DESC, photo_id) AS place
+  SELECT *, row_number() OVER (PARTITION BY person_name ORDER BY size DESC, mark, left_edge) AS place
   FROM face WHERE copy = 1
 )
 SELECT * FROM ranked WHERE place <= {MANY} ORDER BY person_name, place

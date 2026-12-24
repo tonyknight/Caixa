@@ -102,6 +102,7 @@ class Report:
     failed: list[tuple[str, str]] = field(default_factory=list)  # which photo, and why
     videos_waiting: int = 0  # with no picture, because FFmpeg is not installed
     stopped: bool = False
+    photos: set[int] = field(default_factory=set)  # those drawn, or that could not be
 
 
 class _Wanted(NamedTuple):
@@ -146,6 +147,9 @@ def refresh(
                     rows.set_thumbnails(
                         library.database, one.photo_id, VERSION, now(), failed, name
                     )
+                    if isinstance(drawn, Drawn):
+                        rows.set_size(library.database, one.photo_id, drawn.size)
+                    report.photos.add(one.photo_id)
                     if failed:
                         report.failed.append((one.path, failed))
                     else:
@@ -182,6 +186,19 @@ def _wanted(library: Library, report: Report) -> Iterator[_Wanted]:
         yield _Wanted(photo_id, path, name, long)
 
 
+def move(library: Library, photo_id: int, old: str, new: str) -> None:
+    """A photo has another path: its thumbnails go with it. One that is not there is made later."""
+    (before, _), (after, long) = name_of(old, photo_id), name_of(new, photo_id)
+    for file, to in zip(paths(library.folder, before), paths(library.folder, after)):
+        if file.is_file():
+            to.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(file, to)
+    library.database.execute(
+        "UPDATE cx_photo_status SET thumbnail_path_override = ? WHERE photo_id = ?",
+        (after if long else None, photo_id),
+    )
+
+
 def tidy(library: Library) -> int:
     """Remove thumbnails that belong to no photo, and folders left empty; says how many files."""
     ours = {
@@ -193,9 +210,9 @@ def tidy(library: Library) -> int:
         top = library.thumbnails / size.folder
         for folder, _, files in os.walk(top, topdown=False):
             for file in files:
-                path = Path(folder, file)
-                if unicodedata.normalize("NFC", path.relative_to(top).as_posix()) not in ours:
-                    path.unlink(missing_ok=True)
+                name = _below(top, folder, file)
+                if name not in ours and unicodedata.normalize("NFC", name) not in ours:
+                    Path(folder, file).unlink(missing_ok=True)
                     removed += 1
             if folder != str(top) and not os.listdir(folder):
                 os.rmdir(folder)
@@ -205,11 +222,14 @@ def tidy(library: Library) -> int:
 def _listed(top: Path) -> set[str]:
     """Every file below a folder, by its path from there."""
     found: set[str] = set()
-    start = len(str(top)) + 1
     for folder, _, files in os.walk(top):
-        within = folder[start:].replace(os.sep, "/")
-        found.update(f"{within}/{file}" if within else file for file in files)
-    return {unicodedata.normalize("NFC", one) for one in found}
+        found.update(_below(top, folder, file) for file in files)
+    return found | {unicodedata.normalize("NFC", one) for one in found if not one.isascii()}
+
+
+def _below(top: Path, folder: str, file: str) -> str:
+    within = folder[len(str(top)) + 1 :].replace(os.sep, "/")
+    return f"{within}/{file}" if within else file
 
 
 def _some(items: Iterable[_Wanted], many: int) -> Iterator[list[_Wanted]]:

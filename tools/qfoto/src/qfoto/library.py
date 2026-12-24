@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import sqlite3
 from pathlib import Path
 from types import TracebackType
@@ -26,11 +27,22 @@ class Library:
         self._lock = None if read_only else Lock(self.folder / "lock")
         try:
             self.config = config.read(self.folder / "library.yaml")
-            opener = database.open_to_look if read_only else database.open_to_work
-            self.database: sqlite3.Connection = opener(self.database_path)
+            self.database = self._open_database(self.database_path)
         except BaseException:
             self._release()
             raise
+
+    def _open_database(self, path: Path) -> sqlite3.Connection:
+        again = f"Make it again from the photos with: qfoto rebuild {shlex.quote(str(self.root))}"
+        if not path.is_file():
+            raise QfotoError(f"The library's database, {path}, is gone. {again}")
+        opener = database.open_to_look if self.read_only else database.open_to_work
+        try:
+            return opener(path)
+        except sqlite3.OperationalError:
+            raise  # it is in use, or the disk is full
+        except sqlite3.DatabaseError as error:
+            raise QfotoError(f"The library's database, {path}, is broken ({error}). {again}")
 
     @property
     def database_path(self) -> Path:
@@ -75,16 +87,47 @@ class Library:
         folder = root / FOLDER
         (folder / "data").mkdir(parents=True, exist_ok=True)
         settled = config.new(**settings)
-        made = database.open_to_work(folder / "data" / "qfoto.db")
-        with made:
-            made.execute(
-                "INSERT INTO cx_library (library_id, schema_version, created_at, created_by_app,"
-                " created_by_version) VALUES (?, ?, ?, 'qfoto', ?)",
-                (settled.library_id, schema.VERSION, database.now(), __version__),
-            )
-        database.close(made)
+        _new_database(folder / "data" / "qfoto.db", settled.library_id)
         config.write(folder / "library.yaml", settled)  # last: with it, the library exists
         return cls(root)
+
+    @classmethod
+    def anew(cls, root: Path | str) -> Library:
+        """Open a library with an empty database, beside the one it has, if it still has one."""
+        root = Path(root)
+        if not cls.exists(root):
+            raise QfotoError(f"There is no qfoto library in {root}.")
+        library = cls.__new__(cls)
+        library.root = root.resolve()
+        library.folder = library.root / FOLDER
+        library.read_only = False
+        library._lock = Lock(library.folder / "lock")
+        try:
+            library.config = config.read(library.folder / "library.yaml")
+            _remove_database(library._new_path)
+            library._new_path.parent.mkdir(parents=True, exist_ok=True)
+            _new_database(library._new_path, library.config.library_id)
+            library.database = library._open_database(library._new_path)
+        except BaseException:
+            library._release()
+            raise
+        return library
+
+    @property
+    def _new_path(self) -> Path:
+        return self.folder / "data" / "qfoto.new.db"
+
+    def put_in_place(self) -> None:
+        """The new database is complete: it takes the place of the one there was."""
+        database.close(self.database)
+        aside = self.folder / "data" / "qfoto.old.db"
+        _remove_database(aside)
+        for old, to in zip(_files_of(self.database_path), _files_of(aside)):
+            if old.exists():  # with its side files, so that they never meet the new one
+                os.replace(old, to)
+        os.replace(self._new_path, self.database_path)
+        _remove_database(aside)
+        self.database = self._open_database(self.database_path)
 
     def _release(self) -> None:
         if self._lock is not None:
@@ -109,6 +152,27 @@ class Library:
         trace: TracebackType | None,
     ) -> None:
         self.close()
+
+
+def _new_database(path: Path, library_id: str) -> None:
+    made = database.open_to_work(path)
+    with made:
+        made.execute(
+            "INSERT INTO cx_library (library_id, schema_version, created_at, created_by_app,"
+            " created_by_version) VALUES (?, ?, ?, 'qfoto', ?)",
+            (library_id, schema.VERSION, database.now(), __version__),
+        )
+    database.close(made)
+
+
+def _files_of(path: Path) -> list[Path]:
+    """A database, and the files SQLite may keep beside it."""
+    return [path.with_name(path.name + end) for end in ("-wal", "-shm", "-journal", "")]
+
+
+def _remove_database(path: Path) -> None:
+    for file in _files_of(path):
+        file.unlink(missing_ok=True)
 
 
 def language_found(root: Path) -> str | None:

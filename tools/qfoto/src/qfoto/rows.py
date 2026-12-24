@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
+from qfoto import dates
+from qfoto.dates import Date
 from qfoto.metadata import VERSION, Reading, sources
 from qfoto.nested import SEPARATOR
 
@@ -159,12 +161,13 @@ def _tag(database: sqlite3.Connection, levels: tuple[str, ...]) -> int:
 def set_sidecars(
     database: sqlite3.Connection, root: Path, photo_id: int, held: Sequence[tuple[str, str]]
 ) -> None:
-    """The sidecars read with a photo: where each is, and its hash."""
+    """The sidecars read with a photo: where each is, and its hash. One read with two photos, as
+    `IMG_1.xmp` with `IMG_1.JPG` and `IMG_1.MOV`, is noted once."""
     database.execute("DELETE FROM cx_sidecar WHERE photo_id = ?", (photo_id,))
     for path, sha256 in held:
         stat = os.stat(root / path)
         database.execute(
-            "INSERT INTO cx_sidecar (photo_id, file_path, file_size_bytes, file_modified_at,"
+            "INSERT OR IGNORE INTO cx_sidecar (photo_id, file_path, file_size_bytes, file_modified_at,"
             " file_sha256) VALUES (?, ?, ?, ?, ?)",
             (photo_id, path, stat.st_size, modified_at(stat), sha256),
         )
@@ -185,6 +188,59 @@ def set_thumbnails(
         " thumbnail_made_at = ?, thumbnail_error = ?, thumbnail_path_override = ? WHERE photo_id = ?",
         ("error" if error else "ok", version, now, error, override, photo_id),
     )
+
+
+def draw_again(database: sqlite3.Connection, photo_id: int) -> None:
+    """A photo's picture has changed: its thumbnails are to be made again."""
+    database.execute(
+        "UPDATE cx_photo_status SET thumbnail_status = 'pending', thumbnail_error = NULL"
+        " WHERE photo_id = ?",
+        (photo_id,),
+    )
+
+
+def set_size(database: sqlite3.Connection, photo_id: int, size: tuple[int, int]) -> None:
+    """The size of the picture as it is seen, from what opened it."""
+    database.execute(
+        "UPDATE cx_photo SET cx_width = ?, cx_height = ? WHERE photo_id = ? AND cx_width IS NOT NULL",
+        (*size, photo_id),
+    )
+
+
+def move_file(database: sqlite3.Connection, photo_id: int, path: str, now: str) -> None:
+    """A photo's file has another place or name, and nothing else is new."""
+    name = path.rsplit("/", 1)[-1]
+    database.execute(
+        "UPDATE cx_photo SET file_path = ?, file_name = ?, file_type = ?, last_seen_at = ?"
+        " WHERE photo_id = ?",
+        (path, name, os.path.splitext(name)[1].lower().lstrip("."), now, photo_id),
+    )
+
+
+def date_of(database: sqlite3.Connection, photo_id: int) -> Date | None:
+    """When a photo was taken, from its row."""
+    [(text, offset)] = database.execute(
+        "SELECT cx_date_taken, cx_date_taken_utc_offset FROM cx_photo WHERE photo_id = ?",
+        (photo_id,),
+    )
+    return dates.parse(f"{text}{offset or ''}") if text else None
+
+
+def sweep(database: sqlite3.Connection) -> None:
+    """Remove keywords, tags and people that no photo has any more."""
+    database.execute(
+        "DELETE FROM cx_keyword WHERE keyword_id NOT IN (SELECT keyword_id FROM cx_photo_keyword)"
+    )
+    database.execute(
+        "DELETE FROM cx_person WHERE person_id NOT IN (SELECT person_id FROM cx_photo_person)"
+        " AND person_id NOT IN"
+        " (SELECT person_id FROM cx_face_region WHERE person_id IS NOT NULL)"
+    )
+    while database.execute(  # a tag with nothing beneath it; then perhaps the one above it
+        "DELETE FROM cx_tag WHERE tag_id NOT IN (SELECT tag_id FROM cx_photo_tag) AND tag_id NOT IN"
+        " (SELECT parent_tag_id FROM cx_tag WHERE parent_tag_id IS NOT NULL)"
+    ).rowcount:
+        pass
 
 
 def new_import(database: sqlite3.Connection, how: str, note: str | None, now: str) -> int:

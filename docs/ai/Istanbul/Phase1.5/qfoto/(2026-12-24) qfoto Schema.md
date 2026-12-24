@@ -69,7 +69,7 @@ with any SQLite tool.
 | File modification time | UTC, ISO 8601, up to 9 fractional digits, `Z` | `2025-06-01T08:00:00.123456789Z` |
 | Date taken | local wall-clock time with **no zone**, at the precision recorded; the offset is a separate column | `2023-07-04T18:30:05.120` plus `+02:00` |
 | UTC offset | `±HH:MM` | `-08:00` |
-| Paths | relative to the library root, `/` separators, no leading `/`, NFC | `2023/7 - July/(2023-07-04) 18-30-05 [120].HEIC` |
+| Paths | relative to the library root, `/` separators, no leading `/`, NFC (a file whose own name is written otherwise, on a disk that tells the two apart, keeps its name, or it could not be opened) | `2023/7 - July/(2023-07-04) 18-30-05 [120].HEIC` |
 | Booleans | `INTEGER` 0 or 1, with a `CHECK` | `0` |
 | Hashes | lowercase hexadecimal SHA-256 of the whole file | `9f86d081…` (64 characters) |
 | Coordinates | signed decimal degrees, WGS-84; south and west negative | `38.7223`, `-9.1393` |
@@ -483,7 +483,9 @@ holds every value that has a single answer per photo.
   - **Naming:** the `[mmm]` of a photo with no recorded sub-seconds comes from this value (Rules, section 2).
 - `converted_from` is set when the archived file is a conversion made at
   import, for example a HEIC saved as JPEG. `NULL` means the archived
-  bytes are the original bytes.
+  bytes are the original bytes. The JPEG says so itself, in the history XMP
+  has for this (`xmpMM:History`: action `converted`, parameters `from heic to
+  jpg`, software agent `qfoto`), so a rebuilt database has it too.
 
 **Life cycle.**
 

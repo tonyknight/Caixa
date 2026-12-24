@@ -54,6 +54,11 @@ def way(path: Path, kind: Kind, tool: Exiftool) -> str | None:
     return "develop" if rawpy_is_here() else None
 
 
+def type_of(path: Path, content: str) -> str:
+    """What a file is called by what it is: `heic`, `cr2`."""
+    return path.suffix.lower().lstrip(".") or content
+
+
 def to_jpeg(
     path: Path, kind: Kind, sha256: str, target: Path, sidecars: list[Path], tool: Exiftool
 ) -> None:
@@ -77,6 +82,8 @@ def to_jpeg(
     if path.suffix.lower().lstrip(".") not in sources()["writable"]:
         for sidecar in reversed(sidecars):  # what editing programs write for a RAW is its metadata
             tool.write(["-m", "-overwrite_original", "-tagsFromFile", str(sidecar), "-XMP:all", *LEFT_OUT, str(target)])  # fmt: skip
+    made = history(type_of(path, kind.content))  # added to what the sidecar may have said
+    tool.write(["-m", "-overwrite_original", f"-XMP-xmpMM:History+={made}", str(target)])
     stored = (size[1], size[0]) if turn >= 5 else size
     for sidecar in sidecars:
         _turn_regions(sidecar, tool.read([sidecar])[0], turn, stored, tool)
@@ -100,6 +107,11 @@ def picture(path: Path, content: str, tool: Exiftool, least: int | None = None) 
         return Picture(image, profile, stored[::-1] if turn >= 5 else stored)
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
         raise QfotoError(f"its picture cannot be read: {error}") from error
+
+
+def history(made_from: str) -> str:
+    """What the JPEG's own history says of this, in the form XMP has for it."""
+    return f"{{Action=converted,Parameters=from {made_from} to jpg,SoftwareAgent=qfoto}}"
 
 
 def _carry(

@@ -279,7 +279,7 @@ class _Intake:
             return self._duplicate(photo, sha256)
         if photo.kind.convert and convert.way(path, photo.kind, self.workers.exiftool) is None:
             return Outcome(path, "skipped", reason=convert.NO_WAY, sha256=sha256)
-        converted = path.suffix.lower().lstrip(".") or photo.kind.content
+        converted = convert.type_of(path, photo.kind.content)
         if self.pretend:
             one = _Ready(photo, path, sha256, sha256, before, list(photo.sidecars))
             one.converted_from = converted if photo.kind.convert else None
@@ -401,6 +401,7 @@ class _Intake:
             return outcome
         assert self.database is not None
         made: list[Path] = []
+        batch = self.result.import_id
         self.database.execute("SAVEPOINT photo")
         try:
             already = self._already_there(folder, name, one.file)
@@ -420,6 +421,7 @@ class _Intake:
         except BaseException as error:
             self.database.execute("ROLLBACK TO photo")
             self.database.execute("RELEASE photo")
+            self.result.import_id = batch  # (its row, if this photo was the first, is gone too)
             for file in made:
                 file.unlink(missing_ok=True)
             if isinstance(error, (OSError, QfotoError, sqlite3.Error)):
@@ -448,7 +450,7 @@ class _Intake:
                 self.result.import_id = rows.new_import(database, "import", note, moment)
             photo_id = rows.add_photo(
                 *(database, self.root, path, one.photo.kind.media, one.held, original),
-                *(one.converted_from, self.result.import_id, moment),
+                *(one.converted_from or one.reading.converted_from, self.result.import_id, moment),
             )
             database.execute(
                 "UPDATE cx_import SET photos_added = photos_added + 1 WHERE import_id = ?",

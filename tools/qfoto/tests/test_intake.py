@@ -157,6 +157,24 @@ def test_a_photo_that_cannot_be_read_never_stops_the_others(
     assert len(result.of("transferred")) == 4  # its copy came in instead
 
 
+def test_when_the_first_photo_fails_at_its_rows_the_others_come_in(
+    library: Library, few: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, calls = intake.rows.set_reading, []
+
+    def failing(*given: Any) -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError(5, "Input/output error")
+        real(*given)
+
+    monkeypatch.setattr(intake.rows, "set_reading", failing)
+    result = intake.take_in(library, few, workers=1)
+    assert len(result.of("failed")) == 1 and len(result.of("transferred")) >= 3
+    [(added,)] = library.database.execute("SELECT photos_added FROM cx_import")
+    assert added == len(result.of("transferred"))
+
+
 def test_a_full_disk_stops_the_import_and_says_what_to_do(
     library: Library, few: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -124,3 +124,24 @@ def test_what_has_no_picture_is_said_once() -> None:
     said = cli.said(result)
     assert said.count("FFmpeg") == 1 and "3 videos have no picture" in said
     assert "1 file has no picture" in said and "Undated/x.jpg: it is broken" in said
+
+
+def test_scan_and_rebuild(
+    tmp_path: Path, family: Family, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "photos"
+    root.mkdir()
+    shutil.copy2(family["Camera/IMG_0001.JPG"], root / "one.jpg")
+    assert main(["scan", str(root)]) == 0
+    said = capsys.readouterr().out
+    assert "Making a new library" in said and "1 file new" in said and "The log: " in said
+    assert (root / "index.html").exists() and (root / "one.jpg").exists()
+    assert main(["scan", str(root)]) == 0
+    assert capsys.readouterr().out == "Nothing has changed.\n"
+    assert main(["rebuild", str(root)]) == 0
+    assert "1 file read again" in capsys.readouterr().out
+    (root / "nothing.jpg").write_bytes(b"\xff\xd8\xff")
+    assert main(["scan", str(root)]) == 0  # nothing says what it is, nor can it be drawn
+    assert "1 file has no picture" in capsys.readouterr().out
+    assert main(["scan", str(tmp_path / "nowhere")]) == 2
+    assert "There is no folder" in capsys.readouterr().err
