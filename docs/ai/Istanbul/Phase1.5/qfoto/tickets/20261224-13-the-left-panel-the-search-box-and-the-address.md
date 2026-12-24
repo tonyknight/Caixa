@@ -49,7 +49,7 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/b
 ### T02: The left panel
 Files: `src/qfoto/gallery/panel.js`, `tree.js`, `gallery.js`, `gallery.css`, `tests/browser/panel.test.mjs`, `tests/gallery/suggest.test.mjs`.
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ### T03: Speed measured again, a change to the query with it
 Files: `tests/speed/measure.mjs`.
