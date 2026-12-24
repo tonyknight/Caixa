@@ -1,7 +1,7 @@
 ---
 title: qfoto Rules
 created: 2026-12-24
-status: draft, to be agreed with the Requirements
+status: approved with the Requirements, 2026-12-24
 ---
 
 # qfoto Rules
@@ -12,7 +12,7 @@ a library is kept in step with its files, and how thumbnails are made. Its compa
 comes from.
 
 *Must* means required. What the first version covers is decided in the Requirements; where a feature
-is in, these are its rules. Points not yet settled are in section 11.
+is in, these are its rules.
 
 ## Contents
 
@@ -26,7 +26,6 @@ is in, these are its rules. Points not yet settled are in section 11.
 8. [Reading metadata](#8-reading-metadata)
 9. [Writing metadata](#9-writing-metadata)
 10. [Test cases](#10-test-cases)
-11. [Open questions](#11-open-questions)
 
 ---
 
@@ -35,16 +34,17 @@ is in, these are its rules. Points not yet settled are in section 11.
 When a rule seems to conflict with a principle, the principle wins.
 
 - **Existing files are never touched implicitly.** Re-filing, renaming or rewriting metadata in a
-  library is an explicit action the user starts, with a preview and a log.
+  library is an explicit action the user starts, with a preview and a log. There is one exception: a
+  scan files an undated photo that has gained a date (section 6).
 - **Metadata is the truth; paths are presentation.** Nothing is ever worked out from a folder or file
   name. A library filed under any other scheme must index just as well.
 - **No silent outcomes.** Every file ends as exactly one of: transferred, skipped (with a reason) or
   failed (with an error). The summary and the log show all three.
 - **Repeatable.** The same files and settings give the same names, rows and thumbnails. Running
   anything again is safe.
-- **Files a browser can show.** A photo browsers can show is copied byte for byte. HEIC and camera RAW,
-  which most cannot, come in as a JPEG, and the original is left where it was. The library never holds
-  a HEIC or RAW it took in.
+- **Files a browser can show.** A photo browsers can show (JPEG, PNG, WebP, GIF) is copied byte for
+  byte. HEIC, camera RAW and TIFF, which most cannot, come in as a JPEG, and the original is left where
+  it was. The library never holds a HEIC, RAW or TIFF it took in.
 - **EXIF, IPTC and XMP agree.** Whatever writes metadata updates all three; whatever reads it merges
   them in one documented order.
 
@@ -68,6 +68,10 @@ When a rule seems to conflict with a principle, the principle wins.
   and asks.
 - The extension is kept as it was, including its case.
 - The date always decides the folder. `naming` decides only the file name.
+- A photo with no `DateTimeOriginal` is filed by the next date in the Schema's order (6.2), so its folder
+  and its date in the database never disagree. Only a photo with none of them is undated.
+- A date that is only partly known names only what is known: `1975/(1975) <original name>`, and
+  `2019/7 - July/(2019-07) <original name>`.
 - An undated file keeps its original name whatever `naming` says.
 - A video follows the same settings unless the config has an override for videos.
 
@@ -126,7 +130,8 @@ there is one, and the **precision** (year, month, day, minute, second or sub-sec
 - For photos, the sources and their order are in the Schema, section 6.2: EXIF, then IPTC, then XMP.
 - For videos:
   1. `QuickTime:CreationDate`, which has an offset: its local time and offset are used;
-  2. `QuickTime:CreateDate`, which is in UTC (see section 11, question 3);
+  2. `QuickTime:CreateDate`, which is in UTC: turned into local time with the zone recorded in the video,
+     else the library's `time_zone`, so the result does not depend on the computer;
   3. an EXIF or XMP `DateTimeOriginal`;
   4. otherwise the video is undated.
 
@@ -155,11 +160,15 @@ and progress always finishes.
 
 - A file whose metadata cannot be read is treated as undated, goes to `Undated/`, and is reported as
   "metadata unreadable". Only a file that cannot be read at all has failed.
-- **HEIC and camera RAW (DNG, CR2, CR3, NEF, ARW and others) are converted to JPEG** and the JPEG is
-  what the library holds. It carries all the metadata across, has the `.jpg` extension wherever it is
-  filed, is recorded as a conversion, and carries the source's hash as its original fingerprint, so
-  the same HEIC or RAW taken in again is recognized. The summary says how many originals were left
-  behind, and where.
+- **HEIC, camera RAW (DNG, CR2, CR3, NEF, ARW and others) and TIFF are converted to JPEG** and the JPEG
+  is what the library holds: full size, quality 95, upright, with the photo's own colour profile. It
+  carries across all the metadata exiftool can write, has the `.jpg` extension wherever it is filed, is
+  recorded as a conversion, and carries the source's hash as its original fingerprint, so the same file
+  taken in again is recognized. The summary says how many originals were left behind, and where.
+- **A RAW** gives the full-size JPEG the camera put inside it, when there is one. Otherwise it is
+  developed with `rawpy`, if installed; without it the file is left where it is and reported.
+- **Of a RAW and JPEG pair** (the same name in the same folder), only the camera's JPEG is taken.
+- **A Live Photo** is filed as a photo and a video.
 - If the metadata reader's output for a batch cannot be understood, the files are read one by one. If
   the reader is missing, that is reported once, as a setup problem.
 
@@ -171,7 +180,7 @@ and progress always finishes.
 - A duplicate's original is removed only after its bytes are compared with the copy already kept. When
   the kept photo has been changed since it came in, the bytes differ, so the original stays and is
   reported.
-- A HEIC or RAW original is never removed, even in a move: the library holds a JPEG of it, not its
+- A HEIC, RAW or TIFF original is never removed, even in a move: the library holds a JPEG of it, not its
   bytes.
 - A photo's sidecar moves with it. Skipped, unsupported and failed files stay where they are, and so
   do the source's folders.
@@ -208,6 +217,10 @@ A photo's identity is its `photo_id`. Its path is only where it is now.
 | new path otherwise | a **new** photo |
 | path gone | mark it missing; **never delete** it |
 
+- **A photo in `Undated/` that has gained a date**, in any program, is filed in its place in the dated
+  folders. It is the only file a scan moves, and only where the library's `file_undated` is on.
+- A HEIC, RAW or TIFF found already in the Master Folder is indexed and left alone. The gallery shows its
+  large thumbnail.
 - Albums and everything else attached to a photo survive edits, renames and moves.
 - A missing photo keeps its row, albums and thumbnails until the user chooses "remove missing photos".
   The drive may only be unplugged.
@@ -291,6 +304,9 @@ synthetic.
 | Taken `2024:12:30 10:00:00`, sub-second `0` | `2024/12 - December/(2024-12-30) 10-00-00 [000].<ext>` |
 | `month_language: de` | `2023/7 - Juli/` |
 | No date, or `0000:00:00 00:00:00` | `Undated/<original name>` |
+| Dated only `1975`, named `scan.jpg` | `1975/(1975) scan.jpg` |
+| Dated only `2019-07`, named `scan.jpg` | `2019/7 - July/(2019-07) scan.jpg` |
+| A photo in `Undated/` given a date, then a scan | in its dated folder, same `photo_id` |
 | Five different files with one name | `x.jpg`, `x 2.jpg` … `x 5.jpg` |
 | The same file twice | one transferred, one skipped as a duplicate |
 | A keyword added to a photo, then its original imported again | skipped as already in the library |
@@ -306,17 +322,3 @@ synthetic.
 | Any of the above under other system languages and time zones | the same result |
 
 The parser has its own table of at least 20 date strings, valid and invalid.
-
-## 11. Open questions
-
-| # | Question | Recommendation |
-|---|---|---|
-| 1 | **Dates for filing.** May a photo with no `DateTimeOriginal` be filed by one of the other dates in the Schema, section 6.2, before it goes to `Undated/`? | Yes, in that same order, so a photo's folder and its date in the database never disagree. |
-| 2 | **Partial dates.** What folder and name does a photo dated only `1975`, or `2019-07`, get? | Name only what is known: `1975/(1975) <original name>` and `2019/7 - July/(2019-07) <original name>`. The box's own files already use `(2019)` and `(2019-07)`. |
-| 3 | **Videos dated only in UTC.** `QuickTime:CreateDate` has no local time. Convert it with the computer's own time zone, or keep it as UTC? | Convert it only when the zone is known from the video itself; otherwise use the library's time zone, set once, so that the result does not depend on the computer. |
-| 4 | **PNG and WebP.** Take them in as they are? | Yes. Every current browser shows them. |
-| 5 | **Live Photos** (a HEIC with its MOV) and **RAW with JPEG** pairs. | Live Photo: file the JPEG and the MOV next to each other; linking them in the gallery can come later. RAW with JPEG: take the camera's JPEG and leave the RAW, rather than make a second JPEG of it. |
-| 6 | **TIFF**, common for scans, which most browsers cannot show. Convert it too? | Yes, like HEIC and RAW: one rule for everything a browser cannot show, and the original is left where it was. |
-| 7 | **HEIC and RAW already in a Master Folder** that qfoto is pointed at. | Index them and leave them alone (section 1), and show their large thumbnail. |
-| 8 | **JPEG quality** for conversions. Messages use 85. | Higher here, about 95, at full size and with the photo's own colour profile: this JPEG is the library's only copy of the photo. |
-| 9 | **How a RAW is turned into a JPEG.** | Use the full-size JPEG the camera put inside the RAW when there is one, since it looks as the camera meant; otherwise develop it with an open source library. |

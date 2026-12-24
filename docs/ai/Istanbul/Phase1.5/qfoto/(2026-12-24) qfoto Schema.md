@@ -1,8 +1,8 @@
 ---
 title: qfoto Schema
 created: 2026-12-24
-status: draft, to be agreed with the Requirements
-schema_version: 2
+status: approved with the Requirements, 2026-12-24
+schema_version: 3
 ---
 
 # qfoto Schema
@@ -28,7 +28,7 @@ another's.
 8. [Files next to the database](#8-files-next-to-the-database)
 9. [The library config](#9-the-library-config)
 10. [Conformance checks](#10-conformance-checks)
-11. [Open questions](#11-open-questions)
+11. [Settled questions](#11-settled-questions)
 
 ---
 
@@ -86,7 +86,8 @@ PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
 ```
 
-`PRAGMA user_version` holds the schema version: 2 for this document. Version 1 is the section 4 DDL; version 2 adds section 4.1.
+`PRAGMA user_version` holds the schema version: 3 for this document. Version 1 is the section 4 DDL;
+version 2 adds section 4.1, and version 3 adds section 4.2.
 
 ## 3. The tables at a glance
 
@@ -121,13 +122,14 @@ cx_photo_overview ─ read-only view: one row per photo with keywords, people an
 | `cx_value_source` | photo × field | the tag each `cx_` value was taken from |
 | `cx_value_conflict` | photo × field × losing tag | other values that disagreed with the winner |
 | `cx_album`, `cx_album_photo` | album or folder; album–photo pair | the user's albums, nested in folders |
+| `cx_smart_album` | smart album | a name and the query that finds its photos |
 | `cx_import` | batch that added photos | "Last Import" and where photos came from |
 | `cx_scan_history` | scan | what every scan found, even when it added nothing |
 
 ## 4. DDL (normative)
 
 This is the complete version 1 schema. A new library is created by running it as
-written, then section 4.1.
+written, then sections 4.1 and 4.2.
 
 ```sql
 -- cx unified photo library schema, version 1
@@ -427,6 +429,27 @@ UPDATE cx_photo SET original_sha256 = file_sha256;
 CREATE INDEX cx_photo_by_original_sha256 ON cx_photo (original_sha256);
 ```
 
+### 4.2 Version 3: smart albums (2026-12-24)
+
+Normative, and forward-only like section 4.1. It adds one table and changes no other.
+
+```sql
+-- photo library schema, version 3: smart albums (section 5.10)
+
+PRAGMA user_version = 3;
+
+CREATE TABLE cx_smart_album (
+    smart_album_id        INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    parent_album_id       INTEGER REFERENCES cx_album (album_id) ON DELETE SET NULL,   -- folder that holds it; NULL = top level
+    album_name            TEXT    NOT NULL,
+    query                 TEXT    NOT NULL,            -- as typed, e.g. 'beach date:1990..1999'
+    sort_order            INTEGER NOT NULL DEFAULT 0,  -- position among its siblings
+    created_at            TEXT    NOT NULL,            -- UTC
+    description           TEXT
+) STRICT;
+CREATE INDEX cx_smart_album_by_parent ON cx_smart_album (parent_album_id);
+```
+
 ## 5. Table and column reference
 
 ### 5.1 `cx_library`
@@ -563,7 +586,7 @@ person and source (`named_in`): `iptc_person_in_image`, `media_pro_people`
 or `face_region`. The same person can be written differently in different
 tags, for example a short name in `PersonInImage` and a full name in a face
 region. The schema stores each spelling as written and does not guess that
-they are the same person; see section 11.
+they are the same person; qfoto can be told so in its people file (section 8).
 
 ### 5.8 `cx_face_region`
 
@@ -595,7 +618,7 @@ value goes into `cx_value_conflict`. A user or a repair tool can then see,
 for example, that IPTC and XMP disagree on the caption. Values equal to the
 winner, after trimming, are not recorded.
 
-### 5.10 Albums: `cx_album`, `cx_album_photo`
+### 5.10 Albums: `cx_smart_album`, `cx_album`, `cx_album_photo`
 
 - `album_kind` is `album` (holds photos) or `folder` (holds albums and other
   folders). `parent_album_id` nests them. Deleting a folder moves what it
@@ -603,6 +626,8 @@ winner, after trimming, are not recorded.
 - `sort_order` orders siblings, and orders photos inside an album in
   `cx_album_photo`.
 - Memberships use `photo_id`, so they survive edits, renames and moves.
+- A `cx_smart_album` holds no photos. Its `query` finds them each time, in the form the Requirements
+  describe under "The query". It may sit in the same folders as albums.
 
 The built-in views (All Photos, Undated, Timeline, Last Import, Trash, Missing) are
 **queries**, not rows:
@@ -887,13 +912,20 @@ qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 | Database | `.qfoto/data/qfoto.db` |
 | Config | `.qfoto/library.yaml` (section 9) |
 | Thumbnails | `.qfoto/thumbs/large/…`, `.qfoto/thumbs/small/…` |
+| Face pictures | `.qfoto/faces/…` |
+| Smart albums and albums, as readable text | `.qfoto/albums.yaml` |
+| Which names are one person (optional) | `.qfoto/people.yaml` |
+| The gallery's data and scripts | `.qfoto/gallery/…` |
+| Logs | `.qfoto/logs/…` |
 
 A thumbnail's path is the photo's `file_path` with `.jpg` appended to the **full** file name:
 `2023/7 - July/IMG_1.HEIC` → `thumbs/large/2023/7 - July/IMG_1.HEIC.jpg`. Paths are not stored in the
 database, except `cx_photo_status.thumbnail_path_override` for names too long for the file system.
 The Rules, section 7, describe the thumbnails themselves.
 
-In WAL mode SQLite keeps `qfoto.db-wal` and `qfoto.db-shm` beside the database.
+While qfoto works, SQLite may keep `qfoto.db-wal` and `qfoto.db-shm` beside the database. When it is
+done, qfoto folds them back in and leaves one ordinary file, which any SQLite program can open, also
+from a read-only disk.
 
 ## 9. The library config
 
@@ -901,7 +933,7 @@ Plain YAML, UTF-8. Every key is written, defaults included, so a person can read
 qfoto. A loader must round-trip **every** key.
 
 ```yaml
-config_version: 2
+config_version: 3
 library_id: 6f1d2c1e-…            # same as cx_library.library_id
 app: qfoto                        # the program that owns this library
 photo_folder: "."                 # relative to the Master Folder; "." = the Master Folder itself
@@ -909,12 +941,14 @@ video_folder: "."                 # same rules; may differ from photo_folder
 naming: date                      # date | original
 tree_style: extended              # extended ("7 - July") | simple ("July")
 month_language: en                # BCP 47 language code for month-folder names
-photo_types: [jpg, jpeg, tif, tiff]   # taken in as they are
-convert_types: [heic, heif, dng, cr2, cr3, nef, arw]   # taken in as a JPEG; the original stays
+photo_types: [jpg, jpeg, png, webp, gif]   # taken in as they are
+convert_types: [heic, heif, tif, tiff, dng, cr2, cr3, nef, arw]   # taken in as a JPEG; the original stays
 video_types: [mov, mp4, avi]
 handling: copy                    # copy | move
 duplicates: skip                  # skip | keep
-time_zone_policy: local_wall_clock   # the only value in version 2
+time_zone_policy: local_wall_clock   # the only value so far
+time_zone: America/New_York       # for videos dated only in UTC; the computer's zone when the library is made
+file_undated: true                # a scan files undated photos that gained a date; false for a folder qfoto did not make
 overrides:                        # optional, per media type
   video:
     naming: original
@@ -928,7 +962,7 @@ These run in qfoto's test suite.
 **Schema:**
 
 1. The section 4 DDL loads on SQLite 3.37 or later with `PRAGMA user_version` 1. After section 4.1 it
-   is 2, and every existing row has `original_sha256 = file_sha256`.
+   is 2, and every existing row has `original_sha256 = file_sha256`. After section 4.2 it is 3.
 2. Every table name starts with `cx_`.
 3. Every table is `STRICT`.
 4. Every foreign key with `ON DELETE SET NULL` is on a nullable column, and every `NOT NULL` foreign
@@ -962,10 +996,11 @@ These run in qfoto's test suite.
     whose XMP has `qmorig:OriginalSHA256` is indexed with that value; a file without one gets its own
     `file_sha256`.
 
-## 11. Open questions
+## 11. Settled questions
 
-| # | Question | Recommendation |
-|---|---|---|
-| 1 | **Smart albums.** The gallery has them ("Missing location", "Beach, 1990s"), and the schema does not yet. What does a rule look like? | A table added by a forward-only migration: a name and the query as text, such as `date:1990..1999 beach`. A person can read it, and another program can run it. The briefing proposes the query's form. |
-| 2 | **Matching people.** One person can be written `Ana` in one tag and `Ana Silva` in another. | Store names as written. Caixa already matches names to identities; on its own, qfoto can gain an alias table later. |
-| 3 | **Precedence for camera fields** (section 6.4). They follow the general order, XMP first, although EXIF is where the camera wrote them. | Confirm. It matters only when a tool rewrote the camera's data in XMP, which is rare. |
+Settled with the Requirements on 2026-12-24:
+
+- **Smart albums** are a table (section 4.2): a name, and the query as text.
+- **People** are stored as each name is written. The people file, or Caixa, says which are one person.
+- **Camera fields** (section 6.4) follow the general order, XMP first. It matters only when a program
+  rewrote the camera's data in XMP, which is rare.

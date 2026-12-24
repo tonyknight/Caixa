@@ -4,16 +4,13 @@ hierarchy:
 - Phase1.5
 - qfoto
 last_reviewed: 2026-12-24
-focus: "Draft for the maintainer's approval: qfoto on its own, from a folder of photos to a fast gallery that opens with nothing running"
+focus: "qfoto on its own, from a folder of photos to a fast gallery that opens with nothing running"
 ---
 
 
 # qfoto Requirements
 
-**Draft, 2026-12-24. No ticket is made and no code is written until the maintainer approves it.**
-
-Decisions marked **(to confirm)** are recommendations the maintainer has not yet spoken to. They are
-gathered under [Open questions](#open-questions); approving this file confirms them.
+**Approved by the maintainer on 2026-12-24.**
 
 ## Overview
 
@@ -31,7 +28,7 @@ Two companions hold the detail and are part of these Requirements:
 - `(2026-12-24) qfoto Schema.md` ("the Schema"): the database, and which tag each value comes from;
 - `(2026-12-24) qfoto Rules.md` ("the Rules"): names, folders, duplicates, dates, scans, thumbnails.
 
-Where this file and a companion differ, this file wins, and the companion is corrected on approval.
+Where this file and a companion differ, this file wins.
 
 ## Goals
 
@@ -68,49 +65,49 @@ Not at all:
 
 - **D1. A Python package with a command, `qfoto`,** in `tools/qfoto/`: Python 3.10 or newer, MIT. It
   never imports Caixa or Chattr. Caixa will import it, as it does Chattr.
-- **D2. The gallery is plain HTML, CSS and JavaScript, with no build step (to confirm).** What is in
-  the repository is what runs, so it can still be read and repaired in decades.
+- **D2. The gallery is plain HTML, CSS and JavaScript, with no build step.** What is in the repository
+  is what runs, so it can still be read and repaired in decades.
 - **D3. exiftool is required.** Without it, qfoto says so once and how to install it, and does nothing
   else. It is kept running and given files in batches, never started once per photo.
-- **D4. What it installs is compatible with MIT (to confirm):** Pillow, `pi-heif` (reads HEIC; chosen
-  over `pillow-heif`, whose ready-made packages also carry x265, an encoder under the GPL),
-  PyYAML; and `rawpy`, optional, for RAW files with no full-size JPEG inside. FFmpeg is optional, for a
-  video's still picture.
+- **D4. What it installs is compatible with MIT:** Pillow, `pi-heif` (reads HEIC; chosen over
+  `pillow-heif`, whose ready-made packages also carry x265, an encoder under the GPL), PyYAML; and
+  `rawpy`, optional, for RAW files with no full-size JPEG inside. FFmpeg is optional, for a video's
+  still picture.
 
 **The library**
 
 - **D5. The Master Folder:** `<year>/<month>/<file>` and `Undated/<original name>`, as in the Rules.
   The library folder is `.qfoto/`: the database, the settings, thumbnails, faces and the gallery's
   data.
-- **D6. The gallery opens from `index.html` at the root of the Master Folder (to confirm the name),**
-  as a box opens from its own. It is the only visible file qfoto adds.
+- **D6. The gallery opens from `index.html` at the root of the Master Folder,** as a box opens from
+  its own. It is the only visible file qfoto adds.
 - **D7. The database is the Schema's,** with a version 3 that adds one table, `cx_smart_album` (a
   name, a query as text, its folder and its place in the list). It is left as a single, ordinary file
   when qfoto is not working on it, so any SQLite program can open it, also from a read-only disk.
-- **D8. What people make is also kept in a readable file (to confirm):** `.qfoto/albums.yaml` holds
-  the smart albums and albums, because nothing in the photos could bring them back. It is written
-  after each change, and read when a database is rebuilt.
+- **D8. What people make is also kept in a readable file:** `.qfoto/albums.yaml` holds the smart
+  albums and albums, because nothing in the photos could bring them back. It is written after each
+  change, and read when a database is rebuilt.
 
 **Taking photos in**
 
 - **D9. Copy by default, or move,** with the safeguards in the Rules, section 5.
-- **D10. Whatever a browser cannot show comes in as a JPEG:** HEIC and camera RAW, and TIFF **(to
-  confirm)**. The original stays where it was, also in a move, and the summary says how many and where.
-  JPEG, PNG, WebP and GIF are taken as they are **(to confirm)**.
-- **D11. The JPEG is made to last (to confirm):** full size, quality 95, the photo's own colour
-  profile, upright, with all the metadata exiftool can carry over and the source's fingerprint.
-- **D12. RAW (to confirm):** the full-size JPEG the camera put inside is used when there is one;
-  otherwise `rawpy` develops it; without `rawpy` the file is left and reported. Of a RAW and JPEG pair,
-  only the camera's JPEG is taken.
-- **D13. Dates for filing (to confirm):** `DateTimeOriginal` first, then the other dates in the
-  Schema's order (6.2), so that the folder and the database never disagree. A photo dated only `1975`
-  goes to `1975/(1975) <original name>`, and `2019-07` to `2019/7 - July/(2019-07) <original name>`.
-- **D14. Undated photos (to confirm how):** when a photo in `Undated/` has gained a date, in any
-  program, the next scan files it. It is the only file a scan moves. A folder that qfoto did not make
-  is not touched in this way unless its owner turns it on.
-- **D15. Videos (to confirm):** filed and indexed like photos, and played where the browser can.
-  Dates given only in UTC use the zone in the video, else the library's own, set once. A Live Photo's
-  clip is filed as a video.
+- **D10. Whatever a browser cannot show comes in as a JPEG:** HEIC, camera RAW and TIFF. The original
+  stays where it was, also in a move, and the summary says how many and where. JPEG, PNG, WebP and GIF
+  are taken as they are.
+- **D11. The JPEG is made to last:** full size, quality 95, the photo's own colour profile, upright,
+  with all the metadata exiftool can carry over and the source's fingerprint.
+- **D12. RAW:** the full-size JPEG the camera put inside is used when there is one; otherwise `rawpy`
+  develops it; without `rawpy` the file is left and reported. Of a RAW and JPEG pair, only the
+  camera's JPEG is taken.
+- **D13. Dates for filing:** `DateTimeOriginal` first, then the other dates in the Schema's order
+  (6.2), so that the folder and the database never disagree. A photo dated only `1975` goes to
+  `1975/(1975) <original name>`, and `2019-07` to `2019/7 - July/(2019-07) <original name>`.
+- **D14. Undated photos:** when a photo in `Undated/` has gained a date, in any program, the next scan
+  files it. It is the only file a scan moves. A folder that qfoto did not make is not touched in this
+  way unless its owner turns it on.
+- **D15. Videos:** filed and indexed like photos, and played where the browser can. Dates given only
+  in UTC use the zone in the video, else the library's own, set once. A Live Photo's clip is filed as
+  a video.
 
 **The gallery**
 
@@ -119,10 +116,9 @@ Not at all:
   other pieces, loaded when it is looked at. The gallery therefore works the same from the folder and
   when served. Only the photos on the screen are drawn.
 - **D17. One query runs everything.** The left panel, the search box, smart albums, the map and links
-  from other pages all read or write the same text. Its form is under [The query](#the-query) **(to
-  confirm)**.
-- **D18. The page's address holds the query and the open photo,** so that back and forward work, and
-  a view can be bookmarked or linked to.
+  from other pages all read or write the same text. Its form is under [The query](#the-query).
+- **D18. The page's address holds the query and the open photo,** so that back and forward work, and a
+  view can be bookmarked or linked to.
 - **D19. Counts beside smart albums** are worked out in the background and kept until the library
   changes. They never hold up the gallery.
 - **D20. The map is qfoto's own drawing** in the Nord colours, from public domain Natural Earth data
@@ -132,23 +128,23 @@ Not at all:
 
 **Serving**
 
-- **D22. `qfoto serve` answers only on this computer (to confirm).** It serves the same gallery, and
-  adds what a folder cannot do: making and changing smart albums and albums. It serves nothing outside
-  the Master Folder.
+- **D22. `qfoto serve` answers only on this computer.** It serves the same gallery, and adds what a
+  folder cannot do: making and changing smart albums and albums. It serves nothing outside the Master
+  Folder.
 - **D23. Long jobs use several workers,** as many as the Workers setting. Database writes, file moves
   and the log stay on one thread.
 
 **For Caixa**
 
-- **D24. The lasting link (to confirm):** `index.html#photo=<fingerprint>`, from the photo's original
-  fingerprint, so it survives edits, moves, renames and a rebuilt database. The first 16 characters are
-  enough. If photos share a fingerprint, it opens the one that came first.
-- **D25. Face pictures (to confirm):** the faces marked and named in the photos are cut out of the
-  full-size photo, with some space around them, up to 12 of the largest for each person. They live in
-  `.qfoto/faces/`, named by fingerprint, and can always be made again.
-- **D26. The people file (to confirm):** `.qfoto/people.yaml`, optional, says which names are one
-  person, the name to show, and a page to link to; and where the way back leads. Caixa will write it.
-  Anyone may write one by hand. Without it, names are shown as they are in the photos.
+- **D24. The lasting link:** `index.html#photo=<fingerprint>`, from the photo's original fingerprint,
+  so it survives edits, moves, renames and a rebuilt database. The first 16 characters are enough. If
+  photos share a fingerprint, it opens the one that came first.
+- **D25. Face pictures:** the faces marked and named in the photos are cut out of the full-size photo,
+  with some space around them, up to 12 of the largest for each person. They live in `.qfoto/faces/`,
+  named by fingerprint, and can always be made again.
+- **D26. The people file:** `.qfoto/people.yaml`, optional, says which names are one person, the name
+  to show, and a page to link to; and where the way back leads. Caixa will write it. Anyone may write
+  one by hand. Without it, names are shown as they are in the photos.
 - **D27. Everything the command does can be called from Python,** with progress, cancelling and a
   result, so that Caixa can use it as it uses Chattr.
 
@@ -427,7 +423,7 @@ Before marking a ticket or subtask done, and before any git commit:
 - [ ] No documentation only in an agent-specific location
 - [ ] No real photos, personal data, secrets or generated databases staged
 - Commit message: `{ticket-id} {task-id}: {title}`
-- **Branches:** tickets are committed on `2026-Istanbul/Phase1.5-qfoto` **(to confirm)**, merged into
+- **Branches:** tickets are committed on `2026-Istanbul/Phase1.5-qfoto`, merged into
   `working` when the project is done; `main` is production only.
 
 ## Tasks Breakdown
@@ -442,7 +438,7 @@ Each item becomes a ticket, in this order. Each stage ends with something the ma
 4. **The index and a bare gallery:** the data files, and the grid that draws only what is on the screen,
    from the folder (D16, R4).
 5. **The speed trial:** measure loading, scrolling and thumbnails, fast and slowed; tune; settle the
-   thumbnail sizes and the targets. **The maintainer looks here before the work goes on (to confirm).**
+   thumbnail sizes and the targets. **The maintainer looks here before the work goes on.**
 
 **Stage 2. Taking photos in**
 
@@ -503,28 +499,13 @@ Each item becomes a ticket, in this order. Each stage ends with something the ma
 
 ## Open questions
 
-Approving this file confirms the recommendations below, unless the maintainer changes one.
+The recommendations in the draft were confirmed by the maintainer's approval on 2026-12-24.
 
-| # | Question | Recommended |
-|---|---|---|
-| 1 | The form of the query | As under [The query](#the-query) (D17) |
-| 2 | TIFF scans | Come in as JPEG, like HEIC and RAW; PNG, WebP and GIF as they are (D10) |
-| 3 | Conversion | Quality 95, full size, own colours; the camera's own JPEG from a RAW (D11, D12) |
-| 4 | Filing by other dates, and partial dates | Yes; `1975/(1975) …` (D13) |
-| 5 | A scan files undated photos that gained a date | Yes, and nothing else (D14) |
-| 6 | Videos and Live Photo clips | Filed, and played where the browser can (D15) |
-| 7 | Names of files people see | `index.html`, `albums.yaml`, `people.yaml` (D6, D8, D26) |
-| 8 | Serving | This computer only, for now (D22) |
-| 9 | The link, the face pictures and the people file | D24 to D26 |
-| 10 | A stop after the speed trial for the maintainer to look | Yes; no other stops (ticket 5) |
-| 11 | The branch's name | `2026-Istanbul/Phase1.5-qfoto`, like `2026-Istanbul/Phase1.5-PDF` |
-| 12 | The gallery without a build step, and the libraries used | D2, D4 |
+Still for the maintainer:
 
-**For the maintainer to give:**
-
-- Whether qfoto, under MIT, may reuse the maintainer's own code from Caixa and Chattr (for example the
-  full-size viewer), which is GPL there. Only the maintainer can allow that. Recommended: yes, for
-  code that is the maintainer's alone and never for what derives from imessage-exporter. Without a yes,
-  it is written anew.
-- A write token for the qfoto repository, saved as a secret in Caixa's, before the mirror can run
+- **Speed targets (R4)** and thumbnail sizes, after the speed trial (ticket 5).
+- **Reusing the maintainer's own code** from Caixa and Chattr (for example the full-size viewer), which is
+  GPL there, in qfoto under MIT. Only the maintainer can allow that. Until then it is written anew. What
+  derives from imessage-exporter is never used.
+- **A write token** for the qfoto repository, saved as a secret in Caixa's, before the mirror can run
   (ticket 20).
