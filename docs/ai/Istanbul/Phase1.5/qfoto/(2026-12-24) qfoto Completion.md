@@ -13,7 +13,7 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 22 of its 24 tickets are done. Two
+**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 23 of its 25 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
 which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
 <https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
@@ -221,6 +221,13 @@ Verify command (Requirements, *Testing requirements*):
 - **Errors:** `brew install python` now brings 3.15, for which pi-heif has no ready-made package, so qfoto could not be installed with it. The installer and the README ask for 3.14.
 - **Verify:** `python -m pytest -q tests`: 592 passed; `python -m mypy`: no issues in 40 files. The interview was also answered in a real terminal, and the installer run from a fresh clone, twice, and refused an environment of Python 3.15.
 
+### 20261224-25-only-what-concerns-photos-is-told — Only what concerns photos is told
+
+- **Outcome:** nothing is said any more of files that are no photos or videos, before an import, after one, or by a scan; the log still lists them. What concerns photos is said with its reason: a photo or video qfoto cannot take in, a RAW whose JPEG is taken in, another program's photo library, a file that cannot be opened.
+- **Files:** `src/qfoto/source.py`, `scan.py`, `cli.py`, `interview.py`; `tests/test_source.py`, `test_cli.py`, `test_interview.py`; the Rules, section 5.
+- **Errors:** none.
+- **Verify:** `python -m pytest -q tests`: 595 passed; `python -m mypy`: no issues in 40 files.
+
 ---
 
 ## Errors and deviations
@@ -249,6 +256,7 @@ Verify command (Requirements, *Testing requirements*):
 - **20261224-22-a-library-that-another-program-made-is-left-alone**: the fault itself: a new library was made among another program's files, and tables added to its database. Found by asking, before the maintainer's trial, what happens in a folder that such a program already keeps.
 - **20261224-23-long-jobs-use-every-core-but-one**: none.
 - **20261224-24-qfoto-asks-step-by-step**: `brew install python` now brings 3.15, for which pi-heif has no ready-made package, so qfoto could not be installed with it. The installer and the README ask for 3.14.
+- **20261224-25-only-what-concerns-photos-is-told**: none.
 
 ---
 
