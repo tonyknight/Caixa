@@ -51,9 +51,9 @@ def test_every_heic_raw_and_tiff_becomes_a_whole_upright_jpeg(
             assert image.format == "JPEG" and image.size == SIZE, name
             if not name.endswith("5.DNG"):  # (a developed RAW has its own colours)
                 assert close(image.getpixel((320, 10)), (20, 60, 200)), name
-        assert said.get("IFD0:Orientation", 1) == 1 and "XMP-tiff:Orientation" not in said
+        assert said.get("IFD0:Orientation", "1") == "1" and "XMP-tiff:Orientation" not in said
         assert said["XMP-qmorig:OriginalSHA256"] == intake.hash_of(family[name])
-        assert (said["ExifIFD:ExifImageWidth"], said["ExifIFD:ExifImageHeight"]) == SIZE
+        assert (said["ExifIFD:ExifImageWidth"], said["ExifIFD:ExifImageHeight"]) == ("640", "480")
         for tag, value in source.items():
             group = tag.split(":")[0]
             if (

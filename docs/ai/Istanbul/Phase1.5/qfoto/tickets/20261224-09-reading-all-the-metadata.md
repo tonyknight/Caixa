@@ -42,7 +42,7 @@ Current task: T01
 ### T01: From tags to columns, with their sources and conflicts
 Files: `src/qfoto/data/cx_value_sources.json` (every column, and the camera boilerplate), `src/qfoto/metadata.py`, `tests/test_metadata.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T02: Keywords, nested tags, people and regions
 Files: `src/qfoto/metadata.py`, `src/qfoto/nested.py` (tags in six schemes), `tests/test_nested.py`, `tests/test_metadata.py`.

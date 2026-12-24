@@ -28,7 +28,7 @@ def test_many_files_and_many_requests_from_one_exiftool(family: Family) -> None:
             photo, empty, scan = tool.read(paths)
             assert photo["ExifIFD:DateTimeOriginal"] == "2023:07:04 18:30:05"
             assert "Error" in empty and "Error" not in photo
-            assert scan["XMP-photoshop:DateCreated"] == 1975
+            assert scan["XMP-photoshop:DateCreated"] == "1975"
         assert tool.read([]) == []
         assert "Error" in tool.read([family.folder / "not there.jpg"])[0]
 

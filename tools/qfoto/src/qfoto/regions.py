@@ -132,6 +132,17 @@ def _name(value: Any) -> str | None:
     return str(value).strip() or None if value is not None else None
 
 
+def alike(one: Region, other: Region) -> bool:
+    """Whether two programs marked the same place."""
+    sides = ("left", "top", "width", "height")
+    return all(abs(getattr(one, side) - getattr(other, side)) <= 0.01 for side in sides)
+
+
+def described(one: Region) -> str:
+    place = ", ".join(f"{v:.4g}" for v in (one.left, one.top, one.width, one.height))
+    return f"{one.name}: {place}" if one.name else place
+
+
 # --- turning what a file says ---
 
 

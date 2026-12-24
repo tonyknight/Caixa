@@ -113,7 +113,10 @@ class Exiftool:
             return []
         answer, wrong = self.run([*READ, *map(str, paths)])
         try:
-            found = json.loads(answer.decode("utf-8", "replace") or "[]")
+            # (numbers as they are written: a serial number may be 1.50)
+            found = json.loads(
+                answer.decode("utf-8", "replace") or "[]", parse_int=str, parse_float=str
+            )
             by_path = {one.pop("SourceFile"): one for one in found}
         except (ValueError, KeyError, TypeError, AttributeError):
             if len(paths) == 1:
