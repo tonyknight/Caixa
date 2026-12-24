@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, NamedTuple
 
-from qfoto import albums, faces, index, metadata, naming, rows, thumbnails
+from qfoto import albums, faces, index, metadata, naming, originals, rows, thumbnails
 from qfoto.database import now
 from qfoto.exiftool import find
 from qfoto.intake import hash_of
@@ -106,6 +106,8 @@ def scan(
         one.run(progress)
         changes.photos.update(one.touched)
         albums.follow(library, one.touched)
+        if one.touched:
+            originals.save(library)
         draw(library, one.report, one.touched, workers, progress, cancelled)
     return one.report
 
@@ -142,7 +144,9 @@ class Scan:
         *,
         what: str = "scan",
         filing: bool = False,
+        known: originals.Originals | None = None,
     ) -> None:
+        self.originals = known or originals.Originals([])
         self.filing = filing
         self.library = library
         self.root = library.root
@@ -396,9 +400,11 @@ class Scan:
         moment = now()
         if self.import_id is None:
             self.import_id = rows.new_import(self.database, "scan", None, moment)
+        path = one.task.file.stored
+        original = one.reading.original or self.originals.of(one.sha256, path) or one.sha256
         photo_id = rows.add_photo(
-            *(self.database, self.root, one.task.file.stored, one.kind.media, one.sha256),
-            *(one.reading.original or one.sha256, one.reading.converted_from),
+            *(self.database, self.root, path, one.kind.media, one.sha256),
+            *(original, one.reading.converted_from),
             *(self.import_id, moment),
         )
         self._read(photo_id, one)

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -127,3 +129,47 @@ def test_a_copy_of_a_converted_photo_says_what_it_was_made_from(root: Path, tmp_
             intake.take_in(other, root / path)
             [same] = other.database.execute(ask).fetchall()
         assert same in library.database.execute(ask).fetchall()
+
+
+def test_the_lasting_name_survives_an_edit_by_another_program(root: Path) -> None:
+    def original(path: str) -> str:
+        with Library.open(root, read_only=True) as library:
+            ask = "SELECT original_sha256 FROM cx_photo WHERE file_path = ?"
+            return str(library.database.execute(ask, (path,)).fetchone()[0])
+
+    def edit(path: str, caption: str) -> None:
+        written = f"-XMP-dc:Description={caption}"
+        subprocess.run(["exiftool", "-q", "-overwrite_original", written, root / path], check=True)
+
+    with Library.open(root) as library:
+        ask = (
+            "SELECT file_path FROM cx_photo WHERE original_sha256 = file_sha256"
+            " AND file_name LIKE '%.jpg' ORDER BY file_path LIMIT 3"
+        )
+        first, second, third = (path for (path,) in library.database.execute(ask))
+    before = [original(one) for one in (first, second, third)]
+    for one in (first, second):
+        edit(one, "Edited")
+    with Library.open(root) as library:
+        assert sorted(scan(library).changed) == sorted([first, second])
+    kept = json.loads((root / ".qfoto/data/originals.json").read_text("utf-8"))
+    assert {first, second} <= {path for path, _, _ in kept} and third not in {p for p, _, _ in kept}
+    # One is moved, the other edited again, and the database is lost before a scan sees either.
+    (root / "Elsewhere").mkdir()
+    os.replace(root / first, root / "Elsewhere/renamed.jpg")
+    edit(second, "Edited again")
+    os.remove(root / ".qfoto/data/qfoto.db")
+    assert not rebuild.rebuild(root, workers=2).failed
+    assert [original(one) for one in ("Elsewhere/renamed.jpg", second, third)] == before
+    # And again, from what the rebuild itself has written.
+    os.remove(root / ".qfoto/data/qfoto.db")
+    rebuild.rebuild(root, workers=2)
+    assert [original(one) for one in ("Elsewhere/renamed.jpg", second, third)] == before
+
+
+def test_originals_that_cannot_be_read_are_not_lost(root: Path) -> None:
+    path = root / ".qfoto/data/originals.json"
+    path.write_text("[[", "utf-8")
+    with pytest.raises(QfotoError, match="originals.json"):
+        rebuild.rebuild(root)
+    assert path.read_text("utf-8") == "[["

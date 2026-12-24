@@ -912,6 +912,7 @@ qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 | | Where |
 |---|---|
 | Database | `.qfoto/data/qfoto.db` |
+| Original fingerprints that the files cannot say themselves, for a rebuild | `.qfoto/data/originals.json` |
 | Config | `.qfoto/library.yaml` (section 9) |
 | Thumbnails | `.qfoto/thumbs/large/…`, `.qfoto/thumbs/small/…` |
 | Face pictures | `.qfoto/faces/…` |

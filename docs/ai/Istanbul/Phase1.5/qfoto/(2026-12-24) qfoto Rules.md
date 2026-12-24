@@ -237,7 +237,9 @@ redating, moving or converting never changes it.
   (namespace `https://qroma.net/ns/original/1.0/`, prefix `qmorig`), unless the file already has it.
   A conversion writes the source's hash. For a type that cannot be written, it goes in the sidecar.
 - A file that was never changed carries nothing: its bytes are its original.
-- A library rebuilt from its files recovers the originals this way.
+- Once another program has edited a file, only the database knows its original. Those few are also
+  written, after each scan, to `.qfoto/data/originals.json`.
+- A library rebuilt from its files recovers the originals from the files and from that list.
 
 **Reading again.** Metadata and thumbnails have separate states, each with the version that made it.
 Metadata is read again when the file or its sidecar changed, or the reader is newer. Thumbnails are

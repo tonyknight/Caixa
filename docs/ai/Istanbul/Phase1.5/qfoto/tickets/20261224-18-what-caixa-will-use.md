@@ -95,7 +95,7 @@ reads them.
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
 
 ### T04: The Python calls, and all of it written down
 
