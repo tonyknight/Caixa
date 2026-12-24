@@ -169,6 +169,36 @@ def test_the_page_explains_itself_without_scripts(library: Library) -> None:
     assert "{{" not in page and "<script>" not in page and "style=" not in page
 
 
+def test_a_note_explains_the_folder_to_whoever_finds_it(library: Library) -> None:
+    """Plain text, every question in it answered by the database, everything it names there."""
+    index.write(library)
+    note = library.folder / "README.txt"
+    text = note.read_text("utf-8")
+    assert "{{" not in text and all(len(line) <= 78 for line in text.splitlines())
+    assert library.root.name in text and "2023/7 - July" in text
+    for name in re.findall(r"^  ([a-z][\w./]+/?)  ", text, re.M):
+        optional = {"people.yaml", "albums.yaml", "thumbs/", "faces/", "logs/"}
+        assert (library.folder / name).exists() or name in optional, name
+    for name in library.folder.iterdir():  # and nothing there is left unexplained
+        assert name.name in text or name.name in {"README.txt", "incoming"}, name
+    questions = re.findall(r"^  (SELECT .+?;)$", text, re.M | re.S)
+    assert len(questions) >= 5
+    for question in questions:
+        rows = library.database.execute(question).fetchall()
+        assert rows, question
+    # Once it is there it is the owner's too.
+    note.write_text(text + "\nThe boat in the photos of 1968 is Uncle Rui's.\n", "utf-8")
+    index.write(library)
+    assert "Uncle Rui" in note.read_text("utf-8")
+
+
+def test_the_folders_are_described_as_they_are(tmp_path: Path) -> None:
+    with Library.create(tmp_path / "simple", tree_style="simple", month_language="pt") as library:
+        index.write(library)
+        for name in ("index.html", ".qfoto/README.txt"):
+            assert "2023/julho" in (library.root / name).read_text("utf-8")
+
+
 def test_an_index_page_qfoto_did_not_write_is_left_alone(tmp_path: Path) -> None:
     (tmp_path / "index.html").write_text("<p>My own page</p>", "utf-8")
     with Library.create(tmp_path) as library:

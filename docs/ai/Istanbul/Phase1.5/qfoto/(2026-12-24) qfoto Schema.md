@@ -920,6 +920,7 @@ qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 | Which names are one person (optional) | `.qfoto/people.yaml` |
 | The gallery's data and scripts | `.qfoto/gallery/…` |
 | Logs | `.qfoto/logs/…` |
+| A note for whoever finds the folder: what it is, and how to read it without qfoto | `.qfoto/README.txt` |
 
 A thumbnail's path is the photo's `file_path` with `.jpg` appended to the **full** file name:
 `2023/7 - July/IMG_1.HEIC` → `thumbs/large/2023/7 - July/IMG_1.HEIC.jpg`. Paths are not stored in the

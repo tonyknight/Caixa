@@ -401,22 +401,31 @@ def _albums(database: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def _write_page(library: Library, count: int) -> int:
-    """`index.html` and the scripts it runs, which are copied into the library whole."""
+    """`index.html` and the scripts it runs, which are copied into the library whole; and the note
+    that says what the folder is."""
     source = resources.files("qfoto") / "gallery"
     written = _copy(library, source, "app")
-    names = MONTHS[library.config.month_language]
+    month = MONTHS[library.config.month_language][6]
+    example = f"2023/{month}" if library.config.tree_style == "simple" else f"2023/7 - {month}"
+    title = library.root.name or "Photos"
     scripts = "\n".join(f'<script src=".qfoto/gallery/app/{s}.js"></script>' for s in SCRIPTS)
     page = (source / "index.html").read_text("utf-8")
     for name, text in {
-        "title": html.escape(library.root.name or "Photos"),
+        "title": html.escape(title),
         "count": "one photo" if count == 1 else f"{count:,} photos and videos",
-        "example": f"2023/7 - {names[6]}",
+        "example": example,
         "scripts": scripts,
     }.items():
         page = page.replace("{{" + name + "}}", text)
     path = library.root / "index.html"
     if path.exists() and not _ours(path):
         path = library.root / "qfoto.html"  # someone's own page keeps its name
+    note = library.folder / "README.txt"
+    if not note.exists():  # (its owner may have added to it)
+        text = (resources.files("qfoto") / "data" / "README.txt").read_text("utf-8")
+        written += write_text(
+            note, text.replace("{{title}}", title).replace("{{example}}", example)
+        )
     return written + write_text(path, page)
 
 

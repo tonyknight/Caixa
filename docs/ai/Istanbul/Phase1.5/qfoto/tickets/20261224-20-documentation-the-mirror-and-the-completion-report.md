@@ -55,7 +55,7 @@ is run by a test. Written once; what a person adds to it stays.
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
 
 ### T02: qfoto's own README and documents
 

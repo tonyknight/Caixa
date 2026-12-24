@@ -212,6 +212,7 @@ The Schema, plus version 3 (D7). Beside the photos:
   2023/7 - July/(2023-07-04) 18-30-05 [042].JPG
   Undated/
   .qfoto/
+    README.txt                     what this folder is, for whoever finds it
     data/qfoto.db                  the database
     library.yaml                   the settings
     albums.yaml                    smart albums and albums, readable
