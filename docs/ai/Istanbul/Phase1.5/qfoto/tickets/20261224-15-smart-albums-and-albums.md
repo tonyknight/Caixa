@@ -3,10 +3,10 @@ id: 20261224-15-smart-albums-and-albums
 title: Smart albums and albums
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on:
@@ -20,12 +20,12 @@ readable file that keeps both. Making and changing them in the gallery is ticket
 
 ## Acceptance criteria
 
-- [ ] A smart album opened from the folder shows what its query finds now.
-- [ ] `albums.yaml` is written after each change, holds one readable entry for each, and brings all of them back after `rebuild`.
-- [ ] Albums keep their photos through edits, renames, moves and a rebuild.
-- [ ] Folders of albums and smart albums, in their order.
-- [ ] The counts of 30 smart albums at 200,000 photos never hold up the gallery.
-- [ ] `album:` finds an album's photos.
+- [x] A smart album opened from the folder shows what its query finds now.
+- [x] `albums.yaml` is written after each change, holds one readable entry for each, and brings all of them back after `rebuild`.
+- [x] Albums keep their photos through edits, renames, moves and a rebuild.
+- [x] Folders of albums and smart albums, in their order.
+- [x] The counts of 30 smart albums at 200,000 photos never hold up the gallery.
+- [x] `album:` finds an album's photos.
 
 ## Context
 
@@ -37,7 +37,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: Smart albums and albums in the database, and in a file
@@ -60,10 +60,17 @@ Verify: `node tests/speed/measure.mjs <big library>`
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** smart albums and albums, in folders, are made and changed with Python calls (`album_changes`; the served gallery uses them in ticket 17). Each change is at once in the database, in `.qfoto/albums.yaml` and in the gallery, where they are the first two sections of the left panel. A rebuild brings all of them back.
+- **Files:** `src/qfoto/albums.py`, `album_changes.py`, `index.py`, `rebuild.py`, `scan.py`, `intake.py`, `cli.py`; `src/qfoto/gallery/albums.js`, `search.js`, `suggest.js`, `panel.js`, `info.js`, `about.js`, `gallery.js`, `gallery.css`; `tests/test_albums.py`, `tests/gallery/albums.test.mjs`, `tests/browser/albums.test.mjs`, `tests/speed/measure.mjs`.
+- **Errors:** none left. Redrawing the panel for every count would have held up a filtered gallery; only the number itself is written now.
+- **Verify:** `python -m pytest -q tests` and `python -m mypy`: all passed; `node --test` (gallery and browser): 63 passed. At 200,000 photos, while thirty smart albums are counted, the longest pause in scrolling is 17 ms, and 67 ms slowed six times (targets 50 and 150); all are counted in 0.3 and 1.6 s. Screenshots looked at.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, two minors.**
+
+- *Minor:* a photo that a rebuild does not find stays in `albums.yaml` under `not found`, and is in its album again when it is back. The Requirements did not ask for it; without it a disk that is away for a moment would cost people their albums.
+- *Minor:* an album's name must differ from the others in its folder; `album:Trips/Summer` tells two apart, as levels do elsewhere.
 
 ## Notes
 
