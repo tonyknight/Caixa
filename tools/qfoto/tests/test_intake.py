@@ -30,7 +30,7 @@ def contents(folder: Path) -> dict[str, bytes]:
     return {
         str(p.relative_to(folder)): p.read_bytes()
         for p in sorted(folder.rglob("*"))
-        if p.is_file() and not str(p.relative_to(folder)).startswith(".qfoto")
+        if p.is_file() and p.relative_to(folder).parts[0] not in (".qfoto", "index.html")
     }
 
 
@@ -303,26 +303,29 @@ STEPS = {
     "the rows": "intake.rows.add_photo",
     "what was read": "intake.rows.set_reading",
     "the thumbnails": "intake._Intake._place_thumbnails",
+    "the faces": "faces.write_text",
+    "the gallery": "index.write_text",
     "removing": "intake._Intake._remove_original",
     "a duplicate": "intake._Intake._remove_duplicate",
     "the log": "intake.Log.add",
 }
 PROGRAM = """
-import functools, os, sys
+import functools, importlib, os, sys
 from pathlib import Path
 from qfoto import intake
 from qfoto.library import Library
 root, source, step, when, move = sys.argv[1:]
 *way, name = step.split(".")
-owner = functools.reduce(getattr, way[1:], intake)
+owner = functools.reduce(getattr, way[1:], importlib.import_module(f"qfoto.{way[0]}"))
 real = getattr(owner, name)
 calls = 0
 def stopping(*given, **named):
     global calls
     calls += 1
-    if calls == 2 and when == "before": os._exit(9)
+    now = calls == (1 if way[0] in ("faces", "index") else 2)
+    if now and when == "before": os._exit(9)
     done = real(*given, **named)
-    if calls == 2 and when == "after": os._exit(9)
+    if now and when == "after": os._exit(9)
     return done
 setattr(owner, name, stopping)
 with Library.open(root) as library:
@@ -367,7 +370,8 @@ def test_stopped_at_any_step_and_run_again(
     with Library.open(whole) as library:
         assert ended == library.database.execute(rows).fetchall()
     assert contents(stopped) == contents(whole)
-    assert contents(stopped / ".qfoto/thumbs") == contents(whole / ".qfoto/thumbs")
+    for made in ("thumbs", "faces", "gallery/data/full"):
+        assert contents(stopped / ".qfoto" / made) == contents(whole / ".qfoto" / made)
     assert contents(few) == contents(other)
 
 

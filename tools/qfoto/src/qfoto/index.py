@@ -13,9 +13,12 @@ import html
 import json
 import re
 import sqlite3
+from contextlib import contextmanager
+from dataclasses import dataclass
 from importlib import resources
 from itertools import groupby
-from typing import Any, Iterable
+from pathlib import Path
+from typing import Any, Iterable, Iterator
 
 from qfoto.files import write_bytes, write_text
 from qfoto.library import Library
@@ -36,7 +39,12 @@ def write(library: Library, changed: Iterable[int] | None = None) -> int:
 
     `changed`: the photos that are new, changed or gone since the last time; None looks at all.
     """
-    ids = None if changed is None else set(changed)
+    if changed is None or _unfinished(library).exists():
+        return _write(library, None)  # (the last time was cut off before it came here)
+    return _write(library, set(changed))
+
+
+def _write(library: Library, ids: set[int] | None) -> int:
     data = library.gallery / "data"
     before = _marks(library)
     written = 0
@@ -64,7 +72,37 @@ def write(library: Library, changed: Iterable[int] | None = None) -> int:
     written += write_text(data / "manifest.js", _call("manifest", manifest))
     written += _write_page(library, count)
     _tidy(library, {number for number, _ in pieces})
+    _unfinished(library).unlink(missing_ok=True)
     return written
+
+
+def _unfinished(library: Library) -> Path:
+    return library.gallery / "unfinished"
+
+
+@dataclass
+class Changes:
+    """The photos that changed, and whether an earlier time was cut off, so that others may have."""
+
+    photos: set[int]
+    cut_off: bool
+
+    def __bool__(self) -> bool:
+        return self.cut_off or bool(self.photos)
+
+
+@contextmanager
+def keeping(library: Library) -> Iterator[Changes]:
+    """While the photos change: note those that do. The gallery's files follow at the end, also when
+    it ends early; and after a power cut, at the end of the next time."""
+    mark = _unfinished(library)
+    changes = Changes(set(), cut_off=mark.exists())
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.touch()
+    try:
+        yield changes
+    finally:
+        _write(library, None if changes.cut_off else changes.photos)
 
 
 def _call(name: str, *values: Any) -> str:

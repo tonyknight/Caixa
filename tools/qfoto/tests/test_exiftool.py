@@ -63,6 +63,8 @@ def test_an_answer_that_cannot_be_understood_is_asked_for_one_by_one(
 
 def test_one_that_stopped_says_so() -> None:
     with Exiftool() as tool:
+        tool.run(["-ver"])
+        assert tool._process is not None
         tool._process.kill()
         tool._process.wait()
         with pytest.raises(QfotoError, match="exiftool stopped"):

@@ -19,7 +19,7 @@ from itertools import count, islice
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from qfoto import config, convert, metadata, naming, rows, thumbnails, video
+from qfoto import config, convert, faces, index, metadata, naming, rows, thumbnails, video
 from qfoto import source as sources
 from qfoto.database import now
 from qfoto.errors import QfotoError
@@ -114,11 +114,16 @@ def take_in(
     """Take in every photo and video of a folder. `move` is the library's own setting unless said."""
     find()
     intake = _Intake(library.root, library.config, library.database, move)
-    try:
-        intake.empty_incoming()
-        return intake.run(Path(source), workers, progress, cancelled)
-    finally:
-        intake.empty_incoming()
+    with index.keeping(library) as changes:
+        intake.changed = changes.photos
+        try:
+            intake.empty_incoming()
+            result = intake.run(Path(source), workers, progress, cancelled)
+        finally:
+            intake.empty_incoming()
+        if changes:
+            faces.refresh(library, workers=workers)
+    return result
 
 
 def dry_run(
@@ -162,6 +167,7 @@ class _Intake:
         self.incoming = root / FOLDER / INCOMING
         self.ffmpeg = video.find()
         self.numbers = count(1)
+        self.changed: set[int] = set()  # the photos written, for the gallery
         self.here: dict[str, _Known] = {}  # by original fingerprint, and by what the file is now
         self.gone: dict[str, int] = {}  # photos that are missing, by the same
         self.paths: set[str] = set()  # every path in the database, without regard to case
@@ -451,6 +457,7 @@ class _Intake:
         rows.set_reading(database, photo_id, one.reading, moment)
         rows.set_sidecars(database, self.root, photo_id, sidecars)
         self._place_thumbnails(one, path, photo_id)
+        self.changed.add(photo_id)
         return photo_id
 
     def _place_thumbnails(self, one: _Ready, path: str, photo_id: int) -> None:

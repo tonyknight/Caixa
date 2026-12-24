@@ -39,7 +39,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Drawing the two thumbnails, and a video's still
 Files: `src/qfoto/thumbnails.py`, `src/qfoto/pictures.py`, `src/qfoto/convert.py` (a RAW's picture), `src/qfoto/video.py`, `tests/test_thumbnails.py`.
@@ -54,7 +54,7 @@ Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`, `node -
 ### T03: Face pictures
 Files: `src/qfoto/faces.py`, `src/qfoto/intake.py`, `tests/test_faces.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ## Completion report
 

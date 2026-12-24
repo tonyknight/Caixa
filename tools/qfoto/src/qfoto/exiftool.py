@@ -54,34 +54,39 @@ class Exiftool:
     """One running exiftool, for one worker."""
 
     def __init__(self) -> None:
-        # In UTC, so that a video's time, which is in UTC, is not moved to this computer's zone.
+        self._process: subprocess.Popen[bytes] | None = None  # started when it is first needed
         self._files = ExitStack()
-        config = resources.files("qfoto").joinpath("data/exiftool.config")
-        self._config = self._files.enter_context(resources.as_file(config))
-        environment = {**os.environ, "TZ": "UTC0", "LC_ALL": "C", "LANG": "C"}
-        self._process = subprocess.Popen(
-            [
-                *(find(), "-config", str(self._config), "-stay_open", "True", "-@", "-"),
-                *("-common_args", "-charset", "filename=utf8"),
-            ],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=environment,
-        )
         self._said: queue.Queue[bytes] = queue.Queue()
-        threading.Thread(target=self._listen, daemon=True).start()
         self._number = 0
 
-    def _listen(self) -> None:
-        assert self._process.stderr is not None
-        for line in self._process.stderr:
+    def _started(self) -> subprocess.Popen[bytes]:
+        if self._process is None:
+            config = resources.files("qfoto").joinpath("data/exiftool.config")
+            config_path = self._files.enter_context(resources.as_file(config))
+            # In UTC, so that a video's time, which is in UTC, is not moved to this computer's zone.
+            environment = {**os.environ, "TZ": "UTC0", "LC_ALL": "C", "LANG": "C"}
+            self._process = subprocess.Popen(
+                [
+                    *(find(), "-config", str(config_path), "-stay_open", "True", "-@", "-"),
+                    *("-common_args", "-charset", "filename=utf8"),
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=environment,
+            )
+            threading.Thread(target=self._listen, args=(self._process,), daemon=True).start()
+        return self._process
+
+    def _listen(self, process: subprocess.Popen[bytes]) -> None:
+        assert process.stderr is not None
+        for line in process.stderr:
             self._said.put(line)
         self._said.put(b"")
 
     def run(self, words: Iterable[str]) -> tuple[bytes, str]:
         """Do one request: what exiftool wrote, and what it said was wrong."""
-        process = self._process
+        process = self._started()
         assert process.stdin is not None and process.stdout is not None
         self._number += 1
         ready = f"{{ready{self._number}}}"
@@ -139,6 +144,8 @@ class Exiftool:
 
     def close(self) -> None:
         process = self._process
+        if process is None:
+            return
         try:
             assert process.stdin is not None
             process.stdin.write(b"-stay_open\nFalse\n")
