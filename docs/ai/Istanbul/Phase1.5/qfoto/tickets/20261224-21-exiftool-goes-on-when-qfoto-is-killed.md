@@ -3,10 +3,10 @@ id: 20261224-21-exiftool-goes-on-when-qfoto-is-killed
 title: exiftool goes on when qfoto is killed
 type: bug
 priority: high
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on: []
@@ -21,9 +21,9 @@ memory. Nothing a user's library holds is touched by it.
 
 ## Acceptance criteria
 
-- [ ] Every exiftool ends within seconds of qfoto being killed, whatever killed it.
-- [ ] An exiftool that is working, or waiting for work while qfoto lives, is not disturbed.
-- [ ] After the whole test suite no exiftool is left.
+- [x] Every exiftool ends within seconds of qfoto being killed, whatever killed it.
+- [x] An exiftool that is working, or waiting for work while qfoto lives, is not disturbed.
+- [x] After the whole test suite no exiftool is left.
 
 ## Context
 
@@ -37,7 +37,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: exiftool looks whether qfoto is still there
@@ -47,10 +47,16 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** each exiftool looks every second whether the qfoto that started it is still there, and ends when it is not.
+- **Files:** `src/qfoto/data/exiftool.config`, `tests/test_exiftool.py`.
+- **Errors:** the fault itself; it had been slowing this computer while other tickets were built and measured.
+- **Verify:** `python -m pytest -q tests`: 422 passed; `python -m mypy`: no issues; no exiftool left afterwards (before: 700 after some hours of work). The new tests failed before the change, for `SIGKILL` and `SIGTERM` both.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, one minor.**
+
+- *Minor:* on Windows it is written the same way but has not been tried there.
 
 ## Notes
 
