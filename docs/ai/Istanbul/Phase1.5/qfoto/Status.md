@@ -11,7 +11,7 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 5/7
 - **20261224-08-jpegs-from-heic-raw-and-tiff** JPEGs from HEIC, RAW and TIFF [medium]
-  - checkboxes: 0/8
+  - checkboxes: 1/8
 
 ## Blocked (11)
 

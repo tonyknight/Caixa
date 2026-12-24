@@ -43,7 +43,7 @@ Current task: T01
 ### T01: Upright pictures, and regions that turn with them
 Files: `src/qfoto/pictures.py` (opening any photo upright), `src/qfoto/regions.py`, `tests/test_pictures.py`, `tests/test_regions.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T02: A JPEG that can stand alone
 Files: `src/qfoto/convert.py`, `src/qfoto/data/exiftool.config` (the fingerprint's XMP name), `src/qfoto/exiftool.py`, `src/qfoto/intake.py`, `tests/test_convert.py`, `tests/test_intake.py`.
