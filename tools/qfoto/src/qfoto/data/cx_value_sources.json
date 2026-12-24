@@ -1,0 +1,20 @@
+{
+  "about": "Which tag feeds which column, and in what order (qfoto Schema, section 6). Names are exiftool's.",
+  "dates": [
+    {"date": "EXIF:DateTimeOriginal", "fraction": "EXIF:SubSecTimeOriginal", "offset": "EXIF:OffsetTimeOriginal"},
+    {"date": "EXIF:CreateDate", "fraction": "EXIF:SubSecTimeDigitized", "offset": "EXIF:OffsetTimeDigitized"},
+    {"date": "IPTC:DateCreated", "time": "IPTC:TimeCreated"},
+    {"date": "XMP-exif:DateTimeOriginal"},
+    {"date": "XMP-photoshop:DateCreated"},
+    {"date": "XMP-xmp:CreateDate"},
+    {"date": "XMP-acdsee:DateTime"}
+  ],
+  "video_dates": [
+    {"date": "Keys:CreationDate"},
+    {"date": "ItemList:ContentCreateDate"},
+    {"date": "UserData:DateTimeOriginal"},
+    {"date": "QuickTime:CreateDate", "utc": true, "zone": "QuickTime:TimeZone"},
+    {"date": "EXIF:DateTimeOriginal", "fraction": "EXIF:SubSecTimeOriginal", "offset": "EXIF:OffsetTimeOriginal"},
+    {"date": "XMP-exif:DateTimeOriginal"}
+  ]
+}

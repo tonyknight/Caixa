@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
 PATTERN = re.compile(
@@ -126,10 +126,18 @@ def parse_iptc(date: object, time: object) -> Date | None:
 
 def in_zone(date: Date, zone: str) -> Date:
     """A moment given in UTC, as the clocks of a time zone showed it."""
-    moment = datetime.fromisoformat(date.whole).replace(tzinfo=timezone.utc)
-    local = moment.astimezone(ZoneInfo(zone))
-    gone = local.utcoffset() or timedelta()
-    minutes = round(gone.total_seconds() / 60)
+    return _moved(date, ZoneInfo(zone))
+
+
+def at_offset(date: Date, offset: str) -> Date:
+    """A moment given in UTC, as clocks at an offset such as `+02:00` showed it."""
+    gone = timedelta(hours=int(offset[1:3]), minutes=int(offset[4:]))
+    return _moved(date, timezone(-gone if offset[0] == "-" else gone))
+
+
+def _moved(date: Date, zone: tzinfo) -> Date:
+    local = datetime.fromisoformat(date.whole).replace(tzinfo=timezone.utc).astimezone(zone)
+    minutes = round((local.utcoffset() or timedelta()).total_seconds() / 60)
     return replace(
         date,
         year=local.year,
@@ -137,6 +145,6 @@ def in_zone(date: Date, zone: str) -> Date:
         day=local.day,
         hour=local.hour,
         minute=local.minute,
-        second=local.second,
+        second=None if date.second is None else local.second,
         offset=f"{'-' if minutes < 0 else '+'}{abs(minutes) // 60:02}:{abs(minutes) % 60:02}",
     )
