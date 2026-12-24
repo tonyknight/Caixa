@@ -38,7 +38,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Smart albums and albums in the database, and in a file
 Files: `src/qfoto/albums.py`, `album_changes.py`, `index.py`, `rebuild.py`, `scan.py`, `intake.py`, `cli.py`, `tests/test_albums.py`, `tests/test_index.py`
@@ -56,7 +56,7 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' && node --test 'tool
 Files: `tests/speed/measure.mjs`, `tests/big_library.py`
 The longest pause while thirty smart albums are counted, with the targets of scrolling (50 and 150 ms).
 Verify: `node tests/speed/measure.mjs <big library>`
-- [ ] done
+- [x] done
 
 ## Completion report
 

@@ -14,6 +14,8 @@ const TARGETS = {
   "The photos after a change of the query": [100, 300],
   "The same, the longest of seven": null, // the first word, when it is typed before all is ready
   "The left panel's counts after it": null,
+  "Longest pause while smart albums are counted": [50, 150],
+  "All thirty of them counted, at rest": null,
   "The next photo, from its neighbour": [100, 300],
 };
 const [folder] = process.argv.slice(2).filter((word) => !word.startsWith("--"));
@@ -89,6 +91,28 @@ async function change() {
   return [photos, counts];
 }
 
+/** Scrolls while the smart albums are counted, for 200 frames, and says how long the longest took;
+ * then lets them be counted again in peace, and says how long that took. */
+async function count() {
+  const { albums } = qfoto.gallery;
+  const again = () => (albums.counts.clear(), albums.count());
+  const s = document.querySelector(".grid");
+  s.scrollTop = s.scrollHeight * 0.4;
+  let longest = 0;
+  let last = await new Promise(requestAnimationFrame);
+  for (let k = 0; k < 200; k++) {
+    if (k === 0 || albums.counts.size === 30) again();
+    s.scrollTop += 60;
+    const now = await new Promise(requestAnimationFrame);
+    longest = Math.max(longest, now - last);
+    last = now;
+  }
+  const from = performance.now();
+  again();
+  while (albums.counts.size < 30) await new Promise((done) => setTimeout(done, 20));
+  return [longest, performance.now() - from];
+}
+
 /** Goes from one photo to the next, and says how long until it is on the screen: the middle of nine.
  * (The files themselves are not in a made-up library: what is measured is the large thumbnail.) */
 async function next() {
@@ -118,6 +142,9 @@ async function once(slow) {
   took["The photos after a change of the query"] = middle(photos);
   took["The same, the longest of seven"] = Math.max(...photos);
   took["The left panel's counts after it"] = middle(counts);
+  await page.evaluate(() => qfoto.gallery.go({ q: "" }));
+  await page.waitForTimeout(1000);
+  [took["Longest pause while smart albums are counted"], took["All thirty of them counted, at rest"]] = await page.evaluate(count);
   took["The next photo, from its neighbour"] = middle(await page.evaluate(next));
   await page.context().close();
   return took;
