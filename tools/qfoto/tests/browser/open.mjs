@@ -51,6 +51,18 @@ export async function library({ photos = 3000, pictures = 3, family = false } = 
   const root = join(folder, "Our photos #1");
   if (family) python("-c", IMPORT, join(folder, "family"), root);
   else python("tests/big_library.py", root, "--photos", String(photos), "--pictures", String(pictures));
+  const visits = await opened(root);
+  return {
+    ...visits,
+    async close() {
+      await visits.close();
+      rmSync(folder, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Ways to visit a library that is there. */
+export async function opened(root) {
   const browser = await browserOf();
   const servers = [];
   return {
@@ -76,7 +88,6 @@ export async function library({ photos = 3000, pictures = 3, family = false } = 
     async close() {
       for (const server of servers) server.kill();
       await browser.close();
-      rmSync(folder, { recursive: true, force: true });
     },
     /** Open the gallery, from its folder or as it is served. The page must never complain, nor ask for
      * anything from elsewhere. */

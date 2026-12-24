@@ -5,6 +5,7 @@
   const qfoto = root.qfoto;
   const { make } = qfoto;
   const DATA = ".qfoto/gallery/data";
+  const narrow = () => root.matchMedia("(max-width: 900px)").matches;
 
   class Gallery {
     constructor(store, said, albums, parts) {
@@ -271,11 +272,14 @@
       });
       this.mapping.addEventListener("click", () => this.go({ view: this.state.view === "map" ? "photos" : "map" }));
       order.addEventListener("click", () => this.go({ order: this.state.order === "oldest" ? "newest" : "oldest" }));
-      this.hiding([this.left], this.panel.element, "left", root.innerWidth > 900);
+      this.uncover = []; // each hides a panel that lies over the photos, and says whether it did
+      this.hiding([this.left], this.panel.element, "left", true);
       this.about = this.hiding([this.right, this.detail.about], this.info.element, "right", root.innerWidth > 1200, () => this.info.stale && this.info.show());
     }
 
-    /** Buttons that hide a panel; the gallery remembers. What comes back does the same as a click. */
+    /** Buttons that hide a panel; the gallery remembers. What comes back does the same as a click.
+     * In a narrow window (as in gallery.css) a panel lies over the photos: it is hidden at first, and
+     * again with Escape or once something in it is chosen. */
     hiding(buttons, panel, name, usually, then = () => {}) {
       const set = (shown) => {
         panel.hidden = !shown;
@@ -284,10 +288,18 @@
       };
       const turn = () => {
         set(panel.hidden);
-        qfoto.remember(name, !panel.hidden);
+        if (!narrow()) qfoto.remember(name, !panel.hidden);
       };
-      set(qfoto.remember(name) ?? usually);
+      set(!narrow() && (qfoto.remember(name) ?? usually));
       for (const button of buttons) button.addEventListener("click", turn);
+      panel.addEventListener("click", (event) => {
+        if (narrow() && !event.defaultPrevented && event.target.closest("a")) set(false);
+      });
+      this.uncover.push(() => {
+        const over = narrow() && !panel.hidden;
+        if (over) set(false);
+        return over;
+      });
       return turn;
     }
 
@@ -305,6 +317,7 @@
     /** Whether the key meant something. */
     keys(event) {
       if (event.key === "i" || event.key === "I") return this.about(), true;
+      if (event.key === "Escape" && this.uncover.map((hide) => hide()).some(Boolean)) return true;
       if (this.detail.shown) return this.detail.key(event);
       if (event.key === "/") return this.box.input.focus(), true;
       if (event.target.closest(".left, .right, .bar") && event.key !== "Escape") return false;

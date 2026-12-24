@@ -70,6 +70,29 @@ test("every control has a name", async () => {
   }
 });
 
+test("a screen reader meets the photos on the screen, in their order, and no others", async () => {
+  const page = await made.open("", { at, viewport: { width: 1000, height: 600 } });
+  const read = async () => {
+    const { nodes } = await session.send("Accessibility.getFullAXTree");
+    return nodes.filter((node) => !node.ignored && node.role?.value === "link" && /^(Photo|Video), /.test(node.name?.value)).map((node) => node.name.value);
+  };
+  const session = await page.context().newCDPSession(page);
+  const there = () => page.evaluate(() => {
+    const { grid } = qfoto.gallery;
+    return [...grid.drawn.keys()].sort((a, b) => a - b).map((place) => grid.label(grid.rows[place]));
+  });
+  for (const act of [() => page.mouse.move(600, 300), () => page.mouse.wheel(0, 900), () => page.mouse.wheel(0, -500), () => page.evaluate(() => qfoto.gallery.go({ q: 'person:"Ana Silva"' }))]) {
+    await act();
+    await page.waitForTimeout(500);
+    const now = await there();
+    assert.ok(now.length > 5);
+    assert.deepEqual(await read(), now);
+    // Tab leads to one of them, which is seen.
+    const [box, ...more] = await page.locator('.photo[tabindex="0"]').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
+    assert.ok(more.length === 0 && box.top >= 40 && box.bottom <= 600, JSON.stringify([box, more]));
+  }
+});
+
 /** Every text that stands out too little from what is behind it: `text: contrast`. */
 function faint() {
   const numbers = (color) => {

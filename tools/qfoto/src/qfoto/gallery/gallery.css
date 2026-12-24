@@ -138,6 +138,8 @@ button.entry { width: 100%; border: 0; background: none; text-align: left; curso
   .bar { flex-wrap: wrap; height: auto; padding-block: .4rem; }
   .searching { flex-basis: calc(100% - 4rem); }
   .bar .count { flex: 1; }
+  .size { flex: 1 1 2.4rem; max-width: 5rem; }
+  .size input { width: 100%; }
 }
 
 /* The panel on the right: what is known about the chosen photo. */

@@ -72,7 +72,7 @@ at the side. With the network off, and with no scripts.
 
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T03: Speed once more, and every acceptance criterion
 

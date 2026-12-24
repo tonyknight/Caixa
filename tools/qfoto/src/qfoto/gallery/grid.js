@@ -188,6 +188,10 @@
       this.wanted = fast ? [] : wanted;
       this.askFor();
       while (this.spare.length > this.drawn.size) this.spare.pop().remove();
+      if (this.refocus && this.drawn.has(this.chosen)) {
+        this.refocus = false;
+        if (root.document.activeElement === this.scroller) this.focus();
+      }
       this.resting = setTimeout(() => this.rest(), RESTED);
     }
 
@@ -217,16 +221,17 @@
       photo.className = store.video[row] ? "photo video" : "photo";
       if (place === this.chosen) photo.classList.add("chosen");
       if (this.picked.has(row)) photo.classList.add("picked");
-      photo.tabIndex = place === Math.max(0, this.chosen) ? 0 : -1;
+      photo.tabIndex = place === this.chosen ? 0 : -1;
       photo.href = `#photo=${store.mark(row)}`;
       photo.setAttribute("aria-label", this.label(row));
+      photo.removeAttribute("aria-hidden");
       if (!photo.parentNode) this.photos.append(photo);
       return photo;
     }
 
     blank() {
       const image = qfoto.make("img", { alt: "", decoding: "async", draggable: "false" });
-      const photo = qfoto.make("a", {}, image);
+      const photo = qfoto.make("a", { id: `photo-${(this.made = (this.made ?? 0) + 1)}` }, image);
       photo.image = image;
       image.onload = () => photo.classList.add("here"); // (until then its place is plain)
       image.onerror = () => {
@@ -243,6 +248,13 @@
       photo.larger = null;
       photo.image.removeAttribute("src");
       photo.top = AWAY; // out of sight, to be used again: quicker than taking it out of the page
+      if (root.document.activeElement === photo) {
+        // It will be another photo. The chosen one has the focus again once it is drawn.
+        this.scroller.focus({ preventScroll: true });
+        this.refocus = true;
+      }
+      photo.tabIndex = -1;
+      photo.setAttribute("aria-hidden", "true");
       photo.style.transform = `translate(0, ${AWAY}px)`;
       this.spare.push(photo);
     }
@@ -261,6 +273,11 @@
       this.last.speed = 0;
       this.when.classList.remove("shown");
       this.wanted = [...this.drawn.values()];
+      // In the page the photos are in no order, as each element is used again. A screen reader has them
+      // in the order they are seen.
+      const inOrder = [...this.drawn.keys()].sort((a, b) => a - b).map((place) => this.drawn.get(place).id);
+      this.photos.setAttribute("aria-owns", inOrder.join(" "));
+      this.reachable();
       this.askFor();
       const enough = this.said.small * 1.2;
       const onScreen = (photo) => {
@@ -319,9 +336,19 @@
     mark(place) {
       this.drawn.get(this.chosen)?.classList.remove("chosen");
       this.chosen = place;
-      const at = Math.max(0, place);
-      for (const [k, photo] of this.drawn) photo.tabIndex = k === at ? 0 : -1;
       this.drawn.get(place)?.classList.add("chosen");
+      this.reachable();
+    }
+
+    /** Tab leads to one photo, and the arrows from there: the chosen one, or where that is not in the
+     * page, the first that is seen whole. */
+    reachable() {
+      const { layout, drawn } = this;
+      if (!drawn.size) return;
+      let line = qfoto.lineAt(layout, this.y);
+      if (layout.top[line] < this.y - MARGIN && line + 1 < layout.lines) line += 1;
+      const at = drawn.has(this.chosen) ? this.chosen : layout.first[line];
+      for (const [place, photo] of drawn) photo.tabIndex = place === at ? 0 : -1;
     }
 
     // --- selecting several ---
