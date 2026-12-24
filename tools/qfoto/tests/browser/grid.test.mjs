@@ -7,8 +7,8 @@ let made;
 before(async () => (made = await library()));
 after(() => made?.close());
 
-const inPage = (page) => page.locator(".photo").count();
-const settled = (page) => page.waitForFunction(() => [...document.images].length && [...document.images].every((i) => i.complete && i.naturalWidth));
+const inPage = (page) => page.evaluate(() => qfoto.gallery.grid.drawn.size);
+const settled = (page) => page.waitForFunction(() => { const all = [...qfoto.gallery.grid.drawn.values()]; return all.length && all.every((p) => p.classList.contains("here")); });
 
 test("the newest photos are on the screen, at their own proportions", async () => {
   const page = await made.open();
@@ -16,7 +16,7 @@ test("the newest photos are on the screen, at their own proportions", async () =
   assert.match(await page.locator(".count").textContent(), /^3,000 photos$/);
   const photos = await page.evaluate(() => {
     const { store, grid } = qfoto.gallery;
-    return [...document.querySelectorAll(".photo")].map((p) => {
+    return [...grid.drawn.values()].sort((a, b) => a.place - b.place).map((p) => {
       const box = p.getBoundingClientRect();
       return { place: p.place, date: store.date[grid.rows[p.place]], off: Math.abs(box.width / box.height - p.image.naturalWidth / p.image.naturalHeight) };
     });
@@ -49,6 +49,7 @@ test("wherever the page is scrolled, only what is near the screen is in it", asy
     // (the gaps between photos, and at the end a last line that may be short)
     assert.ok(empty <= (part === 1 ? 40 : 14), `${empty} empty at ${part}`);
   }
+  assert.ok((await page.locator(".photo").count()) < 260); // with those kept to be used again
   assert.deepEqual(page.complaints, []);
 });
 
@@ -107,11 +108,10 @@ test("until a photo is there its place is plain: no broken picture", async () =>
   await settled(page);
   const seen = await page.evaluate(() => {
     qfoto.gallery.grid.scrollTo(30000);
-    return [...document.querySelectorAll(".photo img")].filter((i) => !i.naturalWidth && getComputedStyle(i).visibility !== "hidden").length;
+    return [...qfoto.gallery.grid.drawn.values()].map((p) => p.image).filter((i) => !i.naturalWidth && getComputedStyle(i).visibility !== "hidden").length;
   });
   assert.equal(seen, 0);
   await settled(page);
-  assert.equal(await page.locator(".photo:not(.here)").count(), 0);
 });
 
 test("oldest first", async () => {

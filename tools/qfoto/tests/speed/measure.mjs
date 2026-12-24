@@ -1,0 +1,99 @@
+// How fast the gallery is with a very large library, on a fast computer and on one six times slower.
+//
+//   node tests/speed/measure.mjs <Master Folder> [--json]
+//
+// Make the library first: python tests/big_library.py <Master Folder>
+// It fails when a target of the Requirements (R4) is missed. The numbers are the middle of three tries.
+import { browserOf, visit } from "../browser/open.mjs";
+
+const TARGETS = {
+  "First photos on the screen": [1000, 3000],
+  "Longest pause while scrolling": [50, 150],
+  "Longest pause in flicks of 50,000 pixels/s": null, // told, without a target
+  "A full screen of photos after a jump": [300, 900],
+};
+const [folder] = process.argv.slice(2).filter((word) => !word.startsWith("--"));
+const browser = await browserOf();
+
+/** Runs in the page before anything else: notes when the first screen of photos has been drawn. */
+function watch() {
+  const look = () => {
+    const seen = [...document.querySelectorAll(".photo")].filter((p) => p.getBoundingClientRect().top < innerHeight);
+    if (seen.length > 5 && seen.every((p) => p.classList.contains("here"))) window.firstPhotos = performance.now();
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+/** Scrolls by `step(k)` for `frames` frames, and says how long the longest took. */
+async function scroll([kind, frames]) {
+  const s = document.querySelector(".grid");
+  const steps = {
+    steady: () => (s.scrollTop += 60), // about 3,600 pixels a second
+    race: (k) => (s.scrollTop += k % 50 < 25 ? 900 : 150), // flicks of 50,000 pixels a second
+  };
+  s.scrollTop = s.scrollHeight * 0.2;
+  await new Promise((done) => setTimeout(done, 400));
+  let longest = 0;
+  let last = await new Promise(requestAnimationFrame);
+  for (let k = 0; k < frames; k++) {
+    steps[kind](k);
+    const now = await new Promise(requestAnimationFrame);
+    longest = Math.max(longest, now - last);
+    last = now;
+  }
+  return longest;
+}
+
+/** Jumps to places far apart, and says how long the screen took to fill: the middle of five. */
+async function jump() {
+  const s = document.querySelector(".grid");
+  const took = [];
+  for (const part of [0.83, 0.31, 0.62, 0.12, 0.47]) {
+    const from = performance.now();
+    s.scrollTop = part * s.scrollHeight;
+    for (let full = false; !full; ) {
+      if (performance.now() > from + 10000) throw new Error("the screen never filled");
+      await new Promise(requestAnimationFrame);
+      const seen = [...document.querySelectorAll(".photo")].filter((p) => {
+        const box = p.getBoundingClientRect();
+        return box.bottom > 60 && box.top < innerHeight;
+      });
+      full = seen.length > 5 && performance.now() > from + 40 && seen.every((p) => p.classList.contains("here"));
+    }
+    took.push(performance.now() - from);
+  }
+  return took.sort((a, b) => a - b)[2];
+}
+
+async function once(slow) {
+  const page = await visit(browser, folder, { slow, before: watch });
+  await page.waitForFunction(() => window.firstPhotos, null, { polling: 50 });
+  const took = { "First photos on the screen": await page.evaluate(() => window.firstPhotos) };
+  took["Longest pause while scrolling"] = await page.evaluate(scroll, ["steady", 200]);
+  took["Longest pause in flicks of 50,000 pixels/s"] = await page.evaluate(scroll, ["race", 200]);
+  took["A full screen of photos after a jump"] = await page.evaluate(jump);
+  await page.context().close();
+  return took;
+}
+
+const middle = (values) => values.toSorted((a, b) => a - b)[values.length >> 1];
+const found = {};
+for (const [column, slow] of [[0, 1], [1, 6]]) {
+  const tries = [];
+  for (let k = 0; k < 3; k++) tries.push(await once(slow));
+  for (const name of Object.keys(tries[0])) (found[name] ??= [])[column] = Math.round(middle(tries.map((t) => t[name])));
+}
+await browser.close();
+
+if (process.argv.includes("--json")) console.log(JSON.stringify(found));
+else {
+  console.log(`${"milliseconds".padEnd(46)}fast (target)      slowed 6 times (target)`);
+  for (const [name, [fast, slowed]] of Object.entries(found)) {
+    const [a, b] = TARGETS[name] ?? ["none", "none"];
+    console.log(`${name.padEnd(46)}${`${fast} (${a})`.padEnd(19)}${slowed} (${b})`);
+  }
+}
+const missed = Object.entries(found).filter(([name, took]) => took.some((t, k) => t > (TARGETS[name]?.[k] ?? Infinity)));
+for (const [name] of missed) console.error(`Missed: ${name}`);
+process.exitCode = missed.length ? 1 : 0;
