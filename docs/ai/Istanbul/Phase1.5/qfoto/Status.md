@@ -6,19 +6,21 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (1)
+## In progress (2)
 
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 5/7
+- **20261224-19-every-mode-end-to-end** Every mode, end to end [medium]
+  - checkboxes: 0/9
 
 ## Blocked (1)
 
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - depends on: 20261224-05-the-speed-trial, 20261224-19-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (1)
+## Up next (0)
 
-- **20261224-19-every-mode-end-to-end** Every mode, end to end [medium]
+_No actionable todo tickets._
 
 ## Recently completed (last 10 of 18)
 
@@ -35,5 +37,5 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 
 ## Stats
 
-- Total: 21 tickets · 18 done · 2 todo · 1 in-progress · 0 blocked
+- Total: 21 tickets · 18 done · 1 todo · 2 in-progress · 0 blocked
 - By type: 17 feature · 2 chore · 1 spike · 1 bug

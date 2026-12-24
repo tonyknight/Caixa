@@ -1,13 +1,13 @@
 ---
 id: 20261224-19-every-mode-end-to-end
-title: "Every mode, end to end"
+title: Every mode, end to end
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261224-11-scan-and-rebuild
@@ -38,12 +38,52 @@ R15, and all acceptance criteria.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+The gallery as every reader meets it: from the folder and served, light and dark, on a small laptop, and
+by keyboard and screen reader alone; then the whole list of acceptance criteria, each with its test.
+
+### T01: For the keyboard and the screen reader
+
+Files: `tests/browser/access.test.mjs`, `src/qfoto/gallery/*.js`, `gallery.css`
+
+In every view, light and dark: each control has a name and a role, text stands out enough (4.5 to 1, or
+3 to 1 when large; controls and the focus 3 to 1), the focus is always seen, and Tab goes through the
+page in its order without being caught. The whole of a visit is done with the keys alone. An outside
+checker (axe-core, not added to the repository) is run over the same views once.
+
+Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
+
+- [ ] done
+
+### T02: Every mode, end to end
+
+Files: `tests/browser/modes.test.mjs`
+
+From a folder of made-up photos, with the `qfoto` command: import, open, scan, open again. One walk
+through all the gallery does, from the folder, served and served read-only, each in light and dark and at
+the width of a small laptop and of a large screen: no error, no request to anywhere else, nothing cut off
+at the side. With the network off, and with no scripts.
+
+Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
+
+- [ ] done
+
+### T03: Speed once more, and every acceptance criterion
+
+Files: this ticket
+
+The speed targets at 200,000 photos, now that everything is there. Each acceptance criterion of the
+Requirements with the test that shows it, in the notes below; what has none gets one.
+
+Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
+
+- [ ] done
 
 ## Completion report
 
