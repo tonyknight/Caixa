@@ -31,42 +31,57 @@ that opens in any browser **with nothing running and nothing installed**.
 
 ## Install
 
-You need three things: **Python 3.10 or newer**, **[exiftool](https://exiftool.org)**, which reads what
-photos say about themselves, and, to have pictures of your videos in the gallery,
-**[FFmpeg](https://ffmpeg.org)**.
-
-On a Mac, with [Homebrew](https://brew.sh):
+**From a checkout,** on a Mac with [Homebrew](https://brew.sh), or on Debian or Ubuntu:
 
 ```bash
-brew install pipx exiftool ffmpeg
+git clone https://github.com/tonyknight/qfoto.git && cd qfoto
 ```
-
-On Debian or Ubuntu:
 
 ```bash
-sudo apt install pipx libimage-exiftool-perl ffmpeg
+./tools/install.sh
 ```
 
-Then, on either:
+It installs what is missing and puts qfoto in `.venv`, inside the checkout. In each new Terminal window, turn
+that on from the same folder:
 
 ```bash
-pipx install "qfoto[raw] @ git+https://github.com/tonyknight/qfoto"
+source .venv/bin/activate
 ```
 
-The `[raw]` part develops camera RAW files that have no full-size JPEG inside; leave it out if you have
-none. qfoto is developed and tested on Linux, and made for macOS too. On Windows it is untried:
-`winget install OliverBetz.ExifTool` brings exiftool.
+**Or as a program of its own,** there in every window. On a Mac:
+
+```bash
+brew install pipx python@3.14 exiftool ffmpeg
+```
+
+```bash
+pipx install --python python3.14 "qfoto[raw] @ git+https://github.com/tonyknight/qfoto"
+```
+
+What it needs: **Python 3.10 to 3.14** (one of its parts has no ready-made package for 3.15 yet);
+**[exiftool](https://exiftool.org)**, which reads what photos say about themselves; and, to have pictures of
+your videos in the gallery, **[FFmpeg](https://ffmpeg.org)**. The `[raw]` part develops camera RAW files that
+have no full-size JPEG inside. qfoto is developed and tested on Linux, and made for macOS too. On Windows it
+is untried: `winget install OliverBetz.ExifTool` brings exiftool.
 
 ## Your first library
 
-Choose a folder of photos, and a new folder for the library: the **Master Folder**. First see what would
-happen. This writes nothing:
+```bash
+qfoto
+```
+
+It asks what you want to do, where the library should be, where the photos are, and whether to copy or move
+them. It then says what it is about to do, and starts when you say so. You can also have it only show what
+would happen.
+
+The library is one folder: the **Master Folder**. Choose a new one. The same can be said in one line, in a
+script too. This writes nothing:
 
 ```bash
 qfoto import ~/Pictures/Camera --to ~/Photos --dry-run
 ```
 
-Then do it:
+And this does it:
 
 ```bash
 qfoto import ~/Pictures/Camera --to ~/Photos
@@ -221,7 +236,7 @@ Python: [Using qfoto from another program](<docs/Using qfoto from another progra
 ## Development
 
 ```bash
-pip install -e ".[dev,raw]"
+./tools/install.sh --dev && source .venv/bin/activate
 ```
 
 ```bash

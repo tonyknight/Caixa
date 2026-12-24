@@ -40,7 +40,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The interview
 Files: `src/qfoto/interview.py`, `src/qfoto/cli.py`, `src/qfoto/library.py`, `tests/test_interview.py`; the Requirements (D28).
@@ -50,7 +50,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T02: Set up in the checkout, and the README
 Files: `tools/install.sh`, `README.md`, `tests/test_install.py`; the testing guide.
 Verify: the same, and a real installation from a fresh clone.
-- [ ] done
+- [x] done
 
 ## Completion report
 
