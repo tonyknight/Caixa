@@ -6,15 +6,12 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (1)
+## In progress (0)
 
-- **20261224-04-the-index-and-a-bare-gallery** The index and a bare gallery [high]
-  - checkboxes: 3/9
+_No tickets in progress._
 
-## Blocked (15)
+## Blocked (14)
 
-- **20261224-05-the-speed-trial** The speed trial [high]
-  - depends on: 20261224-04-the-index-and-a-bare-gallery (not yet marked blocked)
 - **20261224-07-import-copy-move-duplicates-and-the-log** Import: copy, move, duplicates and the log [medium]
   - depends on: 20261224-06-dates-names-and-collisions (not yet marked blocked)
 - **20261224-08-jpegs-from-heic-raw-and-tiff** JPEGs from HEIC, RAW and TIFF [medium]
@@ -44,17 +41,19 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - depends on: 20261224-05-the-speed-trial, 20261224-19-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (1)
+## Up next (2)
 
+- **20261224-05-the-speed-trial** The speed trial [high]
 - **20261224-06-dates-names-and-collisions** Dates, names and collisions [medium]
 
-## Recently completed (last 3 of 3)
+## Recently completed (last 4 of 4)
 
 - **20261224-01-a-place-of-its-own-for-qfoto** A place of its own for qfoto (closed 2026-12-24)
 - **20261224-02-made-up-photos-a-small-family-and-a-very-large** Made-up photos: a small family and a very large library (closed 2026-12-24)
 - **20261224-03-the-database-and-the-settings** The database and the settings (closed 2026-12-24)
+- **20261224-04-the-index-and-a-bare-gallery** The index and a bare gallery (closed 2026-12-24)
 
 ## Stats
 
-- Total: 20 tickets · 3 done · 16 todo · 1 in-progress · 0 blocked
+- Total: 20 tickets · 4 done · 16 todo · 0 in-progress · 0 blocked
 - By type: 17 feature · 2 chore · 1 spike

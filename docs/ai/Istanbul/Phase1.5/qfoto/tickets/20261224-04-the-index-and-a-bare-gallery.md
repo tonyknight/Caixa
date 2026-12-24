@@ -3,10 +3,10 @@ id: 20261224-04-the-index-and-a-bare-gallery
 title: The index and a bare gallery
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on:
@@ -21,12 +21,12 @@ folder, drawing only the photos on the screen. No panels yet.
 
 ## Acceptance criteria
 
-- [ ] `index.html` at the root of the Master Folder opens from the folder and shows the photos at their own proportions, newest first, with a slider for their size.
-- [ ] Only the photos near the screen are in the page, wherever it is scrolled.
-- [ ] A photo's full metadata is not in the index, but in pieces loaded when asked for.
-- [ ] Writing the index again after a small change rewrites only the pieces that changed.
-- [ ] Nord, light and dark.
-- [ ] The page asks for nothing outside the folder.
+- [x] `index.html` at the root of the Master Folder opens from the folder and shows the photos at their own proportions, newest first, with a slider for their size.
+- [x] Only the photos near the screen are in the page, wherever it is scrolled.
+- [x] A photo's full metadata is not in the index, but in pieces loaded when asked for.
+- [x] Writing the index again after a small change rewrites only the pieces that changed.
+- [x] Nord, light and dark.
+- [x] The page asks for nothing outside the folder.
 
 ## Context
 
@@ -38,7 +38,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: The gallery's data files
@@ -58,10 +58,17 @@ Verify: `node --test 'tools/qfoto/tests/browser/*.test.mjs'`
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** `qfoto.index.write` makes the gallery's files: the photos in pieces of 5,000 (22.6 MB in all for 200,000 photos), full metadata in pieces of 100, and `index.html` at the root, which explains the folder when scripts are off. Writing 200,000 photos takes 7 s, and 0.1 s when one changed; a file that would be the same is not written. The page opens from the folder, shows the photos at their own proportions, newest or oldest first, with a slider for size, and keeps about 100 photos in the page wherever it is scrolled. Nord, light and dark.
+- **Files:** `src/qfoto/words.py`, `index.py`, `thumbnails.py` (the two sizes only), `src/qfoto/gallery/` (`index.html`, `core.js`, `store.js`, `layout.js`, `grid.js`, `gallery.js`, `gallery.css`); `tests/test_index.py`, `tests/photos/words.json`, `tests/gallery/`, `tests/browser/`, `tests/big_library.py`.
+- **Errors:** browsers stop short of a page tall enough for 200,000 large photos, so beyond 8 million pixels the page is shorter than its photos and the grid keeps the difference (tested at 33 million). Photos on their way showed the browser's broken-picture frame; now they appear only when they are there. Lines were always lower than the size asked for; they now go to whichever side is nearer.
+- **Verify:** `python -m pytest -q tests`: 76 passed; `python -m mypy`: no issues; `node --test` for `tests/gallery` and `tests/browser`: 13 passed; screenshots in light and dark looked at.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, two minors.**
+
+- *Minor:* a Master Folder that already has an `index.html` of its own keeps it, and the gallery is then `qfoto.html`. The Requirements did not foresee this case; no page of the owner's is ever overwritten.
+- *Minor:* keywords that only repeat a level of a photo's nested tags are shown once, as many programs write both.
 
 ## Notes
 
