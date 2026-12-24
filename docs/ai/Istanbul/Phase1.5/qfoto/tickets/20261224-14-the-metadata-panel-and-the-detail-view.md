@@ -48,7 +48,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T02: The detail view, and the keys
 Files: `src/qfoto/gallery/detail.js`, `gallery.js`, `grid.js`, `gallery.css`, `tests/browser/detail.test.mjs`.
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ### T03: Speed measured again, the next photo with it
 Files: `tests/speed/measure.mjs`.
