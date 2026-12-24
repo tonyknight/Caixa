@@ -26,6 +26,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from qfoto import index
 from qfoto.library import Library
 from qfoto.months import MONTHS
+from qfoto.parallel import usual
 from qfoto.thumbnails import LARGE, SMALL, VERSION
 
 SHAPES = [
@@ -130,7 +131,7 @@ def _draw(job: tuple[Path, int, int, tuple[tuple[int, int], ...]]) -> None:
 
 
 def build(
-    root: Path, photos: int = 200_000, pictures: int = 40, workers: int = os.cpu_count() or 4,
+    root: Path, photos: int = 200_000, pictures: int = 40, workers: int = usual(),
     large: tuple[int, int] = LARGE[1:], small: tuple[int, int] = SMALL[1:],
 ) -> None:  # fmt: skip
     """Make the library. `pictures`: how many are drawn for each shape; 0 makes no files."""

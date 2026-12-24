@@ -131,8 +131,8 @@ Not at all:
 - **D22. `qfoto serve` answers only on this computer.** It serves the same gallery, and adds what a
   folder cannot do: making and changing smart albums and albums. It serves nothing outside the Master
   Folder.
-- **D23. Long jobs use several workers,** as many as the Workers setting. Database writes, file moves
-  and the log stay on one thread.
+- **D23. Long jobs use several workers,** one for each processor core but one unless told otherwise
+  (the maintainer, 2026-12-24). Database writes, file moves and the log stay on one thread.
 
 **For Caixa**
 

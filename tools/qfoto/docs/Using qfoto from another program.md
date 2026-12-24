@@ -125,7 +125,7 @@ nothing.
 
 **The long ones,** `take_in`, `scan` and `rebuild`, also take:
 
-- `workers`: how many photos to work on at once. Left out, qfoto decides by the computer.
+- `workers`: how many photos to work on at once. Left out, one for each processor core but one.
 - `progress(done, total, name)`: called after every few photos, from the thread that made the call.
 - `cancelled()`: asked after every few photos. When it says true, the work ends there and the result has
   `stopped` set. What was done is complete, and the same call goes on from there. A `rebuild` that is

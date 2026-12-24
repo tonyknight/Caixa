@@ -16,8 +16,9 @@ Done = TypeVar("Done")
 
 
 def usual() -> int:
-    """How many workers to use when nobody says."""
-    return max(2, min(8, os.cpu_count() or 2))
+    """How many workers to use when nobody says: one for each core but one. The sooner a long job is
+    done, the sooner the computer is free again; and one core is left to use it with meanwhile."""
+    return max(1, (os.cpu_count() or 1) - 1)
 
 
 class Workers:

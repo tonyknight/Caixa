@@ -17,6 +17,7 @@ from qfoto.errors import QfotoError
 from qfoto.intake import Result
 from qfoto.library import Library, language_found
 from qfoto.months import MONTHS
+from qfoto.parallel import usual
 from qfoto.scan import Report
 
 DESCRIPTION = """\
@@ -99,7 +100,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def _workers(command: argparse.ArgumentParser) -> None:
     command.add_argument(
-        "--workers", type=int, metavar="N", help="how many photos to work on at once"
+        "--workers",
+        type=int,
+        metavar="N",
+        help=f"how many photos to work on at once (usual: every processor core but one, here {usual()})",
     )
 
 
