@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import os
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -69,3 +73,39 @@ def test_one_that_stopped_says_so() -> None:
         tool._process.wait()
         with pytest.raises(QfotoError, match="exiftool stopped"):
             tool.read([Path("x.jpg")])
+
+
+KILLED = """
+import os, sys, time
+from qfoto.exiftool import Exiftool
+tool = Exiftool()
+tool.run(["-ver"])
+print(tool._process.pid, flush=True)
+time.sleep(float(sys.argv[1]))
+print(tool.run(["-ver"])[0].decode(), flush=True)
+time.sleep(60)
+"""
+
+
+@needs("exiftool")
+@pytest.mark.skipif(os.name == "nt", reason="told apart from other programs only on POSIX")
+@pytest.mark.parametrize("how", ["SIGKILL", "SIGTERM"])
+def test_it_ends_when_qfoto_is_killed(how: str) -> None:
+    """And not before: it waits longer than it takes to look, and still answers."""
+    with subprocess.Popen(
+        [sys.executable, "-c", KILLED, "2.5"], stdout=subprocess.PIPE, text=True
+    ) as qfoto:
+        assert qfoto.stdout is not None
+        exiftool_id = int(qfoto.stdout.readline())
+        assert float(qfoto.stdout.readline()) > 12
+        qfoto.send_signal(getattr(signal, how))
+        qfoto.wait()
+    until = time.monotonic() + 5
+    try:
+        while time.monotonic() < until:
+            os.kill(exiftool_id, 0)
+            time.sleep(0.05)
+        os.kill(exiftool_id, signal.SIGKILL)
+        pytest.fail("exiftool goes on")
+    except ProcessLookupError:
+        pass
