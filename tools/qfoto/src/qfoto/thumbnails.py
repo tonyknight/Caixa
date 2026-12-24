@@ -32,6 +32,9 @@ class Size(NamedTuple):
 
 LARGE = Size("large", 1080, 70)
 SMALL = Size("small", 250, 40)
+# A JPEG can be read at half its size, twice as fast. That still leaves enough to draw a sharp
+# thumbnail from, and most cameras' photos (4000 pixels or a little more) qualify.
+ENOUGH = LARGE.longest * 9 // 5
 VIDEOS = ("mov", "mp4", "avi")
 
 
@@ -49,7 +52,7 @@ def draw(path: Path, content: str, tool: Exiftool) -> Drawn:
         image, profile = pictures.plain(video.still(path), None)
         size = image.size
     else:
-        image, profile, size = convert.picture(path, content, tool, least=2 * LARGE.longest)
+        image, profile, size = convert.picture(path, content, tool, least=ENOUGH)
     large = pictures.in_srgb(_no_longer(image, LARGE.longest), profile)
     return Drawn(_jpeg(large, LARGE), _jpeg(_no_longer(large, SMALL.longest), SMALL), size)
 

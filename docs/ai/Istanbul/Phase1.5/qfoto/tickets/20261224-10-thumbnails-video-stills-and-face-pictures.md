@@ -74,3 +74,6 @@ Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-24
+Measured after it was done: 80 photos of 12 megapixels, copied, checked, read and drawn by 4 workers. Reading a JPEG at half its size where that is enough made drawing twice as fast (T04).
