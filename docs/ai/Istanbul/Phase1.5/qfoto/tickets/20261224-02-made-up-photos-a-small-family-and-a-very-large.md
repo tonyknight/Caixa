@@ -3,7 +3,7 @@ id: 20261224-02-made-up-photos-a-small-family-and-a-very-large
 title: 'Made-up photos: a small family and a very large library'
 type: feature
 priority: high
-status: todo
+status: in-progress
 created: 2026-12-24
 updated: 2026-12-24
 closed:
@@ -33,12 +33,22 @@ R2; Schema sections 6 and 7; Rules section 10.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: The small family
+Files: `tests/photos/family.json` (what each photo contains, and where it should end), `tests/photo_family.py` (draws and writes them: Pillow, exiftool, FFmpeg, and a small DNG writer), `tests/photos/flat.heic`, `tests/photos/turned.heic` (drawn by the same script, kept because no HEIC writer can be relied on), `tests/conftest.py`, `tests/test_photo_family.py`.
+Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
+- [ ] done
+
+### T02: The very large library
+Files: `tests/big_library.py` (a library of any size with its database, thumbnails and some originals; a command of its own), `tests/test_big_library.py`.
+Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
+- [ ] done
 
 ## Completion report
 
