@@ -880,14 +880,13 @@ varies. A file with another unit is reported, not silently stored.
 
 ## 8. Files next to the database
 
-qfoto keeps its library folder **inside the Master Folder**, hidden by a leading dot. Its name is not
-settled (section 11), so it is written `<library folder>` here.
+qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 
 | | Where |
 |---|---|
-| Database | `<library folder>/data/qfoto.db` |
-| Config | `<library folder>/library.yaml` (section 9) |
-| Thumbnails | `<library folder>/thumbs/large/…`, `<library folder>/thumbs/small/…` |
+| Database | `.qfoto/data/qfoto.db` |
+| Config | `.qfoto/library.yaml` (section 9) |
+| Thumbnails | `.qfoto/thumbs/large/…`, `.qfoto/thumbs/small/…` |
 
 A thumbnail's path is the photo's `file_path` with `.jpg` appended to the **full** file name:
 `2023/7 - July/IMG_1.HEIC` → `thumbs/large/2023/7 - July/IMG_1.HEIC.jpg`. Paths are not stored in the
@@ -967,7 +966,6 @@ These run in qfoto's test suite.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | **The library folder's name** (section 8). | The maintainer's to choose. |
-| 2 | **Smart albums.** Add them, with a rule format, now or later? | Later. The built-in views (section 5.10) are queries, and a table can be added by a forward-only migration. |
-| 3 | **Matching people.** One person can be written `Ana` in one tag and `Ana Silva` in another. | Store names as written. Caixa already matches names to identities; on its own, qfoto can gain an alias table later. |
-| 4 | **Precedence for camera fields** (section 6.4). They follow the general order, XMP first, although EXIF is where the camera wrote them. | Confirm. It matters only when a tool rewrote the camera's data in XMP, which is rare. |
+| 1 | **Smart albums.** Add them, with a rule format, now or later? | Later. The built-in views (section 5.10) are queries, and a table can be added by a forward-only migration. |
+| 2 | **Matching people.** One person can be written `Ana` in one tag and `Ana Silva` in another. | Store names as written. Caixa already matches names to identities; on its own, qfoto can gain an alias table later. |
+| 3 | **Precedence for camera fields** (section 6.4). They follow the general order, XMP first, although EXIF is where the camera wrote them. | Confirm. It matters only when a tool rewrote the camera's data in XMP, which is rare. |
