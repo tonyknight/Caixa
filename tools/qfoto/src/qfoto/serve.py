@@ -30,7 +30,7 @@ from qfoto.library import FOLDER, Library
 
 ADDRESS = "127.0.0.1"
 PORT = 8367  # when none is asked for: always the same, so that a bookmark goes on working
-OPEN = ("gallery", "thumbs", "faces")  # of .qfoto; the rest of it is private
+OPEN = ("gallery", "thumbs", "faces", "map-cache")  # of .qfoto; the rest of it is private
 TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -192,9 +192,10 @@ class Handler(BaseHTTPRequestHandler):
         mark = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
         if self._has(mark):
             return self._begin(304, ETag=mark, Cache_Control="no-cache")
-        own = f"http://{self.headers['Host'].lower()}/{FOLDER}/gallery/"
+        here = f"http://{self.headers['Host'].lower()}/{FOLDER}"
+        own = f"{here}/gallery/"
         policy = (
-            f"default-src 'none'; script-src {own}; style-src {own}; img-src 'self';"
+            f"default-src 'none'; script-src {own} {here}/map-cache/; style-src {own}; img-src 'self';"
             " media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';"
             " frame-ancestors 'none'"
         )

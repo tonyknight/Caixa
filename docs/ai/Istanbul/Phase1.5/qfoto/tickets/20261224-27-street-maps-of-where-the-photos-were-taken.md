@@ -56,7 +56,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T03: The gallery draws them
 Files: `src/qfoto/gallery/chart.js`, `map.js`, `gallery.js`, `gallery.css`, `tests/browser/streets.test.mjs`.
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ### T04: The live source, and the documentation
 Files: `README.md`, `docs/`, the Rules.

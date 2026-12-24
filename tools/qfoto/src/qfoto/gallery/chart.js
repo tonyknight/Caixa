@@ -5,11 +5,11 @@
   "use strict";
   const qfoto = (root.qfoto = root.qfoto || {});
   const TILE = 256;
-  const CLOSEST = 12;
+  const [CLOSEST, STREET] = [12, 17]; // zooms: with qfoto's own map alone, and with street maps
   const TIME = 7; // milliseconds of each frame for drawing tiles, and as many for names
   const SOME = 5000; // letters of a layer unpacked at a time
   const [EDGE, HIGH] = [3, 22]; // of a name: the space beside it, and how high it is with its rim
-  const COLOURS = ["sea", "land", "urban", "river", "road", "highway", "state", "border", "name", "country"];
+  const COLOURS = ["sea", "land", "urban", "river", "road", "highway", "state", "border", "name", "country", "green", "sand", "building", "edge", "street", "avenue", "motorway", "path", "rail", "lane", "way"];
   const LAYERS = [
     // name, colour, from which zoom, and for a line how wide at zooms 4 and 10, and its dashes
     ["land", "land", 0],
@@ -21,6 +21,23 @@
     ["states", "state", 4, 0.7, 1, [3, 2]],
     ["disputed", "border", 0, 0.9, 1.6, [4, 3]],
     ["borders", "border", 0, 0.9, 1.6],
+  ];
+  // Of the street maps (`streets.py`), whose squares are 4096 units across: name, colour, from which
+  // zoom, and for a line how wide at zooms 12 and 17, its dashes, the colour of its edges, and its own
+  // colour from further away, where there is no room for edges.
+  const UNITS = 4096;
+  const STREETS = [
+    ["earth", "land", 0],
+    ["green", "green", 0],
+    ["sand", "sand", 0],
+    ["stream", "sea", 0, 0.8, 5],
+    ["water", "sea", 0],
+    ["building", "building", 13],
+    ["path", "path", 14, 0.5, 2.2, [4, 3]],
+    ["rail", "rail", 0, 0.7, 2],
+    ["minor", "street", 0, 0.7, 11, null, "edge", "lane"],
+    ["major", "avenue", 0, 1.8, 16, null, "edge", "way"],
+    ["highway", "motorway", 0, 2.4, 18, null, "edge"],
   ];
   const levelOf = (zoom) => (zoom < 4 ? 0 : zoom < 7 ? 1 : 2);
 
@@ -70,8 +87,9 @@
 
   /** The map's files, each read when it is first needed; one for all the maps of a page. */
   class World {
-    constructor(folder) {
-      this.folder = folder;
+    /** `streets`: the folder of the street maps, if this library has any. */
+    constructor(folder, streets) {
+      Object.assign(this, { folder, streets, squares: {} }); // zoom -> the street squares there are
       this.files = new Map(); // the name of a file -> its squares, by their place
       this.waiting = new Set(); // what to call when something has arrived
       this.names = null;
@@ -84,6 +102,11 @@
         this.there = new Set(main.squares);
         this.files.set("0-0-0", { "0-0": { text: main, paths: {} } });
         this.told(true);
+        if (this.streets) {
+          const { squares } = await qfoto.load(`${this.streets}/streets.js`, "world streets").catch(() => ({ squares: {} }));
+          this.squares = Object.fromEntries(Object.entries(squares).map(([zoom, places]) => [zoom, new Set(places)]));
+          this.told(true);
+        }
         this.names = await qfoto.load(`${this.folder}/names.js`, "world names");
         this.told(true);
       })());
@@ -107,6 +130,42 @@
         .catch(() => ({})) // as if there were sea
         .then((squares) => {
           this.files.set(name, Object.fromEntries(Object.entries(squares).map(([place, text]) => [place, { text, paths: {} }])));
+          this.told();
+        });
+      return undefined;
+    }
+
+    /** The street squares under a part of the map at a zoom: `[left, top, right, bottom]` in squares of
+     * that zoom, and of what zoom they are. */
+    streetsIn(zoom, left, top, right, bottom) {
+      const from = zoom >= 13 ? 14 : zoom >= 11 ? 12 : 0;
+      const there = this.squares[from];
+      if (!there) return [];
+      const [by, many, found] = [2 ** (from - zoom), 2 ** from, []];
+      for (let y = Math.floor(top * by); y < bottom * by; y++) {
+        for (let x = Math.floor(left * by); x < right * by; x++) {
+          const place = ((x % many) + many) % many;
+          if (there.has(`${place}-${y}`)) found.push([from, place, y]);
+        }
+      }
+      return found;
+    }
+
+    /** Whether there is a street map of this place, 0 to 1 across and down. */
+    hasStreets(x, y) {
+      const many = 2 ** 14;
+      return Boolean(this.squares[14]?.has(`${Math.floor(x * many)}-${Math.floor(y * many)}`));
+    }
+
+    /** A street square: undefined while its file is read. */
+    street(place) {
+      const name = place.join("-");
+      if (this.files.has(name)) return this.files.get(name) || undefined;
+      this.files.set(name, null);
+      qfoto.load(`${this.streets}/${name}.js`, `world ${name}`)
+        .catch(() => ({})) // as if there were nothing
+        .then((text) => {
+          this.files.set(name, { text, paths: {} });
           this.told();
         });
       return undefined;
@@ -165,7 +224,7 @@
       pen.fillRect(0, 0, canvas.width, canvas.height);
       Object.assign(this, { todo: [], written: true, done: false });
       if (!this.world.levels) return;
-      const near = Math.max(0, Math.min(CLOSEST, Math.round(zoom)));
+      const near = Math.max(0, Math.min(this.closest, Math.round(zoom)));
       const size = TILE * 2 ** (zoom - near) * dense; // of a tile, in the canvas's own pixels
       const many = 2 ** near;
       const [left, top] = [canvas.width / 2 - x * many * size, canvas.height / 2 - y * many * size];
@@ -187,10 +246,26 @@
       this.keep = Math.max(48, 3 * (Math.ceil(canvas.width / size) + 1) * (Math.ceil(canvas.height / size) + 1));
       this.writes = [{ x, y, zoom }, width, height];
       this.written = named || this.write(...this.writes);
-      for (const name of this.named) pen.drawImage(...name);
+      for (const name of this.named) this.stamp(name);
       this.todo = todo.sort((a, b) => a[2] - b[2]); // those in the middle first
       this.done = this.written && !todo.length;
       if (!this.done) this.again();
+    }
+
+    /** How close the map can come. */
+    get closest() {
+      return this.world.streets ? STREET : CLOSEST;
+    }
+
+    /** Write a name in its place; one of a street, turned, around its middle. */
+    stamp([drawn, x, y, turn]) {
+      const { pen } = this;
+      if (turn === undefined) return pen.drawImage(drawn, x, y);
+      pen.save();
+      pen.translate(x, y);
+      pen.rotate((turn * Math.PI) / 180);
+      pen.drawImage(drawn, -drawn.width / 2, -drawn.height / 2);
+      pen.restore();
     }
 
     /** Draw some of the names and tiles that were not there yet, for as long as there is time. */
@@ -211,6 +286,11 @@
         return how !== "drawn";
       });
       this.done = !this.todo.length;
+      if (this.done && this.streetNames(...this.writes).length !== this.knew) {
+        // Streets have come since the names were written, and they have names of their own.
+        Object.assign(this, { written: false, done: false });
+        return this.again();
+      }
       if (some && !this.done) this.again(); // (a square that arrives calls it too)
     }
 
@@ -223,7 +303,11 @@
       pen.rect(...box);
       pen.clip();
       pen.drawImage(tile, ...box);
-      for (const [drawn, x, y] of this.named) if (x < left + wide && x + drawn.width > left && y < top + high && y + drawn.height > top) pen.drawImage(drawn, x, y);
+      for (const name of this.named) {
+        const [drawn, x, y, turn] = name;
+        const [before, after] = turn === undefined ? [0, 0] : [drawn.width / 2, drawn.width / 2]; // (however it is turned)
+        if (x - before < left + wide && x + (after || drawn.width) > left && y - before < top + high && y + (after || drawn.height) > top) this.stamp(name);
+      }
       pen.restore();
     }
 
@@ -253,8 +337,14 @@
       const inSquare = 2 ** zoom / across; // tiles
       const square = this.world.square(level, Math.floor(x / inSquare), Math.floor(y / inSquare));
       if (square === undefined) return "waits";
+      const streets = this.world.streetsIn(zoom, x, y, x + 1, y + 1).map((at) => [at, this.world.street(at)]);
+      if (streets.some(([, those]) => !those)) return "waits";
       const layers = square ? LAYERS.filter(([name, , from]) => zoom >= from && square.text[name]) : [];
       for (const [name, , , line] of layers) if (!this.world.path(square, name, line === undefined)) return "begun";
+      const near = STREETS.filter(([, , from]) => zoom >= from);
+      for (const [, those] of streets) {
+        for (const [name, , , line] of near) if (those.text[name] && !this.world.path(those, name, line === undefined)) return "begun";
+      }
       const tile = root.document.createElement("canvas");
       tile.width = tile.height = Math.round(TILE * this.dense);
       const pen = tile.getContext("2d", { alpha: false }); // (nothing to see through: quicker to copy)
@@ -278,9 +368,63 @@
           pen.stroke(path);
         }
       }
+      // From further away the built-up areas go on in the street maps as they are around them.
+      const towns = zoom < 13 && layers.some(([name]) => name === "urban") && { path: this.world.path(square, "urban"), scale: (tile.width * inSquare) / units, left: -(x % inSquare) * tile.width, top: -(y % inSquare) * tile.width };
+      for (const [at, those] of streets) this.paintStreets(pen, place, at, those, near, tile.width, towns);
       this.tiles.set(place.join("/"), tile);
       while (this.tiles.size > this.keep) this.tiles.delete(this.tiles.keys().next().value);
       return "drawn";
+    }
+
+    /** Draw the part of a street square that is in a tile, over what the coarser map has there. */
+    paintStreets(pen, [zoom, x, y], [from, across, down], { text, paths }, layers, wide, towns) {
+      if (!text.earth) return;
+      const size = wide * 2 ** (zoom - from); // of the square, in the tile's pixels
+      const [left, top] = [(across / 2 ** (from - zoom) - x) * wide, (down / 2 ** (from - zoom) - y) * wide];
+      pen.save();
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.beginPath();
+      pen.rect(left, top, size, size);
+      pen.clip();
+      pen.fillStyle = this.colours.sea;
+      pen.fillRect(left, top, size, size);
+      const scale = size / UNITS;
+      pen.setTransform(scale, 0, 0, scale, left, top);
+      pen.lineJoin = pen.lineCap = "round";
+      const pixel = this.dense / scale;
+      const width = (thin, thick) => thin * (thick / thin) ** ((zoom - 12) / 5);
+      const there = layers.filter(([name]) => paths[name]);
+      // The edges of all the streets first, so that they are open where they meet.
+      const edges = there.find(([, , , , , , edge]) => edge);
+      for (const layer of there) {
+        const [name, colour, , thin, thick, dashes, , afar] = layer;
+        if (layer === edges && zoom >= 13) {
+          for (const [each, , , a, b, , edge] of there) {
+            if (!edge) continue;
+            pen.strokeStyle = this.colours[edge];
+            pen.lineWidth = (width(a, b) + 1.6) * pixel;
+            pen.stroke(paths[each].path);
+          }
+        }
+        if (thin === undefined) {
+          pen.fillStyle = this.colours[colour];
+          pen.fill(paths[name].path);
+          if (name === "earth" && towns) {
+            pen.setTransform(towns.scale, 0, 0, towns.scale, towns.left, towns.top);
+            pen.fillStyle = this.colours.urban;
+            pen.fill(towns.path, "evenodd");
+            pen.setTransform(scale, 0, 0, scale, left, top);
+          }
+          continue;
+        }
+        pen.strokeStyle = this.colours[(zoom < 13 && afar) || colour];
+        pen.lineWidth = width(thin, thick) * pixel;
+        pen.lineCap = dashes ? "butt" : "round";
+        pen.setLineDash((dashes || []).map((dash) => dash * pixel));
+        pen.stroke(paths[name].path);
+        pen.setLineDash([]);
+      }
+      pen.restore();
     }
 
     // --- names ---
@@ -291,15 +435,15 @@
     write({ x, y, zoom }, width, height) {
       const { names } = this.world;
       const { dense } = this;
-      this.named = [];
+      Object.assign(this, { named: [], knew: 0 });
       if (!names) return true;
       const until = performance.now() + TIME;
       let all = true;
       const scale = TILE * 2 ** zoom;
       const taken = [];
-      const free = (box) => {
-        for (const other of taken) if (box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1]) return false;
-        return taken.push(box);
+      const free = (...boxes) => {
+        for (const box of boxes) for (const other of taken) if (box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1]) return false;
+        return taken.push(...boxes);
       };
       const place = (across, down) => {
         const by = across / 1e6 - x;
@@ -318,11 +462,15 @@
           else all = false;
         }
       }
+      const near = this.streetNames({ x, y, zoom }, width, height);
+      this.knew = near.length;
+      if (near.length) all = this.writeStreets(near, { x, y, zoom }, width, height, free, until);
       if (zoom >= 3.5) {
         for (const [across, down, from, name, capital] of names.towns) {
           if (from > zoom || taken.length > 90) break;
           const [left, middle] = place(across, down);
           if (left < -80 || left > width + 10 || middle < -10 || middle > height + 10) continue;
+          if (near.length && this.world.hasStreets(across / 1e6, down / 1e6)) continue; // (they have their own)
           const word = this.word(name, "name", zoom < 6 ? 11 : 12, 400, until);
           if (!free([left - 5, middle - 8, left + word.wide + 9, middle + 8])) continue;
           if (!word.drawn) {
@@ -332,6 +480,66 @@
           put(word.drawn, left + 6, middle);
           put(this.dot(capital ? 3 : 2), left, middle);
         }
+      }
+      return all;
+    }
+
+    /** The street squares on the screen that have been read. */
+    streetNames({ x, y, zoom }, width, height) {
+      if (!this.world.names) return [];
+      const many = 2 ** Math.round(zoom);
+      const [w, h] = [width, height].map((size) => size / 2 / (TILE * 2 ** zoom));
+      const squares = this.world.streetsIn(Math.round(zoom), (x - w) * many, (y - h) * many, (x + w) * many, (y + h) * many);
+      return squares.map((at) => [at, this.world.files.get(at.join("-"))]).filter(([, square]) => square);
+    }
+
+    /** The names of places, and of the streets along them where there is room; the larger first. */
+    writeStreets(squares, { x, y, zoom }, width, height, free, until) {
+      const scale = TILE * 2 ** zoom;
+      const [places, streets] = [[], []];
+      let all = true;
+      for (const [[from, across, down], { text }] of squares) {
+        const many = 2 ** from;
+        const at = (right, below) => {
+          const by = (across + right / UNITS) / many - x;
+          return [(by - Math.round(by)) * scale + width / 2, ((down + below / UNITS) / many - y) * scale + height / 2];
+        };
+        const seen = ([left, top]) => left > -60 && left < width + 60 && top > -20 && top < height + 20;
+        for (const [right, below, rank, name] of text.places || []) {
+          const middle = at(right, below);
+          if (seen(middle) && (rank >= 20 || zoom >= 13)) places.push([rank, name, ...middle]);
+        }
+        if (zoom < 13.5) continue;
+        for (const [right, below, turn, long, rank, name] of text.streets || []) {
+          if (rank < 2 && zoom < 14.6) continue;
+          const middle = at(right, below);
+          if (seen(middle)) streets.push([rank, (long / UNITS / many) * scale, name, turn, ...middle]);
+        }
+      }
+      places.sort((a, b) => b[0] - a[0]);
+      for (const [rank, name, left, middle] of places) {
+        const town = rank >= 20;
+        const word = this.word(name, town ? "name" : "country", town ? 13 : 11, 600, until);
+        const half = word.wide / 2;
+        if (!free([left - half - 6, middle - 10, left + half + 6, middle + 10])) continue;
+        if (word.drawn) this.named.push([word.drawn, Math.round((left - half - EDGE) * this.dense), Math.round(middle * this.dense - word.drawn.height / 2)]);
+        else all = false;
+      }
+      streets.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+      for (const [, long, name, turn, left, middle] of streets) {
+        if (long < name.length * 4) continue; // (it is not going to fit)
+        const word = this.word(name, "name", 11, 400, until);
+        if (word.wide > long) continue;
+        const angle = (turn * Math.PI) / 180;
+        // A turned name is a row of small boxes for the others to keep clear of.
+        const steps = Math.max(1, Math.ceil(word.wide / 14));
+        const boxes = Array.from({ length: steps }, (_, k) => {
+          const along = ((k + 0.5) / steps - 0.5) * word.wide;
+          return [left + along * Math.cos(angle), middle + along * Math.sin(angle)];
+        }).map(([a, b]) => [a - 8, b - 8, a + 8, b + 8]);
+        if (!free(...boxes)) continue;
+        if (word.drawn) this.named.push([word.drawn, Math.round(left * this.dense), Math.round(middle * this.dense), turn]);
+        else all = false;
       }
       return all;
     }
@@ -376,5 +584,5 @@
   }
 
   Object.assign(qfoto, { World, Chart });
-  Object.assign(Chart, { unpack, CLOSEST });
+  Object.assign(Chart, { unpack, CLOSEST, STREET });
 })(typeof window === "undefined" ? globalThis : window);

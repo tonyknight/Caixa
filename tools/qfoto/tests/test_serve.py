@@ -125,7 +125,8 @@ def test_only_scripts_of_the_gallery_may_run(client: Client) -> None:
             part.strip().split(" ", 1) for part in said["content-security-policy"].split(";")
         )
         assert policy["default-src"] == "'none'"
-        assert policy["script-src"] == f"http://{host}/.qfoto/gallery/"
+        own = f"http://{host}/.qfoto"
+        assert policy["script-src"] == f"{own}/gallery/ {own}/map-cache/"
         assert policy["frame-ancestors"] == policy["base-uri"] == policy["form-action"] == "'none'"
         assert "unsafe" not in said["content-security-policy"]
     for path in ("/", "/.qfoto/gallery/app/core.js", "/nothing.jpg"):

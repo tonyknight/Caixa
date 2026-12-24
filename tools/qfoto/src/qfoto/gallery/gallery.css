@@ -6,6 +6,8 @@
   --warm: #a3542b; --shade: rgba(46, 52, 64, .18);
   --map-sea: #c3d1e2; --map-land: #f2f4f8; --map-urban: #dfe4ed; --map-river: #b1c4da; --map-road: #dcdfe8;
   --map-highway: #d9cbab; --map-state: #c3cad8; --map-border: #8794ad; --map-name: #3b4252; --map-country: #5b6780;
+  --map-green: #dbe6d3; --map-sand: #efe7d2; --map-building: #e0e4ed; --map-edge: #cfd6e2; --map-street: #ffffff;
+  --map-avenue: #fdf6e3; --map-motorway: #ebcb8b; --map-path: #b9c1d0; --map-rail: #aab3c5; --map-lane: #cbd2df; --map-way: #dfcfa4;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -15,6 +17,8 @@
     --warm: #e0a47f; --shade: rgba(0, 0, 0, .4);
     --map-sea: #262b35; --map-land: #3b4252; --map-urban: #48516480; --map-river: #2d3340; --map-road: #4a5366;
     --map-highway: #6b6653; --map-state: #525c70; --map-border: #7b88a1; --map-name: #d8dee9; --map-country: #a9b5c9;
+    --map-green: #3f4f4b; --map-sand: #504c42; --map-building: #444d5f; --map-edge: #2e3440; --map-street: #5a6579;
+    --map-avenue: #6d7689; --map-motorway: #8a7a55; --map-path: #5f6a7e; --map-rail: #69748a; --map-lane: #566075; --map-way: #767159;
   }
 }
 * { box-sizing: border-box; }
@@ -254,7 +258,8 @@ button.entry { width: 100%; border: 0; background: none; text-align: left; curso
 .map .tools .button { min-width: 2.2rem; padding: .25rem .4rem; box-shadow: 0 1px 4px var(--shade); }
 .foot { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; align-items: center; gap: .8rem; padding: .45rem .5rem .45rem .9rem; border-radius: .7rem; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px var(--shade); white-space: nowrap; cursor: default; }
 .foot p { margin: 0; min-height: 1.95rem; line-height: 1.95rem; }
-.map .credit { position: absolute; right: .5rem; bottom: .2rem; margin: 0; font-size: .72rem; color: var(--quiet); pointer-events: none; }
+.map .credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: .1rem .5rem; border-radius: .4rem 0 0; background: var(--map-land); font-size: .72rem; color: var(--quiet); pointer-events: none; }
+.map .credit a { color: inherit; pointer-events: auto; }
 .small-map { position: relative; display: block; width: 100%; height: 9.5rem; margin: .3rem 0 .6rem; padding: 0; border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; background: var(--map-sea); cursor: pointer; }
 .small-map:hover { border-color: var(--accent); }
 .small-map .dot { position: absolute; left: 50%; top: 50%; width: .8rem; height: .8rem; margin: -.4rem; border-radius: 1rem; background: var(--accent); border: 2px solid var(--card); box-shadow: 0 1px 4px var(--shade); }

@@ -7,6 +7,7 @@
   const { across, down, latitude, longitude } = qfoto.Marks;
   const STEP = 90; // pixels an arrow key moves the map
   const AROUND = 0.25; // of the screen, on each side: marks that are there before they are seen
+  const [TOWNS, NEAR] = [9, 15]; // the zoom of the small map: the towns around, or the streets
   const PICTURES = 6; // of marks, asked for in one frame
 
   class MapView {
@@ -25,7 +26,7 @@
         this.chart.element, this.layer,
         make("div.tools", {}, button("Closer", "+", () => this.closer(1)), button("Further away", "−", () => this.closer(-1)), button("All these photos", "Fit", () => this.fit(true))),
         this.foot,
-        make("p.credit", {}, "Map made with Natural Earth"));
+        make("p.credit", {}, "Map made with Natural Earth", ...(world.streets ? [", streets © ", make("a", { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noreferrer" }, "OpenStreetMap contributors")] : [])));
       this.buttons = new Map(); // a mark's key -> its button
       this.pointers = new Map();
       this.listen();
@@ -73,17 +74,17 @@
     /** Go to a place, as far as the map allows: it fills its part of the page. */
     look({ x, y, zoom }) {
       const least = Math.log2(Math.max(this.width, this.height, 256) / 256);
-      zoom = Math.max(least, Math.min(qfoto.Chart.CLOSEST, zoom));
+      zoom = Math.max(least, Math.min(this.chart.closest, zoom));
       const half = this.height / 2 / (256 * 2 ** zoom);
       this.at = { x: x - Math.floor(x), y: Math.max(half, Math.min(1 - half, y)), zoom };
       this.move();
     }
 
-    /** All the photos on the screen, not closer than a region. */
+    /** All the photos on the screen, not closer than a region, or than a few streets if they are there. */
     fit(slowly = false) {
       const { left, top, right, bottom } = this.marks.bounds() || { left: 0, top: 0.2, right: 1, bottom: 0.75 };
       const room = [Math.max(80, this.width - 140), Math.max(80, this.height - 190)];
-      const zoom = Math.min(...[right - left, bottom - top].map((wide, k) => Math.log2(room[k] / 256 / Math.max(wide, 1e-9))), 9);
+      const zoom = Math.min(...[right - left, bottom - top].map((wide, k) => Math.log2(room[k] / 256 / Math.max(wide, 1e-9))), this.chart.world.streets ? 15 : 9);
       const to = { x: (left + right) / 2, y: (top + bottom) / 2, zoom };
       slowly ? this.glide(to) : this.look(to);
     }
@@ -92,7 +93,7 @@
     closer(by, px = this.width / 2, py = this.height / 2, slowly = true) {
       const from = slowly && this.goal ? this.goal : this.at;
       const least = Math.log2(Math.max(this.width, this.height, 256) / 256);
-      const zoom = Math.max(least, Math.min(qfoto.Chart.CLOSEST, from.zoom + by));
+      const zoom = Math.max(least, Math.min(this.chart.closest, from.zoom + by));
       const [before, after] = [from.zoom, zoom].map((z) => 256 * 2 ** z);
       const move = (value, pixels) => value + pixels / before - pixels / after;
       const to = { x: move(from.x, px - this.width / 2), y: move(from.y, py - this.height / 2), zoom };
@@ -314,13 +315,14 @@
   class SmallMap {
     constructor(world, open) {
       this.element = make("button.small-map", { type: "button", title: "Show it on the map", "aria-label": "Show it on the map", onclick: () => open(this.at) }, make("span.dot"));
+      this.world = world;
       this.make = () => {
         this.chart = new qfoto.Chart(world, (all) => this.draw(all));
         this.element.prepend(this.chart.element);
       };
     }
     show(latitude, longitude) {
-      this.at = { x: across(longitude), y: down(latitude), zoom: 7 };
+      this.at = { x: across(longitude), y: down(latitude), zoom: TOWNS };
       this.draw(true);
     }
     draw(anew = false) {
@@ -331,6 +333,8 @@
         const { clientWidth, clientHeight } = this.element;
         if (!clientWidth) return;
         if (!this.chart) this.make(); // the map's files are read when the first is shown
+        // (which streets there are is known a moment after the first is shown)
+        this.at.zoom = this.world.hasStreets(this.at.x, this.at.y) ? NEAR : TOWNS;
         if (this.anew) this.chart.draw(this.at, clientWidth, clientHeight);
         this.anew = false;
         this.chart.more();
