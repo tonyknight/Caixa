@@ -15,7 +15,8 @@ Focus: qfoto, an open source photo tool: organizes photos into a dated Master Fo
 
 **Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 20 of its 22 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
-which follows it. Nothing has been published to qfoto's own repository, and nothing merged into `working`.
+which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
+<https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
 
 Verify command (Requirements, *Testing requirements*):
 
@@ -74,13 +75,15 @@ Verify command (Requirements, *Testing requirements*):
 
   | Longest side, quality | Each | 200,000 | Still blank at 12 screens a second | On a screen of twice the detail |
   |---|---|---|---|---|
-  | 250 px, 0.40 (as the Rules say now) | 5 KB | 1.0 GB | 0% | visibly soft until scrolling rests |
-  | 400 px, 0.55 (**recommended**) | 12 KB | 2.4 GB | 0% | hard to tell from the large one |
+  | 250 px, 0.40 (as the Rules first said) | 5 KB | 1.0 GB | 0% | visibly soft until scrolling rests |
+  | 400 px, 0.55 (**chosen**) | 12 KB | 2.4 GB | 0% | hard to tell from the large one |
   | 512 px, 0.60 | 22 KB | 4.4 GB | 0% | as the large one |
 
-  **For the maintainer to settle:** the small thumbnail (250 stays until then; changing it is one line, and qfoto then makes them again), the targets, and Safari on a Mac, which cannot be run here.
+  The maintainer chose 400 pixels on 2026-12-24 (T03). A library made before has its thumbnails drawn again by the next `qfoto scan`.
 
-  **How to try it:** `pip install -e "tools/qfoto[dev,raw]"`, then `python tools/qfoto/tests/big_library.py ~/qfoto-trial` (about a minute and 300 MB), then open `~/qfoto-trial/index.html`. The other sizes: `python tools/qfoto/tests/speed/thumbnails.py ~/qfoto-trial 400x55 512x60`, then `node tools/qfoto/tests/speed/thumbnails.mjs ~/qfoto-trial 250 400 512`.
+  **For the maintainer to settle:** the targets, and Safari on a Mac, which cannot be run here.
+
+  **How to try it:** `pip install -e "tools/qfoto[dev,raw]"`, then `python tools/qfoto/tests/big_library.py ~/qfoto-trial` (about a minute and 300 MB), then open `~/qfoto-trial/index.html`. The other sizes: `python tools/qfoto/tests/speed/thumbnails.py ~/qfoto-trial 250x40 512x60`, then `node tools/qfoto/tests/speed/thumbnails.mjs ~/qfoto-trial 250 400 512`.
 - **Files:** `tests/speed/measure.mjs`, `tests/speed/thumbnails.py`, `tests/speed/thumbnails.mjs`, `tests/test_speed.py` (`pytest -m slow`; `QFOTO_BIG_LIBRARY` names a library made earlier), `src/qfoto/gallery/grid.js`.
 - **Errors:** what the tuning changed, and what each step gained: thumbnails are now asked for while scrolling at any speed a person can follow (12 screens a second: from all blank to none); a few in each frame, nearest first (pauses after a change of speed); places that leave the screen are kept and used again (longest pause in flicks from about 180 to 130 ms, slowed); the browser is asked once a frame where the page is, before anything changes (scripts from 20 to 6 ms a frame, slowed); large thumbnails come two at a time and stop when the page moves. Adding photos beyond the screen more slowly gained nothing and was taken out again.
 - **Verify:** `pytest -m slow tests/test_speed.py`: 1 passed; `node --test`: 13 passed.
@@ -253,7 +256,7 @@ you, even when it works.
 **Set up (once):**
 
 ```bash
-git fetch origin 2026-Istanbul/Phase1.5-qfoto && git switch 2026-Istanbul/Phase1.5-qfoto
+git clone https://github.com/tonyknight/qfoto ~/qfoto && cd ~/qfoto
 ```
 
 ```bash
@@ -264,15 +267,16 @@ qfoto needs Python 3.10 or newer. macOS has an older one, so if `python3 --versi
 python` first.
 
 ```bash
-python3 -m venv ~/qfoto-try && source ~/qfoto-try/bin/activate && pip install -e "tools/qfoto[dev,raw]"
+python3 -m venv ~/qfoto-try && source ~/qfoto-try/bin/activate && pip install -e ".[dev,raw]"
 ```
 
-The commands below are run from the Caixa folder, in that environment (`source ~/qfoto-try/bin/activate`).
+The commands below are run from `~/qfoto`, in that environment (`source ~/qfoto-try/bin/activate`). To have a
+later version: `git pull`.
 
 ### 1. The speed trial (ticket 05)
 
 ```bash
-python tools/qfoto/tests/big_library.py ~/qfoto-trial
+python tests/big_library.py ~/qfoto-trial
 ```
 
 This makes a library of 200,000 made-up photos in about a minute (500 MB, as its pictures are shared). Open
@@ -287,11 +291,8 @@ This makes a library of 200,000 made-up photos in about a minute (500 MB, as its
 | Double click a photo and hold → | go from photo to photo without a wait |
 | Open **Map**; pull it about, and roll the wheel in and out | follow your hand |
 
-**The small thumbnail.** This library has it at 250 pixels: 5 KB a photo, sharp on an ordinary screen, and soft
-on a Mac's until the scrolling rests and the large one takes its place. To see 400 pixels (12 KB, which I would
-choose) beside it, use your own photos of step 2: in `tools/qfoto/src/qfoto/thumbnails.py`, change
-`SMALL = Size("small", 250, 40)` to `Size("small", 400, 55)`, import the same photos to another folder,
-`~/qfoto-mine-400`, and look at both while scrolling. Then `git restore tools/qfoto/src/qfoto/thumbnails.py`.
+Look at the small photos while they scroll, too: they are 400 pixels now, as the maintainer chose on 2026-12-24,
+and should look sharp on a Mac's screen before the scrolling rests.
 
 ### 2. Your own photos, a small folder first
 
@@ -358,7 +359,7 @@ With the library made in step 2, which is a copy:
 
 ### What to settle
 
-1. The speed targets (Requirements, R4) and the small thumbnail: 250, 400 (recommended) or 512 pixels.
+1. The speed targets (Requirements, R4).
 2. Whether ticket 05 is done, and with it ticket 20 and the project.
 
 ---
