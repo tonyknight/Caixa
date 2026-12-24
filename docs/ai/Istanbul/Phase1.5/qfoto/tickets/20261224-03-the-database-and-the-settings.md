@@ -38,7 +38,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The tables and their versions
 Files: `src/qfoto/data/schema/1.sql`, `2.sql`, `3.sql` (the Schema's, word for word), `src/qfoto/schema.py` (create, migrate, the SQLite version), `tests/test_schema.py` (the Schema's checks 1 to 12, migrations, the same text as the Schema document when it is there).
@@ -48,12 +48,12 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T02: The settings file
 Files: `src/qfoto/config.py`, `src/qfoto/errors.py`, `tests/test_config.py`.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T03: A library: its folder, one qfoto at a time, one ordinary file
 Files: `src/qfoto/database.py`, `src/qfoto/lock.py`, `src/qfoto/library.py`, `tests/test_library.py`.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ## Completion report
 
