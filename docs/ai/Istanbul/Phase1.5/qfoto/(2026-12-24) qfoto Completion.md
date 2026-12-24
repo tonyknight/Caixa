@@ -13,7 +13,7 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 24 of its 26 tickets are done. Two
+**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 25 of its 27 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
 which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
 <https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
@@ -235,6 +235,13 @@ Verify command (Requirements, *Testing requirements*):
 - **Errors:** none left. Three tests stopped work that could now be over before they said so; they slow it down first.
 - **Verify:** `python -m pytest -q tests`: 606 passed; `python -m mypy`: no issues in 41 files.
 
+### 20261224-27-street-maps-of-where-the-photos-were-taken — Street maps of where the photos were taken
+
+- **Outcome:** Wherever a photo has a position, the gallery can show streets, buildings, parks, water and the names of the streets, from the folder and without a network. `qfoto maps FOLDER`, or the menu, asks for them; import, scan and rebuild then download what is missing, and `rebuild --maps` downloads all of them again. They are kept in `.qfoto/map-cache/`. A photo's own small map opens on its street.
+- **Files:** `pmtiles.py` and `streets.py` (new), `cli.py`, `commands.py`, `config.py`, `index.py`, `interview.py`, `serve.py`, `gallery/chart.js`, `gallery/map.js`, `gallery/gallery.css`, the README, the Schema and "Using qfoto from another program".
+- **Errors:** The browser tests found two in the drawing: street names that never came when the map rested before its street file had arrived, and a complaint on a slow start, from the correction of the first. Both are corrected. The archive's directories were read one at a time (28 s for 310 pieces, now 20 s with three workers, and the same pieces).
+- **Verify:** `python -m pytest -q tests`: 618 passed; `python -m mypy`: no issues in 43 files; `node --test` on the gallery: 123 passed. With the live server and 64 made-up photos in 16 places: 310 pieces, 12 MB. By place: Tokyo 1.6 MB, New York 1.1, Lisbon 1.0, Faro 0.4, a Swiss valley 0.3, Yellowstone 0.1. Not tried: a library with thousands of places, a Mac, Safari and Firefox.
+
 ---
 
 ## Errors and deviations
@@ -265,6 +272,7 @@ Verify command (Requirements, *Testing requirements*):
 - **20261224-24-qfoto-asks-step-by-step**: `brew install python` now brings 3.15, for which pi-heif has no ready-made package, so qfoto could not be installed with it. The installer and the README ask for 3.14.
 - **20261224-25-only-what-concerns-photos-is-told**: none.
 - **20261224-26-every-core-but-one-is-really-at-work**: none left. Three tests stopped work that could now be over before they said so; they slow it down first.
+- **20261224-27-street-maps-of-where-the-photos-were-taken**: The browser tests found two in the drawing: street names that never came when the map rested before its street file had arrived, and a complaint on a slow start, from the correction of the first. Both are corrected. The archive's directories were read one at a time (28 s for 310 pieces, now 20 s with three workers, and the same pieces).
 
 ---
 
@@ -401,7 +409,6 @@ In this version:
 
 - Editing a photo's metadata, or deleting photos, from the gallery.
 - Use from other devices or by other people, and the accounts that needs.
-- Detailed maps of urban areas.
 - Converting videos, or joining a Live Photo's clip to its picture.
 - Importing from the browser: importing is a command here, and a screen in Caixa in the second project.
 
