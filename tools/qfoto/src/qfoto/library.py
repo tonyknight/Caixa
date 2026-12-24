@@ -84,9 +84,9 @@ class Library:
             raise QfotoError(f"There is already a qfoto library in {root}.")
         # A folder qfoto did not fill stays filed as its owner filed it, unless they say otherwise.
         settings.setdefault("file_undated", not _has_files(root))
+        settled = config.new(**settings)
         folder = root / FOLDER
         (folder / "data").mkdir(parents=True, exist_ok=True)
-        settled = config.new(**settings)
         _new_database(folder / "data" / "qfoto.db", settled.library_id)
         config.write(folder / "library.yaml", settled)  # last: with it, the library exists
         return cls(root)

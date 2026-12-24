@@ -40,7 +40,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 What Caixa builds on: a link that never breaks, a file that says who is who, the pictures of faces, and
 Python calls. Each has a test that uses it from outside, and stands in qfoto's own docs with the version
@@ -108,7 +108,7 @@ A small program in the tests uses only these.
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

@@ -85,8 +85,13 @@ class Config:
 
 def new(time_zone: str | None = None, **settings: Any) -> Config:
     """The settings of a new library."""
+    strange = sorted(set(settings) - set(EXPLAINED))
+    if strange:
+        raise QfotoError(f"There is no setting {strange[0]!r}. There are: {', '.join(EXPLAINED)}.")
     zone = time_zone or computer_time_zone()
-    return Config(library_id=str(uuid.uuid4()), time_zone=zone, **settings)
+    config = Config(library_id=str(uuid.uuid4()), time_zone=zone, **settings)
+    _check(Path("library.yaml"), config)
+    return config
 
 
 def computer_time_zone() -> str:

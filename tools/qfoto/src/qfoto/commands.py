@@ -1,0 +1,261 @@
+"""qfoto for other programs: what its commands do, and who is in the photos, as Python calls (D27).
+
+These names, what they take and what they give back are promises: `docs/Using qfoto from another
+program.md` says what each means and how a change would be announced. Every call takes the Master
+Folder first, opens the library and closes it again, prints nothing, and raises `QfotoError` with a
+sentence for the person when something is theirs to put right (`Busy` when another qfoto is at work).
+"""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+from qfoto import index, intake, thumbnails
+from qfoto import faces as faces_of_photos
+from qfoto import people as people_file
+from qfoto import rebuild as again
+from qfoto import scan as scanning
+from qfoto.errors import Busy, QfotoError
+from qfoto.intake import Outcome, Result
+from qfoto.library import FOLDER, Library, language_found
+from qfoto.people import Back, Person
+from qfoto.scan import Report
+from qfoto.serve import Server
+
+__all__ = [
+    "Back", "Busy", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result", "Server",
+    "Someone", "people", "photos_of", "rebuild", "scan", "take_in", "write_people",
+]  # fmt: skip
+
+Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
+Cancelled = Callable[[], bool]  # asked after every few photos; True ends the work there
+
+
+def _never() -> bool:
+    return False
+
+
+# --- the commands ---
+
+
+def take_in(
+    root: Path | str,
+    source: Path | str,
+    *,
+    move: bool | None = None,
+    dry_run: bool = False,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = _never,
+    **settings: Any,
+) -> Result:
+    """`qfoto import`: take in every photo and video of a folder, each only once. `move`: remove each
+    original once its copy is checked (else as the library is set). `settings` are for a new library,
+    made when there is none: `time_zone`, `month_language`, and the others of `library.yaml`."""
+    if dry_run:
+        return intake.dry_run(
+            *(root, source),
+            move=move,
+            workers=workers,
+            progress=progress,
+            cancelled=cancelled,
+            **({} if Library.exists(Path(root)) else settings),
+        )
+    with _library(Path(root), settings) as library:
+        return intake.take_in(
+            *(library, source),
+            move=move,
+            workers=workers,
+            progress=progress,
+            cancelled=cancelled,
+        )
+
+
+def scan(
+    root: Path | str,
+    *,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = _never,
+    **settings: Any,
+) -> Report:
+    """`qfoto scan`: bring the library in step with its files. In a folder that has no library, one is
+    made of the photos there, and none is moved."""
+    if not Path(root).is_dir():
+        raise QfotoError(f"There is no folder {root}.")
+    with _library(Path(root), settings) as library:
+        return scanning.scan(library, workers=workers, progress=progress, cancelled=cancelled)
+
+
+def rebuild(
+    root: Path | str,
+    *,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = _never,
+) -> Report:
+    """`qfoto rebuild`: make the database again from the photos, when it is lost or broken."""
+    return again.rebuild(root, workers=workers, progress=progress, cancelled=cancelled)
+
+
+def _library(root: Path, settings: dict[str, Any]) -> Library:
+    if Library.exists(root):
+        return Library.open(root)
+    if root.is_dir():
+        settings.setdefault("month_language", language_found(root) or "en")
+    return Library.create(root, **settings)
+
+
+# --- who is in the photos ---
+
+
+@dataclass(frozen=True)
+class Face:
+    """A picture of a face, cut from a photo. Paths and links here start from the Master Folder."""
+
+    file: str
+    pixels: int  # of the face in the full-size photo: how good the picture can be
+    photo: str  # a link to the photo in the gallery
+
+
+@dataclass(frozen=True)
+class Someone:
+    """A person, as the photos and the people file know them."""
+
+    name: str  # to show
+    names: tuple[str, ...]  # as the photos have them
+    link: str | None  # to their page, from the people file
+    photos: int  # and videos: how many
+    faces: tuple[Face, ...]  # up to twelve, the largest first
+    gallery: str  # a link to all their photos in the gallery
+
+
+@dataclass(frozen=True)
+class Photo:
+    """A photo or a video."""
+
+    fingerprint: str  # its original one, which never changes: 64 characters
+    path: str
+    kind: str  # "photo" or "video"
+    taken: str | None  # 2023-07-04T18:30:05, or as much of it as is known
+    caption: str | None
+    thumbnail: str | None  # up to 1080 pixels, upright
+    link: str  # to it in the gallery
+
+
+def people(root: Path | str) -> list[Someone]:
+    """Everyone named in the photos, those in most photos first."""
+    with Library.open(root, read_only=True) as library:
+        known = _by_name(library.root)
+        photos: dict[str, set[int]] = defaultdict(set)
+        names: dict[str, set[str]] = defaultdict(set)
+        for name, photo in library.database.execute(
+            "SELECT person_name, photo_id FROM cx_photo_person JOIN cx_person USING (person_id)"
+            f" JOIN cx_photo USING (photo_id) WHERE {index.SHOWN}"
+        ):
+            shown = _shown(known, name)
+            photos[shown].add(photo)
+            names[shown].add(name)
+        cut = _faces(library)
+        page = _page(library.root)
+        found = []
+        for shown, theirs in photos.items():
+            faces = [face for name in names[shown] for face in cut.get(name, [])]
+            faces.sort(key=lambda face: -int(face["pixels"]))
+            person = known.get(people_file.same(shown))
+            found.append(
+                Someone(
+                    name=shown,
+                    names=tuple(sorted(names[shown])),
+                    link=person.link if person else None,
+                    photos=len(theirs),
+                    faces=tuple(
+                        Face(
+                            f"{FOLDER}/faces/{face['file']}",
+                            face["pixels"],
+                            f"{page}#photo={face['photo']}",
+                        )
+                        for face in faces[: faces_of_photos.MANY]
+                    ),
+                    gallery=f"{page}#q={_query('person', shown)}",
+                )
+            )
+    return sorted(found, key=lambda one: (-one.photos, people_file.same(one.name)))
+
+
+def photos_of(root: Path | str, name: str) -> list[Photo]:
+    """The photos of a person, by any of their names, the oldest first and undated ones last."""
+    with Library.open(root, read_only=True) as library:
+        known = _by_name(library.root).get(people_file.same(name))
+        wanted = set(known.keys) if known else {people_file.same(name)}
+        ids = [
+            str(id)
+            for id, one in library.database.execute("SELECT person_id, person_name FROM cx_person")
+            if people_file.same(one) in wanted
+        ]
+        page = _page(library.root)
+        found = []
+        for id, original, path, kind, taken, caption, named, failed in library.database.execute(
+            "SELECT photo_id, original_sha256, file_path, media_kind, cx_date_taken, cx_caption,"
+            " thumbnail_path_override, thumbnail_status IS NOT 'ok' FROM cx_photo"
+            " LEFT JOIN cx_photo_status USING (photo_id)"
+            f" WHERE {index.SHOWN} AND photo_id IN (SELECT photo_id FROM cx_photo_person"
+            f" WHERE person_id IN ({','.join(ids)})) ORDER BY cx_date_taken IS NULL, cx_date_taken, file_path"
+        ):
+            small = named or thumbnails.name_of(path, id)[0]
+            found.append(
+                Photo(
+                    fingerprint=original,
+                    path=path,
+                    kind=kind,
+                    taken=taken,
+                    caption=caption,
+                    thumbnail=None if failed else f"{FOLDER}/thumbs/large/{small}",
+                    link=f"{page}#photo={original[: index.MARK]}",
+                )
+            )
+    return found
+
+
+def write_people(root: Path | str, people: Sequence[Person], back: Back | None = None) -> None:
+    """Say which names are one person, where each one's page is, and where the gallery's way back
+    leads: `.qfoto/people.yaml`, whole, in the place of the one there was. The gallery shows it from
+    the next time it is opened."""
+    with Library.open(root) as library:
+        people_file.write(library.root, people, back)
+        index.write(library, ())
+
+
+def _by_name(root: Path) -> dict[str, Person]:
+    return {key: one for one in people_file.read(root).people for key in one.keys}
+
+
+def _shown(known: dict[str, Person], name: str) -> str:
+    person = known.get(people_file.same(name))
+    return person.name if person else name
+
+
+def _faces(library: Library) -> dict[str, list[dict[str, Any]]]:
+    try:
+        said = json.loads((library.faces / faces_of_photos.LIST).read_text("utf-8"))
+    except FileNotFoundError:
+        return {}
+    return dict(said)
+
+
+def _page(root: Path) -> str:
+    """The gallery's page: `index.html`, unless the folder had one of its own."""
+    page = index.page(root)
+    return page.name if page else "index.html"
+
+
+def _query(field: str, value: str) -> str:
+    """`field:"value"` as the gallery has it in its address."""
+    said = value.replace("\\", "\\\\").replace('"', '\\"')
+    return quote(f'{field}:"{said}"', safe=":/,").replace("%20", "+")

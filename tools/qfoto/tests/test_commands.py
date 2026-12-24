@@ -1,0 +1,200 @@
+"""qfoto as another program uses it: only through `qfoto.commands`."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import urllib.request
+from pathlib import Path
+
+import pytest
+from photo_family import Family
+
+from qfoto import commands
+from qfoto.commands import Back, Busy, Person, QfotoError
+from qfoto.library import Library
+
+HERE = Path(__file__).resolve().parent
+PROGRAM = HERE / "another_program.py"
+
+
+@pytest.fixture(scope="module")
+def whole(tmp_path_factory: pytest.TempPathFactory, family: Family) -> Path:
+    root = tmp_path_factory.mktemp("commands") / "photos"
+    assert not commands.take_in(root, family.folder, time_zone="Europe/Lisbon").of("failed")
+    return root
+
+
+@pytest.fixture
+def root(whole: Path, tmp_path: Path) -> Path:
+    return shutil.copytree(whole, tmp_path / "photos", copy_function=shutil.copy2)
+
+
+def test_the_program_uses_nothing_else() -> None:
+    names = set()
+    for node in ast.walk(ast.parse(PROGRAM.read_text("utf-8"))):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("qfoto"):
+            names |= {f"{node.module}.{one.name}" for one in node.names}
+        elif isinstance(node, ast.Import):
+            names |= {one.name for one in node.names if one.name.startswith("qfoto")}
+        elif isinstance(node, ast.Attribute) and getattr(node.value, "id", "") == "commands":
+            assert node.attr in commands.__all__
+    assert names == {"qfoto.commands"}
+
+
+def test_a_program_that_builds_on_qfoto(tmp_path: Path, family: Family) -> None:
+    box = tmp_path / "box"
+    box.mkdir()
+    ran = subprocess.run(
+        [sys.executable, PROGRAM, family.folder, box],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stderr == ""
+    said = json.loads(ran.stdout)  # so qfoto itself has printed nothing
+    assert said["taken"] > 40 and said["failed"] == 0 and said["changed"] == 0
+    assert said["progress"][0] == said["progress"][1]
+    assert "Ana Maria Silva" in said["people"] and "Ana Silva" not in said["people"]
+    # Every link and picture of its pages is there.
+    pages = [box / "index.html", *(box / "people").glob("*.html")]
+    assert len(pages) == 1 + len(said["people"])
+    marks = set()
+    for page in pages:
+        for link in re.findall(r'(?:href|src)="([^"]+)"', page.read_text("utf-8")):
+            path, _, rest = link.partition("#")
+            assert (page.parent / urllib.request.unquote(path)).is_file(), link
+            marks |= set(re.findall(r"^photo=(.+)", rest))
+    with Library.open(box / "photos", read_only=True) as library:
+        ask = "SELECT substr(original_sha256, 1, 16) FROM cx_photo"
+        assert marks and marks <= {mark for (mark,) in library.database.execute(ask)}
+
+
+def test_who_is_in_the_photos(root: Path) -> None:
+    before = {one.name: one for one in commands.people(root)}
+    ana = before["Ana Silva"]
+    assert ana.names == ("Ana Silva",) and ana.link is None
+    assert ana.photos == max(one.photos for one in before.values())
+    assert 0 < len(ana.faces) <= 12
+    assert [face.pixels for face in ana.faces] == sorted(
+        (face.pixels for face in ana.faces), reverse=True
+    )
+    assert all((root / face.file).is_file() for face in ana.faces)
+    assert ana.gallery == "index.html#q=person:%22Ana+Silva%22"
+    other = next(name for name in before if name != "Ana Silva")
+    theirs = commands.photos_of(root, "ana  SILVA")
+    assert len(theirs) == ana.photos
+    dates = [photo.taken for photo in theirs if photo.taken]
+    assert dates == sorted(dates) and [p.taken for p in theirs][: len(dates)] == dates
+    for photo in theirs:
+        assert (root / photo.path).is_file()
+        assert photo.thumbnail and (root / photo.thumbnail).is_file()
+        assert photo.link == f"index.html#photo={photo.fingerprint[:16]}"
+    # Two names that are one person have the photos of both, each once.
+    commands.write_people(root, [Person("Ana Maria", ("Ana Silva", other), "../ana.html")])
+    after = {one.name: one for one in commands.people(root)}
+    both = after["Ana Maria"]
+    assert len(after) == len(before) - 1
+    assert set(both.names) == {"Ana Silva", other} and both.link == "../ana.html"
+    paths = {photo.path for name in both.names for photo in commands.photos_of(root, name)}
+    assert both.photos == len(paths) == len(commands.photos_of(root, "Ana Maria"))
+    assert commands.photos_of(root, "Nobody") == []
+
+
+def test_long_work_tells_how_far_it_is_and_stops_when_asked(tmp_path: Path, family: Family) -> None:
+    root = tmp_path / "photos"
+    told: list[tuple[int, int, str]] = []
+    caller = threading.current_thread()
+
+    def progress(done: int, total: int, name: str) -> None:
+        assert threading.current_thread() is caller
+        told.append((done, total, name))
+
+    result = commands.take_in(
+        root,
+        family.folder,
+        workers=2,
+        progress=progress,
+        cancelled=lambda: bool(told),
+        time_zone="UTC",
+    )
+    assert result.stopped and result.of("transferred") and told[-1][0] < told[-1][1]
+    result = commands.take_in(root, family.folder, progress=progress)
+    assert not result.stopped and told[-1][0] == told[-1][1]
+    many = len(list(root.rglob("*.jpg")))
+    told.clear()
+    os.remove(root / ".qfoto/data/qfoto.db")
+    report = commands.rebuild(root, workers=2, progress=progress, cancelled=lambda: bool(told))
+    assert report.stopped and not (root / ".qfoto/data/qfoto.db").exists()
+    assert not commands.rebuild(root, progress=progress).stopped
+    assert many == len(list(root.rglob("*.jpg"))) and commands.scan(root).added == []
+
+
+def test_a_dry_run_and_a_move(tmp_path: Path, family: Family) -> None:
+    source, root = tmp_path / "source", tmp_path / "photos"
+    shutil.copytree(family.folder / "Camera", source)
+    result = commands.take_in(root, source, dry_run=True, month_language="pt")
+    assert result.dry_run and result.of("transferred") and not root.exists()
+    assert commands.take_in(root, source, move=True, month_language="pt").of("transferred")
+    assert not list(source.glob("*.JPG")) and list(root.glob("2*/* - [a-z]*o"))
+    # The library has its settings now: these do not change it.
+    assert commands.take_in(root, source, dry_run=True, month_language="de") is not None
+    assert not commands.take_in(root, source, month_language="de").of("failed")
+
+
+def test_a_folder_of_photos_gets_a_library_where_they_are(tmp_path: Path, family: Family) -> None:
+    folder = tmp_path / "2019" / "7 - Juli"
+    folder.mkdir(parents=True)
+    shutil.copy2(family["Camera/IMG_0001.JPG"], folder / "one.jpg")
+    report = commands.scan(tmp_path, time_zone="UTC")
+    assert report.added == ["2019/7 - Juli/one.jpg"]
+    with Library.open(tmp_path, read_only=True) as library:
+        assert library.config.month_language == "de" and library.config.time_zone == "UTC"
+
+
+def test_what_is_the_persons_to_put_right_is_said_in_a_sentence(tmp_path: Path, root: Path) -> None:
+    for wrong in (
+        lambda: commands.scan(tmp_path / "nowhere"),
+        lambda: commands.people(tmp_path / "nowhere"),
+        lambda: commands.rebuild(tmp_path / "nowhere"),
+        lambda: commands.scan(tmp_path, month_language="xx"),
+        lambda: commands.scan(tmp_path, no_such_setting=True),
+        lambda: commands.write_people(root, [Person("Ana", (), "javascript:alert(1)")]),
+        lambda: commands.write_people(root, [], Back("", "../index.html")),
+    ):
+        with pytest.raises(QfotoError) as said:
+            wrong()
+        assert str(said.value)
+    assert not (tmp_path / ".qfoto").exists()  # nothing was begun
+    with Library.open(root):
+        with pytest.raises(Busy):
+            commands.scan(root)
+        assert commands.people(root)  # looking needs no turn
+
+
+def test_the_gallery_served(root: Path) -> None:
+    with commands.Server(root, port=0, read_only=True) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        with urllib.request.urlopen(server.address) as answer:
+            assert b'content="qfoto"' in answer.read()
+        server.shutdown()
+        thread.join()
+
+
+def test_every_call_is_written_down() -> None:
+    text = (HERE.parent / "docs/Using qfoto from another program.md").read_text("utf-8")
+    for name in commands.__all__:
+        assert re.search(rf"`[^`]*\b{name}\b", text), name
+        thing = getattr(commands, name)
+        if inspect.isfunction(thing):
+            for parameter in inspect.signature(thing).parameters:
+                assert re.search(rf"\b{parameter}\b", text), f"{name}: {parameter}"
