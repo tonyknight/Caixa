@@ -6,12 +6,10 @@
 
 qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-## In progress (3)
+## In progress (2)
 
 - **20261224-05-the-speed-trial** The speed trial [high]
   - checkboxes: 6/8
-- **20261224-24-qfoto-asks-step-by-step** qfoto asks step by step [high]
-  - checkboxes: 2/9
 - **20261224-20-documentation-the-mirror-and-the-completion-report** Documentation, the mirror and the completion report [medium]
   - checkboxes: 8/11
 
@@ -24,7 +22,7 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 
 _No actionable todo tickets._
 
-## Recently completed (last 10 of 21)
+## Recently completed (last 10 of 22)
 
 - **20261224-01-a-place-of-its-own-for-qfoto** A place of its own for qfoto (closed 2026-12-24)
 - **20261224-02-made-up-photos-a-small-family-and-a-very-large** Made-up photos: a small family and a very large library (closed 2026-12-24)
@@ -33,11 +31,11 @@ _No actionable todo tickets._
 - **20261224-21-exiftool-goes-on-when-qfoto-is-killed** exiftool goes on when qfoto is killed (closed 2026-12-24)
 - **20261224-22-a-library-that-another-program-made-is-left-alone** A library that another program made is left alone (closed 2026-12-24)
 - **20261224-23-long-jobs-use-every-core-but-one** Long jobs use every core but one (closed 2026-12-24)
+- **20261224-24-qfoto-asks-step-by-step** qfoto asks step by step (closed 2026-12-24)
 - **20261224-06-dates-names-and-collisions** Dates, names and collisions (closed 2026-12-24)
 - **20261224-07-import-copy-move-duplicates-and-the-log** Import: copy, move, duplicates and the log (closed 2026-12-24)
-- **20261224-08-jpegs-from-heic-raw-and-tiff** JPEGs from HEIC, RAW and TIFF (closed 2026-12-24)
 
 ## Stats
 
-- Total: 24 tickets · 21 done · 0 todo · 3 in-progress · 0 blocked
+- Total: 24 tickets · 22 done · 0 todo · 2 in-progress · 0 blocked
 - By type: 19 feature · 2 chore · 2 bug · 1 spike
