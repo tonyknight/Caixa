@@ -185,9 +185,10 @@ class Handler(BaseHTTPRequestHandler):
         if path is None:
             return self._refuse(404, "The gallery is gone. Make it again with: qfoto scan")
         body = path.read_bytes()
+        marks = '<meta name="qfoto-served" content="yes">\n'
         if not self.server.read_only:
-            mark = f'<meta name="qfoto-changes" content="{CHANGES}">\n</head>'
-            body = body.replace(b"</head>", mark.encode(), 1)
+            marks += f'<meta name="qfoto-changes" content="{CHANGES}">\n'
+        body = body.replace(b"</head>", marks.encode() + b"</head>", 1)
         mark = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
         if self._has(mark):
             return self._begin(304, ETag=mark, Cache_Control="no-cache")

@@ -78,7 +78,7 @@
     }
 
     all(field) {
-      return (this.counts[field] ??= this.list(field).map((one) => ({ ...one, words: qfoto.words(one.text) })));
+      return (this.counts[field] ??= this.list(field).map((one) => ({ ...one, words: [one.text, ...(one.others ?? [])].map(qfoto.words).join("|") })));
     }
 
     list(field) {
@@ -95,9 +95,11 @@
       if (field === "area") return [];
       const tree = trees.get(field);
       const counts = trees.count(field, store.byDate);
+      const others = (name) => (field === "person" && store.persons?.others(name)) || [];
       return tree.nodes.map((node, at) => ({
         text: node.name,
-        about: node.up < 0 ? undefined : tree.path(node.up).join(" › "),
+        others: others(node.name),
+        about: node.up < 0 ? others(node.name).join(", ") || undefined : tree.path(node.up).join(" › "),
         get value() {
           return field === "event" ? node.name : tree.value(at);
         },

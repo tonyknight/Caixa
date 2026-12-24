@@ -53,6 +53,7 @@
       this.paths = new Values(); // tags: `Places|Portugal|Lisbon`
       this.long = new Map(); // row -> its thumbnail's path, where the photo's name was too long for it
       this.byDate = null;
+      this.persons = null; // which names are one person (`people.js`)
     }
 
     /** Take in one piece of the index (qfoto's `index.py` writes them). */

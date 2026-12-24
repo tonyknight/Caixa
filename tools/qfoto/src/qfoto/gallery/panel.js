@@ -31,7 +31,8 @@
     /** Show the counts for these photos, found by these parts of a query. */
     show(rows, parts) {
       Object.assign(this, { rows, parts });
-      this.written = new Set(parts.map(qfoto.query.writePart));
+      const shown = (part) => (part.field === "person" ? { ...part, values: part.values.map((name) => this.store.persons.name(name)) } : part);
+      this.written = new Set(parts.map((part) => qfoto.query.writePart(shown(part))));
       this.draw();
     }
 
@@ -111,6 +112,7 @@
         const node = tree.nodes[at];
         return {
           key: `${field} ${at}`, name: node.name, n: n[at], all: all[at],
+          page: field === "person" ? this.store.persons.of(node.name)?.link : null,
           get part() {
             return pair(field, tree.value(at));
           },
@@ -158,7 +160,7 @@
         title: `${name}: ${n === all ? "" : `${qfoto.number(n)} of the photos shown, `}${qfoto.number(all)} in the library`,
       }, make("span.name", {}, name), make("span.n", {}, qfoto.number(n), n === all ? null : make("small", {}, `/${qfoto.number(all)}`)));
       link.narrows = part; // (`part` is the browser's own)
-      return make("li", {}, more || null, link, open && one.has ? make("ul", {}, this.inOrder(key.split(" ")[0], one.below).map((below) => this.entry(below))) : null);
+      return make("li", {}, more || null, link, qfoto.pageOf(name, one.page, `page ${key}`), open && one.has ? make("ul", {}, this.inOrder(key.split(" ")[0], one.below).map((below) => this.entry(below))) : null);
     }
 
     // --- clicks ---

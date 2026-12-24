@@ -82,7 +82,7 @@ such as one that leads out of the folder when `qfoto serve` serves only the fold
 
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T03: The lasting link, after an edit, a move, a rename and a lost database
 

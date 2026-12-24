@@ -93,7 +93,7 @@
     get(field) {
       const { store } = this;
       const [known, levels] = {
-        person: [store.people, (name) => [name]],
+        person: [store.people, (name) => [store.persons?.name(name) ?? name]],
         tag: [store.paths, (path) => path.split("|").filter(Boolean)],
         place: [store.places, (place) => place.slice(0, 3).filter(Boolean)],
         camera: [store.cameras, (camera) => camera.filter(Boolean)],

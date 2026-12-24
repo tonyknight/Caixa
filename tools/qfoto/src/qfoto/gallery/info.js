@@ -69,7 +69,7 @@
         const at = tree.find(levels);
         return at === undefined ? qfoto.query.nested(levels, true) : tree.value(at);
       };
-      this.element.replaceChildren(...(photo ? this.sections(qfoto.about({ ...photo, albums: this.albums(row) }, value)) : [make("p.hint", {}, "Nothing is known about this photo.")]), ...this.links(row));
+      this.element.replaceChildren(...(photo ? this.sections(qfoto.about({ ...photo, people: this.store.persons.each(photo.people ?? []), albums: this.albums(row) }, value)) : [make("p.hint", {}, "Nothing is known about this photo.")]), ...this.links(row));
       this.element.scrollTop = 0;
       const where = this.element.querySelector(".is-position");
       if (where) {
@@ -97,11 +97,13 @@
       return make("div", { class: `is-${label.replace(/ /g, "-")}` }, make("dt", {}, label), make("dd", { class: many ? "many" : null }, said, more));
     }
 
-    value({ text, part, title }) {
+    value({ text, part, title, link: page, as }) {
       if (!part) return make("span", { title }, text);
-      const link = make("a", { href: this.link([part]), title: `Photos with ${qfoto.query.writePart(part)}` }, text);
+      const written = as?.length ? ` (here as ${as.join(", ")})` : "";
+      const link = make("a", { href: this.link([part]), title: `Photos with ${qfoto.query.writePart(part)}${written}` }, text);
       link.narrows = part;
-      return link;
+      const beside = page && qfoto.pageOf(text, page);
+      return beside ? make("span.with-page", {}, link, beside) : link;
     }
 
     /** What other sources said, where they disagreed. */

@@ -335,15 +335,20 @@
         parts.body),
     );
     let albums = [];
+    let people = null;
     try {
       // The pieces are asked for at the same time and joined in their own order.
       const pieces = said.pieces.map(([number, mark]) => qfoto.load(`${DATA}/photos-${number}.js?${mark}`, `piece ${number}`));
       if (said.albums) albums = qfoto.load(`${DATA}/albums.js?${said.albums}`, "albums");
+      if (said.people) people = qfoto.load(`${DATA}/people.js?${said.people}`, "people");
       for (const piece of pieces) store.add(await piece);
-      albums = await albums;
+      [albums, people] = await Promise.all([albums, people]);
     } catch (error) {
       return sorry(`${error.message}. The gallery can be made again with: qfoto scan`);
     }
+    store.persons = new qfoto.People(people);
+    const { back } = store.persons;
+    if (qfoto.reach(back?.link)) parts.left.after(make("a.button.back", { href: back.link, title: `Back to ${back.name}`, rel: "noreferrer" }, back.name));
     qfoto.gallery = new Gallery(store.finish(), said, albums, parts);
     root.dispatchEvent(new Event("qfoto ready"));
   }

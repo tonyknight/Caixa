@@ -17,7 +17,7 @@
       this.named = store.starts.map(() => null); // and the others
       this.texts = store.starts.map(() => null); // each piece's captions, headlines and sources
       this.values = new Map(); // a list of values -> each as it is searched and as it is compared
-      this.sameAs = new Map(); // a name as it is compared -> all the names of that person
+      this.sameAs = store.persons?.sameAs ?? new Map(); // a name as it is compared -> all the names of that person
       this.albums = []; // `{ levels, rows }`: an album's folders and name, and the photos in it
     }
 
@@ -97,7 +97,7 @@
       }
     }
 
-    /** What people or albums are called has changed: what was found by them is not kept. */
+    /** What albums there are has changed, for one: what was found by these fields is not kept. */
     forget(...fields) {
       for (const key of [...this.kept.keys()]) if (fields.some((field) => key.startsWith(`${field}:`))) this.kept.delete(key);
     }

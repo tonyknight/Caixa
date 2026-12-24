@@ -82,7 +82,7 @@
       line("time zone", text(p.cx_date_taken_utc_offset && zone(p.cx_date_taken_utc_offset))),
       line("event", text(p.cx_event, { part: p.cx_event && pair("event", p.cx_event) })),
     );
-    section("Who and what", line("people", (p.people || []).map((name) => ({ text: name, part: pair("person", name) }))),
+    section("Who and what", line("people", (p.people || []).map((one) => (one.name ? one : { name: one })).map(({ name, link, written = [name] }) => ({ text: name, part: pair("person", name), link, as: written.filter((other) => other !== name) }))),
       line("tags", (p.tags || []).map((path) => ({ levels: path.split("|").filter(Boolean).map((name, k, all) => linked("tag", all.slice(0, k + 1))) }))),
       line("albums", (p.albums || []).map(({ name, part }) => ({ text: name, part }))));
     section(

@@ -130,7 +130,7 @@
     edit(one, kind, key) {
       if (!this.changes) return null;
       const label = `Change ${one.name}`;
-      return make("button.edit", { type: "button", "data-key": `change ${key}`, "aria-label": label, title: label, onclick: () => this.changes.change(one, kind) }, "…");
+      return make("button.beside", { type: "button", "data-key": `change ${key}`, "aria-label": label, title: label, onclick: () => this.changes.change(one, kind) }, "…");
     }
 
     /** One kind, in its folders. A folder with nothing in it is among the albums. */

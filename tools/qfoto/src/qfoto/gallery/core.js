@@ -14,6 +14,7 @@
     qfoto[kind] = (number, data) => arrived(`${kind} ${number}`, data);
   }
   qfoto.albums = (data) => arrived("albums", data);
+  qfoto.people = (data) => arrived("people", data);
   qfoto.world = (name, data) => arrived(`world ${name}`, data);
 
   function arrived(name, data) {
@@ -40,6 +41,9 @@
   /** Where `qfoto serve` takes changes of albums; nothing when they cannot be changed here, as when the
    * page was opened from its folder. */
   qfoto.changes = root.document?.querySelector('meta[name="qfoto-changes"]')?.content;
+
+  /** Whether this is `qfoto serve`, which serves the photos and nothing beside them. */
+  qfoto.served = Boolean(root.document?.querySelector('meta[name="qfoto-served"]'));
 
   // --- text ---
 
