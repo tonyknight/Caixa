@@ -43,7 +43,7 @@ Current task: T01
 ### T01: The one parser that reads every date
 Files: `src/qfoto/dates.py`, `tests/photos/dates.json` (the table), `tests/test_dates.py`.
 Verify: `cd tools/qfoto && python -m pytest -q tests/test_dates.py && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T02: Folders, names, and names already taken
 Files: `src/qfoto/naming.py`, `tests/photos/names.json`, `tests/test_naming.py`.
