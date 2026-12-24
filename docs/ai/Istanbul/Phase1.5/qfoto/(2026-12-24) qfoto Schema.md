@@ -909,12 +909,12 @@ video_folder: "."                 # same rules; may differ from photo_folder
 naming: date                      # date | original
 tree_style: extended              # extended ("7 - July") | simple ("July")
 month_language: en                # BCP 47 language code for month-folder names
-photo_types: [jpg, jpeg, heic, tif, tiff, dng]
+photo_types: [jpg, jpeg, tif, tiff]   # taken in as they are
+convert_types: [heic, heif, dng, cr2, cr3, nef, arw]   # taken in as a JPEG; the original stays
 video_types: [mov, mp4, avi]
 handling: copy                    # copy | move
 duplicates: skip                  # skip | keep
 time_zone_policy: local_wall_clock   # the only value in version 2
-heic_to_jpeg: false               # true only if the user opts in
 overrides:                        # optional, per media type
   video:
     naming: original
@@ -966,6 +966,6 @@ These run in qfoto's test suite.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | **Smart albums.** Add them, with a rule format, now or later? | Later. The built-in views (section 5.10) are queries, and a table can be added by a forward-only migration. |
+| 1 | **Smart albums.** The gallery has them ("Missing location", "Beach, 1990s"), and the schema does not yet. What does a rule look like? | A table added by a forward-only migration, with each rule stored as readable JSON (field, comparison, value), so another program can run it. |
 | 2 | **Matching people.** One person can be written `Ana` in one tag and `Ana Silva` in another. | Store names as written. Caixa already matches names to identities; on its own, qfoto can gain an alias table later. |
 | 3 | **Precedence for camera fields** (section 6.4). They follow the general order, XMP first, although EXIF is where the camera wrote them. | Confirm. It matters only when a tool rewrote the camera's data in XMP, which is rare. |

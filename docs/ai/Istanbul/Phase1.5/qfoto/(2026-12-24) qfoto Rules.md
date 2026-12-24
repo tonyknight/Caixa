@@ -42,8 +42,8 @@ When a rule seems to conflict with a principle, the principle wins.
   failed (with an error). The summary and the log show all three.
 - **Repeatable.** The same files and settings give the same names, rows and thumbnails. Running
   anything again is safe.
-- **Lossless by default.** Originals are copied byte for byte. Nothing is converted unless the user
-  chose it.
+- **Files a browser can show.** A photo browsers can show is copied byte for byte. HEIC and camera RAW,
+  which most cannot, come in as a JPEG, and the original is left where it was.
 - **EXIF, IPTC and XMP agree.** Whatever writes metadata updates all three; whatever reads it merges
   them in one documented order.
 
@@ -154,8 +154,11 @@ and progress always finishes.
 
 - A file whose metadata cannot be read is treated as undated, goes to `Undated/`, and is reported as
   "metadata unreadable". Only a file that cannot be read at all has failed.
-- HEIC stays HEIC. With `heic_to_jpeg: true` the converted copy carries all the metadata across, has
-  the `.jpg` extension wherever it is filed, and is recorded as a conversion.
+- **HEIC and camera RAW (DNG, CR2, CR3, NEF, ARW and others) are converted to JPEG** and the JPEG is
+  what the library holds. It carries all the metadata across, has the `.jpg` extension wherever it is
+  filed, is recorded as a conversion, and carries the source's hash as its original fingerprint, so
+  the same HEIC or RAW taken in again is recognized. The summary says how many originals were left
+  behind, and where.
 - If the metadata reader's output for a batch cannot be understood, the files are read one by one. If
   the reader is missing, that is reported once, as a setup problem.
 
@@ -167,8 +170,8 @@ and progress always finishes.
 - A duplicate's original is removed only after its bytes are compared with the copy already kept. When
   the kept photo has been changed since it came in, the bytes differ, so the original stays and is
   reported.
-- An original that is converted on the way in (`heic_to_jpeg`) is not removed: the library does not
-  hold its bytes.
+- A HEIC or RAW original is never removed, even in a move: the library holds a JPEG of it, not its
+  bytes.
 - A photo's sidecar moves with it. Skipped, unsupported and failed files stay where they are, and so
   do the source's folders.
 - Nothing is removed from inside a `.zip`.
@@ -185,7 +188,8 @@ way.
 
 **Giving undated files a date.** The user picks a date, and optionally a step between files. The date
 is written into the files' metadata **first**, and then they are filed the normal way, so that the
-folder, the name and the metadata always agree.
+folder, the name and the metadata always agree. The photo leaves `Undated/` for its place in the dated
+folders.
 
 ## 6. Keeping the library in step
 
@@ -309,5 +313,9 @@ The parser has its own table of at least 20 date strings, valid and invalid.
 | 1 | **Dates for filing.** May a photo with no `DateTimeOriginal` be filed by one of the other dates in the Schema, section 6.2, before it goes to `Undated/`? | Yes, in that same order, so a photo's folder and its date in the database never disagree. |
 | 2 | **Partial dates.** What folder and name does a photo dated only `1975`, or `2019-07`, get? | Name only what is known: `1975/(1975) <original name>` and `2019/7 - July/(2019-07) <original name>`. The box's own files already use `(2019)` and `(2019-07)`. |
 | 3 | **Videos dated only in UTC.** `QuickTime:CreateDate` has no local time. Convert it with the computer's own time zone, or keep it as UTC? | Convert it only when the zone is known from the video itself; otherwise use the library's time zone, set once, so that the result does not depend on the computer. |
-| 4 | **More photo types.** PNG, WebP and camera RAW formats (CR2, CR3, NEF, ARW)? | Yes for indexing and filing. A library that leaves out a photographer's originals is not complete. |
-| 5 | **Live Photos** (a HEIC with its MOV) and **RAW with JPEG** pairs. Link them? | File both next to each other from the start; linking them in the gallery can come later. |
+| 4 | **PNG and WebP.** Take them in as they are? | Yes. Every current browser shows them. |
+| 5 | **Live Photos** (a HEIC with its MOV) and **RAW with JPEG** pairs. | Live Photo: file the JPEG and the MOV next to each other; linking them in the gallery can come later. RAW with JPEG: take the camera's JPEG and leave the RAW, rather than make a second JPEG of it. |
+| 6 | **TIFF**, common for scans, which most browsers cannot show. Convert it too? | Keep the TIFF, since a scan may be the only master, and show its large thumbnail in the gallery. |
+| 7 | **HEIC and RAW already in a Master Folder** that qfoto is pointed at. | Index them and leave them alone (section 1), and show their large thumbnail. |
+| 8 | **JPEG quality** for conversions. Messages use 85. | Higher here, about 95: this JPEG is the library's only copy of the photo. |
+| 9 | **How a RAW is turned into a JPEG.** | Use the full-size JPEG the camera put inside the RAW when there is one, since it looks as the camera meant; otherwise develop it with an open source library. |
