@@ -121,3 +121,6 @@ Append-only running log. Each entry dated.
 
 ### 2026-12-24
 Mirrored by hand to qfoto's own repository for the maintainer's trial there, with tools/mirror/mirror-chattr.sh: 59 commits, a fast-forward of its first commit. Tried first alone, outside Caixa: installed, the trial library made, its tests passed. A rehearsed merge into main leaves the mirrored history the same, so the workflow goes on from there. The token is still to be made.
+
+### 2026-12-24
+The maintainer made the token. The mirror's workflow runs on pushes to this project's branch too, so qfoto's repository follows it while it is tried; the branch comes out of the workflow when the project is merged.
