@@ -70,7 +70,11 @@
       };
       this.element.replaceChildren(...(photo ? this.sections(qfoto.about({ ...photo, albums: this.albums(row) }, value)) : [make("p.hint", {}, "Nothing is known about this photo.")]), ...this.links(row));
       this.element.scrollTop = 0;
-      this.shown?.(row, photo);
+      const where = this.element.querySelector(".is-position");
+      if (where) {
+        where.parentNode.before(this.small.element);
+        this.small.show(photo.cx_latitude, photo.cx_longitude);
+      }
     }
 
     sections(sections) {

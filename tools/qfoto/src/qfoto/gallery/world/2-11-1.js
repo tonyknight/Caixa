@@ -1,0 +1,1 @@
+qfoto.world("2-11-1",{"45-7":{"land":"BGI&]W%#W$*G$05H7K%J$H$-D$A^$%@,H$P$V%.',+6E$*'V+F'^$N'>J&$N%I$Z$O$*O$?K$S$N%C$:&M$[&W$5G&X$/P%M$>M<a0"},"46-6":{"land":"2E;O4M1a'<]*6[$D$_$L>Y*V%R%<V%+V%E%V(C$J'E%T''#3I$I.`&"},"47-5":{"land":"0CE'[a&D%22:@b%0,)J%#R$8L%C$@a$^&C$('D$/#"},"47-6":{"land":"'CE'J$D%2(*K%#"}});

@@ -37,8 +37,8 @@
       this.camera = many(Int32Array);
       this.event = many(Int32Array);
       this.video = many(Uint8Array);
-      this.latitude = many(Float32Array).fill(NaN);
-      this.longitude = many(Float32Array).fill(NaN);
+      this.latitude = many(Float64Array).fill(NaN);
+      this.longitude = many(Float64Array).fill(NaN);
       this.names = new Array(count); // of files, shortened (see `name`)
       this.texts = []; // each piece's captions, and after a `|` other texts, as searched: a line for each photo
       this.marks = []; // the original fingerprints, 16 letters each, a string for each piece

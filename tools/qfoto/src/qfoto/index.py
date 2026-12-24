@@ -12,6 +12,7 @@ import hashlib
 import html
 import json
 import re
+import shutil
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -33,7 +34,8 @@ FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
 SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
 SCRIPTS = (
-    "query address store search tree suggest albums layout grid box panel about info detail".split()
+    "query address store search tree suggest albums layout grid box panel about info detail"
+    " marks chart map".split()
 )  # core comes before them, gallery after
 
 
@@ -380,11 +382,28 @@ def _write_page(library: Library, count: int) -> int:
 def _copy(library: Library, source: Any, to: str) -> int:
     written = 0
     for item in source.iterdir():
-        if item.is_dir():
+        if item.name == "world":
+            written += _copy_world(library, item)
+        elif item.is_dir():
             written += _copy(library, item, f"{to}/{item.name}")
         elif item.name != "index.html" and not item.name.startswith("."):
             written += write_bytes(library.gallery / to / item.name, item.read_bytes())
     return written
+
+
+def _copy_world(library: Library, source: Any) -> int:
+    """The map: some 260 files, which `world.js`, the last to be copied, tells apart from others."""
+    to = library.gallery / "app" / "world"
+    last = (source / "world.js").read_bytes()
+    if (to / "world.js").is_file() and (to / "world.js").read_bytes() == last:
+        return 0
+    if to.exists():
+        shutil.rmtree(to)
+    written = 0
+    for item in source.iterdir():
+        if item.name.endswith(".js") and item.name != "world.js":
+            written += write_bytes(to / item.name, item.read_bytes())
+    return written + write_bytes(to / "world.js", last)
 
 
 def _tidy(library: Library, pieces: set[int]) -> None:

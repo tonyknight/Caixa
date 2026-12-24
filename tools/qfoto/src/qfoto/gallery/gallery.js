@@ -26,8 +26,11 @@
       this.info = new qfoto.Info(store, this.trees, this.full, { link, add, albums: (row) => this.albums.of(row) });
       this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row) });
       this.detail = new qfoto.Detail(store, { to: (row) => this.open(row), close: () => this.close() });
+      const world = new qfoto.World(".qfoto/gallery/app/world");
+      this.map = new qfoto.MapView(store, world, { photos: (part) => this.here(part) });
+      this.info.small = new qfoto.SmallMap(world, (at) => this.onMap(at));
       this.nothing = make("div.nothing", { hidden: true }, make("p", {}, "No photos match."), make("button.button", { type: "button", onclick: () => this.go({ q: "" }) }, "Show all photos"));
-      this.middle.append(this.nothing);
+      this.middle.append(this.map.element, this.nothing);
       this.searching.append(this.box.element);
       this.body.prepend(this.panel.element);
       this.body.append(this.info.element);
@@ -82,6 +85,7 @@
       const before = this.state;
       this.state = state;
       if (!before || before.q !== state.q || before.order !== state.order) this.find(before, back);
+      if (!before || before.view !== state.view || state.view === "map") this.view(before?.view);
       if ((before?.photo ?? "") !== state.photo) this.look(state.photo, !before);
       this.name();
     }
@@ -116,6 +120,37 @@
       if (before) requestAnimationFrame(() => setTimeout(count));
       else if (root.requestIdleCallback) root.requestIdleCallback(count, { timeout: 1500 });
       else setTimeout(count, 200);
+    }
+
+    // --- the map ---
+
+    /** The photos, or the map in their place. */
+    view(before) {
+      const { map, grid, state } = this;
+      const is = state.view === "map";
+      if (is) map.show(grid.rows, state.q);
+      else map.hide();
+      if (before === state.view) return;
+      this.mapping.setAttribute("aria-pressed", String(is));
+      grid.scroller.inert = is;
+      this.order.hidden = this.size.parentNode.hidden = is;
+      if (is && !this.detail.shown) map.element.focus({ preventScroll: true });
+      // The links of the panels keep what is shown now: the photos, or the map.
+      if (this.panel.parts) this.panel.draw();
+      if (this.info.row >= 0) this.info.show();
+    }
+
+    /** Show the photos of an area of the map, or those with no position. */
+    here(part) {
+      const parts = this.parts.filter((one) => one.field !== part.field);
+      this.go({ view: "photos", photo: "", q: qfoto.query.write([...parts, { not: false, exact: part.values.map(() => false), ...part, values: part.values.map(String) }]) });
+    }
+
+    /** Where a photo was taken, on the map. */
+    onMap(at) {
+      this.map.kept.set(this.state.q, at);
+      this.map.query = undefined;
+      this.go({ view: "map", photo: "" });
     }
 
     name() {
@@ -185,6 +220,7 @@
         grid.size(Number(size.value));
         qfoto.remember("size", grid.height);
       });
+      this.mapping.addEventListener("click", () => this.go({ view: this.state.view === "map" ? "photos" : "map" }));
       order.addEventListener("click", () => this.go({ order: this.state.order === "oldest" ? "newest" : "oldest" }));
       this.hiding([this.left], this.panel.element, "left", root.innerWidth > 900);
       this.about = this.hiding([this.right, this.detail.about], this.info.element, "right", root.innerWidth > 1200, () => this.info.stale && this.info.show());
@@ -218,6 +254,7 @@
       if (this.detail.shown) return this.detail.key(event);
       if (event.key === "/") return this.box.input.focus(), true;
       if (event.target.closest(".left, .right, .bar") && event.key !== "Escape") return false;
+      if (this.state.view === "map") return event.key === "Escape" ? (this.go({ view: "photos" }), true) : this.map.key(event);
       return this.grid.key(event);
     }
   }
@@ -232,6 +269,7 @@
       right: button("side", "About the photo", make("span.icon.right-side")),
       searching: make("div.searching"),
       count: make("span.count", { role: "status" }, "Reading…"),
+      mapping: make("button.button", { type: "button", title: "Where these photos were taken" }, "Map"),
       order: make("button.button", { type: "button", title: "Which photos come first" }, "Newest first"),
       size: make("input", { type: "range", min: "80", max: "480", step: "10", "aria-label": "Size of the photos" }),
       middle: make("main.middle"),
@@ -239,7 +277,7 @@
     parts.body = make("div.body", {}, parts.middle);
     document.body.append(
       make("div.page", {},
-        make("header.bar", {}, parts.left, make("h1.title", {}, said.title), parts.searching, parts.count, parts.order, make("label.size", {}, make("span", {}, "Size"), parts.size), parts.right),
+        make("header.bar", {}, parts.left, make("h1.title", {}, said.title), parts.searching, parts.count, parts.mapping, parts.order, make("label.size", {}, make("span", {}, "Size"), parts.size), parts.right),
         parts.body),
     );
     let albums = [];
