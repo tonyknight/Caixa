@@ -41,7 +41,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The running exiftool, and the date a photo is filed by
 Files: `src/qfoto/exiftool.py`, `src/qfoto/metadata.py` (tags looked up by the Schema's names; the date), `src/qfoto/data/cx_value_sources.json` (the dates), `tests/test_exiftool.py`, `tests/test_metadata.py`.
@@ -61,7 +61,7 @@ Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
 ### T04: Moving, being stopped at every step, dry run, and the command
 Files: the same, `src/qfoto/cli.py`, `tests/test_cli.py`; the Rules, section 5 (the order of the steps, said more exactly).
 Verify: `cd tools/qfoto && python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ## Completion report
 

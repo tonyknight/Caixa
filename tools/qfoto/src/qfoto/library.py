@@ -11,6 +11,7 @@ from typing import Any
 from qfoto import __version__, config, database, schema
 from qfoto.errors import QfotoError
 from qfoto.lock import Lock
+from qfoto.months import MONTHS
 
 FOLDER = ".qfoto"
 
@@ -108,6 +109,18 @@ class Library:
         trace: TracebackType | None,
     ) -> None:
         self.close()
+
+
+def language_found(root: Path) -> str | None:
+    """The language of the month folders already in a folder, such as `2019/7 - Juli`; None when
+    there are none, or when they fit no language qfoto knows."""
+    names = set()
+    for year in root.glob("[12][0-9][0-9][0-9]"):
+        if year.is_dir():
+            names |= {one.name.split(" - ")[-1] for one in year.iterdir() if one.is_dir()}
+    fits = {language: len(names & set(months)) for language, months in MONTHS.items()}
+    best = max(fits, key=lambda language: fits[language])
+    return best if fits[best] else None
 
 
 def _has_files(root: Path) -> bool:

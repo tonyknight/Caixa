@@ -148,14 +148,15 @@ there is one, and the **precision** (year, month, day, minute, second or sub-sec
 
 **In what order**, for each file:
 
-1. claim the destination name and copy the file;
-2. check its size and hash;
-3. read the metadata from the copy;
-4. make the thumbnails;
+1. copy the file into the library folder's `incoming/`, or convert it there;
+2. check the copy's hash against the source's;
+3. read the metadata from the copy, and make the thumbnails;
+4. claim the destination name, which needs the date, and put the copy there in the same step;
 5. write the database rows in one transaction;
 6. when moving, remove the original.
 
-If a step fails, what the earlier steps made is removed. One file's failure never stops the others,
+If a step fails, what the earlier steps made is removed. After a power cut, the next import empties
+`incoming/`, and recognizes a photo that has its place and not yet its rows. One file's failure never stops the others,
 and progress always finishes.
 
 - A file whose metadata cannot be read is treated as undated, goes to `Undated/`, and is reported as

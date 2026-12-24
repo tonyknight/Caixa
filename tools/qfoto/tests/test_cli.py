@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
+from photo_family import Family
 
 import qfoto
 from qfoto import cli
+from qfoto.cli import main
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -39,3 +43,76 @@ def test_it_runs_as_a_module_and_never_needs_caixa_or_chattr() -> None:
     )
     ran = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True)
     assert (ran.returncode, ran.stdout.strip()) == (0, f"qfoto {qfoto.__version__}"), ran.stderr
+
+
+# --- import ---
+
+
+def test_import_makes_the_library_and_says_what_happened(
+    family: Family, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "library"
+    words = ["import", str(family["Same name"]), "--to", str(root)]
+    assert main([*words, "--dry-run"]) == 0
+    said = capsys.readouterr().out
+    assert "->  Undated/x 5.jpg" in said and "5 files would be copied" in said and not root.exists()
+    assert main(words) == 0
+    said = capsys.readouterr().out
+    assert "Making a new library" in said and "5 files copied" in said
+    assert "5 with no date, in Undated" in said and "The log: " in said
+    assert len(list(root.glob("Undated/*.jpg"))) == 5
+    assert main(words) == 0
+    assert "Nothing taken in\n5 files skipped: duplicate" in capsys.readouterr().out
+
+
+def test_moving_asks_first(
+    family: Family,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = tmp_path / "in"
+    shutil.copytree(family["Same name"], source)
+    words = ["import", str(source), "--to", str(tmp_path / "library"), "--move"]
+    assert main(words) == 2  # nobody is there to ask
+    assert "--yes" in capsys.readouterr().err
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda question: "n")
+    assert main(words) == 1
+    assert "holds the only copy" in capsys.readouterr().out
+    assert len(list(source.rglob("*.jpg"))) == 5
+    monkeypatch.setattr("builtins.input", lambda question: "y")
+    assert main(words) == 0
+    assert "5 files moved" in capsys.readouterr().out and not list(source.rglob("*.jpg"))
+
+
+def test_an_import_goes_on_in_the_language_of_the_folders(
+    family: Family, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "library/2019/7 - Juli").mkdir(parents=True)
+    assert (
+        main(["import", str(family["Camera/IMG_0001.JPG"]), "--to", str(tmp_path / "library")]) == 0
+    )
+    assert "Januar, Februar" in capsys.readouterr().out
+    assert list((tmp_path / "library/2023/7 - Juli").iterdir())
+
+
+def test_what_cannot_be_done_is_said_without_a_trace(
+    family: Family, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["import", str(tmp_path / "nowhere"), "--to", str(tmp_path / "library")]) == 2
+    assert "There is no" in capsys.readouterr().err and not (tmp_path / "library").exists()
+
+
+def test_a_failure_shows_in_the_exit_status(
+    family: Family,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing(source: Path, target: Path) -> None:
+        raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(shutil, "copyfile", failing)
+    assert main(["import", str(family["Same name"]), "--to", str(tmp_path / "library")]) == 1
+    assert "5 files failed:" in capsys.readouterr().out
