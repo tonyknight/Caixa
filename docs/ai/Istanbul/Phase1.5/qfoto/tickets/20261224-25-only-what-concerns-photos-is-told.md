@@ -3,10 +3,10 @@ id: 20261224-25-only-what-concerns-photos-is-told
 title: Only what concerns photos is told
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-24
-closed:
+closed: 2026-12-24
 notes: ''
 parent:
 depends_on: []
@@ -20,8 +20,8 @@ taking non-photo items. This leads to confusion."
 
 ## Acceptance criteria
 
-- [ ] Nothing is said of files that are no photos or videos: not before an import, nor after one, nor by a scan. The log still lists them.
-- [ ] What does concern a photo or video is said, each with its reason: one that cannot be opened, one of a kind qfoto does not take in, a RAW whose JPEG is taken in, another program's photo library.
+- [x] Nothing is said of files that are no photos or videos: not before an import, nor after one, nor by a scan. The log still lists them.
+- [x] What does concern a photo or video is said, each with its reason: one that cannot be opened, one of a kind qfoto does not take in, a RAW whose JPEG is taken in, another program's photo library.
 
 ## Context
 
@@ -33,7 +33,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: What is told, and what only the log says
@@ -43,10 +43,16 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** nothing is said any more of files that are no photos or videos, before an import, after one, or by a scan; the log still lists them. What concerns photos is said with its reason: a photo or video qfoto cannot take in, a RAW whose JPEG is taken in, another program's photo library, a file that cannot be opened.
+- **Files:** `src/qfoto/source.py`, `scan.py`, `cli.py`, `interview.py`; `tests/test_source.py`, `test_cli.py`, `test_interview.py`; the Rules, section 5.
+- **Errors:** none.
+- **Verify:** `python -m pytest -q tests`: 595 passed; `python -m mypy`: no issues in 40 files.
+
+## Review
+
+2026-12-24, in session. **Verdict: clean, one minor.**
+
+- *Minor:* a picture qfoto does not know, by its content or by its name, counts as no photo. The log has it.
 
 ## Notes
 
