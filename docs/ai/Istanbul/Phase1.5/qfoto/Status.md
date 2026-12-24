@@ -9,7 +9,7 @@ qfoto, an open source photo tool: organizes photos into a dated Master Folder, i
 ## In progress (1)
 
 - **20261224-03-the-database-and-the-settings** The database and the settings [high]
-  - checkboxes: 0/9
+  - checkboxes: 1/9
 
 ## Blocked (18)
 
