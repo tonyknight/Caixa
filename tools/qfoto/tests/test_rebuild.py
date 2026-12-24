@@ -7,6 +7,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,29 @@ def contents(root: Path) -> dict[str, bytes]:
         # (photos are numbered anew, in the order of their folders)
         and ".qfoto/gallery/data" not in str(path)
     }
+
+
+@pytest.mark.parametrize(
+    "zone, language",
+    [("Pacific/Kiritimati", "tr_TR.UTF-8"), ("America/St_Johns", "ja_JP.UTF-8"), ("UTC", "C")],
+)
+def test_the_same_library_on_any_computer(
+    zone: str, language: str, whole: Path, family: Family, tmp_path: Path
+) -> None:
+    """The same folders, names and rows, whatever language and time zone the computer is set to."""
+    root = tmp_path / "library"
+    Library.create(root, time_zone="America/New_York").close()
+    environment = {**os.environ, "TZ": zone, "LC_ALL": language, "LANG": language}
+    order = [sys.executable, "-m", "qfoto", "import", str(family.folder), "--to", str(root)]
+    ran = subprocess.run(order, env=environment, capture_output=True, text=True, encoding="utf-8")
+    assert "files copied" in ran.stdout, ran.stderr
+    with Library.open(root) as here, Library.open(whole) as there:
+        assert dump(here.database) == dump(there.database)
+    here_files, there_files = contents(root), contents(whole)
+    assert here_files.keys() == there_files.keys()
+    photos = [name for name in here_files if not name.startswith(".qfoto") and "/" in name]
+    assert len(photos) > 40
+    assert [name for name in photos if here_files[name] != there_files[name]] == []
 
 
 def test_the_database_made_again_is_the_same(root: Path) -> None:

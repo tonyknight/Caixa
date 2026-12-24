@@ -138,15 +138,16 @@
         if (!this.shown || !this.width) return;
         const moves = this.was !== this.at;
         this.was = this.at;
-        this.paint();
-        // On a slow computer the tiles wait for a while, so that moving goes first.
+        const anew = this.paint();
+        // On a slow computer the tiles wait for a while, so that moving goes first. Drawing all of it
+        // anew is enough for one frame: new marks and their pictures come in the next.
         const behind = moves && now - this.last > 30 && now - this.last < 500;
         this.last = now;
         this.waited = behind ? (this.waited || 0) + 1 : 0;
-        if (this.waited % 4) this.chart.again();
+        if (anew || this.waited % 4) this.chart.done || this.chart.again();
         else if (!this.chart.done) this.chart.more();
-        this.lay();
-        this.picture();
+        this.lay(false, anew);
+        anew ? this.move() : this.picture();
         if (!moves) return;
         clearTimeout(this.resting);
         this.resting = setTimeout(() => this.rest(), 120);
@@ -154,7 +155,8 @@
     }
 
     /** The drawing is larger than the screen. While the map moves a little, the browser moves or
-     * stretches it, which costs nothing; only when it comes to its edge, or to rest, it is drawn anew. */
+     * stretches it, which costs nothing; only when it comes to its edge, or to rest, it is drawn anew, and this
+     * says so. */
     paint() {
       const { at, drawn } = this;
       const { style } = this.chart.element;
@@ -164,13 +166,14 @@
         const by = 2 ** (at.zoom - drawn.zoom);
         const moved = [(drawn.x - at.x - Math.round(drawn.x - at.x)) * scale, (drawn.y - at.y) * scale];
         const covers = moved.every((away, k) => Math.abs(away) + [this.width, this.height][k] / 2 <= ([this.width, this.height][k] / 2 + room[k]) * by);
-        if (covers && by < 1.4) return void (style.transform = `translate(${moved[0]}px, ${moved[1]}px) scale(${by})`);
+        if (covers && by < 1.4) return (style.transform = `translate(${moved[0]}px, ${moved[1]}px) scale(${by})`), false;
       }
       const [width, height] = [this.width + 2 * room[0], this.height + 2 * room[1]];
       Object.assign(style, { left: `${-room[0]}px`, top: `${-room[1]}px`, width: `${width}px`, height: `${height}px`, transform: "" });
       this.anew = false;
       this.drawn = at;
       this.chart.draw(at, width, height);
+      return true;
     }
 
     /** What the screen shows, and `more` of its size around it. */
@@ -180,8 +183,8 @@
       return { left: this.at.x - w, right: this.at.x + w, top: this.at.y - h, bottom: this.at.y + h };
     }
 
-    /** Put the marks in their places. */
-    lay(rests = false) {
+    /** Put the marks in their places. `later`: work out new ones in another frame, if they can wait. */
+    lay(rests = false, later = false) {
       const { at, laid } = this;
       const zoom = Math.floor(at.zoom);
       const scale = 256 * 2 ** at.zoom;
@@ -189,7 +192,7 @@
       const by = (from) => [(from.x - at.x - Math.round(from.x - at.x)) * scale, (from.y - at.y) * scale];
       const far = around && by(around).some((moved, k) => Math.abs(moved) > [this.width, this.height][k] * AROUND * 0.9);
       // While the map comes closer the marks stay the same ones for a while; new ones come at rest.
-      if (!laid || (rests && whole !== zoom) || Math.abs(at.zoom - whole - 0.5) > 1.3 || far) this.group(zoom);
+      if (!laid || (rests && whole !== zoom) || Math.abs(at.zoom - whole - 0.5) > 1.3 || (far && !later)) this.group(zoom);
       else if (laid.zoom === at.zoom) {
         const [right, below] = by(laid);
         this.layer.style.transform = `translate(${right}px, ${below}px)`;

@@ -131,11 +131,13 @@
     constructor(world, again) {
       Object.assign(this, { world, again, todo: [], written: true });
       this.canvas = qfoto.make("canvas");
-      this.over = qfoto.make("canvas"); // for the names, so that a tile can be drawn beneath them
-      this.element = qfoto.make("div.chart", { "aria-hidden": "true" }, this.canvas, this.over);
+      // The names are drawn apart, and copied over the tiles: one layer for the browser to stretch and
+      // move, which without a graphics chip takes half the time of two.
+      this.over = qfoto.make("canvas");
+      this.element = qfoto.make("div.chart", { "aria-hidden": "true" }, this.canvas);
       this.tiles = new Map(); // "z/x/y" -> its canvas, the last used last
       this.words = new Map(); // names, each drawn once
-      this.pen = this.canvas.getContext("2d");
+      this.pen = this.canvas.getContext("2d", { alpha: false });
       this.dark = root.matchMedia("(prefers-color-scheme: dark)");
       this.dark.addEventListener("change", () => {
         this.colours = null;
@@ -148,8 +150,9 @@
     }
 
     /** Draw the map around a place, `{ x, y, zoom }`, so many pixels wide and high: the tiles there are,
-     * and in the place of the others coarser ones, until `more()` has drawn them. */
-    draw({ x, y, zoom }, width, height) {
+     * and in the place of the others coarser ones, until `more()` has drawn them. `named`: the names
+     * of this place are written already. */
+    draw({ x, y, zoom }, width, height, named = false) {
       const { canvas, over, pen } = this;
       const dense = root.devicePixelRatio || 1;
       if (dense !== this.dense) this.tiles.clear(), this.words.clear();
@@ -185,7 +188,8 @@
       }
       this.keep = Math.max(48, 3 * (Math.ceil(canvas.width / size) + 1) * (Math.ceil(canvas.height / size) + 1));
       this.writes = [{ x, y, zoom }, width, height];
-      this.written = this.write(...this.writes);
+      this.written = named || this.write(...this.writes);
+      pen.drawImage(over, 0, 0);
       this.todo = todo.sort((a, b) => a[2] - b[2]); // those in the middle first
       this.done = this.written && !todo.length;
       if (!this.done) this.again();
@@ -195,9 +199,7 @@
     more() {
       if (!this.written) {
         this.written = this.write(...this.writes);
-        this.done = this.written && !this.todo.length;
-        if (!this.done) this.again();
-        return;
+        return this.written ? this.draw(...this.writes, true) : this.again();
       }
       const from = performance.now();
       let some = false;
@@ -205,7 +207,10 @@
         if (some && performance.now() - from > TIME) return true;
         const how = this.tile(place);
         if (how !== "waits") some = true;
-        if (how === "drawn") this.pen.drawImage(this.kept(place), ...box);
+        if (how === "drawn") {
+          this.pen.drawImage(this.kept(place), ...box);
+          this.pen.drawImage(this.over, ...box, ...box); // the names there
+        }
         return how !== "drawn";
       });
       this.done = !this.todo.length;

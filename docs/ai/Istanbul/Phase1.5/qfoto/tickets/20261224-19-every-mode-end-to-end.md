@@ -43,7 +43,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 The gallery as every reader meets it: from the folder and served, light and dark, on a small laptop, and
 by keyboard and screen reader alone; then the whole list of acceptance criteria, each with its test.
@@ -83,7 +83,39 @@ Requirements with the test that shows it, in the notes below; what has none gets
 
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
 
-- [ ] done
+- [x] done
+
+## What shows each acceptance criterion
+
+Those of the Requirements, in their order. Python tests are in `tools/qfoto/tests/`, the gallery's in
+`tests/gallery/` and `tests/browser/`.
+
+| Acceptance criterion | Shown by |
+| --- | --- |
+| The small family gives exactly its folders, names and rows, in other languages and time zones | `test_intake.py`: *the family ends in the folders and names of its list*; `test_rebuild.py`: *the same library on any computer* (three languages and time zones, every row and every photo the same; new with this ticket); `test_metadata.py`: *the family's values*, *the family's dates*; `test_dates.py` |
+| All 67 tags in the right columns: embedded, from XMP alone, from sidecars | `test_67_tags.py`: *each photo gives the expected rows* (one photo of each kind), *none of the 67 is overlooked* |
+| Importing again adds nothing, also after an edit | `test_intake.py`: *importing again adds nothing, even after an edit* |
+| After a copy the source is what it was; after a move only what the library holds is gone | `test_intake.py`: *the family ends…* (the source byte for byte), *a move takes only what the library holds*, *a duplicate of a photo edited since is left*, *an original that changes after its copy is left* |
+| An import stopped at each step, then run again | `test_intake.py`: *stopped at any step and run again*, *an interruption leaves the library whole*; `test_scan.py`: *filing cut off at any step* |
+| Every HEIC, RAW and TIFF a full-size upright JPEG with its metadata, the original untouched | `test_convert.py`: *every heic, raw and tiff becomes a whole upright jpeg*, *an original is never removed, even in a move*, *a marked face is in its place in the jpeg* |
+| An `Undated/` photo given a date is filed, with its link and albums | `test_scan.py`: *an undated photo given a date is filed*; `link.test.mjs`: *after another program edited it*, *after it was moved* |
+| Deleted database, `rebuild`: the same dump, albums and links | `test_rebuild.py`: *the database made again is the same*, *the lasting name survives an edit by another program*; `test_albums.py`: *all of them are back after a rebuild*; `link.test.mjs`: *after the database was lost and made again* |
+| The query's cases pass, and match a separate count | `query.test.mjs`, `search.test.mjs` (in `tests/gallery/`) with `tests/photos/queries.json`: the photos expected, by name, and in a large library each result against a count of the database |
+| Every way of narrowing down finds as many as it says | `panel.test.mjs`: *each entry finds as many photos as it says, and writes the query*; `info.test.mjs`: *a value leads to the photos that share it*; `map.test.mjs`: *what the map shows can be shown as photos*; `albums.test.mjs` |
+| The speed targets of R4 | `test_speed.py` and `tests/speed/measure.mjs`, at 200,000 photos; the figures are in the notes. **To be confirmed in the trial (ticket 05)** |
+| The Map shows exactly the query's photos with a position | `map.test.mjs`: *the map shows the photos of the query that have a position, and says how many have none*; `marks.test.mjs` |
+| `index.html` from the folder, network off: gallery, map and detail, no error, no request elsewhere | `modes.test.mjs`: *from the folder, light* and *dark* (with the network off, five sizes of screen) |
+| qfoto without Caixa and Chattr | `test_cli.py`: *it runs as a module and never needs Caixa or Chattr*; `test_commands.py`: *the program uses nothing else*; all of qfoto's tests run where neither is installed |
+| The mirror's dry run is a fast-forward of the qfoto repository | Ticket 20, with the workflow |
+
+And this ticket's own:
+
+| Acceptance criterion | Shown by |
+| --- | --- |
+| Every mode, light and dark, no error, no request elsewhere | `modes.test.mjs`: from the folder, served and served read-only, each light and dark; *a photo put there by hand is in the gallery after a scan, in every way* |
+| By keyboard, the focus visible, named for a screen reader | `access.test.mjs`: *every control has a name*, *a screen reader meets the photos on the screen, in their order, and no others*, *all text stands out* (light, dark), *Tab goes through all of it, and the focus is always seen*, *a whole visit with the keys alone* |
+| It fits a small laptop | `modes.test.mjs` at 1280 and 1024 pixels wide, and a tablet's and a phone's width; `panel.test.mjs`: *the page fits any window* |
+| Without scripts | `modes.test.mjs`: *without scripts, the page says what the folder is…*; `test_index.py`: *the page explains itself without scripts* |
 
 ## Completion report
 
@@ -95,3 +127,6 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-24
+Speed at 200,000 photos (tests/speed/measure.mjs, the middle of three visits; milliseconds, fast / slowed six times, target in brackets): first photos 419 (1000) / 1855 (3000); longest pause while scrolling 17 (50) / 67 (150); photos after a change of the query 26 (100) / 220 (300); next photo 10 (100) / 82 (300); jump 133 (300) / 275 (900); map moves 17 (50) / 150 (150); map comes closer 17 (50) / 150 (150). The computer was about 40% slower in this run than in the one before it (first photos 379 / 1326), and the slowed figures of the map vary from 83 to 200 from one try to the next: with no graphics chip here, the browser draws on the processor.
