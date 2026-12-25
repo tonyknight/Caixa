@@ -130,3 +130,44 @@ test("what stands beside what plays, and beside what follows", () => {
   made.shuffle(true);
   assert.deepEqual(made.beside(made.current), []);
 });
+
+test("next goes after the current one, also in a very long queue", () => {
+  const made = new Queue(chance());
+  made.set(Array.from({ length: 200000 }, (_, k) => k), 1000);
+  made.addNext([-1, -2]);
+  assert.deepEqual(made.entries.slice(1000, 1004).map(({ item }) => item), [1000, -1, -2, 1001]);
+  made.shuffle();
+  made.shuffle();
+  assert.deepEqual(made.entries.slice(1000, 1004).map(({ item }) => item), [1000, -1, -2, 1001]);
+});
+
+test("what plays is not removed, and stays when the rest goes", () => {
+  const made = queue("abcd", 2);
+  made.remove(2);
+  assert.equal(all(made), "abcd");
+  made.remove(0);
+  assert.deepEqual([all(made), made.current], ["bcd", "c"]);
+  made.clear();
+  assert.deepEqual([all(made), made.current, made.next()], ["c", "c", undefined]);
+  const none = new Queue(chance());
+  none.clear();
+  assert.deepEqual([none.size, none.current], [0, undefined]);
+});
+
+test("it is the same the next time, without what is gone", () => {
+  const made = queue("abcdefgh", 3);
+  made.repeat = "all";
+  made.shuffle();
+  made.next();
+  const kept = JSON.parse(JSON.stringify(made.keep((item) => item.toUpperCase(), 100)));
+  const again = new Queue(chance());
+  again.restore(kept, kept.items.map((one) => (one === "A" ? undefined : one.toLowerCase())));
+  assert.equal(all(again), all(made).replace("a", ""));
+  assert.deepEqual([again.current, again.shuffled, again.repeat], [made.current, true, "all"]);
+  again.shuffle();
+  assert.equal(all(again), "bcdefgh");
+  // of a long one, what is near the current one
+  const long = queue(Array.from({ length: 1000 }, (_, k) => k), 500);
+  const some = long.keep((item) => item, 100);
+  assert.deepEqual([some.items.length, some.items[some.at], some.at], [100, 500, 5]);
+});

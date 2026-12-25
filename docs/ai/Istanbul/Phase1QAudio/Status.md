@@ -9,7 +9,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 ## In progress (1)
 
 - **20261225-12-the-artist-s-and-the-album-s-page-and-the-whole** The artist's and the album's page, and the whole player [high]
-  - checkboxes: 2/8
+  - checkboxes: 3/8
 
 ## Blocked (9)
 

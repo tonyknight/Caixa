@@ -70,7 +70,7 @@ Files: `src/qaudio/page/queue.js`, `coming.js`, `menu.js`, `list.js`, `bar.js`, 
 
 Verify: as T02
 
-- [ ] done
+- [x] done
 
 ### T04: Keys and media keys
 

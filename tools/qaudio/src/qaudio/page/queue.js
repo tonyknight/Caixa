@@ -97,7 +97,7 @@
     /** Put these right after the current one. */
     addNext(items) {
       const from = this.entries[this.at]?.n ?? -1;
-      const until = Math.min(...this.entries.filter(({ n }) => n > from).map(({ n }) => n), from + 1);
+      const until = this.entries.reduce((least, { n }) => (n > from ? Math.min(least, n) : least), from + 1);
       const list = Array.from(items);
       this.entries.splice(this.at + 1, 0, ...list.map((item, k) => ({ item, n: from + ((until - from) * (k + 1)) / (list.length + 1) })));
       if (this.at < 0 && list.length) this.at = 0;
@@ -109,8 +109,9 @@
       if (this.at < 0 && this.entries.length) this.at = 0;
     }
 
-    /** Take one out; the current one plays on until its end, if it is that. */
+    /** Take one out, any but the current one. */
     remove(at) {
+      if (at === this.at) return;
       this.entries.splice(at, 1);
       if (at < this.at) this.at--;
     }
@@ -123,6 +124,27 @@
       else if (from < this.at && to >= this.at) this.at--;
       else if (from > this.at && to <= this.at) this.at++;
       if (!this.shuffled) this.entries.forEach((entry, n) => (entry.n = n));
+    }
+
+    /** Leave only the current one. */
+    clear() {
+      this.entries = this.entries.slice(this.at, this.at + 1);
+      this.at = this.entries.length - 1;
+    }
+
+    /** What to remember of it: up to `most` entries around the current one. `name` gives an item's lasting name. */
+    keep(name, most) {
+      const from = Math.max(0, this.at - Math.floor(most / 20));
+      const some = this.entries.slice(from, from + most);
+      return { items: some.map(({ item }) => name(item)), order: this.shuffled ? some.map(({ n }) => n) : undefined, at: this.at - from, shuffled: this.shuffled, repeat: this.repeat };
+    }
+
+    /** As it was. Of the items those that are not here any more are undefined, and left out. */
+    restore({ order, at, shuffled, repeat }, items) {
+      this.entries = items.map((item, k) => ({ item, n: order?.[k] ?? k })).filter(({ item }) => item !== undefined);
+      const gone = items.slice(0, at).filter((item) => item === undefined).length;
+      this.at = Math.min(at - gone, this.entries.length - 1);
+      Object.assign(this, { shuffled, repeat });
     }
   }
 

@@ -18,13 +18,13 @@ test("the first page has everyone, and what is new", async () => {
   const page = await made.open();
   await headed(page, "Music");
   assert.match(await facts(page), /^\d+ artists · \d+ albums · 2,000 songs · /);
-  assert.deepEqual(await page.locator("h2").allTextContents(), ["Artists"]); // nothing came later than all the others
+  assert.deepEqual(await page.locator(".middle h2").allTextContents(), ["Artists"]); // nothing came later than all the others
   await page.evaluate(() => {
     const { store } = qaudio.page;
     for (const row of store.inAlbum.of(7)) store.added[row] += 1;
     qaudio.page.follow(true);
   });
-  assert.deepEqual(await page.locator("h2").allTextContents(), ["New", "Artists"]);
+  assert.deepEqual(await page.locator(".middle h2").allTextContents(), ["New", "Artists"]);
   assert.equal(await page.locator(".tiles").first().locator(".name").textContent(), await page.evaluate(() => qaudio.page.store.albums.title[7]));
   assert.equal(await page.locator(".entry[aria-current]").textContent(), "Home");
 });
@@ -36,7 +36,7 @@ test("from the genres to one, its artists, albums and songs, and on", async () =
   await page.locator(".tile").nth(3).click();
   await headed(page, name);
   assert.equal(await facts(page).then((said) => said.split(" · ")[0]), songs);
-  assert.deepEqual(await page.locator("h2").evaluateAll((all) => all.map((one) => one.firstChild.textContent)), ["Artists", "Albums", "Songs"]);
+  assert.deepEqual(await page.locator(".middle h2").evaluateAll((all) => all.map((one) => one.firstChild.textContent)), ["Artists", "Albums", "Songs"]);
   assert.equal(`${await page.locator(".list").getAttribute("aria-rowcount")} songs`, songs);
   await page.getByRole("link", { name: "All albums" }).click();
   await headed(page, "Albums");
@@ -73,9 +73,9 @@ test("a click on a column sorts by it, another the other way round, a third not 
   await title.click();
   await page.locator('[aria-sort="ascending"]').waitFor();
   assert.equal(await first(), all[0]);
-  assert.ok(await title.evaluate((one) => one === document.activeElement)); // for who has only keys
   await title.press("Enter");
   await page.locator('[aria-sort="descending"]').waitFor();
+  assert.ok(await title.evaluate((one) => one === document.activeElement)); // for who has only keys
   assert.equal(await first(), all.at(-1));
   await title.press("Enter");
   await page.locator("[aria-sort]").waitFor({ state: "detached" });

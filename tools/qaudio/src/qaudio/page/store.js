@@ -307,6 +307,18 @@
       return this.marks[piece].slice(at, at + MARK);
     }
 
+    /** The recordings of many lasting names at once; undefined for those that are not here. */
+    findAll(wanted) {
+      const rows = new Map(wanted.map((mark) => [mark, undefined]));
+      this.marks.forEach((marks, piece) => {
+        for (let k = 0; k * MARK < marks.length; k++) {
+          const mark = marks.slice(k * MARK, (k + 1) * MARK);
+          if (rows.has(mark)) rows.set(mark, this.starts[piece] + k);
+        }
+      });
+      return wanted.map((mark) => rows.get(mark));
+    }
+
     /** The recording of a lasting name, of 16 letters or more; -1 when it is not here. */
     find(mark) {
       const wanted = String(mark).slice(0, MARK).toLowerCase();

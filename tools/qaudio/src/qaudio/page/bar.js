@@ -13,6 +13,7 @@
       this.shuffle = button("shuffle", "Shuffle", () => page.shuffle());
       this.repeat = button("repeat", "Repeat", () => page.repeat());
       this.silence = button("loud", "Mute", () => page.mute());
+      this.coming = button("queue", "Queue", () => page.toggleQueue());
       this.place = make("input.slider", { type: "range", min: "0", max: "0", step: "any", value: "0", "aria-label": "Place in the song" });
       this.volume = make("input.slider.volume", { type: "range", min: "0", max: "1", step: "0.01", value: "1", "aria-label": "Volume" });
       this.gone = make("span.time", {}, "0:00");
@@ -25,7 +26,7 @@
         make("div.controls", {},
           make("div.buttons", {}, this.shuffle, button("previous", "Previous", () => page.previous()), this.play, button("next", "Next", () => page.next()), this.repeat),
           make("div.along", {}, this.gone, this.place, this.whole)),
-        make("div.sides", {}, this.silence, this.volume));
+        make("div.sides", {}, this.silence, this.volume, this.coming));
       this.place.addEventListener("input", () => {
         this.held = true; // while it is moved by hand, it does not follow the music
         this.times(Number(this.place.value));
@@ -88,6 +89,7 @@
         this.silence.replaceChildren(icon(silent ? "silent" : "loud"));
       }
       pressed(this.silence, silent, silent ? "Sound on" : "Mute");
+      pressed(this.coming, this.page.withQueue, this.page.withQueue ? "Hide the queue" : "Queue");
       this.volume.value = String(muted ? 0 : volume);
       this.volume.style.setProperty("--at", muted ? 0 : volume);
     }
