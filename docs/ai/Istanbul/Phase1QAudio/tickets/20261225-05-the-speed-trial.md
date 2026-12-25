@@ -56,7 +56,7 @@ At 100,000 recordings, fast and slowed six times. The silence is measured in the
 
 Verify: `node tools/qaudio/tests/speed/measure.mjs <vault>`
 
-- [ ] done
+- [x] done
 
 ### T03: What was too slow
 
