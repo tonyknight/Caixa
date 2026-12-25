@@ -33,6 +33,14 @@ tools/qfoto/   qfoto, Copyright (C) 2026 Tony Knight, MIT License.
                LGPL-2.1 or CDDL-1.0). It runs exiftool (Artistic License or
                GPL) and, if present, FFmpeg as separate programs.
 
+tools/qaudio/  qaudio, Copyright (C) 2026 Tony Knight, MIT License.
+               See tools/qaudio/LICENSE. A tool of its own, as qfoto is: it can
+               be used and passed on under the MIT License without the rest of
+               Caixa, and what it did not make itself it has from qfoto. It
+               installs tinytag (MIT), Pillow (MIT-CMU), PyYAML (MIT) and
+               markdown-it-py (MIT). If present, it runs FFmpeg as a separate
+               program.
+
 
 Libraries and programs used for PDF documents
 ---------------------------------------------
