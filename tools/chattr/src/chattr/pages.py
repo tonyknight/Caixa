@@ -478,15 +478,15 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         for number, link in enumerate(group["links"]):
             entry = {"kind": "document", "id": f"{len(undated)}-{at}-{number}", "label": link["label"],
                      "note": link["note"], "href": link["href"], "source": source,
-                     "slug": _slug(source)}  # fmt: skip
+                     "slug": _slug(source), "n": link["items"]}  # fmt: skip
             when = _document_day(link.get("date", ""))
-            services[source] = services.get(source, 0) + 1
+            services[source] = services.get(source, 0) + link["items"]
             if when is None:
                 undated.append(entry)
                 continue
             year = years.setdefault(when.year, {"year": when.year, "count": 0, "counts": {}, "days": {}})
             key = f"{when:%Y-%m-%d}"
-            year["count"] += 1
+            year["count"] += link["items"]
             year["counts"][key] = year["counts"].get(key, 0) + 1
             year["days"].setdefault(key, {"date": key, "label": _day_label(when), "entries": []})[
                 "entries"
@@ -503,28 +503,24 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
                 "days": sorted(year["days"].values(), key=lambda d: d["date"]),
             }
         )
-    if shown:
-        first, last = f"{shown[0][0]['local']:%Y-%m-%d}", f"{shown[-1][0]['local']:%Y-%m-%d}"
-    else:  # an identity with only documents: the days its documents have
-        days = sorted(d["date"] for y in ordered for d in y["days"])
-        first, last = (days[0], days[-1]) if days else ("", "")
+    days = sorted(d["date"] for y in ordered for d in y["days"])
+    first, last = (days[0], days[-1]) if days else ("", "")
     identity = site.identity.get(spec.title.casefold(), {}) if spec.kind == "person" else {}
     sent_by_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
                        if e["kind"] != "document" and e.get("direction") == "received")  # fmt: skip
     sent_to_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
                        if e["kind"] != "document" and e.get("direction") == "sent")  # fmt: skip
     linked = [("Wrote or sent", sent_by_them), ("Received", sent_to_them),
-              ("Documents by or naming them", sum(len(g["links"]) for g in links if g.get("source", "PDF") == "PDF"))]  # fmt: skip
-    tagged = sum(len(g["links"]) for g in links if g.get("source", "PDF") != "PDF")
-    if tagged:
-        linked.append(("Posts they are tagged in", tagged))
+              ("Documents by or naming them", sum(g["items"] for g in links if g["source"] == "PDF")),
+              ("Posts they are tagged in", sum(g["items"] for g in links if g["source"] != "PDF" and not g["linked"]))]  # fmt: skip
+    linked += [(g["linked"], g["items"]) for g in links if g["linked"]]
     related = relations.related(spec, up)
     return site.draw(
         "page.html",
         title=spec.title,
         kind=spec.kind,
         total=_plural(
-            sum(s[1] for s in shown) + sum(len(g["links"]) for g in links),  # (documents are items)
+            sum(s[1] for s in shown) + sum(g["items"] for g in links),  # (documents are items)
             "item",
         ),
         first=first,
@@ -588,22 +584,50 @@ def _identity_facts(
 
 def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, Any]]:
     """The links a person's page was given (`render_pages`' `page_links`), each made relative to
-    the page; an address that is not a path inside the output folder is left out."""
+    the page; an address that is not a path inside the output folder is left out. A link may stand for
+    several items (`items`). A group may name its source (a social platform; one that does not is the
+    PDFs), say how it is theirs (`linked`), and have `pictures` ({src, href, label, date, video}) shown
+    in a row with one link to `all` of them."""
+
+    def inside(address: Any) -> Optional[str]:
+        href, _, anchor = str(address or "").partition("#")
+        if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
+            return None
+        relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
+        return quote(relative, safe="/()") + (f"#{_fragment(anchor)}" if anchor else "")
+
     groups = []
     for group in site.page_links.get(spec.title, []) if spec.kind == "person" else []:
         links = []
         for link in group.get("links") or []:
-            href, _, anchor = str(link.get("href") or "").partition("#")
-            if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
+            href = inside(link.get("href"))
+            if href is None:
                 continue
-            relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
-            links.append({"label": str(link.get("label") or href), "note": str(link.get("note") or ""),
-                          "date": str(link.get("date") or ""),
-                          "href": quote(relative, safe="/()") + (f"#{quote(anchor, safe='-_')}" if anchor else "")})  # fmt: skip
-        if links:  # (a group may name its source: a social platform; one that does not is the PDFs)
-            groups.append({"group": str(group.get("group") or ""), "source": str(group.get("source") or "PDF"),
-                           "links": links})  # fmt: skip
+            links.append({"label": str(link.get("label") or link["href"]), "note": str(link.get("note") or ""),
+                          "date": str(link.get("date") or ""), "items": int(link.get("items") or 1),
+                          "href": href})  # fmt: skip
+        if not links:
+            continue
+        pictures = []
+        for picture in group.get("pictures") or []:
+            src, href = inside(picture.get("src")), inside(picture.get("href"))
+            if src and href:
+                date = str(picture.get("date") or "")
+                when = _document_day(date)
+                pictures.append({"src": src, "href": href, "label": str(picture.get("label") or ""), "date": date,
+                                 "day": _day_label(when) if when and len(date) == 10 else date,
+                                 "video": bool(picture.get("video"))})  # fmt: skip
+        every = group.get("all") or {}
+        groups.append({"group": str(group.get("group") or ""), "source": str(group.get("source") or "PDF"),
+                       "slug": _slug(str(group.get("source") or "PDF")), "linked": str(group.get("linked") or ""),
+                       "links": links, "items": sum(link["items"] for link in links), "pictures": pictures,
+                       "all": {"label": str(every.get("label") or ""), "href": inside(every.get("href"))}})  # fmt: skip
     return groups
+
+
+def _fragment(anchor: str) -> str:
+    """An address's fragment, made safe; what is escaped in it already stays as it is."""
+    return re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", quote(anchor, safe="-_=:+&,%"))
 
 
 def _document_day(date: str) -> Optional[datetime]:
@@ -845,7 +869,9 @@ def _card(
     renderer: Renderer, page: PageSpec, href: str, documents: Optional[Mapping[str, Any]] = None
 ) -> dict[str, Any]:
     """What a tile shows about a person or group: counts, years, and each source's share. An
-    identity with no messages shows its documents (`documents`: items, first and last day)."""
+    identity with no messages shows its documents (`documents`: items, first and last day; the items of
+    each of its `sources`, which are all PDFs when it does not say)."""
+    others = _other_sources(documents)
     if page.extra:
         count = int((documents or {}).get("items") or 0)
         first, last = str((documents or {}).get("first") or ""), str((documents or {}).get("last") or "")
@@ -855,11 +881,11 @@ def _card(
             "href": href,
             "count": _plural(count, "item"),
             "item_count": count,
-            "documents": count,
+            "documents": others.get("PDF", 0),
             "span": "–".join(years),
             "first": first,
             "last": last,
-            "sources": [{"name": "PDF", "slug": _slug("PDF"), "count": f"{count:,}"}],
+            "sources": _shares(others),
             "initials": _initials(page.title),
             "hue": _hue(page.title),
         }
@@ -876,7 +902,8 @@ def _card(
     said = documents or {}
     count = len(ids) + int(said.get("items") or 0)
     if said.get("items"):  # its documents are items too: counted, and in the span
-        by_source["PDF"] = by_source.get("PDF", 0) + int(said["items"])
+        for name, items in others.items():
+            by_source[name] = by_source.get(name, 0) + items
         first_day = min(first_day, str(said.get("first") or first_day))
         last_day = max(last_day, str(said.get("last") or last_day))
     return {
@@ -884,17 +911,28 @@ def _card(
         "href": href,
         "count": _plural(count, "item"),
         "item_count": count,
-        "documents": int(said.get("items") or 0),
+        "documents": others.get("PDF", 0),
         "span": first_day[:4] if first_day[:4] == last_day[:4] else f"{first_day[:4]}–{last_day[:4]}",
         "first": first_day,
         "last": last_day,
-        "sources": [
-            {"name": name, "slug": _slug(name), "count": f"{count:,}"}
-            for name, count in sorted(by_source.items(), key=lambda item: -item[1])
-        ],
+        "sources": _shares(by_source),
         "initials": _initials(page.title),
         "hue": _hue(page.title),
     }
+
+
+def _other_sources(documents: Optional[Mapping[str, Any]]) -> dict[str, int]:
+    said = documents or {}
+    given = said.get("sources")
+    found = given if given is not None else {"PDF": said.get("items")}
+    return {str(name): int(items) for name, items in found.items() if items}
+
+
+def _shares(by_source: Mapping[str, int]) -> list[dict[str, str]]:
+    return [
+        {"name": name, "slug": _slug(name), "count": f"{count:,}"}
+        for name, count in sorted(by_source.items(), key=lambda item: -item[1])
+    ]
 
 
 def _extra_source(given: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
@@ -1889,11 +1927,7 @@ def render_pages(
     site.summaries = dict(summaries or {})
     site.identity = _identity_facts(categories, overview)
     site.page_links = {
-        str(title): [
-            {"group": g.get("group"), "source": g.get("source"), "links": [dict(link) for link in g.get("links") or []]}
-            for g in groups
-        ]
-        for title, groups in (page_links or {}).items()
+        str(title): [dict(group) for group in groups] for title, groups in (page_links or {}).items()
     }
     extra = _plan_extra(renderer, site, overview)
     record = Path(pages_list) if pages_list else site.out_root / PAGES_LIST

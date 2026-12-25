@@ -226,3 +226,85 @@ def test_thousands_of_them_keep_the_index_small_and_the_numbers_agreeing(
     # and a name nobody matched is not in it
     strip = re.search(r'<div class="card-stat"><b>([\d,]+)</b><span>people</span>', index)
     assert strip and strip.group(1) == counts["all"]
+
+
+# --- Pictures the program using Chattr has of them (Phase1-QfotoIntegration, ticket 09) ----------
+
+
+def _photos(folder: str = "Photos") -> dict[str, Any]:
+    """Three photos and a video of someone, over two days, as Caixa tells of them."""
+    return {
+        "group": "Photos",
+        "source": "Photos",
+        "linked": "Photos they are in",
+        "all": {"label": "See all 4", "href": f"{folder}/index.html#q=person:%22Ana+Maria%22"},
+        "pictures": [
+            {"src": f"{folder}/.qfoto/thumbs/small/b c.jpg", "href": f"{folder}/index.html#photo=00ff",
+             "label": "At the <bridge>", "date": "2031-02-03", "video": True},
+            {"src": f"{folder}/.qfoto/thumbs/small/a.jpg", "href": f"{folder}/index.html#photo=11ff",
+             "label": "", "date": "2031-02-03"},
+            {"src": "../elsewhere.jpg", "href": f"{folder}/index.html#photo=22ff", "date": "2031"},
+        ],
+        "links": [
+            {"label": "2 photos and 1 video", "items": 3, "date": "2031-02-03",
+             "href": f"{folder}/index.html#q=person:%22Ana+Maria%22+date:2031-02-03"},
+            {"label": "1 photo", "items": 1, "date": "",
+             "href": f"{folder}/index.html#q=person:%22Ana+Maria%22+missing:date"},
+        ],
+    }  # fmt: skip
+
+
+def _with_photos(full_archive, out: Path, name: str) -> tuple[str, str]:
+    said = {"items": 6, "first": "2023-11-05", "last": "2031-02-03", "sources": {"PDF": 2, "Photos": 4}}
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(
+            Renderer(db), out, page_links={name: [*LINKS[BANK], _photos()]},
+            overview={"extra_people": [{"title": BANK}], "identity_documents": {name: said}},
+        )  # fmt: skip
+    return (
+        (out / "People" / name / f"{name}.html").read_text(encoding="utf-8"),
+        (out / "index.html").read_text(encoding="utf-8"),
+    )
+
+
+@pytest.mark.parametrize("name", [BANK, family.ANA.name])
+def test_pictures_are_on_the_page_and_lead_to_where_they_are(
+    full_archive, tmp_path: Path, name: str
+) -> None:
+    page, _ = _with_photos(full_archive, tmp_path, name)
+    section = page[page.index('<section class="pictures"') :]
+    section = section[: section.index("</section>")]
+    # Each by its small picture, where it lies: nothing is copied. One that is outside is left out.
+    assert re.findall(r'src="([^"]+)"', section) == [
+        "../../Photos/.qfoto/thumbs/small/b%20c.jpg",
+        "../../Photos/.qfoto/thumbs/small/a.jpg",
+    ]
+    assert re.findall(r'href="([^"]+)"', section) == [
+        "../../Photos/index.html#q=person:%22Ana+Maria%22",
+        "../../Photos/index.html#photo=00ff",
+        "../../Photos/index.html#photo=11ff",
+    ]
+    assert "See all 4" in section and "At the &lt;bridge&gt;" in section
+    # The day is one entry, whatever it holds; the photos are not listed once more above.
+    assert page.count("2 photos and 1 video") == 1
+    day = page[page.index("2 photos and 1 video") - 400 : page.index("2 photos and 1 video")]
+    assert 'data-items="3"' in day and 'data-date="2031-02-03"' in day
+    assert 'href="../../Photos/index.html#q=person:%22Ana+Maria%22+date:2031-02-03"' in day
+
+
+@pytest.mark.parametrize("name", [BANK, family.ANA.name])
+def test_the_counts_and_dates_have_them(full_archive, tmp_path: Path, name: str) -> None:
+    page, index = _with_photos(full_archive, tmp_path, name)
+    tile = _tile(index, name)
+    assert '<i class="s-pdf"></i>PDF<b>2</b>' in tile and '<i class="s-photos"></i>Photos<b>4</b>' in tile
+    assert 'data-documents="2"' in tile  # (what can be ungrouped: documents, not photos)
+    found = re.search(r'<p class="summary">([\d,]+) items, from (\S+) to (\S+)\.</p>', page)
+    assert found and int(found.group(1)) == _count(tile)
+    assert found.group(3) == "2031-02-03" and "to 2031-02-03" in tile
+    assert "Photos they are in <b>4</b>" in page and "Documents by or naming them <b>2</b>" in page
+
+
+def test_a_page_without_pictures_has_no_section_for_them(drawn) -> None:
+    out, _ = drawn
+    page = (out / "People" / BANK / f"{BANK}.html").read_text(encoding="utf-8")
+    assert '<section class="pictures"' not in page

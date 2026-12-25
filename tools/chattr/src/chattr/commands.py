@@ -503,7 +503,7 @@ def publish(
     mail conversations; `subcategories` (`{"tree": [{id, category, parent_id, name, people}],
     "placed": {person's name: subcategory id}}`) go on the index, and `page_links` (`{a person's
     name: [{group, links: [{label, href, note}]}]}`, hrefs relative to `out`) on that person's
-    page, each with Open (see `pages.render_pages`). Returns None when the archive is
+    page, each with Open; a group may have pictures too (see `pages._page_links`). Returns None when the archive is
     empty, unless it had pages before (everyone in it
     was removed): then the old pages go and an empty index is drawn.
     """

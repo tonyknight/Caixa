@@ -56,6 +56,12 @@
 .week-calendar .legend { margin-top:.2rem; }
 .week-calendar .l1 { background:var(--heatmap-1) !important; } .week-calendar .l2 { background:var(--heatmap-2) !important; } .week-calendar .l3 { background:var(--heatmap-3) !important; } .week-calendar .l4 { background:var(--heatmap-4) !important; } .week-calendar .l5 { background:var(--heatmap-5) !important; } .week-calendar .l6 { background:var(--heatmap-6) !important; } .week-calendar .l7 { background:var(--heatmap-7) !important; }
 .undated-docs { margin:1.2rem 0 0; }
+.pictures { margin:1.1rem auto 0; max-width:52rem; padding:0 1rem; box-sizing:border-box; } .js .identity > .column .pictures { max-width:none; margin:1.1rem 0 0; padding:0 1.6rem; }
+.pictures h2 { display:flex; align-items:baseline; gap:.8rem; margin:0 0 .5rem; font-size:1rem; } .pictures h2 a { font-size:.82rem; font-weight:400; }
+.pictures .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(6.6rem,1fr)); gap:.4rem; }
+.pictures .row a { position:relative; display:block; aspect-ratio:1; border-radius:.55rem; overflow:hidden; background:var(--line); outline-offset:2px; }
+.pictures .row img { display:block; width:100%; height:100%; object-fit:cover; }
+.pictures .row a.video::after { content:""; position:absolute; right:.45rem; bottom:.45rem; border:.42rem solid transparent; border-left:.7rem solid #fff; border-right:0; filter:drop-shadow(0 0 2px rgba(0,0,0,.7)); }
 </style>{% endblock %}
 {% block content %}
 <div class="identity">
@@ -84,10 +90,14 @@
 <ul>{% for r in related %}<li>{% if r.href %}<a href="{{ r.href }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</li>{% endfor %}</ul></details>
 {% endif %}{% if mail %}<details class="mail-list"><summary>Mail ({{ mail | length }})</summary>
 <ul>{% for m in mail %}<li><a href="{{ m.href }}">{{ m.title }}</a></li>{% endfor %}</ul></details>
-{% endif %}{% for g in page_links %}<details class="page-links"><summary>{{ g.group }} ({{ g.links | length }})</summary>
+{% endif %}{% for g in page_links if not g.pictures %}<details class="page-links"><summary>{{ g.group }} ({{ g.links | length }})</summary>
 <ul>{% for l in g.links %}<li>{{ l.label }}{% if l.note %} <span class="note">{{ l.note }}</span>{% endif %} <a class="out" href="{{ l.href }}">Open</a></li>{% endfor %}</ul></details>
 {% endfor %}</header>
-{% if person %}<div class="filter-row" hidden><span class="count">All {{ total }}</span><span class="chips"></span><button type="button" class="reset-link" hidden>Reset</button></div>
+{% for g in page_links if g.pictures %}<section class="pictures" aria-label="{{ g.group }}" data-source="{{ g.slug }}">
+<h2>{{ g.group }}{% if g.all.href %} <a href="{{ g.all.href }}">{{ g.all.label }}</a>{% endif %}</h2>
+<div class="row">{% for p in g.pictures %}<a href="{{ p.href }}" data-date="{{ p.date }}" title="{{ p.label or p.day }}"{% if p.video %} class="video"{% endif %}><img src="{{ p.src }}" alt="{{ p.label or (g.group ~ ', ' ~ p.day) }}" loading="lazy" decoding="async"></a>{% endfor %}</div>
+</section>
+{% endfor %}{% if person %}<div class="filter-row" hidden><span class="count">All {{ total }}</span><span class="chips"></span><button type="button" class="reset-link" hidden>Reset</button></div>
 <label class="search-row" hidden>Search inside these items<input type="search" class="inside" placeholder="Words in the messages, mails and documents…" autocomplete="off"><span class="inside-note"></span></label>
 <div class="hits-panel" hidden></div>
 <section class="week-calendar" aria-label="Calendar" hidden><div class="box"><div class="title"><span class="calendar-title">Month by month, every year</span><span>Click a month to go to it</span></div><div class="rows"></div></div></section>{% endif %}
@@ -106,7 +116,7 @@
 {% if e.summary %}<div class="conversation-summary">{{ e.summary }}{% if e.model %} <span class="by-model">Summary written by {{ e.model }}</span>{% endif %}</div>{% endif %}
 <div class="conversation-foot"><span class="note">{{ e.counts }}</span><a class="read-conversation" href="{{ e.href }}">Read the conversation</a></div>
 </article>
-{% elif e.kind == 'document' %}<article class="entry received k-document" id="doc-{{ day.date }}-{{ e.id }}" data-source="{{ e.slug or 'pdf' }}" data-date="{{ day.date }}">
+{% elif e.kind == 'document' %}<article class="entry received k-document" id="doc-{{ day.date }}-{{ e.id }}" data-source="{{ e.slug or 'pdf' }}" data-date="{{ day.date }}"{% if e.n > 1 %} data-items="{{ e.n }}"{% endif %}>
 <div class="meta"><span class="badge s-{{ 'documents' if (e.slug or 'pdf') == 'pdf' else e.slug }}">{{ e.source or 'PDF' }}</span><span class="note">{{ e.note }}</span></div>
 <div class="body"><a class="out" href="{{ e.href }}">{{ e.label }}</a></div>
 </article>
@@ -130,8 +140,8 @@
 {% endif %}{% endfor %}</div>
 {% endfor %}</section>
 {% endfor %}<p class="end note" id="end">The latest: {{ last }}. <a href="#top">Back to the top</a></p>
-{% if undated %}<section class="undated-docs" aria-label="Documents without a date"><h2 class="year-title">No date <span class="count">{{ undated | length }}</span></h2>
-{% for e in undated %}<article class="entry received k-document" data-source="{{ e.slug or 'pdf' }}" data-date=""><div class="meta"><span class="badge s-{{ 'documents' if (e.slug or 'pdf') == 'pdf' else e.slug }}">{{ e.source or 'PDF' }}</span><span class="note">{{ e.note }}</span></div><div class="body"><a class="out" href="{{ e.href }}">{{ e.label }}</a></div></article>
+{% if undated %}<section class="undated-docs" aria-label="Items without a date"><h2 class="year-title">No date <span class="count">{{ undated | sum(attribute="n") }}</span></h2>
+{% for e in undated %}<article class="entry received k-document" data-source="{{ e.slug or 'pdf' }}" data-date=""{% if e.n > 1 %} data-items="{{ e.n }}"{% endif %}><div class="meta"><span class="badge s-{{ 'documents' if (e.slug or 'pdf') == 'pdf' else e.slug }}">{{ e.source or 'PDF' }}</span><span class="note">{{ e.note }}</span></div><div class="body"><a class="out" href="{{ e.href }}">{{ e.label }}</a></div></article>
 {% endfor %}</section>{% endif %}
 </main>
 </div>

@@ -10,6 +10,7 @@
   var entries = Array.prototype.slice.call(document.querySelectorAll("main article.entry"));
   var days = Array.prototype.slice.call(document.querySelectorAll("main .day"));
   var blocks = Array.prototype.slice.call(document.querySelectorAll("main .year-block, main .undated-docs"));
+  var pictures = Array.prototype.slice.call(document.querySelectorAll(".pictures"));  // (rows of their latest pictures)
   var row = document.querySelector(".filter-row"), chipBox = row.querySelector(".chips"), count = row.querySelector(".count");
   var resetLink = row.querySelector(".reset-link");
   var calendar = document.querySelector(".week-calendar"), rows = calendar.querySelector(".rows"), calendarTitle = calendar.querySelector(".calendar-title");
@@ -22,6 +23,7 @@
   bar.hidden = false; row.hidden = false; calendar.hidden = false;
   function fold(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
   function yearOf(entry) { return (entry.getAttribute("data-date") || "").slice(0, 4); }
+  function items(entry) { return Number(entry.getAttribute("data-items")) || 1; }  // (an entry may stand for a day's photos)
   function passes(entry, ignoreSources) {
     var year = yearOf(entry), source = entry.getAttribute("data-source");
     if (state.years.length && state.years.indexOf(year) < 0) return false;
@@ -47,7 +49,12 @@
   function render() {
     // entries
     var shown = 0;
-    entries.forEach(function (entry) { var ok = passes(entry); entry.hidden = !ok; if (ok) shown += 1; });
+    entries.forEach(function (entry) { var ok = passes(entry); entry.hidden = !ok; if (ok) shown += items(entry); });
+    pictures.forEach(function (section) {
+      var own = state.sources.length && state.sources.indexOf(section.getAttribute("data-source")) < 0, any = false;
+      Array.prototype.forEach.call(section.querySelectorAll(".row a"), function (a) { a.hidden = own || !passes(a, true); if (!a.hidden) any = true; });
+      section.hidden = !any;
+    });
     days.forEach(function (day) { day.hidden = !day.querySelector("article.entry:not([hidden])"); });
     blocks.forEach(function (block) { block.hidden = !block.querySelector("article.entry:not([hidden])"); });
     // the bar's toggles and the chips
@@ -80,7 +87,7 @@
       var date = entry.getAttribute("data-date");
       if (!date || !passes(entry)) return;
       var key = date.slice(0, 4) + ":" + (Number(date.slice(5, 7)) - 1);
-      counts[key] = (counts[key] || 0) + 1;
+      counts[key] = (counts[key] || 0) + items(entry);
       if (!firsts[key]) firsts[key] = entry;
     });
     // seven shades, spread by how the months drawn are distributed: half where a count ranks among them (equal counts
@@ -105,7 +112,7 @@
         if (n) {
           cell.className = "l" + shades[n];
           cell.setAttribute("data-n", n);
-          cell.title = FULL[m] + " " + year + ": " + n + " item" + (n === 1 ? "" : "s");
+          cell.title = FULL[m] + " " + year + ": " + n.toLocaleString() + " item" + (n === 1 ? "" : "s");
           (function (target) { cell.addEventListener("click", function () { target.scrollIntoView({ block: "start" }); }); })(firsts[year + ":" + m]);
         } else cell.tabIndex = -1;
         grid.appendChild(cell);

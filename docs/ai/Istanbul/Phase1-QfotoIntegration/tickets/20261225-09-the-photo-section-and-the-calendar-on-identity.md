@@ -55,7 +55,7 @@ A group of links a program gives a person's page may have pictures (thumbnails t
 
 **Verify:** `(cd tools/chattr; pytest -q tests/test_extra_people.py tests/test_render_pages.py tests/test_render_unchanged.py)`
 
-- [ ] done
+- [x] done
 
 ### T03: Their photos on their page
 
