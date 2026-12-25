@@ -68,7 +68,7 @@ Making, opening, one at a time; whose folder it is; the vaults of a library.
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ### T04: The Rules
 
