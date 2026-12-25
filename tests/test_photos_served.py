@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import http.client
 import json
 import re
 from pathlib import Path
@@ -13,25 +12,10 @@ from photo_family import Family
 
 from caixa import photos, web
 from caixa.service import Service
+from served_box import Browser, serve
 
 PAGE = "/box/Photos/index.html"
 CHANGES = "/box/Photos/.qfoto/changes"
-
-
-class Browser:
-    def __init__(self, port: int) -> None:
-        self.port = port
-
-    def ask(
-        self, method: str, path: str, body: bytes | None = None, headers: dict[str, str] | None = None
-    ) -> tuple[int, dict[str, str], bytes]:
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
-        sent = {"Host": f"127.0.0.1:{self.port}", **(headers or {})}
-        connection.request(method, path, body=body, headers=sent)
-        reply = connection.getresponse()
-        data = reply.read()
-        connection.close()
-        return reply.status, {name.lower(): value for name, value in reply.getheaders()}, data
 
 
 @pytest.fixture(scope="module")
@@ -44,16 +28,6 @@ def box(tmp_path_factory: pytest.TempPathFactory, photo_family: Family) -> Path:
     service.close()
     commands.take_in(home / "Box" / "Photos", photo_family.folder, time_zone="UTC")
     return home / "Box"
-
-
-def serve(box: Path, read_only: bool) -> Iterator[Browser]:
-    service = Service(roots=[box.parent], read_only=read_only)
-    service.box_open(str(box))
-    server = web.CaixaServer(service, 0, inbox_poll=0.5)
-    server.start()
-    yield Browser(server.port)
-    server.stop()
-    service.close()
 
 
 @pytest.fixture
