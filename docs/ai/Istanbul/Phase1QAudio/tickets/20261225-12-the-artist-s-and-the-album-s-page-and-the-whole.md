@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 Status: in-progress
 Current task: T01
@@ -80,7 +80,7 @@ Files: `src/qaudio/page/keys.js`, `page.js`, `tests/browser/keys.test.mjs`
 
 Verify: as T02
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

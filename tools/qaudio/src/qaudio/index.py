@@ -44,7 +44,7 @@ OTHERS = (
     "director",
 )  # fmt: skip
 
-SCRIPTS = "address query store search values sort people rows list tiles letters columns suggest box queue player bar views".split()  # core before them, page after
+SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box queue coming player bar keys views".split()  # core before them, page after
 
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:

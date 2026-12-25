@@ -4,6 +4,7 @@
   "use strict";
   const { qaudio } = root;
   const { make } = qaudio;
+  const KEPT = 2000; // songs of the queue that are remembered until the next visit
   const TRIES = 3; // files that cannot be played, one after another, before it stops
 
   class Page {
@@ -32,6 +33,10 @@
       });
       this.bar = new qaudio.Bar(this);
       this.columns = new qaudio.Columns(this);
+      this.withQueue = false;
+      this.coming = new qaudio.Coming(this);
+      this.media = qaudio.media(this);
+      this.steps = 0; // pages one can go back
       this.middle = make("main.middle", { tabindex: "-1" });
       this.jumps = new qaudio.Letters();
       this.box = new qaudio.Box({
@@ -42,12 +47,23 @@
       this.notes = make("div.notes", { role: "status" });
       this.side = make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, said.title),
         make("ul", {}, qaudio.offered(said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(view === "home" ? {} : { view }), "data-view": view }, name)))));
-      document.body.append(make("div.page", {}, this.side, make("header.bar", {}, this.box.element), this.middle, this.jumps.element, this.bar.element), this.notes);
+      document.body.append(make("div.page", {}, this.side, make("header.bar", {}, this.box.element), this.middle, this.jumps.element, this.coming.element, this.bar.element), this.notes);
       this.middle.addEventListener("scroll", () => this.scrolled(), { passive: true });
       new ResizeObserver(() => this.place()).observe(this.middle);
-      root.addEventListener("hashchange", () => this.follow());
+      root.addEventListener("hashchange", () => {
+        const { state } = root.history;
+        this.steps = state ? state.steps : this.steps + 1; // (a new page of the history has no state yet)
+        if (!state) root.history.replaceState({ steps: this.steps }, "");
+        this.follow();
+      });
+      this.steps = root.history.state?.steps ?? 0;
+      if (!root.history.state) root.history.replaceState({ steps: 0 }, "");
       this.setVolume(this.volume);
       setInterval(() => this.player.playing && this.bar.update(), 250);
+      setInterval(() => this.player.playing && this.keepPlace(), 5000);
+      root.addEventListener("pagehide", () => this.keepPlace());
+      qaudio.keys(this);
+      if (qaudio.remember("with queue") && root.matchMedia("(min-width: 1000px)").matches) this.toggleQueue(true);
       this.update();
     }
 
@@ -65,6 +81,7 @@
       store.finish();
       this.search = new qaudio.Search(store);
       this.box.suggestions = new qaudio.Suggestions(this.search);
+      this.restore();
       this.follow(true);
       // (not by title: that takes a fifth of a second at once, and is done for whoever asks for it)
       const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
@@ -115,6 +132,11 @@
 
     link(field, value) {
       return make("a", { href: this.asks(field, value), tabindex: "-1" }, value);
+    }
+
+    /** Back to what was shown before, but never out of the page. */
+    back() {
+      if (this.steps > 0) root.history.back();
     }
 
     /** The recordings an address asks for. */
@@ -258,14 +280,106 @@
     /** Another one plays: say so everywhere. */
     shown() {
       this.bar.show(this.current);
+      this.media.said();
       for (const block of this.blocks) block.marked?.();
+      this.coming.show(true);
+      this.keepQueue();
       this.update();
+    }
+
+    // --- the queue ---
+
+    /** Its entries or their order are others now. */
+    queued() {
+      this.player.changed();
+      this.coming.show();
+      this.keepQueue();
+      this.update();
+    }
+
+    /** Put these after what plays, or at the end; when nothing is there, they begin to play. */
+    addToQueue(store, rows, next) {
+      if (this.queue.size) {
+        this.queue[next ? "addNext" : "addLast"](rows);
+        this.queued();
+        const what = rows.length === 1 ? `“${store.title(rows[0])}”` : qaudio.count(rows.length, store.said.words.recording);
+        this.tell(next ? `${what} next` : `${what} at the end of the queue`);
+      } else this.play(store, rows);
+    }
+
+    playQueued(at) {
+      this.failures = 0;
+      this.start(this.queue.go(at));
+    }
+
+    moveQueued(from, to) {
+      this.queue.move(from, to);
+      this.queued();
+    }
+
+    unqueue(at) {
+      this.queue.remove(at);
+      this.queued();
+    }
+
+    clearQueue() {
+      this.queue.clear();
+      this.queued();
+    }
+
+    toggleQueue(on = !this.withQueue) {
+      this.withQueue = on;
+      this.coming.element.hidden = !on;
+      qaudio.remember("with queue", on);
+      this.coming.show(true);
+      this.bar.update();
+    }
+
+    /** What can be done with some recordings. */
+    menuFor(store, rows, at, play = () => this.play(store, rows)) {
+      const [row] = rows;
+      const one = rows.length === 1;
+      const [name] = one ? store.who(row, store.said.centre) : [];
+      qaudio.menu([
+        ["Play", one ? play : () => this.play(store, rows)],
+        ["Play next", () => this.addToQueue(store, rows, true)],
+        ["Play last", () => this.addToQueue(store, rows, false)],
+        ...(one ? [null, [store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address({ recording: store.mark(row) })]] : []),
+        ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address({ [store.said.centre]: store.names.name[name] })]]),
+      ], at);
+    }
+
+    /** Remember what is in the queue, until the next visit: soon, as several changes often come at once. */
+    keepQueue() {
+      clearTimeout(this.keeping);
+      this.keeping = setTimeout(() => qaudio.remember(`queue ${this.said.vault}`, this.queue.keep((item) => this.store.mark(item), KEPT)), 300);
+      this.keepPlace();
+    }
+
+    keepPlace() {
+      const { current, player } = this;
+      if (current) qaudio.remember(`place ${this.said.vault}`, { mark: current.store.mark(current.row), time: Math.floor(player.time) });
+    }
+
+    /** What was in the queue the last time, and the place in the song. Nothing plays until it is asked to. */
+    restore() {
+      const kept = qaudio.remember(`queue ${this.said.vault}`);
+      if (!kept?.items?.length || this.queue.size) return;
+      const place = qaudio.remember(`place ${this.said.vault}`);
+      this.queue.restore(kept, this.store.findAll(kept.items));
+      const { current } = this;
+      if (!current) return;
+      this.player.show(this.sound(this.queue.current), place?.mark === current.store.mark(current.row) ? place.time : 0);
+      this.bar.show(current);
+      this.media.said();
+      this.coming.show(true);
     }
 
     update() {
       if (!this.bar) return;
       if (this.player.audio.currentTime > 0) this.failures = 0;
       this.bar.update();
+      this.media.moved();
       this.name();
       document.body.classList.toggle("sounding", this.player.playing);
     }
@@ -289,14 +403,12 @@
 
     shuffle() {
       this.queue.shuffle();
-      this.player.changed();
-      this.update();
+      this.queued();
     }
 
     repeat() {
       this.queue.repeat = { off: "all", all: "one", one: "off" }[this.queue.repeat];
-      this.player.changed();
-      this.update();
+      this.queued();
     }
 
     setVolume(volume) {
