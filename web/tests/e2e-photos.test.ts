@@ -66,6 +66,16 @@ run('the photo gallery, in a browser', () => {
     })
   }, 90_000)
 
+  it('leads back to the box', async () => {
+    await open(async (page, wrong) => {
+      await page.getByRole('link', { name: 'Photo box' }).click()
+      await page.waitForURL(/\/box\/index\.html$/)
+      await page.locator('a[href="Photos/index.html"]').first().click()
+      await page.waitForURL(/\/box\/Photos\/index\.html/)
+      expect(wrong).toEqual([])
+    })
+  }, 60_000)
+
   it('makes an album there', async () => {
     await open(async (page, wrong) => {
       await page.locator('.photo img').first().waitFor({ timeout: 20_000 })

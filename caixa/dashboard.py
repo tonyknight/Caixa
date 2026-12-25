@@ -199,11 +199,14 @@ def find(box: Box) -> list[dict[str, Any]]:
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    from caixa.photos.pages import source as photo_source
     from caixa.social.dashboard import sources as social_sources
 
+    photos = photo_source(box)
     return {
         "documents": documents(box),
-        "sources": social_sources(box),  # Facebook, Instagram (Social, D15)
+        # Facebook, Instagram (Social, D15), and the photos (Phase1-QfotoIntegration, D13)
+        "sources": social_sources(box) + ([photos] if photos else []),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),

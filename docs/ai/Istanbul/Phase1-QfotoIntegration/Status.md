@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-06-the-left-bar-the-dashboard-card-and-the-way-back** The left bar, the dashboard card and the way back [high]
-  - checkboxes: 1/6
+  - checkboxes: 2/6
 
 ## Blocked (6)
 

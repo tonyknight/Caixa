@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: What a dashboard needs to know of a library
 
@@ -57,7 +57,7 @@ gallery's way back to the box.
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_in_the_box.py tests/test_dashboard.py tests/test_social_sidebar.py tests/test_social_dashboard.py tests/test_photos_undo.py`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

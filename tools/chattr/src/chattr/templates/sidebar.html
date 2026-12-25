@@ -37,7 +37,8 @@
 {% endfor %}</ul>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ "{:,}".format(mail_count) }}</span></a>{% endif %}
-<div class="coll">{% for group in links if group.links %}<section class="section" data-section="group-{{ group.group | lower | replace(" ", "-") }}"><button type="button" class="sep fold-section" aria-expanded="true">{{ group.group }}</button>
+{% for group in links if not group.group %}{% for l in group.links %}<a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }}{% if l.count is number %} <span class="n">{{ "{:,}".format(l.count) }}</span>{% endif %}</a>
+{% endfor %}{% endfor %}<div class="coll">{% for group in links if group.group and group.links %}<section class="section" data-section="group-{{ group.group | lower | replace(" ", "-") }}"><button type="button" class="sep fold-section" aria-expanded="true">{{ group.group }}</button>
 <div class="section-body">
 {% for l in group.links %}{% if l.links %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ l.key or ('out-' ~ group.group ~ '-' ~ loop.index) | lower | replace(' ', '-') }}" aria-expanded="true" aria-label="What is under {{ l.label }}"></button><a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }}{% if l.count is number %} <span class="n">{{ "{:,}".format(l.count) }}</span>{% endif %}</a></div>
 {{ beneath(l, l.key or ('out-' ~ group.group ~ '-' ~ loop.index) | lower | replace(' ', '-')) }}{% else %}<a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }}{% if l.count is number %} <span class="n">{{ "{:,}".format(l.count) }}</span>{% endif %}</a>

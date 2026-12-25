@@ -1223,6 +1223,8 @@ class Service:
             try:
                 if job["collector"] in SOCIAL_COLLECTORS:
                     self._index_follows_social(box, progress)
+                if job["collector"] == "photos":
+                    self._index_follows_photos(box, progress)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1312,6 +1314,20 @@ class Service:
         for aware in self._people_aware():
             aware.refresh(box, progress, scope)
 
+    def _index_follows_photos(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import of photos: the gallery leads back to the box, and the box's index (with the
+        left bar the other pages carry) says how many photos there are."""
+        from caixa.documents.pages import small_index
+        from caixa.documents.view import chattrs_index
+        from caixa.photos.pages import lead_back
+
+        lead_back(box)
+        if chattrs_index(box):
+            for aware in self._people_aware():
+                aware.refresh(box, progress, "index")
+        else:
+            small_index(box)
+
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
         redrawn alone when its count is out of date. (A box with no messages keeps its small index
@@ -1358,9 +1374,10 @@ class Service:
         for aware in self._people_aware():
             result = asdict(aware.refresh(box, progress, scope))
         if scope == "pages":  # the documents' pages are drawn with the rest
-            from caixa.documents.pages import draw_documents
+            from caixa.documents.pages import draw_documents, small_index
 
             drawn = draw_documents(box)
+            small_index(box)
             result["pages"] = int(result.get("pages") or 0) + len(drawn.written)
         return result
 

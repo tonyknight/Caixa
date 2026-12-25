@@ -34,13 +34,15 @@ def pdf_count(box: Box) -> int:
 
 
 def index_links(box: Box) -> list[dict[str, Any]]:
-    """The links the box's index shows beside its people: **Documents** ▸ **PDF (n)**, then
-    **Social** ▸ each platform imported (`caixa.social.sidebar`); none for what the box lacks."""
+    """The links the box's index shows beside its people: **Photos (n)**, on its own beside Mail, then
+    **Documents** ▸ **PDF (n)** and **Social** ▸ each platform imported (`caixa.social.sidebar`); none
+    for what the box lacks."""
+    from caixa.photos.pages import links as photo_links
     from caixa.social.sidebar import social_links
 
     count = pdf_count(box)
     documents = [{"group": "Documents", "links": [{"label": "PDF", "href": VIEW, "count": count}]}] if count else []
-    return documents + social_links(box)
+    return photo_links(box) + documents + social_links(box)
 
 
 #: The PDF count in the link an index shows: Chattr's sidebar (`PDF <span class="n">2,116</span>`)
