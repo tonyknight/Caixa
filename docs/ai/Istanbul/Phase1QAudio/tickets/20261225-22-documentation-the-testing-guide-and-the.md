@@ -3,10 +3,10 @@ id: 20261225-22-documentation-the-testing-guide-and-the
 title: Documentation, the testing guide and the completion report
 type: chore
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -34,7 +34,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: qaudio's README, and a way to install it
@@ -56,6 +56,15 @@ Current task:
 - [x] done
 
 ## Completion report
+
+- **Outcome:** qaudio's README leads from installing to listening: a first vault, the player with and without the service, searching, playlists by hand or by an assistant, spoken word, texts and templates, what is where, and what is done with one's files; with two pictures. `tools/install.sh` sets it up. Caixa's README and `Development.md` tell of it. A testing guide leads through a real library, the first look-up with the real sources, Safari and Firefox.
+- **Files:** `tools/qaudio/README.md`, `tools/qaudio/tools/install.sh`, two pictures in `tools/qaudio/docs/`, `tests/test_documents.py`, `tests/made_up_client.py`; `README.md`, `Development.md`; the testing guide.
+- **Errors:** The README named a *Copy link* that the page does not have; its text was corrected. Run with Caixa's tests, one of qaudio's took its helper from a file of the same name of Caixa's; what several tests share is now in files with names of their own.
+- **Verify:** The documents' tests 9 passed: every command, search, link and example. The install script ran in a fresh copy. Page and browser 171 passed. Caixa's whole suite with qaudio's in it: 4,096 passed, 75 skipped, 4 failed, as before this project. mypy clean.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** The README is followed by a test, so that it cannot promise what is not there. Minor: installing with Homebrew and pipx on a Mac was not tried here. Minor: the mirror's repository is empty until its secret is made, so the README's `git clone` works from then on.
 
 ## Notes
 
