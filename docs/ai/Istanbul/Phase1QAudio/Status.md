@@ -6,10 +6,9 @@
 
 qaudio, an open source tool for the music and spoken word people keep: files them into vaults, each with a purpose of its own, and makes pages to search, read about and play them, with nothing running; it runs on its own, and Caixa will call it, as it calls qfoto for photos
 
-## In progress (1)
+## In progress (0)
 
-- **20261225-05-the-speed-trial** The speed trial [high]
-  - checkboxes: 3/6
+_No tickets in progress._
 
 ## Blocked (16)
 
@@ -22,7 +21,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 - **20261225-10-covers-scan-and-rebuild** Covers, scan and rebuild [high]
   - depends on: 20261225-08-conversion-and-loudness, 20261225-09-names-brought-together (not yet marked blocked)
 - **20261225-11-browsing-and-search** Browsing and search [high]
-  - depends on: 20261225-05-the-speed-trial, 20261225-10-covers-scan-and-rebuild (not yet marked blocked)
+  - depends on: 20261225-10-covers-scan-and-rebuild (not yet marked blocked)
 - **20261225-12-the-artist-s-and-the-album-s-page-and-the-whole** The artist's and the album's page, and the whole player [high]
   - depends on: 20261225-11-browsing-and-search (not yet marked blocked)
 - **20261225-13-playlists** Playlists [medium]
@@ -50,14 +49,15 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 
 - **20261225-06-what-a-file-is-its-sound-and-its-tags** What a file is: its sound and its tags [high]
 
-## Recently completed (last 4 of 4)
+## Recently completed (last 5 of 5)
 
 - **20261225-01-a-place-of-its-own-for-qaudio** A place of its own for qaudio (closed 2026-12-25)
 - **20261225-02-made-up-sounds-a-small-family-and-a-very-large** Made-up sounds: a small family and a very large vault (closed 2026-12-25)
 - **20261225-03-purposes-the-database-and-settings** Purposes, the database and settings (closed 2026-12-25)
 - **20261225-04-the-index-and-a-bare-player** The index and a bare player (closed 2026-12-25)
+- **20261225-05-the-speed-trial** The speed trial (closed 2026-12-25)
 
 ## Stats
 
-- Total: 22 tickets · 4 done · 17 todo · 1 in-progress · 0 blocked
+- Total: 22 tickets · 5 done · 17 todo · 0 in-progress · 0 blocked
 - By type: 20 feature · 1 spike · 1 chore
