@@ -10,6 +10,8 @@
       this.page = page;
       const button = (name, label, act) => make(`button.round.${name}`, { type: "button", "aria-label": label, title: label, onclick: act }, icon(name));
       this.play = button("play", "Play", () => page.toggle());
+      this.previous = button("previous", "Previous", () => page.previous());
+      this.next = button("next", "Next", () => page.next());
       this.shuffle = button("shuffle", "Shuffle", () => page.shuffle());
       this.repeat = button("repeat", "Repeat", () => page.repeat());
       this.silence = button("loud", "Mute", () => page.mute());
@@ -28,7 +30,7 @@
       this.element = make("footer.player", { role: "region", "aria-label": "Player" },
         make("div.what", {}, this.cover, make("div.words", {}, this.name, this.by)),
         make("div.controls", {},
-          make("div.buttons", {}, this.shuffle, button("previous", "Previous", () => page.previous()), this.back, this.play, this.forward, button("next", "Next", () => page.next()), this.repeat),
+          make("div.buttons", {}, this.shuffle, this.previous, this.back, this.play, this.forward, this.next, this.repeat),
           make("div.along", {}, this.gone, this.place, this.whole)),
         make("div.sides", {}, this.star, this.speed, this.silence, this.volume, this.coming));
       this.place.addEventListener("input", () => {
@@ -51,6 +53,7 @@
       this.shuffle.hidden = this.repeat.hidden = page.talks;
       this.back.hidden = this.forward.hidden = !page.talks;
       this.speed.hidden = !page.speeds;
+      this.previous.disabled = this.next.disabled = !song;
       this.rate();
       if (!song) {
         this.cover.replaceChildren();

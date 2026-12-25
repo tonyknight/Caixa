@@ -2,15 +2,15 @@
  * little deeper than Nord's own, so that white text on it is easy to read. */
 :root {
   --page: #eceff4; --panel: #e5e9f0; --card: #ffffff; --line: #d3dae6; --text: #2e3440;
-  --quiet: #4c566a; --link: #46658c; --accent: #5474a0; --on-accent: #ffffff; --blank: #d8dee9;
-  --warm: #a3542b; --over: rgba(94, 129, 172, .1); --shade: rgba(46, 52, 64, .16);
+  --quiet: #4c566a; --link: #426189; --accent: #5474a0; --on-accent: #ffffff; --blank: #d8dee9;
+  --warm: #964b25; --over: rgba(94, 129, 172, .1); --shade: rgba(46, 52, 64, .16); --much: 48%;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #2e3440; --panel: #292e39; --card: #3b4252; --line: #434c5e; --text: #eceff4;
     --quiet: #b4bfd1; --link: #88c0d0; --accent: #88c0d0; --on-accent: #2e3440; --blank: #434c5e;
-    --warm: #e0a47f; --over: rgba(136, 192, 208, .1); --shade: rgba(0, 0, 0, .35);
+    --warm: #e8b394; --over: rgba(136, 192, 208, .1); --shade: rgba(0, 0, 0, .35); --much: 30%;
   }
 }
 * { box-sizing: border-box; }
@@ -97,10 +97,9 @@ h1, h2, p { margin: 0; }
 .letters span { font-size: 34cqh; line-height: 1; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
 .mosaic img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
-.tone0 { background: color-mix(in srgb, #8fbcbb 55%, var(--card)); } .tone1 { background: color-mix(in srgb, #88c0d0 55%, var(--card)); }
-.tone2 { background: color-mix(in srgb, #81a1c1 50%, var(--card)); } .tone3 { background: color-mix(in srgb, #bf616a 38%, var(--card)); }
-.tone4 { background: color-mix(in srgb, #d08770 42%, var(--card)); } .tone5 { background: color-mix(in srgb, #ebcb8b 50%, var(--card)); }
-.tone6 { background: color-mix(in srgb, #a3be8c 50%, var(--card)); } .tone7 { background: color-mix(in srgb, #b48ead 45%, var(--card)); }
+[class*=" tone"] { background: color-mix(in srgb, var(--tone) var(--much), var(--card)); }
+.tone0 { --tone: #8fbcbb; } .tone1 { --tone: #88c0d0; } .tone2 { --tone: #81a1c1; } .tone3 { --tone: #bf616a; }
+.tone4 { --tone: #d08770; } .tone5 { --tone: #ebcb8b; } .tone6 { --tone: #a3be8c; } .tone7 { --tone: #b48ead; }
 
 .rows { position: relative; }
 .rows > * { position: absolute; left: 0; right: 0; }
@@ -276,13 +275,15 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .entry-line:hover .gone:hover { color: var(--text); }
 .entry-line:hover .gone + .time, .entry-line:hover:not(.playing) .time { display: none; }
 .entry-line.playing .name { color: var(--link); font-weight: 600; }
-.entry-line.past { opacity: .55; }
+.entry-line.past { color: var(--quiet); }
+.entry-line.past .picture { opacity: .55; }
 .entries:focus-visible .at { box-shadow: inset 0 0 0 2px var(--accent); }
 .drop { position: absolute; left: .5rem; right: .5rem; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--accent); pointer-events: none; }
 
 .menu { position: fixed; z-index: 30; max-height: min(26rem, calc(100vh - 16px)); overflow-y: auto; min-width: 12rem; max-width: 20rem; margin: 0; padding: .35rem; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: .7rem; box-shadow: 0 8px 28px var(--shade); }
 .menu [role^="menuitem"] { display: block; width: 100%; padding: .38rem .75rem; border: 0; border-radius: .45rem; background: none; color: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu [role^="menuitem"]:hover, .menu [role^="menuitem"]:focus { background: var(--over); outline: none; color: var(--link); }
+.menu [role^="menuitem"]:hover { background: var(--over); }
+.menu [role^="menuitem"]:focus { background: var(--accent); color: var(--on-accent); outline: none; }
 .menu [aria-checked]::before { content: "✓"; content: "✓" / ""; display: inline-block; width: 1.3em; visibility: hidden; }
 .menu [aria-checked="true"]::before { visibility: visible; }
 .menu .between { height: 1px; margin: .35rem .5rem; background: var(--line); }
@@ -351,7 +352,7 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .speed.other { color: var(--accent); }
 .star.on { color: var(--accent); }
 .star.on svg { fill: currentColor; }
-.empty .previous, .empty .next { opacity: .5; }
+.round:disabled { opacity: .5; cursor: default; }
 .along { display: flex; align-items: center; gap: .6rem; width: 100%; max-width: 42rem; }
 .time { color: var(--quiet); font-size: .85em; font-variant-numeric: tabular-nums; min-width: 2.6rem; }
 .time:first-child { text-align: right; }

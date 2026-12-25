@@ -1,13 +1,13 @@
 ---
 id: 20261225-21-every-mode-end-to-end
-title: "Every mode, end to end"
+title: Every mode, end to end
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261225-19-the-service
@@ -30,9 +30,30 @@ Requirements: R19.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
+
+Status: in-progress
+Current task: T01
+
+### T01: Without a mouse, by day and by night
+- Files: `tests/browser/access.test.mjs` (new); `src/qaudio/page/*.js`, `page.css` where it finds something.
+- Every view there is, served as a library of music and radio with texts, notes, playlists and open questions: each control has a name for a screen reader; all text has a contrast of 4.5 at least, and what shows a control 3; Tab goes everywhere, in order, and the focus is always seen. A whole visit with the keys alone.
+- Verify: `node --test tests/browser/access.test.mjs`
+- [x] done
+
+### T02: The whole way in every mode
+- Files: `tests/browser/modes.test.mjs` (new); the page where it finds something.
+- `qaudio import` of the made-up music and radio into two vaults of a library, then artist, album, playing, search, three columns, a show, the queue and a playlist: from the folder, served, and served read-only, by day and by night, at the widths of small laptops, a large screen, a tablet and a telephone. Nothing is cut off, nothing goes wrong, and nothing is asked of anywhere else. Without scripts the page says what the folder is and how it is arranged.
+- Verify: `node --test tests/browser/modes.test.mjs`
+- [ ] done
+
+### T03: Fast still
+- Files: `tests/speed/measure.mjs`, and what turns out slow; Requirements R4 has the limits.
+- The speed of the page measured again on the very large vault, as built now; the time of a scan of a vault with thousands of `about.md`.
+- Verify: `node tests/speed/measure.mjs <large vault> --once`, three times; the time of `qaudio scan`
+- [ ] done
 
 ## Completion report
 
