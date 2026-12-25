@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 An import first looks and plans, then writes. It reads the tags of every file, judges each album as a whole and gives every file its place; then workers copy and check, and one thread names, records and, in a move, removes.
 
@@ -72,7 +72,7 @@ Files: `src/qaudio/source.py`, `importer.py`, `telling.py`, `cli.py`, `sound.py`
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

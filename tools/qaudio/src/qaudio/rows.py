@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
-from typing import Any, Iterable
+from typing import Any, Callable
 
 from qaudio import names
 from qaudio.everyone import Everyone, One, best
@@ -79,6 +79,7 @@ class Rows:
             key: one for one, key in database.execute("SELECT genre_id, genre_key FROM cx_genre")
         }
         self.genre_spellings: dict[str, Counter[str]] = defaultdict(Counter)
+        self.begin()
 
     def add(self, item: Item, file: File, import_id: int | None, now: str) -> int:
         """A recording that is new."""
@@ -157,6 +158,7 @@ class Rows:
             one.name_id = added.lastrowid
             assert one.name_id is not None
             self.everyone.by_id[one.name_id] = one
+            self._back.append(lambda: setattr(one, "name_id", None))
         return one.name_id
 
     def genre(self, genre: str) -> int:
@@ -168,6 +170,7 @@ class Rows:
             )
             assert added.lastrowid is not None
             self.genres[key] = added.lastrowid
+            self._back.append(lambda: self.genres.pop(key))
         return self.genres[key]
 
     def release(self, album: Album) -> int:
@@ -180,6 +183,8 @@ class Rows:
         }  # fmt: skip
         said = tuple(values.values())
         if album.written != said:
+            before = album.release_id, album.written
+            self._back.append(lambda: _again(album, *before))
             if album.release_id is None:
                 added = self.database.execute(
                     f"INSERT INTO cx_release ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})",
@@ -195,12 +200,14 @@ class Rows:
         assert album.release_id is not None
         return album.release_id
 
-    def undone(self, albums: Iterable[Album], who: Iterable[One]) -> None:
-        """What was written last was taken back: these are no longer in the database."""
-        for album in albums:
-            album.release_id, album.written = None, None
-        for one in who:
-            one.name_id = None
+    def begin(self) -> None:
+        """What is written from here on may be taken back."""
+        self._back: list[Callable[[], object]] = []
+
+    def undo(self) -> None:
+        """What was written since `begin` was taken back: it is not in the database."""
+        for undo in reversed(self._back):
+            undo()
 
     def settle(self) -> None:
         """What follows from all recordings together: how often each spelling is used and so which is shown,
@@ -264,6 +271,10 @@ class Rows:
                     "UPDATE cx_release SET cx_year = ?, discs = ? WHERE release_id = ?",
                     (*after, release_id),
                 )
+
+
+def _again(album: Album, release_id: int | None, written: tuple[object, ...] | None) -> None:
+    album.release_id, album.written = release_id, written
 
 
 def tags_of(tags: Tags) -> int:

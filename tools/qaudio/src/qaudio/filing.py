@@ -56,6 +56,9 @@ class Item:
     folder: str = ""  # which folder it lies in; those of an album's discs count as one
     album: Album | None = None
     place: str = ""  # from the vault
+    known: tuple[str, str] | None = (
+        None  # the fingerprints of the file and of its sound, once they are
+    )
 
     def __post_init__(self) -> None:
         self.ending = self.ending or self.path.suffix.lower()
