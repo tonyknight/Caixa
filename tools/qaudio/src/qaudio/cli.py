@@ -10,7 +10,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Iterator, Sequence
 
-from qaudio import __version__, importer, index, purposes, scan, telling
+from qaudio import __version__, ffmpeg, importer, index, loudness, purposes, scan, telling
 from qaudio.errors import QaudioError
 from qaudio.parallel import usual
 from qaudio.reading import Cancelled, Progress
@@ -142,6 +142,8 @@ def _import(chosen: argparse.Namespace) -> int:
             )
         print(telling.imported(result, vault.purpose))
         _say_where(vault)
+        if not result.stopped:
+            _measure(vault, chosen.workers)
     return 1 if result.stopped or result.of("failed") else 0
 
 
@@ -172,7 +174,27 @@ def _scanned(vault: Vault, chosen: argparse.Namespace) -> int:
     print(telling.scanned(report, vault.purpose))
     if report:
         _say_where(vault)
+    if not report.stopped:
+        _measure(vault, chosen.workers)
     return 1 if report.stopped or report.failed else 0
+
+
+def _measure(vault: Vault, workers: int | None) -> None:
+    """What takes long, and nobody has to wait for."""
+    many = len(loudness.waiting(vault)) if ffmpeg.tool() else 0
+    if not many:
+        return
+    if many > 100:
+        print(
+            f"Now hearing how loud {telling.count(many, vault.purpose.words['recording'])} are, so that all play at an even"
+            " volume. You can listen meanwhile."
+        )
+    with progress() as (tell, cancelled):
+        report = loudness.keep(vault, workers=workers, progress=tell, cancelled=cancelled)
+    if report.stopped:
+        print(
+            f"{report.measured:,} of {many:,} are done. The next import or scan goes on with the rest."
+        )
 
 
 def _open_or_make(root: Path, purpose: str) -> Vault:

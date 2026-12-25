@@ -188,7 +188,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 
 ## 11. Loudness
 
-- The loudness of a recording is its integrated loudness after EBU R 128 (ITU-R BS.1770), with its true peak. An album's is that of its songs one after the other.
-- Played alone, or mixed with others, a song is turned up or down to the vault's `loudness`, -18 LUFS; never so far up that its peak would be cut. An album played in its order is turned up or down as a
+- The loudness of a recording is its integrated loudness after EBU R 128 (ITU-R BS.1770), kept with its loudest sample. An album's is that of its songs one after the other, worked out from the same
+  blocks of 400 milliseconds. An album is measured again when it gains or loses a song.
+- A song counts as played in its album when the one before or after it in the queue is of the same album, and the queue is not shuffled.
+- Played alone, or mixed with others, a song is turned up or down to the vault's `loudness`, -18 LUFS; never so far up that its loudest sample would come within a decibel of being cut. An album played in its order is turned up or down as a
   whole, so that its quiet songs stay quiet.
 - From the folder a page can only turn down: songs quieter than the setting are played as they are.

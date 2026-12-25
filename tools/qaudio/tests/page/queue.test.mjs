@@ -121,3 +121,12 @@ test("taken out and moved, the current one stays the current one", () => {
   made.shuffle();
   assert.deepEqual([all(made), made.current], ["bdecf", "c"]);
 });
+
+test("what stands beside what plays, and beside what follows", () => {
+  const made = queue("abcd", 1);
+  assert.deepEqual(made.beside("b"), ["a", "c"]);
+  assert.deepEqual(made.beside(made.peek()), ["b", "d"]);
+  assert.deepEqual(queue("abcd", 0).beside("a"), ["b"]);
+  made.shuffle(true);
+  assert.deepEqual(made.beside(made.current), []);
+});

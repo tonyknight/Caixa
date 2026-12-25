@@ -95,7 +95,20 @@ class Rows:
     def replace(self, recording_id: int, item: Item, file: File, now: str) -> None:
         """A recording whose file is another now: moved, tagged, or there again."""
         values = _of_the_file(file, item.sound, now)
-        self.database.execute(
+        ask = self.database.execute
+        [(heard, release)] = ask(
+            "SELECT sound_sha256, release_id FROM cx_recording WHERE recording_id = ?",
+            (recording_id,),
+        )
+        if heard != file.sound_sha256:  # it is to be heard again, and its album with it
+            ask(
+                "UPDATE cx_recording SET loudness_measured_at = NULL WHERE recording_id = ?",
+                (recording_id,),
+            )
+            ask(
+                "UPDATE cx_release SET loudness_measured_at = NULL WHERE release_id = ?", (release,)
+            )
+        ask(
             f"UPDATE cx_recording SET {', '.join(f'{one} = ?' for one in values)} WHERE recording_id = ?", (*values.values(), recording_id)
         )  # fmt: skip
         self.set_tags(recording_id, item)
@@ -112,6 +125,9 @@ class Rows:
         ):
             ask(f"DELETE FROM {table} WHERE recording_id = ?", (recording_id,))
         shows = tags.of("show")
+        [(before,)] = ask(
+            "SELECT release_id FROM cx_recording WHERE recording_id = ?", (recording_id,)
+        )
         values = {name: tags.values.get(name) for name in self.tagged} | {
             "release_id": self.release(item.album) if item.album else None,
             "show_id": self.name(self.everyone.of(shows[0])) if shows else None,
@@ -120,6 +136,11 @@ class Rows:
             f"UPDATE cx_recording SET {', '.join(f'{one} = ?' for one in values)} WHERE recording_id = ?",
             (*values.values(), recording_id),
         )
+        if values["release_id"] != before:  # both albums have other songs now, and may be louder
+            ask(
+                "UPDATE cx_release SET loudness_measured_at = NULL WHERE release_id IN (?, ?)",
+                (before, values["release_id"]),
+            )
         places: Counter[str] = Counter()
         for role, name, detail in tags.credits:
             places[role] += 1

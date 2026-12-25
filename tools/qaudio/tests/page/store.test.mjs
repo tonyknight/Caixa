@@ -100,6 +100,16 @@ test("episodes by show and date", () => {
   assert.deepEqual([...some.order].map((row) => some.title(row)), ["other", "undated", "second", "third"]);
 });
 
+test("everything as loud as the vault's setting, and an album's quiet songs quiet", () => {
+  const some = storeOf(
+    [{ title: "loud", album: "A", artist: "Ana", loud: -10, albumLoud: -12, peak: -0.1 }, { title: "quiet", album: "A", artist: "Ana", loud: -30, peak: -9 }, { title: "not heard yet", artist: "Ana" }],
+    { loudness: -18 },
+  );
+  const decibels = (row, together) => Math.round(200 * Math.log10(some.gain(row, together))) / 10;
+  assert.deepEqual([decibels(0), decibels(1), decibels(2)], [-8, 8, 0]); // the second is not turned up until it would be cut
+  assert.deepEqual([decibels(0, true), decibels(1, true)], [-6, -6]);
+});
+
 test("times, days and numbers as people write them", () => {
   assert.deepEqual([0, 7.9, 187, 3765].map(qaudio.time), ["0:00", "0:07", "3:07", "1:02:45"]);
   assert.deepEqual([20, 2880, 11520, 400000].map(qaudio.long), ["less than a minute", "48 min", "3 h 12 min", "4.6 days"]);

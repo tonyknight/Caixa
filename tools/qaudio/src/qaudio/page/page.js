@@ -154,10 +154,19 @@
       return Boolean(song) && song.store === store && song.row === row;
     }
 
+    /** Whether it plays with its album: the one before or after it is of the same. */
+    inAlbum(item) {
+      const { store, row } = this.song(item);
+      return this.queue.beside(item).some((other) => {
+        const song = this.song(other);
+        return song.store === store && store.album[song.row] === store.album[row];
+      });
+    }
+
     /** What the player needs to know of it. */
     sound(item) {
       const song = this.song(item);
-      return song && { src: song.store.sound(song.row), length: song.store.length[song.row], gain: 1 };
+      return song && { src: song.store.sound(song.row), length: song.store.length[song.row], gain: song.store.gain(song.row, this.inAlbum(item)) };
     }
 
     /** Play these, from one of them; `shuffled`, in an order of chance. */

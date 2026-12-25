@@ -60,6 +60,13 @@
       return this.entries[this.at + 1]?.item ?? (this.repeat === "all" && !this.shuffled ? this.entries[0]?.item : undefined);
     }
 
+    /** What stands before and after an item that is played now or next, when it is played in its order. */
+    beside(item) {
+      if (this.shuffled) return [];
+      const at = [this.at, this.at + 1, 0].find((place) => this.entries[place]?.item === item);
+      return at === undefined ? [] : [this.entries[at - 1], this.entries[at + 1]].filter(Boolean).map((one) => one.item);
+    }
+
     /** Go on. `ended`: the current one came to its end, rather than being passed over. */
     next(ended = false) {
       if (ended && this.repeat === "one") return this.current;

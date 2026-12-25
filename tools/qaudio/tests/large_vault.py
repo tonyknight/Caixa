@@ -142,6 +142,7 @@ def fill(
                     1,
                     place,
                     cover,
+                    "2026-01-01T00:00:00.000Z",
                     -12.0,
                     None,
                     None,

@@ -58,7 +58,8 @@ CREATE TABLE cx_release (
     discs             INTEGER NOT NULL DEFAULT 1 CHECK (discs >= 1),
     folder            TEXT,                                -- the folder its songs share, relative to the vault; NULL: none
     cover             TEXT,                                -- a picture in .qaudio/covers, by the start of its SHA-256
-    loudness_lufs     REAL,                                -- of the whole album; NULL until measured
+    loudness_measured_at TEXT,                             -- UTC; NULL: not yet, or not with the songs it has now
+    loudness_lufs     REAL,                                -- of the whole album; NULL also for silence
     musicbrainz_release_id       TEXT,
     musicbrainz_release_group_id TEXT
 ) STRICT;
@@ -99,7 +100,7 @@ CREATE TABLE cx_recording (
     channels          INTEGER,
     loudness_measured_at TEXT,                             -- UTC; NULL: not yet
     loudness_lufs     REAL,                                -- EBU R 128, integrated; NULL also for silence
-    loudest_peak_dbfs REAL,                                -- the true peak
+    loudest_peak_dbfs REAL,                                -- its loudest sample
 
     -- What it is
     cx_title          TEXT,

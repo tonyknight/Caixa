@@ -236,6 +236,14 @@
       return this.base + qaudio.address(this.playable.get(row) ?? this.path(row));
     }
 
+    /** By how much to turn it up or down, so that everything is as loud as the vault's setting; `together`: with
+     *  its album, whose quiet songs stay quiet. 1 as long as it was not measured. */
+    gain(row, together = false) {
+      const loud = (together && this.albums.loud[this.album[row]]) || this.loud[row];
+      if (!loud) return 1;
+      return 10 ** (Math.min(this.said.loudness - loud, -1 - this.peak[row]) / 20);
+    }
+
     cover(row) {
       return this.covers.get(row) ?? this.albums.cover[this.album[row]] ?? "";
     }

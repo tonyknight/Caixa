@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 What browsers cannot play is made into what they can, by FFmpeg, in the workers that otherwise copy. FFmpeg gets no say over the tags: it knows few of MP4's and none of its free ones. qaudio writes them itself into the FLAC or M4A that comes out, every tag it read under the name the new container has for it, so that reading the new file gives the same values. The rows are then written from the new file.
 
@@ -64,7 +64,7 @@ Files: `src/qaudio/loudness.py`, `data/schema/1.sql`, `rows.py`, `index.py`, `cl
 
 Verify: as T01, and `node --test 'tests/page/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 
