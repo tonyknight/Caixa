@@ -133,9 +133,10 @@ nothing.
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
 | `write_people(root, people, back=None)` | writes the people file whole and shows it in the gallery. `people` is a list of `Person(name, names, link)`, `back` a `Back(name, link)` | |
 
+| `copy_library(source, root, move=False, dry_run=False)` | brings a whole library to a folder with nothing in it: photos, albums, thumbnails, faces and maps, each file checked and none read again. With `move` the folder is renamed, or, to another disk, each original deleted once its copy is checked | `Copied` |
 | `keep(root, folder)`, `came_in(root, folder)`, `put_back(root, folder)` | for a program with an undo: see below | how many photos, the last two |
 
-**The long ones,** `take_in`, `scan`, `rebuild` and `maps`, also take:
+**The long ones,** `take_in`, `copy_library`, `scan`, `rebuild` and `maps`, also take:
 
 - `workers`: how many photos to work on at once. Left out, one for each processor core but one.
 - `progress(done, total, name)`: called after every few photos, from the thread that made the call.
@@ -163,6 +164,8 @@ their time only in UTC), `month_language`, and the others that `.qfoto/library.y
   `outcome` is `transferred`, `skipped` or `failed`, and `taken` the date of one that came in, or
   would; `of("failed")` gives those of one kind. Also `log`, `stopped`, `dry_run`, `originals_left` (HEIC, RAW and TIFF, whose originals stay where they were),
   `videos_waiting` (in the library without a picture, as FFmpeg is not installed) and `not_drawn`.
+- `Copied`: `files` and `bytes` (all that came, or would), `renamed`, `failed` (each a path and why),
+  `originals_removed`, `stopped`. One that was stopped is not a library yet.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`,
   `log`. Paths start from the Master Folder.
 - `Someone`: `name` to show, `names` as the photos have them, `link` from the people file, `photos` (how

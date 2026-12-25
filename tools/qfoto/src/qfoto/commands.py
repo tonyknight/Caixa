@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from qfoto import exiftool, index, intake, keeping, streets, thumbnails
+from qfoto import copying, exiftool, index, intake, keeping, streets, thumbnails
 from qfoto import people as people_file
 from qfoto import rebuild as again
 from qfoto import scan as scanning
+from qfoto.copying import Copied
 from qfoto.errors import Busy, QfotoError
 from qfoto.faces import LIST as FACES
 from qfoto.intake import Outcome, Result
@@ -29,8 +30,8 @@ from qfoto.scan import Report
 from qfoto.serve import Server
 
 __all__ = [
-    "About", "Back", "Busy", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result",
-    "Server", "Someone", "about", "came_in", "keep", "maps", "people", "photos_of", "put_back", "rebuild",
+    "About", "Back", "Busy", "Copied", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result",
+    "Server", "Someone", "about", "came_in", "copy_library", "keep", "maps", "people", "photos_of", "put_back", "rebuild",
     "scan", "take_in", "write_people",
 ]  # fmt: skip
 
@@ -141,6 +142,35 @@ def _library(root: Path, settings: dict[str, Any]) -> Library:
     if root.is_dir():
         settings.setdefault("month_language", language_found(root) or "en")
     return Library.create(root, **settings)
+
+
+# --- a whole library ---
+
+
+def copy_library(
+    source: Path | str,
+    root: Path | str,
+    *,
+    move: bool = False,
+    dry_run: bool = False,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = _never,
+) -> Copied:
+    """Bring the library in `source` to `root`, as it is: photos, albums, thumbnails, faces and maps, each
+    file checked and none read again. `root` has nothing in it. With `move` the folder is renamed, or, to
+    another disk, each original deleted once its copy is checked. Stopped, it is no library yet, and the
+    same call goes on. With `dry_run`, only says what would come."""
+    exiftool.find()
+    return copying.copy_library(
+        Path(source),
+        Path(root),
+        move=move,
+        dry_run=dry_run,
+        workers=workers,
+        progress=progress,
+        cancelled=cancelled,
+    )
 
 
 # --- an undo ---

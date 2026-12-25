@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import sqlite3
+import unicodedata
 from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
@@ -21,13 +22,15 @@ from qfoto import albums, config, index, naming, originals, people, scan, thumbn
 from qfoto.errors import QfotoError
 from qfoto.exiftool import find
 from qfoto.files import write_text
+from qfoto.copying import copied, tidy
 from qfoto.library import FOLDER, Library
 
 DATABASE = "qfoto.db"
 SETTINGS = "library.yaml"
 BESIDE = (SETTINGS, people.FILE, albums.FILE, f"data/{originals.FILE}")  # below .qfoto
 FILES = "files.json"  # those there before the import
-CAME = "came.json"  # those it brought
+CAME = "came.json"  # the photos it brought
+OTHERS = "others.json"  # the other files, when a library came whole
 
 Progress = Callable[[int, int, str], None]
 
@@ -63,7 +66,15 @@ def came_in(root: Path, folder: Path) -> int:
                 )
                 if path not in there
             ]
+    others: list[str] = []
+    if not (folder / DATABASE).is_file():  # there was none: this one may have come whole
+        others = [
+            name
+            for name in copied(root) or []
+            if not name.startswith(f"{FOLDER}/") and name not in there
+        ]
     write_text(folder / CAME, json.dumps(came, ensure_ascii=False))
+    write_text(folder / OTHERS, json.dumps(others, ensure_ascii=False))
     return len(came)
 
 
@@ -80,7 +91,12 @@ def put_back(
         raise QfotoError(f"{folder} does not say what came in, so nothing was taken out.")
     find()
     if not Library.exists(root):
+        if copied(root) is not None:  # one that was to come whole, and was stopped
+            _delete(root, _read(folder, OTHERS) or [])
+            shutil.rmtree(root / FOLDER)
+            tidy(root, root.parent)
         return 0
+    _delete(root, _others(root, folder))
     with Library.open(root) as library:
         removed = _take_out(library, came, set(before))
         was_there = (folder / DATABASE).is_file()
@@ -93,8 +109,29 @@ def put_back(
     page = index.page(root)
     if page is not None:
         page.unlink()
-    _tidy(root, root.parent)
+    tidy(root, root.parent)
     return removed
+
+
+def _others(root: Path, folder: Path) -> list[str]:
+    """Of the files that came with a library, those that are no photo of it: photos are found by what
+    they are, wherever they are now."""
+    with Library.open(root, read_only=True) as library:
+        ask = "SELECT file_path FROM cx_photo UNION SELECT file_path FROM cx_sidecar"
+        known = {path for (path,) in library.database.execute(ask)}
+    return [name for name in _read(folder, OTHERS) or [] if _nfc(name) not in known]
+
+
+def _delete(root: Path, names: list[str]) -> None:
+    for name in names:
+        (root / name).unlink(missing_ok=True)
+    folders = {(root / name).parent for name in names}
+    for folder in sorted(folders, key=lambda one: len(one.parts), reverse=True):
+        tidy(folder, root)
+
+
+def _nfc(name: str) -> str:
+    return unicodedata.normalize("NFC", name)
 
 
 def _take_out(library: Library, came: list[list[str]], before: set[str]) -> int:
@@ -124,7 +161,7 @@ def _take_out(library: Library, came: list[list[str]], before: set[str]) -> int:
             folders.add((library.root / one).parent)
         removed += 1
     for folder in sorted(folders, key=lambda one: len(one.parts), reverse=True):
-        _tidy(folder, library.root)
+        tidy(folder, library.root)
     return removed
 
 
@@ -172,11 +209,3 @@ def _read(folder: Path, name: str) -> list[Any] | None:
         return list(json.loads((folder / name).read_text("utf-8")))
     except (OSError, ValueError):
         return None
-
-
-def _tidy(folder: Path, stop: Path) -> None:
-    """Remove a folder that has nothing left in it, and those above it, up to `stop`."""
-    while folder != stop and folder.is_dir() and set(os.listdir(folder)) <= {".DS_Store"}:
-        (folder / ".DS_Store").unlink(missing_ok=True)
-        folder.rmdir()
-        folder = folder.parent
