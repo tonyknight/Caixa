@@ -1,0 +1,152 @@
+"""The page's data files: what is in them, and that only what changed is written."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterator
+
+import large_vault
+import pytest
+
+from qaudio import index
+from qaudio.vault import Vault
+
+
+def read(vault: Vault, name: str) -> Any:
+    text = (vault.page / "data" / f"{name}.js").read_text("utf-8")
+    assert text.startswith("qaudio.take(") and text.endswith(");\n")
+    return json.loads(text[len("qaudio.take(") : -3])
+
+
+def unrun(runs: list[int]) -> list[int]:
+    return [first + k for first, many in zip(runs[::2], runs[1::2]) for k in range(many)]
+
+
+@pytest.fixture
+def vault(tmp_path: Path) -> Iterator[Vault]:
+    with Vault.open(large_vault.build(tmp_path, recordings=300, artists=20)) as opened:
+        yield opened
+
+
+def written(vault: Vault) -> set[str]:
+    return {path.relative_to(vault.root).as_posix() for path in (vault.page / "data").rglob("*.js")}
+
+
+def test_what_the_page_gets_is_what_the_database_has(vault: Vault) -> None:
+    index.write(vault)
+    manifest, names, albums, songs = (
+        read(vault, one) for one in ("manifest", "names", "albums", "songs/0")
+    )
+    assert manifest["count"] == songs["n"] == 300
+    assert manifest["words"]["centre"] == ["artist", "artists"]
+    ids, name_of = unrun(songs["ids"]), dict(zip(unrun(names["ids"]), names["name"].split("\n")))
+    album_of = dict(zip(unrun(albums["ids"]), albums["title"].split("\n")))
+    folder_of = dict(zip(unrun(albums["ids"]), albums["folder"].split("\n")))
+    titles, files = songs["title"].split("\n"), songs["file"].split("\n")
+    at = 0
+    for row, one in enumerate(ids):
+        path, sound, title, album, year, artist, track = vault.database.execute(
+            "SELECT file_path, sound_sha256, cx_title, cx_album, r.cx_year, (SELECT name FROM cx_credit c JOIN cx_name USING (name_id)"
+            " WHERE c.recording_id = r.recording_id AND role = 'artist'), cx_track_number FROM cx_recording r JOIN cx_release"
+            " USING (release_id) WHERE recording_id = ?",
+            (one,),
+        ).fetchone()
+        assert (titles[row], album_of[songs["album"][row]], songs["track"][row]) == (
+            title,
+            album,
+            track,
+        )
+        assert folder_of[songs["album"][row]] + "/" + files[row].replace("\t", title) == path
+        assert songs["mark"][row * 16 : row * 16 + 16] == sound[:16]
+        assert songs["date"][row] == year * 10000
+        parts = songs["who"][at : at + songs["parts"][row]]
+        at += len(parts)
+        assert name_of[parts[0] // 8] == artist and index.ROLES[parts[0] % 8] == "artist"
+    [first] = [n for n, one in enumerate(names["name"].split("\n")) if one == name_of[1]]
+    counted = vault.database.execute(
+        "SELECT count(*) FROM cx_credit WHERE name_id = 1 AND role = 'artist'"
+    ).fetchone()
+    assert (names["songs"][first],) == counted
+
+
+def test_the_rest_is_in_pieces_of_its_own(vault: Vault) -> None:
+    vault.database.execute(
+        "INSERT INTO cx_credit VALUES (5, 'performer', 1, 2, 'Someone', 'cello')"
+    )
+    vault.database.execute(
+        "UPDATE cx_recording SET cx_comment = 'From the quay', cx_bpm = 96 WHERE recording_id = 5"
+    )
+    vault.database.execute("INSERT INTO cx_value_source VALUES (5, 'cx_date', 'TDRC')")
+    vault.database.execute("INSERT INTO cx_value_conflict VALUES (5, 'cx_date', 'TYER', '1999')")
+    index.write(vault)
+    credits = read(vault, "credits/0")
+    assert (credits["parts"][4], sum(credits["parts"])) == (1, 1)
+    assert (credits["who"][0] // 16, index.OTHERS[credits["who"][0] % 16]) == (2, "performer")
+    assert (credits["detailOf"], credits["details"]) == ([0, 0], ["cello"])
+    said = read(vault, "details/0")["5"]
+    assert (said["cx_comment"], said["cx_bpm"]) == ("From the quay", 96.0)
+    assert (said["conflicts"], said["sources"]) == (
+        [["cx_date", "TYER", "1999"]],
+        {"cx_date": "TDRC"},
+    )
+    assert set(read(vault, "lyrics/0")) == {str(one) for one in range(10, 301, 10)}
+
+
+def test_only_what_changed_is_written(vault: Vault) -> None:
+    first = index.write(vault)
+    assert first > 5 and index.write(vault) == 0
+    vault.database.execute("UPDATE cx_recording SET cx_title = 'Another' WHERE recording_id = 150")
+    before = {path: path.stat().st_mtime_ns for path in vault.root.rglob("*.js")}
+    index.write(vault, [150])
+    changed = {
+        path.name
+        for path in vault.root.rglob("*.js")
+        if before.get(path) != path.stat().st_mtime_ns
+    }
+    assert changed == {
+        "0.js",
+        "manifest.js",
+    }  # (the piece of songs; its details do not say the title)
+    assert "Another" in read(vault, "songs/0")["title"].split("\n")
+
+
+def test_what_is_missing_is_not_shown(vault: Vault) -> None:
+    index.write(vault)
+    there = written(vault)
+    vault.database.execute("UPDATE cx_recording SET missing_since = 'x' WHERE recording_id >= 200")
+    index.write(vault, range(200, 301))
+    assert read(vault, "manifest")["count"] == 199
+    assert there - written(vault) == {
+        ".qaudio/page/data/details/2.js",
+        ".qaudio/page/data/details/3.js",
+    }
+
+
+def test_the_files_follow_when_a_change_was_cut_off(vault: Vault) -> None:
+    index.write(vault)
+    with pytest.raises(KeyboardInterrupt), index.keeping(vault) as changes:
+        vault.database.execute("UPDATE cx_recording SET cx_title = 'Noted' WHERE recording_id = 7")
+        changes.recordings.add(7)
+        raise KeyboardInterrupt
+    assert "Noted" in read(vault, "songs/0")["title"]
+    (vault.page / "unfinished").touch()  # as a power cut leaves it
+    vault.database.execute("UPDATE cx_recording SET cx_title = 'Unnoted' WHERE recording_id = 8")
+    with index.keeping(vault) as changes:
+        assert changes.whole
+    assert "Unnoted" in read(vault, "songs/0")["title"]
+
+
+def test_the_page_says_what_the_folder_is_without_scripts(vault: Vault) -> None:
+    index.write(vault)
+    text = (vault.root / "index.html").read_text("utf-8")
+    assert "{{" not in text and "300 songs" in text and "A folder for each artist" in text
+    note = (vault.folder / "README.txt").read_text("utf-8")
+    assert note.startswith("Music\n") and "{{" not in note
+
+
+def test_someones_own_page_keeps_its_name(vault: Vault) -> None:
+    (vault.root / "index.html").write_text("<p>mine", encoding="utf-8")
+    index.write(vault)
+    assert (vault.root / "index.html").read_text("utf-8") == "<p>mine"
+    assert index.page(vault.root) == vault.root / "qaudio.html"

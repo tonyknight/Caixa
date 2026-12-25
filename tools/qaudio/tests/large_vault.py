@@ -44,22 +44,23 @@ def build(root: Path, recordings: int = 100_000, artists: int = 5_000) -> Path:
     chance = random.Random(1976)
     folder = root / "Audio" / "Music"
     tones = []
-    for number in range(
-        8
-    ):  # two of them as long as songs are, so that there is something to listen to
+    long = (
+        180 if recordings > 10_000 else 4
+    )  # two are as long as songs are, to have something to listen to
+    for number in range(8):
         path = root / "tones" / f"{number}.mp3"
-        sound(path, "mp3", 220 + 20 * number, 180 if number > 5 else 4)
+        sound(path, "mp3", 220 + 20 * number, long if number > 5 else 4)
         tones.append(path)
     with Vault.create(folder) as vault:
-        covers = _covers(vault.covers)
-        fill(vault, chance, tones, covers, recordings, artists)
+        covers = _covers(vault.covers, 240 if recordings > 10_000 else 12)
+        fill(vault, chance, tones, covers, recordings, artists, float(long))
     return folder
 
 
-def _covers(folder: Path) -> list[str]:
+def _covers(folder: Path, many: int) -> list[str]:
     folder.mkdir(parents=True)
     names = []
-    for number in range(240):
+    for number in range(many):
         colour = (40 + number * 37 % 180, 40 + number * 59 % 180, 40 + number * 83 % 180)
         large, small = picture(colour, 1000), picture(colour, 320)
         name = hashlib.sha256(large).hexdigest()[:16]
@@ -92,6 +93,7 @@ def fill(
     covers: list[str],
     recordings: int,
     artists: int,
+    long: float,
 ) -> None:
     database, stamp = vault.database, now()
     taken: set[str] = set()
@@ -154,7 +156,7 @@ def fill(
                 fingerprint = hashlib.sha256(str(count).encode()).hexdigest()
                 rows["cx_recording"].append(
                     (count, f"{place}/{file}", file, "mp3", sizes[tone], stamp, fingerprint, fingerprint, stamp, stamp, 1, "mp3",
-                     180.0 if tone > 5 else 4.0, 64000, 44100, 2, stamp, -14.0 + count % 7, -1.0, title, release, 1, track, tracks,
+                     long if tone > 5 else 4.0, 64000, 44100, 2, stamp, -14.0 + count % 7, -1.0, title, release, 1, track, tracks,
                      str(year), str(year), cover)
                 )  # fmt: skip
                 rows["cx_credit"].append((count, "artist", 1, artist, name, None))
