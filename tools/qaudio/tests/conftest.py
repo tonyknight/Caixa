@@ -15,7 +15,14 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from audio_family import Family, available, build  # noqa: E402  (needs the path above)
+from audio_family import (
+    F,
+    Family,
+    X,
+    available,
+    build,
+    by_id3,
+)  # noqa: E402  (needs the path above)
 
 
 @pytest.fixture(autouse=True)
@@ -42,3 +49,22 @@ def own_family(family: Family, tmp_path: Path) -> Family:
     """A copy of the made-up sounds, for a test that changes them."""
     shutil.copytree(family.root, tmp_path / "family")
     return Family(tmp_path / "family")
+
+
+@pytest.fixture
+def song(family: Family):  # type: ignore[no-untyped-def]
+    """Write a song: `song(path, "a", TIT2="Salt")`. The same letter is the same sound."""
+    base = (family.music / "Loose" / "recording 14.mp3").read_bytes()
+
+    def make(path: Path, sound: str, **said: str) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(base[:-40] + sound.encode().ljust(40, b"."))
+        by_id3(
+            *(
+                X(name[2:], value) if name.startswith("x_") else F(name, value)
+                for name, value in said.items()
+            )
+        )(path)
+        return path
+
+    return make

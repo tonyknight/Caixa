@@ -8,21 +8,20 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from made_up_client import Client, serving
 
 from qaudio import importer, index, listening, playlists
 from qaudio.changes import Keeper
 from qaudio.rebuild import rebuild
 from qaudio.vault import Vault
 from test_playlists import SONGS
-from test_scan import song  # noqa: F401  (a fixture)
-from test_serve import Client, serving
 
 DAY = "2026-03-01T10:00:00.000Z"
 LATER = "2026-03-02T10:00:00.000Z"
 
 
 @pytest.fixture
-def root(tmp_path: Path, song) -> Path:  # type: ignore[no-untyped-def]  # noqa: F811
+def root(tmp_path: Path, song) -> Path:  # type: ignore[no-untyped-def]
     for sound, title, artist, album, year, track in SONGS:
         song(tmp_path / "from" / album / f"{sound}.mp3", sound, TIT2=title, TPE1=artist, TALB=album, TDRC=year, TRCK=track)  # fmt: skip
     with Vault.create(tmp_path / "library" / "v") as vault:

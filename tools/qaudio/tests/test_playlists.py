@@ -14,7 +14,6 @@ from qaudio import importer, playlists, scan, telling
 from qaudio.errors import QaudioError
 from qaudio.rebuild import rebuild
 from qaudio.vault import Vault
-from test_scan import song  # noqa: F401  (a fixture)
 
 SONGS = [  # sound, title, artist, album, year, track
     ("a", "Salt", "The Paper Lanterns", "Night Ferry", "1976", "1"),
@@ -28,7 +27,7 @@ SONGS = [  # sound, title, artist, album, year, track
 
 
 @pytest.fixture
-def vault(tmp_path: Path, song):  # type: ignore[no-untyped-def]  # noqa: F811
+def vault(tmp_path: Path, song):  # type: ignore[no-untyped-def]
     for sound, title, artist, album, year, track in SONGS:
         song(tmp_path / "from" / album / f"{sound}.mp3", sound, TIT2=title, TPE1=artist, TALB=album, TDRC=year, TRCK=track)  # fmt: skip
     with Vault.create(tmp_path / "v") as made:
@@ -112,7 +111,7 @@ def test_a_corrected_tag_or_a_moved_file_loses_no_entry(vault: Vault) -> None:
         assert entries(again, "Kept") == there
 
 
-def test_what_is_not_there_is_found_once_it_is(vault: Vault, tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]  # noqa: F811
+def test_what_is_not_there_is_found_once_it_is(vault: Vault, tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]
     write(vault, "Later.json", by("Not Yet", "Olle Brandt"), by("Only One", "Olle Brandt"))
     assert scan.scan(vault).playlists.lost == 1
     song(tmp_path / "more" / "h.mp3", "h", TIT2="Not Yet", TPE1="Olle Brandt")

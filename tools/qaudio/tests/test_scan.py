@@ -4,29 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
-from audio_family import Family, F, X, by_id3
 from qaudio import config, importer, scan, telling
 from qaudio.vault import Vault
-
-
-@pytest.fixture
-def song(family: Family):  # type: ignore[no-untyped-def]
-    base = (family.music / "Loose" / "recording 14.mp3").read_bytes()
-
-    def make(path: Path, sound: str, **said: str) -> Path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(base[:-40] + sound.encode().ljust(40, b"."))
-        by_id3(
-            *(
-                X(name[2:], value) if name.startswith("x_") else F(name, value)
-                for name, value in said.items()
-            )
-        )(path)
-        return path
-
-    return make
 
 
 def paths(vault: Vault) -> dict[str, str]:

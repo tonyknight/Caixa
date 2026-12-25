@@ -17,13 +17,12 @@ from qaudio.errors import QaudioError
 from qaudio.rebuild import rebuild
 from qaudio.vault import Vault
 from test_playlists import entries
-from test_scan import song  # noqa: F401  (a fixture)
 
 SONGS = [("Fog", "Quay"), ("Fog", "Rope"), ("Best Of", "Salt"), ("Rain", "Salt"), ("Wind", "Kite")]
 
 
 @pytest.fixture
-def media(tmp_path: Path, song) -> Path:  # type: ignore[no-untyped-def]  # noqa: F811
+def media(tmp_path: Path, song) -> Path:  # type: ignore[no-untyped-def]
     folder = tmp_path / "iTunes" / "Media"
     for number, (album, title) in enumerate(SONGS, 1):
         song(folder / "Ana Reis" / album / f"0{number} {title}.mp3", title + album, TIT2=title, TPE1="Ana Reis", TALB=album, TRCK=str(number))  # fmt: skip

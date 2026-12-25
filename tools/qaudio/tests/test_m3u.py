@@ -11,11 +11,10 @@ from qaudio import importer, m3u, scan, telling
 from qaudio.rebuild import rebuild
 from qaudio.vault import Vault
 from test_playlists import entries
-from test_scan import song  # noqa: F401  (a fixture)
 
 
 @pytest.fixture
-def source(tmp_path: Path, song) -> Path:  # type: ignore[no-untyped-def]  # noqa: F811
+def source(tmp_path: Path, song) -> Path:  # type: ignore[no-untyped-def]
     folder = tmp_path / "from"
     for number, (album, title) in enumerate([("Fog", "Quay"), ("Fog", "Rope"), ("Fog", "Água"), ("Rain", "Salt"), ("Wind", "Kite")]):  # fmt: skip
         song(folder / "Music" / album / f"{number:02} {title}.mp3", title, TIT2=title, TPE1="Ana Reis", TALB=album, TRCK=str(number))  # fmt: skip
