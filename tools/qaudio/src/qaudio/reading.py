@@ -73,7 +73,7 @@ def know(files: Sequence[tuple[Path, Sound]]) -> list[tuple[str, str] | str]:
 def prints(path: Path, parts: Sequence[tuple[int, int]]) -> tuple[str, str]:
     """The SHA-256 of a file, and that of its sound, read once."""
     if any(start < sum(before) for before, (start, _size) in zip(parts, parts[1:])):
-        return _whole(path), sound.fingerprint(
+        return of_file(path), sound.fingerprint(
             path, Sound("", "", list(parts))
         )  # not in the file's order
     whole, heard = hashlib.sha256(), hashlib.sha256()
@@ -95,7 +95,7 @@ def prints(path: Path, parts: Sequence[tuple[int, int]]) -> tuple[str, str]:
     return whole.hexdigest(), heard.hexdigest()
 
 
-def _whole(path: Path) -> str:
+def of_file(path: Path) -> str:
     return sound.fingerprint(path, Sound("", "", [(0, path.stat().st_size)]))
 
 

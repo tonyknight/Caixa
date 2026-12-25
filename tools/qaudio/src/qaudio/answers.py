@@ -7,7 +7,7 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import yaml
 
@@ -127,6 +127,18 @@ class Answers:
         self.links[name] = [*(one for one in others if not WHO.match(one)), page]
         self._work_out()
 
+    def say_pages(self, name: str, pages: Sequence[str]) -> None:
+        """These are the pages elsewhere about them, beside the one that says who they are."""
+        there = [
+            link
+            for one in [one for one in self.links if self.key(one) == self.key(name)]
+            for link in self.links.pop(one)
+        ]
+        links = [*(one for one in there if WHO.match(one)), *pages]
+        if links:
+            self.links[name] = links
+        self._work_out()
+
     def say_leave(self, name: str) -> None:
         """Nothing is to be looked up about them."""
         if not self.leaves(self.key(name)):
@@ -144,6 +156,11 @@ class Answers:
 
 def _exact(name: str) -> str:
     return " ".join(name.casefold().split())
+
+
+def may_lead(link: str) -> bool:
+    """Whether it is a web address, or a path from the vault's folder."""
+    return bool(WEB.fullmatch(link) or link and not ELSEWHERE.match(link))
 
 
 def of(text: str) -> Answers:
@@ -206,7 +223,7 @@ def read(path: Path) -> Answers:
 
     def address(value: Any, part: str) -> str:
         link = text(value, part)
-        if not WEB.fullmatch(link) and ELSEWHERE.match(link):
+        if not may_lead(link):
             raise refuse(
                 f"under `{part}`, {link!r} should be a web address, or a path from the vault's folder."
             )

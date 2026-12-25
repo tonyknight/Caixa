@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: How far, how long, and all vaults at once
 - Files: `src/qaudio/cli.py`, `src/qaudio/telling.py`; `tests/test_cli.py`.
@@ -61,7 +61,7 @@ Current task: T01
 - Files: `src/qaudio/commands.py` (new), `docs/Using qaudio from another program.md` (new); `tests/test_commands.py` (new).
 - Everything the command does, with progress, cancelling and a result, and nothing printed; who is in a vault, and what they are on; an import taken back. Each promise of the document has its test.
 - Verify: `python -m pytest -q tests/test_commands.py tests/test_documents.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 

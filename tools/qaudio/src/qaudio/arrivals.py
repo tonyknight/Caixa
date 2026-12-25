@@ -1,5 +1,5 @@
 """When each recording came in, with which import, and what it was converted from: in `.qaudio/imports.jsonl`,
-since no file says it itself. A line for each import and for each recording; none is ever changed.
+since no file says it itself. A line for each import and for each recording, and for each import that was taken back; none is ever changed.
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from qaudio.database import now
 
 FILE = "imports.jsonl"
 
@@ -30,7 +32,14 @@ def read(folder: Path) -> Arrivals:
     for line in lines:
         try:
             said = json.loads(line)
-            if "sound" in said:
+            if "taken_back" in said:
+                found.imports.pop(said["import"], None)
+                found.sounds = {
+                    heard: one
+                    for heard, one in found.sounds.items()
+                    if one.get("import") != said["import"]
+                }
+            elif "sound" in said:
                 found.sounds[said["sound"]] = said
             else:
                 found.imports[said["import"]] = said
@@ -70,6 +79,15 @@ def keep(database: sqlite3.Connection, folder: Path) -> None:
                 "was_sound": was_heard,
             }
             lines.append({name: value for name, value in line.items() if value is not None})
+    _add(folder, lines)
+
+
+def taken_back(folder: Path, number: str) -> None:
+    """Nothing of this import is here any more."""
+    _add(folder, [{"import": number, "taken_back": now()}])
+
+
+def _add(folder: Path, lines: list[dict[str, Any]]) -> None:
     if not lines:
         return
     path = folder / FILE

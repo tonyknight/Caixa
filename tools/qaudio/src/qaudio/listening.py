@@ -145,6 +145,14 @@ def left(vault: Vault, places: Mapping[str, tuple[str, float, str | None]]) -> s
 # --- its files ---------------------------------------------------------------------------------------
 
 
+def counted(vault: Vault) -> dict[str, tuple[int, str | None, float | None]]:
+    """How often each sound was played, when last, and its stars: as the page shows them."""
+    return {sound: (plays, last, stars) for sound, plays, last, stars in vault.database.execute(
+        "SELECT r.sound_sha256, coalesce(l.plays, 0) + coalesce(p.many, 0), nullif(max(coalesce(l.last_played_at, ''), coalesce(p.last, '')), ''),"
+        " coalesce(l.stars, r.cx_stars) FROM cx_recording r LEFT JOIN cx_listening l USING (sound_sha256) LEFT JOIN"
+        " (SELECT sound_sha256, count(*) AS many, max(played_at) AS last FROM cx_play GROUP BY sound_sha256) p USING (sound_sha256)")}  # fmt: skip
+
+
 def _nothing() -> str:
     return " AND ".join(f"{one} = 0" if one == "plays" else f"{one} IS NULL" for one in NAMES.values())  # fmt: skip
 
