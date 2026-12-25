@@ -34,7 +34,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 Search is measured here, so the query and the finding are written here; the box one types in, and its suggestions, come with ticket 11.
 
@@ -64,7 +64,7 @@ Files: as the measurements say
 
 Verify: as T02, and all page tests
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

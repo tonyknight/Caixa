@@ -333,6 +333,7 @@
 
     /** What someone made or was a guest on: every row, in the order of all. */
     of(name) {
+      if (!this.names.count) return new Uint32Array(0);
       this.byName ??= new Groups(this.names.count, this.order, (row, put) => {
         for (let k = this.partsOf[row]; k < this.partsOf[row + 1]; k++) if (this.parts[k] % 8 < 2 || this.parts[k] % 8 === 3) put(this.parts[k] >> 3);
       });

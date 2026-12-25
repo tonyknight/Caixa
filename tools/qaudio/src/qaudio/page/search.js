@@ -17,7 +17,8 @@
 
     /** Get ready while nothing else is going on: what is typed is then found at once. */
     prepare(later = root.requestIdleCallback || ((work) => setTimeout(work, 20))) {
-      const work = [() => this.said("names"), () => this.said("albums"), () => this.said("genres"), () => this.rowOf, ...this.lines.map((_, piece) => () => this.titles(piece))];
+      const { store } = this;
+      const work = [() => store.of(0), () => store.named(""), () => store.byTitle, () => this.said("names"), () => this.said("albums"), () => this.said("genres"), () => this.rowOf, ...this.lines.map((_, piece) => () => this.titles(piece))];
       const next = () => {
         work.shift()();
         if (work.length) later(next);
