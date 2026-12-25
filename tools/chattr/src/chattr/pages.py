@@ -538,6 +538,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         person=spec.kind == "person",
         initials=_initials(spec.title),
         hue=_hue(spec.title),
+        face=_address(site, identity.get("face"), page_dir),
         identity_kind="business" if identity.get("category") == "Business" else "person",
         identity_category=identity.get("category", ""),
         linked=[{"label": label, "n": f"{n:,}"} for label, n in linked if n],
@@ -574,12 +575,31 @@ def _plan_extra(renderer: Renderer, site: _Site, overview: Optional[Mapping[str,
 def _identity_facts(
     categories: Optional[Mapping[str, str]], overview: Optional[Mapping[str, Any]]
 ) -> dict[str, dict[str, str]]:
-    """{name folded by case: {category}} for the left bar of a person's page."""
+    """{name folded by case: {category, face}} for the left bar of a person's page."""
     labels = dict(CATEGORIES)
     facts: dict[str, dict[str, str]] = {}
+    for name, face in _faces(overview).items():
+        facts[name] = {"face": face}
     for name, category in (categories or {}).items():
         facts.setdefault(str(name).casefold(), {})["category"] = labels.get(category, "")
     return facts
+
+
+def _faces(overview: Optional[Mapping[str, Any]]) -> dict[str, str]:
+    """The pictures of faces a program using Chattr gives (`overview["faces"]`), by name folded by case."""
+    return {str(name).casefold(): str(face) for name, face in ((overview or {}).get("faces") or {}).items()}
+
+
+def _address(site: _Site, address: Any, page_dir: Path) -> Optional[str]:
+    """An address a program gave, from the output folder, made relative to a page; None when it is not a
+    path inside that folder."""
+    href, _, anchor = str(address or "").partition("#")
+    if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
+        return None
+    relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
+    # (what is escaped in a fragment already stays as it is)
+    fragment = re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", quote(anchor, safe="-_=:+&,%"))
+    return quote(relative, safe="/()") + (f"#{fragment}" if anchor else "")
 
 
 def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, Any]]:
@@ -588,19 +608,11 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
     several items (`items`). A group may name its source (a social platform; one that does not is the
     PDFs), say how it is theirs (`linked`), and have `pictures` ({src, href, label, date, video}) shown
     in a row with one link to `all` of them."""
-
-    def inside(address: Any) -> Optional[str]:
-        href, _, anchor = str(address or "").partition("#")
-        if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
-            return None
-        relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
-        return quote(relative, safe="/()") + (f"#{_fragment(anchor)}" if anchor else "")
-
     groups = []
     for group in site.page_links.get(spec.title, []) if spec.kind == "person" else []:
         links = []
         for link in group.get("links") or []:
-            href = inside(link.get("href"))
+            href = _address(site, link.get("href"), page_dir)
             if href is None:
                 continue
             links.append({"label": str(link.get("label") or link["href"]), "note": str(link.get("note") or ""),
@@ -610,7 +622,7 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
             continue
         pictures = []
         for picture in group.get("pictures") or []:
-            src, href = inside(picture.get("src")), inside(picture.get("href"))
+            src, href = (_address(site, picture.get(key), page_dir) for key in ("src", "href"))
             if src and href:
                 date = str(picture.get("date") or "")
                 when = _document_day(date)
@@ -621,13 +633,8 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
         groups.append({"group": str(group.get("group") or ""), "source": str(group.get("source") or "PDF"),
                        "slug": _slug(str(group.get("source") or "PDF")), "linked": str(group.get("linked") or ""),
                        "links": links, "items": sum(link["items"] for link in links), "pictures": pictures,
-                       "all": {"label": str(every.get("label") or ""), "href": inside(every.get("href"))}})  # fmt: skip
+                       "all": {"label": str(every.get("label") or ""), "href": _address(site, every.get("href"), page_dir)}})  # fmt: skip
     return groups
-
-
-def _fragment(anchor: str) -> str:
-    """An address's fragment, made safe; what is escaped in it already stays as it is."""
-    return re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", quote(anchor, safe="-_=:+&,%"))
 
 
 def _document_day(date: str) -> Optional[datetime]:
@@ -1116,7 +1123,7 @@ def _overview(
     using Chattr, what needs the owner and what was imported last. Nothing for what is not held.
 
     `given` may hold `documents` (see `_extra_source`; its `name` is what the source is called, by what it is: PDF), `sources` (more such sources, each with its own `slug` and an optional `href` its card links to: Caixa's Facebook and Instagram), `needs` (`[{label, count, href, act, served}]`, `served` for a row only Caixa running can follow; Chattr adds the identities to sort), `names` (`{count}`: the names waiting to be matched, for the Names to match view and its sidebar entry, shown only when served),
-    `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
+    `faces` (`{name: a picture of their face}`, from the output folder, shown over their initials), `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
     `identity_aliases`
     (`{name: [names and addresses]}`, what the filter also looks in), `find` (`[{n, k, h, s, a}]`: rows a program adds to the find box, k being document or tag, see `find`; given, even empty, the index has a find box and its pieces), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
     """
@@ -1285,6 +1292,7 @@ def _index(
     such a program adds to the Dashboard: a source Chattr does not hold, and what needs the owner."""
     renderer = site.renderer
     chosen = {name.casefold(): category for name, category in (categories or {}).items()}
+    faces = _faces(overview)
     placed = {
         str(name).casefold(): str(sub)
         for name, sub in ((subcategories or {}).get("placed") or {}).items()
@@ -1331,6 +1339,7 @@ def _index(
             groups.append(card)
             continue
         card["named"] = _named(renderer, page)
+        card["face"] = _address(site, faces.get(page.title.casefold()), site.out_root)
         card["handles"] = "" if card["named"] else _handles(renderer, page)
         card["words"] = _fold(" ".join([
             page.title, *(a for a in aliases.get(page.title.casefold(), [])),

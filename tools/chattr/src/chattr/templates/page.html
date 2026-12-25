@@ -2,8 +2,8 @@
 {% block title %}{{ title }}{% endblock %}
 {% block head %}<style>
 [hidden] { display:none !important; }
-.bar-face { width:3.4rem; height:3.4rem; border-radius:.9rem; display:grid; place-items:center; color:#fff; font-weight:700; font-size:1.15rem; flex:none; }
-.bar-face.sq { border-radius:.5rem; }
+.bar-face { position:relative; overflow:hidden; width:3.4rem; height:3.4rem; border-radius:.9rem; display:grid; place-items:center; color:#fff; font-weight:700; font-size:1.15rem; flex:none; }
+.bar-face.sq { border-radius:.5rem; } .bar-face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .h0 { background:#5e81ac; } .h1 { background:#81a1c1; } .h2 { background:#b48ead; } .h3 { background:#bf616a; }
 .h4 { background:#d08770; } .h5 { background:#4c566a; } .h6 { background:#88c0d0; color:#2e3440; } .h7 { background:#ebcb8b; color:#2e3440; }
 .js .identity { display:grid; grid-template-columns:16.5rem minmax(0,1fr); min-height:100vh; }
@@ -67,7 +67,7 @@
 <div class="identity">
 {% if person %}<aside class="bar" aria-label="Filters" hidden>
 <a class="home-button" href="{{ back }}#all">&larr; All people</a>
-<div class="who"><span class="bar-face {{ hue }}{% if identity_kind == 'business' %} sq{% endif %}" aria-hidden="true">{{ initials }}</span><div><strong>{{ title }}</strong><span>{{ identity_category or "Unassigned" }}</span></div></div>
+<div class="who"><span class="bar-face {{ hue }}{% if identity_kind == 'business' %} sq{% endif %}" aria-hidden="true">{{ initials }}{% if face %}<img src="{{ face }}" alt="" decoding="async">{% endif %}</span><div><strong>{{ title }}</strong><span>{{ identity_category or "Unassigned" }}</span></div></div>
 <p class="facts">{{ total }}{% if first %} · {{ first[:4] }}{% if last[:4] != first[:4] %}–{{ last[:4] }}{% endif %}{% endif %}</p>
 <div class="tools" data-served hidden><button type="button" class="rename">Rename</button><button type="button" class="merge">Merge into…</button><button type="button" class="handles">Names and handles</button><span class="said" role="status"></span><div class="tool-panel" hidden></div></div>
 <h4>Years<button type="button" class="all-years">All</button></h4>

@@ -325,3 +325,40 @@ def test_an_archive_without_messages_is_drawn_when_asked(chattr_root: Path, tmp_
     index = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
     assert 'class="index-page"' in index and "2 items · 2023–2024" in _tile(index, BANK)
     assert (tmp_path / "out" / "People" / CAFE / f"{CAFE}.html").is_file()
+
+
+# --- A face in place of the initials (Phase1-QfotoIntegration, ticket 11) -------------------------
+
+
+def test_a_face_that_is_given_stands_over_the_initials(full_archive, tmp_path: Path) -> None:
+    faces = {
+        BANK: "Photos/faces/Banco Atlântico/a b.jpg",
+        family.ANA.name: "Photos/faces/ana.jpg",
+        CAFE: "../elsewhere.jpg",  # (outside: left out)
+    }
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path, page_links=LINKS, overview={**OVERVIEW, "faces": faces})
+    index = (tmp_path / "index.html").read_text(encoding="utf-8")
+    shown = re.search(r'<span class="face [^"]*" aria-hidden="true">(.*?)</span>', _tile(index, BANK))
+    assert shown and shown.group(1) == (
+        'BA<img src="Photos/faces/Banco%20Atl%C3%A2ntico/a%20b.jpg" alt="" loading="lazy" decoding="async" draggable="false">'
+    )
+    assert 'src="Photos/faces/ana.jpg"' in _tile(index, family.ANA.name)
+    assert "<img" not in _tile(index, CAFE)
+    page = (tmp_path / "People" / BANK / f"{BANK}.html").read_text(encoding="utf-8")
+    assert re.search(r'<span class="bar-face [^>]*>BA<img src="../../Photos/faces/Banco%20Atl%C3%A2ntico/a%20b.jpg"', page)
+
+
+def test_another_face_draws_that_page_again_and_no_other(full_archive, tmp_path: Path) -> None:
+    def drawn(faces: dict[str, str]) -> dict[str, Any]:
+        said: dict[str, Any] = {}
+        with DatabaseManager(full_archive.database) as db:
+            render_pages(
+                Renderer(db), tmp_path / "out", page_links=LINKS, overview={**OVERVIEW, "faces": faces},
+                pages_list=tmp_path / "pages.json", stats=said,
+            )  # fmt: skip
+        return said
+
+    drawn({BANK: "Photos/a.jpg"})
+    assert drawn({BANK: "Photos/a.jpg"})["written"] == 0
+    assert drawn({BANK: "Photos/b.jpg"})["written"] == 1
