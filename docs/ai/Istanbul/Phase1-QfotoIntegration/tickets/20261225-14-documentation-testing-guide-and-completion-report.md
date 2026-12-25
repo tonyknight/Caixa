@@ -46,7 +46,18 @@ A chapter on photos for the owner, what other parts say of them, and the story o
 
 - [x] done
 
-### T02: The project's checks, the completion report and the testing guide
+### T02: What the full run found
+
+Three lists of what Caixa has, brought up to date; and photo jobs wait a moment for a library that something else has for
+a moment (a rename, a change to an album), where an import gave up.
+
+**Files:** `caixa/photos/__init__.py`, `caixa/collectors/photos.py`, `caixa/photos/upkeep.py`, `tests/test_photos_upkeep.py`, `tests/test_photos_names.py`, `tests/test_worker_protocol.py`, `tests/test_perf_migrations.py`
+
+**Verify:** `pytest -q tests/test_photos_upkeep.py tests/test_photos_names.py tests/test_worker_protocol.py tests/test_perf_migrations.py`
+
+- [x] done
+
+### T03: The project's checks, the completion report and the testing guide
 
 The project verify command once; the report assembled from the tickets, with a guide for trying it with real photos.
 

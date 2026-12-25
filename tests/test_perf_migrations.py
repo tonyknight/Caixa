@@ -52,7 +52,7 @@ def test_master_v10_upgrades_to_v11_with_additive_indexes_and_query_plans(tmp_pa
         db.commit()
 
     with Master(path) as master:
-        assert master.version == CURRENT_VERSION == 11
+        assert master.version == CURRENT_VERSION >= 11
         indexes = {
             r[0]
             for r in master.connection.execute(

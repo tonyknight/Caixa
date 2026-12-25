@@ -1392,12 +1392,12 @@ class Service:
         """After an import of photos: whoever is in them is an identity, with a page that shows them, the
         box's index says how many photos there are, and the gallery leads back to all of these."""
         people_in_photos.take(box)
-        people_in_photos.write(box)
+        photos.when_free(people_in_photos.write, box)
         waiting = box.pending()  # (changes to people that wait to be drawn are drawn with them)
         for aware in self._people_aware():
             aware.refresh(box, progress, "pages")
         box.take_pending(waiting)
-        people_in_photos.write(box)  # (their pages are there now, to be led to)
+        photos.when_free(people_in_photos.write, box)  # (their pages are there now, to be led to)
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is

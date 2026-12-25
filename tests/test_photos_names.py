@@ -26,10 +26,10 @@ def service(tmp_path: Path) -> Iterator[Service]:
 def _take(service: Service, *photos: Any) -> None:
     from qfoto import commands
 
-    from caixa.photos import people
+    from caixa.photos import people, when_free
 
     root = Path(service.box_status()["root"])
-    commands.take_in(root / "Photos", tagged(root.parent / f"camera {len(list(root.parent.iterdir()))}", *photos))
+    when_free(commands.take_in, root / "Photos", tagged(root.parent / f"camera {len(list(root.parent.iterdir()))}", *photos))
     people.follow(Box.open(root))
 
 

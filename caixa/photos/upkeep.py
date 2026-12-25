@@ -50,7 +50,9 @@ def run(box: Box, job: str, progress: Callable[[Progress], None]) -> dict[str, A
     steps.check()
     work = commands.scan if job == "photos-scan" else commands.rebuild
     with qfoto_errors():
-        report = work(photos.root(box), workers=workers, progress=steps, cancelled=steps.stopped)
+        report = photos.when_free(
+            work, photos.root(box), workers=workers, progress=steps, cancelled=steps.stopped
+        )
     steps.check()
     return {**done, **_said(report)}
 

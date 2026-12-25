@@ -289,7 +289,8 @@ class Photos:
         )
         steps.say(Progress("looking", message="Looking for photos"))
         with qfoto_errors():
-            found = commands.take_in(
+            found = photos.when_free(
+                commands.take_in,
                 photos.root(box),
                 source,
                 move=move,
@@ -322,7 +323,8 @@ class Photos:
         steps = Steps(progress, ("importing", "{done} of {total} files"))
         steps.say(Progress("looking", message="Looking at the library"))
         with qfoto_errors():
-            came = commands.copy_library(
+            came = photos.when_free(
+                commands.copy_library,
                 source,
                 photos.root(box),
                 move=move,
@@ -395,7 +397,7 @@ def update_maps(
     steps.check()
     try:
         with qfoto_errors():
-            commands.maps(root, again=again, workers=workers, progress=steps, cancelled=steps.stopped)
+            photos.when_free(commands.maps, root, again=again, workers=workers, progress=steps, cancelled=steps.stopped)
     except (InputError, OSError) as error:
         if again:
             raise

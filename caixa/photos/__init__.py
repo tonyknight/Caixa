@@ -12,8 +12,9 @@ found in photos, the identity each belongs to, and the face chosen for an identi
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence, TypeVar
 
 from caixa import requirements
 
@@ -35,6 +36,9 @@ README = """\
   `Photos/index.html` to look through them: by person, place, camera, tag or album, and on a map.
   What is known about them is in `Photos/.qfoto/` (hidden), with a README of its own.
 """
+#: How long a job waits for a library that something else has (seconds).
+PATIENCE = 10.0
+_T = TypeVar("_T")
 _NEXT = "- `index.html` is where to start:"
 
 
@@ -69,6 +73,21 @@ def is_private(parts: Sequence[str]) -> bool:
     if said[:2] != [FOLDER.casefold(), LIBRARY]:
         return False
     return len(said) == 3 and said[2] not in OPEN
+
+
+def when_free(work: Callable[..., _T], *of: Any, **how: Any) -> _T:
+    """Do a job's work with the library. qfoto lets one at a time change it, and says so to the next: what
+    has it is mostly done in a moment (a rename, a change to an album), so a job tries again for a while."""
+    from qfoto.commands import Busy
+
+    until = time.monotonic() + PATIENCE
+    while True:
+        try:
+            return work(*of, **how)
+        except Busy:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.1)
 
 
 def page(box: "Box", file: Path, address: str, changes: Optional[str]) -> Optional["Page"]:
@@ -114,7 +133,7 @@ def keep(box: "Box", folder: Path) -> None:
         return  # (the import says so, and stops there)
     from qfoto import commands
 
-    commands.keep(root(box), folder)
+    when_free(commands.keep, root(box), folder)
     if (box.root / "README.md").is_file():
         shutil.copy2(box.root / "README.md", folder / "README.md")
 
@@ -125,7 +144,7 @@ def came_in(box: "Box", folder: Path) -> int:
         return 0
     from qfoto import commands
 
-    return commands.came_in(root(box), folder)
+    return when_free(commands.came_in, root(box), folder)
 
 
 def put_back(
@@ -139,7 +158,7 @@ def put_back(
     from caixa import settings
 
     workers = int(settings.load(box)["workers"])
-    removed = commands.put_back(root(box), folder, workers=workers, progress=progress)
+    removed = when_free(commands.put_back, root(box), folder, workers=workers, progress=progress)
     readme = folder / "README.md"  # (one that spoke of photos before the import still does)
     if not there(box) and not (readme.is_file() and README in readme.read_text(encoding="utf-8")):
         untell_readme(box)
@@ -149,5 +168,5 @@ def put_back(
 __all__ = [
     "CHANGES", "FOLDER", "LIBRARY", "OPEN", "README", "came_in", "empty", "is_library", "is_private",
     "keep", "page", "put_back", "root", "tell_readme", "there",
-    "untell_readme",
+    "untell_readme", "when_free",
 ]  # fmt: skip

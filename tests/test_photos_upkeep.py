@@ -106,3 +106,42 @@ def test_only_a_box_with_photos_that_can_be_changed_has_them(tmp_path: Path, ser
         with pytest.raises(ReadOnlyError):
             ask()
     reader.close()
+
+
+def test_a_job_waits_for_what_has_the_library_for_a_moment(service: Service, tmp_path: Path) -> None:
+    """A rename, or an album changed in the gallery, has it for a moment: a job that begins just then goes on."""
+    import threading
+    import time
+
+    from qfoto.library import Library
+
+    more = tmp_path / "more"
+    more.mkdir()
+    Image.new("RGB", (64, 48), "olive").save(more / "olive.jpg")
+    for start in (service.photos_scan, lambda: service.import_start("photos", str(more), {})):
+        has, begun = threading.Event(), threading.Event()
+
+        def something_else() -> None:
+            with Library.open(tmp_path / "Box" / "Photos"):
+                has.set()
+                begun.wait(20)
+                time.sleep(1)
+
+        other = threading.Thread(target=something_else)
+        other.start()
+        assert has.wait(20)
+        job = start()
+        begun.set()
+        _done(service, job)
+        other.join()
+
+
+def test_a_job_does_not_wait_for_ever(service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from qfoto.library import Library
+
+    from caixa import photos
+
+    monkeypatch.setattr(photos, "PATIENCE", 0.3)
+    with Library.open(tmp_path / "Box" / "Photos"):
+        done = service.wait(service.photos_scan()["id"], 60)
+    assert done["status"] == "failed" and "Try again when it is done" in done["error"]
