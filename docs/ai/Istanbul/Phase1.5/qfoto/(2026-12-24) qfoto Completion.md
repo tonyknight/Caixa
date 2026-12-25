@@ -4,7 +4,7 @@ hierarchy:
 - Phase1.5
 - qfoto
 last_reviewed: 2026-12-25
-status: in-progress
+status: complete
 origin_branch: working
 execute_branch: 2026-Istanbul/Phase1.5-qfoto
 ---
@@ -13,10 +13,10 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 27 of its 29 tickets are done. Two
-wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
-which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
-<https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
+**Where it stands.** qfoto is finished: all 29 tickets are done. It was built on `2026-Istanbul/Phase1.5-qfoto` and
+merged into `working` on 2026-12-25, together with its place in Caixa (`Istanbul/Phase1-QfotoIntegration`). The
+maintainer has used it on a Mac with a real library of more than 50,000 photos and found the speed acceptable. Each
+push to `working` or `main` is mirrored to qfoto's own repository, <https://github.com/tonyknight/qfoto>.
 
 Verify command (Requirements, *Testing requirements*):
 
@@ -81,7 +81,7 @@ Verify command (Requirements, *Testing requirements*):
 
   The maintainer chose 400 pixels on 2026-12-24 (T03). A library made before has its thumbnails drawn again by the next `qfoto scan`.
 
-  **For the maintainer to settle:** the targets, and Safari on a Mac, which cannot be run here.
+  **Settled:** the maintainer used qfoto on a Mac with a real library of more than 50,000 photos and found the speed acceptable (2026-12-25). The targets of R4 stand as they were.
 
   **How to try it:** `pip install -e "tools/qfoto[dev,raw]"`, then `python tools/qfoto/tests/big_library.py ~/qfoto-trial` (about a minute and 300 MB), then open `~/qfoto-trial/index.html`. The other sizes: `python tools/qfoto/tests/speed/thumbnails.py ~/qfoto-trial 250x40 512x60`, then `node tools/qfoto/tests/speed/thumbnails.mjs ~/qfoto-trial 250 400 512`.
 - **Files:** `tests/speed/measure.mjs`, `tests/speed/thumbnails.py`, `tests/speed/thumbnails.mjs`, `tests/test_speed.py` (`pytest -m slow`; `QFOTO_BIG_LIBRARY` names a library made earlier), `src/qfoto/gallery/grid.js`.
@@ -188,10 +188,10 @@ Verify command (Requirements, *Testing requirements*):
 
 ### 20261224-20-documentation-the-mirror-and-the-completion-report — Documentation, the mirror and the completion report
 
-- **Outcome:** Someone new gets from qfoto's README to a gallery, with the two pictures, every command, the search by example, what qfoto never does and who can open a served gallery; its commands, searches and links are followed by a test. Whoever finds a library finds `.qfoto/README.txt`, in plain text, with questions for the database that a test asks too. qfoto's repository gets the Rules and the Schema word for word. `mirror-qfoto.yml` publishes `tools/qfoto/` as Chattr's is published; a dry run against the real repository is a fast-forward, and nothing was pushed there. Caixa's README and `Development.md` tell where qfoto stands. The maintainer's testing guide is in the Completion document. After an import, scan or rebuild, qfoto says where the gallery is.
+- **Outcome:** Someone new gets from qfoto's README to a gallery, with the two pictures, every command, the search by example, what qfoto never does and who can open a served gallery; its commands, searches and links are followed by a test. Whoever finds a library finds `.qfoto/README.txt`, in plain text, with questions for the database that a test asks too. qfoto's repository gets the Rules and the Schema word for word. `mirror-qfoto.yml` publishes `tools/qfoto/` as Chattr's is published; it runs by itself on pushes to `main` and `working`, with the token the maintainer made. Caixa's README and `Development.md` tell where qfoto stands. The maintainer's testing guide is in the Completion document. After an import, scan or rebuild, qfoto says where the gallery is.
 - **Files:** `tools/qfoto/README.md`, `tools/qfoto/docs/`, `src/qfoto/data/README.txt`, `src/qfoto/index.py`, `src/qfoto/cli.py`, `src/qfoto/gallery/chart.js`, `gallery/map.js`; `tests/test_documents.py`, `tests/needed.py`; `.github/workflows/mirror-qfoto.yml`, `tools/mirror/`, `tests/test_mirror.py`; `README.md`, `Development.md`; the Completion document.
 - **Errors:** The project's verify command found what the tickets' own runs had not. The map threw an error when its window changed size within a moment of it moving (tested now). A helper of qfoto's tests was imported from `conftest`, which beside Chattr's tests is another file; three tests failed without the optional rawpy, where they should have skipped or counted for themselves; one click in a browser test could come in the very frame the panel was drawn anew. On a slowed computer the map coming closer took 167 ms in one run against a target of 150: it is now drawn no larger than the screen while it comes closer, and its names go straight onto it, which brings the slow frames down by about 15%. The made-up camera RAW said its colours the wrong way round, and a test had looked away; the photo is right now, and the test looks at the colours of a developed RAW.
-- **Verify:** the project verify command: qfoto 533 passed, `mypy` no issues in 39 files; `node --test` (gallery and browser) 119 passed; Caixa's whole suite, qfoto's and Chattr's with it, 3,274 passed, 4 failed. The four are about scans and PDFs and fail in the same way on `working` without this branch (two of them because OCRmyPDF is not installed in the container), so the command as a whole does not end green here. `pytest -m slow tests/test_speed.py`: 1 passed; all targets met at 200,000 photos, the map coming closer at 17 ms and 133 slowed six times.
+- **Verify:** on 2026-12-25, on `working` with the Caixa integration in it: qfoto 637 passed, `mypy` no issues in 45 files; `node --test` (gallery and browser) 124 passed; Caixa's whole suite, qfoto's and Chattr's with it, 3,487 passed, 75 skipped, 4 failed. The four are about scans and PDFs (`test_library_analyze` one, `test_perf_pdf_ai` two, `test_pdf_family` one) and failed in the same way before qfoto, so the command as a whole does not end green in this container. `pytest -m slow tests/test_speed.py`: 1 passed; every target met at 200,000 photos (first photos 305 ms, and 1,109 slowed six times; longest pause while scrolling 17 and 50; the next photo 9 and 46).
 
 ### 20261224-21-exiftool-goes-on-when-qfoto-is-killed — exiftool goes on when qfoto is killed
 
@@ -305,9 +305,10 @@ What else was found was put right in the ticket that found it: see *Errors* of e
 
 ## Testing guide
 
-For the maintainer's own trial: a Mac, real photos, and Safari and Firefox too. None of the three could be
-tried where qfoto was built (Linux, made-up photos, Chromium). Begin with copies, and note what surprises
-you, even when it works.
+Written for the maintainer's own trial: a Mac, real photos, and Safari and Firefox too. None of the three could
+be tried where qfoto was built (Linux, made-up photos, Chromium). The maintainer has since used it on a Mac with
+a real library of more than 50,000 photos; the guide stays for whoever tries it on another computer, in another
+browser or with other photos. Begin with copies, and note what surprises you, even when it works.
 
 **Set up (once):**
 
@@ -412,10 +413,12 @@ With the library made in step 2, which is a copy:
 - An **external disk or network folder**, exFAT too, as the Master Folder and as the source.
 - `qfoto scan` in a copy of a folder arranged your own way: it must move and rename nothing.
 
-### What to settle
+### What was settled
 
-1. The speed targets (Requirements, R4).
-2. Whether ticket 05 is done, and with it ticket 20 and the project.
+1. The speed is acceptable, and the targets stand (Requirements, R4): the maintainer, 2026-12-25.
+2. With that, ticket 05 is done, then ticket 20 and the project.
+
+Still untried, as far as this report knows: Firefox, Windows, and a move of the originals with real photos.
 
 ---
 
@@ -426,7 +429,7 @@ In this version:
 - Editing a photo's metadata, or deleting photos, from the gallery.
 - Use from other devices or by other people, and the accounts that needs.
 - Converting videos, or joining a Live Photo's clip to its picture.
-- Importing from the browser: importing is a command here, and a screen in Caixa in the second project.
+- Importing from the browser: importing is a command here, and a screen in Caixa (`Istanbul/Phase1-QfotoIntegration`).
 
 Not at all:
 

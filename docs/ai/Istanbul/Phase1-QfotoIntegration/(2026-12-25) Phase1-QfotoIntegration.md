@@ -92,7 +92,7 @@ opens it with nothing installed.
 - Long jobs use several workers, and the user never counts cores (`AGENTS.md`).
 - Caixa's own server lets a box's page run only scripts it knows; qfoto's have to be let in.
 - An import can be undone, and qfoto's database is outside `.caixa/`, where undo keeps its copies today.
-- This branch starts from `2026-Istanbul/Phase1.5-qfoto`, which is not yet merged into `working`: the maintainer
+- This branch starts from `2026-Istanbul/Phase1.5-qfoto`, which was not merged into `working` then (both were, on 2026-12-25): the maintainer
   leaves it as it is for now. That one is merged first.
 
 ## Success criteria
