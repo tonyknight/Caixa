@@ -177,7 +177,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - A file that is new and has the sound of one that is missing is that one: moved, renamed or tagged elsewhere.
 - What is not found is marked as missing. It is not forgotten: when it is there again, everything is as before. When a whole folder at the top cannot be read, or nothing at all is found,
   the scan stops and marks nothing: a disk is probably not there.
-- **It moves one kind of file:** what is in `Unsorted` or `Undated` and now has a better place, unless `file_unsorted` is false, or the folder is used where it lies.
+- **It moves one kind of file:** what is in `Unsorted` or `Undated`, is new or was changed, and now has a better place, unless `file_unsorted` is false, or the folder is used where it lies. So what a
+  person puts into `Unsorted` by hand is filed too, when its tags say enough.
+- **An album's folder** is the one its first songs were filed in. When they lie elsewhere now, it is the one that all of them share, if nothing else is in it.
 - Then come the texts, the playlists, the names, the covers and the page. A scan that finds nothing new writes nothing.
 
 ## 10. Covers and pictures

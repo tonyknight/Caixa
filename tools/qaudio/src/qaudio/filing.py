@@ -284,11 +284,25 @@ class Filing:
         self.there: dict[str, dict[str, str]] = (
             {}
         )  # by a folder: those in it, by their names as compared
+        self.waiting = {
+            part.casefold()
+            for one in purpose.filing
+            for part in one.split("/")[:-1]
+            if "{" not in part
+        }
         self.albums = dict(folders)  # which album has a folder: by the folder in small letters
+
+    def waits(self, path: str) -> bool:
+        """Whether a file lies where those go of which too little is known: `Unsorted`, `Undated`."""
+        return bool(self.waiting & {part.casefold() for part in path.split("/")[:-1]})
 
     def place(self, item: Item) -> str:
         """Where a file goes, from the vault. Every file has a place."""
-        for pattern in self.purpose.filing:
+        return self.choose(item)[1]
+
+    def choose(self, item: Item) -> tuple[bool, str]:
+        """Its place, and whether anything was known of it."""
+        for number, pattern in enumerate(self.purpose.filing, start=1):
             *parents, last = pattern.split("/")
             values = self.values(item, "{various}" in pattern)
             of_album = item.album if any("{album}" in one for one in parents) else None
@@ -297,13 +311,13 @@ class Filing:
                 continue
             name = naming.file(str(made[-1]), item.ending)
             if of_album is not None and of_album.folder is not None:
-                return f"{of_album.folder}/{name}"
+                return True, f"{of_album.folder}/{name}"
             folder = ""
             for one in made[:-1]:
                 folder = self.known(folder, naming.folder(str(one)))
             if of_album is not None:
                 folder = of_album.folder = self._alone(folder, of_album.key)
-            return f"{folder}/{name}" if folder else name
+            return number < len(self.purpose.filing), f"{folder}/{name}" if folder else name
         raise AssertionError("the last place in `filing` takes every file")
 
     def known(self, parent: str, name: str) -> str:

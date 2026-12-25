@@ -56,7 +56,7 @@ Files: `scan.py`, `filing.py`, `rows.py`, `vault.py`, `telling.py`, `data/README
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ### T03: When and how each song came in; making the database again
 

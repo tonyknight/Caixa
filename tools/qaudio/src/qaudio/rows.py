@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from qaudio import names
 from qaudio.everyone import Everyone, One, best
-from qaudio.filing import Album, Item, year_of
+from qaudio.filing import Album, Item, together, year_of
 from qaudio.sound import READER, Sound
 from qaudio.tags import Tags
 
@@ -250,6 +250,7 @@ class Rows:
         ask("DELETE FROM cx_genre WHERE genre_id NOT IN (SELECT genre_id FROM cx_recording_genre)")
         self._names()
         self._releases()
+        self._folders()
         for key, spellings in self.genre_spellings.items():
             ask(
                 "UPDATE cx_genre SET genre = ? WHERE genre_key = ? AND genre <> ?",
@@ -273,6 +274,31 @@ class Rows:
                 self.database.execute(
                     "UPDATE cx_name SET name = ?, sort_name = ?, musicbrainz_id = ?, link = ? WHERE name_id = ?",
                     (*after, name_id),
+                )
+
+    def _folders(self) -> None:
+        """An album whose folder is not known, or no longer the one of its songs, has the one that all of
+        them lie in, when nothing else does."""
+        lie: dict[int, set[str]] = defaultdict(set)
+        hold: dict[str, set[int | None]] = defaultdict(set)
+        for path, release in self.database.execute(
+            "SELECT file_path, release_id FROM cx_recording WHERE missing_since IS NULL"
+        ):
+            folder = together(PurePosixPath(path).parent)
+            hold[folder].add(release)
+            if release is not None:
+                lie[release].add(folder)
+        for release, before in self.database.execute(
+            "SELECT release_id, folder FROM cx_release"
+        ).fetchall():
+            folders = lie[release]
+            if not folders or before in folders:
+                continue
+            only = next(iter(folders))
+            after = only if len(folders) == 1 and len(hold[only]) == 1 and only != "." else None
+            if after != before:
+                self.database.execute(
+                    "UPDATE cx_release SET folder = ? WHERE release_id = ?", (after, release)
                 )
 
     def _releases(self) -> None:

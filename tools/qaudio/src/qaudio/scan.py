@@ -11,11 +11,22 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-from qaudio import answers, bring, covers, index, names, playable, reading, rows, source as sources
+from qaudio import (
+    answers,
+    bring,
+    covers,
+    index,
+    names,
+    naming,
+    playable,
+    reading,
+    rows,
+    source as sources,
+)
 from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
-from qaudio.filing import Albums, Item, meet, plan, together
+from qaudio.filing import Albums, Filing, Item, meet, plan, together
 from qaudio.log import Log
 from qaudio.parallel import Workers
 from qaudio.reading import Cancelled, Progress, never
@@ -36,6 +47,7 @@ class Report:
     changed: list[str] = field(default_factory=list)
     again: list[str] = field(default_factory=list)  # as they were, but read otherwise now
     moved: list[tuple[str, str]] = field(default_factory=list)  # from, and to
+    filed: list[tuple[str, str]] = field(default_factory=list)  # out of `Unsorted` and `Undated`
     missing: list[str] = field(default_factory=list)
     found_again: list[str] = field(default_factory=list)
     left: list[tuple[str, str]] = field(default_factory=list)  # and why
@@ -51,6 +63,7 @@ class Report:
             or self.changed
             or self.again
             or self.moved
+            or self.filed
             or self.missing
             or self.found_again
             or self.copies.made
@@ -98,6 +111,7 @@ def again(vault: Vault, *, workers: int | None = None) -> Report:
 class _Scan:
     def __init__(self, vault: Vault, changed: set[int], only_marked: bool = False) -> None:
         self.only_marked = only_marked
+        self.keep_all = only_marked  # where they are
         self.vault, self.root, self.database, self.changed = (
             vault,
             vault.root,
@@ -150,6 +164,7 @@ class _Scan:
                     with self.database:
                         bring.join(self.database, self.everyone)
                     plan(items, Albums(self.everyone, self.database, self._judged(items)))
+                    self._sort(items)
                     self._write(items)
                     self._mark_missing()
                     complete = covers.keep(
@@ -283,6 +298,46 @@ class _Scan:
                 said[here].add(None if many else name or "")
         return {here: next(iter(owners)) for here, owners in said.items() if len(owners) == 1}
 
+    def _sort(self, items: Sequence[Item]) -> None:
+        """What was put aside because too little was known of it, and now has a better place."""
+        self.better: dict[int, str] = {}
+        if self.vault.config.in_place or not self.vault.config.file_unsorted or self.keep_all:
+            return
+        folders = self.database.execute(
+            "SELECT folder, release_key FROM cx_release WHERE folder IS NOT NULL"
+        )
+        filing = Filing(
+            self.vault.purpose,
+            self.everyone,
+            self.root,
+            [(one.casefold(), key) for one, key in folders],
+        )
+        for item in items:
+            if filing.waits(item.place):
+                known, place = filing.choose(item)
+                if known and names.key(PurePosixPath(place).parent.as_posix()) != names.key(
+                    PurePosixPath(item.place).parent.as_posix()
+                ):
+                    self.better[id(item)] = place
+
+    def _file(self, item: Item, place: str) -> None:
+        """Move it there. If qaudio is stopped before its row is written, the next scan knows it by its sound."""
+        old, there = self.root / item.place, self.root / place
+        taken = {path.casefold() for path in self.known}
+        put = naming.place(
+            old,
+            there.parent,
+            there.name,
+            lambda path: naming.as_stored(path, self.root).casefold() in taken,
+        )
+        self.report.filed.append((item.place, naming.as_stored(put, self.root)))
+        self.log.add(source=item.place, action="filed", destination=self.report.filed[-1][1])
+        item.place = self.report.filed[-1][1]
+        try:
+            old.parent.rmdir()  # when nothing is left in it
+        except OSError:
+            pass
+
     # --- writing ---
 
     def _note_gone(self, there: set[str], unseen: Sequence[str]) -> None:
@@ -326,12 +381,16 @@ class _Scan:
     def _settle(self, item: Item) -> None:
         assert item.known is not None
         sha256, heard = item.known
+        row, moment, was_at = self.known.get(item.place), now(), item.place
+        if id(item) in self.better:
+            self._file(item, self.better[id(item)])
         file = File(item.place, item.size, item.modified, sha256, heard)
-        row, moment = self.known.get(item.place), now()
         if row is not None:
             if row.missing:
                 self._found_again(row)
-            if row.current and sha256 == row.sha256:  # only its date is another
+            if (
+                row.current and sha256 == row.sha256 and item.place == was_at
+            ):  # only its date is another
                 self.database.execute(
                     "UPDATE cx_recording SET file_modified_at = ?, last_seen_at = ? WHERE recording_id = ?",
                     (rows.modified_at(item.modified), moment, row.recording_id),
@@ -340,9 +399,9 @@ class _Scan:
             self.rows.replace(row.recording_id, item, file, moment)
             self.changed.add(row.recording_id)
             if sha256 == row.sha256:
-                self._tell(self.report.again, "read again", item.place)
+                self._tell(self.report.again, "read again", was_at)
             else:
-                self._tell(self.report.changed, "changed", item.place)
+                self._tell(self.report.changed, "changed", was_at)
             return
         was = self._was(item)
         if was is not None:
@@ -403,7 +462,7 @@ class _Scan:
                 self.database.execute(
                     "INSERT INTO cx_scan_history (started_at, finished_at, import_id, recordings_added, recordings_changed, recordings_moved,"
                     " recordings_missing, recordings_found_again, files_failed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (started, None if said.stopped else ended, self.import_id, len(said.added), len(said.changed), len(said.moved),
+                    (started, None if said.stopped else ended, self.import_id, len(said.added), len(said.changed), len(said.moved) + len(said.filed),
                      len(said.missing), len(said.found_again), len(said.failed)),
                 )  # fmt: skip
         self.log.close()
