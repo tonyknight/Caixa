@@ -22,10 +22,14 @@
     plays: { title: "Plays", wide: "3.4rem", right: true, least: 520, told: true, cell: (store, row) => store.plays[row] > 0 && qaudio.number(store.plays[row]) },
     station: { title: "Station", wide: "6rem", least: 900, cell: (store, row, page) => page.commas(store.who(row, "station").map((name) => page.link(store, "station", store.names.name[name]))) },
     heard: { title: "Heard", wide: "6rem", least: 480, cell: (store, row) => store.speech?.left(row) || (store.heard[row] > 0 && make("span.given", { role: "img", "aria-label": "Heard" }, "✓")) },
-    stars: { title: "Stars", wide: "4.6rem", least: 860, told: true, cell: (store, row) => stars(store.stars[row]) },
+    stars: { title: "Stars", wide: "5.2rem", least: 860, told: true, cell: (store, row) => (store.service ? rate(store.stars[row]) : stars(store.stars[row])) },
   };
+  const GIVEN = new Set(["stars"]); // columns one can write in, with the service: they are there before anything is known
 
   const stars = (many) => many > 0 && make("span.given", { role: "img", "aria-label": `${many} of 5 stars` }, "★".repeat(Math.floor(many)) + (many % 1 ? "½" : ""));
+
+  /** The same, to be clicked: the fourth star gives four. (One element for each song, as a list draws many.) */
+  const rate = (many) => make("span.given.rate", { "aria-label": `${many} of 5 stars`, role: "img", title: "Click to give stars" }, "★".repeat(Math.floor(many)) + (many % 1 ? "½" : ""), make("i", {}, "☆".repeat(5 - Math.ceil(many))));
 
   class List {
     /** `rows`: the recordings of `store`. `headings`: a Map of a place in `rows` -> what stands above it.
@@ -33,7 +37,7 @@
      * `move(from, to)` and `remove(lines)`. `all`: more than is shown, when `rows` are only the first of them: these are played. */
     constructor(page, store, rows, { columns, headings = new Map(), name, headed = true, sort, change, all = rows } = {}) {
       Object.assign(this, { page, store, rows, name, sort, change, all });
-      this.wanted = columns.filter((column) => COLUMNS[column] && (!COLUMNS[column].told || store.told.has(column)));
+      this.wanted = columns.filter((column) => COLUMNS[column] && (!COLUMNS[column].told || store.told.has(column) || (store.service && GIVEN.has(column))));
       this.lines = headings.size ? [] : rows; // each a row, or a heading
       if (headings.size) {
         rows.forEach((row, k) => {
@@ -124,6 +128,11 @@
       for (const [line, element] of this.block.drawn) if (typeof this.lines[line] !== "string") element.classList.toggle("playing", this.page.isCurrent(this.store, this.lines[line]));
     }
 
+    /** Something is known now that a column shows. */
+    told(column) {
+      if (this.columns?.includes(column)) this.block.again();
+    }
+
     // --- choosing and playing ---
 
     /** Go to a line. It alone is chosen then; `how` is `many` for one more, or one less, and `until` for all up to
@@ -187,6 +196,13 @@
       if (line < 0 || event.target.closest("a")) return;
       const more = event.target.closest(".more button");
       if (more) return this.asked(event, more);
+      const stars = event.target.closest(".rate");
+      if (stars) {
+        const { left, width } = stars.getBoundingClientRect();
+        const many = Math.max(1, Math.min(5, Math.ceil(((event.clientX - left) / width) * 5)));
+        const row = this.lines[line];
+        return this.page.give(this.store, [row], this.store.stars[row] === many ? 0 : many); // (the same once more takes them away)
+      }
       const how = event.shiftKey ? "until" : event.ctrlKey || event.metaKey ? "many" : undefined;
       if (how) return this.choose(line, false, how);
       if (event.target.closest(".now") || root.matchMedia("(pointer: coarse)").matches) return this.play(line);
@@ -195,7 +211,7 @@
 
     twice(event) {
       const line = this.at(event);
-      if (line >= 0 && !event.target.closest("a, button")) this.play(line);
+      if (line >= 0 && !event.target.closest("a, button, .rate")) this.play(line);
     }
 
     key(event) {
@@ -217,6 +233,7 @@
       const steps = { ArrowDown: 1, ArrowUp: -1, PageDown: screen, PageUp: -screen, Home: -Infinity, End: Infinity };
       if (event.key in steps) this.choose(this.chosen < 0 ? (event.key === "End" ? Infinity : 0) : this.chosen + steps[event.key], true, event.shiftKey ? "until" : undefined);
       else if (this.change && ["Delete", "Backspace"].includes(event.key) && this.picked.size) this.change.remove([...this.picked]);
+      else if (this.store.service && /^[0-5]$/.test(event.key) && this.picked.size) this.page.give(this.store, this.several, Number(event.key));
       else if (event.key === "Enter" && this.picked.size > 1) this.page.play(this.store, this.several);
       else if (event.key === "Enter" && this.chosen >= 0) this.play(this.chosen);
       else return;

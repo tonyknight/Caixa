@@ -169,10 +169,7 @@ def _track(vault: Vault, line: Line, recording_id: int | None) -> dict[str, Any]
 
 def put(vault: Vault, title: str, tracks: list[dict[str, Any]], note: str = "") -> str:
     """Write a new playlist, under a name that is free."""
-    name = naming.file(naming.inside(title), ".json")
-    path = next(
-        path for one in naming.choices(name) if not (path := vault.playlists / one).exists()
-    )
+    path = playlists.free(vault, title)
     head = {"title": title, **({"annotation": note} if note else {})}
     write_text(path, playlists.text({"playlist": {**head, "track": tracks}}))
     return path.relative_to(vault.root).as_posix()

@@ -6,8 +6,9 @@
 
   /** Read it. Told of on the way: `first()`, everyone and the albums are there; `whole()`, every recording is; `everyone()`, what players,
    * conductors and all others did. */
-  qaudio.read = async (store, { first, whole, everyone }) => {
+  qaudio.read = async (store, { first, whole, everyone, tell }) => {
     const { said } = store;
+    const service = (store.service = qaudio.served === "changes" ? new qaudio.Service(store, tell) : null);
     const at = (name, mark) => `${store.base}.qaudio/page/data/${name}.js?${mark}`;
     const early = [qaudio.load(at("names", said.names)), qaudio.load(at("albums", said.albums))];
     const lists = qaudio.load(at("playlists", said.playlists));
@@ -23,12 +24,17 @@
     for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
     store.finish();
     const [episodes, own] = [`episodes ${said.vault}`, `lists ${said.vault}`];
-    if (said.play.go_on) store.speech = new qaudio.Speech(store, qaudio.remember(episodes), (changes) => qaudio.remember(episodes, { ...qaudio.remember(episodes), ...changes }));
+    if (said.play.go_on) store.speech = new qaudio.Speech(store, service?.left ?? qaudio.remember(episodes), (changes) => (service ? service.places(changes) : qaudio.remember(episodes, { ...qaudio.remember(episodes), ...changes })));
+    service?.remind();
     store.search = new qaudio.Search(store);
-    store.lists = store.search.lists = new qaudio.Lists(store, (await lists).lists, qaudio.remember(own), (kept) => qaudio.remember(own, kept));
+    store.lists = store.search.lists = new qaudio.Lists(store, (await lists).lists, qaudio.remember(own), (kept) => {
+      qaudio.remember(own, kept);
+      if (kept.length) service?.soon();
+    }, service);
     store.lists.search = store.search;
     store.suggestions = new qaudio.Suggestions(store.search);
     whole();
+    if (service?.waits) service.soon();
     // (not by title: that takes a fifth of a second at once, and is done for whoever asks for it)
     const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
     store.search.prepare([...store.suggestions.work, ...orders]);

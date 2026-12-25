@@ -16,12 +16,12 @@ import sqlite3
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, NamedTuple
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import url2pathname
 
-from qaudio import answers, names
+from qaudio import answers, names, naming
 from qaudio.errors import QaudioError
 from qaudio.files import write_text
 from qaudio.vault import Vault
@@ -169,6 +169,13 @@ def text(said: dict[str, Any]) -> str:
     return '{"playlist": {\n' + ",\n".join(lines) + "\n}" + rest + "}\n"
 
 
+def free(vault: Vault, title: str, folder: Path | None = None, ending: str = ".json") -> Path:
+    """Where a new playlist with this title is to be: under a name that nothing has."""
+    folder = folder or vault.playlists
+    name = naming.file(naming.inside(title), ending)
+    return next(path for one in naming.choices(name) if not (path := folder / one).exists())
+
+
 def location(path: str) -> str:
     """Where a recording is, seen from `Playlists/`."""
     return "../" + quote(path, safe="/!$&'()*+,;=:@")
@@ -217,7 +224,7 @@ class Finder:
     def find(self, entry: Entry, folder: Path) -> int | None:
         """The recording, if it is in the vault; `folder`: where the playlist is."""
         return (
-            (self._by_sound(entry.sound) if entry.sound else None)
+            (self.by_mark(entry.sound) if entry.sound else None)
             or (self._by_location(entry.location, folder) if entry.location else None)
             or (self._by_words(entry) if entry.title else None)
         )
@@ -228,7 +235,7 @@ class Finder:
         )
         return str(sound)
 
-    def _by_sound(self, sound: str) -> int | None:
+    def by_mark(self, sound: str) -> int | None:
         """Those that were converted are found by the sound they had, too."""
         for column in ("sound_sha256", "source_sound_sha256"):
             for (one,) in self.database.execute(
@@ -338,12 +345,12 @@ def _plain(title: str) -> str:
 # --- keeping -----------------------------------------------------------------------------------------
 
 
-def files(vault: Vault) -> list[Path]:
-    if not vault.playlists.is_dir():
+def files_in(folder: Path) -> list[Path]:
+    if not folder.is_dir():
         return []
     return sorted(
         path
-        for path in vault.playlists.rglob("*")
+        for path in folder.rglob("*")
         if path.suffix.lower() in ENDINGS and not path.name.startswith(".") and path.is_file()
     )
 
@@ -353,7 +360,7 @@ def keep(vault: Vault) -> Report:
     report, database, finder = Report(), vault.database, Finder(vault)
     known = {path: number for number, path in database.execute("SELECT playlist_id, file_path FROM cx_playlist")}  # fmt: skip
     seen = set()
-    for path in files(vault):
+    for path in files_in(vault.playlists):
         stored = unicodedata.normalize("NFC", path.relative_to(vault.root).as_posix())
         seen.add(stored)
         try:
@@ -434,3 +441,131 @@ def _write(
             [(number, *line) for line in lines],
         )
     return True
+
+
+# --- made and changed in the served page ---------------------------------------------------------------
+
+
+@dataclass
+class Asked:
+    """A playlist as the page wants it. `file` and `mark`, the start of its fingerprint: which it was, and as what the page knew
+    it; None for a new one. `items`: recordings by their marks, and what is not in the vault as `{title, creator, album}`.
+    """
+
+    title: str
+    note: str = ""
+    query: str = ""
+    sort: str = ""
+    items: list[str | dict[str, str]] = field(default_factory=list)
+    file: str | None = None
+    mark: str = ""
+
+
+def put(vault: Vault, asked: Asked) -> None:
+    """Write it into its file. Whatever else the file says stays, also of its songs. Told twice, it is done once."""
+    if asked.file is None:
+        path, number, content = free(vault, asked.title), None, b""
+        was = Playlist({"playlist": {"title": asked.title}}, asked.title)
+    else:
+        path, number, content = _there(vault, asked.file)
+        was = read(content, path.stem)
+        places = vault.database.execute("SELECT recording_id FROM cx_playlist_entry WHERE playlist_id = ? ORDER BY position", (number,))  # fmt: skip
+        for entry, (one,) in zip(was.entries, places.fetchall()):
+            entry.recording_id = one
+    entries = [] if asked.query else _entries(vault, asked, was.entries)
+    _describe(was, asked, entries)
+    written = text(was.said)
+    if asked.file is None:
+        for one in (vault.root / file for (file,) in vault.database.execute("SELECT file_path FROM cx_playlist WHERE title = ?", (asked.title,)).fetchall()):  # fmt: skip
+            if one.is_file() and one.read_bytes() == written.encode():
+                return
+    elif written.encode() == content:
+        return
+    else:
+        _same(content, asked.mark, was.title)
+        if asked.title != was.title and _named_after(path, was.title):
+            path = free(vault, asked.title, path.parent, path.suffix)
+    write_text(path, written)
+    stored = unicodedata.normalize("NFC", path.relative_to(vault.root).as_posix())
+    if number is not None and stored != asked.file:
+        with vault.database as database:
+            database.execute("UPDATE cx_playlist SET file_path = ? WHERE playlist_id = ?", (stored, number))  # fmt: skip
+        (vault.root / str(asked.file)).unlink(missing_ok=True)
+    now = read(written.encode(), path.stem)
+    now.entries = entries
+    _write(vault.database, number, stored, now, written.encode())
+
+
+def remove(vault: Vault, file: str, mark: str) -> None:
+    """Take one away, if it is still as the page knew it. One that is gone already is gone."""
+    try:
+        path, number, content = _there(vault, file)
+    except QaudioError:
+        return
+    _same(content, mark, path.stem)
+    path.unlink()
+    with vault.database as database:
+        database.execute("DELETE FROM cx_playlist WHERE playlist_id = ?", (number,))
+
+
+def _there(vault: Vault, file: str) -> tuple[Path, int, bytes]:
+    """The file of one that is known, its number, and what is in it."""
+    row = vault.database.execute("SELECT playlist_id FROM cx_playlist WHERE file_path = ?", (file,)).fetchone()  # fmt: skip
+    path = vault.root / file
+    try:
+        if row:
+            return path, row[0], path.read_bytes()
+    except OSError:
+        pass
+    raise QaudioError(f"{PurePosixPath(file).name} is not in the folder Playlists any more.")
+
+
+def _same(content: bytes, mark: str, title: str) -> None:
+    if not mark or not hashlib.sha256(content).hexdigest().startswith(mark):
+        raise QaudioError(f"“{title}” was changed in its file meanwhile. It is shown as the file has it now; your last change is not in it.")  # fmt: skip
+
+
+def _named_after(path: Path, title: str) -> bool:
+    """Whether a file has the name that qaudio would give it."""
+    name = naming.file(naming.inside(title), path.suffix)[: -len(path.suffix)]
+    return re.fullmatch(rf"{re.escape(name)}(?: \d+)?", path.stem) is not None
+
+
+def _describe(playlist: Playlist, asked: Asked, entries: list[Entry]) -> None:
+    """Say what is different. What a person wrote in another way, and means the same, stays."""
+    said = playlist.said["playlist"]
+    if asked.title != playlist.title:
+        said["title"] = asked.title
+    if asked.note != playlist.note:
+        said["annotation"] = asked.note
+        if not asked.note:
+            del said["annotation"]
+    if (asked.query, asked.sort) != (playlist.query, playlist.sort):
+        said.pop("query", None)
+        said.pop("sort", None)
+        mine = {"query": asked.query, "sort": asked.sort}
+        others = said.get("extension") if isinstance(said.get("extension"), dict) else {}
+        said["extension"] = {**others, APP: [{name: one for name, one in mine.items() if one}]}
+    if asked.query:
+        said.pop("track", None)
+    else:
+        said["track"] = [one.said for one in entries]
+
+
+def _entries(vault: Vault, asked: Asked, there: list[Entry]) -> list[Entry]:
+    """What is to be on it, in its order: as the file says it already, where it does."""
+    held: dict[Any, list[Entry]] = defaultdict(list)
+    for entry in there:
+        held[entry.recording_id or (entry.title, entry.creator, entry.album)].append(entry)
+    wanted = []
+    for item in asked.items:
+        if isinstance(item, str):
+            one = Finder(vault).by_mark(item)
+            entry = Entry.of({"title": "?", "identifier": SOUND + item} if one is None else track(vault.database, one))  # fmt: skip
+        else:
+            one = None
+            entry = Entry.of({name: value for name, value in item.items() if value})
+        entry.recording_id = one
+        same = held[one or (entry.title, entry.creator, entry.album)]
+        wanted.append(same.pop(0) if same else entry)
+    return wanted

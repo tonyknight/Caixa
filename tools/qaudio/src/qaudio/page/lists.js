@@ -12,8 +12,18 @@
 
   class Lists {
     /** `there`: the vault's, as `playlists.js` has them. `kept`: those of this browser, as `keep` was given them. */
-    constructor(store, there, kept, keep) {
-      Object.assign(this, { store, keep, search: null, changed: () => {} });
+    constructor(store, there, kept, keep, service = null) {
+      Object.assign(this, { store, keep, service, search: null, changed: () => {} });
+      this.setThere(there);
+      const marks = (kept ?? []).flatMap(({ items }) => items.filter((one) => typeof one === "string"));
+      const found = new Map(store.findAll(marks).map((row, k) => [marks[k], row]));
+      this.own = (kept ?? []).map(({ items, ...more }) => ({ ...more, own: true, items: items.map((one) => found.get(one) ?? (typeof one === "string" ? { mark: one } : one)) }));
+      if (this.settle()) this.written();
+    }
+
+    /** Take in those of the vault, as `playlists.js` has them. */
+    setThere(there) {
+      const { store } = this;
       const wanted = new Set(there.flatMap(({ of }) => of.filter((id) => id >= 0)));
       const rows = new Map();
       if (wanted.size) store.id.forEach((id, row) => wanted.has(id) && rows.set(id, row));
@@ -22,25 +32,72 @@
         let name = title;
         for (let k = 2; titles.has(plain(name)); k++) name = `${title} (${k})`;
         titles.add(plain(name));
-        return { ...more, title: name, items: of.map((id) => (id < 0 ? entry(lost[-1 - id]) : rows.get(id))) };
+        return { ...more, title: name, items: of.map((id) => (id < 0 ? entry(lost[-1 - id]) : (rows.get(id) ?? { title: "?" }))) };
       });
-      const marks = (kept ?? []).flatMap(({ items }) => items.filter((one) => typeof one === "string"));
-      const found = new Map(store.findAll(marks).map((row, k) => [marks[k], row]));
-      this.own = (kept ?? []).map(({ items, ...more }) => ({ ...more, own: true, items: items.map((one) => found.get(one) ?? (typeof one === "string" ? { mark: one } : one)) }));
-      // What was saved, and found in the vault since, needs no copy here any more.
+    }
+
+    /** What was saved, and is in the vault since, needs no copy here any more. Whether there was one. */
+    settle() {
       const before = this.own.length;
       this.own = this.own.filter((one) => {
         const same = this.there.find((other) => plain(other.title) === plain(one.title));
         return !same || said(same) !== said(one);
       });
-      if (before !== this.own.length) this.written();
+      return before !== this.own.length;
+    }
+
+    // --- with the service ---
+
+    /** What the vault is to have: each as it is sent, with the list it is of. */
+    unsent() {
+      return this.own.map((list) => ({ list, said: { ...this.saying(list), ...(list.file && { file: list.file, mark: list.mark }) } }));
+    }
+
+    saying({ title, note, query, sort, items }) {
+      return { title, note: note ?? "", ...(query ? { query, sort: sort ?? "" } : { items: items.map((one) => this.sent(one)) }) };
+    }
+
+    sent(item) {
+      if (typeof item === "number") return this.store.mark(item);
+      return item.mark ?? entry([item.title, item.creator, item.album]);
+    }
+
+    /** The vault has them. `there`: all it has, if that is something else than before; `sent`: what was sent; `refused`: what of it was not
+     * taken, as somebody changed the file: that of the vault stands then. */
+    kept(there, sent, refused) {
+      const before = this.shown();
+      if (there) this.setThere(there);
+      const wrong = new Set(refused.map(({ title }) => title));
+      const settled = new Set();
+      for (const { list, said } of sent) {
+        const now = this.there.find((one) => plain(one.title) === plain(said.title));
+        const { file, mark, ...was } = said;
+        if (wrong.has(said.title) || wrong.has("") || JSON.stringify(this.saying(list)) === JSON.stringify(was)) settled.add(list);
+        if (now && list.dropped) this.takeAway(now); // (it was deleted while it was on its way)
+        else if (now) Object.assign(list, { file: now.file, mark: now.mark }); // (it is another one again: that is sent next)
+      }
+      this.own = this.own.filter((one) => !settled.has(one));
+      this.written();
+      if (before !== this.shown()) this.changed();
+    }
+
+    /** All that is seen of them. */
+    shown() {
+      return JSON.stringify(this.all.map((list) => [list.title, said(list)]));
+    }
+
+    /** Take one of the vault away. */
+    takeAway(list) {
+      this.there = this.there.filter(({ file }) => file !== list.file);
+      this.service.gone(list.file, list.mark);
     }
 
     /** All of them by their titles; one that was changed here stands for that of the vault. */
     get all() {
       const here = new Set(this.own.map(({ title }) => plain(title)));
+      const files = new Set(this.own.map(({ file }) => file).filter(Boolean)); // (with the service one may have another title)
       const order = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-      return [...this.own, ...this.there.filter(({ title }) => !here.has(plain(title)))].sort((a, b) => order.compare(a.title, b.title));
+      return [...this.own, ...this.there.filter(({ title, file }) => !here.has(plain(title)) && !files.has(file))].sort((a, b) => order.compare(a.title, b.title));
     }
 
     named(title) {
@@ -92,8 +149,15 @@
       return list;
     }
 
+    /** The one that is meant now: with the service, that of the vault takes the place of the one made here once it is written. */
+    current(list) {
+      if (this.own.includes(list) || this.there.includes(list)) return list;
+      return this.all.find(({ file }) => file && file === list.file) ?? this.named(list.title) ?? list;
+    }
+
     /** One that can be changed: itself, or a copy that stands for that of the vault. */
     mine(list) {
+      list = this.current(list);
       if (list.own) return list;
       const copy = { ...list, items: [...list.items], own: true };
       this.own.push(copy);
@@ -133,19 +197,23 @@
       this.done();
     }
 
-    /** Another title or note. That of the vault keeps its title: it is the name of its file. */
+    /** Another title or note. From a folder that of the vault keeps its title: one of another title is another file. */
     describe(list, { title = list.title, note = list.note }) {
       const mine = this.mine(list);
-      if (plain(title) !== plain(list.title)) mine.title = this.free(title), delete mine.file;
-      else mine.title = title;
-      mine.note = note;
+      const other = plain(title) !== plain(mine.title);
+      mine.title = other ? this.free(title) : title;
+      if (other && !this.service) delete mine.file;
+      mine.note = note.split(/\s+/).join(" ").trim(); // (as the vault reads it)
       this.done();
       return mine;
     }
 
-    /** Forget what was made here; that of the vault, if there is one, stands again. */
+    /** Forget what was made here; that of the vault, if there is one, stands again. With the service, take it away for good. */
     drop(list) {
+      list = this.current(list);
       this.own = this.own.filter((one) => one !== list);
+      if (this.service) list.dropped = true;
+      if (this.service && list.file) this.takeAway(list);
       this.done();
     }
 

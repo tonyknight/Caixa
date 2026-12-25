@@ -75,6 +75,10 @@
       root.addEventListener("pagehide", () => {
         if (this.keeping) this.writeQueue();
         this.keepPlace();
+        for (const { service } of stores) if (service?.waits) service.send(true);
+      });
+      root.document.addEventListener("visibilitychange", () => {
+        if (root.document.visibilityState === "visible") for (const { service, whole } of stores) if (whole) service?.soon(); // (what somebody put into Playlists meanwhile)
       });
       qaudio.keys(this);
       if (qaudio.remember("with queue") && root.matchMedia("(min-width: 1000px)").matches) this.toggleQueue(true);
@@ -100,6 +104,7 @@
       const shown = () => !this.store || this.store === store;
       return (store.opening ??= qaudio.read(store, {
         first: () => shown() && this.follow(true),
+        tell: (text) => this.tell(text),
         whole: () => {
           store.suggestions.beside = this.stores.length > 1; // (there are others to look in)
           this.showLists(store);
@@ -488,15 +493,36 @@
       if (this.counted || !current || this.listened * player.speed < Math.min(player.length / 2, 240)) return;
       this.counted = true;
       const { store, row } = current;
-      store.playedAt(row);
+      const { service } = store;
+      store.playedAt(row, undefined, Boolean(service));
       store.search.forget("played");
       const mark = store.mark(row);
+      if (service) {
+        store.search.forget("plays");
+        for (const block of this.blocks) block.told?.("plays");
+        return service.played(mark);
+      }
       const before = qaudio.remember(`played ${store.said.vault}`) ?? [];
       qaudio.remember(`played ${store.said.vault}`, [[mark, store.last[row]], ...before.filter(([one]) => one !== mark)].slice(0, REMEMBERED));
     }
 
+    /** Give some recordings so many stars; none, for 0. */
+    give(store, rows, many) {
+      for (const row of rows) store.give(row, many);
+      store.search.forget("stars");
+      store.service.stars(Array.from(rows, (row) => store.mark(row)), many);
+      for (const block of this.blocks) block.told?.("stars");
+      this.bar.rate();
+    }
+
+    askStars(store, rows, at) {
+      const now = rows.every((row) => store.stars[row] === store.stars[rows[0]]) ? store.stars[rows[0]] : -1;
+      qaudio.menu([5, 4, 3, 2, 1, 0].map((many) => [many ? "★".repeat(many) : "No stars", () => this.give(store, rows, many), many === now]), at);
+    }
+
     /** What this browser remembers of that. */
     remind(store) {
+      if (store.service) return;
       const kept = qaudio.remember(`played ${store.said.vault}`) ?? [];
       const rows = store.findAll(kept.map(([mark]) => mark));
       kept.forEach(([, minute], k) => rows[k] >= 0 && store.playedAt(rows[k], minute));
@@ -571,6 +597,7 @@
         ["Play last", () => this.addToQueue(store, rows, false)],
         ["Add to a playlist …", () => this.addToList(store, rows, at)],
         ...(remove ? [remove] : []),
+        ...(store.service ? [["Stars …", () => this.askStars(store, rows, at)]] : []),
         ...(speech ? [null] : []),
         ...(speech && one && store.place[row] ? [["From the beginning", () => (speech.anew(row), play())]] : []),
         ...(speech ? [[fresh ? "Mark as heard" : "Mark as not heard", () => this.markHeard(store, rows, fresh)]] : []),

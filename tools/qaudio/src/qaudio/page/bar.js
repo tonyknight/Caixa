@@ -19,6 +19,7 @@
       this.coming = button("queue", "Queue", () => page.toggleQueue());
       this.place = make("input.slider", { type: "range", min: "0", max: "0", step: "any", value: "0", "aria-label": "Place in the song" });
       this.volume = make("input.slider.volume", { type: "range", min: "0", max: "1", step: "0.01", value: "1", "aria-label": "Volume" });
+      this.star = make("button.round.star", { type: "button", "aria-haspopup": "menu", hidden: true, onclick: () => page.askStars(page.current.store, [page.current.row], this.star) }, icon("star"));
       this.gone = make("span.time", {}, "0:00");
       this.whole = make("span.time", {}, "0:00");
       this.cover = make("a.cover", { tabindex: "-1", "aria-hidden": "true" });
@@ -29,7 +30,7 @@
         make("div.controls", {},
           make("div.buttons", {}, this.shuffle, button("previous", "Previous", () => page.previous()), this.back, this.play, this.forward, button("next", "Next", () => page.next()), this.repeat),
           make("div.along", {}, this.gone, this.place, this.whole)),
-        make("div.sides", {}, this.speed, this.silence, this.volume, this.coming));
+        make("div.sides", {}, this.star, this.speed, this.silence, this.volume, this.coming));
       this.place.addEventListener("input", () => {
         this.held = true; // while it is moved by hand, it does not follow the music
         this.times(Number(this.place.value));
@@ -50,6 +51,7 @@
       this.shuffle.hidden = this.repeat.hidden = page.talks;
       this.back.hidden = this.forward.hidden = !page.talks;
       this.speed.hidden = !page.speeds;
+      this.rate();
       if (!song) {
         this.cover.replaceChildren();
         this.name.replaceChildren(make("span.quiet", {}, "Nothing is playing"));
@@ -64,6 +66,18 @@
       this.cover.href = link;
       this.name.replaceChildren(make("a", { href: link, title }, title));
       this.by.replaceChildren(...page.links(store, store.who(row, store.said.centre)));
+    }
+
+    /** The stars of what plays; with the service one can give some. */
+    rate() {
+      const { current } = this.page;
+      const { store, row } = current ?? {};
+      this.star.hidden = !store?.service;
+      if (this.star.hidden) return;
+      const many = store.stars[row];
+      this.star.title = many ? `${many} of 5 stars` : "Give stars";
+      this.star.setAttribute("aria-label", many ? `Stars: ${many} of 5` : "Stars: none");
+      this.star.classList.toggle("on", many > 0);
     }
 
     /** Whether it plays, and where it is. */

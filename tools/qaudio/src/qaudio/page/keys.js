@@ -17,6 +17,7 @@
       q: () => page.toggleQueue(),
       "/": () => page.box.input.focus(),
       Escape: () => page.back(),
+      ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((many) => [many, () => page.current?.store.service && page.give(page.current.store, [page.current.row], many)])),
     };
     document.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;

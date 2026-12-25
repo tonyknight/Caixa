@@ -10,7 +10,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from qaudio.files import write_text
 from qaudio.vault import Vault
@@ -67,6 +67,84 @@ def take(vault: Vault, told: Mapping[int, Listening]) -> set[int]:
     return changed
 
 
+# --- in the served page ------------------------------------------------------------------------------
+
+
+def _those(vault: Vault, marks: Iterable[str]) -> Iterator[tuple[str, int, str]]:
+    """The recordings that these marks, the beginnings of fingerprints, name: the mark, the number and the fingerprint."""
+    for mark in marks:
+        for one, sound in vault.database.execute(
+            "SELECT recording_id, sound_sha256 FROM cx_recording WHERE sound_sha256 BETWEEN ? AND ?",
+            (mark, mark + "g"),
+        ):
+            yield mark, one, sound
+
+
+def played(vault: Vault, plays: Iterable[tuple[str, str]]) -> set[int]:
+    """Write down that recordings were played, and when. The same play told twice is one."""
+    changed = set()
+    for mark, when in plays:
+        for _, one, sound in _those(vault, (mark,)):
+            with vault.database as database:
+                new = database.execute("INSERT OR IGNORE INTO cx_play (sound_sha256, played_at) VALUES (?, ?)", (sound, when)).rowcount  # fmt: skip
+                if new:
+                    _append(vault.folder / PLAYS / f"{when[:4]}.jsonl", {"sound": sound, "played": when})  # fmt: skip
+                    changed.add(one)
+    return changed
+
+
+def _append(path: Path, said: dict[str, str]) -> None:
+    """One more line. One before it that was cut off by a power cut stays a line of its own."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a+b") as file:
+        begun = file.seek(0, 2)
+        if begun:
+            file.seek(-1, 2)
+            begun = file.read(1) != b"\n"
+        file.write(b"\n" * bool(begun) + json.dumps(said).encode() + b"\n")
+
+
+def give(vault: Vault, stars: Mapping[str, tuple[str, float]]) -> set[int]:
+    """Give stars, 0 for none; `stars`: when, and how many. What was given last counts."""
+    changed = set()
+    with vault.database as database:
+        for mark, one, sound in _those(vault, stars):
+            when, many = stars[mark]
+            database.execute("INSERT OR IGNORE INTO cx_listening (sound_sha256) VALUES (?)", (sound,))  # fmt: skip
+            if database.execute(
+                "UPDATE cx_listening SET stars = ?, stars_given_at = ? WHERE sound_sha256 = ? AND coalesce(stars_given_at, '') < ?",
+                (many, when, sound, when),
+            ).rowcount:
+                changed.add(one)
+    if changed:
+        keep(vault)
+    return changed
+
+
+def left(vault: Vault, places: Mapping[str, tuple[str, float, str | None]]) -> set[int]:
+    """Keep where episodes go on, and which were heard; `places`: when that was, the second, and when it was heard to its end.
+    What was said last counts."""
+    changed = set()
+    with vault.database as database:
+        for mark, one, sound in _those(vault, places):
+            when, place, heard = places[mark]
+            row = (place or None, when if place else None, heard)
+            database.execute("INSERT OR IGNORE INTO cx_listening (sound_sha256) VALUES (?)", (sound,))  # fmt: skip
+            if database.execute(
+                "UPDATE cx_listening SET place_seconds = ?, place_at = ?, heard_at = ? WHERE sound_sha256 = ?"
+                " AND max(coalesce(place_at, ''), coalesce(heard_at, '')) <= ? AND (place_seconds, place_at, heard_at) IS NOT (?, ?, ?)",
+                (*row, sound, when, *row),
+            ).rowcount:
+                changed.add(one)
+        database.execute(f"DELETE FROM cx_listening WHERE {_nothing()}")
+    if changed:
+        keep(vault)
+    return changed
+
+
+# --- its files ---------------------------------------------------------------------------------------
+
+
 def _nothing() -> str:
     return " AND ".join(f"{one} = 0" if one == "plays" else f"{one} IS NULL" for one in NAMES.values())  # fmt: skip
 
@@ -77,7 +155,7 @@ def keep(vault: Vault) -> None:
     for sound, *said in vault.database.execute(
         f"SELECT sound_sha256, {', '.join(NAMES.values())} FROM cx_listening ORDER BY sound_sha256"
     ):
-        known = {name: _plain(value) for name, value in zip(NAMES, said) if value}
+        known = {name: _plain(value) for name, value in zip(NAMES, said) if value or (name == "stars" and value is not None)}  # fmt: skip
         lines.append(f"{json.dumps(sound)}: {json.dumps(known)}")
     path = vault.folder / FILE
     if lines or path.exists():

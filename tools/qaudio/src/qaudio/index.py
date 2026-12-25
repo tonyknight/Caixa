@@ -24,7 +24,7 @@ from typing import Any, Callable, Iterable, Iterator
 from qaudio import about, library, pages
 from qaudio.files import write_text
 from qaudio.pages import VERSION, call
-from qaudio.vault import Vault
+from qaudio.vault import FOLDER, Vault
 from qaudio.words import words
 
 SONGS = 5000  # recordings in a piece of the index
@@ -103,6 +103,11 @@ def _unfinished(vault: Vault) -> Path:
     return vault.page / "unfinished"
 
 
+def is_unfinished(root: Path) -> bool:
+    """Whether the page's files were being written when something cut it off."""
+    return (root / FOLDER / "page" / "unfinished").exists()
+
+
 @dataclass
 class Changes:
     """The recordings that changed, and whether the files are to be written for all: an earlier time was
@@ -127,6 +132,56 @@ def keeping(vault: Vault) -> Iterator[Changes]:
         yield changes
     finally:
         _write(vault, None if changes.whole else changes.recordings)
+
+
+@dataclass
+class Touched:
+    """What a change in the served page touched: recordings, the playlists, what `about.md` files say."""
+
+    recordings: set[int]
+    lists: bool = False
+    texts: bool = False
+
+
+@contextmanager
+def touching(vault: Vault) -> Iterator[Touched]:
+    """While the served page changes something: note what. Only the pieces it is in are written, as nothing else can be different."""
+    mark, touched = _unfinished(vault), Touched(set())
+    manifest = {} if mark.exists() else _manifest(vault)
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.touch()
+    try:
+        yield touched
+    finally:
+        if manifest:
+            _touch(vault, manifest, touched)
+            mark.unlink(missing_ok=True)
+        else:
+            _write(vault, None)
+
+
+def _touch(vault: Vault, manifest: dict[str, Any], touched: Touched) -> None:
+    data, marks = vault.page / "data", dict(manifest["listening"])
+    for number in sorted({one // SONGS for one in touched.recordings}):
+        piece = _listening(vault.database, number)
+        _put(data / "listening" / f"{number}.js", piece)
+        marks.pop(number, None)
+        marks |= {number: _mark(call(piece))} if piece else {}
+    manifest["listening"] = sorted(marks.items())
+    if touched.lists:
+        lists = call({"lists": _playlists(vault.database)})
+        write_text(data / "playlists.js", lists)
+        manifest["playlists"] = _mark(lists)
+    if touched.texts:
+        manifest["about"], _ = _known(vault)
+    write_text(data / "manifest.js", call(manifest))
+
+
+def lists(root: Path) -> tuple[str, list[dict[str, Any]]]:
+    """The playlists as the page of a vault has them, with their mark."""
+    text = (root / FOLDER / "page" / "data" / "playlists.js").read_text("utf-8")
+    said: list[dict[str, Any]] = json.loads(text[len("qaudio.take(") : -len(");\n")])["lists"]
+    return _mark(text), said
 
 
 def _mark(text: str) -> str:
@@ -286,11 +341,11 @@ def _albums(database: sqlite3.Connection) -> dict[str, Any]:
 def _playlists(database: sqlite3.Connection) -> list[dict[str, Any]]:
     """Each with its recordings in `of`, by id; one that is not here is -1 for the first of `lost`, -2 for the second."""
     made: dict[int, dict[str, Any]] = {}
-    for number, path, *said in database.execute(
-        "SELECT playlist_id, file_path, title, creator, annotation, query, sort FROM cx_playlist ORDER BY title, file_path"
+    for number, path, mark, *said in database.execute(
+        "SELECT playlist_id, file_path, substr(file_sha256, 1, 16), title, creator, annotation, query, sort FROM cx_playlist ORDER BY title, file_path"
     ):
         head = dict(zip(("title", "creator", "note", "query", "sort"), said))
-        made[number] = {"file": path, **{key: value for key, value in head.items() if value}, "of": [], "lost": []}  # fmt: skip
+        made[number] = {"file": path, "mark": mark, **{key: value for key, value in head.items() if value}, "of": [], "lost": []}  # fmt: skip
     for number, one, *said in database.execute(
         f"SELECT playlist_id, CASE WHEN {SHOWN} THEN recording_id END, title, creator, album FROM cx_playlist_entry"
         " LEFT JOIN (SELECT recording_id, missing_since FROM cx_recording) USING (recording_id) ORDER BY playlist_id, position"

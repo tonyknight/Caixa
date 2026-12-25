@@ -230,6 +230,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   the title does too.
 - **Lists of other programs** (`.m3u`, `.m3u8`) in an imported folder, or in one that is used where it lies, become playlists; the list itself stays as it is. A list that only names the album
   it lies beside becomes none. Each is taken once: a playlist that is removed does not come back.
+- **On the page:** opened from a folder, it keeps a playlist that is made or changed there in the browser, and *Save as a file* gives the file for `Playlists/`. With the service (`qaudio serve`) it is
+  written into its file at once; a new title is a new name for the file, if it was named after the old one, and *Delete* deletes the file. What else a file says stays. A file that somebody
+  changed meanwhile is never written over: the page says so, and shows it as it is. A file that is put there is on the page when one comes back to it.
 
 ## 13. What you did with it
 
@@ -245,9 +248,11 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - All of it is kept by the fingerprint of the sound, in `listening.json` and `plays/`: a corrected tag, a moved file or a rebuilt database loses nothing.
 - **A song counts as played** when it was heard to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 100 for the first page. The service
   writes each into `plays/`.
+- **Stars** are given with the service: in a list, in the menu, with the keys 0 to 5, and for what plays. None given is 0, which also hides those a file has.
 - **An episode goes on** at the second where it was left, but for its first ten seconds. When all but its last minute, or its last 3 percent if that is less, was heard, it is marked as heard, and
   begins anew the next time. The mark can be set and taken away by hand. Heard again, an episode keeps its mark. Opened from a folder, the browser remembers all of this; the service writes it into
   `listening.json`, and whatever was said last counts.
+- **Nothing is lost while the service is away,** or an import is writing into the vault: the browser remembers what was done, and sends it until the vault has it. What is sent twice counts once.
 - **What to go on with** in a show is the episode that was left last; when another one was heard to its end after that, the first after it that was not heard. After the last of the queue comes the
   show's next episode by date.
 

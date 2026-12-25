@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Iterator
@@ -162,10 +163,11 @@ def test_playlists_with_what_is_lost_in_them(vault: Vault) -> None:
     playlists.keep(vault)
     index.write(vault)
     marks = read(vault, "manifest")["playlists"]
+    begins = {path.stem: hashlib.sha256(path.read_bytes()).hexdigest()[:16] for path in vault.playlists.iterdir()}  # fmt: skip
     assert read(vault, "playlists") == {
         "lists": [
-            {"file": "Playlists/Boat.json", "title": "Boat", "note": "x", "of": [2, -1, 1], "lost": [["Gone", "Nobody", ""]]},
-            {"file": "Playlists/Old.json", "title": "Old", "query": "year:..1980", "sort": "-year", "of": [], "lost": []},
+            {"file": "Playlists/Boat.json", "mark": begins["Boat"], "title": "Boat", "note": "x", "of": [2, -1, 1], "lost": [["Gone", "Nobody", ""]]},
+            {"file": "Playlists/Old.json", "mark": begins["Old"], "title": "Old", "query": "year:..1980", "sort": "-year", "of": [], "lost": []},
         ]
     }  # fmt: skip
     with vault.database:  # what is missing is named, too

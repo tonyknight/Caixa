@@ -190,6 +190,9 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .heading { height: 40px; padding: .9rem .8rem 0; color: var(--quiet); font-weight: 600; }
 
 .given { color: var(--link); letter-spacing: .05em; }
+.rate { display: inline-block; cursor: pointer; }
+.rate i { color: var(--quiet); font-style: normal; opacity: 0; }
+.song:hover .rate i, .song.at .rate i { opacity: .7; }
 
 .beneath { margin: -.5rem 0 .8rem; }
 
@@ -324,6 +327,8 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .speed { min-width: 3.1rem; padding: .2rem .5rem; border: 0; border-radius: 1rem; background: none; color: var(--quiet); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
 .speed:hover { color: var(--text); background: var(--over); }
 .speed.other { color: var(--accent); }
+.star.on { color: var(--accent); }
+.star.on svg { fill: currentColor; }
 .empty .previous, .empty .next { opacity: .5; }
 .along { display: flex; align-items: center; gap: .6rem; width: 100%; max-width: 42rem; }
 .time { color: var(--quiet); font-size: .85em; font-variant-numeric: tabular-nums; min-width: 2.6rem; }

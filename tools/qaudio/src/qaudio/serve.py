@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import errno
 import hashlib
+import json
 import os
 import re
 import stat
@@ -21,6 +22,7 @@ from typing import BinaryIO, Sequence
 from urllib.parse import quote, unquote_to_bytes
 
 from qaudio import index, library, pages
+from qaudio.changes import Keeper
 from qaudio.errors import Busy, QaudioError
 from qaudio.sound import media
 from qaudio.vault import FOLDER, Vault
@@ -35,6 +37,8 @@ TYPES = {
     ".jpg": "image/jpeg",
 }
 PAGES = ("", "index.html", "qaudio.html")
+CHANGES = "changes"  # in a vault's .qaudio: where its page sends what is to be kept
+LARGEST = 1 << 25  # bytes of such a request: a playlist of hundreds of thousands
 
 
 class Server(ThreadingHTTPServer):
@@ -61,6 +65,7 @@ class Server(ThreadingHTTPServer):
         number = self.server_address[1]
         self.address = f"http://{ADDRESS}:{number}/"
         self.names = {f"{ADDRESS}:{number}", f"localhost:{number}"}
+        self.keepers = {} if read_only else {name: Keeper(one) for name, one in self.vaults.items()}
 
     def _made_ready(self, root: Path) -> tuple[Path, dict[str, Path]]:
         """The folder that is served, and its vaults by the names they have in addresses: "" for one that is served by itself."""
@@ -147,6 +152,28 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def do_POST(self) -> None:
+        parts = _parts(self.path) or []
+        vault = "/".join(parts[:-2])
+        if parts[-2:] != [FOLDER, CHANGES] or vault not in self.server.vaults:
+            return self._refuse(404, "Nothing here can be changed.")
+        origin = f"http://{self.headers.get('Host', '').lower()}"
+        if not self._for_us(False) or self.headers.get("Origin") != origin:
+            return self._refuse(403, "Only the player itself changes anything.")
+        keeper = self.server.keepers.get(vault)
+        if keeper is None:
+            return self._refuse(403, "This is served read-only.")
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            return self._refuse(415, "This is not how the player asks.")
+        length = self.headers.get("Content-Length", "")
+        if not re.fullmatch(r"[0-9]{1,18}", length):
+            return self._refuse(411, "It does not say how long it is.")
+        if int(length) > LARGEST:
+            return self._refuse(413, "This is too much at once.")
+        status, said = keeper.do(self.rfile.read(int(length)))
+        body = json.dumps(said, ensure_ascii=False, separators=(",", ":")).encode()
+        self._send(status, body, Content_Type="application/json", Cache_Control="no-store")
+
     # --- who is asking, and for what ---
 
     def _for_us(self, page: bool) -> bool:
@@ -222,6 +249,9 @@ class Handler(BaseHTTPRequestHandler):
         path = pages.page(root)
         if path is None:
             return self._refuse(404, "The page is gone. Make it again with: qaudio scan")
+        for name, one in self.server.vaults.items():
+            if name in self.server.keepers and (one == root or vaults):
+                self.server.keepers[name].look()
         body = marked(path, not self.server.read_only)
         mark = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
         if self._has(mark):

@@ -202,13 +202,25 @@
       }
     }
 
-    /** One was played just now, or at that minute. */
-    playedAt(row, minute = qaudio.minutes()) {
+    /** One was played just now, or at that minute. `counts`: the vault has it as one play more. */
+    playedAt(row, minute = qaudio.minutes(), counts = false) {
+      if (counts) {
+        this.plays[row] += 1;
+        this.told.add("plays");
+        this.sorts?.delete("plays");
+      }
       if (minute <= this.last[row]) return;
       if (this.last[row]) this.before.push(row, this.last[row]);
       this.last[row] = minute;
       this.told.add("last");
       this.sorts?.delete("played");
+    }
+
+    /** It has so many stars now. */
+    give(row, many) {
+      this.stars[row] = many;
+      this.told.add("stars");
+      this.sorts?.delete("stars");
     }
 
     /** All pieces are in: put them in order, and find what belongs together. */

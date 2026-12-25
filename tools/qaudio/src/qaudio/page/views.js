@@ -293,7 +293,7 @@
     playlists(page, store) {
       const { lists } = store;
       const { all } = lists;
-      const said = (list) => [list.query ? "Up to date by itself" : qaudio.count(lists.rows(list).length, store.said.words.recording), list.own && "not saved"].filter(Boolean).join(" · ");
+      const said = (list) => [list.query ? "Up to date by itself" : qaudio.count(lists.rows(list).length, store.said.words.recording), list.own && !store.service && "not saved"].filter(Boolean).join(" · ");
       const draw = (k) => tile("", page.address(store, { playlist: all[k].title }), qaudio.pictureOfList(store, lists, all[k]), all[k].title, said(all[k]));
       const made = make("div.actions", {}, make("button.button", { type: "button", onclick: () => page.makeList(store, {}, true) }, icon("add"), "New playlist"));
       const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, from the menu of any song, or as a file in the folder Playlists.");
@@ -306,13 +306,14 @@
       const list = lists.named(state.playlist);
       if (!list) return nothing(page, store, `“${state.playlist}” is not here.`);
       const { title, note, query, own } = list;
-      const [rows, lost, beneath] = [lists.rows(list), lists.lost(list), lists.beneath(list)];
+      const { service } = store; // with it the vault has them, and there is nothing to save
+      const [rows, lost, beneath] = [lists.rows(list), lists.lost(list), !service && lists.beneath(list)];
       const describe = async () => {
-        const said = await qaudio.ask({ title: "About this playlist", fields: [...(beneath || !own ? [] : [{ name: "title", label: "Name", value: title, needed: true }]), { name: "note", label: "Note", value: note, long: true }], button: "Save" });
+        const said = await qaudio.ask({ title: "About this playlist", fields: [...(beneath || (!own && !service) ? [] : [{ name: "title", label: "Name", value: title, needed: true }]), { name: "note", label: "Note", value: note, long: true }], button: "Save" });
         if (said) page.go(store, { playlist: lists.describe(list, said).title });
       };
       const drop = async () => {
-        const said = await qaudio.ask({ title: beneath ? `Undo what you changed in “${title}”?` : `Delete “${title}”?`, text: beneath ? "It is then as its file in Playlists says." : "It is only in this browser.", button: beneath ? "Undo" : "Delete" });
+        const said = await qaudio.ask({ title: beneath ? `Undo what you changed in “${title}”?` : `Delete “${title}”?`, text: beneath ? "It is then as its file in Playlists says." : service ? "Its file in the folder Playlists is deleted; the songs stay." : "It is only in this browser.", button: beneath ? "Undo" : "Delete" });
         if (!said) return;
         lists.drop(list);
         if (!beneath) page.go(store, { view: "playlists" });
@@ -322,7 +323,7 @@
         qaudio.download(name, text);
         page.tell(`Put ${name} into the folder Playlists of this vault, then run: qaudio scan`);
       };
-      const menu = [["Name and note …", describe], [own ? "Save as a file" : "Save a copy as a file", save], ...(own ? [[beneath ? "Undo the changes …" : "Delete …", drop]] : [])];
+      const menu = [["Name and note …", describe], ...(service ? [] : [[own ? "Save as a file" : "Save a copy as a file", save]]), ...(own || service ? [[beneath ? "Undo the changes …" : "Delete …", drop]] : [])];
       const change = !query && {
         move: (from, to) => (lists.move(list, from, to), page.chooseAgain(to)),
         remove: (places) => (lists.remove(list, places), page.chooseAgain(Math.min(...places))),
@@ -330,7 +331,7 @@
       const blocks = [make("header.about", {}, qaudio.pictureOfList(store, lists, list, ".large.square"), make("div", {},
         make("p.quiet", {}, "Playlist"), make("h1", {}, title), note && make("p.note", {}, note),
         make("p.quiet", {}, facts(...(songs(store, rows) || ["Nothing is on it"]), query && ["up to date by itself: ", make("a", { href: page.address(store, { q: query }) }, query)])),
-        own && make("p.quiet.unsaved", {}, beneath ? "Changed in this browser only. " : "In this browser only. ", make("button.link", { type: "button", onclick: save }, "Save it as a file"), " for the folder Playlists, to have it everywhere."),
+        own && !service && make("p.quiet.unsaved", {}, beneath ? "Changed in this browser only. " : "In this browser only. ", make("button.link", { type: "button", onclick: save }, "Save it as a file"), " for the folder Playlists, to have it everywhere."),
         playing(page, store, rows, { menu })))];
       if (rows.length) blocks.push(new qaudio.List(page, store, rows, { columns: ["place", ...store.said.columns.filter((column) => column !== "track")], name: title, change }));
       const by = ({ title, creator, album, mark }) => (mark ? "A song that was here before" : [title, creator, album].filter(Boolean).join(" · "));

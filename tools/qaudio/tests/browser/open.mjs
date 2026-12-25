@@ -1,10 +1,11 @@
 // A vault in a real browser, opened from its folder. Used by every test here.
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { python } from "../page/load.mjs";
+import { PYTHON, python, QAUDIO } from "../page/load.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -18,6 +19,22 @@ function playwright() {
 }
 
 export const browserOf = () => playwright().chromium.launch();
+
+/** `qaudio serve` for a vault or a library: `{ address, stop }`. */
+export async function serve(root, ...options) {
+  const run = spawn(PYTHON, ["-u", "-m", "qaudio", "serve", root, "--port", "0", ...options], { cwd: QAUDIO, env: { ...process.env, PYTHONPATH: join(QAUDIO, "src") } });
+  let said = "";
+  run.stderr.on("data", (data) => (said += data));
+  const address = await new Promise((found, failed) => {
+    run.stdout.on("data", (data) => {
+      const at = /http:\/\/\S+/.exec((said += data));
+      if (at) found(at[0]);
+    });
+    run.on("exit", () => failed(new Error(said)));
+  });
+  const ended = new Promise((done) => run.on("exit", done));
+  return { address, port: new URL(address).port, stop: () => (run.kill("SIGINT"), ended) };
+}
 
 const MAKE = `
 import sys

@@ -17,6 +17,7 @@ from qaudio.files import write_text
 from qaudio.lock import Lock
 
 FOLDER = ".qaudio"
+PLAYLISTS = "Playlists"
 
 # What another program leaves in a folder that it keeps, and what the program is called.
 KEPT_BY = {
@@ -91,7 +92,7 @@ class Vault:
 
     @property
     def playlists(self) -> Path:
-        return self.root / "Playlists"
+        return self.root / PLAYLISTS
 
     @staticmethod
     def exists(root: Path) -> bool:
