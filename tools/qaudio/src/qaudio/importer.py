@@ -29,6 +29,7 @@ from qaudio import (
     config,
     convert,
     covers,
+    describe,
     ffmpeg,
     index,
     m3u,
@@ -130,6 +131,8 @@ def take_in(
                 result.stopped = not covers.keep(
                     vault, pool, changes.recordings, None, changes.whole, progress, cancelled
                 )
+                if not result.stopped:
+                    describe.follow(vault, pool, changes.recordings)
         result.playlists = playlists.keep(vault)  # (what one lacked may be there now)
         if not result.stopped and m3u.take(vault, taking.lists, taking.came_as()):
             result.playlists += playlists.keep(vault)

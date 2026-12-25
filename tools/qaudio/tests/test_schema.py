@@ -75,7 +75,11 @@ def test_foreign_keys_can_do_what_they_say() -> None:
     for table in tables(database):
         needed = {row[1] for row in database.execute(f"PRAGMA table_info({table})") if row[3]}
         for key in database.execute(f"PRAGMA foreign_key_list({table})"):
-            wanted = "CASCADE" if key[3] in needed or table == "cx_about" else "SET NULL"
+            wanted = (
+                "CASCADE"
+                if key[3] in needed or table in ("cx_about", "cx_portrait")
+                else "SET NULL"
+            )
             assert key[6] == wanted, (table, key[3])
 
 

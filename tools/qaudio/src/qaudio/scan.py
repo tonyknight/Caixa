@@ -16,6 +16,7 @@ from qaudio import (
     arrivals,
     bring,
     covers,
+    describe,
     index,
     m3u,
     names,
@@ -209,6 +210,10 @@ class _Scan:
                         progress,
                         cancelled,
                     )
+                    for one, why in describe.follow(
+                        self.vault, self.workers, self.changed, found.abouts
+                    ).failed:
+                        self._fail(one, why)
                     self.report.copies = copies = playable.keep(
                         self.vault, self.workers, self.changed, progress, cancelled
                     )

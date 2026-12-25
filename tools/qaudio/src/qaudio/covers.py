@@ -55,7 +55,7 @@ def beside(folders: Iterable[Path]) -> dict[Path, Path]:
 
 
 @dataclass(frozen=True)
-class _Task:
+class Task:
     """A picture to be made: that in an audio file, or one that is a file itself."""
 
     path: str
@@ -103,11 +103,11 @@ def keep(
             "SELECT folder, file_path, file_size_bytes, file_modified_at, cover FROM cx_picture"
         )
     }
-    have = _have(vault)
+    have = in_both_sizes(vault)
     tasks = _tasks(vault, rows, chosen, known, have)
     done = 0
     for piece, made in workers.in_order(
-        lambda some: (some, reading.one_by_one(workers, _make, [one for *_, one in some], lambda one: None)),
+        lambda some: (some, reading.one_by_one(workers, make, [one for *_, one in some], lambda one: None)),
         reading.pieces(tasks, PIECE), cancelled,
     ):  # fmt: skip
         with vault.database:
@@ -160,7 +160,7 @@ def _stored(path: Path, root: Path) -> str:
     return plain if plain == text or (root / plain).exists() else text
 
 
-def _have(vault: Vault) -> set[str]:
+def in_both_sizes(vault: Vault) -> set[str]:
     """The pictures there are in both sizes."""
     there = (
         Counter(one.name[:16] for one in vault.covers.glob("*-?.jpg"))
@@ -171,18 +171,18 @@ def _have(vault: Vault) -> set[str]:
 
 
 def _tasks(vault: Vault, rows: Sequence[tuple[int, str, int | None, str | None, str | None]], chosen: Pictures,
-           known: Mapping[str, _Known], have: set[str]) -> list[tuple[str | None, tuple[str, int, str], _Task]]:  # fmt: skip
+           known: Mapping[str, _Known], have: set[str]) -> list[tuple[str | None, tuple[str, int, str], Task]]:  # fmt: skip
     """What is to be made: one file for each picture; and the pictures beside that are new or changed, with
     the folder of each, and what it is now."""
     to = str(vault.covers)
-    wanted: dict[str, _Task] = {}
+    wanted: dict[str, Task] = {}
     alone: set[str] = set()  # folders with a recording that has no cover of its own
     for _number, path, _release, own, _cover in rows:
         if own is None:
             alone.update(_folders(path))
         elif own not in have:
-            wanted.setdefault(own, _Task(str(vault.root / path), own, to))
-    tasks: list[tuple[str | None, tuple[str, int, str], _Task]] = [
+            wanted.setdefault(own, Task(str(vault.root / path), own, to))
+    tasks: list[tuple[str | None, tuple[str, int, str], Task]] = [
         (None, ("", 0, ""), one) for one in wanted.values()
     ]
     for folder, picture in chosen.items():
@@ -199,7 +199,7 @@ def _tasks(vault: Vault, rows: Sequence[tuple[int, str, int | None, str | None, 
                 or before[3] is not None
                 and before[3] not in have
             ):
-                tasks.append((folder, now, _Task(str(picture), None, to)))
+                tasks.append((folder, now, Task(str(picture), None, to)))
     return tasks
 
 
@@ -211,12 +211,16 @@ def _give(
 ) -> None:
     """Every recording its cover, and every album that which most of its songs have."""
     ask = database.execute
+    looked_up: dict[int, str | None] = dict(
+        ask("SELECT release_id, picture FROM cx_portrait WHERE release_id IS NOT NULL").fetchall()
+    )
     most: dict[int, Counter[str]] = defaultdict(Counter)
     for number, path, release, own, before in ask(
         "SELECT recording_id, file_path, release_id, cover_in_file, cover FROM cx_recording WHERE missing_since IS NULL"
         " ORDER BY cx_disc_number, cx_track_number, recording_id"
     ).fetchall():
         cover = own or next(filter(None, map(beside.get, _folders(path))), None)
+        cover = cover or looked_up.get(release)
         cover = cover if cover in have else None
         if cover != before:
             ask("UPDATE cx_recording SET cover = ? WHERE recording_id = ?", (cover, number))
@@ -241,7 +245,7 @@ def _tidy(vault: Vault, have: set[str]) -> None:
     used = {
         mark for (mark,) in vault.database.execute(
             "SELECT cover FROM cx_recording UNION SELECT cover_in_file FROM cx_recording UNION SELECT cover FROM cx_release"
-            " UNION SELECT cover FROM cx_picture UNION SELECT picture FROM cx_about"
+            " UNION SELECT cover FROM cx_picture UNION SELECT picture FROM cx_portrait"
         )
     }  # fmt: skip
     for mark in have - used:
@@ -252,7 +256,7 @@ def _tidy(vault: Vault, have: set[str]) -> None:
 # --- in the workers' processes ---
 
 
-def _make(tasks: Sequence[_Task]) -> list[str | None]:
+def make(tasks: Sequence[Task]) -> list[str | None]:
     """The two sizes of each picture; its name, None when it is none, or nothing when it cannot be opened now."""
     done: list[str | None] = []
     for task in tasks:
@@ -263,7 +267,7 @@ def _make(tasks: Sequence[_Task]) -> list[str | None]:
     return done
 
 
-def _picture(task: _Task) -> bytes:
+def _picture(task: Task) -> bytes:
     path = Path(task.path)
     if task.mark is None:
         return path.read_bytes()

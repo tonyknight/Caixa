@@ -53,7 +53,7 @@ are looked at, and fills the HTML template with them: an element with `data-show
 ### T02: Files and pictures in the vault, written and read again
 - Files: `src/qaudio/describe.py`, `1.sql` (`cx_portrait`), `covers.py`, `source.py`, `scan.py`, `importer.py`, `rebuild.py`, `cli.py`, `lookup/`; Rules section 15, Schema; `tests/test_describe.py`
 - Verify: `pytest tests/test_describe.py tests/test_lookup.py tests/test_covers.py tests/test_scan.py tests/test_rebuild.py tests/test_schema.py tests/test_documents.py`
-- [ ] done
+- [x] done
 
 ### T03: On the page, through the HTML template
 - Files: `src/qaudio/data/templates/{artist,album,show}.html`, `index.py`, `page/about.js`, `store.js`, `views.js`, `page.js`, `page.css`; `tests/test_index.py`, `tests/page/about.test.mjs`, `tests/browser/texts.test.mjs`

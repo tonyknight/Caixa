@@ -27,11 +27,11 @@ def wanted(vault: Vault) -> list[Wanted]:
 def _people(vault: Vault) -> list[Wanted]:
     ask = vault.database.execute
     albums: dict[int, list[Here]] = defaultdict(list)
-    for who, key, title, year, number in ask(
-        "SELECT name_id, release_key, cx_album, cx_year, musicbrainz_release_group_id FROM cx_release WHERE name_id IS NOT NULL"
+    for who, *album in ask(
+        "SELECT name_id, release_key, cx_album, cx_year, musicbrainz_release_group_id, cover FROM cx_release WHERE name_id IS NOT NULL"
         f" AND release_id IN (SELECT release_id FROM cx_recording WHERE {SHOWN}) ORDER BY release_id"
     ):
-        albums[who].append(Here(key, title, year, number))
+        albums[who].append(Here(*album))
     alone = {
         who for (who,) in ask(
             "SELECT DISTINCT name_id FROM cx_credit JOIN cx_recording USING (recording_id)"
@@ -58,10 +58,12 @@ def _people(vault: Vault) -> list[Wanted]:
 def _of_many(vault: Vault) -> list[Wanted]:
     """Albums of many artists: by their number only, as nobody's albums tell which is meant."""
     return [
-        Wanted("album", title, key, frozenset({names.key(title)}), recordings, number)
-        for key, title, number, recordings in vault.database.execute(
-            "SELECT release_key, cx_album, musicbrainz_release_group_id, count(*) FROM cx_release JOIN cx_recording USING (release_id)"
-            f" WHERE of_many_artists AND musicbrainz_release_group_id IS NOT NULL AND {SHOWN} GROUP BY release_id ORDER BY 4 DESC, 1"
+        Wanted(
+            "album", title, key, frozenset({names.key(title)}), recordings, number, picture=cover
+        )
+        for key, title, number, cover, recordings in vault.database.execute(
+            "SELECT release_key, cx_album, musicbrainz_release_group_id, a.cover, count(*) FROM cx_release a JOIN cx_recording USING (release_id)"
+            f" WHERE of_many_artists AND musicbrainz_release_group_id IS NOT NULL AND {SHOWN} GROUP BY release_id ORDER BY 5 DESC, 1"
         )
     ]
 
@@ -85,9 +87,10 @@ def _one(vault: Vault, kind: str, who: int, recordings: int, albums: list[Here])
     written = ask("SELECT spelling FROM cx_spelling WHERE name_id = ?", (who,))
     keys = frozenset({names.key(name), *(names.key(one) for (one,) in written)})
     chosen, entity = page(link or "")
+    picture = ask("SELECT picture FROM cx_portrait WHERE name_id = ?", (who,)).fetchone()
     return Wanted(
         kind, name, key, keys, recordings, chosen or (None if entity else number), entity,
-        chosen=bool(chosen or entity), albums=albums,
+        chosen=bool(chosen or entity), albums=albums, picture=picture and picture[0],
     )  # fmt: skip
 
 

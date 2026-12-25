@@ -40,7 +40,16 @@ def read(file: Path) -> dict[str, Any] | None:
     return said if isinstance(said, dict) and said.get("version") == VERSION else None
 
 
-def write(vault: Vault, wanted: Wanted, said: dict[str, Any]) -> dict[str, Any]:
+def write(
+    vault: Vault, wanted: Wanted, said: dict[str, Any], before: dict[str, Any], again: bool = False
+) -> dict[str, Any]:
+    """Keep what was found. What qaudio wrote into the vault of what was known `before` stays known; when it is asked
+    `again`, a file that is not there any more is made again."""
+    if "written" in before:
+        said.setdefault("written", _of(before, again))
+    for key, one in said.get("albums", {}).items():
+        if "written" in (there := before.get("albums", {}).get(key, {})):
+            one.setdefault("written", _of(there, again))
     kept = {
         "version": VERSION,
         "kind": wanted.kind,
@@ -51,9 +60,17 @@ def write(vault: Vault, wanted: Wanted, said: dict[str, Any]) -> dict[str, Any]:
         "albums": {one.key: {"title": one.title} for one in wanted.albums},
         **said,
     }
-    text = json.dumps(kept, ensure_ascii=False, indent=1)
-    write_text(path(vault, wanted.kind, wanted.key), text + "\n")
+    save(vault, kept)
     return kept
+
+
+def _of(before: dict[str, Any], again: bool) -> dict[str, Any]:
+    return {**before["written"], "again": True} if again else dict(before["written"])
+
+
+def save(vault: Vault, said: dict[str, Any]) -> None:
+    text = json.dumps(said, ensure_ascii=False, indent=1)
+    write_text(path(vault, said["kind"], said["key"]), text + "\n")
 
 
 def all(vault: Vault) -> Iterator[dict[str, Any]]:

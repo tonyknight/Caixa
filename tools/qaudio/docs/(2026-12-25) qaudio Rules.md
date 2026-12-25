@@ -253,3 +253,18 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
   for the texts when the language of the settings is another, and for all with `qaudio lookup --again`.
 - **Turned off** with `look_up: off` in `vault.yaml`: then nobody is asked anything.
+
+## 15. Texts and pictures
+
+- **`about.md`** is one file for each artist, album and show that something was found of. Between two lines of `---` stand its fields, as `name: value`; then a title, the text, and `## Notes`, which are
+  yours: qaudio never writes there. It can be changed with any editor, and the page shows it after the next scan.
+- **Where it is:** in the folder of the artist, the album or the show. In `.qaudio/about/`, named after them, for one who has no folder of their own, and in a folder that is used where it lies.
+- **What you changed stays.** qaudio knows what it wrote. A field or a text that is still the same follows a new answer; one that is different is yours for good; one that you took out stays out, and so
+  does a whole file that you removed, until `qaudio lookup --again`. In a file that was there before qaudio wrote anything, only what is missing is added.
+- **A file of your own** needs no look-up: write an `about.md`, wherever it is. Its field `artist`, `show`, or `album` with `artist`, says whom it is about; without them, the folder does. Of two about the
+  same, the first is read, and the log names the other. One that cannot be read is named and left as it is.
+- **Pictures:** `artist.jpg` or `show.jpg` beside `about.md`, or `.png` or `.webp`. One that you put there is never replaced, and has no credit line of another. An album without a cover, in its files or
+  beside them, gets one from the Cover Art Archive as `cover.jpg`. In `.qaudio/about/` a picture has the name of the text beside it.
+- **Templates** say what is in the files and where the page shows it. qaudio's own can be replaced by a vault's: `.qaudio/templates/artist.md`, `album.md`, `show.md`, and `artist.html`, `album.html`,
+  `show.html`. In the Markdown ones `{born}` stands for a value: a field or a paragraph whose value is not known is left out, and so is a heading with nothing under it. A field without a place in the HTML
+  one is shown among the further facts.

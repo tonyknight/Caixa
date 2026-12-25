@@ -245,12 +245,23 @@ CREATE TABLE cx_about (
     fields            TEXT    NOT NULL,                    -- the facts at the top, as JSON
     body              TEXT    NOT NULL,                    -- the text, as Markdown
     notes             TEXT    NOT NULL,                    -- the owner's own words, as Markdown
-    picture           TEXT,                                -- a picture in .qaudio/covers, by the start of its SHA-256
     CHECK ((kind = 'album') = (name_id IS NULL)),
     CHECK ((kind = 'album') = (release_id IS NOT NULL))
 ) STRICT;
 CREATE INDEX cx_about_by_name    ON cx_about (name_id);
 CREATE INDEX cx_about_by_release ON cx_about (release_id);
+
+-- Pictures of artists and shows: artist.jpg and show.jpg in their folder, or in .qaudio/about; there also covers of albums, in a
+-- vault that is used where it lies.
+CREATE TABLE cx_portrait (
+    file_path         TEXT    NOT NULL PRIMARY KEY,        -- relative to the vault
+    name_id           INTEGER UNIQUE REFERENCES cx_name (name_id) ON DELETE CASCADE,         -- whose it is
+    release_id        INTEGER UNIQUE REFERENCES cx_release (release_id) ON DELETE CASCADE,   -- or of which album
+    file_size_bytes   INTEGER NOT NULL,
+    file_modified_at  TEXT    NOT NULL,
+    picture           TEXT,                                -- in .qaudio/covers, by the start of its SHA-256; NULL: it cannot be read
+    CHECK ((name_id IS NULL) <> (release_id IS NULL))
+) STRICT;
 
 -- What the owner did with a recording. Kept by its sound, so it outlives the file's name, its tags and this database
 -- (listening.json has the same).

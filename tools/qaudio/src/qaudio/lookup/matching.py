@@ -25,6 +25,7 @@ class Here:
     title: str
     year: int | None = None
     number: str | None = None  # MusicBrainz's for the album, as the tags have it
+    cover: str | None = None  # the picture it has
 
 
 @dataclass
@@ -41,6 +42,7 @@ class Wanted:
     chosen: bool = False  # whether the owner said so
     albums: list[Here] = field(default_factory=list)
     years: tuple[int, int] | None = None  # of a show's episodes
+    picture: str | None = None  # the one that is here
 
 
 def bare(title: str) -> str:

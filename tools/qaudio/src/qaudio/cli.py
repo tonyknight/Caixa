@@ -17,6 +17,7 @@ from qaudio import (
     bring,
     ffmpeg,
     history,
+    describe,
     importer,
     index,
     lookup,
@@ -369,7 +370,9 @@ def _look_up(looking: lookup.LookingUp) -> bool:
     """Wait for it; whether it was stopped."""
     with progress() as (tell, cancelled):
         report = looking.finish(progress=tell, cancelled=cancelled)
+    written = describe.written(looking.vault)
     print(telling.looked_up(report, looking.vault))
+    print(telling.described(written), end="")
     return report.stopped
 
 

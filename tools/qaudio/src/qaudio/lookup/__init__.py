@@ -15,7 +15,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any
 
-from qaudio.lookup import asking, found, texts, who, wikidata
+from qaudio.lookup import asking, found, pictures, texts, who, wikidata
 from qaudio.lookup.asking import Asker, NoAnswer, Stopped
 from qaudio.lookup.matching import Wanted, page_of
 from qaudio.lookup.wanted import wanted
@@ -49,7 +49,7 @@ class _Task:
 
 class LookingUp:
     def __init__(self, vault: Vault, *, again: bool = False, asker: Asker | None = None) -> None:
-        self.vault = vault
+        self.vault, self.again = vault, again
         self.language = vault.config.language
         self.tasks = [
             task for one in wanted(vault) if (task := self._task(one, again))
@@ -158,13 +158,15 @@ class LookingUp:
 
     def _rest(self, task: _Task) -> dict[str, Any]:
         said = task.said
+        before = found.read(found.path(self.vault, task.wanted.kind, task.wanted.key)) or {}
         if said is None:
             one = task.wanted
             ask = wikidata.show if one.kind == "show" else None
             said = ask(self.ask, one, texts.languages(self.language)) if ask else who.artist(self.ask, one)  # fmt: skip
         if said["state"] == "found":
             texts.fill(self.ask, said, self.language)
-        return found.write(self.vault, task.wanted, said)
+            pictures.fetch(self.ask, self.vault, task.wanted, said, before, self.again)
+        return found.write(self.vault, task.wanted, said, before, self.again)
 
 
 def to_check(vault: Vault) -> list[tuple[Wanted, dict[str, Any]]]:

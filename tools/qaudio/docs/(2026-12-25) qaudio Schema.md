@@ -61,6 +61,7 @@ files in `.qaudio/` bring everything back (`qaudio rebuild`).
 | `cx_list` | the lists of other programs that were seen |
 | `cx_picture` | each folder with a cover in it |
 | `cx_about` | each `about.md` |
+| `cx_portrait` | each picture of an artist or a show |
 | `cx_listening`, `cx_play` | what the owner did with a recording; each play |
 | `cx_recording_overview` | a view to look through with any SQLite program |
 
@@ -317,12 +318,23 @@ CREATE TABLE cx_about (
     fields            TEXT    NOT NULL,                    -- the facts at the top, as JSON
     body              TEXT    NOT NULL,                    -- the text, as Markdown
     notes             TEXT    NOT NULL,                    -- the owner's own words, as Markdown
-    picture           TEXT,                                -- a picture in .qaudio/covers, by the start of its SHA-256
     CHECK ((kind = 'album') = (name_id IS NULL)),
     CHECK ((kind = 'album') = (release_id IS NOT NULL))
 ) STRICT;
 CREATE INDEX cx_about_by_name    ON cx_about (name_id);
 CREATE INDEX cx_about_by_release ON cx_about (release_id);
+
+-- Pictures of artists and shows: artist.jpg and show.jpg in their folder, or in .qaudio/about; there also covers of albums, in a
+-- vault that is used where it lies.
+CREATE TABLE cx_portrait (
+    file_path         TEXT    NOT NULL PRIMARY KEY,        -- relative to the vault
+    name_id           INTEGER UNIQUE REFERENCES cx_name (name_id) ON DELETE CASCADE,         -- whose it is
+    release_id        INTEGER UNIQUE REFERENCES cx_release (release_id) ON DELETE CASCADE,   -- or of which album
+    file_size_bytes   INTEGER NOT NULL,
+    file_modified_at  TEXT    NOT NULL,
+    picture           TEXT,                                -- in .qaudio/covers, by the start of its SHA-256; NULL: it cannot be read
+    CHECK ((name_id IS NULL) <> (release_id IS NULL))
+) STRICT;
 
 -- What the owner did with a recording. Kept by its sound, so it outlives the file's name, its tags and this database
 -- (listening.json has the same).
@@ -456,7 +468,7 @@ All are in `.qaudio/`, and a person can read them. Those marked * are the truth,
 | `data/qaudio.db` | this database |
 | `listening.json` * | the same as `cx_listening` |
 | `plays/<year>.jsonl` * | the same as `cx_play`, a line for each |
-| `found/` | what MusicBrainz and the others answered, one file for each artist, show and album (Rules, section 14) |
+| `found/` * | what MusicBrainz and the others answered, one file for each artist, show and album (Rules, section 14) |
 | `about/` * | texts about someone who has no folder of their own |
 | `templates/` * | the vault's own templates, if any |
 | `covers/` | covers and pictures in two sizes, each named by its first 16 digits |

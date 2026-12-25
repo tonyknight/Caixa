@@ -5,7 +5,7 @@ from __future__ import annotations
 import shlex
 from typing import Any, Iterable, Sequence
 
-from qaudio import ffmpeg, lookup, playlists
+from qaudio import describe, ffmpeg, lookup, playlists
 from qaudio import history as past
 from qaudio.importer import NOT_PLAYED, PROTECTED, Result
 from qaudio.purposes import Purpose
@@ -198,6 +198,14 @@ def looked_up(report: lookup.Report, vault: Vault) -> str:
     elif report.waiting:
         lines.append(f"The next import or scan asks again about {report.waiting:,}.")
     return "\n".join(lines) or "Nobody was found."
+
+
+def described(report: describe.Report) -> str:
+    lines = []
+    if report.written:
+        lines.append(f"{report.written:,} about.md {'file' if report.written == 1 else 'files'} written.")  # fmt: skip
+    lines += [f"{path} was left as it is: {why}." for path, why in report.failed]
+    return "".join(f"{line}\n" for line in lines)
 
 
 def _some_of(odd: dict[str, str]) -> list[tuple[str, str]]:
