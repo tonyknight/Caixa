@@ -71,7 +71,7 @@ Files: `columns.js`, `views.js`, `page.js`, `page.css`, `tests/browser/browse.te
 
 Verify: as T02
 
-- [ ] done
+- [x] done
 
 ### T04: The search box
 
