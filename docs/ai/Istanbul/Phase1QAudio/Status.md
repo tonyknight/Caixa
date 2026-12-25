@@ -6,10 +6,9 @@
 
 qaudio, an open source tool for the music and spoken word people keep: files them into vaults, each with a purpose of its own, and makes pages to search, read about and play them, with nothing running; it runs on its own, and Caixa will call it, as it calls qfoto for photos
 
-## In progress (1)
+## In progress (0)
 
-- **20261225-14-what-you-did-with-it** What you did with it [medium]
-  - checkboxes: 4/7
+_No tickets in progress._
 
 ## Blocked (6)
 
@@ -18,9 +17,9 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 - **20261225-18-several-vaults-in-one-player** Several vaults in one player [high]
   - depends on: 20261225-16-the-texts-templates-and-pictures, 20261225-17-shows-and-episodes (not yet marked blocked)
 - **20261225-19-the-service** The service [high]
-  - depends on: 20261225-14-what-you-did-with-it, 20261225-18-several-vaults-in-one-player (not yet marked blocked)
+  - depends on: 20261225-18-several-vaults-in-one-player (not yet marked blocked)
 - **20261225-20-the-command-and-the-questions** The command and the questions [medium]
-  - depends on: 20261225-14-what-you-did-with-it, 20261225-16-the-texts-templates-and-pictures, 20261225-18-several-vaults-in-one-player (not yet marked blocked)
+  - depends on: 20261225-16-the-texts-templates-and-pictures, 20261225-18-several-vaults-in-one-player (not yet marked blocked)
 - **20261225-21-every-mode-end-to-end** Every mode, end to end [medium]
   - depends on: 20261225-19-the-service, 20261225-20-the-command-and-the-questions (not yet marked blocked)
 - **20261225-22-documentation-the-testing-guide-and-the** Documentation, the testing guide and the completion report [medium]
@@ -31,7 +30,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 - **20261225-15-the-sources-and-the-matching** The sources and the matching [high]
 - **20261225-17-shows-and-episodes** Shows and episodes [high]
 
-## Recently completed (last 10 of 13)
+## Recently completed (last 10 of 14)
 
 - **20261225-01-a-place-of-its-own-for-qaudio** A place of its own for qaudio (closed 2026-12-25)
 - **20261225-02-made-up-sounds-a-small-family-and-a-very-large** Made-up sounds: a small family and a very large vault (closed 2026-12-25)
@@ -46,5 +45,5 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 
 ## Stats
 
-- Total: 22 tickets · 13 done · 8 todo · 1 in-progress · 0 blocked
+- Total: 22 tickets · 14 done · 8 todo · 0 in-progress · 0 blocked
 - By type: 20 feature · 1 spike · 1 chore
