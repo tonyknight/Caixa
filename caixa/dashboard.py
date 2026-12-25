@@ -102,7 +102,12 @@ def names_waiting(box: Box) -> int:
     its sidebar, in the Names to match view's tabs and under Needs you."""
     waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending' "
                          "AND source NOT IN ('friend', 'follower')")  # (they wait in Friends and Followers)
-    return int(waiting[0][0]) if waiting else 0
+    from caixa.identities.names import close_in_photos
+
+    if not waiting:
+        return 0
+    with box.master(read_only=True) as master:
+        return int(waiting[0][0]) + len(close_in_photos(master))
 
 
 def needs(box: Box) -> list[dict[str, Any]]:

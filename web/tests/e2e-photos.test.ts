@@ -1,10 +1,10 @@
 // The photo gallery at Caixa's own address, in a real browser against the real worker: photos, map,
 // search and detail view work under the policy it is served with, and albums can be changed there.
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { buildPhotos, canRun, playwright, startCaixa, type Running } from './e2e-support.ts'
+import { buildPhotos, canRun, playwright, shot, startCaixa, type Running } from './e2e-support.ts'
 
 const run = canRun && playwright() ? describe : describe.skip
 
@@ -15,7 +15,12 @@ run('the photo gallery, in a browser', () => {
     running = await startCaixa()
     const photos = buildPhotos(mkdtempSync(join(tmpdir(), 'caixa-photos-')))
     expect((await running.rpc('box.create', { path: join(running.work, 'Box'), name: 'Photo box', owner: 'Maria Costa' })).ok).toBe(true)
-    const started = await running.rpc('import.start', { collector: 'photos', source: photos })
+    await bringIn('photos', photos)
+  }, 180_000)
+  afterAll(async () => { await running?.stop() })
+
+  async function bringIn(collector: string, source: string) {
+    const started = await running.rpc('import.start', { collector, source })
     expect(started.ok, JSON.stringify(started)).toBe(true)
     let job
     for (let i = 0; i < 600; i++) {
@@ -24,11 +29,10 @@ run('the photo gallery, in a browser', () => {
       await new Promise(resolve => setTimeout(resolve, 200))
     }
     expect(job.status, JSON.stringify(job)).toBe('done')
-  }, 180_000)
-  afterAll(async () => { await running?.stop() })
+  }
 
   /** Open the gallery, and note everything the browser refuses or cannot do. */
-  async function open(work: (page: any, wrong: string[]) => Promise<void>) {
+  async function open(work: (page: any, wrong: string[]) => Promise<void>, at = 'Photos/index.html') {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await browser.newPage()
@@ -38,7 +42,7 @@ run('the photo gallery, in a browser', () => {
       page.on('console', (message: any) => { if (message.type() === 'error') wrong.push(message.text()) })
       page.on('requestfailed', (request: any) => { if (request.failure()?.errorText !== 'net::ERR_ABORTED') wrong.push(`${request.url()} ${request.failure()?.errorText}`) })
       page.on('response', (response: any) => { if (response.status() >= 400) wrong.push(`${response.status()} ${response.url()}`) })
-      await page.goto(`${running.link.replace(/\/$/, '')}/box/Photos/index.html`)
+      await page.goto(`${running.link.replace(/\/$/, '')}/box/${at}`)
       await work(page, wrong)
     } finally {
       await browser.close()
@@ -90,4 +94,25 @@ run('the photo gallery, in a browser', () => {
       expect(wrong).toEqual([])
     })
   }, 60_000)
+
+  it('asks whether two people with close names are one', async () => {
+    const chat = join(mkdtempSync(join(tmpdir(), 'caixa-chat-')), '_chat.txt')
+    writeFileSync(chat, '[04/07/2023, 10:00:00] Rosa Maria: Bom dia\n[04/07/2023, 10:01:00] Maria Costa: Bom dia, Rosa\n')
+    await bringIn('whatsapp', chat)
+    await open(async (page, wrong) => {
+      const row = page.locator('.names-grid .row', { hasText: 'See the photos' })
+      await row.getByRole('button', { name: 'Merge into Rosa Maria' }).waitFor()
+      expect(await row.locator('.nc').first().textContent()).toMatch(/^Rosa\d+ photos?See the photos$/)
+      await shot(page, 'names')
+      await row.getByRole('button', { name: 'Merge into Rosa Maria' }).click()
+      await row.getByText('Merged into Rosa Maria').waitFor()
+      await row.getByRole('button', { name: 'Undo' }).click()
+      await row.getByRole('button', { name: 'Keep apart' }).click()
+      await row.getByText('Kept apart').waitFor()
+      expect(wrong).toEqual([])
+    }, 'index.html#names')
+    const names = (await running.rpc('people.list', {})).result.people.map((person: any) => person.name)
+    expect(names).toContain('Rosa')
+    expect(names).toContain('Rosa Maria')
+  }, 90_000)
 })

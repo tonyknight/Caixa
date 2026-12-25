@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: qfoto says which nested tags name a person
 
@@ -76,7 +76,7 @@ A new identity that is only in the photos, and whose name is close to another's,
 
 **Verify:** `pytest -q tests/test_photos_names.py tests/test_identities_names.py tests/test_names_match_sure.py` and `pnpm exec vitest run tests/e2e-photos.test.ts`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

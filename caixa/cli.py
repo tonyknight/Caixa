@@ -156,7 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
     names = identity_commands.add_parser(
         "names", help="the names waiting for an identity, with their best match"
     )
-    names.add_argument("--source", choices=["author", "filename_tag"], help="only these names")
+    names.add_argument("--source", choices=["author", "filename_tag", "photo_person"], help="only these names")
     names.add_argument("--all", action="store_true", help="the decided names too")
     _box_argument(names)
     matching = identity_commands.add_parser("match", help="match a found name to an identity")
@@ -1042,7 +1042,7 @@ def _cmd_identities(args: argparse.Namespace) -> int:
             )  # fmt: skip
             status = "" if name["status"] == "pending" else f" [{name['status']}]"
             print(f"{name['id']:<5} {name['name']}  {name['source']}, "
-                  f"{_plural(name['items'], 'item')}{status}  {state}")  # fmt: skip
+                  f"{_plural(name['items'], 'photo' if name['source'] == 'photo_person' else 'item')}{status}  {state}")  # fmt: skip
         return 0
     if args.action == "cleanup":
         return _cmd_identities_cleanup(args)

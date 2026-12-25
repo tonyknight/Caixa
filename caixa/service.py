@@ -57,6 +57,7 @@ from caixa.mail import index as mail_index
 from caixa.mail import records as mail_records
 from caixa.mail import senders as mail_senders
 from caixa.mail import write as mail_write
+from caixa.identities.names import PHOTOS
 from caixa.photos import people as people_in_photos
 from caixa.state import State
 
@@ -2980,7 +2981,8 @@ class Service:
 
         box = self._require_box()
         with box.master(read_only=self.read_only) as master:
-            return {"names": list_names(master, source=source, status=None if every else "pending")}
+            names = list_names(master, source=source, status=None if every else "pending")
+        return {"names": people_in_photos.tell(box, names)}
 
     def _decide_name(
         self, found: int, decide: Callable[[Box, Any], Optional[list[Any]]]
@@ -3003,8 +3005,13 @@ class Service:
             link(master)  # (a tagged identity is linked to its social posts as the decisions stand)
             row = master.connection.execute("SELECT source FROM found_names WHERE id = ?", (found,)).fetchone()
             master.commit()
+            if row and str(row[0]) == PHOTOS:  # (kept like any name the owner gave, over a reset too)
+                owner_file.save(box, master)
+                undo.note_people_change(box)
         undo.note_moves(box, moves)
-        if self.batch_pages:
+        if row and str(row[0]) == PHOTOS:  # an identity merged, or kept: as such a change is
+            pending = self._redrawn("pages")["pending"]
+        elif self.batch_pages:
             pending = box.add_pending("pages")
             self._announce("pages.pending", pending)
         else:
@@ -3013,6 +3020,7 @@ class Service:
         with box.master(read_only=True) as master:
             source = str(row[0]) if row else None
             name = list_names(master, source=source, status=None, found_id=found)[0]
+        people_in_photos.tell(box, [name])
         return {"name": name, "moved": len(moves), "pending": pending}
 
     @method("identities.automatic")

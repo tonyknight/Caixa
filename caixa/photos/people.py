@@ -133,7 +133,7 @@ def take(box: Box) -> None:
         here = {fold(name) for someone in said for name in someone.names}
         _forget(master, [row for key, row in rows.items() if key not in here])
         for someone in said:
-            for name in someone.names:
+            for name in (" ".join(one.split()) for one in someone.names):
                 row = rows.get(fold(name))
                 if row is not None and (row["person_id"] is not None or row["decided_at"]):
                     continue
@@ -154,7 +154,7 @@ def take(box: Box) -> None:
                     "INSERT INTO found_names (name, normalized, source, status, person_id, created_at) "
                     "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (source, normalized) DO UPDATE "
                     "SET status = excluded.status, person_id = excluded.person_id",
-                    (" ".join(name.split()), fold(name), PHOTOS, "tag" if person is None else "matched", person, now),
+                    (name, fold(name), PHOTOS, "tag" if person is None else "matched", person, now),
                 )
                 rows[fold(name)] = {"person_id": person, "decided_at": None}
         master.commit()
@@ -249,6 +249,19 @@ def forget(box: Box) -> None:
     commands.write_people(photos.root(box), [], commands.Back(box.name, INDEX))
 
 
+def tell(box: Box, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Found names as Names to match shows them: one from the photos says in how many it is (`items`), and
+    leads to them (`gallery`, from the box)."""
+    if any(one["source"] == PHOTOS for one in found):
+        theirs = {fold(name): one for one in named(box) or [] for name in one.names}
+        for one in found:
+            someone = theirs.get(fold(one["name"])) if one["source"] == PHOTOS else None
+            if someone is not None:
+                one["items"] = someone.photos
+                one["gallery"] = f"{photos.FOLDER}/{someone.gallery}"
+    return found
+
+
 def _page(box: Box, name: str) -> Optional[str]:
     """An identity's page, from the library; None while there is none."""
     from caixa.documents.pages import person_page
@@ -257,4 +270,4 @@ def _page(box: Box, name: str) -> Optional[str]:
     return quote(f"../{page}", safe="/()") if (box.root / page).is_file() else None
 
 
-__all__ = ["INDEX", "follow", "forget", "named", "take", "write"]
+__all__ = ["INDEX", "follow", "forget", "named", "take", "tell", "write"]

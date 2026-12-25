@@ -125,6 +125,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .names-grid .undo { font:inherit; font-size:.78rem; border:0; background:transparent; color:var(--link); text-decoration:underline; cursor:pointer; margin-left:.4rem; }
 .names-grid .pick { display:flex; flex-direction:column; gap:.4rem; }
 .names-grid .go { align-self:flex-start; font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
+.names-grid .go.apart { background:var(--card); color:var(--fg); border-color:var(--line); }
 .names-grid input { font:inherit; font-size:.85rem; padding:.4rem .6rem; border:1px solid var(--line); border-radius:.6rem; background:var(--card); color:var(--fg); width:100%; box-sizing:border-box; }
 .names-grid .options { border:1px solid var(--line); border-radius:.6rem; overflow:hidden; }
 .names-grid .options button { display:flex; width:100%; gap:.6rem; text-align:left; font:inherit; font-size:.82rem; padding:.4rem .6rem; border:0; border-top:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
@@ -242,7 +243,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 {% if mail_more %}<p class="more">Showing the newest {{ mail_shown }} of {{ mail_more.total }} mail conversations. All of them are here when this page is open with scripts on.</p>{% endif %}
 </section>
 {% if names_count %}<section class="list" id="names" aria-label="Names to match" data-served hidden><h2>Names waiting for an identity</h2>
-<p class="lead">Every name an import finds, a handle or a document's author, is matched to an identity or made into a new one. Type a few letters to pick an existing identity and merge into it, or to create a new one. A match is remembered, so later imports link it by themselves.</p>
+<p class="lead">Every name an import finds, a handle or a document's author, is matched to an identity or made into a new one. Type a few letters to pick an existing identity and merge into it, or to create a new one. A match is remembered, so later imports link it by themselves. Someone in your photos is an identity already, and waits here only when the name is close to another’s.</p>
 <div class="names-body"></div>
 </section>
 {% endif %}
