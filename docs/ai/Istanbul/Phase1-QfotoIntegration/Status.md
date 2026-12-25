@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-12-choose-another-face** Choose another face [medium]
-  - checkboxes: 1/6
+  - checkboxes: 2/6
 
 ## Blocked (2)
 

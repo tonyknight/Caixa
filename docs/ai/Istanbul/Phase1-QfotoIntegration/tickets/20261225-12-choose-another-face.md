@@ -54,7 +54,7 @@ Table `faces` (version 13); `photos.faces` lists someone's faces, `photos.face.c
 
 **Verify:** `pytest -q tests/test_photos_faces.py tests/test_identities_schema.py tests/test_owner.py tests/test_reset.py`
 
-- [ ] done
+- [x] done
 
 ### T03: Choose another, on the page
 

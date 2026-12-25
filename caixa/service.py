@@ -671,6 +671,38 @@ class Service:
             status, said = commands.change_albums(photos.root(box), json.dumps(asked).encode("utf-8"))
         return {"status": status, "answer": said}
 
+    @method("photos.faces")
+    def photos_faces(self, person: int) -> dict[str, Any]:
+        """The faces of a person in the photos, the largest first, to choose the one that stands for them:
+        `{faces: [{file, photo, name, label}], chosen: {photo, name} or null, initials}` (files from the
+        box; `photo` is the photo's lasting mark)."""
+        box = self._require_box()
+        with box.master(read_only=True) as master:
+            name = next((p.name for p in master.people() if p.id == person), None)
+        if name is None:
+            raise ServiceError("not_found", f"There is no person {person}.")
+        return people_in_photos.faces_of(box, name)
+
+    @method("photos.face.choose", write=True)
+    def photos_face_choose(
+        self, person: int, photo: Optional[str] = None, name: Optional[str] = None, initials: bool = False
+    ) -> dict[str, Any]:
+        """Choose the face that stands for a person: the one that has this `name` in this `photo` (both as
+        `photos.faces` gives them), their `initials`, or, with nothing given, the largest again."""
+        box = self._require_box()
+        given = self.photos_faces(person)["faces"]
+        if photo is not None and not any(f["photo"] == photo and f["name"] == name for f in given):
+            raise ServiceError("not_found", "That face is not in the photos any more. Choose another.")
+        with box.master() as master:
+            if photo is not None or initials:
+                master.choose_face(person, None if initials else (str(photo), str(name)))
+            else:
+                master.unchoose_face(person)
+            master.commit()
+            owner_file.save(box, master)
+        undo.note_people_change(box)
+        return {"job": self._redraw("pages"), "pending": box.pending()}
+
     def _look_after_photos(self, job: str) -> dict[str, Any]:
         box = self._require_box()
         if not photos.there(box):

@@ -393,6 +393,26 @@ class Master:
             )
         self._db.execute("UPDATE people SET name = ? WHERE id = ?", (clean, person_id))
 
+    def faces(self) -> dict[int, Optional[tuple[str, str]]]:
+        """The faces the owner chose: `{person: (the photo's mark, the name it has there)}`, or None where
+        initials are wanted."""
+        return {
+            int(r[0]): (str(r[1]), str(r[2])) if r[1] else None
+            for r in self._db.execute("SELECT person_id, photo, name FROM faces")
+        }
+
+    def choose_face(self, person_id: int, face: Optional[tuple[str, str]]) -> None:
+        """Keep this face for someone, or (None) their initials."""
+        photo, name = face or (None, None)
+        self._db.execute(
+            "INSERT OR REPLACE INTO faces (person_id, photo, name, chosen_at) VALUES (?, ?, ?, ?)",
+            (person_id, photo, name, _now()),
+        )
+
+    def unchoose_face(self, person_id: int) -> None:
+        """The largest face again."""
+        self._db.execute("DELETE FROM faces WHERE person_id = ?", (person_id,))
+
     def merge_people(self, source_id: int, target_id: int) -> int:
         """Fold one person into another: aliases and items move, the source is removed.
 
@@ -437,6 +457,9 @@ class Master:
         )
         self._db.execute(  # so do the documents' authors that were theirs
             "UPDATE authors SET person_id = ? WHERE person_id = ?", (target_id, source_id)
+        )
+        self._db.execute(  # the one who stays keeps the face chosen for them, or takes the other's
+            "UPDATE OR IGNORE faces SET person_id = ? WHERE person_id = ?", (target_id, source_id)
         )
         if source["category"]:  # the one who stays keeps theirs, or takes the other's
             self._db.execute(

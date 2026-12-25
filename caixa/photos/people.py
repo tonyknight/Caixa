@@ -12,7 +12,7 @@ they decided about has both of the owner's hand (`caixa.identities.names`).
 `write` tells the library who is who: `Photos/.qfoto/people.yaml` holds each identity that is in the photos,
 with one name, its other names and its page, and the gallery's way back to the box.
 
-`faces` is the picture that stands for each identity: their largest face (D16).
+`faces` is the picture that stands for each identity: the face the owner chose, or the largest (D16).
 
 `on_pages` is what an identity's page and tile show of their photos (D14, D15): the latest as qfoto's own
 thumbnails, a link to all of them, and one entry for each day, which leads to that day's.
@@ -24,6 +24,7 @@ import sqlite3
 import traceback
 from collections import defaultdict
 from datetime import datetime, timezone
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, Iterable, Optional
 from urllib.parse import quote
 
@@ -35,21 +36,21 @@ from caixa.identities.names import PHOTOS, only_in_photos
 from caixa.master import SORTED, Master
 
 if TYPE_CHECKING:
-    from qfoto.commands import Someone
+    from qfoto.commands import Face, Someone
 
 INDEX = "../index.html"  # the box's, as the gallery links to it
 #: What a level of a nested tag may be, to say the category of a person new to the box.
 _CATEGORIES = {fold(name): key for key, name in SORTED.items()} | {"unrecognized": "unrecognized"}
 
 
-def named(box: Box) -> Optional[list["Someone"]]:
+def named(box: Box, all_faces: bool = False) -> Optional[list["Someone"]]:
     """Everyone the photos name; None when there are none, or they cannot be asked."""
     if not photos.there(box) or requirements.missing(["qfoto"]):
         return None
     from qfoto import commands
 
     try:
-        return commands.people(photos.root(box))
+        return commands.people(photos.root(box), None if all_faces else 12)
     except (commands.QfotoError, OSError):
         return None
 
@@ -281,22 +282,66 @@ def _whose(box: Box) -> dict[str, str]:
         )
 
 
-def faces(box: Box) -> dict[str, str]:
-    """`{an identity's name: the picture of their face}`, from the box: the largest one."""
-    said = named(box)
+def _cut(box: Box, all_of_them: bool = False) -> dict[str, list["Face"]]:
+    """`{an identity's name: their faces}`, the largest first: a few of each, or every one."""
+    said = named(box, all_of_them)
     if not said:
         return {}
     try:
         whose = _whose(box)
     except sqlite3.Error:  # an older database, before the photos
         return {}
-    largest: dict[str, tuple[int, str]] = {}
+    found: dict[str, dict[tuple[str, str], Face]] = defaultdict(dict)
     for one in said:
         name = next((whose[fold(n)] for n in one.names if fold(n) in whose), None)
-        if name is not None and one.faces:
-            face = (one.faces[0].pixels, f"{photos.FOLDER}/{one.faces[0].file}")
-            largest[name] = max(largest.get(name, face), face, key=lambda each: each[0])
-    return {name: file for name, (_, file) in largest.items() if (box.root / file).is_file()}
+        for face in one.faces if name is not None else ():
+            found[str(name)].setdefault((face.mark, face.name), face)  # (in two folders, when two tags name them)
+    return {name: sorted(cuts.values(), key=lambda face: -face.pixels) for name, cuts in found.items()}
+
+
+def _chosen(box: Box) -> dict[str, Optional[tuple[str, str]]]:
+    """The faces the owner chose, by the identity's name (`Master.faces`)."""
+    try:
+        with box.master(read_only=True) as master:
+            known = {person.id: person.name for person in master.people()}
+            return {known[person]: face for person, face in master.faces().items()}
+    except (OSError, sqlite3.Error):  # an older database, opened read-only
+        return {}
+
+
+def faces(box: Box) -> dict[str, str]:
+    """`{an identity's name: the picture of their face}`, from the box: the one the owner chose, or the
+    largest. Nothing for whoever has none, or is to be shown by their initials."""
+    if not photos.there(box):
+        return {}
+    chosen = _chosen(box)
+    found = {}
+    for name, cuts in _cut(box, any(chosen.values())).items():
+        if name in chosen and chosen[name] is None:
+            continue
+        # (One that was chosen and is gone from the photos: the largest, until it is back.)
+        for face in sorted(cuts, key=lambda face: (face.mark, face.name) != chosen.get(name)):
+            file = f"{photos.FOLDER}/{face.file}"
+            if (box.root / file).is_file():
+                found[name] = file
+                break
+    return found
+
+
+def faces_of(box: Box, name: str) -> dict[str, Any]:
+    """Every face of an identity to choose from, the largest first, and which is chosen: `photo` and `name`
+    of one, `initials`, or neither (the largest)."""
+    chosen = _chosen(box)
+    mine = chosen.get(name)
+    return {
+        "faces": [
+            {"file": f"{photos.FOLDER}/{face.file}", "photo": face.mark, "name": face.name,
+             "label": PurePosixPath(face.file).stem}
+            for face in _cut(box, True).get(name, [])
+        ],
+        "chosen": {"photo": mine[0], "name": mine[1]} if mine else None,
+        "initials": name in chosen and mine is None,
+    }  # fmt: skip
 
 
 def on_pages(box: Box) -> dict[str, dict[str, Any]]:
@@ -353,4 +398,4 @@ def _page(box: Box, name: str) -> Optional[str]:
     return quote(f"../{page}", safe="/()") if (box.root / page).is_file() else None
 
 
-__all__ = ["INDEX", "faces", "follow", "forget", "named", "on_pages", "take", "tell", "write"]
+__all__ = ["INDEX", "faces", "faces_of", "follow", "forget", "named", "on_pages", "take", "tell", "write"]

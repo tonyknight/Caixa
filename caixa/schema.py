@@ -571,6 +571,18 @@ COMMIT;
 PRAGMA foreign_keys = ON;
 """
 
+# The face the owner chose for someone, kept by the photo's lasting mark and the name it has there; with
+# neither, their initials are wanted. Without a row, the largest face is shown (Phase1-QfotoIntegration, D16).
+MIGRATION_13 = """
+CREATE TABLE faces (
+    person_id INTEGER PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    photo TEXT,
+    name TEXT,
+    chosen_at TEXT NOT NULL,
+    CHECK ((photo IS NULL) = (name IS NULL))
+);
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -584,6 +596,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (10, MIGRATION_10),
     (11, MIGRATION_11),
     (12, MIGRATION_12),
+    (13, MIGRATION_13),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
 MIN_READ_VERSION = 10
