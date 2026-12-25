@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 Three layers: where things are in a file (`sound`, `mpeg`), what its tags say under their own names (`raw`), and what qaudio makes of that (`tags`, with `dates` and the guests of `names`).
 
@@ -65,7 +65,7 @@ Files: `src/qaudio/tags.py`, `dates.py`, `names.py`, `ffmpeg.py`, `tests/test_ta
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

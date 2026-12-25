@@ -380,7 +380,7 @@ their own that say the same.
 | `cx_isrc` | `TSRC` | `----:ISRC` | `ISRC` |
 | `cx_bpm` | `TBPM` | `tmpo` | `BPM` |
 | `cx_stars` | `POPM` | `----:RATING` | `RATING` |
-| `cx_date_released` | `TDRL`, `TDRC`, `TYER` | `©day` | `RELEASEDATE`, `DATE`, `YEAR` |
+| `cx_date_released` | `TDRL`, `TDRC`, `TYER` with `TDAT` | `©day` | `RELEASEDATE`, `DATE`, `YEAR` |
 | `cx_date_first_released` | `TDOR`, `TORY`, `TXXX:ORIGINALDATE`, `TXXX:ORIGINALYEAR` | `----:ORIGINALDATE`, `----:ORIGINALYEAR` | `ORIGINALDATE`, `ORIGINALYEAR` |
 | `cx_date_recorded` | `TDRC`, where `TDRL` is there too; `TXXX:RECORDINGDATE` | `----:RECORDINGDATE` | `RECORDINGDATE` |
 | `cx_date_broadcast` | `TXXX:BROADCASTDATE`, `TXXX:AIRDATE`; in a vault for spoken word also `TDRC`, `TDRL`, `TYER` | `----:BROADCASTDATE`; also `©day` | `BROADCASTDATE`; also `DATE` |
@@ -412,7 +412,7 @@ their own that say the same.
 | `station` | `TRSN`, `TXXX:STATION` | `tvnn`, `----:STATION` | `STATION`, `NETWORK` |
 
 `cx_genre` comes from `TCON`, `©gen` or `gnre`, `GENRE`; a tag that holds several with `;` or `/` between them gives several.
-`cx_lyrics` comes from `USLT` or `SYLT`, `©lyr`, `LYRICS`. A name's place in lists comes from `TSOP` and `TSO2`, `soar` and `soaa`,
+`cx_lyrics` comes from `SYLT` (which says when each line is sung) or `USLT`, `©lyr`, `LYRICS`. A name's place in lists comes from `TSOP` (`XSOP`) and `TSO2`, `soar` and `soaa`,
 `ARTISTSORT` and `ALBUMARTISTSORT`; and its MusicBrainz number from `MusicBrainz Artist Id` and `MusicBrainz Album Artist Id`.
 
 **Never read:** the name and account of the person who bought a song (`apID`, `ownr`, `atID`, `cnID` and the like in iTunes files).

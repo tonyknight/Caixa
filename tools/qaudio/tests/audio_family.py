@@ -94,6 +94,9 @@ def by_id3(*frames: Any, version: int = 4, old: bool = False) -> Callable[[Path]
             tags.add(frame)
         if version == 3:
             tags.update_to_v23()
+            for frame in frames:
+                if frame.FrameID == "TSOP":  # which mutagen leaves out, and other programs do not
+                    tags.add(frame)
         tags.save(path, v2_version=version, v1=2 if old else 0, v23_sep=None)
 
     return write

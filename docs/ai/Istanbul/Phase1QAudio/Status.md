@@ -9,7 +9,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 ## In progress (1)
 
 - **20261225-06-what-a-file-is-its-sound-and-its-tags** What a file is: its sound and its tags [high]
-  - checkboxes: 2/8
+  - checkboxes: 3/8
 
 ## Blocked (16)
 

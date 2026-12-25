@@ -84,7 +84,7 @@ name of the file does not change it. These are the bytes:
 | Inside | What is counted |
 |---|---|
 | MP3, AAC without a container, Monkey's Audio, Musepack, WavPack | everything after the ID3v2 tags in front and the zeros behind them, up to the tags at the end: ID3v1 (`TAG`, 128 bytes, and `TAG+`, 227), Lyrics3, APEv2 |
-| MP4 (AAC, Apple Lossless) | the chunks of the first audio track, in the order of the track's table (`stco` or `co64`, `stsc`, `stsz`) |
+| MP4 (AAC, Apple Lossless) | the chunks of the first audio track, in the order of the track's table (`stco` or `co64`, `stsc`, `stsz`); of a file in pieces, made for sending, all its `mdat` atoms |
 | FLAC | everything after the last metadata block, up to an ID3v1 tag at the end |
 | Ogg (Vorbis, Opus, FLAC, Speex) | the packets of the first stream after its header packets, one after the other |
 | WAV, AIFF | the `data` or `SSND` chunk, without its head |
@@ -111,7 +111,7 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **An episode's date** is when it was broadcast, else the date in its tags, else one in the title, else one in the file's name. A date in the title or the
   name that fits the tag's and says more is used: a tag that says `1942` and a file called `1942-06-17 The Last Boat`.
 - **In a title or a file's name** these are read as dates, when they stand by themselves: `1942-06-17` with `-`, `.`, `_` or a space between, `19420617`, `42-06-17`, `420617`, and
-  the American `06-17-1942` and `06-17-42`. Of two readings, the one whose year is not before 1920 is right. **Two digits for the year mean 1920 to 2019.** The date, and what
+  the American `06-17-1942` and `06-17-42`. **Two digits for the year mean 1920 to 2019.** Of two readings, the older is right: `12-06-30` is 1930-12-06, not 2012. The date, and what
   joined it to the rest, is left out of the title that is shown and filed: `42-06-17 The Last Boat` is *The Last Boat*.
 
 ## 6. Names of people, bands and shows
@@ -120,9 +120,11 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   as `and`. A name of signs alone is compared as it is. The same MusicBrainz number is the same name, however it is written.
 - **The name shown** is the owner's choice in `names.yaml`; else the way it is written most; of several, the one with more capitals and accents, then the first in the alphabet.
 - **Its place in lists** is what the tags say, when they do; else the name with `The`, `A` or `An` behind: `Paper Lanterns, The`.
-- **Guests** follow `feat.`, `ft.`, `featuring` or `with` in brackets, in the artist or the title, and `feat.`, `ft.` or `featuring` without. Several guests are divided at `,` and `&` only
+- **Guests** follow `feat.`, `ft.`, `featuring` or `with` in brackets, in the artist or the title, and `feat.`, `ft.` or `featuring` without. In a title, `with` has a guest
+  behind it only when it is written small and a name follows: *Salt (with Ana Reis)*, and not *Salt (With Strings)*. Several guests are divided at `,` and `&` only
   here, where they are a list. The words are left out of the title that is shown.
 - **A name with `&`, `,`, `/` or `and` in it is never cut**, unless the tag itself keeps several, or `names.yaml` says who they are.
+- **What only says that nothing is known** is no name: `Unknown Artist`, `Unknown Album`, `[unknown]`.
 - **What is only probably one** is listed for the owner and changes nothing: names of eight letters or more that differ in one letter, or in two from sixteen on; and `Prado, Rui` and `Rui Prado`.
 - **`names.yaml`:**
 
