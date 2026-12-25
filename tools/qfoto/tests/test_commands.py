@@ -78,6 +78,18 @@ def test_a_program_that_builds_on_qfoto(tmp_path: Path, family: Family) -> None:
         assert marks and marks <= {mark for (mark,) in library.database.execute(ask)}
 
 
+def test_nothing_is_made_without_exiftool(
+    tmp_path: Path, family: Family, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr("qfoto.exiftool.PLACES", ())
+    with pytest.raises(QfotoError, match="exiftool"):
+        commands.take_in(tmp_path / "photos", family.folder)
+    with pytest.raises(QfotoError, match="exiftool"):
+        commands.scan(tmp_path)
+    assert os.listdir(tmp_path) == []
+
+
 def test_what_a_library_holds(root: Path, family: Family) -> None:
     about = commands.about(root)
     dates = [one.taken for one in commands.take_in(root, family.folder, dry_run=True).outcomes]

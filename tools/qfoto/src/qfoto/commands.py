@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from qfoto import index, intake, streets, thumbnails
+from qfoto import exiftool, index, intake, streets, thumbnails
 from qfoto import people as people_file
 from qfoto import rebuild as again
 from qfoto import scan as scanning
@@ -68,6 +68,7 @@ def take_in(
             cancelled=cancelled,
             **({} if Library.exists(Path(root)) else settings),
         )
+    exiftool.find()  # before a library is made: without it there is nothing to put in one
     with _library(Path(root), settings) as library:
         return intake.take_in(
             *(library, source),
@@ -90,6 +91,7 @@ def scan(
     made of the photos there, and none is moved."""
     if not Path(root).is_dir():
         raise QfotoError(f"There is no folder {root}.")
+    exiftool.find()
     with _library(Path(root), settings) as library:
         return scanning.scan(library, workers=workers, progress=progress, cancelled=cancelled)
 

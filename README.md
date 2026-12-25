@@ -96,6 +96,7 @@ carried into Caixa as the converter for every conversation-like source:
 | Google Voice | a Takeout folder | calls, texts and voicemail audio |
 | iPhone voicemail | a backup's voicemail folder | optional transcription on your own computer |
 | Facebook and Instagram **posts** | "Download your information" JSON (the same export) | only your own photo and video posts, albums and stories; each picture filed once under `Social/`, with its date and place written inside; friends and tags matched to identities |
+| **Photos and videos** | a folder, with every folder inside it | copied into `Photos/` under the date each was taken (or moved, when asked), with a gallery that opens without Caixa; the work of **[qfoto](tools/qfoto/)**, an open tool of its own that comes with Caixa |
 
 What happens to an export: it is **read** into a common shape (conversations, people, messages,
 attachments, reactions); its **attachments are filed** under dated names next to the person; messages are
@@ -340,7 +341,7 @@ Check it worked:
 
 ```bash
 caixa --version         # caixa 0.5.1
-caixa collectors        # lists the collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail, PDF documents)
+caixa collectors        # lists the collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail, PDF documents, photos)
 ```
 
 Then start the browser interface:

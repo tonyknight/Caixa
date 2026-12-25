@@ -58,7 +58,7 @@ Preview, copy or move, progress, cancelling, workers, maps, and what is said whe
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_import.py tests/test_collector_contract.py tests/test_cli.py`
 
-- [ ] done
+- [x] done
 
 ### T03: The import screen's words
 
