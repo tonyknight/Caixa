@@ -60,7 +60,7 @@
       const album = store.album[row];
       const title = store.title(row);
       this.cover.replaceChildren(qaudio.picture(store.picture(store.cover(row)), album >= 0 ? store.albums.title[album] : title));
-      const link = page.address({ recording: store.mark(row) });
+      const link = page.address(store, { recording: store.mark(row) });
       this.cover.href = link;
       this.name.replaceChildren(make("a", { href: link, title }, title));
       this.by.replaceChildren(...page.links(store, store.who(row, store.said.centre)));

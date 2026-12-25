@@ -33,7 +33,7 @@ before(() => {
   songs = JSON.parse(python("-c", MAKE, folder));
   const read = reader(join(folder, "Audio/Music"));
   const said = read("manifest");
-  store = new qaudio.Store(said, "Music/");
+  store = new qaudio.Store(said, "Music");
   store.setNames(read("names"));
   store.setAlbums(read("albums"));
   for (const [number] of said.songs) store.add(read(`songs/${number}`));

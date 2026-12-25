@@ -8,13 +8,18 @@
   const REMEMBERED = 100; // songs that were played lately
   const STEPS = { music: [10, 10], speech: [15, 30] }; // seconds back and forward
   const SPEEDS = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+  const REMEDY = "The page's data can be made again with: qaudio scan";
   const TRIES = 3; // files that cannot be played, one after another, before it stops
 
   class Page {
-    constructor(said) {
-      this.said = said;
-      this.store = new qaudio.Store(said);
-      this.queue = new qaudio.Queue();
+    /** `stores`: the vaults; `title`: of the library, when there may be several; `gone`: what is to be said of those that are not there. */
+    constructor({ stores, title, gone }) {
+      Object.assign(this, { stores, library: title, gone });
+      for (const store of stores) store.queue = new qaudio.Queue();
+      const last = (store) => qaudio.remember(`sounded ${store.said.vault}`) ?? 0;
+      this.store = title ? null : stores[0]; // the vault that is in view; none when it is all of them
+      this.now = stores.reduce((one, other) => (last(other) > last(one) ? other : one)); // the one that sounds, or did: its queue goes on
+      this.state = {};
       this.places = new Map(); // an address -> how far it was scrolled
       this.blocks = [];
       this.failures = 0;
@@ -38,7 +43,7 @@
         changed: () => this.update(),
       });
       this.bar = new qaudio.Bar(this);
-      this.columns = new qaudio.Columns(this);
+      this.columns = new Map(); // of a vault: the three columns above its songs
       this.withQueue = false;
       this.coming = new qaudio.Coming(this);
       this.media = qaudio.media(this);
@@ -46,13 +51,12 @@
       this.middle = make("main.middle", { tabindex: "-1" });
       this.jumps = new qaudio.Letters();
       this.box = new qaudio.Box({
-        search: (q) => this.go({ ...(this.state.view && this.state.view !== "home" && { view: this.state.view, sort: this.state.sort }), q }),
+        search: (q) => this.go(this.store, { ...(this.state.view && this.state.view !== "home" && { view: this.state.view, sort: this.state.sort }), q }),
         take: (one) => this.take(one),
         picture: (one) => this.pictureOf(one),
       });
       this.notes = make("div.notes", { role: "status" });
-      this.side = make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, said.title),
-        make("ul", {}, qaudio.offered(said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(view === "home" ? {} : { view }), "data-view": view }, name)))), (this.names = make("ul.lists", { "aria-label": "Playlists" })));
+      this.side = this.sideOf();
       document.body.append(make("div.page", {}, this.side, make("header.bar", {}, this.box.element), this.middle, this.jumps.element, this.coming.element, this.bar.element), this.notes);
       this.middle.addEventListener("scroll", () => this.scrolled(), { passive: true });
       new ResizeObserver(() => this.place()).observe(this.middle);
@@ -76,67 +80,69 @@
       this.update();
     }
 
-    /** Read the vault: first everyone and the albums, which are drawn at once, then the recordings. */
-    async read() {
-      const { said, store } = this;
-      const at = (name, mark) => `${store.base}.qaudio/page/data/${name}.js?${mark}`;
-      const first = [qaudio.load(at("names", said.names)), qaudio.load(at("albums", said.albums))];
-      const lists = qaudio.load(at("playlists", said.playlists));
-      lists.catch(() => {});
-      const listening = said.listening.map(([number, mark]) => [number, qaudio.load(at(`listening/${number}`, mark))]);
-      for (const [, piece] of listening) piece.catch(() => {});
-      const pieces = said.songs.map(([number, mark]) => qaudio.load(at(`songs/${number}`, mark)));
-      for (const piece of pieces) piece.catch(() => {}); // (told of below, when it is its turn)
-      const [names, albums] = await Promise.all(first);
-      store.setNames(names);
-      store.setAlbums(albums);
-      this.follow();
-      for (const piece of pieces) store.add(await piece);
-      const place = new Map(said.songs.map(([number], k) => [number, k]));
-      for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
-      store.finish();
-      const episodes = `episodes ${said.vault}`;
-      if (said.play.go_on) store.speech = new qaudio.Speech(store, qaudio.remember(episodes), (changes) => qaudio.remember(episodes, { ...qaudio.remember(episodes), ...changes }));
-      this.search = new qaudio.Search(store);
-      const kept = `lists ${said.vault}`;
-      this.lists = this.search.lists = new qaudio.Lists(store, (await lists).lists, qaudio.remember(kept), (own) => qaudio.remember(kept, own));
-      this.lists.search = this.search;
-      this.lists.changed = () => this.listsChanged();
-      this.showLists();
-      this.box.suggestions = new qaudio.Suggestions(this.search);
-      this.restore();
-      this.remind();
-      for (const { query } of this.lists.all) if (query?.includes("lyrics:")) this.wantsLyrics(store, query);
-      this.follow(true);
-      // (not by title: that takes a fifth of a second at once, and is done for whoever asks for it)
-      const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
-      this.search.prepare([...this.box.suggestions.work, ...orders]);
-      root.dispatchEvent(new Event("qaudio ready"));
-      await this.readCredits(at, place);
+    /** What stands on the left: the views of the vault and its playlists; in a library so of each vault, beneath its name. */
+    sideOf() {
+      const lists = new Map(this.stores.map((store) => [store, make("ul.lists", { "aria-label": "Playlists" })]));
+      this.names = lists;
+      const views = (store, all) => all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, name)));
+      if (!this.library) {
+        const [store] = this.stores;
+        return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views(store, qaudio.offered(store.said))), lists.get(store));
+      }
+      this.parts = new Map(this.stores.map((store) => [store, make("li", {}, make("a.entry.of", { href: this.address(store, {}), "data-view": "home" }, store.folder), make("div.within", {}, make("ul", {}, views(store, qaudio.offered(store.said).filter(([view]) => view !== "home"))), lists.get(store)))]));
+      this.all = make("a.entry.of", { href: this.address(null, {}) }, "All vaults");
+      return make("nav.side", { "aria-label": "The vaults" }, make("p.vault", {}, this.library), make("ul.vaults", {}, make("li", {}, this.all), [...this.parts.values()]));
     }
 
-    /** What everyone else did, players and conductors: read when all else is there. */
-    async readCredits(at, place) {
-      const { store, said } = this;
-      for (const [number, mark] of said.credits) store.addCredits(place.get(number), await qaudio.load(at(`credits/${number}`, mark)));
-      this.search.forget("with");
-      const { artist, album, q, show, view, recording } = this.state;
-      if (said.credits.length && !view && (artist || album || show || recording || q?.includes("with:"))) this.follow(true);
-      root.dispatchEvent(new Event("qaudio everyone"));
+    /** Read a vault, once, when it is first looked at. */
+    open(store) {
+      const shown = () => !this.store || this.store === store;
+      return (store.opening ??= qaudio.read(store, {
+        first: () => shown() && this.follow(true),
+        whole: () => {
+          this.showLists(store);
+          this.restore(store);
+          this.remind(store);
+          for (const { query } of store.lists.all) if (query?.includes("lyrics:")) this.wantsLyrics(store, query);
+          if (shown()) this.follow(true);
+          root.dispatchEvent(new Event("qaudio ready"));
+        },
+        everyone: () => {
+          const { artist, album, q, show, view, recording } = this.state;
+          if (store.said.credits.length && shown() && !view && (artist || album || show || recording || q?.includes("with:"))) this.follow(true);
+          root.dispatchEvent(new Event("qaudio everyone"));
+        },
+      }).catch((error) => {
+        store.broken = error.message;
+        if (shown()) this.follow(true);
+        throw error;
+      }));
+    }
+
+    /** Begin: with what is asked for; then with the vault that sounded last, whose queue is there again. */
+    async begin() {
+      if (this.library) this.follow();
+      await this.openAll([this.store ?? this.now, ...(qaudio.remember(`sounded ${this.now.said.vault}`) ? [this.now] : [])]);
+    }
+
+    /** One after the other, so that the first is there soon. */
+    async openAll(stores) {
+      for (const store of stores) await this.open(store).catch((error) => console.error(error));
     }
 
     // --- playlists ---
 
     /** Their names, on the left. */
-    showLists() {
-      this.names.replaceChildren(...this.lists.all.map(({ title }) => make("li", {}, make("a.entry", { href: this.address({ playlist: title }), title }, title))));
+    showLists(store) {
+      this.names.get(store).replaceChildren(...store.lists.all.map(({ title }) => make("li", {}, make("a.entry", { href: this.address(store, { playlist: title }), title }, title))));
+      store.lists.changed = () => this.listsChanged(store);
       this.markSide();
     }
 
-    listsChanged() {
-      this.search.forget("playlist");
-      this.box.suggestions.forget("playlist");
-      this.showLists();
+    listsChanged(store) {
+      store.search.forget("playlist");
+      store.suggestions.forget("playlist");
+      this.showLists(store);
       const { playlist, view, q } = this.state;
       if (playlist || view === "playlists" || q?.includes("playlist:")) this.follow(true);
     }
@@ -147,30 +153,30 @@
     }
 
     /** Ask for a title, and make one: of recordings, or of a query. */
-    async makeList({ title = "New playlist", ...of }, show = false) {
-      const said = await qaudio.ask({ title: of.query ? "Save as a playlist" : "New playlist", text: of.query && "It keeps itself up to date: whatever matches the search is on it.", fields: [{ name: "title", label: "Name", value: this.lists.free(title), needed: true }], button: "Save" });
+    async makeList(store, { title = "New playlist", ...of }, show = false) {
+      const said = await qaudio.ask({ title: of.query ? "Save as a playlist" : "New playlist", text: of.query && "It keeps itself up to date: whatever matches the search is on it.", fields: [{ name: "title", label: "Name", value: store.lists.free(title), needed: true }], button: "Save" });
       if (!said?.title) return;
-      const list = this.lists.make(said.title, of);
-      if (show) this.go({ playlist: list.title });
+      const list = store.lists.make(said.title, of);
+      if (show) this.go(store, { playlist: list.title });
       else this.tell(`“${list.title}” is a playlist now.`);
     }
 
     /** Which one to add recordings to. */
-    addToList(rows, at) {
-      const those = this.lists.all.filter((list) => !list.query);
-      const add = (list) => (this.lists.add(list, rows), this.tell(`Added to “${list.title}”.`));
-      qaudio.menu([["New playlist …", () => this.makeList({ rows })], ...(those.length ? [null] : []), ...those.map((list) => [list.title, () => add(list)])], at);
+    addToList(store, rows, at) {
+      const those = store.lists.all.filter((list) => !list.query);
+      const add = (list) => (store.lists.add(list, rows), this.tell(`Added to “${list.title}”.`));
+      qaudio.menu([["New playlist …", () => this.makeList(store, { rows })], ...(those.length ? [null] : []), ...those.map((list) => [list.title, () => add(list)])], at);
     }
 
     // --- what is shown ---
 
-    /** The address of a view. */
-    address(state) {
-      return qaudio.place.write(state);
+    /** The address of a view of a vault; without a vault, of all of them. */
+    address(store, state) {
+      return qaudio.place.write({ ...(store?.folder && { vault: store.folder }), ...state });
     }
 
     albumAddress(store, album) {
-      return this.address(store.nameOf(album));
+      return this.address(store, store.nameOf(album));
     }
 
     albumLink(store, album) {
@@ -183,16 +189,16 @@
 
     /** Names as links, with commas between them. */
     links(store, names) {
-      return this.commas(names.map((name) => make("a", { href: this.address({ [store.said.centre]: store.names.name[name] }), tabindex: "-1" }, store.names.name[name])));
+      return this.commas(names.map((name) => make("a", { href: this.address(store, { [store.said.centre]: store.names.name[name] }), tabindex: "-1" }, store.names.name[name])));
     }
 
     /** The address of what shares a value: a genre, a year. */
-    asks(field, value) {
-      return this.address({ q: qaudio.query.write([qaudio.query.pair(field, value)]) });
+    asks(store, field, value) {
+      return this.address(store, { q: qaudio.query.write([qaudio.query.pair(field, value)]) });
     }
 
-    link(field, value) {
-      return make("a", { href: this.asks(field, value), tabindex: "-1" }, value);
+    link(store, field, value) {
+      return make("a", { href: this.asks(store, field, value), tabindex: "-1" }, value);
     }
 
     /** Back to what was shown before, but never out of the page. */
@@ -201,13 +207,26 @@
     }
 
     /** The recordings an address asks for. */
-    rows(state) {
-      return state.q ? this.search.find(qaudio.query.parse(state.q)) : this.store.order;
+    rows(store, state) {
+      return state.q ? store.search.find(qaudio.query.parse(state.q)) : store.order;
+    }
+
+    columnsOf(store) {
+      if (!this.columns.has(store)) this.columns.set(store, new qaudio.Columns(this, store));
+      return this.columns.get(store);
     }
 
     /** Go to a view, as a link does. */
-    go(state) {
-      root.location.hash = this.address(state);
+    go(store, state) {
+      root.location.hash = this.address(store, state);
+    }
+
+    /** What an address shows. */
+    view(state) {
+      const { store } = this;
+      if (!store) return state.vault ? { title: "", blocks: [make("div.nothing", {}, make("p", {}, `There is no vault “${state.vault}” here.`), make("a.button", { href: this.address(null, {}) }, "Show all vaults"))] } : qaudio.viewAll(this, state);
+      if (store.broken) return { title: "", blocks: [make("div.nothing", { role: "alert" }, make("p", {}, store.broken), make("p", {}, REMEDY))] };
+      return store.albums ? qaudio.view(this, store, state) : this.waiting();
     }
 
     /** The address changed. `again`: it is the same, and there is more to show. */
@@ -219,9 +238,12 @@
       if (!again) this.places.set(this.shows, this.top ?? 0);
       this.shows = address;
       this.state = state;
+      this.store = this.library ? (this.stores.find(({ folder }) => folder === state.vault) ?? null) : this.stores[0];
+      if (!again) this.openAll(this.store ? [this.store] : this.stores);
       this.box.show(state.q);
+      this.box.suggestions = this.store?.suggestions;
       const held = this.middle.contains(document.activeElement) && document.activeElement.dataset.hold;
-      const view = qaudio.view(this, this.store, state);
+      const view = this.view(state);
       this.blocks = [...view.blocks.filter((block) => block.place), ...(view.within ?? [])];
       this.middle.replaceChildren(...view.blocks.map((block) => block.element ?? block));
       this.jumps.show(view.letters); // (before anything is measured: they take some of the width)
@@ -238,28 +260,33 @@
 
     /** Mark on the left what is shown. */
     markSide() {
-      const { view, playlist } = this.state;
-      const now = view ?? (Object.keys(this.state).length ? "" : "home");
-      const list = playlist && this.lists?.named(playlist)?.title;
+      const { store } = this;
+      const { view, playlist, vault, ...asked } = this.state;
+      const now = view ?? (playlist || Object.keys(asked).length ? "" : "home");
+      const list = playlist && store?.lists?.named(playlist)?.title;
+      const mark = (entry, is) => (is ? entry.setAttribute("aria-current", "page") : entry.removeAttribute("aria-current"));
+      if (this.library) {
+        mark(this.all, !store && now === "home");
+        for (const [one, part] of this.parts) part.classList.toggle("open", one === store);
+      }
       for (const entry of this.side.querySelectorAll(".entry")) {
-        if (entry.dataset.view ? entry.dataset.view === now : entry.textContent === list) entry.setAttribute("aria-current", "page");
-        else entry.removeAttribute("aria-current");
+        if (entry === this.all) continue;
+        const here = !this.library || this.parts.get(store)?.contains(entry);
+        mark(entry, here && (entry.dataset.view ? entry.dataset.view === now : entry.textContent === list));
       }
     }
 
     /** Something was chosen while searching: open it, or play it where it belongs. */
-    take({ name, album, list, row }) {
-      const { store } = this;
-      if (list !== undefined) return this.go({ playlist: list });
-      if (name !== undefined) return this.go({ [store.said.centre]: store.names.name[name] });
-      if (album !== undefined) return this.go(store.nameOf(album));
+    take({ store = this.store, name, album, list, row }) {
+      if (list !== undefined) return this.go(store, { playlist: list });
+      if (name !== undefined) return this.go(store, { [store.said.centre]: store.names.name[name] });
+      if (album !== undefined) return this.go(store, store.nameOf(album));
       const rows = store.album[row] < 0 ? Uint32Array.of(row) : store.inAlbum.of(store.album[row]);
       this.play(store, rows, rows.indexOf(row), false);
     }
 
-    pictureOf({ name, album, list, row }) {
-      const { store } = this;
-      if (list !== undefined) return qaudio.pictureOfList(store, this.lists, this.lists.named(list));
+    pictureOf({ store = this.store, name, album, list, row }) {
+      if (list !== undefined) return qaudio.pictureOfList(store, store.lists, store.lists.named(list));
       if (name !== undefined) return store.portrait(name, ".round-one");
       if (album !== undefined) return qaudio.picture(store.picture(store.albums.cover[album]), store.albums.title[album]);
       return row !== undefined && qaudio.picture(store.picture(store.cover(row)), store.title(row));
@@ -281,8 +308,8 @@
       if (store.lyrics || !store.said.lyrics.pieces.length || !qaudio.query.parse(q).some(({ field }) => field === "lyrics")) return false;
       qaudio.readLyrics(store).then(
         () => {
-          for (const field of ["lyrics", "playlist"]) this.search.forget(field);
-          this.showLists();
+          for (const field of ["lyrics", "playlist"]) store.search.forget(field);
+          this.showLists(store);
           this.follow(true);
         },
         (error) => this.tell(error.message),
@@ -308,7 +335,7 @@
     name() {
       const song = this.current;
       const playing = song && this.player.playing;
-      root.document.title = playing ? [song.store.title(song.row), ...song.store.who(song.row, song.store.said.centre).slice(0, 1).map((name) => song.store.names.name[name])].join(" · ") : [this.title, this.said.title].filter(Boolean).join(" · ");
+      root.document.title = playing ? [song.store.title(song.row), ...song.store.who(song.row, song.store.said.centre).slice(0, 1).map((name) => song.store.names.name[name])].join(" · ") : [this.title, this.store?.said.title ?? this.library].filter(Boolean).join(" · ");
     }
 
     /** Say something for a few seconds. */
@@ -320,9 +347,14 @@
 
     // --- what plays ---
 
+    /** The queue of the vault that sounds. Each vault has its own, and keeps it when another one is listened to. */
+    get queue() {
+      return this.now.queue;
+    }
+
     /** What the queue holds, as `{ store, row }`. */
-    song(item) {
-      return item === undefined ? null : { store: this.store, row: item };
+    song(item, store = this.now) {
+      return item === undefined ? null : { store, row: item };
     }
 
     get current() {
@@ -353,15 +385,18 @@
 
     /** Play these, from one of them; `shuffled`, in an order of chance. */
     play(store, rows, at, shuffled) {
+      this.now = store;
       if (shuffled !== undefined || store.speech) this.queue.shuffled = Boolean(shuffled); // (for speech no button shows it)
       this.failures = 0;
       const first = this.queue.set(rows, at);
       if (first !== undefined) this.start(first);
     }
 
-    start(item) {
+    /** `from`: the second to begin at, if not where it belongs. */
+    start(item, from) {
       this.keepPlace();
-      this.player.play(this.sound(item));
+      const sound = this.sound(item);
+      this.player.play(from === undefined ? sound : { ...sound, from });
       this.shown();
     }
 
@@ -373,7 +408,8 @@
       this.media.said();
       for (const block of this.blocks) block.marked?.();
       this.coming.show(true);
-      this.keepQueue();
+      this.keepQueue(this.now);
+      qaudio.remember(`sounded ${this.now.said.vault}`, Date.now());
       this.update();
     }
 
@@ -381,11 +417,11 @@
 
     /** Whether what plays, or would, is speech; and whether it can be played slower and faster. */
     get talks() {
-      return Boolean((this.current?.store ?? this.store).said.play.go_on);
+      return Boolean(this.now.said.play.go_on);
     }
 
     get speeds() {
-      return Boolean((this.current?.store ?? this.store).said.play.speeds);
+      return Boolean(this.now.said.play.speeds);
     }
 
     /** Another one is at hand: after the last of the queue comes the show's next episode. */
@@ -402,19 +438,19 @@
       const { sounding } = this;
       if (!sounding?.store.speech) return;
       sounding.store.speech.note(sounding.row, 1, 1);
-      this.heard();
+      this.heard(sounding.store);
     }
 
     /** What was heard is something else now. */
-    heard() {
-      this.search?.forget("heard");
+    heard(store) {
+      store.search.forget("heard");
       for (const block of this.blocks) block.marked?.();
       this.player.changed();
     }
 
     markHeard(store, rows, heard) {
       store.speech.mark(rows, heard);
-      this.heard();
+      this.heard(store);
     }
 
     step(way) {
@@ -450,58 +486,64 @@
       this.counted = true;
       const { store, row } = current;
       store.playedAt(row);
-      this.search.forget("played");
+      store.search.forget("played");
       const mark = store.mark(row);
-      const before = qaudio.remember(`played ${this.said.vault}`) ?? [];
-      qaudio.remember(`played ${this.said.vault}`, [[mark, store.last[row]], ...before.filter(([one]) => one !== mark)].slice(0, REMEMBERED));
+      const before = qaudio.remember(`played ${store.said.vault}`) ?? [];
+      qaudio.remember(`played ${store.said.vault}`, [[mark, store.last[row]], ...before.filter(([one]) => one !== mark)].slice(0, REMEMBERED));
     }
 
     /** What this browser remembers of that. */
-    remind() {
-      const kept = qaudio.remember(`played ${this.said.vault}`) ?? [];
-      const { store } = this;
+    remind(store) {
+      const kept = qaudio.remember(`played ${store.said.vault}`) ?? [];
       const rows = store.findAll(kept.map(([mark]) => mark));
       kept.forEach(([, minute], k) => rows[k] >= 0 && store.playedAt(rows[k], minute));
     }
 
     // --- the queue ---
 
-    /** Its entries or their order are others now. */
-    queued() {
-      this.player.changed();
+    /** The entries of a vault's queue or their order are others now. */
+    queued(store) {
+      if (store === this.now) this.player.changed();
       this.coming.show();
-      this.keepQueue();
+      this.keepQueue(store);
       this.update();
     }
 
-    /** Put these after what plays, or at the end; when nothing is there, they begin to play. */
+    /** Put these after what plays, or at the end; when nothing is there, they begin to play. While another vault is
+     * listened to, they wait in the queue of their own. */
     addToQueue(store, rows, next) {
-      if (this.queue.size) {
-        this.queue[next ? "addNext" : "addLast"](rows);
-        this.queued();
-        const what = rows.length === 1 ? `“${store.title(rows[0])}”` : qaudio.count(rows.length, store.said.words.recording);
-        this.tell(next ? `${what} next` : `${what} at the end of the queue`);
-      } else this.play(store, rows);
+      const here = store === this.now;
+      if (here ? !store.queue.size : !this.queue.size) return this.play(store, rows);
+      const waits = store.queue.size === 0;
+      store.queue[next ? "addNext" : "addLast"](rows);
+      this.queued(store);
+      const what = rows.length === 1 ? `“${store.title(rows[0])}”` : qaudio.count(rows.length, store.said.words.recording);
+      const queue = here ? "the queue" : `the queue of ${store.said.title}`;
+      this.tell(waits ? `${what} in ${queue}` : next ? `${what} next${here ? "" : ` in ${queue}`}` : `${what} at the end of ${queue}`);
     }
 
-    playQueued(at) {
+    /** Play one of a queue. Back in a vault where one stopped, it goes on there. */
+    playQueued(store, at) {
+      const { mark, time } = (store !== this.now && at === store.queue.at && qaudio.remember(`place ${store.said.vault}`)) || {};
+      this.now = store;
       this.failures = 0;
-      this.start(this.queue.go(at));
+      const item = store.queue.go(at);
+      this.start(item, !store.speech && mark === store.mark(item) ? time : undefined);
     }
 
-    moveQueued(from, to) {
-      this.queue.move(from, to);
-      this.queued();
+    moveQueued(store, from, to) {
+      store.queue.move(from, to);
+      this.queued(store);
     }
 
-    unqueue(at) {
-      this.queue.remove(at);
-      this.queued();
+    unqueue(store, at) {
+      store.queue.remove(at);
+      this.queued(store);
     }
 
-    clearQueue() {
-      this.queue.clear();
-      this.queued();
+    clearQueue(store) {
+      store.queue.clear();
+      this.queued(store);
     }
 
     toggleQueue(on = !this.withQueue) {
@@ -524,20 +566,21 @@
         ["Play", one ? play : () => this.play(store, rows)],
         ["Play next", () => this.addToQueue(store, rows, true)],
         ["Play last", () => this.addToQueue(store, rows, false)],
-        ["Add to a playlist …", () => this.addToList(rows, at)],
+        ["Add to a playlist …", () => this.addToList(store, rows, at)],
         ...(remove ? [remove] : []),
         ...(speech ? [null] : []),
         ...(speech && one && store.place[row] ? [["From the beginning", () => (speech.anew(row), play())]] : []),
         ...(speech ? [[fresh ? "Mark as heard" : "Mark as not heard", () => this.markHeard(store, rows, fresh)]] : []),
         ...(more.length ? [null, ...more] : []),
-        ...(one ? [null, [`About this ${store.said.words.recording[0]} …`, () => qaudio.details(this, store, row)], [speech ? "Show it in its show" : store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address({ recording: store.mark(row) })]] : []),
-        ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address({ [store.said.centre]: store.names.name[name] })]]),
+        ...(one ? [null, [`About this ${store.said.words.recording[0]} …`, () => qaudio.details(this, store, row)], [speech ? "Show it in its show" : store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address(store, { recording: store.mark(row) })]] : []),
+        ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address(store, { [store.said.centre]: store.names.name[name] })]]),
       ], at);
     }
 
-    /** Remember what is in the queue, until the next visit: soon, as several changes often come at once. */
-    keepQueue() {
+    /** Remember what is in a queue, until the next visit: soon, as several changes often come at once. */
+    keepQueue(store) {
       clearTimeout(this.keeping);
+      this.changed = new Set([...(this.changed ?? []), store]);
       this.keeping = setTimeout(() => this.writeQueue(), 300);
       this.keepPlace();
     }
@@ -545,7 +588,8 @@
     writeQueue() {
       clearTimeout(this.keeping);
       this.keeping = undefined;
-      qaudio.remember(`queue ${this.said.vault}`, this.queue.keep((item) => this.store.mark(item), KEPT));
+      for (const store of this.changed) qaudio.remember(`queue ${store.said.vault}`, store.queue.keep((item) => store.mark(item), KEPT));
+      this.changed.clear();
     }
 
     /** And the place in what plays; of speech, in every episode. */
@@ -553,18 +597,18 @@
       const { sounding, player } = this;
       if (!sounding || !player.ready) return;
       const { store, row } = sounding;
-      if (!store.speech) return qaudio.remember(`place ${this.said.vault}`, { mark: store.mark(row), time: Math.floor(player.time) });
-      if (store.speech.note(row, player.time, player.length)) this.heard();
+      if (!store.speech) return qaudio.remember(`place ${store.said.vault}`, { mark: store.mark(row), time: Math.floor(player.time) });
+      if (store.speech.note(row, player.time, player.length)) this.heard(store);
     }
 
     /** What was in the queue the last time, and the place in the song. Nothing plays until it is asked to. */
-    restore() {
-      const kept = qaudio.remember(`queue ${this.said.vault}`);
-      if (!kept?.items?.length || this.queue.size) return;
-      const place = qaudio.remember(`place ${this.said.vault}`);
-      this.queue.restore(kept, this.store.findAll(kept.items));
+    restore(store) {
+      const kept = qaudio.remember(`queue ${store.said.vault}`);
+      if (!kept?.items?.length || store.queue.size) return;
+      const place = qaudio.remember(`place ${store.said.vault}`);
+      store.queue.restore(kept, store.findAll(kept.items));
       const { current } = this;
-      if (!current) return;
+      if (!current || store !== this.now) return this.coming.show();
       const sound = this.sound(this.queue.current);
       this.player.show(!current.store.speech && place?.mark === current.store.mark(current.row) ? { ...sound, from: place.time } : sound);
       this.sounding = current;
@@ -586,7 +630,10 @@
     toggle() {
       if (this.player.item) this.player.toggle();
       else if (this.current) this.start(this.queue.current);
-      else if (this.store.whole && this.store.count) this.play(this.store, this.store.order);
+      else {
+        const store = this.store ?? this.now;
+        if (store.whole && store.count) this.play(store, store.order);
+      }
     }
 
     next() {
@@ -602,12 +649,12 @@
 
     shuffle() {
       this.queue.shuffle();
-      this.queued();
+      this.queued(this.now);
     }
 
     repeat() {
       this.queue.repeat = { off: "all", all: "one", one: "off" }[this.queue.repeat];
-      this.queued();
+      this.queued(this.now);
     }
 
     setVolume(volume) {
@@ -634,19 +681,16 @@
     }
   }
 
-  function sorry(message) {
-    document.body.append(make("div.nothing", { role: "alert" }, make("p", {}, message), make("p", {}, "The page's data can be made again with: qaudio scan")));
-  }
-
   async function begin() {
     try {
-      const said = await qaudio.load(".qaudio/page/data/manifest.js");
-      qaudio.page = new Page(said);
-      await qaudio.page.read();
+      const found = await qaudio.vaults(document.documentElement.hasAttribute("data-library"));
+      if (!found.stores.length) throw new Error(found.gone.join(" ") || "There is no vault here.");
+      qaudio.page = new Page(found);
     } catch (error) {
-      sorry(error.message);
+      document.body.append(make("div.nothing", { role: "alert" }, make("p", {}, error.message), make("p", {}, REMEDY)));
       throw error;
     }
+    await qaudio.page.begin();
   }
 
   begin();

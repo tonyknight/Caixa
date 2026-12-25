@@ -34,7 +34,7 @@
     const people = new Map();
     for (const { name: who, role, detail } of store.credits(row)) {
       if (!people.has(role)) people.set(role, []);
-      people.get(role).push([make("a", { href: page.address({ [store.said.centre]: store.names.name[who] }) }, store.names.name[who]), detail && ` (${detail})`]);
+      people.get(role).push([make("a", { href: page.address(store, { [store.said.centre]: store.names.name[who] }) }, store.names.name[who]), detail && ` (${detail})`]);
     }
     const lines = { artist: "Artist", guest: "Guest", show: "Show" };
     const sound = [kind(said.sound_kind), said.bit_rate && `${Math.round(said.bit_rate / 1000)} kbit/s`, said.sample_rate && `${said.sample_rate / 1000} kHz`, said.bit_depth && `${said.bit_depth} bits`, channels[said.channels] ?? (said.channels && `${said.channels} channels`)];
@@ -46,7 +46,7 @@
         ["Track", of(store.track[row], said.cx_track_count)], ["Disc", (said.cx_disc_count > 1 || store.disc[row] > 1) && of(store.disc[row], said.cx_disc_count)],
         ["Date", !said.cx_date_released && !said.cx_date_broadcast && !said.cx_date_first_released && !said.cx_date_recorded && qaudio.day(store.date[row])],
         date("cx_date_broadcast"), date("cx_date_first_released"), date("cx_date_released"), date("cx_date_recorded"), date("cx_date_purchased"),
-        ["Genre", page.commas(store.genres.list[store.genre[row]].map((genre) => page.link("genre", genre)))],
+        ["Genre", page.commas(store.genres.list[store.genre[row]].map((genre) => page.link(store, "genre", genre)))],
         text("cx_subtitle"), text("cx_grouping"), text("cx_language"), text("cx_bpm"), text("cx_isrc"), text("cx_description"), text("cx_comment"),
       ]],
       ["Listening", [
@@ -88,7 +88,7 @@
 
   /** Read the words of every song, once, for `lyrics:` in the search. */
   qaudio.readLyrics = (store) =>
-    (store.reading ??= (async () => {
+    (store.readingLyrics ??= (async () => {
       const rows = new Map();
       store.id.forEach((id, row) => rows.set(id, row));
       const found = new Map();

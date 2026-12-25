@@ -93,10 +93,10 @@ test("made from songs, ordered, and saved as a file that the vault then has", as
   assert.equal(download.suggestedFilename(), "Harbour.json");
   put("Harbour.json", readFileSync(await download.path(), "utf8"));
   await page.reload();
-  await page.waitForFunction(() => qaudio.page.lists);
+  await page.waitForFunction(() => qaudio.page.store.lists);
   assert.deepEqual(await names(page), [c, d, e, a]);
   assert.equal(await page.locator(".unsaved").count(), 0); // it is the vault's now
-  assert.deepEqual(await page.evaluate(() => qaudio.page.lists.own), []);
+  assert.deepEqual(await page.evaluate(() => qaudio.page.store.lists.own), []);
   assert.deepEqual(page.complaints, []);
 });
 
@@ -124,11 +124,11 @@ test("a search is a playlist that keeps itself up to date", async () => {
   await page.locator(".actions").getByRole("button", { name: "Save" }).click();
   await ask(page, { Name: "Seventies" }, "Save");
   await page.locator(".unsaved").waitFor();
-  const many = await page.evaluate(() => qaudio.page.search.find(qaudio.query.parse("year:1970..1979")).length);
+  const many = await page.evaluate(() => qaudio.page.store.search.find(qaudio.query.parse("year:1970..1979")).length);
   assert.equal(await page.locator(".list").getAttribute("aria-rowcount"), String(many));
   await page.goto(`${made.address}#q=${encodeURIComponent("playlist:Seventies year:1975")}`);
   await page.locator(".list").waitFor();
-  const own = await page.evaluate(() => qaudio.page.search.find(qaudio.query.parse("year:1975")).length);
+  const own = await page.evaluate(() => qaudio.page.store.search.find(qaudio.query.parse("year:1975")).length);
   assert.equal(await page.locator(".list").getAttribute("aria-rowcount"), String(own));
   // all of them, and gone
   await page.goto(`${made.address}#view=playlists`);
@@ -147,5 +147,5 @@ test("the queue is saved as one", async () => {
   await page.locator(".coming").getByRole("button", { name: "Save", exact: true }).click();
   await ask(page, { Name: "This evening" }, "Save");
   await page.getByText("“This evening” is a playlist now.").waitFor();
-  assert.equal(await page.evaluate(() => qaudio.page.lists.named("This evening").items.length), 7);
+  assert.equal(await page.evaluate(() => qaudio.page.store.lists.named("This evening").items.length), 7);
 });

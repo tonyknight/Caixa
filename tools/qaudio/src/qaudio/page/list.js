@@ -15,12 +15,12 @@
     artist: { title: "Artist", wide: "minmax(0, 3fr)", least: 620, cell: (store, row, page) => page.links(store, store.who(row, "artist")) },
     show: { title: "Show", wide: "minmax(0, 3fr)", least: 620, cell: (store, row, page) => page.links(store, store.who(row, "show")) },
     album: { title: "Album", wide: "minmax(0, 3fr)", least: 800, cell: (store, row, page) => store.album[row] >= 0 && page.albumLink(store, store.album[row]) },
-    year: { title: "Year", wide: "3.4rem", right: true, least: 700, cell: (store, row, page) => store.date[row] >= 10000 && page.link("year", String(Math.floor(store.date[row] / 10000))) },
-    genre: { title: "Genre", wide: "minmax(0, 2fr)", least: 940, cell: (store, row, page) => page.commas(store.genres.list[store.genre[row]].map((genre) => page.link("genre", genre))) },
+    year: { title: "Year", wide: "3.4rem", right: true, least: 700, cell: (store, row, page) => store.date[row] >= 10000 && page.link(store, "year", String(Math.floor(store.date[row] / 10000))) },
+    genre: { title: "Genre", wide: "minmax(0, 2fr)", least: 940, cell: (store, row, page) => page.commas(store.genres.list[store.genre[row]].map((genre) => page.link(store, "genre", genre))) },
     date: { title: "Date", wide: "9rem", least: 560, cell: (store, row) => qaudio.day(store.date[row]) },
     length: { title: "Length", wide: "4rem", right: true, cell: (store, row) => qaudio.time(store.length[row]) },
     plays: { title: "Plays", wide: "3.4rem", right: true, least: 520, told: true, cell: (store, row) => store.plays[row] > 0 && qaudio.number(store.plays[row]) },
-    station: { title: "Station", wide: "6rem", least: 900, cell: (store, row, page) => page.commas(store.who(row, "station").map((name) => page.link("station", store.names.name[name]))) },
+    station: { title: "Station", wide: "6rem", least: 900, cell: (store, row, page) => page.commas(store.who(row, "station").map((name) => page.link(store, "station", store.names.name[name]))) },
     heard: { title: "Heard", wide: "6rem", least: 480, cell: (store, row) => store.speech?.left(row) || (store.heard[row] > 0 && make("span.given", { role: "img", "aria-label": "Heard" }, "✓")) },
     stars: { title: "Stars", wide: "4.6rem", least: 860, told: true, cell: (store, row) => stars(store.stars[row]) },
   };
@@ -81,7 +81,7 @@
       const sorted = by === column && (back ? "descending" : "ascending");
       const [first, then] = told ? [`-${column}`, column] : [column, `-${column}`];
       const next = by !== column ? first : this.sort === first ? then : undefined;
-      const inside = this.sort === undefined ? title : make("button", { type: "button", "data-hold": column, onclick: () => this.page.go({ ...this.page.state, sort: next }) }, title);
+      const inside = this.sort === undefined ? title : make("button", { type: "button", "data-hold": column, onclick: () => this.page.go(this.store, { ...this.page.state, sort: next }) }, title);
       return make(`span${right ? ".right" : ""}`, { role: "columnheader", "aria-sort": sorted }, inside);
     }
 

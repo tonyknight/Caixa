@@ -48,7 +48,7 @@ test("songs by their words, which are read then", async () => {
   await page.locator(".list .song[id]").first().waitFor();
   assert.equal(await page.locator(".list .song[id] .title .name").first().textContent(), title);
   assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), `“${title} over and”`);
-  const [found, all] = await page.evaluate((word) => [qaudio.page.search.find(qaudio.query.parse(`lyrics:${word}`)).length, qaudio.page.search.find(qaudio.query.parse("lyrics:over")).length], word);
+  const [found, all] = await page.evaluate((word) => [qaudio.page.store.search.find(qaudio.query.parse(`lyrics:${word}`)).length, qaudio.page.store.search.find(qaudio.query.parse("lyrics:over")).length], word);
   assert.ok(found >= 1 && found < all);
   assert.equal(all, 120); // every tenth has some
   await about(page, 0);

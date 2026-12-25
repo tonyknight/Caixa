@@ -49,7 +49,7 @@ opened or searched, and by the library's first page one after the other, after t
   home folder, nor where another program keeps its library. Someone's own `index.html` keeps its name (`qaudio.html` then). A vault cannot be made in a
   library itself: the message names the vaults that are there.
 - Verify: `python -m pytest -q tests/test_library.py tests/test_vault.py tests/test_index.py tests/test_documents.py`
-- [ ] done
+- [x] done
 
 ### T02: Several vaults in the page
 - Files: `page/reading.js` (new: reading a vault, out of `page.js`), `page.js`, `views.js`, `address.js`, `lists.js`, `coming.js`, `columns.js`, `bar.js`, `details.js`, `list.js`, `page.css`; `tests/browser/several.test.mjs`, `open.mjs`

@@ -65,9 +65,9 @@
   }
 
   class Store {
-    /** `said`: the vault's manifest. `base`: where the vault is, seen from the page. */
-    constructor(said, base = "") {
-      Object.assign(this, { said, base });
+    /** `said`: the vault's manifest. `folder`: where it is, seen from the page; nothing when the page is its own. */
+    constructor(said, folder = "") {
+      Object.assign(this, { said, folder, base: folder && `${qaudio.address(folder)}/` });
       const count = said.count;
       const many = (Kind) => new Kind(count);
       this.count = 0; // grows as pieces arrive

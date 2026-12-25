@@ -12,7 +12,7 @@ const headed = (page, text) => page.waitForFunction((text) => document.querySele
 const facts = (page) => page.locator(".top p.quiet").last().textContent();
 const query = (page) => page.evaluate(() => qaudio.page.state.q);
 /** How many a query finds. */
-const count = (page, text) => page.evaluate((text) => qaudio.page.search.find(qaudio.query.parse(text)).length, text);
+const count = (page, text) => page.evaluate((text) => qaudio.page.store.search.find(qaudio.query.parse(text)).length, text);
 
 test("the first page has everyone, what was played lately, and what is new", async () => {
   const page = await made.open();
@@ -39,7 +39,7 @@ test("from the genres to one, its artists, albums and songs, and on", async () =
   assert.equal(`${await page.locator(".list").getAttribute("aria-rowcount")} songs`, songs);
   await page.getByRole("link", { name: "All albums" }).click();
   await headed(page, "Albums");
-  const albums = await page.evaluate(() => new Set([...qaudio.page.rows(qaudio.page.state)].map((row) => qaudio.page.store.album[row])).size);
+  const albums = await page.evaluate(() => new Set([...qaudio.page.rows(qaudio.page.store, qaudio.page.state)].map((row) => qaudio.page.store.album[row])).size);
   assert.equal(await facts(page), `${albums} albums`);
   await page.goBack();
   await headed(page, name);

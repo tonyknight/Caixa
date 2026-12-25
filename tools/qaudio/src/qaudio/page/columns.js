@@ -88,9 +88,9 @@
   }
 
   class Columns {
-    constructor(page) {
-      this.page = page;
-      this.fields = FIELDS[page.said.centre];
+    constructor(page, store) {
+      Object.assign(this, { page, store });
+      this.fields = FIELDS[store.said.centre];
       this.columns = this.fields.map((field, k) => new Column(field, (values) => this.choose(k, values)));
       this.element = make("div.columns", { role: "group", "aria-label": "Columns" }, this.columns.map(({ field, scroller }) => make("div.column", {}, make("span.above", { "aria-hidden": "true" }, SEVERAL[field][0]), scroller)));
       new ResizeObserver(() => this.columns.forEach((one) => one.rows && (one.measure(), one.place()))).observe(this.element);
@@ -98,7 +98,7 @@
 
     /** Show what a query leaves in each. */
     show(state) {
-      const { page, fields } = this;
+      const { store, fields } = this;
       const parts = state.q ? qaudio.query.parse(state.q) : [];
       this.state = state;
       this.chosen = fields.map((field) => parts.find((part) => part.field === field && !part.not));
@@ -106,8 +106,8 @@
       fields.forEach((field, k) => {
         const before = this.parts(k);
         const from = qaudio.query.write(before);
-        const rows = () => page.search.find(before);
-        this.columns[k].show(this.columns[k].from === from ? null : together(qaudio.among(page.store, rows(), field)), from, this.chosen[k]?.values ?? []);
+        const rows = () => store.search.find(before);
+        this.columns[k].show(this.columns[k].from === from ? null : together(qaudio.among(store, rows(), field)), from, this.chosen[k]?.values ?? []);
       });
     }
 
@@ -120,7 +120,7 @@
       const field = this.fields[k];
       const parts = this.parts(k);
       if (values.length) parts.push({ field, values, not: false, exact: values.map(() => false) });
-      this.page.go({ ...this.state, q: qaudio.query.write(parts) });
+      this.page.go(this.store, { ...this.state, q: qaudio.query.write(parts) });
     }
 
     measure() {

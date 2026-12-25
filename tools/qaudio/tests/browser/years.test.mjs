@@ -75,7 +75,7 @@ test("what was played here is remembered for the first page", async () => {
     qaudio.page.player.setSpeed(4);
     return [store.title(row), store.albums.title[store.album[row]]];
   });
-  await page.waitForFunction(() => qaudio.remember(`played ${qaudio.page.said.vault}`)?.length === 1);
+  await page.waitForFunction(() => qaudio.remember(`played ${qaudio.page.store.said.vault}`)?.length === 1);
   await page.goto(`${made.address}`);
   await page.reload();
   await page.waitForFunction(() => qaudio.page.store.whole);

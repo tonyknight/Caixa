@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { python } from "../page/load.mjs";
 
@@ -47,7 +47,22 @@ export async function vault({ recordings = 2000, artists = 120, long = 4, shows 
   };
 }
 
-/** Ways to visit a vault that is there. */
+/** Two made-up vaults beside each other, `Music` and `Radio`: the library is the folder around them. */
+export async function library({ recordings = 600, artists = 40, episodes = 120, shows = 4, long = 30 } = {}) {
+  const folder = mkdtempSync(join(tmpdir(), "qaudio #2 "));
+  python("-c", MAKE, folder, "build", String(recordings), String(artists), String(long));
+  const root = dirname(python("-c", MAKE, folder, "build_shows", String(episodes), String(shows), String(long)).trim());
+  const visits = await opened(root);
+  return {
+    ...visits,
+    async close() {
+      await visits.close();
+      rmSync(folder, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Ways to visit a vault that is there, or a library. */
 export async function opened(root) {
   const browser = await browserOf();
   return {
@@ -69,7 +84,7 @@ export async function opened(root) {
         if (!request.url().startsWith(at || pathToFileURL(root).href)) page.complaints.push(`asked for ${request.url()}`);
       });
       await page.goto((at || this.address) + hash);
-      if (options.javaScriptEnabled !== false) await page.waitForFunction(() => window.qaudio?.page?.store.whole);
+      if (options.javaScriptEnabled !== false) await page.waitForFunction(() => (window.qaudio?.page?.store ?? window.qaudio?.page?.now)?.whole);
       return page;
     },
   };
