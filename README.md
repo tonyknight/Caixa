@@ -293,7 +293,7 @@ macOS is the target for iMessage. Windows is untested (and `caixa serve` does no
 
 | You need | For | Notes |
 | --- | --- | --- |
-| **Python 3.10 or newer** | everything | Required. Chattr's Python packages (Jinja2, vobject, phonenumbers, tqdm, python-dotenv, Pillow, pillow-heif, ffmpeg-python) are installed with it; that is the only time the network is needed. |
+| **Python 3.10 to 3.14** | everything | Required. Not 3.15 yet: the package that reads HEIC photos does not exist for it. The install script finds one of these, or has Homebrew install 3.14; a newer Python can stay beside it. Chattr's Python packages (Jinja2, vobject, phonenumbers, tqdm, python-dotenv, Pillow, pillow-heif, ffmpeg-python) are installed with it; that is the only time the network is needed. |
 | **Disk space** | every import | A box keeps its own copy of photos and recordings (your exports are never changed), so allow at least the size of the exports you import, and more for a large iMessage library. |
 | **ExifTool** | needed for photos and videos; otherwise recommended | Reads all that a photo says of itself, for the photo library. For messages and posts, reads the date a photo was really taken, and writes the message date into photos that have none; writes the post's date and place into Facebook and Instagram pictures. Without it photos are dated by the message that carried them and nothing is written into them (a picture Caixa makes a JPEG of still gets its date and place). Install with your package manager (`brew install exiftool`, `apt install libimage-exiftool-perl`). |
 | **FFmpeg** | recommended | Files recordings (voicemail, voice notes) as `.m4a`, which every browser plays; without it they are kept in their original format. Also prepares audio for local speech-to-text. |
@@ -320,7 +320,7 @@ source .venv/bin/activate
 ```
 
 It installs ExifTool, FFmpeg, and OCRmyPDF with Tesseract and Ghostscript, using Homebrew on a Mac
-or apt on Debian and Ubuntu; on other systems it says what to install. It then makes `.venv`,
+or apt on Debian and Ubuntu; on other systems it says what to install. It then makes `.venv` with a Python from 3.10 to 3.14,
 installs Chattr, qfoto and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
 
 Its options:
@@ -332,7 +332,7 @@ Its options:
 
 `./tools/install.sh --help` lists every option.
 
-By hand, the Python part is:
+By hand, the Python part is (if `python3` is newer than 3.14, write `python3.14` instead):
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
