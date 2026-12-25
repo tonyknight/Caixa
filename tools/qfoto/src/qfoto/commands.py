@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from qfoto import exiftool, index, intake, streets, thumbnails
+from qfoto import exiftool, index, intake, keeping, streets, thumbnails
 from qfoto import people as people_file
 from qfoto import rebuild as again
 from qfoto import scan as scanning
@@ -29,8 +29,9 @@ from qfoto.scan import Report
 from qfoto.serve import Server
 
 __all__ = [
-    "About", "Back", "Busy", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result", "Server",
-    "Someone", "about", "maps", "people", "photos_of", "rebuild", "scan", "take_in", "write_people",
+    "About", "Back", "Busy", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result",
+    "Server", "Someone", "about", "came_in", "keep", "maps", "people", "photos_of", "put_back", "rebuild",
+    "scan", "take_in", "write_people",
 ]  # fmt: skip
 
 Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
@@ -140,6 +141,33 @@ def _library(root: Path, settings: dict[str, Any]) -> Library:
     if root.is_dir():
         settings.setdefault("month_language", language_found(root) or "en")
     return Library.create(root, **settings)
+
+
+# --- an undo ---
+
+
+def keep(root: Path | str, folder: Path | str) -> None:
+    """Before an import: keep what the library knows in `folder`, which is the caller's and is made
+    anew. The library need not exist yet."""
+    keeping.keep(Path(root), Path(folder))
+
+
+def came_in(root: Path | str, folder: Path | str) -> int:
+    """After the import, however it ended: note in `folder` which photos it brought; says how many."""
+    return keeping.came_in(Path(root), Path(folder))
+
+
+def put_back(
+    root: Path | str,
+    folder: Path | str,
+    *,
+    workers: int | None = None,
+    progress: Progress | None = None,
+) -> int:
+    """The library as it was when `folder` was kept. The photos that came in since are deleted, and
+    nothing else is: not after a move, then, which leaves the only copy in the library. A library that
+    was not there goes whole, unless someone has put a file of theirs in the folder."""
+    return keeping.put_back(Path(root), Path(folder), workers=workers, progress=progress)
 
 
 # --- what is in a library ---

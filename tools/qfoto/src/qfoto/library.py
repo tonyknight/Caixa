@@ -130,17 +130,17 @@ class Library:
         library._lock = Lock(library.folder / "lock")
         try:
             library.config = config.read(library.folder / "library.yaml")
-            _remove_database(library._new_path)
-            library._new_path.parent.mkdir(parents=True, exist_ok=True)
-            _new_database(library._new_path, library.config.library_id)
-            library.database = library._open_database(library._new_path)
+            _remove_database(library.new_path)
+            library.new_path.parent.mkdir(parents=True, exist_ok=True)
+            _new_database(library.new_path, library.config.library_id)
+            library.database = library._open_database(library.new_path)
         except BaseException:
             library._release()
             raise
         return library
 
     @property
-    def _new_path(self) -> Path:
+    def new_path(self) -> Path:
         return self.folder / "data" / "qfoto.new.db"
 
     def put_in_place(self) -> None:
@@ -151,7 +151,7 @@ class Library:
         for old, to in zip(_files_of(self.database_path), _files_of(aside)):
             if old.exists():  # with its side files, so that they never meet the new one
                 os.replace(old, to)
-        os.replace(self._new_path, self.database_path)
+        os.replace(self.new_path, self.database_path)
         _remove_database(aside)
         self.database = self._open_database(self.database_path)
 

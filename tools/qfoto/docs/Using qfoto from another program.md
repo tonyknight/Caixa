@@ -133,6 +133,8 @@ nothing.
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
 | `write_people(root, people, back=None)` | writes the people file whole and shows it in the gallery. `people` is a list of `Person(name, names, link)`, `back` a `Back(name, link)` | |
 
+| `keep(root, folder)`, `came_in(root, folder)`, `put_back(root, folder)` | for a program with an undo: see below | how many photos, the last two |
+
 **The long ones,** `take_in`, `scan`, `rebuild` and `maps`, also take:
 
 - `workers`: how many photos to work on at once. Left out, one for each processor core but one.
@@ -144,13 +146,22 @@ nothing.
 **Settings** are for a new library, and are ignored when there is one: `time_zone` (for videos that say
 their time only in UTC), `month_language`, and the others that `.qfoto/library.yaml` lists.
 
+**Undoing an import** takes three calls and a folder of the caller's, one for each import:
+
+1. `keep(root, folder)` before it: keeps the database, the settings, the people file, the albums and the
+   list of the files there. The library need not exist yet.
+2. `came_in(root, folder)` after it, however it ended: notes which photos it brought.
+3. `put_back(root, folder)`, whenever it is asked for. The photos that came in are deleted and what was kept
+   is put back, so albums made since go too. Files a person put in the folder since stay. **Not after a
+   move:** the library then has the only copy.
+
 **What they give back:**
 
 - `About`: `photos` and `videos` (how many), `undated` of both, `first` and `last` (the days, or as much as is
   known of them), `people`, `albums`, `smart_albums`, and `street_maps`: whether the library is to have them.
 - `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, taken, …)`, where
-  `outcome` is `transferred`, `skipped` or `failed`, and `taken` the date of one that came in, or would; `of("failed")` gives those of one kind. Also `log`,
-  `stopped`, `dry_run`, `originals_left` (HEIC, RAW and TIFF, whose originals stay where they were),
+  `outcome` is `transferred`, `skipped` or `failed`, and `taken` the date of one that came in, or
+  would; `of("failed")` gives those of one kind. Also `log`, `stopped`, `dry_run`, `originals_left` (HEIC, RAW and TIFF, whose originals stay where they were),
   `videos_waiting` (in the library without a picture, as FFmpeg is not installed) and `not_drawn`.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`,
   `log`. Paths start from the Master Folder.
