@@ -17,9 +17,11 @@ from qaudio import (
     bring,
     covers,
     index,
+    m3u,
     names,
     naming,
     playable,
+    playlists,
     reading,
     rows,
     source as sources,
@@ -55,6 +57,8 @@ class Report:
     left: list[tuple[str, str]] = field(default_factory=list)  # and why
     failed: list[tuple[str, str]] = field(default_factory=list)
     copies: playable.Copies = field(default_factory=playable.Copies)
+    playlists: playlists.Report = field(default_factory=playlists.Report)
+    lists: list[Path] = field(default_factory=list)  # of other programs, that are there
     stopped: bool = False
     log: Path | None = None
 
@@ -69,6 +73,7 @@ class Report:
             or self.missing
             or self.found_again
             or self.copies.made
+            or self.playlists
         )
 
 
@@ -97,6 +102,12 @@ def scan(
         report = _Scan(vault, changes.recordings).run(
             workers, progress, cancelled, settle=changes.whole or followed
         )
+        report.playlists = playlists.keep(vault)
+        if report.lists and not report.stopped:
+            there = "SELECT file_path, recording_id FROM cx_recording WHERE missing_since IS NULL"
+            where = {vault.root / path: one for path, one in vault.database.execute(there)}
+            if m3u.take(vault, report.lists, where):
+                report.playlists += playlists.keep(vault)
     if not report.stopped and bring.marked(vault.database):  # two names turned out to be one
         report.again += again(vault, workers=workers).again
     return report
@@ -172,6 +183,7 @@ class _Scan:
         else:
             found = sources.look(self.root)
             self._be_sure(found)
+            self.report.lists = found.lists
         for path, why in found.failed:
             self._fail(self._stored(path), why)
         try:

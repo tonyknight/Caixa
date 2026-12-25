@@ -12,7 +12,7 @@ from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 
-from qaudio import arrivals, bring, index, scan
+from qaudio import arrivals, bring, index, m3u, playlists, scan
 from qaudio.database import open_to_look
 from qaudio.reading import Cancelled, Progress, never
 from qaudio.vault import Vault
@@ -35,6 +35,8 @@ def rebuild(
         vault.put_in_place()
         with index.keeping(vault) as changes:
             changes.whole = True  # every recording has a new number, so everything is written again
+            report.playlists = playlists.keep(vault)
+            m3u.seen(vault, report.lists)
     return report
 
 

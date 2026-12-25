@@ -31,7 +31,9 @@ from qaudio import (
     covers,
     ffmpeg,
     index,
+    m3u,
     naming,
+    playlists,
     purposes,
     raw,
     reading,
@@ -88,6 +90,7 @@ class Result:
     move: bool = False
     dry_run: bool = False
     stopped: bool = False
+    playlists: playlists.Report = field(default_factory=playlists.Report)
 
     def of(self, outcome: str) -> list[Outcome]:
         return [one for one in self.outcomes if one.outcome == outcome]
@@ -127,6 +130,9 @@ def take_in(
                 result.stopped = not covers.keep(
                     vault, pool, changes.recordings, None, changes.whole, progress, cancelled
                 )
+        result.playlists = playlists.keep(vault)  # (what one lacked may be there now)
+        if not result.stopped and m3u.take(vault, taking.lists, taking.came_as()):
+            result.playlists += playlists.keep(vault)
     if bring.marked(vault.database):  # two names there turned out to be one
         scan.again(vault, workers=workers)
     return result
@@ -245,6 +251,7 @@ class _Import:
                 f"{asked} is in the vault itself. What was put there by hand is found with: qaudio scan"
             )
         found = sources.look(asked, but=self.root)
+        self.lists = found.lists
         self.result = Result(
             found.folder, others=found.others, move=self.move, dry_run=self.pretend
         )
@@ -637,6 +644,21 @@ class _Import:
                 self.strangers[folder].remove(one)
                 return one
         return None
+
+    def came_as(self) -> dict[Path, int]:
+        """Which recording each file of the source is now, as far as it is in the vault."""
+        assert self.database is not None
+        there = "SELECT file_path, recording_id FROM cx_recording"
+        numbers = dict(self.database.execute(there)) if self.lists else {}
+        came = {
+            one.source: numbers[one.destination]
+            for one in self.result.of("transferred")
+            if one.destination in numbers
+        }
+        for outcome, heard in self.duplicates:
+            if heard in self.here:
+                came[outcome.source] = self.here[heard][0]
+        return came
 
     # --- in a move ---
 

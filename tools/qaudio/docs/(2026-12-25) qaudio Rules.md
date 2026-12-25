@@ -23,6 +23,7 @@ which tag each value comes from.
 9. [Keeping in step](#9-keeping-in-step)
 10. [Covers and pictures](#10-covers-and-pictures)
 11. [Loudness](#11-loudness)
+12. [Playlists](#12-playlists)
 
 ---
 
@@ -203,3 +204,17 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - Played alone, or mixed with others, a song is turned up or down to the vault's `loudness`, -18 LUFS; never so far up that its loudest sample would come within a decibel of being cut. An album played in its order is turned up or down as a
   whole, so that its quiet songs stay quiet.
 - From the folder a page can only turn down: songs quieter than the setting are played as they are.
+
+## 12. Playlists
+
+- **A playlist is a JSPF file in `Playlists/`**, ending in `.json` or `.jspf`: `{"playlist": {"title": "…", "track": [{"title": "…", "creator": "…"}]}}`. More than titles and artists is not needed;
+  `album`, `duration` in thousandths of a second, `annotation`, and what else JSPF has may be there.
+- **An entry is found** by the fingerprint in its `identifier` (`qaudio:` and the fingerprint, or its first 16 digits or more); else by its `location`, seen from the playlist or from the vault; else by
+  title and artist (section 6), without regard to capitals, accents and signs. Then a remark at the end of a title, such as *(Remastered 2009)*, *(feat. …)* or *- Mono*, is not needed. Of several, the
+  one of the same album, then of the same length, then not on a compilation, then the earliest. An entry without an artist is found only when there is no doubt.
+- **What is found without a fingerprint gets it written into the file**, and nothing else is changed in it but its line breaks: a line for each song. So a corrected tag, a renamed or a moved file loses no entry.
+- What is not found stays in the file, is named on the page, and is looked for again at every import and scan.
+- **A query is a playlist** that keeps itself up to date: `"extension": {"https://github.com/tonyknight/qaudio": [{"query": "genre:soul year:1970-1979", "sort": "-year"}]}`. Written by hand, a `"query"` beside
+  the title does too.
+- **Lists of other programs** (`.m3u`, `.m3u8`) in an imported folder, or in one that is used where it lies, become playlists; the list itself stays as it is. A list that only names the album
+  it lies beside becomes none. Each is taken once: a playlist that is removed does not come back.

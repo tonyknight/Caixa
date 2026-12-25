@@ -200,7 +200,8 @@ CREATE TABLE cx_playlist (
     title             TEXT    NOT NULL,
     creator           TEXT,
     annotation        TEXT,
-    query             TEXT                                 -- of a playlist that keeps itself up to date; its entries are not kept
+    query             TEXT,                                -- of a playlist that keeps itself up to date; its entries are not kept
+    sort              TEXT                                 -- and the order it shows them in
 ) STRICT;
 
 CREATE TABLE cx_playlist_entry (
@@ -216,6 +217,13 @@ CREATE TABLE cx_playlist_entry (
     PRIMARY KEY (playlist_id, position)
 ) STRICT;
 CREATE INDEX cx_playlist_entry_by_recording ON cx_playlist_entry (recording_id);
+
+-- The lists of other programs (.m3u) that were seen, so that each becomes a playlist once at most.
+CREATE TABLE cx_list (
+    list_sha256       TEXT    NOT NULL PRIMARY KEY CHECK (length(list_sha256) = 64),   -- of the file
+    file_path         TEXT    NOT NULL,                    -- where it was
+    playlist_path     TEXT                                 -- relative to the vault; NULL: it only named the album it lay beside
+) STRICT;
 
 -- The covers that lie beside recordings, one for a folder.
 CREATE TABLE cx_picture (

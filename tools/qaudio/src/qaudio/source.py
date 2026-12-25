@@ -23,6 +23,8 @@ OTHER = frozenset(
     " torrent txt url vob webm webp wmv wpl xlsx xml xspf yaml yml zip 7z gz tar dmg iso".split()
 )
 
+LISTS = (".m3u", ".m3u8")
+
 # What the cover of the songs in a folder is called.
 NAMED = re.compile(r"(?:cover|folder|front|albumart.*)\.(?:jpe?g|png|webp)", re.IGNORECASE)
 
@@ -38,6 +40,7 @@ class Found:
     pictures: list[Path] = field(
         default_factory=list
     )  # of those, the covers of what lies beside them
+    lists: list[Path] = field(default_factory=list)  # and the lists of other programs
 
 
 def natural(name: str) -> list[tuple[int, str]]:
@@ -83,6 +86,8 @@ def look(source: Path, but: Path | None = None) -> Found:
                 found.others += 1
                 if NAMED.fullmatch(name):
                     found.pictures.append(path)
+                if path.suffix.lower() in LISTS and not name.startswith("."):
+                    found.lists.append(path)
             else:
                 found.files.append(path)
     return found

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Iterable, Sequence
 
-from qaudio import ffmpeg
+from qaudio import ffmpeg, playlists
 from qaudio.importer import NOT_PLAYED, PROTECTED, Result
 from qaudio.purposes import Purpose
 from qaudio.scan import Report
 
+PLAYLISTS = ("playlist", "playlists")
 SOME = 10  # lines of a long list that are shown
 
 
@@ -62,7 +63,10 @@ def imported(result: Result, purpose: Purpose) -> str:
         lines += _waiting(count(len(waiting), words), len(waiting), "run the same import again")
     for reason, others in reasons.items():
         lines.append(f"{count(len(others))} left where they are: {reason}")
-    lines += _failed([(str(one.source), one.reason) for one in result.of("failed")])
+    lines += _playlists(result.playlists, purpose)
+    lines += _failed(
+        [(str(one.source), one.reason) for one in result.of("failed")] + result.playlists.failed
+    )
     if result.stopped:
         lines.append(
             "Stopped before the end. What came in is safe; the same import again goes on from there."
@@ -72,6 +76,20 @@ def imported(result: Result, purpose: Purpose) -> str:
     elif result.log:
         lines.append(f"The log: {result.log}")
     return "\n".join(lines)
+
+
+def _playlists(report: playlists.Report, purpose: Purpose) -> list[str]:
+    lines = []
+    if report.changed:
+        lost = (
+            f"; {count(report.lost, purpose.words['recording'])} in {'it' if len(report.changed) == 1 else 'them'} not here"
+            if report.lost
+            else ""
+        )
+        lines.append(f"{count(len(report.changed), PLAYLISTS)} new or changed{lost}.")
+    if report.gone:
+        lines.append(f"{count(len(report.gone), PLAYLISTS)} removed.")
+    return lines
 
 
 def _waiting(what: str, many: int, then: str) -> list[str]:
@@ -101,6 +119,7 @@ def scanned(report: Report, purpose: Purpose) -> str:
             (report.found_again, "there again."), (report.missing, "missing. They are kept in mind, in case they are only elsewhere for now."),
         ) if paths
     ]  # fmt: skip
+    lines += _playlists(report.playlists, purpose)
     if not lines and not report.stopped:
         lines.append("Nothing has changed.")
     if report.left:
@@ -111,7 +130,7 @@ def scanned(report: Report, purpose: Purpose) -> str:
         lines += _waiting(
             count(report.copies.waiting, words), report.copies.waiting, "run: qaudio scan"
         )
-    lines += _failed(report.failed)
+    lines += _failed(report.failed + report.playlists.failed)
     if report.stopped:
         lines.append("Stopped before the end. Run it again to go on.")
     if report.log:
@@ -124,7 +143,7 @@ def rebuilt(report: Report, purpose: Purpose) -> str:
     if report.stopped:
         return "Stopped. The database there was is as it was."
     lines = [f"The database is made again: {count(len(report.added), purpose.words['recording'])}."]
-    lines += _failed(report.failed)
+    lines += _failed(report.failed + report.playlists.failed)
     if report.log:
         lines.append(f"The log: {report.log}")
     return "\n".join(lines)

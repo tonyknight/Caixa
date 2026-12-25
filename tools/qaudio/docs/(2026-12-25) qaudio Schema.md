@@ -58,6 +58,7 @@ files in `.qaudio/` bring everything back (`qaudio rebuild`).
 | `cx_genre`, `cx_recording_genre`, `cx_lyrics` | genres, and words |
 | `cx_value_source`, `cx_value_conflict` | which tag a value came from; what another tag said |
 | `cx_playlist`, `cx_playlist_entry` | the playlists, and what is in them |
+| `cx_list` | the lists of other programs that were seen |
 | `cx_picture` | each folder with a cover in it |
 | `cx_about` | each `about.md` |
 | `cx_listening`, `cx_play` | what the owner did with a recording; each play |
@@ -271,7 +272,8 @@ CREATE TABLE cx_playlist (
     title             TEXT    NOT NULL,
     creator           TEXT,
     annotation        TEXT,
-    query             TEXT                                 -- of a playlist that keeps itself up to date; its entries are not kept
+    query             TEXT,                                -- of a playlist that keeps itself up to date; its entries are not kept
+    sort              TEXT                                 -- and the order it shows them in
 ) STRICT;
 
 CREATE TABLE cx_playlist_entry (
@@ -287,6 +289,13 @@ CREATE TABLE cx_playlist_entry (
     PRIMARY KEY (playlist_id, position)
 ) STRICT;
 CREATE INDEX cx_playlist_entry_by_recording ON cx_playlist_entry (recording_id);
+
+-- The lists of other programs (.m3u) that were seen, so that each becomes a playlist once at most.
+CREATE TABLE cx_list (
+    list_sha256       TEXT    NOT NULL PRIMARY KEY CHECK (length(list_sha256) = 64),   -- of the file
+    file_path         TEXT    NOT NULL,                    -- where it was
+    playlist_path     TEXT                                 -- relative to the vault; NULL: it only named the album it lay beside
+) STRICT;
 
 -- The covers that lie beside recordings, one for a folder.
 CREATE TABLE cx_picture (
