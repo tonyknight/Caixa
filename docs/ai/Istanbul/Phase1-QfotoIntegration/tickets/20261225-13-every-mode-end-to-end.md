@@ -3,10 +3,10 @@ id: 20261225-13-every-mode-end-to-end
 title: Every mode, end to end
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -24,9 +24,9 @@ The whole way through, from the folder and served, light and dark, by keyboard, 
 
 ## Acceptance criteria
 
-- [ ] Index, gallery, person, photo and back, without a broken link, from the folder and served.
-- [ ] Light and dark, narrow, keyboard alone, and an accessibility check.
-- [ ] At 50,000 photos and 500 people, what photos add to drawing the pages takes seconds.
+- [x] Index, gallery, person, photo and back, without a broken link, from the folder and served.
+- [x] Light and dark, narrow, keyboard alone, and an accessibility check.
+- [x] At 50,000 photos and 500 people, what photos add to drawing the pages takes seconds.
 
 ## Context
 
@@ -38,7 +38,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: Every link, from the folder and served
@@ -73,10 +73,20 @@ What photos add to drawing the pages takes seconds, and the index opens as quick
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Every link of a box with photos leads somewhere, from the folder, served, and served read-only. The way from the index to the gallery, a person, a photo and back goes by keyboard alone, light and dark, wide and narrow. At 50,000 photos of 500 people, drawing everything takes about 9 seconds the first time and 6 after that, and faces add about 10 ms to opening the index.
+- **Files:** `tests/test_photos_links.py`, `tests/test_photos_many.py`, `tests/fixtures/served_box.py`, `tests/test_photos_served.py`, `web/tests/e2e-photos.test.ts`; Chattr's `index.html`, `page.html`, `person.js`.
+- **Errors:** Four older ones, on pages photos are now on, all fixed. In a narrow window the index was more than three times as wide as the window, and a person's page kept its two columns, with a sliver left for what is on it. On a person's page the initials took the grey of the text beside them. A month without anything was a button without a name.
+- **Verify:** 4 tests of links and 9 of the served gallery, 72 Chattr, the scale test (`-m slow`) and 13 in a browser passed; types: the same older errors, none new.
+
+## Review
+
+2026-12-25. Reviewed T01 to T03 against R7 to R10.
+
+- An accessibility check (axe) of the gallery found nothing. On the box's older pages it finds two colours a little under the usual contrast: white on Nord's blue (4.0 to 1, where 4.5 is asked) and the orange counts in the dark (4.2). They are the box's look, so they are left for the maintainer to decide.
+- The speeds are of this development container (4 cores), with made-up photos.
+- Checked in Chromium only.
+
+**Verdict: clean.**
 
 ## Notes
 
