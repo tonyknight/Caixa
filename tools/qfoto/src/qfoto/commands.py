@@ -32,7 +32,7 @@ from qfoto.serve import Server
 __all__ = [
     "About", "Back", "Busy", "Copied", "Face", "Outcome", "Page", "Person", "Photo", "QfotoError", "Report",
     "Result", "Server", "Someone", "about", "change_albums", "came_in", "copy_library", "gallery_page",
-    "keep", "maps", "people", "photos_of", "put_back", "rebuild", "scan", "take_in", "write_people",
+    "keep", "maps", "people", "photos_of", "put_back", "read_people", "rebuild", "scan", "take_in", "write_people",
 ]  # fmt: skip
 
 Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
@@ -247,21 +247,29 @@ class About:
     albums: int
     smart_albums: int
     street_maps: bool  # whether the library is to have them
+    bytes: int  # of the photos and videos
+    months: dict[str, int]  # how many are of each: 2023-07, or 1975 where no more is known
+    page: str | None  # the gallery's, `index.html` or `qfoto.html`; None before there is one
 
 
 def about(root: Path | str) -> About:
     """How many photos and videos a library has, of when, with whom, and its albums."""
     with Library.open(root, read_only=True) as library:
         ask = library.database.execute
-        videos, both, undated, first, last = ask(
-            "SELECT total(media_kind = 'video'), count(*), total(cx_date_taken IS NULL),"
+        videos, both, undated, size, first, last = ask(
+            "SELECT total(media_kind = 'video'), count(*), total(cx_date_taken IS NULL), total(file_size_bytes),"
             f" min(substr(cx_date_taken, 1, 10)), max(substr(cx_date_taken, 1, 10)) FROM cx_photo WHERE {index.SHOWN}"
         ).fetchone()
         names = ask(
             "SELECT DISTINCT person_name FROM cx_photo_person JOIN cx_person USING (person_id)"
             f" JOIN cx_photo USING (photo_id) WHERE {index.SHOWN}"
         )
+        months = ask(
+            f"SELECT substr(cx_date_taken, 1, 7) AS month, count(*) FROM cx_photo WHERE {index.SHOWN}"
+            " AND cx_date_taken IS NOT NULL GROUP BY month ORDER BY month"
+        )
         known = _by_name(library.root)
+        page = index.page(library.root)
         ((albums,),) = ask("SELECT count(*) FROM cx_album WHERE album_kind = 'album'")
         ((smart,),) = ask("SELECT count(*) FROM cx_smart_album")
         return About(
@@ -274,6 +282,9 @@ def about(root: Path | str) -> About:
             albums=albums,
             smart_albums=smart,
             street_maps=library.config.street_maps,
+            bytes=int(size),
+            months=dict(months),
+            page=page.name if page else None,
         )
 
 
@@ -386,6 +397,12 @@ def photos_of(root: Path | str, name: str) -> list[Photo]:
                 )
             )
     return found
+
+
+def read_people(root: Path | str) -> tuple[tuple[Person, ...], Back | None]:
+    """What the library's people file says now, as `write_people` would take it."""
+    said = people_file.read(Path(root))
+    return said.people, said.back
 
 
 def write_people(root: Path | str, people: Sequence[Person], back: Back | None = None) -> None:

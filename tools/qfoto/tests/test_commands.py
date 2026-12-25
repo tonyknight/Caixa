@@ -98,6 +98,7 @@ def test_what_a_library_holds(root: Path, family: Family) -> None:
     with Library.open(root) as library:
         ask = "SELECT media_kind, count(*), sum(cx_date_taken IS NULL) FROM cx_photo GROUP BY 1"
         held = {kind: (count, undated) for kind, count, undated in library.database.execute(ask)}
+        shown = [one for (one,) in library.database.execute("SELECT file_path FROM cx_photo")]
         library.database.execute(
             "INSERT INTO cx_album (album_kind, album_name, created_at) VALUES ('album', 'Best', '2026-01-01T00:00:00Z')"
         )
@@ -110,7 +111,10 @@ def test_what_a_library_holds(root: Path, family: Family) -> None:
     assert about.first and about.last and about.first < about.last
     assert re.fullmatch(r"\d{4}(-\d\d(-\d\d)?)?", about.first)
     assert about.people == len(commands.people(root)) and about.street_maps is True
-    assert (about.albums, about.smart_albums) == (0, 0)
+    assert (about.albums, about.smart_albums) == (0, 0) and about.page == "index.html"
+    assert about.bytes == sum((root / one).stat().st_size for one in shown)
+    assert sum(about.months.values()) == about.photos + about.videos - about.undated
+    assert min(about.months) == about.first[:7] and max(about.months) == about.last[:7]
     after = commands.about(root)
     assert (after.albums, after.smart_albums) == (1, 1)
     assert dates and set(dates) == {""}  # duplicates, all of them: their photos say it
@@ -176,7 +180,12 @@ def test_who_is_in_the_photos(root: Path) -> None:
         assert photo.thumbnail and (root / photo.thumbnail).is_file()
         assert photo.link == f"index.html#photo={photo.fingerprint[:16]}"
     # Two names that are one person have the photos of both, each once.
+    assert commands.read_people(root) == ((), None)
     commands.write_people(root, [Person("Ana Maria", ("Ana Silva", other), "../ana.html")])
+    assert commands.read_people(root) == (
+        (Person("Ana Maria", ("Ana Silva", other), "../ana.html"),),
+        None,
+    )
     after = {one.name: one for one in commands.people(root)}
     both = after["Ana Maria"]
     assert len(after) == len(before) - 1

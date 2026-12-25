@@ -131,6 +131,7 @@ nothing.
 | `Server(root, port=None, read_only=False)` | what `qfoto serve` does. Use it in a `with`, and call its `serve_forever()`; `address` is where the gallery is, and `shutdown()`, from another thread, ends it | |
 | `people(root)` | everyone named in the photos, those in most photos first | a list of `Someone` |
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
+| `read_people(root)` | what that file says now | a tuple of `Person`, and a `Back` or `None` |
 | `write_people(root, people, back=None)` | writes the people file whole and shows it in the gallery. `people` is a list of `Person(name, names, link)`, `back` a `Back(name, link)` | |
 
 | `copy_library(source, root, move=False, dry_run=False)` | brings a whole library to a folder with nothing in it: photos, albums, thumbnails, faces and maps, each file checked and none read again. With `move` the folder is renamed, or, to another disk, each original deleted once its copy is checked | `Copied` |
@@ -176,7 +177,9 @@ can be taken into that folder until the same library has come whole, or `put_bac
 **What they give back:**
 
 - `About`: `photos` and `videos` (how many), `undated` of both, `first` and `last` (the days, or as much as is
-  known of them), `people`, `albums`, `smart_albums`, and `street_maps`: whether the library is to have them.
+  known of them), `people`, `albums`, `smart_albums`, `street_maps`: whether the library is to have them, `bytes`,
+  `months`: how many are of each (`{"2023-07": 12}`, or `1975` where no more is known), and `page`: the
+  gallery's, `index.html` or `qfoto.html`.
 - `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, taken, …)`, where
   `outcome` is `transferred`, `skipped` or `failed`, and `taken` the date of one that came in, or
   would; `of("failed")` gives those of one kind. Also `log`, `stopped`, `dry_run`, `originals_left` (HEIC, RAW and TIFF, whose originals stay where they were),
