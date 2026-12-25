@@ -3,12 +3,12 @@ hierarchy:
 - Istanbul
 - Phase1-QfotoIntegration
 last_reviewed: 2026-12-25
-focus: "Photos in Caixa, through qfoto: a draft, waiting for the maintainer's approval"
+focus: "Photos in Caixa, through qfoto"
 ---
 
 # Phase1-QfotoIntegration Requirements
 
-**Draft of 2026-12-25, not yet approved.** No tickets and no code before the maintainer approves it.
+Approved by the maintainer on 2026-12-25, with D11 and a day of the whole box left for later.
 
 ## Overview
 
@@ -33,7 +33,7 @@ qfoto does the photo work and Caixa calls it, as it calls Chattr.
 - More than one photo library in a box, or joining the albums of two libraries.
 - Finding the same picture in both messages and the library.
 - Searching the photos' captions from Caixa's find box. The gallery searches them.
-- A page for each day of the whole box (see Open questions).
+- A page for each day of the whole box: a project of its own.
 
 ## Architecture
 
@@ -80,7 +80,7 @@ qfoto does the photo work and Caixa calls it, as it calls Chattr.
   next import: nobody comes back who was taken out.
 - **D11. A new identity's category comes from its nested tag** when a level of it is exactly the name of one of
   the box's categories, so `People|Family|Ana Silva` starts in Family. Otherwise it is unsorted, as today.
-  A category the owner chose is never changed. *(Proposed.)*
+  A category the owner chose is never changed.
 - **D12. Caixa writes qfoto's people file** after every import and every change to people: one name for each
   identity, its other names, the link to its page, and the way back to the box.
 
@@ -220,7 +220,5 @@ Before marking a ticket or subtask done, and before any git commit:
 
 ## Open questions
 
-- **Categories from the nested tags (D11):** proposed as above.
-- **A day of the whole box.** Stage 4 of the plan of 2026-12-24 had a day with its photos, messages and posts together.
-  With D15 a day on a person's page already has them together. Proposed: a day of the whole box is a new kind
-  of page, and a project of its own.
+None. Settled with the approval: categories come from the nested tags (D11), and a day of the whole box, with its
+photos, messages and posts together, is a new kind of page and a project of its own.

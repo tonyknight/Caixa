@@ -3,6 +3,9 @@ hierarchy:
 - Istanbul
 - Phase1-QfotoIntegration
 last_reviewed: 2026-12-25
+worktree: false
+origin_branch: working
+execute_branch: 2026-Istanbul/Phase1-QfotoIntegration
 focus: "Photos in Caixa: import them through qfoto into the box, lead from the box to the gallery and back, match the people in them to identities, and give identities their photos and their face"
 ---
 
@@ -89,8 +92,8 @@ opens it with nothing installed.
 - Long jobs use several workers, and the user never counts cores (`AGENTS.md`).
 - Caixa's own server lets a box's page run only scripts it knows; qfoto's have to be let in.
 - An import can be undone, and qfoto's database is outside `.caixa/`, where undo keeps its copies today.
-- This branch starts from `2026-Istanbul/Phase1.5-qfoto`, which is not yet merged into `working`. That one
-  is merged first.
+- This branch starts from `2026-Istanbul/Phase1.5-qfoto`, which is not yet merged into `working`: the maintainer
+  leaves it as it is for now. That one is merged first.
 
 ## Success criteria
 
