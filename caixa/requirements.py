@@ -11,14 +11,20 @@ from __future__ import annotations
 
 import importlib.metadata
 import importlib.util
+import shlex
 import sys
+from pathlib import Path
 from typing import Optional, Sequence
 
 from caixa.collectors.inputs import InputError
 
+CHECKOUT = Path(__file__).resolve().parents[1]
 #: Module → package, for those Caixa cannot work without.
 REQUIRED = {"jinja2": "jinja2", "markupsafe": "markupsafe", "numpy": "numpy", "pymupdf": "pymupdf",
             "PIL": "pillow", "pillow_heif": "pillow-heif"}  # (Pillow and pillow-heif: the social pictures)
+#: The tools developed in this repository, installed from the checkout: another project may have the
+#: name of one on PyPI (Chattr's is taken).
+OWN = {"chattr": "tools/chattr", "qfoto": "tools/qfoto"}
 #: Module → package, for those Caixa works without, with less (`pip install "caixa[ocr]"`).
 OPTIONAL = {"ocrmypdf": "ocrmypdf", "pikepdf": "pikepdf"}
 #: What each optional package is for.
@@ -47,7 +53,10 @@ def version(module: str) -> Optional[str]:
 
 
 def install_command(modules: Sequence[str]) -> str:
-    packages = [REQUIRED.get(m) or OPTIONAL.get(m) or m for m in modules]
+    packages = [
+        f"-e {shlex.quote(str(CHECKOUT / OWN[m]))}" if m in OWN else REQUIRED.get(m) or OPTIONAL.get(m) or m
+        for m in modules
+    ]
     return f"{sys.executable} -m pip install {' '.join(packages)}"
 
 
@@ -73,6 +82,9 @@ def check(task: str, modules: Sequence[str] = tuple(REQUIRED)) -> None:
 def report() -> list[str]:
     """Lines for `caixa doctor`: each required package and its version, then the optional ones."""
     lines = []
+    for module in OWN:
+        found = version(module)
+        lines.append(f"{module} {found}" if found else f"{module}: missing ({install_command([module])})")
     for module in REQUIRED:
         found = version(module)
         lines.append(
@@ -85,4 +97,4 @@ def report() -> list[str]:
     return lines
 
 
-__all__ = ["OPTIONAL", "REQUIRED", "check", "install_command", "missing", "report", "version"]
+__all__ = ["OPTIONAL", "OWN", "REQUIRED", "check", "install_command", "missing", "report", "version"]

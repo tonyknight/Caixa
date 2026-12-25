@@ -314,7 +314,7 @@ source .venv/bin/activate
 
 It installs ExifTool, FFmpeg, and OCRmyPDF with Tesseract and Ghostscript, using Homebrew on a Mac
 or apt on Debian and Ubuntu; on other systems it says what to install. It then makes `.venv`,
-installs Chattr and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
+installs Chattr, qfoto and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
 
 Its options:
 
@@ -329,12 +329,12 @@ By hand, the Python part is:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e tools/chattr -e ".[ocr]"
+pip install -e tools/chattr -e tools/qfoto -e ".[ocr]"
 ```
 
-Both packages go in one command, **Chattr first**: Caixa depends on Chattr by name, and an
-unrelated project of that name exists on PyPI, so Chattr must come from `tools/chattr`. This also
-installs `chattr-cli`, Chattr's own command, which works without Caixa.
+All three go in one command, **Chattr and qfoto first**: Caixa depends on them by name, and an
+unrelated project named Chattr exists on PyPI, so they must come from `tools/`. This also installs
+`chattr-cli` and `qfoto`, their own commands, which work without Caixa.
 
 Check it worked:
 
