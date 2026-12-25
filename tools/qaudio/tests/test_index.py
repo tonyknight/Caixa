@@ -194,3 +194,15 @@ def test_what_was_done_with_a_recording(vault: Vault) -> None:
     assert [one for one, _ in read(vault, "manifest")["listening"]] == [0]
     songs = read(vault, "songs/0")
     assert [songs["days"][songs["added"][row]] for row in (0, 1)] == [20260501, 20040203]
+
+
+def test_where_an_episode_was_left(tmp_path: Path) -> None:
+    root = large_vault.build_shows(tmp_path, 20, 2, 4)
+    with Vault.open(root) as vault:
+        index.write(vault)
+        said = read(vault, "listening/0")
+        songs = read(vault, "songs/0")
+    first, second, third, *others = said["heard"]
+    assert second - first == 1440 and third == 0 and not any(others)
+    assert said["place"][:4] == [0, 0, 2, 0] and said["left"][2] - second == 1440
+    assert songs["n"] == 20 and "plays" not in said

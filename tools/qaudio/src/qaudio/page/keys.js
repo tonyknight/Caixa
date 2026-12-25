@@ -2,18 +2,18 @@
 (function (root) {
   "use strict";
   const qaudio = (root.qaudio = root.qaudio || {});
-  const STEP = 10; // seconds
-
   /** Let the keys do what the buttons do. Whoever writes, or chooses something, keeps their keys. */
   qaudio.keys = (page) => {
     const { player } = page;
     const does = {
       " ": () => page.toggle(),
-      ArrowRight: ({ shiftKey }) => (shiftKey ? page.next() : player.seek(player.time + STEP)),
-      ArrowLeft: ({ shiftKey }) => (shiftKey ? page.previous() : player.seek(player.time - STEP)),
+      ArrowRight: ({ shiftKey }) => (shiftKey ? page.next() : page.step(1)),
+      ArrowLeft: ({ shiftKey }) => (shiftKey ? page.previous() : page.step(-1)),
       m: () => page.mute(),
-      s: () => page.shuffle(),
-      r: () => page.repeat(),
+      s: () => page.talks || page.shuffle(),
+      r: () => page.talks || page.repeat(),
+      "<": () => page.speeds && page.faster(-1),
+      ">": () => page.speeds && page.faster(1),
       q: () => page.toggleQueue(),
       "/": () => page.box.input.focus(),
       Escape: () => page.back(),
@@ -41,7 +41,7 @@
     const does = {
       play: () => player.resume(), pause: () => player.pause(), stop: () => player.pause(),
       previoustrack: () => page.previous(), nexttrack: () => page.next(),
-      seekbackward: ({ seekOffset }) => player.seek(player.time - (seekOffset || STEP)), seekforward: ({ seekOffset }) => player.seek(player.time + (seekOffset || STEP)),
+      seekbackward: ({ seekOffset }) => (seekOffset ? player.seek(player.time - seekOffset) : page.step(-1)), seekforward: ({ seekOffset }) => (seekOffset ? player.seek(player.time + seekOffset) : page.step(1)),
       seekto: ({ seekTime }) => player.seek(seekTime),
     };
     for (const [name, act] of Object.entries(does)) {

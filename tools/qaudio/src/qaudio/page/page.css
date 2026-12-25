@@ -222,8 +222,10 @@ h1, h2, p { margin: 0; }
 .drop { position: absolute; left: .5rem; right: .5rem; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--accent); pointer-events: none; }
 
 .menu { position: fixed; z-index: 30; max-height: min(26rem, calc(100vh - 16px)); overflow-y: auto; min-width: 12rem; max-width: 20rem; margin: 0; padding: .35rem; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: .7rem; box-shadow: 0 8px 28px var(--shade); }
-.menu [role="menuitem"] { display: block; width: 100%; padding: .38rem .75rem; border: 0; border-radius: .45rem; background: none; color: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus { background: var(--over); outline: none; color: var(--link); }
+.menu [role^="menuitem"] { display: block; width: 100%; padding: .38rem .75rem; border: 0; border-radius: .45rem; background: none; color: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu [role^="menuitem"]:hover, .menu [role^="menuitem"]:focus { background: var(--over); outline: none; color: var(--link); }
+.menu [aria-checked]::before { content: "✓"; content: "✓" / ""; display: inline-block; width: 1.3em; visibility: hidden; }
+.menu [aria-checked="true"]::before { visibility: visible; }
 .menu .between { height: 1px; margin: .35rem .5rem; background: var(--line); }
 
 /* The player. */
@@ -282,6 +284,12 @@ h1, h2, p { margin: 0; }
 .round.play { width: 2.5rem; height: 2.5rem; background: var(--accent); color: var(--on-accent); }
 .round[aria-pressed="true"] { color: var(--accent); }
 .round.repeat.one::after { content: "1"; position: absolute; right: .1rem; top: 0; font-size: .7rem; font-weight: 700; }
+.round.back::after, .round.forward::after { content: "15"; position: absolute; inset: 0; display: grid; place-content: center; padding-top: .2rem; font-size: .58rem; font-weight: 700; }
+.round.forward::after { content: "30"; }
+.round.back .icon, .round.forward .icon { width: 1.65rem; height: 1.65rem; }
+.speed { min-width: 3.1rem; padding: .2rem .5rem; border: 0; border-radius: 1rem; background: none; color: var(--quiet); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.speed:hover { color: var(--text); background: var(--over); }
+.speed.other { color: var(--accent); }
 .empty .previous, .empty .next { opacity: .5; }
 .along { display: flex; align-items: center; gap: .6rem; width: 100%; max-width: 42rem; }
 .time { color: var(--quiet); font-size: .85em; font-variant-numeric: tabular-nums; min-width: 2.6rem; }

@@ -20,7 +20,7 @@ PLAYS = "plays"
 # In the file -> in the table
 NAMES = {
     "added": "added_at", "plays": "plays", "last_played": "last_played_at", "stars": "stars", "stars_given": "stars_given_at",
-    "place": "place_seconds", "heard": "heard_at",
+    "place": "place_seconds", "left": "place_at", "heard": "heard_at",
 }  # fmt: skip
 
 

@@ -346,6 +346,7 @@ CREATE TABLE cx_listening (
     stars             REAL    CHECK (stars IS NULL OR stars BETWEEN 0 AND 5),
     stars_given_at    TEXT,                                -- UTC: when they were given in qaudio; NULL: another program told them
     place_seconds     REAL    CHECK (place_seconds IS NULL OR place_seconds >= 0),   -- where to go on
+    place_at          TEXT,                                -- UTC: when it was left there
     heard_at          TEXT                                 -- UTC: when an episode was heard to its end, or marked so
 ) STRICT;
 

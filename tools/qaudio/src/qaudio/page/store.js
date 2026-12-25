@@ -86,7 +86,9 @@
       this.plays = many(Uint32Array); // how often it was played
       this.last = many(Uint32Array); // when last, in minutes since 2000; 0 for never
       this.stars = many(Float32Array); // 0 for none
-      this.heard = many(Uint8Array); // an episode that was heard to its end
+      this.heard = many(Uint32Array); // when an episode was heard to its end, in minutes too; 0 for not yet
+      this.place = many(Uint32Array); // the second to go on at
+      this.left = many(Uint32Array); // when it was left there
       this.before = []; // flat: a row, and when it was played before the last time
       this.told = new Set(); // which of these there is anything of: "plays", "last" ...
       this.partsOf = new Uint32Array(count + 1); // where each one's parts begin

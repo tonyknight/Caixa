@@ -240,6 +240,11 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - All of it is kept by the fingerprint of the sound, in `listening.json` and `plays/`: a corrected tag, a moved file or a rebuilt database loses nothing.
 - **A song counts as played** when it was heard to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 100 for the first page. The service
   writes each into `plays/`.
+- **An episode goes on** at the second where it was left, but for its first ten seconds. When all but its last minute, or its last 3 percent if that is less, was heard, it is marked as heard, and
+  begins anew the next time. The mark can be set and taken away by hand. Heard again, an episode keeps its mark. Opened from a folder, the browser remembers all of this; the service writes it into
+  `listening.json`, and whatever was said last counts.
+- **What to go on with** in a show is the episode that was left last; when another one was heard to its end after that, the first after it that was not heard. After the last of the queue comes the
+  show's next episode by date.
 
 ## 14. Looking things up
 

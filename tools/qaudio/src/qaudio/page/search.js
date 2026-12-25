@@ -173,8 +173,8 @@
     }
 
     heard(value, bytes) {
-      const wanted = value === "yes" ? 1 : 0;
-      for (let row = 0; row < bytes.length; row++) if (this.store.heard[row] === wanted) bytes[row] = 1;
+      const wanted = value === "yes";
+      for (let row = 0; row < bytes.length; row++) if (this.store.heard[row] > 0 === wanted) bytes[row] = 1;
     }
 
     /** What is dated only to the year or month is in a range that holds all of that year or month. */

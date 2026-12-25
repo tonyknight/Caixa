@@ -47,7 +47,7 @@ OTHERS = (
     "director",
 )  # fmt: skip
 
-SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player bar keys about views".split()  # core before them, page after
+SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player speech bar keys about views".split()  # core before them, page after
 
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
@@ -468,11 +468,11 @@ def _listening(database: sqlite3.Connection, number: int) -> dict[str, Any] | No
     """What the owner did with the recordings of a piece, in the same order. Times are minutes since the year 2000."""
     first, last = number * SONGS, number * SONGS + SONGS - 1
     plays = _many(database, PLAYS, first, last)
-    columns: dict[str, list[int]] = {name: [] for name in ("plays", "last", "stars", "heard")}
+    columns: dict[str, list[int]] = {name: [] for name in ("plays", "last", "stars", "heard", "place", "left")}  # fmt: skip
     before: list[int] = []  # flat: the row, and when it was played before the last time
-    for row, (one, many, when, stars, heard) in enumerate(
+    for row, (one, many, when, stars, heard, place, left) in enumerate(
         database.execute(
-            "SELECT recording_id, coalesce(plays, 0), last_played_at, coalesce(stars, cx_stars, 0), heard_at IS NOT NULL FROM cx_recording"
+            "SELECT recording_id, coalesce(plays, 0), last_played_at, coalesce(stars, cx_stars, 0), heard_at, coalesce(place_seconds, 0), place_at FROM cx_recording"
             f" LEFT JOIN cx_listening USING (sound_sha256) WHERE {SHOWN} AND recording_id BETWEEN ? AND ? ORDER BY recording_id",
             (first, last),
         )
@@ -483,7 +483,9 @@ def _listening(database: sqlite3.Connection, number: int) -> dict[str, Any] | No
         columns["plays"].append(many + len(plays.get(one, ())))
         columns["last"].append(times[-1] if times else 0)
         columns["stars"].append(round(stars * 10))
-        columns["heard"].append(heard)
+        columns["heard"].append(_minutes(heard) if heard else 0)
+        columns["place"].append(int(place))
+        columns["left"].append(_minutes(left or when) if place and (left or when) else 0)
         for at in times[:-1]:
             before += [row, at]
     said = {name: values for name, values in {**columns, "before": before}.items() if any(values)}

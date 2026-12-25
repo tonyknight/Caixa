@@ -5,19 +5,20 @@
   const { make } = qaudio;
   let open = null;
 
-  /** Show a menu. `items` are `[text, what it does]`, or `[text, an address]`; nothing for a line between them.
+  /** Show a menu. `items` are `[text, what it does]`, or `[text, an address]`; nothing for a line between them. A third,
+   * true or false: whether it is the one that is chosen now.
    * `at` is a place, `{ x, y }`, or the element it belongs to. */
   qaudio.menu = (items, at) => {
     open?.close();
     const before = document.activeElement;
     const all = items.map((item) => {
       if (!item) return make("li.between", { role: "separator" });
-      const [text, does] = item;
-      const about = { role: "menuitem", tabindex: "-1" };
+      const [text, does, chosen] = item;
+      const about = { role: chosen === undefined ? "menuitem" : "menuitemradio", tabindex: "-1", "aria-checked": chosen === undefined ? undefined : String(chosen) };
       return make("li", { role: "none" }, typeof does === "string" ? make("a", { ...about, href: does }, text) : make("button", { ...about, type: "button", onclick: () => (close(), does()) }, text));
     });
     const element = make("ul.menu", { role: "menu" }, all);
-    const lines = [...element.querySelectorAll("[role=menuitem]")];
+    const lines = [...element.querySelectorAll("[role^=menuitem]")];
     document.body.append(element);
     const { left, right, bottom, top } = at instanceof Element ? at.getBoundingClientRect() : { left: at.x, right: at.x, bottom: at.y, top: at.y };
     const { width, height } = element.getBoundingClientRect();
@@ -49,7 +50,7 @@
     element.addEventListener("click", (event) => event.target.closest("a") && setTimeout(close));
     element.addEventListener("contextmenu", (event) => event.preventDefault());
     open = { close };
-    lines[0].focus({ preventScroll: true });
+    (lines.find((line) => line.ariaChecked === "true") ?? lines[0]).focus({ preventScroll: true });
     return close;
   };
 })(typeof window === "undefined" ? globalThis : window);

@@ -31,6 +31,7 @@
     plays: (store) => numbers(store, (row) => store.plays[row]),
     played: (store) => numbers(store, (row) => store.last[row]),
     stars: (store) => numbers(store, (row) => store.stars[row]),
+    heard: (store) => numbers(store, (row) => (store.place[row] ? 1 : store.heard[row] ? 3 : 2)), // begun, not heard, heard
   };
 
   function byName(store, role) {

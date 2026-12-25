@@ -20,6 +20,8 @@
     date: { title: "Date", wide: "9rem", least: 560, cell: (store, row) => qaudio.day(store.date[row]) },
     length: { title: "Length", wide: "4rem", right: true, cell: (store, row) => qaudio.time(store.length[row]) },
     plays: { title: "Plays", wide: "3.4rem", right: true, least: 520, told: true, cell: (store, row) => store.plays[row] > 0 && qaudio.number(store.plays[row]) },
+    station: { title: "Station", wide: "6rem", least: 900, cell: (store, row, page) => page.commas(store.who(row, "station").map((name) => page.link("station", store.names.name[name]))) },
+    heard: { title: "Heard", wide: "6rem", least: 480, cell: (store, row) => store.speech?.left(row) || (store.heard[row] > 0 && make("span.given", { role: "img", "aria-label": "Heard" }, "✓")) },
     stars: { title: "Stars", wide: "4.6rem", least: 860, told: true, cell: (store, row) => stars(store.stars[row]) },
   };
 
@@ -118,6 +120,7 @@
 
     /** What plays is another now. */
     marked() {
+      if (this.columns?.includes("heard")) return this.block.again();
       for (const [line, element] of this.block.drawn) if (typeof this.lines[line] !== "string") element.classList.toggle("playing", this.page.isCurrent(this.store, this.lines[line]));
     }
 

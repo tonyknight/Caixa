@@ -46,7 +46,7 @@ The pieces `details/` and `lyrics/`, written since ticket 11, get their place on
 ### T01: Names of episodes, and a show's picture
 - Files: `src/qaudio/dates.py`, `importer.py`, `page/store.js`; Rules sections 5 and 10; `tests/test_dates.py`, `tests/test_importer.py`
 - Verify: `pytest tests/test_dates.py tests/test_importer.py tests/test_family.py tests/test_filing.py`
-- [ ] done
+- [x] done
 
 ### T02: Playing speech: going on, speed, back and forward, heard, the next one
 - Files: `page/speech.js`, `page.js`, `player.js`, `bar.js`, `keys.js`, `list.js`, `sort.js`, `index.py`; `tests/large_vault.py`; `tests/page/speech.test.mjs`, `tests/browser/speech.test.mjs`

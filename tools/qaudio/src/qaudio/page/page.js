@@ -6,6 +6,8 @@
   const { make } = qaudio;
   const KEPT = 2000; // songs of the queue that are remembered until the next visit
   const REMEMBERED = 100; // songs that were played lately
+  const STEPS = { music: [10, 10], speech: [15, 30] }; // seconds back and forward
+  const SPEEDS = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
   const TRIES = 3; // files that cannot be played, one after another, before it stops
 
   class Page {
@@ -18,14 +20,17 @@
       this.failures = 0;
       this.volume = qaudio.remember("volume") ?? 1;
       this.muted = false;
+      this.speed = qaudio.remember("speed") ?? 1;
       this.withColumns = Boolean(qaudio.remember("columns"));
       this.player = new qaudio.Player({
         next: () => this.sound(this.queue.peek()),
         went: () => {
+          this.over();
           this.queue.next(true);
           this.shown();
         },
         ended: () => {
+          this.over();
           const next = this.queue.next(true);
           if (next) this.start(next);
         },
@@ -62,7 +67,10 @@
       this.setVolume(this.volume);
       setInterval(() => this.player.playing && (this.bar.update(), this.listen()), 250);
       setInterval(() => this.player.playing && this.keepPlace(), 5000);
-      root.addEventListener("pagehide", () => this.keepPlace());
+      root.addEventListener("pagehide", () => {
+        if (this.keeping) this.writeQueue();
+        this.keepPlace();
+      });
       qaudio.keys(this);
       if (qaudio.remember("with queue") && root.matchMedia("(min-width: 1000px)").matches) this.toggleQueue(true);
       this.update();
@@ -87,6 +95,8 @@
       const place = new Map(said.songs.map(([number], k) => [number, k]));
       for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
       store.finish();
+      const episodes = `episodes ${said.vault}`;
+      if (said.play.go_on) store.speech = new qaudio.Speech(store, qaudio.remember(episodes), (changes) => qaudio.remember(episodes, { ...qaudio.remember(episodes), ...changes }));
       this.search = new qaudio.Search(store);
       const kept = `lists ${said.vault}`;
       this.lists = this.search.lists = new qaudio.Lists(store, (await lists).lists, qaudio.remember(kept), (own) => qaudio.remember(kept, own));
@@ -321,31 +331,97 @@
     /** What the player needs to know of it. */
     sound(item) {
       const song = this.song(item);
-      return song && { src: song.store.sound(song.row), length: song.store.length[song.row], gain: song.store.gain(song.row, this.inAlbum(item)) };
+      if (!song) return song;
+      const { store, row } = song;
+      return { src: store.sound(row), length: store.length[row], gain: store.gain(row, this.inAlbum(item)), from: store.speech ? store.place[row] : 0 };
     }
 
     /** Play these, from one of them; `shuffled`, in an order of chance. */
     play(store, rows, at, shuffled) {
-      if (shuffled !== undefined) this.queue.shuffled = shuffled;
+      if (shuffled !== undefined || store.speech) this.queue.shuffled = Boolean(shuffled); // (for speech no button shows it)
       this.failures = 0;
       const first = this.queue.set(rows, at);
       if (first !== undefined) this.start(first);
     }
 
     start(item) {
+      this.keepPlace();
       this.player.play(this.sound(item));
       this.shown();
     }
 
     /** Another one plays: say so everywhere. */
     shown() {
-      Object.assign(this, { listened: 0, counted: false });
+      Object.assign(this, { listened: 0, counted: false, sounding: this.current });
+      this.goOn();
       this.bar.show(this.current);
       this.media.said();
       for (const block of this.blocks) block.marked?.();
       this.coming.show(true);
       this.keepQueue();
       this.update();
+    }
+
+    // --- speech ---
+
+    /** Whether what plays, or would, is speech; and whether it can be played slower and faster. */
+    get talks() {
+      return Boolean((this.current?.store ?? this.store).said.play.go_on);
+    }
+
+    get speeds() {
+      return Boolean((this.current?.store ?? this.store).said.play.speeds);
+    }
+
+    /** Another one is at hand: after the last of the queue comes the show's next episode. */
+    goOn() {
+      this.player.setSpeed(this.speeds ? this.speed : 1);
+      const { current, queue } = this;
+      if (!current?.store.speech || queue.at < queue.size - 1 || queue.repeat !== "off") return;
+      const next = current.store.speech.next(current.row);
+      if (next !== undefined) queue.addLast([next]);
+    }
+
+    /** What plays has come to its end. */
+    over() {
+      const { sounding } = this;
+      if (!sounding?.store.speech) return;
+      sounding.store.speech.note(sounding.row, 1, 1);
+      this.heard();
+    }
+
+    /** What was heard is something else now. */
+    heard() {
+      this.search?.forget("heard");
+      for (const block of this.blocks) block.marked?.();
+      this.player.changed();
+    }
+
+    markHeard(store, rows, heard) {
+      store.speech.mark(rows, heard);
+      this.heard();
+    }
+
+    step(way) {
+      const [back, on] = STEPS[this.talks ? "speech" : "music"];
+      this.player.seek(this.player.time + (way < 0 ? -back : on));
+    }
+
+    setSpeed(speed) {
+      this.speed = speed;
+      this.player.setSpeed(speed);
+      qaudio.remember("speed", speed);
+      this.update();
+    }
+
+    /** The next slower or faster speed. */
+    faster(way) {
+      const at = SPEEDS.indexOf(this.speed);
+      this.setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (at < 0 ? SPEEDS.indexOf(1) : at) + way))]);
+    }
+
+    askSpeed(at) {
+      qaudio.menu(SPEEDS.map((speed) => [`${speed}×`, () => this.setSpeed(speed), speed === this.speed]), at);
     }
 
     /** What is heard to its half, or for four minutes, was played. From a folder a page can write nothing down: this browser
@@ -426,6 +502,8 @@
     menuFor(store, rows, at, { play = () => this.play(store, rows), remove, more = [] } = {}) {
       const [row] = rows;
       const one = rows.length === 1;
+      const { speech } = store;
+      const fresh = speech && rows.some((each) => !store.heard[each]);
       const [name] = one ? store.who(row, store.said.centre) : [];
       qaudio.menu([
         ["Play", one ? play : () => this.play(store, rows)],
@@ -433,8 +511,11 @@
         ["Play last", () => this.addToQueue(store, rows, false)],
         ["Add to a playlist …", () => this.addToList(rows, at)],
         ...(remove ? [remove] : []),
+        ...(speech ? [null] : []),
+        ...(speech && one && store.place[row] ? [["From the beginning", () => (speech.anew(row), play())]] : []),
+        ...(speech ? [[fresh ? "Mark as heard" : "Mark as not heard", () => this.markHeard(store, rows, fresh)]] : []),
         ...(more.length ? [null, ...more] : []),
-        ...(one ? [null, [store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address({ recording: store.mark(row) })]] : []),
+        ...(one ? [null, [speech ? "Show it in its show" : store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address({ recording: store.mark(row) })]] : []),
         ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address({ [store.said.centre]: store.names.name[name] })]]),
       ], at);
     }
@@ -442,13 +523,23 @@
     /** Remember what is in the queue, until the next visit: soon, as several changes often come at once. */
     keepQueue() {
       clearTimeout(this.keeping);
-      this.keeping = setTimeout(() => qaudio.remember(`queue ${this.said.vault}`, this.queue.keep((item) => this.store.mark(item), KEPT)), 300);
+      this.keeping = setTimeout(() => this.writeQueue(), 300);
       this.keepPlace();
     }
 
+    writeQueue() {
+      clearTimeout(this.keeping);
+      this.keeping = undefined;
+      qaudio.remember(`queue ${this.said.vault}`, this.queue.keep((item) => this.store.mark(item), KEPT));
+    }
+
+    /** And the place in what plays; of speech, in every episode. */
     keepPlace() {
-      const { current, player } = this;
-      if (current) qaudio.remember(`place ${this.said.vault}`, { mark: current.store.mark(current.row), time: Math.floor(player.time) });
+      const { sounding, player } = this;
+      if (!sounding || !player.ready) return;
+      const { store, row } = sounding;
+      if (!store.speech) return qaudio.remember(`place ${this.said.vault}`, { mark: store.mark(row), time: Math.floor(player.time) });
+      if (store.speech.note(row, player.time, player.length)) this.heard();
     }
 
     /** What was in the queue the last time, and the place in the song. Nothing plays until it is asked to. */
@@ -459,7 +550,10 @@
       this.queue.restore(kept, this.store.findAll(kept.items));
       const { current } = this;
       if (!current) return;
-      this.player.show(this.sound(this.queue.current), place?.mark === current.store.mark(current.row) ? place.time : 0);
+      const sound = this.sound(this.queue.current);
+      this.player.show(!current.store.speech && place?.mark === current.store.mark(current.row) ? { ...sound, from: place.time } : sound);
+      this.sounding = current;
+      this.goOn();
       this.bar.show(current);
       this.media.said();
       this.coming.show(true);
@@ -485,9 +579,9 @@
       if (next !== undefined) this.start(next);
     }
 
-    /** Back to its beginning, or, near that, to the one before. */
+    /** Back to its beginning, or, near that, to the one before; of speech at once, as each keeps its place. */
     previous() {
-      if (this.player.time > 3 || this.queue.at === 0) this.player.seek(0);
+      if ((this.player.time > 3 && !this.talks) || this.queue.at === 0) this.player.seek(0);
       else this.start(this.queue.previous());
     }
 

@@ -1,4 +1,4 @@
-"""A very large vault of made-up music, to measure with: `python tests/large_vault.py <folder>`.
+"""A very large vault of made-up music, to measure with: `python tests/large_vault.py <folder>`; and one of shows.
 
 100,000 recordings of 5,000 artists are written straight into the database. The files are a few tones,
 linked under every name, so the vault can be opened, scanned and played, and takes little room.
@@ -9,12 +9,16 @@ from __future__ import annotations
 import hashlib
 import os
 import random
+import sqlite3
 import sys
+from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 from audio_family import picture, sound
 
 from qaudio.database import now
+from qaudio.rows import modified_at
 from qaudio.vault import Vault
 from qaudio.words import words
 
@@ -174,35 +178,95 @@ def fill(
                 last = f"{max(bought, 2025 - int(chance.expovariate(0.4)))}-{chance.randint(1, 12):02}-{chance.randint(1, 28):02}T{chance.randint(0, 23):02}:15:00Z"
                 rows["cx_listening"].append(
                     (fingerprint, f"{bought}-{1 + release % 12:02}-{1 + release % 28:02}T10:00:00Z", min(played, 400),
-                     last if played else None, count % 6 or None if count % 7 == 0 else None, None, None, None)
+                     last if played else None, count % 6 or None if count % 7 == 0 else None, None, None, None, None)
                 )  # fmt: skip
                 if count % 10 == 0:
                     rows["cx_lyrics"].append((count, f"{title}\nover and over\n" * 12))
-    columns = (
-        " (recording_id, file_path, file_name, file_type, file_size_bytes, file_modified_at, file_sha256, sound_sha256, added_at,"
-        " last_seen_at, reader_version, sound_kind, length_seconds, bit_rate, sample_rate, channels, loudness_measured_at,"
-        " loudness_lufs, loudest_peak_dbfs, cx_title, release_id, cx_disc_number, cx_track_number, cx_track_count,"
-        " cx_date_released, cx_date, cover, sound_bytes, plays_as_it_is)"
-    )
+    _put(database, rows)
+
+
+COLUMNS = (
+    " (recording_id, file_path, file_name, file_type, file_size_bytes, file_modified_at, file_sha256, sound_sha256, added_at,"
+    " last_seen_at, reader_version, sound_kind, length_seconds, bit_rate, sample_rate, channels, loudness_measured_at,"
+    " loudness_lufs, loudest_peak_dbfs, cx_title, release_id, cx_disc_number, cx_track_number, cx_track_count,"
+    " cx_date_released, cx_date, cover, sound_bytes, plays_as_it_is, show_id)"
+)
+
+
+def _put(database: sqlite3.Connection, rows: dict[str, list[tuple[object, ...]]]) -> None:
+    """Write the rows, each table before those that speak of it."""
+    order = ["cx_name", "cx_spelling", "cx_genre", "cx_release", "cx_recording", "cx_credit", "cx_recording_genre", "cx_listening", "cx_lyrics", "cx_portrait"]  # fmt: skip
     with database:
-        for table in (
-            "cx_name",
-            "cx_spelling",
-            "cx_genre",
-            "cx_release",
-            "cx_recording",
-            "cx_credit",
-            "cx_recording_genre",
-            "cx_listening",
-            "cx_lyrics",
-        ):
-            many = rows[table]
-            into = table + (columns if table == "cx_recording" else "")
+        for table in order:
+            many = rows.get(table)
+            if not many:
+                continue
+            into = table
             if table == "cx_recording":
-                many = [(*row, row[4], 1) for row in many]  # (the sound is as large as the file)
-            database.executemany(
-                f"INSERT INTO {into} VALUES ({', '.join('?' * len(many[0]))})", many
-            )
+                into += COLUMNS
+                many = [(*row[:27], row[4], 1, row[27] if len(row) > 27 else None) for row in many]  # (the sound is as large as the file)  # fmt: skip
+            elif table == "cx_listening":
+                into += " (sound_sha256, added_at, plays, last_played_at, stars, stars_given_at, place_seconds, place_at, heard_at)"  # fmt: skip
+            database.executemany(f"INSERT INTO {into} VALUES ({', '.join('?' * len(many[0]))})", many)  # fmt: skip
+
+
+def build_shows(root: Path, episodes: int = 400, shows: int = 8, long: int = 4) -> Path:
+    """Make a vault of old radio in `root/Audio/Radio`: shows with an episode each week. Every other show has a picture, every
+    tenth episode no date; two of the first show were heard, and the third was begun."""
+    chance = random.Random(1942)
+    folder = root / "Audio" / "Radio"
+    tone = root / "tones" / "long.mp3"
+    sound(tone, "mp3", 330, long)
+    with Vault.create(folder, "spoken") as vault:
+        fill_shows(vault, chance, tone, _covers(vault.covers, shows), episodes, shows, float(long))
+    return folder
+
+
+def fill_shows(vault: Vault, chance: random.Random, tone: Path, covers: list[str], episodes: int, shows: int, long: float) -> None:  # fmt: skip
+    stamp, size = now(), tone.stat().st_size
+    taken: set[str] = set()
+    names = [named(chance, taken) for _ in range(shows + 40)]
+    stations = ["WXYQ", "KQZV", "WVVU"]
+    rows: dict[str, list[tuple[object, ...]]] = defaultdict(list)
+    for number, name in enumerate([*names, *stations], 1):
+        sort = f"{name[4:]}, The" if name.startswith("The ") else name
+        rows["cx_name"].append((number, name, words(name.removeprefix("The ")).replace(" ", ""), sort, None, None))  # fmt: skip
+        rows["cx_spelling"].append((name, number, 20))
+    for show in range(1, shows + 1):
+        name = names[show - 1]
+        first = date(1935 + show * 2, 1 + show % 12, 3)
+        cast = [shows + 1 + chance.randrange(40) for _ in range(6)]
+        for week in range(episodes // shows):
+            count = len(rows["cx_recording"]) + 1
+            day = (first + timedelta(weeks=week)).isoformat() if week % 10 != 9 else None
+            title = f"{chance.choice(SONG)} {chance.choice(FIRST)} {chance.choice(SECOND)}"
+            place = f"{name}/{day[:4] if day else 'Undated'}"
+            file = f"{f'{day} ' if day else ''}{title}.mp3"
+            (vault.root / place).mkdir(parents=True, exist_ok=True)
+            os.link(tone, vault.root / place / file)
+            fingerprint = hashlib.sha256(f"episode {count}".encode()).hexdigest()
+            rows["cx_recording"].append(
+                (count, f"{place}/{file}", file, "mp3", size, stamp, fingerprint, fingerprint, stamp, stamp, 1, "mp3", long, 64000,
+                 44100, 2, stamp, -14.0, -1.0, title, None, None, None, None, None, day, None, show)
+            )  # fmt: skip
+            acted = sorted({*cast[1 : 3 + week % 3]} - {cast[0]})
+            station = shows + 40 + 1 + (show + week // 60) % 3
+            for role, who in (
+                ("show", [show]),
+                ("station", [station]),
+                ("host", cast[:1]),
+                ("cast", acted),
+            ):
+                for at, one in enumerate(who, 1):
+                    rows["cx_credit"].append((count, role, at, one, [*names, *stations][one - 1], None))  # fmt: skip
+            if show == 1 and week < 3:
+                place_seconds, heard = (long / 2, None) if week == 2 else (None, f"2026-01-0{week + 1}T20:00:00Z")  # fmt: skip
+                rows["cx_listening"].append((fingerprint, None, 0, None, None, None, place_seconds, "2026-01-03T20:00:00Z" if place_seconds else None, heard))  # fmt: skip
+        if show % 2:
+            path = vault.root / name / "show.jpg"
+            path.write_bytes((vault.covers / f"{covers[show - 1]}-l.jpg").read_bytes())
+            rows["cx_portrait"].append((f"{name}/show.jpg", show, None, path.stat().st_size, modified_at(path.stat().st_mtime_ns), covers[show - 1]))  # fmt: skip
+    _put(vault.database, rows)
 
 
 if __name__ == "__main__":

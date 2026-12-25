@@ -8,7 +8,7 @@
   const now = () => root.performance.now() / 1000;
 
   class Player {
-    /** What is played is `{ src, length, gain }`. `ask.next()` says what follows, or nothing. Told are:
+    /** What is played is `{ src, length, gain, from }`, `from` the second it begins at. `ask.next()` says what follows, or nothing. Told are:
      * `ask.went(one)`, that it has begun by itself; `ask.ended()`, that nothing followed;
      * `ask.failed(one)`, that something could not be played; `ask.changed()`, that something plays, has
      * stopped, or is at another place. */
@@ -22,6 +22,7 @@
       this.pair = [0, 1].map(() => {
         const audio = new root.Audio();
         audio.preload = "auto";
+        audio.preservesPitch = true; // (at another speed)
         for (const name of ["play", "pause", "seeked", "durationchange", "ratechange", "waiting", "playing"]) audio.addEventListener(name, () => this.said(audio, name));
         audio.addEventListener("ended", () => this.ended(audio));
         audio.addEventListener("error", () => this.broken(audio));
@@ -48,27 +49,30 @@
 
     // --- what one does with it ---
 
-    /** Play something now, from a place in it. */
-    play(item, from = 0) {
+    /** Whether it is known where in it we are: not before the file begins to come. */
+    get ready() {
+      return Boolean(this.item) && this.audio.readyState > 0;
+    }
+
+    /** Play something now. */
+    play(item) {
       const { audio } = this;
       this.wake();
       this.forget();
       this.item = item;
       this.wanted = true;
       this.put(audio, item);
-      if (from) audio.currentTime = from;
       this.start(audio);
       this.ask.changed();
     }
 
     /** Have something at hand without playing it, as when the page is opened again. */
-    show(item, from = 0) {
+    show(item) {
       this.forget();
       this.item = item;
       this.wanted = false;
       this.audio.preload = "metadata";
       this.put(this.audio, item);
-      if (from) this.audio.currentTime = from;
       this.audio.preload = "auto";
       this.ask.changed();
     }
@@ -129,7 +133,7 @@
     /** What follows is another now: the queue was changed. */
     changed() {
       const next = this.item && this.ask.next();
-      if (next?.src === this.following?.src) return;
+      if (next?.src === this.following?.src && next?.from === this.following?.from) return;
       this.forget();
       this.watch();
     }
@@ -148,6 +152,7 @@
       audio.volume = Math.min(1, this.volume * (item.gain ?? 1));
       audio.playbackRate = audio.defaultPlaybackRate = this.speed;
       audio.load();
+      if (item.from) audio.currentTime = item.from;
     }
 
     start(audio) {

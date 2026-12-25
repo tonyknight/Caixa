@@ -13,6 +13,9 @@
       this.shuffle = button("shuffle", "Shuffle", () => page.shuffle());
       this.repeat = button("repeat", "Repeat", () => page.repeat());
       this.silence = button("loud", "Mute", () => page.mute());
+      this.back = button("back", "15 seconds back", () => page.step(-1));
+      this.forward = button("forward", "30 seconds forward", () => page.step(1));
+      this.speed = make("button.speed", { type: "button", title: "Speed", "aria-haspopup": "menu", onclick: () => page.askSpeed(this.speed) });
       this.coming = button("queue", "Queue", () => page.toggleQueue());
       this.place = make("input.slider", { type: "range", min: "0", max: "0", step: "any", value: "0", "aria-label": "Place in the song" });
       this.volume = make("input.slider.volume", { type: "range", min: "0", max: "1", step: "0.01", value: "1", "aria-label": "Volume" });
@@ -24,9 +27,9 @@
       this.element = make("footer.player", { role: "region", "aria-label": "Player" },
         make("div.what", {}, this.cover, make("div.words", {}, this.name, this.by)),
         make("div.controls", {},
-          make("div.buttons", {}, this.shuffle, button("previous", "Previous", () => page.previous()), this.play, button("next", "Next", () => page.next()), this.repeat),
+          make("div.buttons", {}, this.shuffle, button("previous", "Previous", () => page.previous()), this.back, this.play, this.forward, button("next", "Next", () => page.next()), this.repeat),
           make("div.along", {}, this.gone, this.place, this.whole)),
-        make("div.sides", {}, this.silence, this.volume, this.coming));
+        make("div.sides", {}, this.speed, this.silence, this.volume, this.coming));
       this.place.addEventListener("input", () => {
         this.held = true; // while it is moved by hand, it does not follow the music
         this.times(Number(this.place.value));
@@ -44,6 +47,9 @@
       const { page } = this;
       this.element.classList.toggle("empty", !song);
       this.held = false;
+      this.shuffle.hidden = this.repeat.hidden = page.talks;
+      this.back.hidden = this.forward.hidden = !page.talks;
+      this.speed.hidden = !page.speeds;
       if (!song) {
         this.cover.replaceChildren();
         this.name.replaceChildren(make("span.quiet", {}, "Nothing is playing"));
@@ -80,6 +86,9 @@
         button.title = name;
         button.setAttribute("aria-label", name);
       };
+      this.speed.textContent = `${player.speed}×`;
+      this.speed.setAttribute("aria-label", `Speed: ${player.speed}`);
+      this.speed.classList.toggle("other", player.speed !== 1);
       pressed(this.shuffle, queue.shuffled, queue.shuffled ? "Shuffle is on" : "Shuffle");
       pressed(this.repeat, queue.repeat !== "off", { off: "Repeat", all: "Repeat all is on", one: "Repeat one is on" }[queue.repeat]);
       this.repeat.classList.toggle("one", queue.repeat === "one");
