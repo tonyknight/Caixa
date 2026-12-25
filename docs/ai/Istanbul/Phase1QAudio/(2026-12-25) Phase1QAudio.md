@@ -24,7 +24,8 @@ the centre: an artist, or a show. So this is **one tool, qaudio**, not two.
 
 ### Decisions made with the maintainer (2026-12-25)
 
-- **One tool for music and spoken word**, with the working name **qaudio**. It takes the place of the two
+- **One tool for music and spoken word**, named **qaudio**. Its repository is
+  [tonyknight/qaudio](https://github.com/tonyknight/qaudio). It takes the place of the two
   that were first thought of, one for each.
 - **Vaults.** A person can have several, each with a purpose of its own, all on the same infrastructure.
 - **It works on its own first, then in Caixa**: two projects, as with qfoto. This one is qaudio on its own.
@@ -39,8 +40,7 @@ the centre: an artist, or a show. So this is **one tool, qaudio**, not two.
 - **The look is Nord**, as in the rest of the box.
 - **The first real trial** is a music library of about 60 GB, without copy protection.
 
-What follows was proposed on that ground. Where it goes further than these decisions, it is listed under
-*Still to be settled*.
+What follows was proposed on that ground, and is drawn out in the Requirements.
 
 ## Vaults
 
@@ -240,7 +240,7 @@ A page opened from a folder, in Chromium on Linux, with sounds made for it:
 |---|---|
 | MP3, AAC, FLAC, WAV, Opus | play; jumping to a place works (tried with MP3, FLAC and Opus) |
 | Apple Lossless | refused |
-| The next song, made ready beforehand | is started at once; whether an ear hears a gap is not tried |
+| The next song, made ready beforehand | 9 to 19 ms of silence between two songs; under 0.2 ms when it is started a hair early |
 | Reading files with `fetch` | refused, as for qfoto: the page's data has to be in script files |
 | Working on the sound in the page (Web Audio) | silent: from the folder, even volume must use the ordinary volume control, and a true join of two songs needs the service |
 | Remembering something in the browser, and the media keys | are there |
@@ -291,8 +291,8 @@ needs the system's own decoder, which Macs and Windows have. Not tried: Safari, 
   stays.
 - MusicBrainz's limit is the one exception to "never wait on the network one item at a time". Everything else that is
   long (copying, converting, measuring loudness) uses every core but one.
-- Converting and measuring need FFmpeg; reading tags needs exiftool or a reader whose licence allows it. The best-known
-  one for Python, mutagen, is GPL; qfoto is MIT, and qaudio is proposed to be.
+- Converting and measuring loudness need FFmpeg; a library of MP3, AAC and FLAC does without. qaudio is MIT, as qfoto is, so
+  what it installs has to allow that. Tags are read with tinytag, which does.
 - Caixa already uses the word *vault* for Obsidian's. Where both are spoken of, this one is an *audio vault*.
 - About a third of qfoto's Python code has nothing to do with photos (copying safely, workers, locks, settings, the
   questions, serving). It is used again, not written again.
@@ -307,18 +307,8 @@ needs the system's own decoder, which Macs and Windows have. Not tried: Safari, 
 - Everything can be rebuilt from the files alone, with playlists, notes and looked-up texts.
 - The maintainer would rather listen here than where the music was.
 
-## Still to be settled
+## Where the rest is settled
 
-With the maintainer, before the Requirements:
-
-1. **The name.** *qaudio* is free on PyPI, and no audio product of that name was found. (Qt, a toolkit for programmers, has
-   parts called QAudio.) Trademarks were not searched.
-2. **Look-ups by themselves?** Recommended: yes, after each import, with a switch to turn them off, as for qfoto's maps.
-3. **Where the looked-up files stand.** Recommended: beside the music, as `about.md` and `artist.jpg` in the artist's folder,
-   and `about.md` and `cover.jpg` in the album's. A folder that is copied to a friend takes them along. For a library used where
-   it lies, they are kept in qaudio's own hidden folder.
-4. **What you did with it** (Apple Music's file): recommended, in stage 3.
-5. **Filing spoken word** as `Show/Year/Date Title`, and what to do with episodes that have no date.
-6. **How the vaults stand together.** Recommended: each is whole in itself, and a page above them shows all.
-
-In the Requirements: how qaudio and qfoto share code, which tag reader, the hidden folder, the database, and the speed targets.
+The design is in `(2026-12-25) Phase1QAudio Requirements.md`, a draft for the maintainer's approval. It takes up what this briefing
+recommended: look-ups that run by themselves, with a switch; texts and pictures beside the music; Apple Music's file; old radio as
+`Show/Year/Date Title`; and vaults that are whole in themselves, with one page above that shows them all.
