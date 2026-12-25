@@ -3,10 +3,10 @@ id: 20261225-08-conversion-and-loudness
 title: Conversion and loudness
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,11 +19,11 @@ What browsers cannot play becomes FLAC or AAC; every recording's loudness is mea
 
 ## Acceptance criteria
 
-- [ ] Every format of D12 is in the vault as its table says; FLAC has the same samples as its source.
-- [ ] Tags and covers are carried over, and the source's fingerprint is kept; its original stays.
-- [ ] In a folder used where it lies, what cannot be played gets a copy in `.qaudio/playable/`.
-- [ ] Loudness of recordings and albums is measured after the import, and goes on where it stopped.
-- [ ] Without FFmpeg, what is left out is said once.
+- [x] Every format of D12 is in the vault as its table says; FLAC has the same samples as its source.
+- [x] Tags and covers are carried over, and the source's fingerprint is kept; its original stays.
+- [x] In a folder used where it lies, what cannot be played gets a copy in `.qaudio/playable/`.
+- [x] Loudness of recordings and albums is measured after the import, and goes on where it stopped.
+- [x] Without FFmpeg, what is left out is said once.
 
 ## Context
 
@@ -35,7 +35,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 What browsers cannot play is made into what they can, by FFmpeg, in the workers that otherwise copy. FFmpeg gets no say over the tags: it knows few of MP4's and none of its free ones. qaudio writes them itself into the FLAC or M4A that comes out, every tag it read under the name the new container has for it, so that reading the new file gives the same values. The rows are then written from the new file.
@@ -67,6 +67,15 @@ Verify: as T01, and `node --test 'tests/page/*.test.mjs'`
 - [x] done
 
 ## Completion report
+
+- **Outcome:** What browsers cannot play is converted on its way in: Apple Lossless, WAV and AIFF to FLAC with the same samples, the rest to AAC, with all tags and the cover. A folder used where it lies gets playable copies in `.qaudio/playable/`. After an import each recording and album is heard once, and the page plays them at an even volume.
+- **Files:** `carry.py`, `convert.py`, `playable.py`, `loudness.py`, `ffmpeg.py`, `importer.py`, `scan.py`, `rows.py`, `telling.py`, `cli.py`, `data/schema/1.sql` (`plays_as_it_is`, `loudness_measured_at` of albums), `page/store.js`, `page/queue.js`, `page/page.js`, the Rules and Schema documents, their tests.
+- **Errors:** An album was not measured again when one of its songs got another sound; corrected, with a test.
+- **Verify:** `pytest tests` 289 passed; `mypy` without complaint; page tests 29 and browser tests 12 passed.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Every file of the made-up family says the same in FLAC and in M4A as before, read by qaudio, and the fully tagged one by mutagen and FFmpeg too. Minor: what is kept of the peak is the loudest sample, not the true peak, which would have doubled the time of measuring; a decibel is kept in reserve instead, and the Rules say so. Chapters of audiobooks that have to be converted are lost.
 
 ## Notes
 
