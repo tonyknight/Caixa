@@ -56,7 +56,7 @@ Copies that differ only in the tool's name, listed in a test of Caixa's.
 
 Verify: `cd tools/qaudio && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`, then `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_shared_with_qfoto.py`
 
-- [ ] done
+- [x] done
 
 ### T03: The mirror
 
