@@ -6,23 +6,20 @@
 
 Photos in Caixa: import them through qfoto into the box, lead from the box to the gallery and back, match the people in them to identities, and give identities their photos and their face
 
-## In progress (1)
+## In progress (0)
 
-- **20261225-12-choose-another-face** Choose another face [medium]
-  - checkboxes: 3/6
+_No tickets in progress._
 
-## Blocked (2)
+## Blocked (1)
 
-- **20261225-13-every-mode-end-to-end** Every mode, end to end [high]
-  - depends on: 20261225-12-choose-another-face (not yet marked blocked)
 - **20261225-14-documentation-testing-guide-and-completion-report** Documentation, testing guide and completion report [medium]
   - depends on: 20261225-13-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (0)
+## Up next (1)
 
-_No actionable todo tickets._
+- **20261225-13-every-mode-end-to-end** Every mode, end to end [high]
 
-## Recently completed (last 10 of 11)
+## Recently completed (last 10 of 12)
 
 - **20261225-01-qfoto-comes-with-caixa** qfoto comes with Caixa (closed 2026-12-25)
 - **20261225-02-the-photos-importer** The Photos importer (closed 2026-12-25)
@@ -37,5 +34,5 @@ _No actionable todo tickets._
 
 ## Stats
 
-- Total: 14 tickets · 11 done · 2 todo · 1 in-progress · 0 blocked
+- Total: 14 tickets · 12 done · 2 todo · 0 in-progress · 0 blocked
 - By type: 14 feature

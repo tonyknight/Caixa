@@ -3,10 +3,10 @@ id: 20261225-12-choose-another-face
 title: Choose another face
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,9 +19,9 @@ The owner picks the face that stands for someone.
 
 ## Acceptance criteria
 
-- [ ] With Caixa running, Choose another on a person's page shows their faces, or initials instead.
-- [ ] The choice is kept by the photo's lasting mark and survives a scan, a rebuild and a merge.
-- [ ] Not offered from the folder or in read-only.
+- [x] With Caixa running, Choose another on a person's page shows their faces, or initials instead.
+- [x] The choice is kept by the photo's lasting mark and survives a scan, a rebuild and a merge.
+- [x] Not offered from the folder or in read-only.
 
 ## Context
 
@@ -33,7 +33,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: qfoto tells all the faces of someone
@@ -68,10 +68,20 @@ A tool beside Rename and Merge on a person's page, with Caixa running and the bo
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** With Caixa running, a person's page has **Choose another face**: all their faces, the largest first, 48 at a time, with **Largest face** and **Initials instead** above them. The face changes on that page at once, and everywhere else with **Update the pages**. The choice is kept by the photo's lasting mark and the name it has there, so it holds when the photo is renamed or moved, scanned, or the photo database is made again; it goes with a rename and a merge (whoever stays keeps their own choice), and outlives a reset, unless the names are to be forgotten too. A chosen face that is gone gives way to the largest until it is back.
+- **Files:** `caixa/schema.py` (version 13, `faces`), `caixa/master.py`, `caixa/owner.py`, `caixa/photos/people.py`, `caixa/service.py` (`photos.faces`, `photos.face.choose`); Chattr's `person.js`, `page.html`; qfoto's `commands.py` and its guide (`people(faces=)`, `Face.mark`, `Face.name`, new promises); `tests/test_photos_faces.py`, `tests/test_owner.py`, `tools/qfoto/tests/test_commands.py`, `web/tests/e2e-photos.test.ts`.
+- **Errors:** None that outlived their task.
+- **Verify:** 8 tests of faces, 49 of the box's database, owner's file and reset, 72 Chattr and 14 qfoto passed; 8 in a browser, the new one by keyboard; types: the same older errors, none new.
+
+## Review
+
+2026-12-25. Reviewed T01 to T03 against D16 and R10.
+
+- The tool is not there when the pages are opened from the folder or the box is read-only, and Caixa refuses the change then, whoever asks.
+- Someone without a cut face is told what one needs: a face marked with their name, and a nested tag that ends in it.
+- Beyond the plan: the choice is also in the owner's file (`.caixa/owner.json`), like categories, so a reset does not lose it.
+
+**Verdict: clean.**
 
 ## Notes
 
