@@ -97,8 +97,8 @@ opens it with nothing installed.
 - The maintainer brings their own photos into a box, opens the gallery from its index and comes back.
 - A person who is in the messages and in the photos has one page, with both, and their face on it.
 
-## To be agreed before the Requirements
+### Decided on 2026-12-25
 
-- The name of the photos' folder in the box.
-- How a qfoto library that exists already comes into a box.
-- What becomes of a name in the photos that matches no identity.
+- The photos' folder in the box is `Photos/`, one library for each box.
+- A qfoto library that exists already comes into a box whole, with its albums, thumbnails, faces and maps.
+- A name in the photos that matches no identity becomes one by itself.
