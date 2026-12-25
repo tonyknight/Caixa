@@ -3,10 +3,10 @@ id: 20261224-05-the-speed-trial
 title: The speed trial
 type: spike
 priority: high
-status: in-progress
+status: done
 created: 2026-12-24
-updated: 2026-12-24
-closed:
+updated: 2026-12-25
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -24,8 +24,8 @@ stops here until the maintainer has looked.**
 - [x] The measurements of R4 are a test that can be run again, and its results are written on this ticket.
 - [x] Small thumbnails of at least two sizes and qualities are compared for speed, sharpness on a high-resolution screen, and space.
 - [x] Each tuning step is noted with what it gained.
-- [ ] The targets in R4 and the thumbnail specification in the Rules are updated to what was agreed.
-- [ ] The maintainer has tried it on a Mac, in Safari too, and said to go on.
+- [x] The targets in R4 and the thumbnail specification in the Rules are updated to what was agreed.
+- [x] The maintainer has tried it on a Mac, in Safari too, and said to go on. (On a Mac, with a real library; in which browser was not said.)
 
 ## Context
 
@@ -37,7 +37,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: The measurements, as a test that can be run again
@@ -79,7 +79,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 
   The maintainer chose 400 pixels on 2026-12-24 (T03). A library made before has its thumbnails drawn again by the next `qfoto scan`.
 
-  **For the maintainer to settle:** the targets, and Safari on a Mac, which cannot be run here.
+  **Settled:** the maintainer used qfoto on a Mac with a real library of more than 50,000 photos and found the speed acceptable (2026-12-25). The targets of R4 stand as they were.
 
   **How to try it:** `pip install -e "tools/qfoto[dev,raw]"`, then `python tools/qfoto/tests/big_library.py ~/qfoto-trial` (about a minute and 300 MB), then open `~/qfoto-trial/index.html`. The other sizes: `python tools/qfoto/tests/speed/thumbnails.py ~/qfoto-trial 250x40 512x60`, then `node tools/qfoto/tests/speed/thumbnails.mjs ~/qfoto-trial 250 400 512`.
 - **Files:** `tests/speed/measure.mjs`, `tests/speed/thumbnails.py`, `tests/speed/thumbnails.mjs`, `tests/test_speed.py` (`pytest -m slow`; `QFOTO_BIG_LIBRARY` names a library made earlier), `src/qfoto/gallery/grid.js`.
@@ -88,7 +88,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 
 ## Review
 
-2026-12-24, in session. **Verdict: open.** The work is done; the ticket waits for the maintainer's own trial, as agreed on 2026-12-24.
+2026-12-25, in session. **Verdict: clean.** The work was done on 2026-12-24; the ticket waited for the maintainer's own trial, and the maintainer closed it: "The speed is quite acceptable."
 
 ## Notes
 
@@ -102,3 +102,6 @@ Measured and tuned; waits for the maintainer's own trial (Mac, Safari), the smal
 
 ### 2026-12-24
 The small thumbnail is 400 pixels now, as the maintainer chose (T03). Measured again with 200,000 photos: every target is met, fast and slowed six times (first photos 407 and 1872 ms, longest pause while scrolling 17 and 50, a jump 133 and 214, a query 27 and 166, the next photo 10 and 70, the map 17 and 133). 562 tests pass. Open: the maintainer's trial on a Mac, and the targets.
+
+### 2026-12-25
+The maintainer closed the trial: the speed is acceptable, on a Mac with a real library. In which browser was not said.

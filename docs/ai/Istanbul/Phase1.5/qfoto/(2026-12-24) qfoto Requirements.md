@@ -3,7 +3,7 @@ hierarchy:
 - Istanbul
 - Phase1.5
 - qfoto
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 focus: "qfoto on its own, from a folder of photos to a fast gallery that opens with nothing running"
 ---
 
@@ -282,8 +282,8 @@ old one is kept beside it until the new one is complete.
 ### R4. Speed
 
 At 200,000 photos, measured in Chromium in the development container, and again with the processor
-slowed six times to stand in for a slow computer. **These targets are to be confirmed after the trial
-(ticket 5):**
+slowed six times to stand in for a slow computer. **These targets stand:** after using qfoto on a Mac
+with a real library, the maintainer found the speed acceptable on 2026-12-25 and closed the trial (ticket 5).
 
 | | Fast | Slowed six times |
 |---|---|---|
@@ -500,9 +500,8 @@ Each item becomes a ticket, in this order. Each stage ends with something the ma
 
 ## Risks and assumptions
 
-- **Scrolling and thumbnails are not yet measured.** Loading and searching are (the briefing's trials).
-  Stage 1 exists to find out before anything depends on it. It may change the small thumbnail's size,
-  which would be version 3 of the Rules' thumbnail specification.
+- **Scrolling and thumbnails** were the first risk, and were measured before anything depended on them (ticket
+  5). The small thumbnail grew to 400 pixels, and the targets of R4 are met.
 - **A page opened from a folder can do less than a served one:** browsers refuse it modules and
   `fetch`. Scripts and data are therefore plain script files, as in the box's pages.
 - **Faces and orientation.** Programs differ in whether a face's place is given before or after the photo
@@ -531,10 +530,14 @@ The recommendations in the draft were confirmed by the maintainer's approval on 
 
 Still for the maintainer:
 
-- **Speed targets (R4)**, after the speed trial (ticket 5). The small thumbnail is settled: 400 pixels, quality
-  0.55 (the maintainer, 2026-12-24), version 3 of the Rules' thumbnail specification.
 - **Reusing the maintainer's own code** from Caixa and Chattr (for example the full-size viewer), which is
   GPL there, in qfoto under MIT. Only the maintainer can allow that. Until then it is written anew. What
   derives from imessage-exporter is never used.
-- **A write token** for the qfoto repository, saved as a secret in Caixa's, before the mirror can run
-  (ticket 20).
+
+Settled since:
+
+- **Speed targets (R4):** they stand as written; the maintainer closed the speed trial on 2026-12-25.
+- **The small thumbnail:** 400 pixels, quality 0.55 (the maintainer, 2026-12-24), version 3 of the Rules'
+  thumbnail specification.
+- **The write token** for the qfoto repository: the maintainer made it on 2026-12-24, and the mirror runs by
+  itself.
