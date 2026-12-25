@@ -36,14 +36,18 @@ BESIDE = "The Paper Lanterns/1976 Night Ferry/cover.jpg"  # lay beside the songs
 
 
 def contents(folder: Path) -> dict[str, str]:
-    """Every file below a folder with its fingerprint and its date, but qaudio's own."""
+    """Every file below a folder with its fingerprint and its date, but qaudio's own. (A playlist made of a list
+    has no date to keep.)"""
     return {
         p.relative_to(
             folder
-        ).as_posix(): f"{hashlib.sha256(p.read_bytes()).hexdigest()} {p.stat().st_mtime_ns}"
+        ).as_posix(): f"{hashlib.sha256(p.read_bytes()).hexdigest()} {p.stat().st_mtime_ns if p.parent.name != 'Playlists' else ''}"
         for p in sorted(folder.rglob("*"))
         if p.is_file() and p.relative_to(folder).parts[0] not in (".qaudio", "index.html")
     }
+
+
+LISTED = "Playlists/On the water.json"  # which was On the water.m3u8
 
 
 def comes(one: made.Made) -> bool:
@@ -81,7 +85,7 @@ def expect(vault: Vault, source: Path, family: list[made.Made], result: importer
         if BESIDE.rpartition("/")[0] in {one.rpartition("/")[0] for one in places}
         else set()
     )
-    assert set(contents(vault.root)) == places | pictures
+    assert set(contents(vault.root)) - {LISTED} == places | pictures
     there = vault.database.execute(
         "SELECT file_path, file_sha256, sound_sha256, sound_bytes, file_size_bytes FROM cx_recording"
     ).fetchall()
@@ -186,7 +190,8 @@ def test_a_move_removes_what_is_safe_and_nothing_else(tmp_path: Path, own_family
         assert {one.action for one in result.of("transferred")} == {"move", "convert"}
         assert "Their originals stay" in telling.imported(result, vault.purpose)
         assert set(contents(vault.root)) == {one.place for one in made.MUSIC if comes(one)} | {
-            BESIDE
+            BESIDE,
+            LISTED,
         }
         # the twin had the very same bytes; `Again/copy.mp3` only the same sound
         assert set(contents(source)) == left | others and not twin.exists()
@@ -305,7 +310,8 @@ def test_a_folder_used_where_it_lies_is_not_touched(tmp_path: Path, own_family: 
     before = contents(root)
     with Vault.create(root, in_place=True) as vault:
         report = scan.scan(vault, workers=2)
-        assert contents(root) == before
+        after = contents(root)
+        assert after.pop(LISTED) and after == before
         there = {one.path for one in made.MUSIC if one.left != "protected"}
         assert set(report.added) == there and [path for path, _why in report.left] == [
             one.path for one in made.MUSIC if one.left == "protected"
