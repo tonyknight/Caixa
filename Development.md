@@ -845,10 +845,10 @@ both ways, from the page to the gallery and back, with nothing running.
   `test_dependencies.py`, stale `.venv` entry points predating `social`, and hardcoded `PATH=/usr/bin:/bin` in
   `test_social_filing.py` hiding Homebrew `exiftool`).
 - **qfoto** (`Istanbul/Phase1.5/qfoto`, 2026-12-24) is built on `2026-Istanbul/Phase1.5-qfoto` (branched from
-  `working`), not yet merged: 616 Python tests and 124 of the gallery (in Node and in Chromium) passed. The
+  `working`), and merged into `working` with the project after it (2026-12-25): 616 Python tests and 124 of the gallery (in Node and in Chromium) passed. The
   speed trial (its ticket 05) is the maintainer's to judge, and settles the size of the thumbnails.
 - **Photos in the box** (`Istanbul/Phase1-QfotoIntegration`, 2026-12-25) is built on
-  `2026-Istanbul/Phase1-QfotoIntegration`, branched from qfoto's and not yet merged. How its full run went is in its
+  `2026-Istanbul/Phase1-QfotoIntegration`, branched from qfoto's, and merged into `working` (2026-12-25). How its full run went is in its
   completion report.
 - **Not yet tried on real data**: photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
