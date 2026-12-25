@@ -161,9 +161,12 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **Before anything is written** the tags of every file are read, and each gets its place. So an album is judged as a whole, and qaudio can say what it is about to do.
 - **Then, for each file:** copy it into `.qaudio/incoming/`, or convert it there; read the copy back and compare it; claim its name and put it there in one step; write its rows. When
   moving, the original goes last. What an import that was stopped left in `incoming/` is removed by the next.
-- **Converting** follows D12 of the Requirements. What becomes FLAC is compared sample by sample with what it came from. Tags are carried over, and covers. The original of a converted file is never
-  removed.
-- **In a folder used where it lies** nothing is copied but what browsers cannot play, whose copy goes to `.qaudio/playable/`, named by its fingerprint.
+- **Converting** needs FFmpeg. Apple Lossless, WAV, AIFF and FLAC in another container become FLAC, compared sample by sample with what they came from; FLAC holds 24 bits at most, so
+  that sound of 32 bits is rounded to 24. AAC without a container is put into one, as it is. Everything else becomes AAC, 128 kbit/s for each channel, at 48 kHz at most.
+- **The tags of a converted file** are written by qaudio: every tag it reads, under the name the new container has for it, and the cover. Reading the new file gives the same values. The original of a
+  converted file is never removed.
+- **In a folder used where it lies** nothing is copied but what browsers cannot play, whose copy goes to `.qaudio/playable/`, named by the fingerprint of its sound. Plain WAV of 8, 16 or 24 bits
+  plays in every browser, and gets none. What a person puts into another vault by hand is treated in the same way.
 - Every import and scan has a log in `.qaudio/logs/`, a table with a line for each file.
 
 ## 9. Keeping in step

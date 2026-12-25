@@ -21,7 +21,20 @@ from itertools import count
 from pathlib import Path
 from typing import Any, Sequence
 
-from qaudio import config, index, naming, purposes, reading, rows, source as sources
+from qaudio import (
+    config,
+    convert,
+    ffmpeg,
+    index,
+    naming,
+    purposes,
+    raw,
+    reading,
+    rows,
+    sound,
+    source as sources,
+    tags,
+)
 from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
@@ -31,7 +44,8 @@ from qaudio.log import Log
 from qaudio.parallel import Workers
 from qaudio.reading import Cancelled, Progress, never
 from qaudio.rows import File, Rows
-from qaudio.sound import CHUNK
+from qaudio.sound import CHUNK, Sound
+from qaudio.tags import Tags
 from qaudio.vault import FOLDER, Vault
 
 INCOMING = "incoming"
@@ -40,7 +54,8 @@ BATCH = 8  # files a worker takes at a time, and one transaction in the database
 FULL = {errno.ENOSPC, errno.EDQUOT, errno.EROFS}
 
 PROTECTED = "copy-protected"
-NOT_PLAYED = "browsers cannot play it, and converting needs FFmpeg"
+NOT_PLAYED = "browsers cannot play it, and converting it needs FFmpeg"
+CONVERTED = "converted; the original stays"
 
 
 @dataclass
@@ -65,6 +80,7 @@ class Result:
     others: int = 0  # files that are no audio
     log: Path | None = None
     import_id: int | None = None
+    move: bool = False
     dry_run: bool = False
     stopped: bool = False
 
@@ -135,7 +151,8 @@ class _Task:
     target: Path
     size: int
     modified: int
-    parts: list[tuple[int, int]]
+    sound: Sound
+    shows: bool
 
 
 @dataclass(frozen=True)
@@ -146,6 +163,9 @@ class _Brought:
     size: int
     sha256: str
     sound_sha256: str
+    source_sound_sha256: str | None = None  # of the file it was converted from
+    sound: Sound | None = None  # what a converted file is like, and what its tags say
+    tags: Tags | None = None
 
 
 class _Import:
@@ -209,7 +229,9 @@ class _Import:
                 f"{asked} is in the vault itself. What was put there by hand is found with: qaudio scan"
             )
         found = sources.look(asked, but=self.root)
-        self.result = Result(found.folder, others=found.others, dry_run=self.pretend)
+        self.result = Result(
+            found.folder, others=found.others, move=self.move, dry_run=self.pretend
+        )
         self.log = Log(self.root / FOLDER / "logs", "import")
         self.changed = changed if changed is not None else set()
         self._tell([Outcome(path, "failed", reason=why) for path, why in found.failed])
@@ -252,7 +274,7 @@ class _Import:
                 self.result.others += 1
             elif one.item.sound.protected:
                 self._tell([Outcome(one.path, "skipped", reason=PROTECTED)])
-            elif not one.item.sound.plays_everywhere:
+            elif not one.item.sound.plays_everywhere and ffmpeg.tool() is None:
                 self._tell([Outcome(one.path, "skipped", reason=NOT_PLAYED)])
             else:
                 one.item.ending = ending(one.item)
@@ -268,7 +290,9 @@ class _Import:
         alike = [
             item
             for item in items
-            if sizes[_bytes(item)] > 1 or _bytes(item) in self.sizes or self.converted
+            if sizes[_bytes(item)] > 1
+            or _bytes(item) in self.sizes
+            or (self.converted and _converts(item))
         ]
         same: dict[str, list[Item]] = defaultdict(list)
         gone: set[int] = set()  # the items that do not come in
@@ -321,7 +345,8 @@ class _Import:
                 if not self._is_taken(self.root / folder / one)
             )
             self.paths.add(place.casefold())
-            self._tell([Outcome(item.path, "transferred", action, place, place != item.place)])
+            how = "convert" if _converts(item) else action
+            self._tell([Outcome(item.path, "transferred", how, place, place != item.place)])
         for outcome, heard in self.duplicates:
             if heard in self.here:
                 outcome.reason = self.here[heard][1]
@@ -332,9 +357,14 @@ class _Import:
         above = self.root
         while not above.exists():
             above = above.parent
-        needed, free = sum(item.size for item in items), shutil.disk_usage(above).free
-        if self.move and all(_disk(item.path) == above.stat().st_dev for item in items):
-            needed = max(item.size for item in items)
+        free = shutil.disk_usage(above).free
+        # (what is moved on the same disk needs room for one file at a time, the converted ones for good)
+        moved = [
+            one.size
+            for one in items
+            if self.move and not _converts(one) and _disk(one.path) == above.stat().st_dev
+        ]
+        needed = sum(item.size for item in items) - sum(moved) + max(moved, default=0)
         if needed > free:
             raise QaudioError(
                 f"There is not enough room for this: it needs {needed / 1e9:,.1f} GB, and {above} has {free / 1e9:,.1f} GB free."
@@ -399,7 +429,8 @@ class _Import:
                 self.incoming / f"{os.getpid()}-{next(self.numbers)}{one.ending}",
                 one.size,
                 one.modified,
-                one.sound.parts,
+                one.sound,
+                self.purpose.centre == "show",
             )
             for one in batch
         ]
@@ -438,22 +469,25 @@ class _Import:
 
     def _settle(self, item: Item, one: _Brought) -> Outcome:
         assert self.database is not None
-        if one.sound_sha256 in self.here:  # (its copy goes with the folder)
-            return Outcome(
-                item.path,
-                "skipped",
-                reason=f"duplicate of {self.here[one.sound_sha256][1]}",
-                sha256=one.sha256,
-            )
+        heard = one.source_sound_sha256 or one.sound_sha256
+        if heard in self.here:  # (its copy goes with the folder)
+            there = self.here[heard][1]
+            return Outcome(item.path, "skipped", reason=f"duplicate of {there}", sha256=one.sha256)
         folder, name = os.path.split(item.place)
         outcome = Outcome(
             item.path, "transferred", "move" if self.move else "copy", sha256=one.sha256
         )
+        origin: str | None = None
+        if (
+            one.sound is not None and one.tags is not None
+        ):  # it was converted, and is what it is now
+            outcome.action, outcome.reason, origin = "convert", CONVERTED, item.sound.kind
+            item.sound, item.tags = one.sound, one.tags
         made: Path | None = None
         batch = self.result.import_id
         self.database.execute("SAVEPOINT recording")
         self.rows.begin()
-        before = self._free(one.sound_sha256)
+        before = self._free(heard)
         try:
             place = self._already_there(self.root / folder, name, one.file)
             if place is not None:
@@ -463,9 +497,16 @@ class _Import:
                     one.file, self.root / folder, name, taken=self._in_database
                 )
             path = naming.as_stored(place, self.root)
-            number = self._write(
-                item, File(path, one.size, item.modified, one.sha256, one.sound_sha256)
+            file = File(
+                path,
+                one.size,
+                item.modified,
+                one.sha256,
+                one.sound_sha256,
+                origin,
+                one.source_sound_sha256,
             )
+            number = self._write(item, file)
         except BaseException as error:
             self.database.execute("ROLLBACK TO recording")
             self.database.execute("RELEASE recording")
@@ -479,7 +520,7 @@ class _Import:
             raise
         self.database.execute("RELEASE recording")
         self.paths.add(path.casefold())
-        self.here[one.sound_sha256] = (number, path)
+        self.here[one.sound_sha256] = self.here[heard] = (number, path)
         self.changed.add(number)
         outcome.destination, outcome.renamed = path, made is not None and place.name != name
         return outcome
@@ -568,7 +609,7 @@ class _Import:
                 outcome.reason += (
                     "; the original was removed"
                     if same
-                    else "; its tags or its cover differ, so it was left"
+                    else "; it is not the very same file, so it was left"
                 )
             except OSError as error:
                 outcome.reason += f"; it was left: {error.strerror}"
@@ -610,8 +651,14 @@ class _Import:
         self.log.flush()
 
 
+def _converts(item: Item) -> bool:
+    return not item.sound.plays_everywhere
+
+
 def ending(item: Item) -> str:
     """What the file is called at the end: what is inside says so."""
+    if _converts(item):
+        return convert.ending(item.sound)
     if item.sound.container == "mp4":
         own = item.path.suffix.lower()
         return own if own in (".mp4", ".m4b") else ".m4a"
@@ -633,7 +680,7 @@ def _bring(tasks: Sequence[_Task]) -> list[_Brought | Exception]:
     done: list[_Brought | Exception] = []
     for task in tasks:
         try:
-            done.append(_copy(task))
+            done.append(_copy(task) if task.sound.plays_everywhere else _convert(task))
         except (OSError, QaudioError) as error:
             task.target.unlink(missing_ok=True)
             done.append(error)
@@ -650,11 +697,33 @@ def _copy(task: _Task) -> _Brought:
             size += target.write(data)
         target.flush()
         os.fsync(target.fileno())
+    _unchanged(task, size)
+    whole, heard = reading.prints(task.target, task.sound.parts)
+    if whole != before.hexdigest():
+        raise QaudioError("its copy is not the same as the file: the disk may be failing")
+    os.utime(task.target, ns=(task.modified, task.modified))
+    return _Brought(task.target, size, whole, heard)
+
+
+def _unchanged(task: _Task, size: int) -> None:
     stat = task.source.stat()
     if (stat.st_size, stat.st_mtime_ns, size) != (task.size, task.modified, task.size):
         raise QaudioError("it changed while it was being copied")
-    whole, heard = reading.prints(task.target, task.parts)
-    if whole != before.hexdigest():
-        raise QaudioError("its copy is not the same as the file: the disk may be failing")
-    os.utime(task.target, ns=(stat.st_atime_ns, stat.st_mtime_ns))
-    return _Brought(task.target, size, whole, heard)
+
+
+def _convert(task: _Task) -> _Brought:
+    """Make of a file one that browsers play. What its tags say is read from what came out."""
+    task.target.parent.mkdir(parents=True, exist_ok=True)
+    said = sound.look(task.source)  # (with its tags, which were not kept)
+    if said is None:
+        raise QaudioError("it changed while it was being converted")
+    made = convert.convert(task.source, said, task.target)
+    _unchanged(task, task.source.stat().st_size)
+    before = sound.fingerprint(task.source, said)
+    found = tags.make(raw.read(task.target, made), task.source.stem, task.shows)
+    found.cover, made.tags = None, []
+    whole, heard = reading.prints(task.target, made.parts)
+    with open(task.target, "rb") as file:
+        os.fsync(file.fileno())
+    os.utime(task.target, ns=(task.modified, task.modified))
+    return _Brought(task.target, task.target.stat().st_size, whole, heard, before, made, found)

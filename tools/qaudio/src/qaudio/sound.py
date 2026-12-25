@@ -51,6 +51,13 @@ class Sound:
     def plays_everywhere(self) -> bool:
         return (self.kind, self.container) in PLAYED
 
+    @property
+    def plays_where_it_lies(self) -> bool:
+        """Plain WAV plays in every browser too. It is only made smaller when it is taken in."""
+        return self.plays_everywhere or (
+            self.container == "wav" and self.kind == "wav" and self.bit_depth in (8, 16, 24)
+        )
+
 
 def look(path: Path) -> Sound | None:
     """What is inside; None when it is no sound, or too broken to tell."""

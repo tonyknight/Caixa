@@ -39,7 +39,7 @@ def add(database: sqlite3.Connection, table: str, **values: object) -> int:
 def recording(database: sqlite3.Connection, path: str = "a.mp3", **values: object) -> int:
     row: dict[str, object] = {
         "file_path": path, "file_name": path.rsplit("/")[-1], "file_type": "mp3", "file_size_bytes": 1,
-        "file_modified_at": NOW, "file_sha256": "a" * 64, "sound_sha256": "b" * 64, "sound_bytes": 1, "added_at": NOW,
+        "file_modified_at": NOW, "file_sha256": "a" * 64, "sound_sha256": "b" * 64, "sound_bytes": 1, "plays_as_it_is": 1, "added_at": NOW,
         "last_seen_at": NOW, "reader_version": 1, "sound_kind": "mp3", "length_seconds": 1.5, **values,
     }  # fmt: skip
     return add(database, "cx_recording", **row)

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-from qaudio import index, names, reading, rows, source as sources
+from qaudio import index, names, playable, reading, rows, source as sources
 from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
@@ -39,12 +39,20 @@ class Report:
     found_again: list[str] = field(default_factory=list)
     left: list[tuple[str, str]] = field(default_factory=list)  # and why
     failed: list[tuple[str, str]] = field(default_factory=list)
+    copies: playable.Copies = field(default_factory=playable.Copies)
     stopped: bool = False
     log: Path | None = None
 
     def __bool__(self) -> bool:
         """Whether anything is different."""
-        return bool(self.added or self.changed or self.moved or self.missing or self.found_again)
+        return bool(
+            self.added
+            or self.changed
+            or self.moved
+            or self.missing
+            or self.found_again
+            or self.copies.made
+        )
 
 
 @dataclass
@@ -122,6 +130,12 @@ class _Scan:
                     plan(items, self.everyone, albums)
                     self._write(items)
                     self._mark_missing()
+                    self.report.copies = copies = playable.keep(
+                        self.vault, self.workers, self.changed, progress, cancelled
+                    )
+                    for one, why in copies.failed:
+                        self._fail(one, why)
+                    self.report.stopped = copies.stopped
         finally:
             self._end(started, settle)
         return self.report

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Iterable, Sequence
 
+from qaudio import ffmpeg
 from qaudio.importer import NOT_PLAYED, PROTECTED, Result
 from qaudio.purposes import Purpose
 from qaudio.scan import Report
@@ -40,6 +41,12 @@ def imported(result: Result, purpose: Purpose) -> str:
         lines.append(
             f"  {undated:,} of them {'has' if undated == 1 else 'have'} no date, and {'is' if undated == 1 else 'are'} in Undated."
         )
+    converted = [one for one in done if one.action == "convert"]
+    if converted:
+        lines.append(
+            f"  {len(converted):,} of them {'is' if len(converted) == 1 else 'are'} converted, so that every browser can play them."
+            + (" Their originals stay where they are." if result.move else "")
+        )
     reasons = result.reasons
     if again := reasons.pop("duplicate", []):
         lines.append(
@@ -52,9 +59,7 @@ def imported(result: Result, purpose: Purpose) -> str:
         )
         lines += _some(str(left.source) for left in kept)
     if waiting := reasons.pop(NOT_PLAYED, []):
-        lines.append(
-            f"{count(len(waiting), words)} {'needs' if len(waiting) == 1 else 'need'} converting before browsers can play {'it' if len(waiting) == 1 else 'them'}, for which FFmpeg is missing."
-        )
+        lines += _waiting(count(len(waiting), words), len(waiting), "run the same import again")
     for reason, others in reasons.items():
         lines.append(f"{count(len(others))} left where they are: {reason}")
     lines += _failed([(str(one.source), one.reason) for one in result.of("failed")])
@@ -67,6 +72,14 @@ def imported(result: Result, purpose: Purpose) -> str:
     elif result.log:
         lines.append(f"The log: {result.log}")
     return "\n".join(lines)
+
+
+def _waiting(what: str, many: int, then: str) -> list[str]:
+    needs, it = ("needs", "it") if many == 1 else ("need", "them")
+    return [
+        f"{what} {needs} converting before every browser can play {it}. FFmpeg, which does that, is not installed.",
+        f"  Install it ({ffmpeg.how_to_install()}), then {then}.",
+    ]
 
 
 def _failed(files: Sequence[tuple[str, str]]) -> list[str]:
@@ -93,6 +106,10 @@ def scanned(report: Report, purpose: Purpose) -> str:
     if report.left:
         lines.append(
             f"{count(len(report.left), words)} copy-protected, so not in the list: no browser can play them."
+        )
+    if report.copies.waiting:
+        lines += _waiting(
+            count(report.copies.waiting, words), report.copies.waiting, "run: qaudio scan"
         )
     lines += _failed(report.failed)
     if report.stopped:

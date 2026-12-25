@@ -3,17 +3,27 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+
+# Where installers put it, for a program that was not started from a terminal.
+PLACES = ("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/snap/bin")
+HOW = {"darwin": "brew install ffmpeg", "win32": "winget install Gyan.FFmpeg"}
 
 
 @lru_cache
 def tool(name: str = "ffmpeg") -> str | None:
     """Where `ffmpeg` or `ffprobe` is; None when it is not installed."""
-    return shutil.which(name)
+    return shutil.which(name) or shutil.which(name, path=os.pathsep.join(PLACES))
+
+
+def how_to_install() -> str:
+    return HOW.get(sys.platform, "sudo apt install ffmpeg")
 
 
 @dataclass

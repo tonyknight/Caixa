@@ -79,6 +79,7 @@ CREATE TABLE cx_recording (
     sound_bytes       INTEGER NOT NULL CHECK (sound_bytes >= 0),   -- how many bytes that sound is: files that differ in it differ
     source_sound_sha256 TEXT  CHECK (source_sound_sha256 IS NULL OR length(source_sound_sha256) = 64),   -- the same of the file it was converted from
     converted_from    TEXT,                                -- the kind of sound it was, such as 'alac'; NULL: as it came
+    plays_as_it_is    INTEGER NOT NULL CHECK (plays_as_it_is IN (0, 1)),   -- in every browser
     playable_path     TEXT,                                -- a copy browsers can play, for a file that is used where it lies
 
     -- Its life in the vault

@@ -20,7 +20,16 @@ from qaudio import importer, reading, scan, telling
 from qaudio.errors import QaudioError
 from qaudio.vault import Vault
 
-PASSED = {"mp3", "aac", "flac"}  # the kinds that need no converting
+CONVERTED = {
+    "alac": "alac",
+    "wav24": "wav",
+    "aiff": "aiff",
+    "wma": "wma",
+    "vorbis": "vorbis",
+    "opus": "opus",
+    "wavpack": "wavpack",
+    "adts": "aac",
+}
 
 
 def contents(folder: Path) -> dict[str, str]:
@@ -34,8 +43,8 @@ def contents(folder: Path) -> dict[str, str]:
     }
 
 
-def plays(one: made.Made) -> bool:
-    return one.kind in PASSED and not one.left
+def comes(one: made.Made) -> bool:
+    return not one.left
 
 
 def rows(vault: Vault) -> list[Any]:
@@ -55,17 +64,15 @@ def rows(vault: Vault) -> list[Any]:
 def expect(vault: Vault, source: Path, family: list[made.Made], result: importer.Result) -> None:
     went = {one.source.relative_to(source.resolve()).as_posix(): one for one in result.outcomes}
     for one in family:
-        if plays(one):
+        if comes(one):
             assert went[one.path].outcome == "transferred", went[one.path]
             assert went[one.path].destination == one.place
         elif one.left == "duplicate":
             assert went[one.path].reason.startswith("duplicate of "), went[one.path]
             assert (vault.root / went[one.path].reason.removeprefix("duplicate of ")).is_file()
-        elif one.left == "protected":
-            assert went[one.path].reason == importer.PROTECTED
         else:
-            assert went[one.path].reason == importer.NOT_PLAYED
-    places = {one.place for one in family if plays(one)}
+            assert went[one.path].reason == importer.PROTECTED
+    places = {one.place for one in family if comes(one)}
     assert set(contents(vault.root)) == places
     there = vault.database.execute(
         "SELECT file_path, file_sha256, sound_sha256, sound_bytes, file_size_bytes FROM cx_recording"
@@ -76,6 +83,12 @@ def expect(vault: Vault, source: Path, family: list[made.Made], result: importer
         for path, sha256, *_ in there
     )
     assert all(0 < heard <= size for *_, heard, size in there)
+    origins = vault.database.execute(
+        "SELECT file_path, converted_from FROM cx_recording WHERE source_sound_sha256 IS NOT NULL"
+    ).fetchall()
+    assert dict(origins) == {
+        one.place: CONVERTED[one.kind] for one in family if comes(one) and one.kind in CONVERTED
+    }
     assert not (vault.folder / "incoming").exists()
 
 
@@ -97,7 +110,7 @@ def test_the_family_ends_in_its_folders(tmp_path: Path, family: Family) -> None:
             str(family.music.resolve()),
         ) and finished
         for one in made.MUSIC:
-            if plays(one) and "cx_title" in one.gives:
+            if comes(one) and "cx_title" in one.gives:
                 said = vault.database.execute(
                     "SELECT cx_title FROM cx_recording WHERE file_path = ?", (one.place,)
                 ).fetchone()
@@ -144,7 +157,7 @@ def test_a_dry_run_says_the_same_and_writes_nothing(tmp_path: Path, family: Fami
     told = importer.dry_run(tmp_path / "v", family.music, workers=2)
     assert not (tmp_path / "v").exists() and told.log is None
     assert {one.destination for one in told.of("transferred")} == {
-        one.place for one in made.MUSIC if plays(one)
+        one.place for one in made.MUSIC if comes(one)
     }
     assert "would come in" in telling.imported(told, importer.purposes.known("music"))
 
@@ -153,15 +166,18 @@ def test_a_move_removes_what_is_safe_and_nothing_else(tmp_path: Path, own_family
     source = own_family.music
     twin = source / "Loose" / "twin.mp3"
     first = next(
-        one for one in made.MUSIC if plays(one) and one.kind == "mp3" and "cx_album" in one.gives
+        one for one in made.MUSIC if comes(one) and one.kind == "mp3" and "cx_album" in one.gives
     )
     shutil.copy2(source / first.path, twin)
-    left = {one.path for one in made.MUSIC if not plays(one)} | set(made.OTHERS)
+    left = {one.path for one in made.MUSIC if not comes(one) or one.kind in CONVERTED} | set(
+        made.OTHERS
+    )
     others = {path for path in contents(source) if path.endswith(".m3u8")}
     with Vault.create(tmp_path / "v") as vault:
         result = importer.take_in(vault, source, move=True, workers=2)
-        assert {one.action for one in result.of("transferred")} == {"move"}
-        assert set(contents(vault.root)) == {one.place for one in made.MUSIC if plays(one)}
+        assert {one.action for one in result.of("transferred")} == {"move", "convert"}
+        assert "Their originals stay" in telling.imported(result, vault.purpose)
+        assert set(contents(vault.root)) == {one.place for one in made.MUSIC if comes(one)}
         # the twin had the very same bytes; `Again/copy.mp3` only the same sound
         assert set(contents(source)) == left | others and not twin.exists()
         reasons = {one.source.name: one.reason for one in result.of("skipped")}
@@ -231,7 +247,7 @@ def test_killed_and_run_again_it_ends_the_same(
     before = set(contents(tmp_path / "v"))
     with Vault.open(tmp_path / "v") as vault:
         # whatever is not at its source any more is in the vault, and in the database
-        gone = {one.place for one in made.MUSIC if plays(one) and not (source / one.path).exists()}
+        gone = {one.place for one in made.MUSIC if comes(one) and not (source / one.path).exists()}
         assert gone <= before and gone <= {
             path for (path,) in vault.database.execute("SELECT file_path FROM cx_recording")
         }

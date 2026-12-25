@@ -56,7 +56,7 @@ Files: `src/qaudio/convert.py`, `ffmpeg.py`, `importer.py`, `scan.py`, `playable
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ### T03: Loudness, and playing at an even one
 

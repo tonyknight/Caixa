@@ -61,7 +61,7 @@ def _of_the_file(file: File, sound: Sound, now: str) -> dict[str, Any]:
         "file_modified_at": modified_at(file.modified), "file_sha256": file.sha256, "sound_sha256": file.sound_sha256,
         "sound_bytes": sum(size for _start, size in sound.parts), "source_sound_sha256": file.source_sound_sha256,
         "converted_from": file.converted_from, "last_seen_at": now, "missing_since": None, "reader_version": READER,
-        "read_error": None, "sound_kind": sound.kind, "length_seconds": round(sound.seconds, 3), "bit_rate": sound.bit_rate,
+        "read_error": None, "plays_as_it_is": int(sound.plays_where_it_lies), "sound_kind": sound.kind, "length_seconds": round(sound.seconds, 3), "bit_rate": sound.bit_rate,
         "sample_rate": sound.sample_rate, "bit_depth": sound.bit_depth, "channels": sound.channels,
     }  # fmt: skip
 
