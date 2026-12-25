@@ -17,13 +17,17 @@ from qaudio.vault import Vault
 NOW = "2026-12-25T10:00:00.000Z"
 
 
-def song(number: int, **said: Any) -> filing.Item:
+def song(number: int, shows: bool = False, **said: Any) -> filing.Item:
     raw = Raw("named")
     for name, value in said.items():
         raw.add(name, *([value] if isinstance(value, str) else value))
     path = Path(f"/from/X/{number}.mp3")
     return filing.Item(
-        path, 0, 0, Sound("mp3", "mp3", [(0, 100)], seconds=61.23456), tags.make(raw, path.stem)
+        path,
+        0,
+        0,
+        Sound("mp3", "mp3", [(0, 100)], seconds=61.23456),
+        tags.make(raw, path.stem, shows),
     )
 
 

@@ -6,8 +6,10 @@ ever stops an import; at worst a text is missing, and is asked for the next time
 
 from __future__ import annotations
 
+import errno
 import gzip
 import json
+import socket
 import ssl
 import threading
 import time
@@ -30,6 +32,7 @@ FAILS = 3  # in a row, and the source is left alone
 PARTS = 10  # that one answer may come in
 TRIES = 4  # for one question
 WAIT = 2.0  # seconds before the second try; then twice that, and so on
+NO_WAY = (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN, errno.EHOSTDOWN)
 MOST_WAIT = 120.0  # seconds: a source that asks for more is left alone
 
 
@@ -72,7 +75,8 @@ class _State:
     turn: threading.Lock = field(default_factory=threading.Lock)
     next: float = 0.0  # when it may be asked again
     fails: int = 0
-    gone: str = ""  # why it is left alone
+    gone: bool = False  # whether it is left alone
+    trouble: str = ""  # what was wrong the last time that it did not answer
 
 
 class Asker:
@@ -80,14 +84,15 @@ class Asker:
 
     def __init__(
         self,
-        sources: Mapping[str, Source] = SOURCES,
+        sources: Mapping[str, Source] | None = None,
         *,
-        wait: float = WAIT,
+        wait: float | None = None,
         timeout: float = TIMEOUT,
         longest: float = LONGEST,
     ) -> None:
-        self.sources = {name: replace(one) for name, one in sources.items()}
-        self.wait, self.timeout, self.longest = wait, timeout, longest
+        self.sources = {name: replace(one) for name, one in (sources or SOURCES).items()}
+        self.wait = WAIT if wait is None else wait
+        self.timeout, self.longest = timeout, longest
         self.stopping = threading.Event()
         self._states = {name: _State() for name in self.sources}
         self._room = {name: threading.Semaphore(one.at_once) for name, one in self.sources.items()}
@@ -99,9 +104,13 @@ class Asker:
         """Whoever is asking or waiting gets `Stopped`."""
         self.stopping.set()
 
-    def gone(self) -> dict[str, str]:
-        """The sources that are left alone, and why."""
-        return {name: state.gone for name, state in self._states.items() if state.gone}
+    def troubles(self) -> dict[str, str]:
+        """The sources that did not answer once or more, and why."""
+        return {name: state.trouble for name, state in self._states.items() if state.trouble}
+
+    def gone(self) -> list[str]:
+        """Those that are left alone."""
+        return [name for name, state in self._states.items() if state.gone]
 
     def json(self, source: str, path: str = "", wiki: str = "", **asked: str | int) -> Any:
         """What a source answers; None when it has no such thing."""
@@ -174,6 +183,8 @@ class Asker:
                     pause = max(wait, asked or 0)
                 except (OSError, ValueError, EOFError) as error:  # (a timeout is an OSError)
                     why, pause = _why(error), wait
+                    if _nowhere(error) and left < TRIES - 1:  # tried twice: there is no way to it
+                        raise self._failed(source, state, why, at_once=True) from error
                 if not left:
                     raise self._failed(source, state, why)
                 with state.turn:  # nobody asks it meanwhile
@@ -188,7 +199,7 @@ class Asker:
                 if self.stopping.is_set():
                     raise Stopped
                 if state.gone:
-                    raise NoAnswer(source, state.gone)
+                    raise NoAnswer(source, state.trouble)
                 now = time.monotonic()
                 if now >= state.next:
                     state.next = now + self.sources[source].pace
@@ -199,8 +210,8 @@ class Asker:
     def _failed(self, source: str, state: _State, why: str, at_once: bool = False) -> NoAnswer:
         with state.turn:
             state.fails += FAILS if at_once else 1
-            if state.fails >= FAILS:
-                state.gone = state.gone or why
+            state.trouble = why
+            state.gone = state.gone or state.fails >= FAILS
         return NoAnswer(source, why)
 
     def _get(self, address: str) -> bytes:
@@ -223,6 +234,14 @@ class Asker:
                 raise OSError("its answer is cut off")
             said = b"".join(parts)
             return gzip.decompress(said) if answer.headers["Content-Encoding"] == "gzip" else said
+
+
+def _nowhere(error: Exception) -> bool:
+    """Whether this computer has no way to the source, such as without a network."""
+    reason = getattr(error, "reason", error)
+    return isinstance(reason, (socket.gaierror, ConnectionRefusedError)) or (
+        isinstance(reason, OSError) and reason.errno in NO_WAY
+    )
 
 
 def _why(error: Exception) -> str:

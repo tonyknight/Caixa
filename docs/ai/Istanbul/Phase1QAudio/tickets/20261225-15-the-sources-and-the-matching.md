@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 Everything goes through one place that asks, `lookup/asking.py`: it names qaudio, keeps each source's pace, waits when asked to, and leaves a source
 alone that does not answer. MusicBrainz is gone through in one line, once a second; what it says goes to several workers, which ask the others. What was
@@ -64,7 +64,7 @@ real ones is the user's first import.
 ### T04: By itself, stopped and gone on with, and turned off
 - Files: `src/qaudio/lookup/__init__.py`, `found.py`, `cli.py`, `telling.py`; Rules section 14; `tests/test_lookup.py`, `tests/test_cli.py`
 - Verify: `pytest tests/test_lookup.py tests/test_cli.py tests/test_documents.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 

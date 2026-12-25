@@ -62,6 +62,13 @@ def page(address: str) -> tuple[str | None, str | None]:
     return (found["number"] and found["number"].lower(), found["entity"]) if found else (None, None)
 
 
+def page_of(who: str) -> str:
+    """The page of someone, by their number at MusicBrainz, or their entity at Wikidata."""
+    if re.fullmatch(r"Q\d+", who):
+        return f"https://www.wikidata.org/wiki/{who}"
+    return f"https://musicbrainz.org/artist/{who}"
+
+
 def theirs(here: Iterable[Here], known: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """The albums here that are among an artist's: by the album's key, what is known of it. One whose title
     they used several times, and whose year tells none of them, is left out."""

@@ -234,3 +234,22 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - All of it is kept by the fingerprint of the sound, in `listening.json` and `plays/`: a corrected tag, a moved file or a rebuilt database loses nothing.
 - **A song counts as played** when it was heard to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 100 for the first page. The service
   writes each into `plays/`.
+
+## 14. Looking things up
+
+- **Who is asked:** MusicBrainz for facts, albums and pages elsewhere; Wikidata for which article and which picture belong to someone, and for shows; Wikipedia for the text; Wikimedia Commons for the
+  picture, who made it, and its licence. qaudio says that it is qaudio and where its code is. It sends names of artists and shows and the numbers these sources gave, and nothing about its user.
+- **About whom:** artists with an album or a song of their own here, and their albums; anyone else credited on ten recordings or more; albums of many artists whose tags have their MusicBrainz number. In
+  a vault for spoken word, the shows. Not those under `leave` in `names.yaml`.
+- **An artist is found** by the MusicBrainz number in the tags. Without one, by the name, capitals, accents and signs aside (section 6), also when it is one of their other names there: and then only when
+  an album here is theirs. Of several with one name, it is the one that has all the albums here that any other has, and more. Titles of albums are compared as names are, and without what only says
+  which edition it is: `(Remastered)`, `[Deluxe Edition]`, ` - Single`.
+- **An album is found** by its number in the tags, else by its title among the artist's own. When they used a title several times, by its year; else it is the one that is a plain album; else none.
+- **A show is found** when it has the same name at Wikidata, is a radio or podcast series there, and ran when the episodes here were heard, give or take a year; and when no other is all this too.
+- **Everyone else with a candidate of the same name is for the owner to choose:** `qaudio lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under
+  `leave`. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
+- **How often:** MusicBrainz once a second, the others a few at a time. A source that says how long to wait is waited for, up to two minutes. One that fails three times in a row, refuses, or cannot be
+  reached is left alone until qaudio is started again, and is asked the next time.
+- **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
+  for the texts when the language of the settings is another, and for all with `qaudio lookup --again`.
+- **Turned off** with `look_up: off` in `vault.yaml`: then nobody is asked anything.

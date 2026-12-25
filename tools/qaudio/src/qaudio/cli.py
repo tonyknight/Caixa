@@ -19,6 +19,7 @@ from qaudio import (
     history,
     importer,
     index,
+    lookup,
     loudness,
     purposes,
     scan,
@@ -112,6 +113,23 @@ def parser() -> argparse.ArgumentParser:
     asking.add_argument("vault", type=Path, help="the vault")
     _workers(asking)
     asking.set_defaults(run=_names)
+
+    finding = commands.add_parser(
+        "lookup",
+        help="look up artists, shows and albums",
+        description="Ask MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about those who are new, as an import and a scan do by"
+        " themselves, and go on where that was stopped. Only names, titles and numbers are sent.",
+    )
+    finding.add_argument("vault", type=Path, help="the vault")
+    which = finding.add_mutually_exclusive_group()
+    which.add_argument(
+        "--check", action="store_true", help="choose who is meant, where only you can say"
+    )
+    which.add_argument(
+        "--again", action="store_true", help="ask about everyone anew; what you wrote is kept"
+    )
+    _workers(finding)
+    finding.set_defaults(run=_lookup)
     return made
 
 
@@ -187,7 +205,7 @@ def _import(chosen: argparse.Namespace) -> int:
             _say_names(vault)
         _say_where(vault)
         if not result.stopped:
-            _measure(vault, chosen.workers)
+            _afterwards(vault, chosen.workers)
     return 1 if result.stopped or result.of("failed") else 0
 
 
@@ -222,7 +240,7 @@ def _rebuild(chosen: argparse.Namespace) -> int:
         return 1
     with Vault.open(root) as vault:
         _say_where(vault)
-        _measure(vault, chosen.workers)
+        _afterwards(vault, chosen.workers)
     return 1 if report.failed else 0
 
 
@@ -278,15 +296,100 @@ def _scanned(vault: Vault, chosen: argparse.Namespace) -> int:
         _say_names(vault)
         _say_where(vault)
     if not report.stopped:
-        _measure(vault, chosen.workers)
+        _afterwards(vault, chosen.workers)
     return 1 if report.stopped or report.failed else 0
 
 
-def _measure(vault: Vault, workers: int | None) -> None:
-    """What takes long, and nobody has to wait for."""
+def _lookup(chosen: argparse.Namespace) -> int:
+    with Vault.open(chosen.vault.expanduser()) as vault:
+        if not vault.config.look_up:
+            raise QaudioError(
+                f"Looking up is turned off for this vault: `look_up: off` in {vault.folder / 'vault.yaml'}."
+            )
+        if chosen.check and not _check(vault, chosen.workers):
+            return 0
+        looking = lookup.LookingUp(vault, again=chosen.again)
+        if not looking:
+            print("Everyone here is looked up.")
+            return 0
+        _announce(looking)
+        return 1 if _look_up(looking) else 0
+
+
+def _check(vault: Vault, workers: int | None) -> bool:
+    """Go through those of whom only the owner can say who they are; whether anything was answered."""
+    waiting = lookup.to_check(vault)
+    if not waiting:
+        print("There is nobody to choose here.")
+        return False
+    if not sys.stdin.isatty():
+        for one, said in waiting:
+            print(telling.candidates(one, said))
+        return False
+    path = vault.folder / answers.FILE
+    said_so = answers.read(path)
+    print("Who is it? A number: that one; n: none of them; Enter: later; q: enough.")
+    changed = False
+    for number, (one, said) in enumerate(waiting, start=1):
+        print(f"\n{number} of {len(waiting)}:  {telling.candidates(one, said)}")
+        answer = input(f"[1-{len(said['candidates'])}/n/Enter/q] ").strip().lower()
+        if answer == "q":
+            break
+        if answer == "n":
+            said_so.say_leave(one.name)
+        elif answer.isdecimal() and 0 < int(answer) <= len(said["candidates"]):
+            chosen = said["candidates"][int(answer) - 1]["id"]
+            said_so.say_link(one.name, lookup.page_of(chosen))
+        else:
+            continue
+        changed = True
+        answers.write(path, said_so)
+    if changed and bring.follow(vault):
+        scan.again(vault, workers=workers)
+    if changed:
+        print("\nThe answers are in", path)
+    return changed
+
+
+def _announce(looking: lookup.LookingUp) -> None:
+    vault, many = looking.vault, len(looking.tasks)
+    if not lookup.found.folder(vault).exists():
+        print(
+            f"Now asking MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about {many:,} {telling.who(vault.purpose, many)}. Only"
+            f" names, titles and numbers are sent. To turn it off: `look_up: off` in {vault.folder / 'vault.yaml'}"
+        )
+    if many > 40:
+        print(
+            f"This takes about {many * 3 // 60:,} minutes, as MusicBrainz is asked once a second. You can listen meanwhile, or stop it with"
+            " Ctrl-C: the next import or scan goes on."
+        )
+
+
+def _look_up(looking: lookup.LookingUp) -> bool:
+    """Wait for it; whether it was stopped."""
+    with progress() as (tell, cancelled):
+        report = looking.finish(progress=tell, cancelled=cancelled)
+    print(telling.looked_up(report, looking.vault))
+    return report.stopped
+
+
+def _afterwards(vault: Vault, workers: int | None) -> None:
+    """What takes long, and nobody has to wait for: hearing how loud everything is, and asking who everyone is."""
+    looking = lookup.LookingUp(vault)
+    if looking:
+        _announce(looking)
+        looking.begin()
+    if _measure(vault, workers):
+        looking.stop()
+    if looking:
+        _look_up(looking)
+
+
+def _measure(vault: Vault, workers: int | None) -> bool:
+    """Hear how loud everything is; whether it was stopped."""
     many = len(loudness.waiting(vault)) if ffmpeg.tool() else 0
     if not many:
-        return
+        return False
     if many > 100:
         print(
             f"Now hearing how loud {telling.count(many, vault.purpose.words['recording'])} are, so that all play at an even"
@@ -298,6 +401,7 @@ def _measure(vault: Vault, workers: int | None) -> None:
         print(
             f"{report.measured:,} of {many:,} are done. The next import or scan goes on with the rest."
         )
+    return report.stopped
 
 
 def _open_or_make(root: Path, purpose: str) -> Vault:

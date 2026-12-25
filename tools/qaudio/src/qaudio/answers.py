@@ -198,7 +198,11 @@ def write(path: Path, answers: Answers) -> None:
         said = getattr(answers, part)
         lines.append(f"# {what}\n")
         shown = yaml.safe_dump(
-            {part: said}, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=None
+            {part: said},
+            allow_unicode=True,
+            sort_keys=False,
+            width=1000,
+            default_flow_style=False if part in ("links", "leave") else None,
         )
         lines.append(shown if said else f"{part}:\n")
     write_text(path, "".join(lines))

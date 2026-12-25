@@ -88,7 +88,7 @@ def test_a_source_in_trouble_is_tried_a_few_times_and_then_left_alone(made: Made
     with pytest.raises(NoAnswer):
         asking.json("Wikidata", **asked)
     assert many == 12 and len(made.asked) == many  # not asked again
-    assert list(asking.gone()) == ["Wikidata"] and time.monotonic() - begun < 6
+    assert asking.gone() == ["Wikidata"] and time.monotonic() - begun < 6
     assert asking.json("MusicBrainz", f"artist/{ONE}", fmt="json")["id"] == ONE  # the others go on
 
 
@@ -97,16 +97,17 @@ def test_one_that_refuses_is_left_alone_at_once(made: MadeUp) -> None:
     asking = asker(made)
     with pytest.raises(NoAnswer, match="403"):
         asking.json("Wikidata", action="x")
-    assert len(made.asked) == 1 and asking.gone() == {"Wikidata": "it answers 403"}
+    assert len(made.asked) == 1 and asking.troubles() == {"Wikidata": "it answers 403"} == {
+        asking.gone()[0]: "it answers 403"
+    }
 
 
 def test_one_that_is_gone(made: MadeUp) -> None:
     nobody = replace(made.sources["Wikidata"], address="http://127.0.0.1:9/")
     asking = Asker({"Wikidata": nobody}, wait=0.01, timeout=0.3)
-    for _ in range(3):
-        with pytest.raises(NoAnswer):
-            asking.json("Wikidata", action="x")
-    assert asking.gone()
+    with pytest.raises(NoAnswer, match="refused"):
+        asking.json("Wikidata", action="x")
+    assert asking.gone()  # there is no use in trying long
 
 
 def test_an_answer_that_is_none(made: MadeUp) -> None:

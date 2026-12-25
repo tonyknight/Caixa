@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Sequence
+import shlex
+from typing import Any, Iterable, Sequence
 
-from qaudio import ffmpeg, playlists
+from qaudio import ffmpeg, lookup, playlists
 from qaudio import history as past
 from qaudio.importer import NOT_PLAYED, PROTECTED, Result
 from qaudio.purposes import Purpose
 from qaudio.scan import Report
+from qaudio.vault import Vault
+from qaudio.lookup.matching import Wanted
 
 PLAYLISTS = ("playlist", "playlists")
 SOME = 10  # lines of a long list that are shown
@@ -166,3 +169,64 @@ def rebuilt(report: Report, purpose: Purpose) -> str:
     if report.log:
         lines.append(f"The log: {report.log}")
     return "\n".join(lines)
+
+
+# --- Looking up ------------------------------------------------------------------------------------------
+
+
+def who(purpose: Purpose, many: int) -> str:
+    """What those are called that are looked up."""
+    return purpose.words["centre"][0 if many == 1 else 1]
+
+
+def looked_up(report: lookup.Report, vault: Vault) -> str:
+    lines = []
+    if report.found:
+        lines.append(f"{report.found:,} {who(vault.purpose, report.found)} found.")
+    if report.nobody:
+        lines.append(f"{report.nobody:,} not known to them.")
+    if report.to_check:
+        lines.append(
+            f"{report.to_check:,} could be several, or cannot be told by an album here. To choose: qaudio lookup --check {shlex.quote(str(vault.root))}"
+        )
+    for source, why in report.troubles.items():
+        lines.append(f"{source} did not answer: {why}.")
+    for name, why in _some_of(report.odd):
+        lines.append(f"What was answered about {name} made no sense ({why}).")
+    if report.stopped:
+        lines.append("Stopped. The next import or scan goes on with the rest.")
+    elif report.waiting:
+        lines.append(f"The next import or scan asks again about {report.waiting:,}.")
+    return "\n".join(lines) or "Nobody was found."
+
+
+def _some_of(odd: dict[str, str]) -> list[tuple[str, str]]:
+    return list(odd.items())[:3]
+
+
+def candidates(one: Wanted, said: dict[str, Any]) -> str:
+    """Someone here, and who it could be."""
+    here = f" ({_first([album.title for album in one.albums])})" if one.albums else ""
+    lines = [f"{one.name}{here}"]
+    for number, it in enumerate(said["candidates"], start=1):
+        lines.append(f"  {number}  {it['name']}{_described(it)}")
+        lines.append(f"     {lookup.page_of(it['id'])}")
+    return "\n".join(lines)
+
+
+def _described(it: dict[str, Any]) -> str:
+    where = ", ".join(dict.fromkeys(one for one in (it.get("from"), it.get("area")) if one))
+    years = f"{it.get('began', '')}–{it.get('ended', '')}".strip("–")
+    said = [
+        it.get("about"),
+        it.get("type"),
+        where,
+        years,
+        ", ".join(it.get("stations", [])),
+        _first(it.get("albums", [])),
+    ]
+    return "".join(f" · {one}" for one in said if one)
+
+
+def _first(titles: Sequence[str]) -> str:
+    return ", ".join(titles[:4]) + (" ..." if len(titles) > 4 else "")

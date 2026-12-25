@@ -456,7 +456,7 @@ All are in `.qaudio/`, and a person can read them. Those marked * are the truth,
 | `data/qaudio.db` | this database |
 | `listening.json` * | the same as `cx_listening` |
 | `plays/<year>.jsonl` * | the same as `cx_play`, a line for each |
-| `found/` * | what MusicBrainz and the others answered |
+| `found/` | what MusicBrainz and the others answered, one file for each artist, show and album (Rules, section 14) |
 | `about/` * | texts about someone who has no folder of their own |
 | `templates/` * | the vault's own templates, if any |
 | `covers/` | covers and pictures in two sizes, each named by its first 16 digits |
