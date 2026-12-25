@@ -3,10 +3,10 @@ id: 20261225-17-shows-and-episodes
 title: Shows and episodes
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,10 +19,10 @@ The second purpose: the show in the centre, episodes by date, and playing for li
 
 ## Acceptance criteria
 
-- [ ] Episodes are filed and dated by D17.
-- [ ] A show's page has its years, its episodes by date and its cast.
-- [ ] Each episode goes on where it was stopped, after the browser was closed too.
-- [ ] Speed, back and forward, the mark for what was heard, and the next episode after it.
+- [x] Episodes are filed and dated by D17.
+- [x] A show's page has its years, its episodes by date and its cast.
+- [x] Each episode goes on where it was stopped, after the browser was closed too.
+- [x] Speed, back and forward, the mark for what was heard, and the next episode after it.
 
 ## Context
 
@@ -34,8 +34,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T01
+Status: done
+Current task:
 
 Filing and dating by D17 are there since tickets 5 to 8 (`filing`, `dates`, `purposes/spoken.yaml`). New: ways of naming episodes that collections use, and the
 picture beside a show's episodes. What was heard, and how far, is kept by the recording's fingerprint in the browser (`speech.js`), and comes from
@@ -61,9 +61,21 @@ The pieces `details/` and `lyrics/`, written since ticket 11, get their place on
 ### T04: Everything about one recording, and `lyrics:`
 - Files: `page/details.js`, `page/search.js`, `page/page.js`, `page.css`; `tests/browser/details.test.mjs`, `tests/page/search.test.mjs`
 - Verify: `node --test tests/browser/details.test.mjs`, `node --test 'tests/page/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ## Completion report
+
+- **Outcome:** A vault of shows is complete in the page. A show has its picture and text, who was on it, its episodes by date with a heading for each year, and *Go on* or *From the first*. Years on the air and stations have pages of their own; the first page begins with what was begun. Each episode goes on where it was left, also after the browser was closed; 15 seconds back and 30 forward, 0.75 to 2 times the speed, a mark for what was heard, and the show's next episode at the end of the queue. The import reads the usual ways collections name episodes (`42-06-17 (012) Title`, `42-06-xx`, `ep012`), takes a show from the file's name when no tag says it, and brings the picture beside a show's episodes, or an artist's. For every kind of vault: a window with everything about one recording, and `lyrics:` in the search.
+- **Files:** `src/qaudio/episodes.py`, `dates.py`, `tags.py`, `importer.py`, `source.py`, `listening.py`, `index.py`, `data/schema/1.sql` (`place_at`); `page/speech.js`, `details.js`, `views.js`, `values.js`, `store.js`, `page.js`, `player.js`, `bar.js`, `keys.js`, `list.js`, `menu.js`, `tiles.js`, `page.css`; Rules sections 5, 10 and 13, the Schema.
+- **Errors:** The queue was lost when the page was closed within 0.3 seconds of a change; it is written then. Letters in place of a picture were tiny; tiles were no links to a screen reader. Both are right now.
+- **Verify:** pytest of episodes, dates, importer, index, describe, covers, documents: 109 passed; schema, cli: passed; mypy clean. Page tests 67 passed; browser tests, 13 files: all passed. Light, dark and narrow pages looked at.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Read against D17, R10, R11, R13 and the ticket's criteria: all met.
+- Minor: a number of three digits in front of a title (`42-06-17 100 Nights`) is taken for the episode's number. Real names of files will show whether that is right more often than wrong.
+- Minor: opened from a folder, what was heard is remembered by that browser alone until the service is there (ticket 19).
+- Not tried: real Old Time Radio files.
 
 ## Notes
 
