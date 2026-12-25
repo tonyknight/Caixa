@@ -29,8 +29,8 @@ from qfoto.scan import Report
 from qfoto.serve import Server
 
 __all__ = [
-    "Back", "Busy", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result", "Server",
-    "Someone", "maps", "people", "photos_of", "rebuild", "scan", "take_in", "write_people",
+    "About", "Back", "Busy", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result", "Server",
+    "Someone", "about", "maps", "people", "photos_of", "rebuild", "scan", "take_in", "write_people",
 ]  # fmt: skip
 
 Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
@@ -138,6 +138,52 @@ def _library(root: Path, settings: dict[str, Any]) -> Library:
     if root.is_dir():
         settings.setdefault("month_language", language_found(root) or "en")
     return Library.create(root, **settings)
+
+
+# --- what is in a library ---
+
+
+@dataclass(frozen=True)
+class About:
+    """What a library holds."""
+
+    photos: int
+    videos: int
+    undated: int  # of both
+    first: str | None  # the earliest day, or as much of it as is known: 1975, 2019-07, 2023-07-04
+    last: str | None
+    people: int  # as `people` counts them
+    albums: int
+    smart_albums: int
+    street_maps: bool  # whether the library is to have them
+
+
+def about(root: Path | str) -> About:
+    """How many photos and videos a library has, of when, with whom, and its albums."""
+    with Library.open(root, read_only=True) as library:
+        ask = library.database.execute
+        videos, both, undated, first, last = ask(
+            "SELECT total(media_kind = 'video'), count(*), total(cx_date_taken IS NULL),"
+            f" min(substr(cx_date_taken, 1, 10)), max(substr(cx_date_taken, 1, 10)) FROM cx_photo WHERE {index.SHOWN}"
+        ).fetchone()
+        names = ask(
+            "SELECT DISTINCT person_name FROM cx_photo_person JOIN cx_person USING (person_id)"
+            f" JOIN cx_photo USING (photo_id) WHERE {index.SHOWN}"
+        )
+        known = _by_name(library.root)
+        ((albums,),) = ask("SELECT count(*) FROM cx_album WHERE album_kind = 'album'")
+        ((smart,),) = ask("SELECT count(*) FROM cx_smart_album")
+        return About(
+            photos=both - int(videos),
+            videos=int(videos),
+            undated=int(undated),
+            first=first,
+            last=last,
+            people=len({_shown(known, name) for (name,) in names}),
+            albums=albums,
+            smart_albums=smart,
+            street_maps=library.config.street_maps,
+        )
 
 
 # --- who is in the photos ---

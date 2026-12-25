@@ -48,6 +48,7 @@ class Outcome:
     renamed: bool = False
     reason: str = ""
     sha256: str = ""
+    taken: str = ""  # as much of the date as the photo says; of one that came in, or would
 
 
 @dataclass
@@ -367,7 +368,10 @@ class _Intake:
         folder = self.root / naming.folder(one.reading.date, self.config, kind)
         action = "convert" if one.converted_from else "move" if self._moves(photo) else "copy"
         note = f"metadata unreadable: {one.reading.error}" if one.reading.unreadable else ""
-        outcome = Outcome(photo.path, "transferred", action, sha256=one.sha256, reason=note)
+        taken = one.reading.date.text if one.reading.date else ""
+        outcome = Outcome(
+            photo.path, "transferred", action, sha256=one.sha256, reason=note, taken=taken
+        )
         if self.pretend:
             place = next(folder / n for n in naming.choices(name) if not self._is_taken(folder / n))
             self.paths.add(naming.as_stored(place, self.root).casefold())

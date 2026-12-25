@@ -78,6 +78,40 @@ def test_a_program_that_builds_on_qfoto(tmp_path: Path, family: Family) -> None:
         assert marks and marks <= {mark for (mark,) in library.database.execute(ask)}
 
 
+def test_what_a_library_holds(root: Path, family: Family) -> None:
+    about = commands.about(root)
+    dates = [one.taken for one in commands.take_in(root, family.folder, dry_run=True).outcomes]
+    with Library.open(root) as library:
+        ask = "SELECT media_kind, count(*), sum(cx_date_taken IS NULL) FROM cx_photo GROUP BY 1"
+        held = {kind: (count, undated) for kind, count, undated in library.database.execute(ask)}
+        library.database.execute(
+            "INSERT INTO cx_album (album_kind, album_name, created_at) VALUES ('album', 'Best', '2026-01-01T00:00:00Z')"
+        )
+        library.database.execute(
+            "INSERT INTO cx_smart_album (album_name, query, created_at) VALUES ('Ana', 'person:Ana', '2026-01-01T00:00:00Z')"
+        )
+        library.database.commit()
+    assert (about.photos, about.videos) == (held["photo"][0], held["video"][0])
+    assert about.undated == held["photo"][1] + held["video"][1] > 0
+    assert about.first and about.last and about.first < about.last
+    assert re.fullmatch(r"\d{4}(-\d\d(-\d\d)?)?", about.first)
+    assert about.people == len(commands.people(root)) and about.street_maps is True
+    assert (about.albums, about.smart_albums) == (0, 0)
+    after = commands.about(root)
+    assert (after.albums, after.smart_albums) == (1, 1)
+    assert dates and set(dates) == {""}  # duplicates, all of them: their photos say it
+
+
+def test_a_dry_run_says_when_each_photo_was_taken(tmp_path: Path, family: Family) -> None:
+    new = commands.take_in(tmp_path / "none yet", family.folder, dry_run=True, time_zone="UTC").of(
+        "transferred"
+    )
+    assert any(one.taken == "" for one in new) and "2023-07-04T18:30:05" in {
+        one.taken[:19] for one in new
+    }
+    assert all(one.destination.startswith("Undated/") == (one.taken == "") for one in new)
+
+
 def test_who_is_in_the_photos(root: Path) -> None:
     before = {one.name: one for one in commands.people(root)}
     ana = before["Ana Silva"]

@@ -127,6 +127,7 @@ nothing.
 | `scan(root, …, **settings)` | what `qfoto scan` does: brings the library in step with the files. In a folder of photos without a library, it makes one and moves nothing | `Report` |
 | `rebuild(root, …)` | what `qfoto rebuild` does: makes a lost or broken database again | `Report` |
 | `maps(root, again=False, source=None, …)` | what `qfoto maps` does: downloads the street maps that are missing of where the photos were taken; with `again=True`, all of them. `take_in`, `scan` and `rebuild` download none by themselves here: call this after them | `streets.Report` |
+| `about(root)` | what the library holds | `About` |
 | `Server(root, port=None, read_only=False)` | what `qfoto serve` does. Use it in a `with`, and call its `serve_forever()`; `address` is where the gallery is, and `shutdown()`, from another thread, ends it | |
 | `people(root)` | everyone named in the photos, those in most photos first | a list of `Someone` |
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
@@ -145,8 +146,10 @@ their time only in UTC), `month_language`, and the others that `.qfoto/library.y
 
 **What they give back:**
 
-- `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, …)`, where
-  `outcome` is `transferred`, `skipped` or `failed`; `of("failed")` gives those of one kind. Also `log`,
+- `About`: `photos` and `videos` (how many), `undated` of both, `first` and `last` (the days, or as much as is
+  known of them), `people`, `albums`, `smart_albums`, and `street_maps`: whether the library is to have them.
+- `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, taken, …)`, where
+  `outcome` is `transferred`, `skipped` or `failed`, and `taken` the date of one that came in, or would; `of("failed")` gives those of one kind. Also `log`,
   `stopped`, `dry_run`, `originals_left` (HEIC, RAW and TIFF, whose originals stay where they were),
   `videos_waiting` (in the library without a picture, as FFmpeg is not installed) and `not_drawn`.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`,
