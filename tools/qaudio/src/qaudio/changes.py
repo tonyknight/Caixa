@@ -1,4 +1,5 @@
-"""What one does in the served page, kept in the vault: plays, stars, places in episodes, playlists.
+"""What one does in the served page, kept in the vault: plays, stars, places in episodes, playlists; notes; and who is meant, where
+the sources know several with one name.
 
 The page sends all of it that the vault does not have yet, and sends it again until it is told that it has. So everything here can
 be done twice without harm. Recordings are named by their marks, the first 16 characters of their fingerprints: the numbers of the
@@ -11,12 +12,15 @@ import json
 import re
 import sqlite3
 import threading
+import traceback
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, TypeVar
 
-from qaudio import index, listening, playlists
+from qaudio import answers, bring, describe, index, listening, lookup, playlists, scan, telling
 from qaudio.errors import Busy, QaudioError
+from qaudio.lookup import found
 from qaudio.vault import PLAYLISTS, Vault
 
 T = TypeVar("T")
@@ -27,14 +31,30 @@ MARK = re.compile(r"[0-9a-f]{16,64}")
 TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", re.ASCII)
 LONGEST = 1000  # characters of a title
 NOTE = 100_000  # and of a note
+PARTS = {"names": ("name", "cx_name WHERE name_id = ?"), "albums": ("cx_album", "cx_release WHERE release_id = ?")}  # fmt: skip
 WRONG = "The page asked for something this qaudio does not know."
+
+
+class Sources:
+    """Those that are asked about artists and shows, for all vaults that are served: one after the other, as they want it."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.ask: lookup.asking.Asker | None = None
+
+    def finish(self, looking: lookup.LookingUp) -> None:
+        with self.lock:
+            if self.ask is None or self.ask.gone():
+                self.ask = lookup.asking.Asker()  # (one that did not answer is asked again)
+            looking.ask = self.ask
+            looking.finish()
 
 
 class Keeper:
     """Keeps what the page of a vault asks for. The vault is open only while something is written, so that an import can run."""
 
-    def __init__(self, root: Path) -> None:
-        self.root = root
+    def __init__(self, root: Path, sources: Sources | None = None) -> None:
+        self.root, self.sources = root, sources or Sources()
         self.lock = threading.Lock()
         self.seen: Seen | None = None  # the files in Playlists/, when they were looked at
 
@@ -58,22 +78,101 @@ class Keeper:
         self.seen = _files(self.root)
 
     def do(self, body: bytes) -> tuple[int, dict[str, Any]]:
-        """Do what the page asks. The answer: what was refused, and the playlists, when they are not those the page has."""
+        """Do what the page asks, and answer it."""
         try:
-            asked = Asked(json.loads(body))
+            work = self._asked(json.loads(body))
         except (ValueError, RecursionError):
             return 400, {"wrong": WRONG}
         try:
-            with self.lock:
-                refused = self._do(asked)
-                mark, lists = index.lists(self.root)
+            return 200, work()
         except Busy:
-            return 503, {"wrong": "qaudio is working on this vault."}
+            return 503, {"wrong": "qaudio is working on this vault. Try it again in a moment."}
         except QaudioError as error:
             return 409, {"wrong": str(error)}
         except (OSError, sqlite3.Error) as error:
             return 500, {"wrong": f"The vault could not be written: {error}"}
-        return 200, {"refused": refused, "mark": mark, **({"lists": lists} if mark != asked.mark else {})}  # fmt: skip
+        except Exception as error:  # (without an answer the browser would ask a second time)
+            traceback.print_exc()
+            return 500, {"wrong": f"qaudio stumbled over this. {type(error).__name__}: {error}"}
+
+    def _asked(self, said: object) -> Callable[[], dict[str, Any]]:
+        """What is to be done; a ValueError when it makes no sense."""
+        it = _dict(said)
+        if "note" in it:
+            of, text, before = _exactly(it["note"], "of", "text", "before")
+            if (
+                not isinstance(of, list)
+                or len(of) != 3
+                or of[0] not in PARTS
+                or type(of[1]) is not int
+            ):
+                raise ValueError
+            return partial(self._note, of[0], of[1], _text(of[2]), _text(text, NOTE), _text(before, NOTE))  # fmt: skip
+        if "who" in it:
+            kind, name, chosen = _exactly(it["who"], "kind", "name", "is")
+            return partial(self._choose, _text(kind), _text(name), None if chosen is None else _text(chosen))  # fmt: skip
+        return self._check if "check" in it else partial(self._keep, Asked(it))
+
+    def _keep(self, asked: Asked) -> dict[str, Any]:
+        """The answer: what was refused, and the playlists, when they are not those the page has."""
+        with self.lock:
+            refused = self._do(asked)
+            mark, lists = index.lists(self.root)
+        return {"refused": refused, "mark": mark, **({"lists": lists} if mark != asked.mark else {})}  # fmt: skip
+
+    # --- notes ---
+
+    def _note(self, part: str, number: int, name: str, text: str, before: str) -> dict[str, Any]:
+        """Write the notes on someone, or on an album. Whom the page means by a number is only sure with the name."""
+        with self.lock, Vault.open(self.root) as vault:
+            column, table = PARTS[part]
+            ask = vault.database.execute
+            if ask(f"SELECT {column} FROM {table}", (number,)).fetchone() != (name,):
+                raise QaudioError("The vault is another than this page shows. Load it again.")
+            is_show = ask("SELECT 1 FROM cx_recording WHERE show_id = ? LIMIT 1", (number,)).fetchone()  # fmt: skip
+            kind = "album" if part == "albums" else "show" if is_show else "artist"
+            with index.touching(vault) as touched:
+                touched.texts = True
+                describe.note(vault, (kind, number), text, before)
+        return {"about": index.texts(self.root)}
+
+    # --- who is meant ---
+
+    def _check(self) -> dict[str, Any]:
+        """Those of whom the sources know several."""
+        with Vault.open(self.root, read_only=True) as vault:
+            return {"waiting": [_waiting(one, said) for one, said in lookup.to_check(vault)]}
+
+    def _choose(self, kind: str, name: str, chosen: str | None) -> dict[str, Any]:
+        """That one is meant, or none of them. The one who is meant is looked up at once; the vault can be used meanwhile."""
+        with self.lock, Vault.open(self.root) as vault:
+            some = {(one.kind, one.name): (one, said) for one, said in lookup.to_check(vault)}
+            if (kind, name) not in some:
+                raise QaudioError(f"“{name}” does not wait for an answer any more.")
+            one, said = some[kind, name]
+            if chosen not in (None, *(it["id"] for it in said["candidates"])):
+                raise QaudioError("The sources did not name that one.")
+            path = vault.folder / answers.FILE
+            said_so = answers.read(path)
+            if chosen is None:
+                said_so.say_leave(name)
+            else:
+                said_so.say_link(name, lookup.page_of(chosen))
+            answers.write(path, said_so)
+            if bring.follow(vault):
+                scan.again(vault)
+            if chosen is None:
+                return {"state": "left"}
+            looking = lookup.LookingUp(vault, only=(one.kind, one.key))
+        self.sources.finish(looking)
+        try:
+            with self.lock, Vault.open(self.root) as vault:
+                describe.written(vault)
+                return {**_found(vault, one), "about": index.texts(self.root)}
+        except Busy:
+            return {"state": "later"}  # an import runs, and brings it to the page
+
+    # --- plays, stars, places, playlists ---
 
     def _do(self, asked: Asked) -> list[dict[str, str]]:
         """What could not be done, and why."""
@@ -101,6 +200,27 @@ class Keeper:
                         refused.append({"title": file, "why": str(error)})
             self.seen = _files(self.root)
         return refused
+
+
+def _waiting(one: lookup.Wanted, said: dict[str, Any]) -> dict[str, Any]:
+    """Someone here, and who it could be."""
+    some = [
+        {"id": it["id"], "name": it["name"], "said": telling.candidate(it), "page": lookup.page_of(it["id"])}
+        for it in said["candidates"]
+    ]  # fmt: skip
+    return {"kind": one.kind, "name": one.name, "recordings": one.recordings, "albums": [album.title for album in one.albums], "candidates": some}  # fmt: skip
+
+
+def _found(vault: Vault, one: lookup.Wanted) -> dict[str, Any]:
+    """What became of it, and the pictures that are here now."""
+    said, ask = found.read(found.path(vault, one.kind, one.key)) or {}, vault.database.execute
+    done = said.get("state") in ("found", "nobody") and "left" not in said
+    [number] = ask("SELECT name_id FROM cx_name WHERE name = ?", (one.name,)).fetchone() or [
+        None
+    ]  # (now another name, perhaps)
+    picture = ask("SELECT picture FROM cx_portrait WHERE name_id = ?", (number,)).fetchone()
+    covers = ask("SELECT release_id, cover FROM cx_release WHERE name_id = ? AND cover IS NOT NULL", (number,)).fetchall()  # fmt: skip
+    return {"state": said["state"] if done else "waiting", "picture": picture and picture[0], "covers": covers}  # fmt: skip
 
 
 def _files(root: Path) -> Seen:
@@ -132,6 +252,14 @@ def _dict(said: object) -> dict[str, Any]:
     if not isinstance(said, dict):
         raise ValueError
     return said
+
+
+def _exactly(said: object, *names: str) -> list[Any]:
+    """The values of these names, and no others."""
+    it = _dict(said)
+    if set(it) != set(names):
+        raise ValueError
+    return [it[name] for name in names]
 
 
 def _several(said: object, each: Callable[[object], T]) -> list[T]:

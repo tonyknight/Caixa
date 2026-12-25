@@ -399,9 +399,7 @@ def _write_one(
         return  # it was all as it is now
     content, now = about.written(there.content if there else None, made, values, mine)
     if there is None:
-        folder = places.of(whom)
-        path = f"{folder}/{about.FILE}" if folder else f"{OWN}/{_free(vault, places.called(whom))}.md"  # fmt: skip
-        there = texts[whom] = _File(path, "")
+        there = texts[whom] = _File(_path(vault, places, whom), "")
     try:
         if content != there.content:
             report.written += write_text(vault.root / there.path, content)
@@ -409,6 +407,51 @@ def _write_one(
         mine |= {**now, "stamp": _stamp(made, values, content)}
     except OSError as error:
         report.failed.append((there.path, error.strerror or str(error)))
+
+
+def _path(vault: Vault, places: _Places, whom: Subject) -> str:
+    """Where a new file about someone belongs."""
+    folder = places.of(whom)
+    return f"{folder}/{about.FILE}" if folder else f"{OWN}/{_free(vault, places.called(whom))}.md"
+
+
+def note(vault: Vault, whom: Subject, text: str, before: str) -> None:
+    """Write someone's notes into the file about them, or into a new one. `before`: the notes that were seen when these were written;
+    when there are others now, nothing is written."""
+    ask, places = vault.database.execute, _Places(vault)
+    kind, number = whom
+    ids = (None, number) if kind == "album" else (number, None)
+    known = ask("SELECT file_path FROM cx_about WHERE name_id IS ? AND release_id IS ? ORDER BY about_id", ids).fetchone()  # fmt: skip
+    path = known[0] if known else _path(vault, places, whom)
+    try:
+        there = _content(vault.root / path)
+        if there is not None:
+            said = about.read(there)
+            subject = places.subject(said.fields, path)
+            if subject is None or (subject[0] == "album", subject[1]) != (kind == "album", number):
+                raise QaudioError("it is about something else")
+            if said.notes != before.strip():
+                raise QaudioError(
+                    "its notes were changed meanwhile. Load the page again to see them"
+                )
+    except (QaudioError, UnicodeDecodeError) as error:
+        raise QaudioError(f"Nothing was written into {path}: {error}.") from error
+    if kind == "album":
+        _key, title, of, _folder = places.album[number]
+        values = {"name": title, "artist": places.name[of] if of else "Various Artists"}
+    else:
+        values = {"name": places.name[number]}
+    content = about.noted(there, about.template(kind, vault.folder), values, text)
+    write_text(vault.root / path, content)
+    with vault.database:
+        _remember(vault, path, [kind, *ids, _sha256(content)], content)
+
+
+def _content(path: Path) -> str | None:
+    try:
+        return path.read_text("utf-8")
+    except FileNotFoundError:
+        return None
 
 
 def _stamp(made: about.Template, values: dict[str, Any], content: str | None) -> str:
@@ -435,10 +478,14 @@ def _keep(vault: Vault, places: _Places, texts: dict[Subject, _File], report: Re
             ask("DELETE FROM cx_about WHERE file_path = ?", (path,))
         for path, (row, content) in rows.items():
             if before.get(path) != row:
-                said = about.read(content)
-                fields = json.dumps(said.fields, ensure_ascii=False)
-                ask("DELETE FROM cx_about WHERE file_path = ?", (path,))
-                ask(
-                    "INSERT INTO cx_about (file_path, kind, name_id, release_id, file_sha256, fields, body, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (path, *row, fields, said.text, said.notes),
-                )
+                _remember(vault, path, row, content)
+
+
+def _remember(vault: Vault, path: str, row: list[Any], content: str) -> None:
+    """What one file says. `row`: its kind, whom it is about, and its fingerprint."""
+    said, ask = about.read(content), vault.database.execute
+    ask("DELETE FROM cx_about WHERE file_path = ?", (path,))
+    ask(
+        "INSERT INTO cx_about (file_path, kind, name_id, release_id, file_sha256, fields, body, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (path, *row, json.dumps(said.fields, ensure_ascii=False), said.text, said.notes),
+    )

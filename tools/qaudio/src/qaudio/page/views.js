@@ -24,6 +24,9 @@
       make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", disabled: !rows.length && !about.length, onclick: (event) => (rows.length ? page.menuFor(store, rows, event.currentTarget, { more: about }) : qaudio.menu(about, event.currentTarget)) }, icon("more")), more);
   }
 
+  /** What the menu offers beside, with the service: notes on someone, or on an album. */
+  const notes = (page, store, part, place) => (store.service ? [["Notes …", () => qaudio.note(page, store, part, place)]] : []);
+
   // --- tiles ---
 
   const tile = (kind, address, picture, name, more) => make(`a.tile${kind}`, { href: address }, picture, make("span.name", {}, name), make("span.more", {}, more));
@@ -60,13 +63,13 @@
   }
 
   /** The buttons of a show: where one goes on, and the first episode. They are made anew when something was heard. */
-  function goingOn(page, store, rows) {
+  function goingOn(page, store, rows, about) {
     const element = make("div");
     const marked = () => {
       const { speech } = store;
       const at = speech.goOn(rows);
       const button = (name, label, act) => make(`button.button${name}`, { type: "button", onclick: act }, icon("play"), label);
-      const more = make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", onclick: (event) => page.menuFor(store, rows, event.currentTarget) }, icon("more"));
+      const more = make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", onclick: (event) => page.menuFor(store, rows, event.currentTarget, { more: about }) }, icon("more"));
       const first = button(at < 0 ? ".play" : "", at < 0 ? "Play" : "From the first", () => page.play(store, rows, 0));
       const row = rows[at];
       element.replaceChildren(
@@ -309,7 +312,7 @@
       const { service } = store; // with it the vault has them, and there is nothing to save
       const [rows, lost, beneath] = [lists.rows(list), lists.lost(list), !service && lists.beneath(list)];
       const describe = async () => {
-        const said = await qaudio.ask({ title: "About this playlist", fields: [...(beneath || (!own && !service) ? [] : [{ name: "title", label: "Name", value: title, needed: true }]), { name: "note", label: "Note", value: note, long: true }], button: "Save" });
+        const said = await qaudio.ask({ title: "About this playlist", fields: [...(beneath || (!own && !service) ? [] : [{ name: "title", label: "Name", value: title, needed: true }]), { name: "note", label: "Note", value: note, long: 3 }], button: "Save" });
         if (said) page.go(store, { playlist: lists.describe(list, said).title });
       };
       const drop = async () => {
@@ -357,7 +360,7 @@
         make("p.quiet", {}, kind), make("h1", {}, title),
         make("p.quiet", {}, facts(albums.length && qaudio.count(albums.length, ALBUMS), ...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link(store, "genre", value)))),
-        rows.length > 0 && playing(page, store, rows)));
+        rows.length > 0 && playing(page, store, rows, { menu: notes(page, store, "names", name) })));
       const blocks = [head, qaudio.about(page, store, "names", name), ...favourites(page, store, rows, ["place", "title", "album", "plays", "length"])];
       if (albums.length) blocks.push(make("h2", {}, "Albums"), tiles(page, albums.length, "Albums", (k) => album(page, store, albums[k])));
       const others = store.whole ? qaudio.alsoOn(store, name) : [];
@@ -377,7 +380,7 @@
       const years = [...rows].map((row) => Math.floor(store.date[row] / 10000)).filter(Boolean);
       const span = years.length && [...new Set([years.reduce((a, b) => Math.min(a, b)), years.reduce((a, b) => Math.max(a, b))])].join("–");
       const genres = qaudio.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
-      const actions = rows.length ? [store.speech ? goingOn(page, store, rows) : { element: playing(page, store, rows) }] : [];
+      const actions = rows.length ? [store.speech ? goingOn(page, store, rows, notes(page, store, "names", name)) : { element: playing(page, store, rows, { menu: notes(page, store, "names", name) }) }] : [];
       const head = make("header.about", {}, store.portrait(name, ".large.square"), make("div", {},
         make("p.quiet", {}, capital(words.centre[0])), make("h1", {}, title),
         make("p.quiet", {}, facts(...(songs(store, rows) || []), span)),
@@ -430,7 +433,7 @@
       const blocks = [make("header.about", {}, qaudio.picture(store.picture(cover[one], "l"), title[one], ".large.square"), make("div", {},
         make("p.quiet", {}, "Album"), make("h1", {}, title[one]), make("p.by", {}, by),
         make("p.quiet", {}, facts(year[one] && page.link(store, "year", String(year[one])), ...genres, ...(songs(store, rows) || []))),
-        playing(page, store, rows)))];
+        playing(page, store, rows, { menu: notes(page, store, "albums", one) })))];
       if (rows.length) {
         const list = new qaudio.List(page, store, rows, { columns: ["track", "title", ...(others ? ["artist"] : []), "stars", "plays", "length"], headings, name: title[one], headed: false });
         if (chosen >= 0) list.first = list.lines.indexOf(chosen);
@@ -505,7 +508,7 @@
     return make("nav.years", { "aria-label": "Years" }, link(decades[at - 1]), link(decades[at], kind === "Decade"), within.map((one) => link(one, kind === "Year" && Number(one.value) === year)), link(decades[at + 1]));
   }
 
-  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists });
+  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists, check: qaudio.checking });
 
   /** What stands there when a query cannot be read. */
   function misread(error) {

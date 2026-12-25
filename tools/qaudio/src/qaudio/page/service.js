@@ -72,6 +72,19 @@
       return Boolean(plays.length || gone.length || Object.keys(stars).length || Object.keys(places).length || this.store.lists?.own.length);
     }
 
+    // --- what is answered at once ---
+
+    /** Ask the vault for something: its answer, or an Error that says why there is none. */
+    async ask(what) {
+      const answer = await this.post(`${this.store.base}.qaudio/changes`, JSON.stringify(what)).catch(() => {
+        throw new Error("qaudio serve does not answer.");
+      });
+      const said = await answer.json().catch(() => ({}));
+      if (!answer.ok || !said) throw new Error(said?.wrong ?? "qaudio serve does not answer as it should.");
+      if (said.about) this.store.setAbout(said.about);
+      return said;
+    }
+
     // --- sending ---
 
     /** Send what there is, in so many thousandths of a second; sooner, if that was said before. */

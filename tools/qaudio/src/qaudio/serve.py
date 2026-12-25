@@ -22,7 +22,7 @@ from typing import BinaryIO, Sequence
 from urllib.parse import quote, unquote_to_bytes
 
 from qaudio import index, library, pages
-from qaudio.changes import Keeper
+from qaudio.changes import Keeper, Sources
 from qaudio.errors import Busy, QaudioError
 from qaudio.sound import media
 from qaudio.vault import FOLDER, Vault
@@ -65,7 +65,8 @@ class Server(ThreadingHTTPServer):
         number = self.server_address[1]
         self.address = f"http://{ADDRESS}:{number}/"
         self.names = {f"{ADDRESS}:{number}", f"localhost:{number}"}
-        self.keepers = {} if read_only else {name: Keeper(one) for name, one in self.vaults.items()}
+        sources = Sources()
+        self.keepers = {} if read_only else {name: Keeper(one, sources) for name, one in self.vaults.items()}  # fmt: skip
 
     def _made_ready(self, root: Path) -> tuple[Path, dict[str, Path]]:
         """The folder that is served, and its vaults by the names they have in addresses: "" for one that is served by itself."""

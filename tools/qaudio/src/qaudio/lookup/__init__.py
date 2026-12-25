@@ -48,11 +48,14 @@ class _Task:
 
 
 class LookingUp:
-    def __init__(self, vault: Vault, *, again: bool = False, asker: Asker | None = None) -> None:
+    def __init__(
+        self, vault: Vault, *, again: bool = False, asker: Asker | None = None, only: tuple[str, str] | None = None
+    ) -> None:  # fmt: skip
+        """`again`: also what is known already. `only`: the kind and the key of the one who is asked about."""
         self.vault, self.again = vault, again
         self.language = vault.config.language
         self.tasks = [
-            task for one in wanted(vault) if (task := self._task(one, again))
+            task for one in wanted(vault) if only in (None, (one.kind, one.key)) and (task := self._task(one, again))
         ] if vault.config.look_up else []  # fmt: skip
         self.ask = asker or Asker()
         self.report = Report()
@@ -175,4 +178,4 @@ def to_check(vault: Vault) -> list[tuple[Wanted, dict[str, Any]]]:
     return [(one, said) for one, said in all if said and said["state"] == "check" and not one.chosen]  # fmt: skip
 
 
-__all__ = ["LookingUp", "Report", "asking", "found", "page_of", "to_check"]
+__all__ = ["LookingUp", "Report", "Wanted", "asking", "found", "page_of", "to_check"]

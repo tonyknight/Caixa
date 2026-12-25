@@ -21,8 +21,11 @@ function playwright() {
 export const browserOf = () => playwright().chromium.launch();
 
 /** `qaudio serve` for a vault or a library: `{ address, stop }`. */
-export async function serve(root, ...options) {
-  const run = spawn(PYTHON, ["-u", "-m", "qaudio", "serve", root, "--port", "0", ...options], { cwd: QAUDIO, env: { ...process.env, PYTHONPATH: join(QAUDIO, "src") } });
+export const serve = (root, ...options) => serving("-m", "qaudio", "serve", root, "--port", "0", ...options);
+
+/** Python with these words, which serves something and says where. */
+export async function serving(...words) {
+  const run = spawn(PYTHON, ["-u", ...words], { cwd: QAUDIO, env: { ...process.env, PYTHONPATH: join(QAUDIO, "src") } });
   let said = "";
   run.stderr.on("data", (data) => (said += data));
   const address = await new Promise((found, failed) => {

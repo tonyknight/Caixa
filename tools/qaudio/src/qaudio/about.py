@@ -106,7 +106,7 @@ def _plain(value: Any) -> Any:
 
 # --- For the page ----------------------------------------------------------------------------------------
 
-RENDERED = 1  # counts how `as_html` changes
+RENDERED = 2  # counts how `as_html` changes
 
 
 def _renderer() -> MarkdownIt:
@@ -259,6 +259,18 @@ def written(
         now = parts.text.strip("\n")
     head = parts.before + "".join(parts.lines.values())
     return _whole(head, parts.title or title, now, parts.rest or "## Notes\n"), mine
+
+
+def noted(there: str | None, made: Template, names: Mapping[str, str], text: str) -> str:
+    """The file with these notes, and all else as it is. `names`: whom it is about, for a file that is not there yet."""
+    content = (there if there is not None else written(None, made, names, None)[0]).replace("\r\n", "\n")  # fmt: skip
+    rest = _parts(content).rest
+    heading = NOTES.search(rest)
+    text = text.replace("\r\n", "\n").strip()
+    before = content[: len(content) - len(rest)].rstrip("\n")
+    return f"{before}\n\n{heading[0] if heading else '## Notes'}\n" + (
+        f"\n{text}\n" if text else ""
+    )
 
 
 def _whole(head: str, title: str, text: str, rest: str) -> str:

@@ -84,6 +84,19 @@
     said.after(button);
   }
 
+  /** Write or change the notes on someone, or on an album, with the service. They are in its `about.md`. */
+  qaudio.note = async (page, store, part, place) => {
+    const [name, id] = [part === "names" ? store.names.name[place] : store.albums.title[place], store[part].ids[place]];
+    const before = (await store.known(part, place))?.written ?? "";
+    const said = await qaudio.ask({
+      title: `Notes on “${name}”`,
+      fields: [{ name: "text", label: "Yours alone: a look-up never changes them. Markdown makes *emphasis*, [links](https://…) and lists.", value: before, long: 10 }],
+      button: "Save",
+      save: ({ text }) => store.service.ask({ note: { of: [part, id, name], text, before } }),
+    });
+    if (said) page.follow(true);
+  };
+
   /** What is known, for a page: a block that is filled as soon as it is read. `part`: "names" or "albums". */
   qaudio.about = (page, store, part, place) => {
     const block = make("section.known", { hidden: true, "aria-label": "About" });
@@ -94,6 +107,7 @@
         return one >= 0 ? page.links(store, [one])[0] : name;
       };
       block.replaceChildren(qaudio.filled(store.said.templates[said.kind], { ...said.fields, text: said.text, notes: said.notes }, linked));
+      if (store.service && said.written) block.querySelector(".own")?.append(make("button.link", { type: "button", onclick: () => qaudio.note(page, store, part, place) }, "Change"));
       fold(block.querySelector(".text"), () => page.place());
       block.classList.toggle("alone", !block.querySelector(".said"));
       block.hidden = !block.textContent.trim();

@@ -126,6 +126,25 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .about h1 { font-size: 2.3rem; margin: .1rem 0 .3rem; overflow-wrap: anywhere; }
 .about .by { font-size: 1.1rem; margin-bottom: .2rem; }
 
+/* Who is meant: someone here, and those it could be. */
+.to-check { display: grid; gap: 1.1rem; max-width: 52rem; }
+.which { padding: 1.1rem 1.3rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); }
+.which header { display: flex; align-items: center; gap: 1rem; }
+.which header .picture { width: 3.4rem; height: 3.4rem; font-size: 1.1rem; flex: none; }
+.which h2 { margin: 0; font-size: 1.1rem; }
+.which h2 a { color: inherit; text-decoration: none; }
+.which p { margin: 0; overflow-wrap: anywhere; }
+.which > p { margin-top: .8rem; }
+.which ul { list-style: none; margin: .8rem 0 0; padding: 0; }
+.which li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.which li .button { flex: none; }
+.which .actions { margin: .7rem 0 0; }
+.which a.quiet { font-size: .86em; }
+.asking .wrong, .which .wrong { color: var(--warm); }
+.asking .wrong:empty { display: none; }
+.entry .many { float: right; color: var(--quiet); font-size: .86em; font-variant-numeric: tabular-nums; }
+.entry[aria-current] .many { color: inherit; }
+
 /* What is known of someone or of an album: the text, and beside it the facts. */
 .known { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); align-items: start; gap: 1rem 2.6rem; margin-bottom: 1.8rem; }
 .credits + .known, .list + .known { margin-top: 2.4rem; }

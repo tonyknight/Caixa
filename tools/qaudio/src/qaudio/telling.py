@@ -217,12 +217,13 @@ def candidates(one: Wanted, said: dict[str, Any]) -> str:
     here = f" ({_first([album.title for album in one.albums])})" if one.albums else ""
     lines = [f"{one.name}{here}"]
     for number, it in enumerate(said["candidates"], start=1):
-        lines.append(f"  {number}  {it['name']}{_described(it)}")
+        lines.append("  ".join(["", str(number), " · ".join([it["name"], *candidate(it)])]))
         lines.append(f"     {lookup.page_of(it['id'])}")
     return "\n".join(lines)
 
 
-def _described(it: dict[str, Any]) -> str:
+def candidate(it: dict[str, Any]) -> list[str]:
+    """What is known of someone it could be."""
     where = ", ".join(dict.fromkeys(one for one in (it.get("from"), it.get("area")) if one))
     years = f"{it.get('began', '')}–{it.get('ended', '')}".strip("–")
     said = [
@@ -233,7 +234,7 @@ def _described(it: dict[str, Any]) -> str:
         ", ".join(it.get("stations", [])),
         _first(it.get("albums", [])),
     ]
-    return "".join(f" · {one}" for one in said if one)
+    return [one for one in said if one]
 
 
 def _first(titles: Sequence[str]) -> str:

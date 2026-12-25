@@ -426,6 +426,23 @@
       return coming.then((all) => (this.read[part].set(piece, all), all[id]));
     }
 
+    /** Someone has another picture, or albums of theirs have other covers: `covers`: [[an album's id, its cover] …]. */
+    setPictures(name, { picture, covers = [] }) {
+      if (picture) this.names.picture.set(name, picture);
+      const places = new Map(covers);
+      if (places.size) this.albums.ids.forEach((id, place) => places.has(id) && (this.albums.cover[place] = places.get(id)));
+    }
+
+    /** Other texts are there now: `{ names: [[piece, its mark] …], albums }`. What did not change is not read again. */
+    setAbout(about) {
+      for (const [part, pieces] of Object.entries(about)) {
+        const before = new Map(this.said.about[part]);
+        const read = this.read?.[part];
+        if (read) this.read[part] = new Map(pieces.map(([piece, mark]) => [piece, before.get(piece) === mark ? read.get(piece) : mark]));
+      }
+      this.said.about = about;
+    }
+
     /** Someone's picture; without one, a cover of theirs, or their letters. */
     portrait(name, more = "") {
       const own = this.names.picture.get(name);

@@ -89,7 +89,8 @@
     sideOf() {
       const lists = new Map(this.stores.map((store) => [store, make("ul.lists", { "aria-label": "Playlists" })]));
       this.names = lists;
-      const views = (store, all) => all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, name)));
+      this.toCheck = new Map(this.stores.map((store) => [store, make("li", { hidden: true }, make("a.entry", { href: this.address(store, { view: "check" }), "data-view": "check" }))]));
+      const views = (store, all) => [...all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, name))), this.toCheck.get(store)];
       if (!this.library) {
         const [store] = this.stores;
         return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views(store, qaudio.offered(store.said))), lists.get(store));
@@ -113,6 +114,7 @@
           for (const { query } of store.lists.all) if (query?.includes("lyrics:")) this.wantsLyrics(store, query);
           if (shown()) this.follow(true);
           root.dispatchEvent(new Event("qaudio ready"));
+          if (store.service) qaudio.askWho(store, () => (this.countWho(store), this.state.view === "check" && this.store === store && this.follow(true)));
         },
         everyone: () => {
           const { artist, album, q, show, view, recording } = this.state;
@@ -144,6 +146,13 @@
       this.names.get(store).replaceChildren(...store.lists.all.map(({ title }) => make("li", {}, make("a.entry", { href: this.address(store, { playlist: title }), title }, title))));
       store.lists.changed = () => this.listsChanged(store);
       this.markSide();
+    }
+
+    /** How many wait for an answer who is meant, on the left. */
+    countWho(store) {
+      const [entry, many] = [this.toCheck.get(store), qaudio.waiting(store)];
+      entry.hidden = !many && this.state?.view !== "check";
+      entry.firstChild.replaceChildren("To check", many ? make("span.many", {}, qaudio.number(many)) : "");
     }
 
     listsChanged(store) {

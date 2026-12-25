@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, test } from "node:test";
-import { library, serve, vault } from "./open.mjs";
+import { library, serve, serving, vault } from "./open.mjs";
 import { python } from "../page/load.mjs";
 
 let made;
@@ -211,6 +211,127 @@ test("read-only, it is as from the folder", async () => {
     await cell(page, 0).click({ button: "right" });
     assert.equal(await page.getByRole("menuitem", { name: "Stars …" }).count(), 0);
     assert.deepEqual(page.complaints, []);
+  } finally {
+    await service.stop();
+  }
+});
+
+test("notes are written on the page of an artist, an album and a show, into their files", async () => {
+  const page = await open("#view=artists");
+  await page.locator(".tile").first().click();
+  await page.locator("header.about").waitFor();
+  const name = await page.locator("h1").textContent();
+  const write = async (text, press = "Save") => {
+    const field = page.getByRole("dialog").getByRole("textbox");
+    await field.fill(text);
+    await page.getByRole("dialog").getByRole("button", { name: press }).click();
+  };
+  const ask = async () => {
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Notes …" }).click();
+  };
+  await ask();
+  await write("Seen in *Porto*.\n\n- twice\n- <b>once</b>");
+  await page.locator(".known .own li").first().waitFor();
+  assert.deepEqual([await page.locator(".known .own em").textContent(), await page.locator(".known .own b").count()], ["Porto", 0]);
+  const file = python("-c", "import sys\nfrom qaudio.vault import Vault\nwith Vault.open(sys.argv[1], read_only=True) as v: print(*v.database.execute('SELECT file_path FROM cx_about').fetchone())", made.root).trim();
+  assert.match(readFileSync(join(made.root, file), "utf-8"), /## Notes\n\nSeen in \*Porto\*\.\n\n- twice/);
+  // It was changed in the file meanwhile: nothing is written over, and what was written stays in the window.
+  await page.locator(".known").getByRole("button", { name: "Change" }).click();
+  assert.match(await page.getByRole("dialog").getByRole("textbox").inputValue(), /^Seen in \*Porto\*/);
+  const before = readFileSync(join(made.root, file), "utf-8");
+  writeFileSync(join(made.root, file), `${before}\nBy hand.\n`);
+  await write("From the page");
+  await page.getByRole("dialog").getByText("changed meanwhile").waitFor();
+  assert.equal(await page.getByRole("dialog").getByRole("textbox").inputValue(), "From the page");
+  writeFileSync(join(made.root, file), before);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await page.locator(".known .own", { hasText: "From the page" }).waitFor();
+  await page.reload();
+  await page.locator(".known .own", { hasText: "From the page" }).waitFor();
+  assert.equal(await page.locator("h1").textContent(), name);
+  await page.locator(".tile").first().click();
+  await ask();
+  await write("Their best.");
+  await page.locator(".known .own", { hasText: "Their best." }).waitFor();
+  await ask();
+  await page.getByRole("dialog").getByRole("textbox").waitFor();
+  await write("");
+  await page.locator(".known").waitFor({ state: "hidden" });
+  assert.deepEqual(page.complaints.filter((said) => !said.includes("409")), []);
+});
+
+// The sources know two with the name of three artists here, and nothing is asked of the real ones.
+const SEVERAL = `
+import sys
+from pathlib import Path
+sys.path[:0] = ["src", "tests"]
+from audio_family import sound
+from made_up_sources import Artist, MadeUp, link, number
+from mutagen.id3 import ID3, TALB, TIT2, TPE1
+from qaudio import cli, importer
+from qaudio.lookup import asking, found
+from qaudio.lookup.wanted import wanted
+from qaudio.vault import Vault
+root = Path(sys.argv[1])
+for at, name in enumerate(["Ada Vale", "Bram Marsh", "Cleo Reis"]):
+    path = root.parent / "songs" / f"{name}.mp3"
+    sound(path, "mp3", 300 + 50 * at, 2)
+    tags = ID3()
+    for frame, value in ((TIT2, "Rain"), (TPE1, name), (TALB, f"Rope {at}")):
+        tags.add(frame(3, value))
+    tags.save(path)
+with MadeUp() as sources, Vault.create(root) as vault:
+    importer.take_in(vault, root.parent / "songs")
+    for at, one in enumerate(wanted(vault), start=1):
+        two = [number(1, 10 * at + k) for k in (1, 2)]
+        for id in two:
+            sources.add(Artist(id, one.name, relations=[link("wikidata", f"https://www.wikidata.org/wiki/Q{at}")]))
+        sources.entities[f"Q{at}"] = {"labels": {}, "pages": {"enwiki": one.name}, "claims": {"P18": ["Shot.jpg"]}}
+        sources.articles["en", one.name] = "They were <b>a band</b>."
+        sources.pictures["Shot.jpg"] = {"Artist": "Ines Lobo", "LicenseShortName": "CC BY-SA 3.0"}
+        said = [{"id": two[0], "name": one.name, "albums": ["Rope", "Salt"]}, {"id": two[1], "name": one.name, "about": "a painter", "from": "Porto"}]
+        found.write(vault, one, {"state": "check", "candidates": said}, {})
+    asking.SOURCES = sources.sources
+    vault.close()
+    cli.main(["serve", str(root), "--port", "0"])
+`;
+
+test("of those of whom the sources know several, one chooses who is meant", async () => {
+  const root = join(made.root, "../../Several");
+  const service = await serving("-c", SEVERAL, root);
+  try {
+    const page = await made.open("", { at: service.address });
+    const entry = page.locator(".side").getByRole("link", { name: "To check" });
+    await entry.waitFor();
+    assert.equal(await entry.textContent(), "To check3");
+    await entry.click();
+    const [one, two, three] = [0, 1, 2].map((k) => page.locator(".which").nth(k));
+    const name = await one.getByRole("heading").textContent();
+    assert.deepEqual(await one.locator("li p.quiet").allTextContents(), ["Rope, Salt", "a painter · Porto"]);
+    assert.match(await one.getByRole("link", { name: "MusicBrainz" }).first().getAttribute("href"), /^https:\/\/musicbrainz\.org\/artist\//);
+    await two.getByRole("button", { name: "None of them" }).click();
+    await two.getByText("Nothing is looked up about them.").waitFor();
+    await one.getByRole("button", { name: /^This one: .*a painter/ }).click();
+    await one.getByText("Looking it up …").waitFor();
+    await one.getByText("Looking it up …").waitFor({ state: "detached" });
+    assert.match(await one.textContent(), /Found\. It is on the page\./);
+    assert.equal(await entry.textContent(), "To check1");
+    await one.getByRole("heading").getByRole("link").click();
+    await page.locator(".known .text", { hasText: "They were <b>a band</b>." }).waitFor();
+    assert.equal(await page.locator("header.about img").evaluate((image) => image.decode().then(() => image.naturalWidth > 0)), true);
+    await page.goBack();
+    await one.getByText("Found. It is on the page.").waitFor(); // (as it was left)
+    const names = readFileSync(join(root, ".qaudio/names.yaml"), "utf-8");
+    assert.ok(names.includes(`${name}: https://musicbrainz.org/artist/`));
+    // Somebody answered with the command meanwhile.
+    writeFileSync(join(root, ".qaudio/names.yaml"), names.replace("leave:", `leave:\n- ${await three.getByRole("heading").textContent()}`));
+    await three.getByRole("button", { name: "None of them" }).click();
+    await three.getByText("does not wait for an answer any more").waitFor();
+    await page.reload();
+    await page.locator(".which, .nothing p").first().waitFor();
+    assert.equal(await page.getByText("There is nobody to choose here.").count(), 1);
+    assert.deepEqual(page.complaints.filter((said) => !said.includes("409")), []);
   } finally {
     await service.stop();
   }

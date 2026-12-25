@@ -14,7 +14,7 @@ from qaudio.files import write_bytes, write_text
 from qaudio.vault import FOLDER, Vault
 
 VERSION = 1  # of the form of what the pages read
-SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player speech bar keys about details views library service reading".split()  # core before them, page after
+SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player speech bar keys about checking details views library service reading".split()  # core before them, page after
 
 
 def call(data: Any) -> str:

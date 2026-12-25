@@ -184,6 +184,19 @@ def lists(root: Path) -> tuple[str, list[dict[str, Any]]]:
     return _mark(text), said
 
 
+def texts(root: Path) -> dict[str, list[list[Any]]]:
+    """Which pieces there are of what the `about.md` files say, with their marks, as the page of a vault has them."""
+    said: dict[str, list[list[Any]]] = _taken(root / FOLDER / "page" / "data" / "manifest.js")[
+        "about"
+    ]
+    return said
+
+
+def _taken(path: Path) -> Any:
+    """What a file of the page holds."""
+    return json.loads(path.read_text("utf-8")[len("qaudio.take(") : -len(");\n")])
+
+
 def _mark(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
@@ -201,8 +214,7 @@ def _marks(vault: Vault) -> tuple[dict[int, str], dict[str, dict[int, str]]]:
 def _manifest(vault: Vault) -> dict[str, Any]:
     """That of the last time; empty when it is of another version."""
     try:
-        text = (vault.page / "data" / "manifest.js").read_text("utf-8")
-        said = json.loads(text[len("qaudio.take(") : -len(");\n")])
+        said = _taken(vault.page / "data" / "manifest.js")
     except (OSError, ValueError):
         return {}
     return said if isinstance(said, dict) and said.get("version") == VERSION else {}
@@ -268,7 +280,7 @@ def _known(vault: Vault) -> tuple[dict[str, list[tuple[int, str]]], int]:
             files.add(path.name)
             if marks.get(number) != mark or not path.exists():
                 said = {
-                    one: {"kind": kind, "fields": json.loads(fields), "text": about.as_html(body), "notes": about.as_html(notes)}
+                    one: {"kind": kind, "fields": json.loads(fields), "text": about.as_html(body), "notes": about.as_html(notes), **({"written": notes} if notes else {})}
                     for one, kind, _, fields, body, notes in of
                 }  # fmt: skip
                 written += write_text(path, call(said))

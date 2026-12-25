@@ -268,7 +268,7 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **An album is found** by its number in the tags, else by its title among the artist's own. When they used a title several times, by its year; else it is the one that is a plain album; else none.
 - **A show is found** when it has the same name at Wikidata, is a radio or podcast series there, and ran when the episodes here were heard, give or take a year; and when no other is all this too.
 - **Everyone else with a candidate of the same name is for the owner to choose:** `qaudio lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under
-  `leave`. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
+  `leave`. With the service the page has the same list, *To check*, as long as someone is on it; the one who is chosen there is looked up at once. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
 - **How often:** MusicBrainz once a second, the others a few at a time. A source that says how long to wait is waited for, up to two minutes. One that fails three times in a row, refuses, or cannot be
   reached is left alone until qaudio is started again, and is asked the next time.
 - **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
@@ -278,7 +278,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 ## 15. Texts and pictures
 
 - **`about.md`** is one file for each artist, album and show that something was found of. Between two lines of `---` stand its fields, as `name: value`; then a title, the text, and `## Notes`, which are
-  yours: qaudio never writes there. It can be changed with any editor, and the page shows it after the next scan.
+  yours: a look-up never writes there. It can be changed with any editor, and the page shows it after the next scan. With the service, *Notes …* in the menu of an artist, an album or a show
+  writes them there at once, and into a new file when there is none; notes that somebody changed in the file meanwhile are not written over.
 - **Where it is:** in the folder of the artist, the album or the show. In `.qaudio/about/`, named after them, for one who has no folder of their own, and in a folder that is used where it lies.
 - **What you changed stays.** qaudio knows what it wrote. A field or a text that is still the same follows a new answer; one that is different is yours for good; one that you took out stays out, and so
   does a whole file that you removed, until `qaudio lookup --again`. In a file that was there before qaudio wrote anything, only what is missing is added.
