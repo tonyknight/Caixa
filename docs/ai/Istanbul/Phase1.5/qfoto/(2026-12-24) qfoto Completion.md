@@ -3,7 +3,7 @@ hierarchy:
 - Istanbul
 - Phase1.5
 - qfoto
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 status: in-progress
 origin_branch: working
 execute_branch: 2026-Istanbul/Phase1.5-qfoto
@@ -13,7 +13,7 @@ execute_branch: 2026-Istanbul/Phase1.5-qfoto
 
 Focus: qfoto, an open source photo tool: organizes photos into a dated Master Folder, indexes all their metadata into a readable SQLite database kept beside them, and serves a web gallery; it runs on its own, or Caixa calls it to import photos, as it calls Chattr for messages
 
-**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 26 of its 28 tickets are done. Two
+**Where it stands.** qfoto is built and tested on `2026-Istanbul/Phase1.5-qfoto`: 27 of its 29 tickets are done. Two
 wait for the maintainer: 05, their own judgement of the speed on a Mac, in Safari too; and 20, this report,
 which follows it. On 2026-12-24, for that trial, its history was mirrored by hand to qfoto's own repository,
 <https://github.com/tonyknight/qfoto>, from this branch. Nothing is merged into `working` yet.
@@ -249,6 +249,13 @@ Verify command (Requirements, *Testing requirements*):
 - **Errors:** none left.
 - **Verify:** `python -m pytest -q tests`: 618 passed; `python -m mypy`: no issues in 43 files; `node --test` on the gallery: 123 passed. With the live server: an import of 40 made-up photos brought 24 pieces, and a scan of a library without the setting brought them too.
 
+### 20261225-01-faces-as-the-other-apps-have-them — Faces as the other apps have them
+
+- **Outcome:** Every named face whose photo has a nested tag ending in that name is cut out, 20% larger than it is marked, into the folders of that tag under `.qfoto/faces/`, with the photo's name in the library. Without such a tag there is no picture. The detail view draws a box with the name around each face; the **Faces** button or B shows and hides them, and the choice is remembered. Faces are taken as marked on the photo as it is seen. The next scan or import of an older library removes the earlier pictures and makes the new ones.
+- **Files:** `faces.py`, `regions.py`, `convert.py`, `naming.py`, `index.py`, `intake.py`, `scan.py`, `rebuild.py`, `commands.py`, `gallery/detail.js`, `gallery.js`, `gallery.css`, the Schema, the README, "Using qfoto from another program", and the tests.
+- **Errors:** found and put right on the way: a scan after an update left the details of unchanged photos in the earlier form; they are written again now.
+- **Verify:** `python -m pytest -q tests`: 616 passed; `python -m mypy`: no issues in 43 files; `node --test` on the gallery: 124 passed. 480 faces of 240 photos of 12 megapixels were cut in 6 s by 3 workers.
+
 ---
 
 ## Errors and deviations
@@ -281,6 +288,7 @@ Verify command (Requirements, *Testing requirements*):
 - **20261224-26-every-core-but-one-is-really-at-work**: none left. Three tests stopped work that could now be over before they said so; they slow it down first.
 - **20261224-27-street-maps-of-where-the-photos-were-taken**: The browser tests found two in the drawing: street names that never came when the map rested before its street file had arrived, and a complaint on a slow start, from the correction of the first. Both are corrected. The archive's directories were read one at a time (28 s for 310 pieces, now 20 s with three workers, and the same pieces).
 - **20261224-28-street-maps-come-by-themselves**: none left.
+- **20261225-01-faces-as-the-other-apps-have-them**: found and put right on the way: a scan after an update left the details of unchanged photos in the earlier form; they are written again now.
 
 ---
 
