@@ -1,0 +1,188 @@
+---
+title: qaudio Rules
+created: 2026-12-25
+status: part of the Requirements approved on 2026-12-25
+---
+
+# qaudio Rules
+
+How qaudio treats audio: where files go and what they are called, how a recording is known, how dates and names are read, and how a
+vault is kept in step with its files. Its companion, `(2026-12-25) qaudio Schema.md` ("the Schema"), describes the database and says
+which tag each value comes from.
+
+## Contents
+
+1. [Principles](#1-principles)
+2. [Folders and names of files](#2-folders-and-names-of-files)
+3. [Knowing a recording by its sound](#3-knowing-a-recording-by-its-sound)
+4. [Duplicates](#4-duplicates)
+5. [Dates](#5-dates)
+6. [Names of people, bands and shows](#6-names-of-people-bands-and-shows)
+7. [What makes an album](#7-what-makes-an-album)
+8. [Taking files in](#8-taking-files-in)
+9. [Keeping in step](#9-keeping-in-step)
+10. [Covers and pictures](#10-covers-and-pictures)
+11. [Loudness](#11-loudness)
+
+---
+
+## 1. Principles
+
+- **Files that are there are not touched.** qaudio never writes a tag, and moves a file that is in the vault only when it could not be
+  filed before and now can.
+- **Tags are the truth; folders are for people.** A vault filed by any other plan is read just as well. A folder or a file's name is
+  asked only for what no tag says, and the Schema's `cx_value_source` says so.
+- **Every audio file ends as one of three:** taken, left with a reason, or failed with an error.
+- **Again is safe.** The same files and settings give the same names and the same database. Anything may be stopped and run again.
+- **What stands in a vault plays in every browser.**
+
+## 2. Folders and names of files
+
+`filing` in the vault's `purpose.yaml` is a list of places, the best first. A new file goes to the first one whose values are all
+known. What stands in `[ ]` is left out when a value in it is not known. The last place needs only `{file}`, so every file has one.
+
+| Value | What it is |
+|---|---|
+| `{various}` | `Various Artists`; known only when the album is of many artists (section 7) |
+| `{artist}` | in a place with `{various}`: the song's artist with its guests. Elsewhere: whose the album is, or without an album the song's artist without guests |
+| `{album}` | the album, without `(Disc 1)` and the like |
+| `{show}` | the show |
+| `{year}`, `{date}` | of the album or the episode, as far as it is known: `1942-06-17`, `1942-06`, `1942` |
+| `{disc}` | known only when the album has several discs |
+| `{track}` | in two digits, or as many as the album's largest number has |
+| `{title}` | the title; without one, the file's own name |
+| `{file}` | the file's own name |
+
+So with the purposes that come with qaudio:
+
+```text
+The Paper Lanterns/1976 Night Ferry/01 Night Ferry.mp3
+The Paper Lanterns/1981 Two Harbours/1-01 Salt.m4a        several discs
+The Paper Lanterns/Lighthouse.mp3                         no album
+Various Artists/1981 Harbour Songs/01 Rui Prado - Salt.m4a
+Unsorted/Summer tape/03 Track.mp3                         an album, and nobody it is by
+Unsorted/recording 14.mp3
+
+The Harbour Watch/1942/1942-06-17 The Last Boat.mp3
+The Harbour Watch/Undated/The Fog.mp3
+```
+
+- **An artist, an album and a show have one folder.** When the vault has one for them already, new files go there, however the tags write
+  the name and whatever year they say.
+- **Signs that some disks refuse** are replaced: `/`, `\` and `|` by `-`, `: ` by ` - ` and `:` by `-`, `"` by `'`; `?`, `*`, `<`, `>` and control characters are
+  left out. A name does not begin with a dot, nor end with a dot or a space. The few names Windows keeps for itself (`CON`, `NUL` ...) get a `_`.
+- A folder's or file's name has at most 120 characters, and 240 bytes; what is longer is cut at a word where it can be.
+- The ending says what is inside: `.mp3`, `.m4a`, `.flac`, in small letters. (An `.mp4` or `.m4b` keeps its own.)
+- **When a name is taken,** ` 2` is added before the ending, then ` 3` and so on. Names are compared as the disk compares them. A name is claimed in
+  one step, so that two workers never write over each other.
+
+## 3. Knowing a recording by its sound
+
+A recording's fingerprint is the SHA-256 of the bytes that hold its sound, and of nothing around them. A corrected tag, a new cover or another
+name of the file does not change it. These are the bytes:
+
+| Inside | What is counted |
+|---|---|
+| MP3, AAC without a container, Monkey's Audio, Musepack, WavPack | everything after the ID3v2 tags in front and the zeros behind them, up to the tags at the end: ID3v1 (`TAG`, 128 bytes, and `TAG+`, 227), Lyrics3, APEv2 |
+| MP4 (AAC, Apple Lossless) | the chunks of the first audio track, in the order of the track's table (`stco` or `co64`, `stsc`, `stsz`) |
+| FLAC | everything after the last metadata block, up to an ID3v1 tag at the end |
+| Ogg (Vorbis, Opus, FLAC, Speex) | the packets of the first stream after its header packets, one after the other |
+| WAV, AIFF | the `data` or `SSND` chunk, without its head |
+| WMA | the data object, without its head of 50 bytes |
+| anything else | the whole file |
+
+A file that was converted keeps the fingerprint of the sound it came from beside its own, so that the same file is known when it comes again.
+
+## 4. Duplicates
+
+- **The same sound twice is taken once.** The second is left where it is, and the log names the one the vault has. When both are in one import, the one
+  whose tags say more is taken: first the one with an album, then the one with more tags, then the one whose path comes first.
+- When moving, the original of a duplicate is removed only when the vault holds the same file byte for byte.
+- In a folder used where it lies nothing is left out: both are listed, and shown as the same.
+- **The same song in two qualities** is two recordings: the same names in artist and title, the same album, and lengths that differ by two seconds
+  at most. Both are taken, and the page shows them as probably the same.
+
+## 5. Dates
+
+- A date is kept as far as it is known: a year, a month, a day. Zeros and impossible days are left out; `1976-00-00` is `1976`. A time of day is not kept.
+- **The date a song is shown and filed by** is when it first came out; without that, when this release did; without that, when it was recorded.
+- **An album's year** is the one its songs agree on; else the one most of them have; of several, the latest. It is taken from when they first came out
+  if every song says that, else from the release.
+- **An episode's date** is when it was broadcast, else the date in its tags, else one in the title, else one in the file's name. A date in the title or the
+  name that fits the tag's and says more is used: a tag that says `1942` and a file called `1942-06-17 The Last Boat`.
+- **In a title or a file's name** these are read as dates, when they stand by themselves: `1942-06-17` with `-`, `.`, `_` or a space between, `19420617`, `42-06-17`, `420617`, and
+  the American `06-17-1942` and `06-17-42`. Of two readings, the one whose year is not before 1920 is right. **Two digits for the year mean 1920 to 2019.** The date, and what
+  joined it to the rest, is left out of the title that is shown and filed: `42-06-17 The Last Boat` is *The Last Boat*.
+
+## 6. Names of people, bands and shows
+
+- **The same name** is one that is the same without capitals, accents, signs and spaces, without `The` in front or `, The` behind, and with `&` and a `+` between words read
+  as `and`. A name of signs alone is compared as it is. The same MusicBrainz number is the same name, however it is written.
+- **The name shown** is the owner's choice in `names.yaml`; else the way it is written most; of several, the one with more capitals and accents, then the first in the alphabet.
+- **Its place in lists** is what the tags say, when they do; else the name with `The`, `A` or `An` behind: `Paper Lanterns, The`.
+- **Guests** follow `feat.`, `ft.`, `featuring` or `with` in brackets, in the artist or the title, and `feat.`, `ft.` or `featuring` without. Several guests are divided at `,` and `&` only
+  here, where they are a list. The words are left out of the title that is shown.
+- **A name with `&`, `,`, `/` or `and` in it is never cut**, unless the tag itself keeps several, or `names.yaml` says who they are.
+- **What is only probably one** is listed for the owner and changes nothing: names of eight letters or more that differ in one letter, or in two from sixteen on; and `Prado, Rui` and `Rui Prado`.
+- **`names.yaml`:**
+
+  ```yaml
+  # Each name as it should be shown, and the other ways it is written.
+  same:
+    The Paper Lanterns: [Paper Lantern, The Lanterns]
+  # These are not one, whatever they look like.
+  different:
+    - [Ana Reis, Ana Reys]
+  # A name that stands for several.
+  several:
+    Rui Prado & Ana Reis: [Rui Prado, Ana Reis]
+  # A page elsewhere about someone.
+  links:
+    Rui Prado: ../../People/Rui Prado.html
+  ```
+
+## 7. What makes an album
+
+- Songs with the same album's name and the same owner are one album. Names of albums are compared as names of people are. `(Disc 1)`, `[CD 2]`, `, Disc 2` and the like at the end are
+  left out, and are the number of the disc when no tag says it.
+- **Whose it is:** what the tag for the album's artist says. Without one: for songs of the same album in one folder (folders for its discs count as one), the artist of at least half
+  of them, guests left out; when there is no such artist, or the songs are marked as a compilation, it is **of many artists**. `Various Artists`, `Various` and `VA` mean the same.
+- Songs that say different MusicBrainz numbers for their release are different albums when they have the same places on it.
+- **Its cover** is the one most of its songs have.
+
+## 8. Taking files in
+
+- Folders are read all the way down. Names that begin with a dot, and the libraries of other programs (`.musiclibrary`, `.photoslibrary`), are passed by. What is no audio is not mentioned;
+  the log says how many there were.
+- **What is inside decides, not the ending.** Copy-protected songs are left, and named. A film is no audio.
+- **Before anything is written** the tags of every file are read, and each gets its place. So an album is judged as a whole, and qaudio can say what it is about to do.
+- **Then, for each file:** copy it into `.qaudio/incoming/`, or convert it there; read the copy back and compare it; claim its name and put it there in one step; write its rows. When
+  moving, the original goes last. What an import that was stopped left in `incoming/` is removed by the next.
+- **Converting** follows D12 of the Requirements. What becomes FLAC is compared sample by sample with what it came from. Tags are carried over, and covers. The original of a converted file is never
+  removed.
+- **In a folder used where it lies** nothing is copied but what browsers cannot play, whose copy goes to `.qaudio/playable/`, named by its fingerprint.
+- Every import and scan has a log in `.qaudio/logs/`, a table with a line for each file.
+
+## 9. Keeping in step
+
+- A scan compares each file's size and time with what the database has, and reads again what differs, is new, or was read by an older reader.
+- A file that is new and has the sound of one that is missing is that one: moved, renamed or tagged elsewhere.
+- What is not found is marked as missing. It is not forgotten: when it is there again, everything is as before. When a whole folder at the top cannot be read, or nothing at all is found,
+  the scan stops and marks nothing: a disk is probably not there.
+- **It moves one kind of file:** what is in `Unsorted` or `Undated` and now has a better place, unless `file_unsorted` is false, or the folder is used where it lies.
+- Then come the texts, the playlists, the names, the covers and the page. A scan that finds nothing new writes nothing.
+
+## 10. Covers and pictures
+
+- **A recording's cover** is the front cover in the file, else the first picture in it; else a picture in its folder called `cover`, `folder` or `front`, or `AlbumArt` and the like, `.jpg`, `.jpeg`, `.png` or `.webp`; of several,
+  the largest.
+- **A picture of an artist, album or show** that was looked up is `artist.jpg`, `cover.jpg` or `show.jpg` in their folder. One that is there already is never replaced.
+- Each different picture is kept once in `.qaudio/covers/`, named by the first 16 digits of its SHA-256, as JPEG in two sizes: `-s` with 320 pixels on its longer side, and `-l` with 1,000. A smaller picture
+  is not made larger.
+
+## 11. Loudness
+
+- The loudness of a recording is its integrated loudness after EBU R 128 (ITU-R BS.1770), with its true peak. An album's is that of its songs one after the other.
+- Played alone, or mixed with others, a song is turned up or down to the vault's `loudness`, -18 LUFS; never so far up that its peak would be cut. An album played in its order is turned up or down as a
+  whole, so that its quiet songs stay quiet.
+- From the folder a page can only turn down: songs quieter than the setting are played as they are.

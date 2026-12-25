@@ -21,10 +21,11 @@ the artist in the centre, or spoken word, with the show in the centre.
 This is the first of two projects. This one builds qaudio on its own, in `tools/qaudio/`, mirrored to its own
 repository as qfoto is. The second puts it into Caixa. What the second needs from qaudio is built here (D34 to D36).
 
-Two companions are written in ticket 3, in the manner of qfoto's, and become part of these Requirements:
+Two companions were written in ticket 3, in the manner of qfoto's, and are part of these Requirements. They are kept with the tool, in
+`tools/qaudio/docs/`, so that its own repository has them:
 
-- `Phase1QAudio Schema.md` ("the Schema"): the database, and which tag each value comes from;
-- `Phase1QAudio Rules.md` ("the Rules"): folders and names, fingerprints, duplicates, dates, scans, covers.
+- `(2026-12-25) qaudio Schema.md` ("the Schema"): the database, and which tag each value comes from;
+- `(2026-12-25) qaudio Rules.md` ("the Rules"): folders and names, fingerprints, duplicates, dates, names, scans, covers.
 
 Where this file and a companion differ, this file wins.
 

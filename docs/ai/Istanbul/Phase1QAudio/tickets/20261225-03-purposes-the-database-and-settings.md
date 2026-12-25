@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 What a vault is, written down first, then made.
 
@@ -78,7 +78,7 @@ Folders and names, fingerprints, duplicates, dates, names of people, scans, cove
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ## Completion report
 
