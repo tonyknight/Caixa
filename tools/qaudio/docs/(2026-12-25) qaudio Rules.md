@@ -44,13 +44,13 @@ known. What stands in `[ ]` is left out when a value in it is not known. The las
 | Value | What it is |
 |---|---|
 | `{various}` | `Various Artists`; known only when the album is of many artists (section 7) |
-| `{artist}` | in a place with `{various}`: the song's artist with its guests. Elsewhere: whose the album is, or without an album the song's artist without guests |
+| `{artist}` | in a place with `{various}`: the song's artists with their guests. Elsewhere: whose the album is, or without an album the first of the song's artists |
 | `{album}` | the album, without `(Disc 1)` and the like |
 | `{show}` | the show |
 | `{year}`, `{date}` | of the album or the episode, as far as it is known: `1942-06-17`, `1942-06`, `1942` |
 | `{disc}` | known only when the album has several discs |
 | `{track}` | in two digits, or as many as the album's largest number has |
-| `{title}` | the title; without one, the file's own name |
+| `{title}` | the title; without one, the file's own name, without the number and the date it begins with |
 | `{file}` | the file's own name |
 
 So with the purposes that come with qaudio:
@@ -118,7 +118,7 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 
 - **The same name** is one that is the same without capitals, accents, signs and spaces, without `The` in front or `, The` behind, and with `&` and a `+` between words read
   as `and`. A name of signs alone is compared as it is. The same MusicBrainz number is the same name, however it is written.
-- **The name shown** is the owner's choice in `names.yaml`; else the way it is written most; of several, the one with more capitals and accents, then the first in the alphabet.
+- **The name shown** is the owner's choice in `names.yaml`; else the way it is written most; of several, the one with more capitals and accents, but not all in capitals, then the first in the alphabet.
 - **Its place in lists** is what the tags say, when they do; else the name with `The`, `A` or `An` behind: `Paper Lanterns, The`.
 - **Guests** follow `feat.`, `ft.`, `featuring` or `with` in brackets, in the artist or the title, and `feat.`, `ft.` or `featuring` without. In a title, `with` has a guest
   behind it only when it is written small and a name follows: *Salt (with Ana Reis)*, and not *Salt (With Strings)*. Several guests are divided at `,` and `&` only
@@ -147,8 +147,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 
 - Songs with the same album's name and the same owner are one album. Names of albums are compared as names of people are. `(Disc 1)`, `[CD 2]`, `, Disc 2` and the like at the end are
   left out, and are the number of the disc when no tag says it.
+- Two albums never share a folder: the second gets ` 2` behind its name.
 - **Whose it is:** what the tag for the album's artist says. Without one: for songs of the same album in one folder (folders for its discs count as one), the artist of at least half
-  of them, guests left out; when there is no such artist, or the songs are marked as a compilation, it is **of many artists**. `Various Artists`, `Various` and `VA` mean the same.
+  of them and of more than any other, guests left out; when there is no such artist, or the songs are marked as a compilation, it is **of many artists**. `Various Artists`, `Various` and `VA` mean the same.
 - Songs that say different MusicBrainz numbers for their release are different albums when they have the same places on it.
 - **Its cover** is the one most of its songs have.
 

@@ -56,7 +56,7 @@ Files: `src/qaudio/everyone.py`, `filing.py`, `tests/test_filing.py`
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ### T03: The rows
 
