@@ -9,9 +9,10 @@
   const NEAR = 2; // photos made ready on either side
 
   class Detail {
-    /** `to(row)` shows another photo, `close()` goes back to the gallery. */
-    constructor(store, { to, close, thumbs = ".qfoto/thumbs" }) {
-      Object.assign(this, { store, to, close, thumbs });
+    /** `to(row)` shows another photo, `close()` goes back to the gallery; `faces(row)` promises the
+     * faces marked in a photo: each a name, or none, and its place in parts of the photo. */
+    constructor(store, { to, close, faces, thumbs = ".qfoto/thumbs" }) {
+      Object.assign(this, { store, to, close, faces, thumbs });
       this.rows = new Uint32Array(0);
       this.place = -1;
       this.row = -1;
@@ -21,6 +22,7 @@
       const button = (label, text, onclick, key) => make("button.button", { type: "button", "aria-label": label, title: key ? `${label} (${key})` : label, onclick }, text);
       this.name = make("h2.name");
       this.count = make("span.which");
+      this.facing = make("button.button.side", { type: "button", title: "The boxes around faces (B)", hidden: true, onclick: () => this.face(this.boxes.hidden) });
       this.smaller = button("Smaller", "−", () => this.larger(1 / STEP), "−");
       this.bigger = button("Larger", "+", () => this.larger(STEP), "+");
       this.whole = button("The whole photo", "Fit", () => this.fit(), "0");
@@ -32,10 +34,12 @@
       this.before.classList.add("before");
       this.after.classList.add("after");
       this.stage = make("div.stage");
+      this.boxes = make("div.faces"); // as large as the photo, and where it is
       this.note = make("p.note", { role: "status", hidden: true });
       this.element = make("section.detail", { "aria-label": "The photo", hidden: true },
-        make("header.bar", {}, button("Back to the gallery", "‹ Back", () => this.close(), "Escape"), this.name, this.count, this.smaller, this.whole, this.bigger, this.wide, this.about),
-        (this.body = make("div.body", {}, make("div.middle", {}, this.stage, this.before, this.after, this.note))));
+        make("header.bar", {}, button("Back to the gallery", "‹ Back", () => this.close(), "Escape"), this.name, this.count, this.facing, this.smaller, this.whole, this.bigger, this.wide, this.about),
+        (this.body = make("div.body", {}, make("div.middle", {}, this.stage, make("div.over", {}, this.boxes), this.before, this.after, this.note))));
+      this.face(qfoto.remember("faces") ?? true);
       new ResizeObserver(() => this.lay()).observe(this.stage);
       this.moving();
     }
@@ -68,6 +72,7 @@
       else this.photo(row, label);
       this.lay();
       this.prepare();
+      this.mark(row);
     }
 
     hide() {
@@ -85,6 +90,30 @@
       this.playing.removeAttribute("src");
       this.playing.load();
       this.playing = null;
+    }
+
+    // --- the faces ---
+
+    /** A box with the name around each face the photo marks. */
+    async mark(row) {
+      this.boxes.replaceChildren();
+      this.facing.hidden = true;
+      const faces = this.store.video[row] ? [] : await this.faces(row).catch(() => []); // (the panel says what is wrong)
+      if (this.row !== row || !faces.length) return;
+      this.facing.textContent = `Faces (${qfoto.number(faces.length)})`;
+      this.facing.hidden = false;
+      this.boxes.replaceChildren(...faces.map(([name, ...place]) => {
+        const box = make("div", { class: name ? null : "unnamed" }, name && make("span", {}, name));
+        ["left", "top", "width", "height"].forEach((side, k) => (box.style[side] = `${place[k] * 100}%`));
+        return box;
+      }));
+    }
+
+    /** Show the boxes, or hide them, from now on. */
+    face(shown) {
+      this.boxes.hidden = !shown;
+      this.facing.setAttribute("aria-pressed", String(shown));
+      if (shown !== (qfoto.remember("faces") ?? true)) qfoto.remember("faces", shown);
     }
 
     large(row) {
@@ -198,10 +227,11 @@
       const room = [Math.max(0, (width - this.stage.clientWidth) / 2), Math.max(0, (height - this.stage.clientHeight) / 2)];
       this.at.x = Math.min(room[0], Math.max(-room[0], this.at.x));
       this.at.y = Math.min(room[1], Math.max(-room[1], this.at.y));
-      const { style } = this.shows;
-      style.width = `${width}px`;
-      style.height = `${height}px`;
-      style.transform = `translate(${this.at.x - width / 2}px, ${this.at.y - height / 2}px)`;
+      for (const { style } of [this.shows, this.boxes]) {
+        style.width = `${width}px`;
+        style.height = `${height}px`;
+        style.transform = `translate(${this.at.x - width / 2}px, ${this.at.y - height / 2}px)`;
+      }
       this.stage.classList.toggle("large", room[0] + room[1] > 0);
       this.smaller.disabled = this.whole.disabled = this.zoom <= 1;
     }
@@ -284,6 +314,7 @@
         "-": () => this.larger(1 / STEP),
         0: () => this.fit(),
         f: () => this.fill(),
+        b: () => this.facing.hidden || this.face(this.boxes.hidden),
         " ": () => this.playing && (this.playing.paused ? this.playing.play().catch(() => {}) : this.playing.pause()),
         Escape: () => this.close(),
       }[event.key.length === 1 ? event.key.toLowerCase() : event.key];

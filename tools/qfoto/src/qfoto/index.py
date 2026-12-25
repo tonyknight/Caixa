@@ -29,7 +29,7 @@ from qfoto.months import MONTHS
 from qfoto.thumbnails import LARGE, SMALL
 from qfoto.words import fold, words
 
-VERSION = 4  # of these files' form
+VERSION = 5  # of these files' form
 PIECE = 5000  # photos in a piece of the index
 FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
@@ -101,13 +101,14 @@ def _unfinished(library: Library) -> Path:
 
 @dataclass
 class Changes:
-    """The photos that changed, and whether an earlier time was cut off, so that others may have."""
+    """The photos that changed, and whether the files are to be written for all: an earlier time was cut
+    off, so that others may have changed, or they are of another version."""
 
     photos: set[int]
-    cut_off: bool
+    whole: bool
 
     def __bool__(self) -> bool:
-        return self.cut_off or bool(self.photos)
+        return self.whole or bool(self.photos)
 
 
 @contextmanager
@@ -116,13 +117,13 @@ def keeping(library: Library) -> Iterator[Changes]:
     it ends early; and after a power cut, at the end of the next time."""
     people.read(library.root)  # what is wrong with it is said now, not when the work is done
     mark = _unfinished(library)
-    changes = Changes(set(), cut_off=mark.exists())
+    changes = Changes(set(), whole=mark.exists() or not _marks(library))
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.touch()
     try:
         yield changes
     finally:
-        _write(library, None if changes.cut_off else changes.photos)
+        _write(library, None if changes.whole else changes.photos)
 
 
 def _call(name: str, *values: Any) -> str:
@@ -286,8 +287,8 @@ SOURCES = (  # only where sources disagreed: which one was believed
 )
 SIDECARS = "SELECT photo_id, file_path FROM cx_sidecar WHERE"
 FACES = (
-    "SELECT photo_id, region_id, coalesce(person_name, name_as_written), region_type"
-    " FROM cx_face_region LEFT JOIN cx_person USING (person_id) WHERE"
+    "SELECT photo_id, region_id, coalesce(person_name, name_as_written), left_edge, top_edge, width,"
+    " height FROM cx_face_region LEFT JOIN cx_person USING (person_id) WHERE region_type = 'face' AND"
 )
 
 
@@ -336,7 +337,9 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
         said["conflicts"] = conflicts.get(photo, [])
         said["sources"] = {field: (tag, beside) for field, tag, beside in sources.get(photo, [])}
         said["sidecars"] = [path for (path,) in sidecars.get(photo, [])]
-        said["faces"] = [name for _, name, kind in faces.get(photo, []) if kind == "face"]
+        said["faces"] = [
+            [name, *(round(side, 4) for side in place)] for _, name, *place in faces.get(photo, [])
+        ]
         photos[photo] = {name: value for name, value in said.items() if value not in ([], {}, "")}
     return photos
 

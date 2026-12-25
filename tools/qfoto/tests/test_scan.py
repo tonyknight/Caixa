@@ -12,7 +12,7 @@ import pytest
 from dump import dump
 from photo_family import Family
 
-from qfoto import cli, faces, intake, metadata, scan, video
+from qfoto import cli, index, intake, metadata, scan, video
 from qfoto.exiftool import Exiftool
 from qfoto.library import Library
 
@@ -437,6 +437,19 @@ def test_stopping_and_going_on(library: Library, family: Family, unhurried: None
     report = scan.scan(library, workers=2)
     assert first + len(report.added) == 40 and not report.stopped and not report.missing
     assert report.drawn.made == 40
+
+
+def test_a_new_form_of_the_gallery_s_files_is_written_for_all(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    [full] = (library.gallery / "data/full").glob("*.js")
+    before = full.read_text("utf-8")
+    full.write_text("as an earlier qfoto wrote it")
+    assert quiet(scan.scan(library))
+    assert full.read_text("utf-8") != before  # (nothing changed: it is not looked at)
+    monkeypatch.setattr(index, "VERSION", index.VERSION + 1)
+    scan.scan(library)
+    assert full.read_text("utf-8") == before
 
 
 def test_faces_follow_their_photo(library: Library) -> None:

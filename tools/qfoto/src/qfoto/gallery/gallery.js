@@ -27,7 +27,7 @@
       this.full = new qfoto.Full(store, said);
       this.info = new qfoto.Info(store, this.trees, this.full, { link, add, albums: (row) => this.albums.of(row), put: this.changes && ((row) => this.changes.put([row])) });
       this.grid = new qfoto.Grid(this.middle, store, said, { open: (row) => this.open(row), choose: (row) => this.info.show(row), pick: this.changes && (() => this.selected()) });
-      this.detail = new qfoto.Detail(store, { to: (row) => this.open(row), close: () => this.close() });
+      this.detail = new qfoto.Detail(store, { to: (row) => this.open(row), close: () => this.close(), faces: async (row) => (await this.full.of(row))?.faces ?? [] });
       const world = new qfoto.World(".qfoto/gallery/app/world", said.streets && ".qfoto/map-cache");
       this.map = new qfoto.MapView(store, world, { photos: (part) => this.here(part) });
       this.info.small = new qfoto.SmallMap(world, (at) => this.onMap(at));

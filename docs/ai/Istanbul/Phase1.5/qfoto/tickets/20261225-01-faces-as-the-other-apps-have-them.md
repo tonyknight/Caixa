@@ -50,7 +50,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Faces are marked on the photo as it is seen
 Files: `src/qfoto/regions.py`, `convert.py`, `faces.py`, `data/schema/1.sql`, the Schema, `tests/`.
@@ -65,7 +65,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T03: The boxes in the detail view, and their button
 Files: `src/qfoto/index.py`, `gallery/detail.js`, `gallery/gallery.js`, `gallery/gallery.css`, the README, `tests/browser/detail.test.mjs`.
 Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ## Completion report
 

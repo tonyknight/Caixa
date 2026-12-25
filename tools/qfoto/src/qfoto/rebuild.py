@@ -37,6 +37,6 @@ def rebuild(
         library.put_in_place()
         originals.save(library)
         with index.keeping(library) as changes:
-            changes.cut_off = True  # every photo has a new number, so everything is written again
+            changes.whole = True  # every photo has a new number, so everything is written again
             draw(library, scan.report, changes.photos, workers, progress, cancelled)
     return scan.report

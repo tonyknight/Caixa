@@ -204,3 +204,59 @@ test("a large photo is moved with the pointer, and two clicks go to one to one a
   assert.deepEqual(await place(), fits);
   assert.deepEqual(page.complaints, []);
 });
+
+test("a box with the name is around each face, also when the photo is larger, and a button hides them", async () => {
+  const page = await made.open();
+  const open = async (what) => {
+    const row = await page.evaluate((what) => {
+      const { store } = qfoto.gallery;
+      return Array.from(store.id.keys()).find((row) => store.path(row).includes(what));
+    }, what);
+    await page.evaluate((row) => qfoto.gallery.open(row), row);
+    await page.waitForFunction((row) => qfoto.gallery.detail.row === row, row);
+    await whole(page);
+  };
+  const button = page.getByRole("button", { name: /^Faces/ });
+  const box = page.locator(".faces > *");
+  const places = () => page.evaluate(() => {
+    const photo = document.querySelector(".stage img").getBoundingClientRect();
+    return [...document.querySelectorAll(".faces > *")].map((one) => {
+      const { left, top, width, height } = one.getBoundingClientRect();
+      return [(left - photo.left) / photo.width, (top - photo.top) / photo.height, width / photo.width, height / photo.height].map((n) => Math.round(n * 100) / 100);
+    });
+  });
+  // One that is stored on its side: the face is where it is seen.
+  await open("(2018-05-01) 10-00-06");
+  await box.waitFor();
+  assert.equal(await box.innerText(), "Ana Silva");
+  assert.equal(await button.innerText(), "Faces (1)");
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  const seen = [[0.2, 0.32, 0.2, 0.27]];
+  assert.deepEqual(await places(), seen);
+  await page.keyboard.press("+");
+  await page.keyboard.press("+");
+  await page.mouse.move(600, 400);
+  await page.mouse.down(); // the box does not come between the pointer and the photo
+  await page.mouse.move(560, 380);
+  await page.mouse.up();
+  assert.ok((await page.evaluate(() => qfoto.gallery.detail.at.x)) !== 0);
+  assert.deepEqual(await places(), seen);
+  await button.click();
+  assert.equal(await box.isVisible(), false);
+  await page.keyboard.press("b");
+  assert.equal(await box.isVisible(), true);
+  await page.keyboard.press("b");
+  // The choice goes for the next photo, and the next visit.
+  await open("(2018-05-01) 10-00-01");
+  await button.waitFor();
+  assert.equal(await box.isVisible(), false);
+  await page.reload();
+  await button.waitFor();
+  assert.equal(await button.getAttribute("aria-pressed"), "false");
+  assert.equal(await box.isVisible(), false);
+  // Where there is no face there is no button.
+  await open("Undated/drawing.webp");
+  await page.waitForFunction(() => document.querySelectorAll(".faces > *").length === 0);
+  assert.equal(await button.isVisible(), false);
+  assert.deepEqual(page.complaints, []);
+});
