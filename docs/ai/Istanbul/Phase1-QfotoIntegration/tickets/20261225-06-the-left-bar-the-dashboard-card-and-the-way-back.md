@@ -3,10 +3,10 @@ id: 20261225-06-the-left-bar-the-dashboard-card-and-the-way-back
 title: The left bar, the dashboard card and the way back
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,10 +19,10 @@ From the box's index into the gallery, and back.
 
 ## Acceptance criteria
 
-- [ ] Photos is an entry of the left bar on every page that has one, with its count.
-- [ ] The dashboard's sources have a photo card: how many, which years, how many people.
-- [ ] The gallery leads back to the box, from the folder and served.
-- [ ] They appear after the first import and go with its undo.
+- [x] Photos is an entry of the left bar on every page that has one, with its count.
+- [x] The dashboard's sources have a photo card: how many, which years, how many people.
+- [x] The gallery leads back to the box, from the folder and served.
+- [x] They appear after the first import and go with its undo.
 
 ## Context
 
@@ -34,7 +34,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: What a dashboard needs to know of a library
@@ -61,10 +61,20 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_in_the_box.py 
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** The left bar has an entry **Photos** with its count, beside Group Texts and Mail, on every page that carries the bar. The dashboard has a photo card (how many, which years, how many people, how many videos), and photos are in its timeline and its table of sources. The gallery leads back to the box by its name. All of it comes with the first import and goes with its undo.
+- **Files:** `caixa/photos/pages.py` (new), `caixa/dashboard.py`, `caixa/documents/view.py`, `caixa/documents/pages.py`' small index, `caixa/service.py`; Chattr's `sidebar.html`, `sidebar.css`, `index.html`; qfoto's `about` (`bytes`, `months`, `page`) and `read_people`; `tests/test_photos_in_the_box.py`, `web/tests/e2e-photos.test.ts`.
+- **Errors:** The entry was first drawn further left than its neighbours; seen on a picture of the page and put right.
+- **Verify:** Caixa 30 passed, Chattr's pages 54 passed, qfoto 21 passed; in a browser 3 passed, with the way back and forth; types as before.
+
+## Review
+
+2026-12-25. Reviewed T01 and T02 against D12, D13 and R7.
+
+- The entry has no section of its own: Chattr's bar takes a group without a name, and other boxes' pages are the same as before.
+- Without qfoto the entry stays and says no number, as the gallery opens all the same.
+- Only the way back is written into the people file here; who is who stays as it was. Ticket 08 writes the people.
+
+**Verdict: clean.**
 
 ## Notes
 
