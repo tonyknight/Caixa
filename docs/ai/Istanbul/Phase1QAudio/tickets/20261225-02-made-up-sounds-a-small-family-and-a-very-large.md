@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 Sounds, artists and shows that nobody owns, with what qaudio should make of each written beside it.
 
@@ -57,7 +57,7 @@ Files: `tests/large_vault.py`, `tests/test_family.py`
 
 Verify: as T01; made on demand in about a minute
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

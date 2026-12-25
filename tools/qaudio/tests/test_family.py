@@ -5,8 +5,11 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import large_vault
 import tinytag
 from audio_family import FAILS, MUSIC, OTHERS, RADIO, Family, build
+
+from qaudio.vault import Vault
 
 
 def prints(family: Family) -> dict[str, str]:
@@ -42,3 +45,18 @@ def test_every_kind_of_tag_is_among_them(family: Family) -> None:
         "All There Is",
         ["Ana Reis"],
     )
+
+
+def test_a_large_vault_can_be_made_of_any_size(tmp_path: Path) -> None:
+    folder = large_vault.build(tmp_path, recordings=600, artists=40)
+    with Vault.open(folder, read_only=True) as vault:
+        counted = {
+            table: vault.database.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            for table in ("cx_recording", "cx_name", "cx_release", "cx_credit", "cx_listening")
+        }
+        paths = [path for (path,) in vault.database.execute("SELECT file_path FROM cx_recording")]
+        assert not vault.database.execute("PRAGMA foreign_key_check").fetchall()
+    assert (
+        counted["cx_recording"] == 600 and counted["cx_name"] == 60 and counted["cx_release"] > 40
+    )
+    assert all((folder / path).is_file() for path in paths)
