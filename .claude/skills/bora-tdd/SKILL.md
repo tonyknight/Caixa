@@ -11,7 +11,16 @@ The `model_tier` field is an advisory hint for the host. Bora does not choose mo
 No production code without a failing test first. Cycle: RED (write
 test, confirm the failure is the right one) → GREEN (minimal code) →
 load **`bora-verify`** (run the task's Verify command in this turn) →
-commit `{ticket-id} {task-id}: {title}` → next task.
+next task.
+
+Commit useful progress at any point, for this ticket only:
+`bora dev commit <project_path> <ticket-id> --agent "<your name>" --partial "<summary>"`.
+Leave the last task's changes for the ticket's finishing commit.
+
+If you discover a bug this ticket did not cause, record it with
+`bora dev bug add <project_path> "<title>" --ticket <ticket-id> --details "…"`
+and ask the user whether to fix it here or leave it in the backlog. Keep
+working meanwhile unless it blocks the ticket.
 
 Do not invent `npm test` if the plan names `pytest` or `xcodebuild`.
 Expected RED on a new test is **not** `bora-debug`. On unexpected

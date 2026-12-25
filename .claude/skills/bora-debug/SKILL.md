@@ -15,7 +15,11 @@ Expected RED (new test failed as designed) is **`bora-tdd`**, not this
 skill.
 
 Record root cause in ticket Notes. If the plan task is wrong, amend the
-plan (add `Tnn`; do not renumber committed ids).
+plan (add `Tnn`; do not renumber finished ones).
+
+If the cause is a bug this ticket did not introduce, record it with
+`bora dev bug add`. Ask the user whether to fix it here or leave it in the
+backlog. If it blocks the ticket, wait for the answer.
 
 After a fix, `bora-verify` that task's command, then continue execute.
 

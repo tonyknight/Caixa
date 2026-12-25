@@ -8,14 +8,18 @@ model_tier: premium
 
 The `model_tier` field is an advisory hint for the host. Bora does not choose models.
 
-Review **this ticket's commit range**: `git log --grep=<ticket-id>`
-from first `T01` commit through `HEAD` (no uncommitted work).
+Review **this ticket's work**: its commits
+(`git log -p --grep="Ticket: <ticket-id>"`) plus the uncommitted changes
+waiting for its finishing commit.
 
 **Spec:** Requirements (matching items) + ticket acceptance criteria +
 `## Implementation plan` (files named vs files touched).
 
 **Quality:** YAGNI, TDD evidence (RED then GREEN in history or Notes),
-commit messages `{ticket-id} {task-id}: {title}`.
+and commits that follow the rules (`bora dev lint` checks them).
+
+**Bugs:** every bug mentioned on the ticket or found in review is in the
+release train's `Backlog_Bugs.md`, with the user's decision respected.
 
 **Verdicts:** Critical / Important / Minor.
 
@@ -31,6 +35,8 @@ findings). No `reviews/` folder.
 
 Before marking `done`, fill the ticket's `## Completion report`
 (Outcome / Files / Errors / Verify) — `bora dev report build` reads it
-later to assemble the project's Completion document.
+later to assemble the project's Completion document. Outcome and Verify
+also become the finishing commit's message, so write Outcome as a short
+summary of what changed.
 
 Human pasted review comments: read the diff, fix Critical/Important.
