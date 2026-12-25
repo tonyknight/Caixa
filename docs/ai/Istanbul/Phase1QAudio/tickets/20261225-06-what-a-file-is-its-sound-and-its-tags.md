@@ -57,7 +57,7 @@ Files: `src/qaudio/raw.py`, `tests/test_raw.py`
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ### T03: What they mean
 

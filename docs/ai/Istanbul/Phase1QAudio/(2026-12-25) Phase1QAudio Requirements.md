@@ -73,6 +73,9 @@ Not at all:
   apart where exiftool joined them with a `/`, which cannot be undone for a band with a `/` in its name; it gave
   the players of each instrument; and it was over twenty times faster. For the few formats it does not know, FFmpeg's
   own reader is used. mutagen, the best known, is GPL.
+  *Found in ticket 6:* tinytag joins tags that must stay apart (`ARTIST` with `ARTISTS`, `DATE` with `YEAR`, a comment with a
+  description), so that a song tagged by MusicBrainz' own program would have three artists. qaudio therefore reads ID3, MP4 and
+  Vorbis tags itself, each under its own name; tinytag reads WMA, the fields of WAV and AIFF, and what the sound is like.
 - **D5. FFmpeg is optional.** It converts (D12) and measures loudness (D15). Without it, a library of MP3, AAC and FLAC
   still comes in and plays; qaudio says once what is left out and how to install it.
 - **D6. What it installs is compatible with MIT:** tinytag, Pillow (covers), PyYAML, and markdown-it-py (Markdown to HTML).

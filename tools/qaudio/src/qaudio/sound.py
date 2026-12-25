@@ -16,6 +16,8 @@ from qaudio import ffmpeg, mpeg
 READER = 1  # raised when files should be read again
 CHUNK = 1024 * 1024
 MOST = 512 * 1024 * 1024  # a table or tag larger than this is none
+# What reading a broken file ends in.
+BROKEN = (TinyTagException, struct.error, ArithmeticError, LookupError, ValueError)
 
 # Endings of audio files that qaudio cannot look into; FFmpeg may.
 OTHERS = frozenset(
@@ -51,7 +53,14 @@ class Sound:
 
 
 def look(path: Path) -> Sound | None:
-    """What is inside; None when it is no sound, as far as can be told."""
+    """What is inside; None when it is no sound, or too broken to tell."""
+    try:
+        return _look(path)
+    except BROKEN:
+        return None
+
+
+def _look(path: Path) -> Sound | None:
     ending = path.suffix[1:].lower()
     with open(path, "rb") as file:
         size = file.seek(0, 2)
@@ -104,7 +113,7 @@ def _properties(sound: Sound, file: BinaryIO, path: Path) -> None:
         try:
             file.seek(0)
             said = TinyTag.get(file_obj=file, tags=False)
-        except TinyTagException:
+        except BROKEN:
             said = None
     if said is not None and said.duration:
         sound.seconds = float(said.duration)
