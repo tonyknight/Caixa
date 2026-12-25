@@ -6,25 +6,14 @@
 
 Photos in Caixa: import them through qfoto into the box, lead from the box to the gallery and back, match the people in them to identities, and give identities their photos and their face
 
-## In progress (1)
+## In progress (0)
 
-- **20261225-02-the-photos-importer** The Photos importer [high]
-  - checkboxes: 3/9
+_No tickets in progress._
 
-## Blocked (12)
+## Blocked (7)
 
-- **20261225-03-undo-of-a-photo-import** Undo of a photo import [high]
-  - depends on: 20261225-02-the-photos-importer (not yet marked blocked)
 - **20261225-04-bringing-in-an-existing-library-whole** Bringing in an existing library whole [high]
   - depends on: 20261225-03-undo-of-a-photo-import (not yet marked blocked)
-- **20261225-05-the-gallery-in-caixa-s-window** The gallery in Caixa's window [high]
-  - depends on: 20261225-02-the-photos-importer (not yet marked blocked)
-- **20261225-06-the-left-bar-the-dashboard-card-and-the-way-back** The left bar, the dashboard card and the way back [high]
-  - depends on: 20261225-02-the-photos-importer (not yet marked blocked)
-- **20261225-07-scan-rebuild-and-maps-in-settings** Scan, rebuild and maps in Settings [medium]
-  - depends on: 20261225-02-the-photos-importer (not yet marked blocked)
-- **20261225-08-names-in-photos-become-identities** Names in photos become identities [high]
-  - depends on: 20261225-02-the-photos-importer (not yet marked blocked)
 - **20261225-09-the-photo-section-and-the-calendar-on-identity** The photo section and the calendar on identity pages [high]
   - depends on: 20261225-08-names-in-photos-become-identities (not yet marked blocked)
 - **20261225-10-a-box-with-only-photos** A box with only photos [high]
@@ -38,15 +27,20 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 - **20261225-14-documentation-testing-guide-and-completion-report** Documentation, testing guide and completion report [medium]
   - depends on: 20261225-13-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (0)
+## Up next (5)
 
-_No actionable todo tickets._
+- **20261225-03-undo-of-a-photo-import** Undo of a photo import [high]
+- **20261225-05-the-gallery-in-caixa-s-window** The gallery in Caixa's window [high]
+- **20261225-06-the-left-bar-the-dashboard-card-and-the-way-back** The left bar, the dashboard card and the way back [high]
+- **20261225-08-names-in-photos-become-identities** Names in photos become identities [high]
+- **20261225-07-scan-rebuild-and-maps-in-settings** Scan, rebuild and maps in Settings [medium]
 
-## Recently completed (last 1 of 1)
+## Recently completed (last 2 of 2)
 
 - **20261225-01-qfoto-comes-with-caixa** qfoto comes with Caixa (closed 2026-12-25)
+- **20261225-02-the-photos-importer** The Photos importer (closed 2026-12-25)
 
 ## Stats
 
-- Total: 14 tickets · 1 done · 12 todo · 1 in-progress · 0 blocked
+- Total: 14 tickets · 2 done · 12 todo · 0 in-progress · 0 blocked
 - By type: 14 feature
