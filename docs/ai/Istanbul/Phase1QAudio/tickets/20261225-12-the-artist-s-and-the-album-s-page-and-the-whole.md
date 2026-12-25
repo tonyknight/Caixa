@@ -3,10 +3,10 @@ id: 20261225-12-the-artist-s-and-the-album-s-page-and-the-whole
 title: The artist's and the album's page, and the whole player
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,10 +19,10 @@ Everything about an artist or an album in one place; the queue, the keys, the me
 
 ## Acceptance criteria
 
-- [ ] An artist's page and an album's page as R11 says, good also without a text or a picture.
-- [ ] Queue, shuffle, repeat, play next and last; what was in the queue is there again when the page is opened.
-- [ ] Every key of R13, the computer's media keys, and even volume.
-- [ ] A file that cannot be played says so, and the next one starts.
+- [x] An artist's page and an album's page as R11 says, good also without a text or a picture.
+- [x] Queue, shuffle, repeat, play next and last; what was in the queue is there again when the page is opened.
+- [x] Every key of R13, the computer's media keys, and even volume.
+- [x] A file that cannot be played says so, and the next one starts.
 
 ## Context
 
@@ -34,7 +34,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 Status: in-progress
@@ -83,6 +83,15 @@ Verify: as T02
 - [x] done
 
 ## Completion report
+
+- **Outcome:** An artist's page shows picture, facts, genres, albums along the years, the albums of others they are on, who they played with, and every credit by role; an album's page its cover, songs by disc with lengths and guests, and who did what on which songs. The queue stands on the right: played, moved and removed by hand or keys. Several songs can be chosen, and a menu plays them next or last. The queue and the place in the song are there again the next time. All keys of R13 work, and the computer's media keys and display.
+- **Files:** `index.py`; `page/people.js`, `coming.js`, `menu.js`, `keys.js`, `queue.js`, `store.js`, `search.js`, `list.js`, `bar.js`, `views.js`, `page.js`, `page.css`; tests `page/{people,queue}.test.mjs`, `browser/{about,queue,keys}.test.mjs`, `test_index.py`, `large_vault.py`.
+- **Errors:** Putting something next failed in a queue of more than about 100,000 songs (too many values for one call); found while reading, and corrected with a test.
+- **Verify:** `node --test 'tests/page/*.test.mjs'`: 49 passed; `node --test 'tests/browser/*.test.mjs'`: 37 passed; `pytest tests/test_index.py`: 7 passed; `mypy`: clean; `tests/speed/measure.mjs --once`: every target kept.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Even volume and a file that cannot be played were made with tickets 4 and 8, and their tests still pass. Minor: the text on both pages comes with ticket 16 and most played with ticket 14; up to 2,000 songs of a queue are remembered; on a touch screen the queue cannot be put in another order by hand.
 
 ## Notes
 
