@@ -28,7 +28,8 @@ export function reader(folder) {
   return (name) => JSON.parse(readFileSync(join(folder, ".qaudio/page/data", `${name}.js`), "utf8").replace(/^qaudio\.take\(/, "").replace(/\);\n$/, ""));
 }
 
-/** A store of songs given as `{ title, artist, guests, album, of, year, track, disc, date, genres, composer, show … }`. */
+/** A store of songs given as `{ title, artist, guests, album, of, year, track, disc, date, genres, composer, show … }`,
+ * with everyone else as `credits: [["Rui Prado", "performer", "trumpet"]]`. */
 export function storeOf(songs, more = {}) {
   const qaudio = load("core", "store");
   const names = [];
@@ -39,7 +40,13 @@ export function storeOf(songs, more = {}) {
   const list = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
   const piece = { n: songs.length, ids: [1, songs.length], title: [], text: [], file: [], mark: "", album: [], disc: [], track: [], date: [], length: [],
     parts: [], genre: [], kind: [], loud: [], peak: [], added: [], who: [], kinds: [], genres: [], days: [], folders: [], folderOf: [], coverOf: [], playable: [] };
+  const others = { parts: [], who: [], detailOf: [], details: [] };
   songs.forEach((song, row) => {
+    others.parts.push(song.credits?.length ?? 0);
+    for (const [name, role, detail] of song.credits ?? []) {
+      if (detail) others.detailOf.push(others.who.length, others.details.push(detail) - 1);
+      others.who.push(nameId(name) * 16 + qaudio.OTHERS.indexOf(role));
+    }
     const parts = ["artist", "guests", "composer", "show", "station", "host"].flatMap((role, k) => list(song[role]).map((name) => nameId(name) * 8 + k));
     piece.who.push(...parts);
     piece.parts.push(parts.length);
@@ -75,5 +82,6 @@ export function storeOf(songs, more = {}) {
     cover: covers.map((cover, k) => (cover ? k : -1)), covers, discs: albums.map((one) => one.discs), folder: titles.join("\n"), loud: albums.map((one) => 10 * one.loud),
     kind: albums.map(() => -1), kinds: [] });
   store.add(piece);
+  if (others.who.length) store.addCredits(0, others);
   return store.finish();
 }

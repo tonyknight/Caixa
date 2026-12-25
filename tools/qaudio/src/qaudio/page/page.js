@@ -70,6 +70,18 @@
       const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
       this.search.prepare([...this.box.suggestions.work, ...orders]);
       root.dispatchEvent(new Event("qaudio ready"));
+      await this.readCredits(at);
+    }
+
+    /** What everyone else did, players and conductors: read when all else is there. */
+    async readCredits(at) {
+      const { store, said } = this;
+      const place = new Map(said.songs.map(([number], k) => [number, k]));
+      for (const [number, mark] of said.credits) store.addCredits(place.get(number), await qaudio.load(at(`credits/${number}`, mark)));
+      this.search.forget();
+      const { artist, album, q, show, view, recording } = this.state;
+      if (said.credits.length && !view && (artist || album || show || recording || q?.includes("with:"))) this.follow(true);
+      root.dispatchEvent(new Event("qaudio everyone"));
     }
 
     // --- what is shown ---

@@ -4,6 +4,7 @@
   "use strict";
   const qaudio = (root.qaudio = root.qaudio || {});
   const ROLES = ["artist", "guest", "composer", "show", "station", "host"]; // (as in qaudio's `index.py`)
+  const OTHERS = ["album_artist", "lyricist", "arranger", "conductor", "performer", "remixer", "producer", "engineer", "cast", "writer", "director"];
   const MARK = 16;
 
   /** Different values, each kept once, across pieces that number them in their own ways. */
@@ -94,6 +95,7 @@
       this.folders = new Map(); // row -> its folder, where that is not its album's
       this.covers = new Map(); // row -> its cover, where that is not its album's
       this.playable = new Map(); // row -> a copy that browsers can play
+      this.others = new Map(); // a piece's place -> the credits of everyone else in it
       this.order = new Uint32Array(0); // every row: by artist, year, album and track, or by show and date
     }
 
@@ -169,6 +171,15 @@
       this.marks.push(piece.mark);
       this.starts.push(from);
       this.count += n;
+    }
+
+    /** Take in what everyone else did on the recordings of the k-th piece. */
+    addCredits(k, { parts, who, detailOf, details }) {
+      const starts = new Uint32Array(parts.length + 1);
+      parts.forEach((many, row) => (starts[row + 1] = starts[row] + many));
+      const said = new Map();
+      for (let n = 0; n < detailOf.length; n += 2) said.set(detailOf[n], details[detailOf[n + 1]]);
+      this.others.set(k, { starts, details: said, who: Uint32Array.from(who, (one) => this.names.at(one >> 4) * 16 + (one & 15)) });
     }
 
     /** All pieces are in: put them in order, and find what belongs together. */
@@ -269,6 +280,26 @@
       return found;
     }
 
+    /** Everyone with a part in it, as `{ name, role, detail }`. */
+    credits(row) {
+      const piece = this.piece(row);
+      const others = this.others.get(piece);
+      const found = this.who(row);
+      if (!others) return found;
+      const at = row - this.starts[piece];
+      for (let k = others.starts[at]; k < others.starts[at + 1]; k++) found.push({ name: others.who[k] >> 4, role: OTHERS[others.who[k] & 15], detail: others.details.get(k) });
+      return found;
+    }
+
+    /** Call `each(row, name, role, detail)` for the credits of everyone else, in the whole vault. */
+    everyCredit(each) {
+      for (const [piece, { starts, who, details }] of this.others) {
+        for (let row = 0; row + 1 < starts.length; row++) {
+          for (let k = starts[row]; k < starts[row + 1]; k++) each(this.starts[piece] + row, who[k] >> 4, OTHERS[who[k] & 15], details.get(k));
+        }
+      }
+    }
+
     /** A recording's lasting name: the first 16 letters of its fingerprint. */
     mark(row) {
       const piece = this.piece(row);
@@ -361,6 +392,6 @@
     return Uint32Array.from(values, (value) => rank.get(value));
   }
 
-  Object.assign(qaudio, { Store, Groups, ROLES });
+  Object.assign(qaudio, { Store, Groups, ROLES, OTHERS });
   Object.assign(Store, { by, ranks });
 })(typeof window === "undefined" ? globalThis : window);

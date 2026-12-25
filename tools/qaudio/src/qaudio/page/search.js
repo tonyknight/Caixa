@@ -100,7 +100,14 @@
     }
 
     with(value, bytes) {
-      this.named(this.called("names", value), null, bytes);
+      const wanted = this.called("names", value);
+      this.named(wanted, null, bytes);
+      this.store.everyCredit((row, name) => wanted[name] && (bytes[row] = 1));
+    }
+
+    /** More is known now, of who had a part: what was found before counts no more. */
+    forget() {
+      for (const key of this.kept.keys()) if (key.startsWith("with:")) this.kept.delete(key);
     }
 
     album(value, bytes) {

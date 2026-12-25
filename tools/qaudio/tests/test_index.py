@@ -81,6 +81,7 @@ def test_the_rest_is_in_pieces_of_its_own(vault: Vault) -> None:
     vault.database.execute("INSERT INTO cx_value_conflict VALUES (5, 'cx_date', 'TYER', '1999')")
     index.write(vault)
     credits = read(vault, "credits/0")
+    assert [number for number, _ in read(vault, "manifest")["credits"]] == [0]
     assert (credits["parts"][4], sum(credits["parts"])) == (1, 1)
     assert (credits["who"][0] // 16, index.OTHERS[credits["who"][0] % 16]) == (2, "performer")
     assert (credits["detailOf"], credits["details"]) == ([0, 0], ["cello"])

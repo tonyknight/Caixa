@@ -44,9 +44,7 @@ OTHERS = (
     "director",
 )  # fmt: skip
 
-SCRIPTS = (
-    "address query store search values sort rows list tiles letters columns suggest box queue player bar views".split()
-)  # core before them, page after
+SCRIPTS = "address query store search values sort people rows list tiles letters columns suggest box queue player bar views".split()  # core before them, page after
 
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
@@ -54,26 +52,30 @@ def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
 
     `changed`: the recordings that are new, changed or gone since the last time; None looks at all.
     """
-    if changed is None or _unfinished(vault).exists() or not _marks(vault):
+    if changed is None or _unfinished(vault).exists() or not _marks(vault)[0]:
         return _write(vault, None)  # (or the last time was cut off, or by another version)
     return _write(vault, set(changed))
 
 
 def _write(vault: Vault, ids: set[int] | None) -> int:
     data, database = vault.page / "data", vault.database
-    before = _marks(vault)
+    before, credited = _marks(vault)
     names, albums = _call(_names(database)), _call(_albums(database))
     written = write_text(data / "names.js", names) + write_text(data / "albums.js", albums)
     pieces: list[tuple[int, str]] = []
+    others: list[tuple[int, str]] = []  # the pieces with credits of their own
     count, seconds = 0, 0.0
     for number, songs, length in _pieces(database, SONGS):
         count, seconds = count + songs, seconds + length
         if ids is not None and number in before and not any(one // SONGS == number for one in ids):
             pieces.append((number, before[number]))
+            others += [(number, credited[number])] if number in credited else []
             continue
         text = _call(_songs(database, number))
         written += write_text(data / "songs" / f"{number}.js", text)
-        written += _put(data / "credits" / f"{number}.js", _credits(database, number))
+        credits = _credits(database, number)
+        written += _put(data / "credits" / f"{number}.js", credits)
+        others += [(number, _mark(_call(credits)))] if credits else []
         pieces.append((number, _mark(text)))
     _tidy(data / "songs", {number for number, _ in pieces})
     _tidy(data / "credits", {number for number, _ in pieces})
@@ -84,7 +86,7 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds),
-        "names": _mark(names), "albums": _mark(albums), "songs": pieces, "lyrics": LYRICS, "details": DETAILS,
+        "names": _mark(names), "albums": _mark(albums), "songs": pieces, "credits": others, "lyrics": LYRICS, "details": DETAILS,
     }  # fmt: skip
     written += write_text(data / "manifest.js", _call(manifest))
     written += _write_page(vault, count)
@@ -113,7 +115,7 @@ def keeping(vault: Vault) -> Iterator[Changes]:
     """While recordings change: note those that do. The page's files follow at the end, also when it ends
     early; and after a power cut, at the end of the next time."""
     mark = _unfinished(vault)
-    changes = Changes(set(), whole=mark.exists() or not _marks(vault))
+    changes = Changes(set(), whole=mark.exists() or not _marks(vault)[0])
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.touch()
     try:
@@ -130,15 +132,17 @@ def _mark(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
-def _marks(vault: Vault) -> dict[int, str]:
-    """Which pieces there are, and the mark of each, from the last time; nothing when they are of another
-    version."""
+def _marks(vault: Vault) -> tuple[dict[int, str], dict[int, str]]:
+    """Which pieces of songs and of credits there are, and the mark of each, from the last time; nothing when
+    they are of another version."""
     try:
         text = (vault.page / "data" / "manifest.js").read_text("utf-8")
         said = json.loads(text[len("qaudio.take(") : -len(");\n")])
-        return dict(said["songs"]) if said["version"] == VERSION else {}
+        return (
+            (dict(said["songs"]), dict(said["credits"])) if said["version"] == VERSION else ({}, {})
+        )
     except (FileNotFoundError, ValueError, KeyError, TypeError):
-        return {}
+        return {}, {}
 
 
 def _pieces(database: sqlite3.Connection, size: int) -> list[tuple[int, int, float]]:
