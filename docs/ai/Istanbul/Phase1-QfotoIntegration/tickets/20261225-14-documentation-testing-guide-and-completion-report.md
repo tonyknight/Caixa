@@ -1,19 +1,18 @@
 ---
 id: 20261225-14-documentation-testing-guide-and-completion-report
-title: "Documentation, testing guide and completion report"
+title: Documentation, testing guide and completion report
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261225-13-every-mode-end-to-end
 subtasks: []
 ---
-
 ## Description
 
 What the owner, an heir and a contributor need to read.
@@ -30,12 +29,32 @@ Requirements: R13.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
 
-Status: draft
-Current task:
+Status: in-progress
+Current task: T01
+
+### T01: The documentation
+
+A chapter on photos for the owner, what other parts say of them, and the story of the project.
+
+**Files:** `docs/Documentation/Collector.md`, `README.md`, `Development.md`, the briefing
+
+**Verify:** `pytest -q tests/test_repository_hygiene.py tests/test_service_box.py`, `bora dev lint Istanbul/Phase1-QfotoIntegration`
+
+- [x] done
+
+### T02: The project's checks, the completion report and the testing guide
+
+The project verify command once; the report assembled from the tickets, with a guide for trying it with real photos.
+
+**Files:** `docs/ai/Istanbul/Phase1-QfotoIntegration/(2026-12-25) Phase1-QfotoIntegration Completion.md`
+
+**Verify:** the project verify command of the Requirements
+
+- [ ] done
 
 ## Completion report
 

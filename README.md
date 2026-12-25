@@ -158,6 +158,7 @@ attachment of their own database, never by writing into each other.
   Groups/          <Group>/  the same, for group conversations
   Documents/       PDF/PDF.html (every document), PDF/<year>/<author>/(date) Title - Author.pdf and
                    <author>.html (its cards), PDF/Unrecognized/ (what waits for an author or a date)
+  Photos/          index.html (the gallery), <year>/<month>/(date) time.jpg, Undated/
   Inbox/           drop exports here
   .caixa/          Caixa's own working files: the databases, logs, working copies
 ```
@@ -166,8 +167,9 @@ attachment of their own database, never by writing into each other.
 date into one folder, reads everything their metadata says (captions, people and their faces, nested
 tags, events, places) into a readable database, and draws a gallery with smart albums and a map that
 opens from the folder with nothing running. It works on its own today, without Caixa, and is under the
-MIT License, so that anyone can use it for their photos alone. Bringing its photos into a box, with the
-people in them matched to the box's identities, is the project after it.
+MIT License, so that anyone can use it for their photos alone. In a box, the people tagged in photos are the
+box's identities: one page holds someone's messages, documents and photos, with their face on it, and leads to
+the gallery and back.
 
 ## Part 2: A personal model
 
@@ -257,7 +259,8 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **PDF documents** (Phase 1.5 - PDF): import, OCR of scans, validation, archival names by year and author, reading by a local model with checked evidence, review and corrections, tags, search by words and by meaning, Ask with checked citations, documents on person pages | Built, tested on a synthetic family of PDFs and in a real browser; to be tried by the maintainer on a Mac with real documents |
 | **PDF maintenance** (Istanbul/PDF-Maintenance): a Maintenance tab with two jobs: name leftover PDFs (look for names, review in groups with evidence, rename and import in one step) and improve the PDFs already in Caixa (OCR, summaries tried before kept, search by meaning, by identity, with every worker) | Built, tested on synthetic PDFs and in a real browser; to be tried by the maintainer on a copy of the real library |
 | **Social posts** (Istanbul/Social): Facebook and Instagram exports, only the owner's own photo and video posts, albums and stories (no statuses, link-shares, reshares, comments or likes); each picture filed once by its post's date with the date and place inside; friends, followers and tags matched to identities; a Social section in the left bar with each platform's dashboard, Posts, Photos by album, Videos and Friends or Followers; posts in the find box and on identity pages | Built, tested on synthetic exports shaped as the maintainer's export guide describes, and in a real browser from disk, served and read-only; to be tried by the maintainer on real exports and in Safari |
-| **Photos and video** (Istanbul/Phase1.5/qfoto): [qfoto](tools/qfoto/), a tool of its own: import, scan and rebuild; HEIC, RAW and TIFF as JPEG; all of the standard metadata; a gallery from the folder or served, with search, smart albums, albums and a map; links, faces and Python calls for other programs | Built, tested on made-up photos and at 200,000 of them in a real browser; to be tried by the maintainer on real photos, and in Safari and Firefox. Not yet part of a box |
+| **Photos and video** (Istanbul/Phase1.5/qfoto): [qfoto](tools/qfoto/), a tool of its own: import, scan and rebuild; HEIC, RAW and TIFF as JPEG; all of the standard metadata; a gallery from the folder or served, with search, smart albums, albums and a map; links, faces and Python calls for other programs | Built, tested on made-up photos and at 200,000 of them in a real browser; to be tried by the maintainer on real photos, and in Safari and Firefox |
+| **Photos in the box** (Istanbul/Phase1-QfotoIntegration): import a folder of photos or a whole qfoto library, undo, scan, rebuild and maps from Settings; the people in them as identities, close names in Names to match; the gallery in the left bar and on the dashboard; photos on each identity's page, one entry for each day; faces in place of initials, with another to choose; a box of photos alone | Built, tested on made-up photos in a real browser, from the folder, served and read-only, and at 50,000 photos of 500 people; to be tried by the maintainer on real photos, and in Safari |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
 | **Browser interface**: create a box, import wizard, jobs, people, browse, settings, Clean mail and Sort mail | Built, and tested in a real browser against the real `caixa serve` |
@@ -267,7 +270,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **Search inside messages and mail** (full text, from the find box and an identity's page) | Built |
 | **Personal model, the heirs' "Ask" experience** | Planned |
 | **Read-only** (`caixa serve --read-only`: no tool on any page, every change refused), **Presentation mode** on its own port, **Docker image** | Read-only built; the rest planned |
-| **More sources** (Twitter/X next; Slack, Telegram, Google Chat, photos in the box, other document formats) | Planned |
+| **More sources** (Twitter/X next; Slack, Telegram, Google Chat, other document formats) | Planned |
 | **Windows** | Untested |
 
 The known gaps of the collectors (for example, that iMessage attachments still in iCloud cannot be
@@ -276,7 +279,8 @@ Each project's briefing, requirements and ticket history are in
 [`docs/ai/Istanbul/Phase1-Collector/`](docs/ai/Istanbul/Phase1-Collector/) and
 [`docs/ai/Istanbul/Phase 1.5 - Mbox/`](docs/ai/Istanbul/Phase%201.5%20-%20Mbox/) and
 [`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/); qfoto's are in
-[`docs/ai/Istanbul/Phase1.5/qfoto/`](docs/ai/Istanbul/Phase1.5/qfoto/).
+[`docs/ai/Istanbul/Phase1.5/qfoto/`](docs/ai/Istanbul/Phase1.5/qfoto/), and those of photos in the box in
+[`docs/ai/Istanbul/Phase1-QfotoIntegration/`](docs/ai/Istanbul/Phase1-QfotoIntegration/).
 
 ## Installation
 
@@ -289,7 +293,7 @@ macOS is the target for iMessage. Windows is untested (and `caixa serve` does no
 | --- | --- | --- |
 | **Python 3.10 or newer** | everything | Required. Chattr's Python packages (Jinja2, vobject, phonenumbers, tqdm, python-dotenv, Pillow, pillow-heif, ffmpeg-python) are installed with it; that is the only time the network is needed. |
 | **Disk space** | every import | A box keeps its own copy of photos and recordings (your exports are never changed), so allow at least the size of the exports you import, and more for a large iMessage library. |
-| **ExifTool** | optional, recommended | Reads the date a photo was really taken, and writes the message date into photos that have none; writes the post's date and place into Facebook and Instagram pictures. Without it photos are dated by the message that carried them and nothing is written into them (a picture Caixa makes a JPEG of still gets its date and place). Install with your package manager (`brew install exiftool`, `apt install libimage-exiftool-perl`). |
+| **ExifTool** | needed for photos and videos; otherwise recommended | Reads all that a photo says of itself, for the photo library. For messages and posts, reads the date a photo was really taken, and writes the message date into photos that have none; writes the post's date and place into Facebook and Instagram pictures. Without it photos are dated by the message that carried them and nothing is written into them (a picture Caixa makes a JPEG of still gets its date and place). Install with your package manager (`brew install exiftool`, `apt install libimage-exiftool-perl`). |
 | **FFmpeg** | recommended | Files recordings (voicemail, voice notes) as `.m4a`, which every browser plays; without it they are kept in their original format. Also prepares audio for local speech-to-text. |
 | **A local speech model** | optional | To transcribe voicemail: whisper.cpp's `whisper-cli` and a model file, or the `faster-whisper` package and a model folder. Caixa never downloads a model. |
 | **A translation model** | optional | Any OpenAI-compatible service: one on your own computer (for example Ollama at `http://localhost:11434/v1`) or a paid one (OpenRouter, DeepSeek) with your API key. Off until you turn it on; set it up and test it in Settings. |
@@ -419,7 +423,7 @@ wanted, and `caixa doctor` (or **Create a report** in the browser) makes a repor
 no names, numbers or messages in it. Details are in
 [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#when-something-does-not-work).
 
-**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
+**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, **Photos** (the gallery of your photos and videos), and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
 
 ## Chattr, qfoto and their mirrors
 

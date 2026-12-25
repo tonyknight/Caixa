@@ -70,7 +70,7 @@ Every stage ends with something the maintainer can open and try.
 - Accounts, or use from other devices or by other people.
 - Editing photos or their metadata in Caixa.
 - Recognizing faces. Only faces already marked and named in the photos are used.
-- Videos and Live Photos, until qfoto takes them in.
+- Live Photos as one: qfoto takes in the photo and the video, each by itself.
 - Finding the same picture in both messages and the library.
 
 ## Target users

@@ -15,6 +15,7 @@ together.
 - [Social: Facebook and Instagram posts](#social-facebook-and-instagram-posts-2026-12-10)
 - [PerfPhaseA: Python, SQLite, rendering and UI performance](#perfphasea-python-sqlite-rendering-and-ui-performance-2026-12-10)
 - [qfoto: photos](#qfoto-photos-2026-12-24)
+- [Phase1-QfotoIntegration: photos in the box](#phase1-qfotointegration-photos-in-the-box-2026-12-25)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -102,6 +103,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-10 | A hot fix on `working` readies the left bar (Identities, Categories, Collections, all folding; a Social group). Then `Istanbul/Social`: Facebook and Instagram posts as a domain of the box, planned with the maintainer and built in a day, 15 tickets on `2026-Istanbul/Social`, tested on synthetic exports; waiting for the maintainer's real exports. |
 | 2026-12-10 → 12-11 | `Istanbul/PerfPhaseA`: 11 tickets on `2026-Istanbul/PerfPhaseA` (branched from `working`) eliminating Python, SQLite, rendering, attachment filing, parser, PDF/OCR, AI, HTTP server, and UI bottlenecks while keeping HTML templates (`LAYOUT = 2`) and Chattr standalone. Synthetic benchmark shows `16.30x` faster document linking, `4.57x` faster 3-page incremental rebuild, `6.93x` faster `list_names`, and zero regressions across all stages. |
 | 2026-12-24 | `Istanbul/Phase1.5/qfoto`: photos get a tool of their own, planned with the maintainer and built in a day, 29 tickets on `2026-Istanbul/Phase1.5-qfoto`, tested on made-up photos, 200,000 of them for speed; waiting for the maintainer's speed trial and real photos. |
+| 2026-12-25 | `Istanbul/Phase1-QfotoIntegration`: qfoto's photos become part of a box, and the people in them its identities. 14 tickets on `2026-Istanbul/Phase1-QfotoIntegration` (branched from qfoto's), tested on made-up photos, 50,000 of them for speed; to be tried by the maintainer on the real library of 54,000. |
 
 ---
 
@@ -664,6 +666,40 @@ under the MIT License, developed here and mirrored to its own repository.
 - **An outside check sees more.** After every screen had been looked at, an accessibility checker still found
   white on Nord's own blue too faint, and photos off the screen read aloud.
 
+## Phase1-QfotoIntegration: photos in the box (2026-12-25)
+
+Project files: [`docs/ai/Istanbul/Phase1-QfotoIntegration/`](docs/ai/Istanbul/Phase1-QfotoIntegration/). The code:
+`caixa/photos/`, `caixa/collectors/photos.py`.
+
+### What we set out to do
+
+One person, one page: what someone wrote, the documents that name them and the photos they are in, together. And
+both ways, from the page to the gallery and back, with nothing running.
+
+### What was built
+
+- **Import, undo, scan, rebuild and maps** of photos in Caixa's window, with its Workers and its Stop. A library
+  made with qfoto comes in whole, albums and all.
+- **The people in photos as identities**: known names join theirs, new ones are identities by themselves, in the
+  category their nested tag names, and close ones are asked about in Names to match.
+- **Photos on the pages**: the left bar, the dashboard, a row of the latest and an entry for each day on someone's
+  page, and faces in place of initials.
+- **What stays apart.** Everything about photos is in qfoto's database and nowhere else; Caixa keeps who is who. qfoto
+  gets one file from Caixa (who the people are and where their pages are) and knows nothing else of it. Caixa uses only
+  what qfoto promises ([Using qfoto from another program](tools/qfoto/docs/Using%20qfoto%20from%20another%20program.md)).
+
+### What building it taught us
+
+- **A folder people put things into is not ours to empty.** Undoing an import took out whatever had come into the
+  box since, photos put into `Photos/` by hand among it. Undo of photos is now qfoto's, which knows what it brought.
+- **"Cannot be undone" has to hold for an import that never finished.** An import that deletes originals, stopped
+  half-way, could still be undone, and with it the only copies. The import of organized PDFs had the same hole. It is
+  now said before the first original goes, not at the end.
+- **Serving a new folder opens all of it.** The library's database and settings could be had at Caixa's address until
+  a test asked for each file that nobody should get.
+- **Test each page where people are.** The index had been far too wide in a narrow window, and an identity's page all
+  but unreadable there, since the left bar was redrawn. Nobody had looked at them at that size again.
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -811,7 +847,10 @@ under the MIT License, developed here and mirrored to its own repository.
 - **qfoto** (`Istanbul/Phase1.5/qfoto`, 2026-12-24) is built on `2026-Istanbul/Phase1.5-qfoto` (branched from
   `working`), not yet merged: 616 Python tests and 124 of the gallery (in Node and in Chromium) passed. The
   speed trial (its ticket 05) is the maintainer's to judge, and settles the size of the thumbnails.
-- **Not yet tried on real data**: photos in qfoto, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
+- **Photos in the box** (`Istanbul/Phase1-QfotoIntegration`, 2026-12-25) is built on
+  `2026-Istanbul/Phase1-QfotoIntegration`, branched from qfoto's and not yet merged. How its full run went is in its
+  completion report.
+- **Not yet tried on real data**: photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
@@ -834,8 +873,8 @@ Items to plan into future projects. Each names where it came from.
   instructions, using the dry run's preview to compare.
 - Financial transactions from statements and bills, cheques linked to bills (the PDF draft's phase
   7); other document formats, each with its own collector (Phase 1.5 - PDF).
-- **Photos in the box**: the project after qfoto, not yet named. `caixa` imports photos through qfoto, their
-  people are matched to identities, and identities, days and the box's index lead to the gallery and back.
+- For photos in the box, later: Live Photos as one; finding the same picture in both the messages and the photos; days
+  that show messages and photos together.
 - Obsidian vaults (Stage 1.5).
 - For qfoto, later: writing metadata and deleting from the gallery; the other pages of a multi-page TIFF;
   the page noticing new photos by itself; sharing it on the home network.

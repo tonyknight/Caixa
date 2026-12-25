@@ -15,6 +15,7 @@ It assumes Caixa is installed (see [Installation](../../README.md#installation))
   [iPhone voicemail](#iphone-voicemail)
 - [PDF documents](#pdf-documents)
 - [Facebook and Instagram posts](#facebook-and-instagram-posts)
+- [Photos and videos](#photos-and-videos)
 - [Naming the people](#naming-the-people)
 - [Where the data is stored](#where-the-data-is-stored)
 - [How the input is transformed](#how-the-input-is-transformed)
@@ -919,6 +920,73 @@ The box's Dashboard has a card for each platform, and the find box finds posts b
 and albums by their names. Everything works opened from the folder; matching and dragging only with
 Caixa running (and not read-only).
 
+## Photos and videos
+
+The `photos` collector brings in the photos and videos you took or keep. They live in the box's folder
+`Photos/`, filed by the date they were taken, with a gallery that opens from the folder with nothing
+running. The work is [qfoto](../../tools/qfoto/)'s, an open tool of its own that comes with Caixa; what it
+reads and how it files is in [its own documentation](../../tools/qfoto/README.md).
+
+Photos need **exiftool** (`brew install exiftool`, `apt install libimage-exiftool-perl`). Without it the
+import says so before anything begins.
+
+**A folder of photos.** Any folder: a camera's card, a folder you keep, or an export of a photo program
+(export the originals *with their metadata*, or with XMP sidecars: that is where names, faces, captions and
+tags are). Every folder inside it is looked through.
+
+```bash
+caixa import photos ~/Pictures/Holidays --preview   # what would come in; nothing is written
+caixa import photos ~/Pictures/Holidays
+```
+
+| | |
+| --- | --- |
+| Copied | Each photo is copied and its copy checked byte for byte. Your folder is not touched. |
+| Moved, when you ask | *Move the photos into the box* (`-o move=true`) deletes each original once its copy is checked. The box then has the only copy, so **such an import cannot be undone**. HEIC, RAW and TIFF originals always stay. |
+| HEIC, RAW and TIFF | come in as JPEG, which everything opens |
+| Without a date | `Photos/Undated/`, under their own names |
+| There already | A photo that is in the box is not brought in twice, whatever its file is called |
+
+**A library you already made with qfoto.** Choose its folder. It is brought in **whole**: albums, smart
+albums, faces and maps with it, each file checked. That is for a box without photos. When the box has some
+already, the library's photos come in like those of any folder, and its albums do not: the preview says so.
+**So bring in the library first, and folders after it.**
+
+**The gallery.** *Photos* in the left bar, or `Photos/index.html`. From the folder you can browse, search, look at
+the map and open any photo. With `caixa serve` you can also make and change albums and smart albums. *&lsaquo; Your box*
+at its top leads back.
+
+**Who is in them.** The people tagged in your photos become identities of the box:
+
+- A name the box knows is that identity's, with one page for messages, documents and photos.
+- A new name is an identity by itself. Its category comes from its nested tag: `People|Family|Ana Silva` is
+  *Family*. You can sort it anywhere else.
+- A name that is *close* to one you have is asked about in **Names to match**, with a link to the photos.
+- Renaming, merging and removing work as for anyone, and the gallery follows with the next *Update the pages*.
+  **What is written in the photos is never changed.**
+
+**On an identity's page** are the latest photos of them, and one entry for each day with photos, which leads to
+that day in the gallery.
+
+**Faces.** Where a photo has a face marked with someone's name, and a nested tag that ends in it, the largest
+such face stands for them in place of their initials. On their page, with Caixa running, **Choose another face**
+shows all of them; *Initials instead* is there too. Caixa does not recognize faces: it uses the ones already marked.
+
+**Looking after them**, in Settings, under *Photos*. None of these changes or deletes a photo:
+
+| Job | When |
+| --- | --- |
+| **Scan the photos** | after you changed, added or removed photos in another program, or by hand in `Photos/` |
+| **Rebuild the photo database** | when something is wrong with it. Every photo is read again; albums, and faces you chose, stay |
+| **Update the maps** | to download the street maps again. It needs the internet |
+
+The maps are of the places your photos were taken, and are downloaded at the end of an import. For that, and
+only that, the map server is asked for the tiles around those places. Nothing else leaves the computer.
+
+**Undo and reset.** Undoing an import of photos takes out what it brought and puts the library back as it was,
+albums included. Files you put into `Photos/` yourself stay. *Starting a box again* leaves `Photos/` alone, with who is in
+the photos; to take it out, move the folder out of the box yourself.
+
 ## When something does not work
 
 **Read the message first.** When Caixa cannot find anything to import, it says what it opened and
@@ -1346,6 +1414,7 @@ optional, and nothing shows for what the box does not hold:
 | `identity_aliases` | The other names and addresses the filter and find look in. |
 | `extra_people`, `identity_documents` | Identities the conversations do not show: `extra_people` is `[{title, handles}]` (a name nobody has matched has its handle, with the service `PDF`; a known identity has none), `identity_documents` is `{title: {items, first, last}}` for the tile's count. Chattr draws their tiles and pages (the documents are `page_links`), skipping a title that already has a page. A new source passes its identities with no messages, and its names found, the same way; the index's naming field, merge and delete then work on them as on any handle (Caixa handles `PDF` in `people.link`, `people.join` and `people.delete`). |
 | `find` | Rows for the find box beyond Chattr's own: `{n, k (document, tag, post or album), h, s, a}`. Given, even empty, the index has a find box and its pieces. |
+| `faces` | `{an identity's title: the address of a picture of their face, from the box}`: it stands over their initials, on their tile and their page, and loads when it comes into view. |
 | `sidebar` | A file to keep the sidebar in, so the program's own pages carry the same one (with every link made to land from their folder). |
 
 Beside `overview`, `links` adds plain links to the sidebar under a group of its own (that is how
@@ -1353,7 +1422,9 @@ Beside `overview`, `links` adds plain links to the sidebar under a group of its 
 link may carry `links` beneath it, at any depth, with a `key` naming its fold: that is how **Social ▸
 Facebook ▸ Photos ▸ each album** is there), `page_links` adds entries to an identity's page (the documents by or
 naming them; a group may name its `source`, as Social's groups name Facebook or Instagram, and its
-entries then carry that source's badge and filter; a link keeps its `#anchor`), and `categories` and `subcategories` say where each identity is sorted. A page of the
+entries then carry that source's badge and filter; a link keeps its `#anchor`; a group may be `linked`, with
+`pictures` for a row at the top of the page and an `all` link, and a link of it may stand for several `items`: that
+is how photos are there, one entry for each day, from `caixa/photos/people.py`), and `categories` and `subcategories` say where each identity is sorted. A page of the
 program's own carries the sidebar piece, the shared styles (`tiles.css`, `sidebar.css`) and its own
 script; **a script a page carries must be listed in `web.PAGE_SCRIPTS`** (Caixa lets a page run only
 scripts whose hash it knows, which it works out from the template). Before a new screen is called
