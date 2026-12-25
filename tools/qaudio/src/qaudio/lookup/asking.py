@@ -1,0 +1,221 @@
+"""Asking the sources: who is asking, how often, and what happens when one is slow, refuses or is gone (R9).
+
+A source that fails three times in a row is left alone until qaudio is started again. So nothing here
+ever stops an import; at worst a text is missing, and is asked for the next time.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import ssl
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field, replace
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from typing import Any, Mapping
+
+from qaudio import __version__
+
+WHO = f"qaudio/{__version__} (+https://github.com/tonyknight/qaudio)"
+
+TIMEOUT = 15.0  # seconds without a word
+LONGEST = 90.0  # seconds for one answer
+LARGEST = 40 * 1024 * 1024  # bytes
+FAILS = 3  # in a row, and the source is left alone
+TRIES = 4  # for one question
+WAIT = 2.0  # seconds before the second try; then twice that, and so on
+MOST_WAIT = 120.0  # seconds: a source that asks for more is left alone
+
+
+@dataclass(frozen=True)
+class Source:
+    name: str
+    address: str  # `{language}` is that of the text
+    pace: float = 0.0  # seconds from one question to the next
+    at_once: int = 3
+
+
+SOURCES = {
+    one.name: one
+    for one in (
+        # Once a second at most is what MusicBrainz asks of everyone; the rest is for two clocks that differ.
+        Source("MusicBrainz", "https://musicbrainz.org/ws/2/", pace=1.05, at_once=1),
+        Source("Wikidata", "https://www.wikidata.org/w/api.php"),
+        Source("Wikipedia", "https://{language}.wikipedia.org/w/api.php"),
+        Source("Wikimedia Commons", "https://commons.wikimedia.org/w/api.php"),
+        Source("Cover Art Archive", "https://coverartarchive.org/"),
+        Source("pictures", ""),  # wherever one of the others says that a picture is
+    )
+}
+
+
+class Stopped(Exception):
+    """The one who started it wants to stop."""
+
+
+class NoAnswer(Exception):
+    """A source is slow, refuses, or is gone."""
+
+    def __init__(self, source: str, why: str) -> None:
+        super().__init__(f"{source}: {why}")
+        self.source, self.why = source, why
+
+
+@dataclass
+class _State:
+    turn: threading.Lock = field(default_factory=threading.Lock)
+    next: float = 0.0  # when it may be asked again
+    fails: int = 0
+    gone: str = ""  # why it is left alone
+
+
+class Asker:
+    """Asks for several threads at once. `sources` can be others, for the tests."""
+
+    def __init__(
+        self,
+        sources: Mapping[str, Source] = SOURCES,
+        *,
+        wait: float = WAIT,
+        timeout: float = TIMEOUT,
+        longest: float = LONGEST,
+    ) -> None:
+        self.sources = {name: replace(one) for name, one in sources.items()}
+        self.wait, self.timeout, self.longest = wait, timeout, longest
+        self.stopping = threading.Event()
+        self._states = {name: _State() for name in self.sources}
+        self._room = {name: threading.Semaphore(one.at_once) for name, one in self.sources.items()}
+        self._open = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=_certificates())
+        ).open
+
+    def stop(self) -> None:
+        """Whoever is asking or waiting gets `Stopped`."""
+        self.stopping.set()
+
+    def gone(self) -> dict[str, str]:
+        """The sources that are left alone, and why."""
+        return {name: state.gone for name, state in self._states.items() if state.gone}
+
+    def json(self, source: str, path: str = "", language: str = "", **asked: str | int) -> Any:
+        """What a source answers; None when it has no such thing."""
+        base = self.sources[source].address.format(language=language)
+        said = self.fetch(source, f"{base}{path}?{urllib.parse.urlencode(asked)}")
+        if said is None:
+            return None
+        try:
+            return json.loads(said)
+        except ValueError as error:
+            raise NoAnswer(source, "its answer cannot be read") from error
+
+    def fetch(self, source: str, address: str) -> bytes | None:
+        """What is at an address; None when there is nothing."""
+        if urllib.parse.urlsplit(address).scheme not in ("https", "http"):
+            return None
+        state, wait = self._states[source], self.wait
+        with self._room[source]:
+            for left in reversed(range(TRIES)):
+                self._take_turn(source, state)
+                try:
+                    said = self._get(address)
+                    state.fails = 0
+                    return said
+                except urllib.error.HTTPError as error:
+                    error.close()
+                    if error.code in (400, 404, 410):  # (it answers: there is no such thing)
+                        state.fails = 0
+                        return None
+                    why = f"it answers {error.code}"
+                    asked = _seconds(error.headers.get("Retry-After"))
+                    if error.code not in (429, 500, 502, 503, 504) or (asked or 0) > MOST_WAIT:
+                        raise self._failed(source, state, why, at_once=True) from error
+                    pause = max(wait, asked or 0)
+                except (OSError, ValueError, EOFError) as error:  # (a timeout is an OSError)
+                    why, pause = _why(error), wait
+                if not left:
+                    raise self._failed(source, state, why)
+                with state.turn:  # nobody asks it meanwhile
+                    state.next = max(state.next, time.monotonic() + pause)
+                wait *= 2
+        raise AssertionError("not reached")
+
+    def _take_turn(self, source: str, state: _State) -> None:
+        """Wait until the source may be asked."""
+        while True:
+            with state.turn:
+                if self.stopping.is_set():
+                    raise Stopped
+                if state.gone:
+                    raise NoAnswer(source, state.gone)
+                now = time.monotonic()
+                if now >= state.next:
+                    state.next = now + self.sources[source].pace
+                    return
+                pause = state.next - now
+            self.stopping.wait(pause)
+
+    def _failed(self, source: str, state: _State, why: str, at_once: bool = False) -> NoAnswer:
+        with state.turn:
+            state.fails += FAILS if at_once else 1
+            if state.fails >= FAILS:
+                state.gone = state.gone or why
+        return NoAnswer(source, why)
+
+    def _get(self, address: str) -> bytes:
+        asked = urllib.request.Request(
+            address, headers={"User-Agent": WHO, "Accept-Encoding": "gzip"}
+        )
+        end = time.monotonic() + self.longest
+        with self._open(asked, timeout=self.timeout) as answer:
+            parts, size = [], 0
+            while part := answer.read1(65536):
+                parts.append(part)
+                size += len(part)
+                if self.stopping.is_set():
+                    raise Stopped
+                if time.monotonic() > end:
+                    raise TimeoutError("it is too slow")
+                if size > LARGEST:
+                    raise ValueError("its answer is too large")
+            if answer.length:
+                raise OSError("its answer is cut off")
+            said = b"".join(parts)
+            return gzip.decompress(said) if answer.headers["Content-Encoding"] == "gzip" else said
+
+
+def _why(error: Exception) -> str:
+    """In a few words."""
+    reason: Any = getattr(error, "reason", None) or error
+    if isinstance(reason, TimeoutError):
+        return "it does not answer in time"
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return "its certificate cannot be checked"
+    return str(getattr(reason, "strerror", None) or reason) or type(reason).__name__
+
+
+def _seconds(said: str | None) -> float | None:
+    """`Retry-After`: seconds, or a time."""
+    if not said:
+        return None
+    try:
+        return max(0.0, float(said))
+    except ValueError:
+        pass
+    try:
+        return max(0.0, parsedate_to_datetime(said).timestamp() - time.time())
+    except ValueError:
+        return None
+
+
+def _certificates() -> ssl.SSLContext:
+    """The computer's own. Python from python.org has none on a Mac until it is told; macOS keeps them here."""
+    context = ssl.create_default_context()
+    paths, own = ssl.get_default_verify_paths(), Path("/etc/ssl/cert.pem")
+    if not paths.cafile and not paths.capath and own.is_file():
+        context.load_verify_locations(own)
+    return context
