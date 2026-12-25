@@ -288,7 +288,12 @@
     }
 
     cover(row) {
-      return this.covers.get(row) ?? this.albums.cover[this.album[row]] ?? "";
+      return this.covers.get(row) ?? (this.albums.cover[this.album[row]] || this.ofShow(row));
+    }
+
+    /** The picture of an episode's show. */
+    ofShow(row) {
+      return (this.said.centre === "show" && this.names.picture.get(this.who(row, "show")[0])) || "";
     }
 
     /** The address of a picture: `s` for small, `l` for large; nothing without one. */

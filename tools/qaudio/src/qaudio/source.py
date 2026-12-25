@@ -43,6 +43,7 @@ class Found:
         default_factory=list
     )  # of those, the covers of what lies beside them
     lists: list[Path] = field(default_factory=list)  # and the lists of other programs
+    portraits: list[Path] = field(default_factory=list)  # pictures of artists and shows
     abouts: list[Path] = field(default_factory=list)  # and the texts about someone
 
 
@@ -89,6 +90,8 @@ def look(source: Path, but: Path | None = None) -> Found:
                 found.others += 1
                 if NAMED.fullmatch(name):
                     found.pictures.append(path)
+                if PORTRAIT.fullmatch(name):
+                    found.portraits.append(path)
                 if name.lower() == ABOUT:
                     found.abouts.append(path)
                 if path.suffix.lower() in LISTS and not name.startswith("."):

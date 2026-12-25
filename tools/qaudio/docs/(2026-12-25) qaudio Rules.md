@@ -114,7 +114,11 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   name that fits the tag's and says more is used: a tag that says `1942` and a file called `1942-06-17 The Last Boat`.
 - **In a title or a file's name** these are read as dates, when they stand by themselves: `1942-06-17` with `-`, `.`, `_` or a space between, `19420617`, `42-06-17`, `420617`, and
   the American `06-17-1942` and `06-17-42`. **Two digits for the year mean 1920 to 2019.** Of two readings, the older is right: `12-06-30` is 1930-12-06, not 2012. The date, and what
-  joined it to the rest, is left out of the title that is shown and filed: `42-06-17 The Last Boat` is *The Last Boat*.
+  joined it to the rest, is left out of the title that is shown and filed: `42-06-17 The Last Boat` is *The Last Boat*. `42-06-xx`, `42xxxx` and `42-00-00` say only a part of it.
+- **An episode's number** is the one in its tags, else the one in front of its title or, with `ep`, behind it: `(012)`, `[ep 12]`, `ep012`, `#12`, `012` or `123`. It is left out of the title too. What has
+  a number and no title is called *Episode 12*.
+- **An episode's show** is the one in its tags, else the album, else the artist, else what stands in front of the date in the file's name, when it is no abbreviation. An album that is only called
+  *Old Time Radio*, *OTR* or the like is no show. `Harbour Watch 1942` as an album is the show *Harbour Watch*, and 1942 the date of what has none.
 
 ## 6. Names of people, bands and shows
 
@@ -193,6 +197,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   `.png` or `.webp`; of several, the largest file. For a disc's folder, one in the album's folder does too. A picture beside the songs of several albums is the cover of none.
 - **An album's cover** is the one most of its songs have.
 - **An import brings the picture along** that lies beside the songs of one album, when one of them has none of its own: as `cover.jpg` or `.png` in the album's folder, unless that has one. The original stays.
+- **When files are taken in,** the picture beside the songs of one album comes with them as `cover.jpg`. `artist.jpg` and `show.jpg` come along when everything beneath them is theirs, and so does any
+  picture beside the episodes of one show, as `show.jpg`. An episode without a cover shows its show's picture.
 - **A picture of an artist, album or show** that was looked up is `artist.jpg`, `cover.jpg` or `show.jpg` in their folder. One that is there already is never replaced.
 - Each different picture is kept once in `.qaudio/covers/`, named by the first 16 digits of its SHA-256, as JPEG in two sizes: `-s` with 320 pixels on its longer side, and `-l` with 1,000. A smaller picture
   is not made larger. They can be made again from the files at any time, and one that nothing needs any more goes.

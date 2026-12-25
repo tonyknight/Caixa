@@ -10,8 +10,9 @@ TAG = re.compile(r"(\d{4})(?:(?P<s>[-/.: ]?)(\d\d)(?:(?P=s)(\d\d))?)?(?:[T ].*)?
 YEAR = re.compile(r"(?<!\d)(1\d{3}|20\d\d)(?!\d)")
 
 ALONE = r"(?<![^\W_])(?:{})(?![^\W_])"  # no letter and no number beside it
-YMD = r"(?P<y>(?:1[89]|20)\d\d|\d\d)(?P<s>[-._ ]?)(?P<m>\d\d)(?P=s)(?P<d>\d\d)"
-MDY = r"(?P<m>\d\d)(?P<s>[-._ ])(?P<d>\d\d)(?P=s)(?P<y>(?:1[89]|20)\d\d|\d\d)"
+PART = r"\d\d|[xX?]{2}"  # a month or a day; `xx`: it is not known
+YMD = rf"(?P<y>(?:1[89]|20)\d\d|\d\d)(?P<s>[-._ ]?)(?P<m>{PART})(?P=s)(?P<d>{PART})"
+MDY = rf"(?P<m>{PART})(?P<s>[-._ ])(?P<d>{PART})(?P=s)(?P<y>(?:1[89]|20)\d\d|\d\d)"
 WRITTEN = tuple(re.compile(ALONE.format(one)) for one in (YMD, MDY))
 JOIN = " \t-–—_.,:;"
 
@@ -21,6 +22,16 @@ def _real(year: int, month: int, day: int) -> str | None:
         return date(year, month, day).isoformat()
     except ValueError:
         return None
+
+
+def _known(year: int, month: str, day: str, apart: bool) -> str | None:
+    """As far as a name says it: `42-06-xx`, and `42-00-00` when its parts stand apart."""
+    month_, day_ = (0 if not one.isdecimal() else int(one) or (0 if apart else -1) for one in (month, day))  # fmt: skip
+    if month_ == 0:
+        return str(year) if day_ == 0 else None
+    if day_ == 0:
+        return f"{year}-{month_:02}" if 1 <= month_ <= 12 else None
+    return _real(year, month_, day_)
 
 
 def parse(text: str) -> str | None:
@@ -50,14 +61,14 @@ class Found(NamedTuple):
 
 
 def find(text: str) -> Found | None:
-    """A whole date in a title or the name of a file."""
+    """A date in a title or the name of a file, as far as it is known there."""
     readings: list[tuple[int, str, re.Match[str]]] = []
     for pattern in WRITTEN:
         for found in pattern.finditer(text):
             year = int(found["y"])
             if year < 100:  # two digits mean 1920 to 2019
                 year += 1900 if year >= 20 else 2000
-            if whole := _real(year, int(found["m"]), int(found["d"])):
+            if whole := _known(year, found["m"], found["d"], bool(found["s"])):
                 readings.append((found.start(), whole, found))
                 break
     if not readings:

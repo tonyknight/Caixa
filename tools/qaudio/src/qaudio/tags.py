@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, NamedTuple
 
-from qaudio import dates, names
+from qaudio import dates, episodes, names
 from qaudio.raw import Raw, clean, plain, read as read_raw
 from qaudio.sound import Sound
 from qaudio.words import fold
@@ -152,6 +152,7 @@ def make(raw: Raw, stem: str, shows: bool = False) -> Tags:
 class _Reader:
     def __init__(self, raw: Raw, stem: str, shows: bool) -> None:
         self.raw, self.stem, self.shows = raw, stem, shows
+        self.year: str | None = None  # of an album that is a show in one year
         self.tags = Tags(cover=raw.cover)
         if raw.cover:
             self.tags.picture = hashlib.sha256(raw.cover).hexdigest()[:16]
@@ -288,9 +289,11 @@ class _Reader:
         """An episode's show: its own tag, else the album, else the artist."""
         for asked in (SHOW, ALBUM, ARTIST):
             for name, said in self.said(asked):
-                if not names.nobody(said[0]):
-                    self.credit("show", said[:1], name)
-                    return
+                if names.nobody(said[0]) or not episodes.is_show(said[0]):
+                    continue
+                show, self.year = episodes.show_and_year(said[0]) if asked is ALBUM else (said[0], None)  # fmt: skip
+                self.credit("show", [show], name)
+                return
 
     def album(self) -> None:
         source = self.tags.sources.get("show")
@@ -378,6 +381,9 @@ class _Reader:
         order = ["cx_date_first_released", "cx_date_released", "cx_date_recorded"]
         if self.shows:
             self.written_out()
+            if self.year and "cx_date_broadcast" not in values:
+                values["cx_date_broadcast"] = self.year
+                tags.sources["cx_date_broadcast"] = tags.sources["show"]
             order.insert(0, "cx_date_broadcast")
         for column in order:
             if column in values:
@@ -385,27 +391,30 @@ class _Reader:
                 break
 
     def written_out(self) -> None:
-        """An episode's date and title, as the title or the file's name has them."""
+        """An episode's date, number and title, as the title or the file's name has them; and its show, when no tag says it."""
         values, sources = self.tags.values, self.tags.sources
-        show = {names.key(one) for one in self.tags.of("show")}
-        stem = clean(self.stem.replace("_", " "))
-        for place, text in (("cx_title", values.get("cx_title", "")), (FILE_NAME, stem)):
-            found = dates.find(text)
-            if found is None:
+        for place, text in (("cx_title", values.get("cx_title", "")), (FILE_NAME, clean(self.stem.replace("_", " ")))):  # fmt: skip
+            if not text:
                 continue
+            by_file = place == FILE_NAME
+            source = FILE_NAME if by_file else sources["cx_title"]
+            said = episodes.read(text, self.tags.of("show"), by_file)
             known = values.get("cx_date_broadcast")
-            if known is None or (len(known) < 10 and dates.agree(known, found.date)):
-                values["cx_date_broadcast"] = found.date
-                sources["cx_date_broadcast"] = (
-                    sources["cx_title"] if place == "cx_title" else FILE_NAME
-                )
-            parts = [
-                one for one in (found.before, found.after) if one and names.key(one) not in show
-            ]
-            if place == "cx_title":
-                values["cx_title"] = " ".join(parts) or text
-            elif "cx_title" not in values and found.after:
-                values["cx_title"], sources["cx_title"] = found.after, FILE_NAME
+            if said.date and (
+                known is None or len(known) < len(said.date) and dates.agree(known, said.date)
+            ):
+                values["cx_date_broadcast"], sources["cx_date_broadcast"] = said.date, source
+            if said.number and not values.get("cx_track_number"):
+                values["cx_track_number"], sources["cx_track_number"] = said.number, source
+            title = said.title or (f"Episode {said.number}" if said.number else "")
+            if not by_file:
+                show = f"{said.show} " if said.show else ""
+                values["cx_title"] = f"{show}{title}".strip() or text
+            elif said.date or said.title != text:
+                if said.show and said.title and not self.tags.of("show"):
+                    self.credit("show", [said.show], FILE_NAME)
+                if "cx_title" not in values and title:
+                    values["cx_title"], sources["cx_title"] = title, FILE_NAME
 
     # --- genres ---
 

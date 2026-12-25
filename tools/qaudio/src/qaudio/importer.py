@@ -33,6 +33,7 @@ from qaudio import (
     ffmpeg,
     index,
     m3u,
+    names,
     naming,
     playlists,
     purposes,
@@ -282,6 +283,7 @@ class _Import:
                         self._note(asked, albums.decided)
                         self._note_pictures(found.pictures, items)
                         self._bring_all(items, progress, cancelled)
+                        self._bring_portraits(found, items)
         finally:
             if not self.pretend:
                 self._end(settle)
@@ -414,12 +416,36 @@ class _Import:
             if len(here) == 1 and (album := next(iter(here))) is not None:
                 self.beside.setdefault(album, there[folder])
 
+    def _bring_portraits(self, found: sources.Found, items: Sequence[Item]) -> None:
+        """`artist.jpg` or `show.jpg` comes along when everything beneath it is theirs; so does any other picture beside
+        the episodes of one show, which have no album it could belong to."""
+        shows = self.purpose.centre == "show"
+        pictures = covers.best(found.portraits)
+        if shows:
+            pictures = covers.best(found.pictures) | pictures
+        homes: dict[Path, set[str]] = defaultdict(
+            set
+        )  # whose folder in the vault what lies here went to
+        for item in items:
+            home = item.place.partition("/")[0]
+            who = item.tags.of("show") if shows else item.tags.of("album_artist") + item.tags.of("artist")  # fmt: skip
+            theirs = names.key(home) in map(names.key, who)
+            for folder in item.path.parents:
+                homes[folder].add(home if theirs else "")
+        for folder in sorted(pictures, key=lambda one: len(one.parts)):
+            if len(homes[folder]) == 1 and (home := next(iter(homes[folder]))):
+                there = self.root / home
+                if there.is_dir() and not any(sources.PORTRAIT.fullmatch(one) for one in os.listdir(there)):  # fmt: skip
+                    self._put_picture(pictures[folder], home, self.purpose.centre)
+
     def _bring_picture(self, album: Album) -> None:
         """Put it in the album's folder, if that has none."""
         picture, folder = self.beside.pop(album), album.folder
-        if folder is None or covers.beside([self.root / folder]):
-            return
-        name = f"cover{picture.suffix.lower()}"
+        if folder is not None and not covers.beside([self.root / folder]):
+            self._put_picture(picture, folder, "cover")
+
+    def _put_picture(self, picture: Path, folder: str, stem: str) -> None:
+        name = f"{stem}{picture.suffix.lower()}"
         try:
             stat = picture.stat()
             write_bytes(self.root / folder / name, picture.read_bytes())

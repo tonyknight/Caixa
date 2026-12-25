@@ -387,3 +387,25 @@ def test_fingerprints_in_one_reading(tmp_path: Path) -> None:
             b"".join(data[start : start + size] for start, size in parts)
         ).hexdigest()
         assert reading.prints(file, parts) == (hashlib.sha256(data).hexdigest(), heard)
+
+
+def test_the_picture_of_a_show_comes_with_its_episodes(tmp_path: Path, family: Family) -> None:
+    radio = tmp_path / "radio"
+    shutil.copytree(family.radio, radio)
+    (radio / "Harbour Watch/folder.jpg").write_bytes(made.MOSS)
+    (radio / "cover.jpg").write_bytes(made.SAND)  # beside several shows: it is nobody's
+    with Vault.create(tmp_path / "v", "spoken") as vault:
+        importer.take_in(vault, radio, workers=2)
+        pictures = [one.relative_to(vault.root).as_posix() for one in vault.root.glob("*/*.jpg")]
+        assert pictures == ["The Harbour Watch/show.jpg"]
+        [(name, mark)] = vault.database.execute("SELECT name, picture FROM cx_portrait JOIN cx_name USING (name_id)").fetchall()  # fmt: skip
+        assert name == "The Harbour Watch" and mark
+
+
+def test_the_picture_of_an_artist_comes_with_their_albums(tmp_path: Path, family: Family) -> None:
+    music = tmp_path / "from/The Paper Lanterns"
+    shutil.copytree(family.music / "Night Ferry", music / "Night Ferry")
+    (music / "Artist.jpg").write_bytes(made.MOSS)
+    with Vault.create(tmp_path / "v") as vault:
+        importer.take_in(vault, tmp_path / "from", workers=2)
+        assert (vault.root / "The Paper Lanterns/artist.jpg").read_bytes() == made.MOSS
