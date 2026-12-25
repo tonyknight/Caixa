@@ -23,6 +23,7 @@ from typing import Any, Sequence
 
 from qaudio import (
     answers,
+    arrivals,
     bring,
     scan,
     config,
@@ -695,6 +696,7 @@ class _Import:
                 else "1 file there is no audio"
             )
             self.log.add(source=str(self.result.source), outcome="passed by", reason=what)
+        arrivals.keep(self.database, self.root / FOLDER)
         self._empty(keep=self.result.stopped)
         self.log.close()
         self.result.log = self.log.path

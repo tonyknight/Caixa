@@ -36,15 +36,23 @@ def keep(
     copies = Copies()
     wanted: list[tuple[int, str, str]] = []
     used: set[str] = set()
+    found: list[tuple[str, int]] = []
+    made_before = {file.stem: f"{FOLDER}/{NAME}/{file.name}" for file in vault.playable.glob("*")}
     for number, path, heard, there, why in ask(
         "SELECT recording_id, file_path, sound_sha256, playable_path, read_error FROM cx_recording WHERE NOT plays_as_it_is"
         " AND missing_since IS NULL"
     ).fetchall():
         if there and heard in there and (root / there).is_file():
             used.add(there)
+        elif heard in made_before:  # (the database is new)
+            used.add(made_before[heard])
+            found.append((made_before[heard], number))
         elif why is None:
             wanted.append((number, path, heard))
     with vault.database:
+        for there, number in found:
+            ask("UPDATE cx_recording SET playable_path = ? WHERE recording_id = ?", (there, number))
+            changed.add(number)
         for number, there in ask(
             "SELECT recording_id, playable_path FROM cx_recording WHERE playable_path IS NOT NULL"
         ).fetchall():

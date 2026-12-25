@@ -19,7 +19,10 @@ and with nothing installed.
 COPYING IT
 
 Copy the whole folder, this one included. Many computers hide a folder whose
-name begins with a dot, but copy it with the rest.
+name begins with a dot, but copy it with the rest. The files in it that end in
+.yaml, .json and .jsonl, and the folders plays, about, found and templates, are
+kept nowhere else. The rest can be made again from the audio, by the program
+that made this folder.
 
 
 THE PROGRAM

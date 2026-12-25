@@ -7,12 +7,13 @@ import os
 import sqlite3
 import unicodedata
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
 from qaudio import (
     answers,
+    arrivals,
     bring,
     covers,
     index,
@@ -23,6 +24,7 @@ from qaudio import (
     rows,
     source as sources,
 )
+from qaudio.arrivals import Arrivals
 from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
@@ -108,10 +110,29 @@ def again(vault: Vault, *, workers: int | None = None) -> Report:
         )
 
 
+def anew(
+    vault: Vault,
+    before: Arrivals,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = never,
+) -> Report:
+    """Fill an empty database. `before`: when and how each recording came in, as far as it is written."""
+    return _Scan(vault, set(), before=before).run(workers, progress, cancelled, settle=True)
+
+
 class _Scan:
-    def __init__(self, vault: Vault, changed: set[int], only_marked: bool = False) -> None:
+    def __init__(
+        self,
+        vault: Vault,
+        changed: set[int],
+        only_marked: bool = False,
+        before: Arrivals | None = None,
+    ) -> None:
         self.only_marked = only_marked
-        self.keep_all = only_marked  # where they are
+        self.before = before
+        self.keep_all = only_marked or before is not None  # where they are
+        self.imports: dict[str, int] = {}  # those of the database there was, by their number
         self.vault, self.root, self.database, self.changed = (
             vault,
             vault.root,
@@ -143,7 +164,7 @@ class _Scan:
         self, workers: int | None, progress: Progress | None, cancelled: Cancelled, settle: bool
     ) -> Report:
         started = now()
-        self.log = Log(self.vault.logs, "scan")
+        self.log = Log(self.vault.logs, "scan" if self.before is None else "rebuild")
         if self.only_marked:
             found = sources.Found(
                 self.root, [self.root / path for path in bring.marked(self.database)]
@@ -188,7 +209,9 @@ class _Scan:
 
     def _be_sure(self, found: sources.Found) -> None:
         """A folder that cannot be read, or has nothing in it, is no reason to call everything missing."""
-        there = sum(not row.missing for row in self.known.values())
+        there = sum(not row.missing for row in self.known.values()) or len(
+            self.before.sounds if self.before else ()
+        )
         for path, why in found.failed:
             if path == self.root or path.parent == self.root:
                 raise QaudioError(f"{path} cannot be read: {why}. Nothing was changed.")
@@ -374,6 +397,7 @@ class _Scan:
                         self._settle(item)
             except BaseException:
                 self.import_id = before  # its row went with the rest
+                self.imports.clear()
                 self.rows.undo()
                 raise
             self.log.flush()
@@ -411,13 +435,45 @@ class _Scan:
             self.report.moved.append((was.path, item.place))
             self.log.add(source=was.path, action="moved", destination=item.place)
             return
-        if self.import_id is None:
-            first = self.vault.config.in_place and not self.known
-            self.import_id = rows.new_import(
-                self.database, "in place" if first else "scan", None, moment
+        if was_in := self.before and self.before.sounds.get(heard):
+            file = replace(
+                file, converted_from=was_in.get("was"), source_sound_sha256=was_in.get("was_sound")
             )
-        self.changed.add(self.rows.add(item, file, self.import_id, moment))
+            with_it = self._import_of(was_in.get("import"))
+            number = self.rows.add(item, file, with_it, moment, added=was_in.get("added"))
+        else:
+            if self.import_id is None:
+                first = self.vault.config.in_place and not self.known
+                self.import_id = rows.new_import(
+                    self.database, "in place" if first else "scan", None, moment
+                )
+            number = self.rows.add(item, file, self.import_id, moment)
+        self.changed.add(number)
         self._tell(self.report.added, "added", item.place)
+
+    def _import_of(self, number: str | None) -> int | None:
+        """The row of an import that the database there was had."""
+        assert self.before is not None
+        said = self.before.imports.get(number or "")
+        if number is None or said is None:
+            return None
+        if number not in self.imports:
+            came = sum(one.get("import") == number for one in self.before.sounds.values())
+            self.imports[number] = (
+                self.database.execute(
+                    "INSERT INTO cx_import (import_uuid, started_at, finished_at, how, source, recordings_added) VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        number,
+                        said["started"],
+                        said.get("finished"),
+                        said["how"],
+                        said.get("source"),
+                        came,
+                    ),
+                ).lastrowid
+                or 0
+            )
+        return self.imports[number]
 
     def _found_again(self, row: _Row) -> None:
         self.database.execute(
@@ -465,6 +521,7 @@ class _Scan:
                     (started, None if said.stopped else ended, self.import_id, len(said.added), len(said.changed), len(said.moved) + len(said.filed),
                      len(said.missing), len(said.found_again), len(said.failed)),
                 )  # fmt: skip
+        arrivals.keep(self.database, self.vault.folder)
         self.log.close()
         said.log = self.log.path
 

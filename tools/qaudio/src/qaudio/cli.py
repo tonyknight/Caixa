@@ -25,6 +25,7 @@ from qaudio import (
 )
 from qaudio.errors import QaudioError
 from qaudio.parallel import usual
+from qaudio.rebuild import rebuild
 from qaudio.reading import Cancelled, Progress
 from qaudio.vault import Vault
 
@@ -82,6 +83,15 @@ def parser() -> argparse.ArgumentParser:
     looking.add_argument("vault", type=Path, help="the vault")
     _workers(looking)
     looking.set_defaults(run=_scan)
+
+    making = commands.add_parser(
+        "rebuild",
+        help="make the database again from the files",
+        description="Read every file again and make the database anew. No file is moved or changed; what you wrote and chose is kept.",
+    )
+    making.add_argument("vault", type=Path, help="the vault")
+    _workers(making)
+    making.set_defaults(run=_rebuild)
 
     asking = commands.add_parser(
         "names",
@@ -189,6 +199,20 @@ def _in_place(root: Path, chosen: argparse.Namespace) -> int:
 def _scan(chosen: argparse.Namespace) -> int:
     with Vault.open(chosen.vault.expanduser()) as vault:
         return _scanned(vault, chosen)
+
+
+def _rebuild(chosen: argparse.Namespace) -> int:
+    root = chosen.vault.expanduser()
+    with progress() as (tell, cancelled):
+        report = rebuild(root, workers=chosen.workers, progress=tell, cancelled=cancelled)
+    with Vault.open(root, read_only=True) as vault:
+        print(telling.rebuilt(report, vault.purpose))
+    if report.stopped:
+        return 1
+    with Vault.open(root) as vault:
+        _say_where(vault)
+        _measure(vault, chosen.workers)
+    return 1 if report.failed else 0
 
 
 def _names(chosen: argparse.Namespace) -> int:

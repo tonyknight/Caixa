@@ -181,6 +181,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   person puts into `Unsorted` by hand is filed too, when its tags say enough.
 - **An album's folder** is the one its first songs were filed in. When they lie elsewhere now, it is the one that all of them share, if nothing else is in it.
 - Then come the texts, the playlists, the names, the covers and the page. A scan that finds nothing new writes nothing.
+- **`qaudio rebuild` makes the database again** when it is lost or broken: from the files themselves, from `imports.jsonl`, which says when each came in and what it was converted from, and from `names.yaml`. It
+  moves and changes no file, and the database there was stays until the new one is complete. How loud everything is is taken from it when it can still be read, and else heard again. Recordings that
+  are missing at that moment are not in the new database; when their files are there again, a scan takes them in with the day they first came.
 
 ## 10. Covers and pictures
 

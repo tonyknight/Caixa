@@ -54,7 +54,7 @@ def rows(vault: Vault) -> list[Any]:
     """Everything the database says that does not depend on when it was written."""
     ask = vault.database.execute
     columns = [f"cx_recording.{name}" for (name,) in ask("SELECT name FROM pragma_table_info('cx_recording')")
-               if name not in ("recording_id", "import_id", "added_at", "last_seen_at", "release_id", "show_id")]  # fmt: skip
+               if name not in ("recording_id", "import_id", "added_at", "last_seen_at", "release_id", "show_id", "loudness_measured_at")]  # fmt: skip
     return [
         ask(f"SELECT {', '.join(columns)}, release_key FROM cx_recording LEFT JOIN cx_release USING (release_id) ORDER BY file_path").fetchall(),
         ask("SELECT release_key, cx_album, cx_year, discs, folder, of_many_artists, name FROM cx_release LEFT JOIN cx_name USING (name_id) ORDER BY 1").fetchall(),

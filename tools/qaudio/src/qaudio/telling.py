@@ -117,3 +117,14 @@ def scanned(report: Report, purpose: Purpose) -> str:
     if report.log:
         lines.append(f"The log: {report.log}")
     return "\n".join(lines)
+
+
+def rebuilt(report: Report, purpose: Purpose) -> str:
+    """What came of making the database again."""
+    if report.stopped:
+        return "Stopped. The database there was is as it was."
+    lines = [f"The database is made again: {count(len(report.added), purpose.words['recording'])}."]
+    lines += _failed(report.failed)
+    if report.log:
+        lines.append(f"The log: {report.log}")
+    return "\n".join(lines)

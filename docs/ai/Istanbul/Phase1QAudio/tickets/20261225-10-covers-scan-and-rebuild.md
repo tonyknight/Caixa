@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 What a picture in a file is, is known when its tags are read: the start of its SHA-256 goes into the recording's row. So only one file of each album is opened again, for the two sizes. A picture beside the songs is remembered with its size and time, so that a scan with nothing new reads none.
 
@@ -64,7 +64,7 @@ Files: `arrivals.py`, `rebuild.py`, `cli.py`, `telling.py`, the Schema and the R
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

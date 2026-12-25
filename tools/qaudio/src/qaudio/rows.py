@@ -81,16 +81,21 @@ class Rows:
         self.genre_spellings: dict[str, Counter[str]] = defaultdict(Counter)
         self.begin()
 
-    def add(self, item: Item, file: File, import_id: int | None, now: str) -> int:
-        """A recording that is new."""
-        values = _of_the_file(file, item.sound, now) | {"import_id": import_id, "added_at": now}
+    def add(
+        self, item: Item, file: File, import_id: int | None, now: str, added: str | None = None
+    ) -> int:
+        """A recording that is new; `added`: when it was, if that was before."""
+        values = _of_the_file(file, item.sound, now) | {
+            "import_id": import_id,
+            "added_at": added or now,
+        }
         columns = list(values)
-        added = self.database.execute(
+        row = self.database.execute(
             f"INSERT INTO cx_recording ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})", [values[one] for one in columns]
         )  # fmt: skip
-        assert added.lastrowid is not None
-        self.set_tags(added.lastrowid, item)
-        return added.lastrowid
+        assert row.lastrowid is not None
+        self.set_tags(row.lastrowid, item)
+        return row.lastrowid
 
     def replace(self, recording_id: int, item: Item, file: File, now: str) -> None:
         """A recording whose file is another now: moved, tagged, or there again."""
@@ -100,6 +105,11 @@ class Rows:
             "SELECT sound_sha256, release_id FROM cx_recording WHERE recording_id = ?",
             (recording_id,),
         )
+        if heard == file.sound_sha256 and file.source_sound_sha256 is None:
+            del (
+                values["source_sound_sha256"],
+                values["converted_from"],
+            )  # it is still made from that
         if heard != file.sound_sha256:  # it is to be heard again, and its album with it
             ask(
                 "UPDATE cx_recording SET loudness_measured_at = NULL WHERE recording_id = ?",
