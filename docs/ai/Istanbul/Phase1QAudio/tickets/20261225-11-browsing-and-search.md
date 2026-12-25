@@ -38,9 +38,6 @@ See the implementation plan.
 Status: done
 Current task:
 
-Status: in-progress
-Current task: T01
-
 A query narrows any view: `#view=albums&q=genre:Jazz` is the albums with jazz, and `#q=genre:Jazz` a page of everything with it: artists, albums, songs. So genres, decades, years and the three columns need nothing of their own but queries, and what is shown is always what a query finds.
 
 ### T01: What recordings have in common, and any order

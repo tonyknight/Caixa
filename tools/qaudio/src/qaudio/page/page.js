@@ -163,6 +163,7 @@
       const view = qaudio.view(this, this.store, state);
       this.blocks = view.blocks.filter((block) => block.place);
       this.middle.replaceChildren(...view.blocks.map((block) => block.element ?? block));
+      this.jumps.show(view.letters); // (before anything is measured: they take some of the width)
       this.title = view.title;
       this.name();
       for (const entry of this.side.querySelectorAll(".entry")) {
@@ -173,7 +174,6 @@
       this.middle.scrollTop = top;
       this.place();
       this.top = this.middle.scrollTop;
-      this.jumps.show(view.letters);
       if (held !== false) [...this.middle.querySelectorAll("[data-hold]")].find((one) => one.dataset.hold === held)?.focus({ preventScroll: true });
       for (const block of this.blocks) if (block.first >= 0 && !top) block.choose(block.first);
     }

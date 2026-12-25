@@ -37,9 +37,6 @@ See the implementation plan.
 Status: done
 Current task:
 
-Status: in-progress
-Current task: T01
-
 Everyone who had a part in a recording, players and conductors too, is known to the page: their pieces of the index are read in the background once the songs are there. What is done with songs (play next, last, later: add to a playlist) stands in one menu, for one song or several chosen ones, an album or an artist.
 
 ### T01: Everyone's part
@@ -96,3 +93,6 @@ Verify: as T02
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-25
+Marked done while one browser test (sorting with the keys) still failed: after the queue was added, the letters' column changed the width once more and the focus was lost. Corrected right after, in page.js; all 37 browser tests pass now.
