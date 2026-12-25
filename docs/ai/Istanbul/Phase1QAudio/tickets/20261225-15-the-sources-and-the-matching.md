@@ -59,7 +59,7 @@ real ones is the user's first import.
 ### T03: Texts, pictures and shows: Wikidata, Wikipedia, Commons
 - Files: `src/qaudio/lookup/wikidata.py`, `wikipedia.py`, `commons.py`; `tests/test_texts.py`
 - Verify: `pytest tests/test_texts.py`
-- [ ] done
+- [x] done
 
 ### T04: By itself, stopped and gone on with, and turned off
 - Files: `src/qaudio/lookup/__init__.py`, `found.py`, `cli.py`, `telling.py`; Rules section 14; `tests/test_lookup.py`, `tests/test_cli.py`

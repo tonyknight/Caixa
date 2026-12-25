@@ -9,7 +9,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 ## In progress (1)
 
 - **20261225-15-the-sources-and-the-matching** The sources and the matching [high]
-  - checkboxes: 2/9
+  - checkboxes: 3/9
 
 ## Blocked (6)
 
