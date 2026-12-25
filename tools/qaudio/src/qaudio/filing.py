@@ -9,13 +9,14 @@ import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Iterable, Mapping, Sequence
+from typing import Iterable, Iterator, Mapping, Sequence
 
 from qaudio import dates, names, naming
+from qaudio.answers import Answers
 from qaudio.everyone import Everyone, best
 from qaudio.purposes import Purpose
 from qaudio.sound import Sound
-from qaudio.tags import Tags
+from qaudio.tags import Credit, Tags
 
 MANY, NOBODY = "*", "?"  # in place of an owner's key: of many artists, and not known whose
 VARIOUS = "Various Artists"
@@ -241,6 +242,7 @@ def plan(
     """Give every file its album; and with `filing` its place."""
     for item in items:
         tags = item.tags
+        tags.credits = list(_divided(tags.credits, everyone.answers))
         for credit in tags.credits:
             everyone.of(
                 credit.name, tags.musicbrainz_ids.get(credit.name), tags.sort_names.get(credit.name)
@@ -250,6 +252,17 @@ def plan(
     if filing is not None:
         for item in items:
             item.place = filing.place(item)
+
+
+def _divided(credits: Iterable[Credit], answers: Answers) -> Iterator[Credit]:
+    """A name that the owner says stands for several gives way to those."""
+    there: set[tuple[str, str, str | None]] = set()
+    for credit in credits:
+        for name in answers.who(credit.name) or [credit.name]:
+            what = credit.role, answers.key(name), credit.detail
+            if what not in there:
+                there.add(what)
+                yield credit._replace(name=name)
 
 
 # --- where a file goes ----------------------------------------------------------------------------------
