@@ -39,7 +39,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Every link, from the folder and served
 
@@ -69,7 +69,7 @@ What photos add to drawing the pages takes seconds, and the index opens as quick
 
 **Verify:** `pytest -q -m slow tests/test_photos_many.py`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

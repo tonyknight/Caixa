@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-13-every-mode-end-to-end** Every mode, end to end [high]
-  - checkboxes: 2/6
+  - checkboxes: 3/6
 
 ## Blocked (1)
 
