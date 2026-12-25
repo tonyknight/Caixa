@@ -105,9 +105,13 @@
       this.store.everyCredit((row, name) => wanted[name] && (bytes[row] = 1));
     }
 
-    /** More is known now, of who had a part: what was found before counts no more. */
-    forget() {
-      for (const key of this.kept.keys()) if (key.startsWith("with:")) this.kept.delete(key);
+    /** More is known now, of who had a part, or of playlists: what was found before counts no more. */
+    forget(field) {
+      for (const key of this.kept.keys()) if (key.startsWith(`${field}:`)) this.kept.delete(key);
+    }
+
+    playlist(value, bytes) {
+      for (const rows of this.lists.of(value)) for (const row of rows) bytes[row] = 1;
     }
 
     album(value, bytes) {

@@ -9,7 +9,7 @@ from typing import Any, Iterator
 import large_vault
 import pytest
 
-from qaudio import index
+from qaudio import index, playlists
 from qaudio.vault import Vault
 
 
@@ -151,3 +151,26 @@ def test_someones_own_page_keeps_its_name(vault: Vault) -> None:
     index.write(vault)
     assert (vault.root / "index.html").read_text("utf-8") == "<p>mine"
     assert index.page(vault.root) == vault.root / "qaudio.html"
+
+
+def test_playlists_with_what_is_lost_in_them(vault: Vault) -> None:
+    mark = [sound for (sound,) in vault.database.execute("SELECT sound_sha256 FROM cx_recording ORDER BY recording_id LIMIT 2")]  # fmt: skip
+    vault.playlists.mkdir()
+    tracks = [{"identifier": f"qaudio:{mark[1]}"}, {"title": "Gone", "creator": "Nobody"}, {"identifier": f"qaudio:{mark[0]}", "title": "Salt"}]  # fmt: skip
+    (vault.playlists / "Boat.json").write_text(json.dumps({"playlist": {"title": "Boat", "annotation": "x", "track": tracks}}))  # fmt: skip
+    (vault.playlists / "Old.json").write_text(json.dumps({"playlist": {"title": "Old", "query": "year:..1980", "sort": "-year"}}))  # fmt: skip
+    playlists.keep(vault)
+    index.write(vault)
+    marks = read(vault, "manifest")["playlists"]
+    assert read(vault, "playlists") == {
+        "lists": [
+            {"file": "Playlists/Boat.json", "title": "Boat", "note": "x", "of": [2, -1, 1], "lost": [["Gone", "Nobody", ""]]},
+            {"file": "Playlists/Old.json", "title": "Old", "query": "year:..1980", "sort": "-year", "of": [], "lost": []},
+        ]
+    }  # fmt: skip
+    with vault.database:  # what is missing is named, too
+        vault.database.execute("UPDATE cx_recording SET missing_since = '2026-01-01T00:00:00Z' WHERE recording_id = 1")  # fmt: skip
+    index.write(vault, [1])
+    [boat, _old] = read(vault, "playlists")["lists"]
+    assert (boat["of"], boat["lost"][1]) == ([2, -1, -2], ["Salt", "", ""])
+    assert read(vault, "manifest")["playlists"] != marks

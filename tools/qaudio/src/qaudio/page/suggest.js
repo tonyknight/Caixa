@@ -70,9 +70,14 @@
       return Object.keys(qaudio.FIELDS).map((field) => () => this.has(field));
     }
 
+    /** The playlists are others now. */
+    forget(field) {
+      this.kept.delete(field);
+    }
+
     // --- who and what is called so ---
 
-    /** Artists or shows, albums and recordings that have all of these words, those that begin with them first. */
+    /** Artists or shows, albums, playlists and recordings that have all of these words, those that begin with them first. */
     matches(words) {
       const { store } = this;
       const { names, albums, said } = store;
@@ -92,7 +97,9 @@
         const some = words.some((word) => one.words.includes(` ${word}`)); // (the others may be its artist's)
         if (some && has(one.words + qaudio.words(store.owner(album)))) which.push({ album, text: albums.title[album], kind: "album", about: store.owner(album), rank: rank(one.words), count: 0 });
       });
-      return [...best(who), ...best(which), ...this.songs(words, phrase)].map(({ rank, count, ...one }) => one);
+      const lists = this.search.lists?.all.map(({ title }) => ({ list: title, text: title, kind: "playlist", at: qaudio.words(title), count: 0 })) ?? [];
+      const called = lists.filter(({ at }) => has(at)).map(({ at, ...one }) => ({ ...one, rank: rank(at) }));
+      return [...best(who), ...best(which), ...best(called), ...this.songs(words, phrase)].map(({ rank, count, ...one }) => one);
     }
 
     songs(words, phrase) {
@@ -147,6 +154,7 @@
         const decades = qaudio.decades(years).map(({ value, years, count }) => ({ value, query: years.join(".."), count }));
         return [...decades, ...years];
       }
+      if (field === "playlist") return this.search.lists?.all.map((list) => ({ value: list.title, count: list.query ? 0 : list.items.length })) ?? [];
       return ["title", "date", "added", "length"].includes(field) ? [] : qaudio.among(store, rows, field);
     }
   }

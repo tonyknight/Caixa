@@ -44,7 +44,7 @@ OTHERS = (
     "director",
 )  # fmt: skip
 
-SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box queue coming player bar keys views".split()  # core before them, page after
+SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player bar keys views".split()  # core before them, page after
 
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
@@ -81,13 +81,14 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
     _tidy(data / "credits", {number for number, _ in pieces})
     written += _each(vault, "lyrics", LYRICS, ids, _lyrics)
     written += _each(vault, "details", DETAILS, ids, _details)
-    purpose = vault.purpose
+    purpose, lists = vault.purpose, _call({"lists": _playlists(database)})
     manifest = {
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds),
-        "names": _mark(names), "albums": _mark(albums), "songs": pieces, "credits": others, "lyrics": LYRICS, "details": DETAILS,
+        "names": _mark(names), "albums": _mark(albums), "songs": pieces, "credits": others, "playlists": _mark(lists), "lyrics": LYRICS, "details": DETAILS,
     }  # fmt: skip
+    written += write_text(data / "playlists.js", lists)
     written += write_text(data / "manifest.js", _call(manifest))
     written += _write_page(vault, count)
     _unfinished(vault).unlink(missing_ok=True)
@@ -236,6 +237,25 @@ def _albums(database: sqlite3.Connection) -> dict[str, Any]:
         "kind": [kinds.of(row[9].lower()) if row[9] else -1 for row in rows],
         "kinds": kinds.values,
     }
+
+
+def _playlists(database: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Each with its recordings in `of`, by id; one that is not here is -1 for the first of `lost`, -2 for the second."""
+    made: dict[int, dict[str, Any]] = {}
+    for number, path, *said in database.execute(
+        "SELECT playlist_id, file_path, title, creator, annotation, query, sort FROM cx_playlist ORDER BY title, file_path"
+    ):
+        head = dict(zip(("title", "creator", "note", "query", "sort"), said))
+        made[number] = {"file": path, **{key: value for key, value in head.items() if value}, "of": [], "lost": []}  # fmt: skip
+    for number, one, *said in database.execute(
+        f"SELECT playlist_id, CASE WHEN {SHOWN} THEN recording_id END, title, creator, album FROM cx_playlist_entry"
+        " LEFT JOIN (SELECT recording_id, missing_since FROM cx_recording) USING (recording_id) ORDER BY playlist_id, position"
+    ):
+        held = made[number]
+        if one is None:
+            held["lost"].append([value or "" for value in said])
+        held["of"].append(-len(held["lost"]) if one is None else one)
+    return list(made.values())
 
 
 # --- the recordings ----------------------------------------------------------------------------------
