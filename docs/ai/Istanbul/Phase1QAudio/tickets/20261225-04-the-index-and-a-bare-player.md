@@ -59,7 +59,7 @@ What the page knows, in columns; and its address.
 
 Verify: `node --test 'tools/qaudio/tests/page/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T03: The player
 
