@@ -3,10 +3,10 @@ id: 20261225-16-the-texts-templates-and-pictures
 title: The texts, templates and pictures
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -20,11 +20,11 @@ subtasks: []
 
 ## Acceptance criteria
 
-- [ ] `about.md` has the fields and headings of its Markdown template, and the page shows them through its HTML template.
-- [ ] What the owner wrote or changed stays, also after looking up again; `Notes` is never touched.
-- [ ] Text and pictures say where they are from and under which licence.
-- [ ] A vault's own templates are used instead.
-- [ ] *To check* can be gone through from the command.
+- [x] `about.md` has the fields and headings of its Markdown template, and the page shows them through its HTML template.
+- [x] What the owner wrote or changed stays, also after looking up again; `Notes` is never touched.
+- [x] Text and pictures say where they are from and under which licence.
+- [x] A vault's own templates are used instead.
+- [x] *To check* can be gone through from the command.
 
 ## Context
 
@@ -36,7 +36,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 `about.py` knows the file: its Markdown template, its fields, text and notes, and how a new answer goes into a file that a person may have changed. What qaudio
@@ -61,6 +61,15 @@ are looked at, and fills the HTML template with them: an element with `data-show
 - [x] done
 
 ## Completion report
+
+- **Outcome:** Each artist, album and show that something was found of has an `about.md`: its fields and headings come from a Markdown template, the page shows it through an HTML template, with credits for text and picture. What the owner changed or took out stays, also after `--again`; `Notes` is never written to. Artists have their picture, albums without a cover get one. A vault's own templates are used instead. All of it is read again by import, scan and rebuild.
+- **Files:** `about.py`, `facts.py`, `describe.py`, `lookup/pictures.py`, `data/templates/`, `page/about.js`; changes in `covers.py`, `source.py`, `scan.py`, `importer.py`, `cli.py`, `telling.py`, `index.py`, `lookup/`, `store.js`, `views.js`, `page.css`, `1.sql`; Rules section 15, Schema.
+- **Errors:** Albums lost a looked-up cover after a rebuild in a folder used where it lies; the link to a cover was lost when everything was asked again. Both corrected, with tests.
+- **Verify:** `pytest` test_about, test_describe, test_lookup, test_covers, test_scan, test_rebuild, test_schema, test_documents, test_importer, test_texts: 81 passed; test_index, test_describe, test_documents: 20 passed; page tests 61, browser tests 49 passed; mypy clean.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Against D26 to D29, R7, R9, R11 and the acceptance criteria: met. Minor: the list *To check* is in the command, not on the page (the service may show it later). The pictures and texts of the real sources are untried, as the network here refuses them. Texts appear on the page when the whole look-up ends or is stopped, not one by one.
 
 ## Notes
 
