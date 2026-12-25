@@ -20,8 +20,10 @@ from qaudio import (
     describe,
     importer,
     index,
+    library,
     lookup,
     loudness,
+    pages,
     purposes,
     scan,
     telling,
@@ -432,9 +434,13 @@ def _say_names(vault: Vault) -> None:
 
 
 def _say_where(vault: Vault) -> None:
-    page = index.page(vault.root)
+    page = pages.page(vault.root)
     if page:
         print(f"The page: {page}")
+    around = library.library_of(vault.root)
+    above = around and pages.page(around)
+    if above:
+        print(f"All vaults together: {above}")
 
 
 @contextmanager

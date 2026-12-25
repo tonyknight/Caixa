@@ -78,6 +78,11 @@ The Harbour Watch/Undated/The Fog.mp3
 - **When a name is taken,** ` 2` is added before the ending, then ` 3` and so on. Names are compared as the disk compares them. A name is claimed in
   one step, so that two workers never write over each other.
 
+**Several vaults.** Vaults side by side in a folder are a library. `index.html` in that folder shows all of them in one player; what it needs is
+in a `.qaudio` folder of its own beside it. It is made when the second vault is there, and brought up to date whenever one of them is. Nothing about the vaults is kept there: each
+is whole in itself, and one that is taken elsewhere opens there by itself. No such page is made in a home folder, nor where another program keeps its library.
+A vault cannot be inside another one.
+
 ## 3. Knowing a recording by its sound
 
 A recording's fingerprint is the SHA-256 of the bytes that hold its sound, and of nothing around them. A corrected tag, a new cover or another

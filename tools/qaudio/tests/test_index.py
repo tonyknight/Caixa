@@ -9,7 +9,7 @@ from typing import Any, Iterator
 import large_vault
 import pytest
 
-from qaudio import index, playlists
+from qaudio import index, pages, playlists
 from qaudio.vault import Vault
 
 
@@ -150,7 +150,7 @@ def test_someones_own_page_keeps_its_name(vault: Vault) -> None:
     (vault.root / "index.html").write_text("<p>mine", encoding="utf-8")
     index.write(vault)
     assert (vault.root / "index.html").read_text("utf-8") == "<p>mine"
-    assert index.page(vault.root) == vault.root / "qaudio.html"
+    assert pages.page(vault.root) == vault.root / "qaudio.html"
 
 
 def test_playlists_with_what_is_lost_in_them(vault: Vault) -> None:

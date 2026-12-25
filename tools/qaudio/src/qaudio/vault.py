@@ -121,6 +121,13 @@ class Vault:
             raise QaudioError(
                 f"{root} is inside the vault {vault_around(root)}. A vault cannot have another in it."
             )
+        within = [one.name for one in vaults_in(root)]
+        if within:
+            those = " and ".join(filter(None, [", ".join(within[:-1]), within[-1]]))
+            raise QaudioError(
+                f"{root} has {'a vault' if len(within) == 1 else 'vaults'} in it already: {those}. A vault cannot have"
+                f" another in it. Choose one of them, or a new folder beside {'it' if len(within) == 1 else 'them'}."
+            )
         folder = root / FOLDER
         maker, recordings = _look(folder / "data" / "qaudio.db")
         data = [path.name for path in _files_of(folder / "data" / "qaudio.db")]
@@ -227,6 +234,14 @@ def kept_by(root: Path) -> str | None:
         if next(root.glob(sign), None) is not None:
             return program
     return None
+
+
+def vaults_in(root: Path) -> list[Path]:
+    """The vaults directly inside a folder, by name."""
+    if not root.is_dir():
+        return []
+    found = [one for one in root.iterdir() if not one.name.startswith(".") and Vault.exists(one)]
+    return sorted(found, key=lambda one: (one.name.casefold(), one.name))
 
 
 def vault_around(root: Path) -> Path | None:

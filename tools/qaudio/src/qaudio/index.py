@@ -10,26 +10,23 @@ piece, worked out from its id, so a change rewrites few files.
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 import os
 import re
-import shutil
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from importlib import resources
 from itertools import groupby
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from qaudio import about
-from qaudio.files import write_bytes, write_text
+from qaudio import about, library, pages
+from qaudio.files import write_text
+from qaudio.pages import VERSION, call
 from qaudio.vault import Vault
 from qaudio.words import words
 
-VERSION = 1  # of these files' form
 SONGS = 5000  # recordings in a piece of the index
 LYRICS = 500  # in a piece of lyrics
 DETAILS = 100  # in a piece of everything else
@@ -47,8 +44,6 @@ OTHERS = (
     "director",
 )  # fmt: skip
 
-SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player speech bar keys about details views".split()  # core before them, page after
-
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
     """Bring the page's files up to date, and say how many were written.
@@ -63,7 +58,7 @@ def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
 def _write(vault: Vault, ids: set[int] | None) -> int:
     data, database = vault.page / "data", vault.database
     before, marks = _marks(vault)
-    names, albums = _call(_names(database)), _call(_albums(database))
+    names, albums = call(_names(database)), call(_albums(database))
     written = write_text(data / "names.js", names) + write_text(data / "albums.js", albums)
     pieces: list[tuple[int, str]] = []
     beside: dict[str, list[tuple[int, str]]] = {name: [] for name in BESIDE}
@@ -75,18 +70,18 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
             for name, has in marks.items():
                 beside[name] += [(number, has[number])] if number in has else []
             continue
-        text = _call(_songs(database, number))
+        text = call(_songs(database, number))
         written += write_text(data / "songs" / f"{number}.js", text)
         for name, make in BESIDE.items():
             piece = make(database, number)
             written += _put(data / name / f"{number}.js", piece)
-            beside[name] += [(number, _mark(_call(piece)))] if piece else []
+            beside[name] += [(number, _mark(call(piece)))] if piece else []
         pieces.append((number, _mark(text)))
     for name in ("songs", *BESIDE):
         _tidy(data / name, {number for number, _ in pieces})
     written += _each(vault, "lyrics", LYRICS, ids, _lyrics)
     written += _each(vault, "details", DETAILS, ids, _details)
-    purpose, lists = vault.purpose, _call({"lists": _playlists(database)})
+    purpose, lists = vault.purpose, call({"lists": _playlists(database)})
     known, more = _known(vault)
     written += more
     manifest = {
@@ -98,8 +93,8 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
         "about": known, "together": TOGETHER, "templates": {kind: about.shown(kind, vault.folder) for kind in about.KINDS},
     }  # fmt: skip
     written += write_text(data / "playlists.js", lists)
-    written += write_text(data / "manifest.js", _call(manifest))
-    written += _write_page(vault, count)
+    written += write_text(data / "manifest.js", call(manifest))
+    written += pages.write_vault(vault, count) + library.write(vault)
     _unfinished(vault).unlink(missing_ok=True)
     return written
 
@@ -132,10 +127,6 @@ def keeping(vault: Vault) -> Iterator[Changes]:
         yield changes
     finally:
         _write(vault, None if changes.whole else changes.recordings)
-
-
-def _call(data: Any) -> str:
-    return f"qaudio.take({json.dumps(data, ensure_ascii=False, separators=(',', ':'))});\n"
 
 
 def _mark(text: str) -> str:
@@ -179,7 +170,7 @@ def _tidy(folder: Path, there: set[int]) -> None:
 def _put(path: Path, data: Any) -> int:
     """Write a piece; without anything in it, there is none."""
     if data:
-        return write_text(path, _call(data))
+        return write_text(path, call(data))
     path.unlink(missing_ok=True)
     return 0
 
@@ -225,7 +216,7 @@ def _known(vault: Vault) -> tuple[dict[str, list[tuple[int, str]]], int]:
                     one: {"kind": kind, "fields": json.loads(fields), "text": about.as_html(body), "notes": about.as_html(notes)}
                     for one, kind, _, fields, body, notes in of
                 }  # fmt: skip
-                written += write_text(path, _call(said))
+                written += write_text(path, call(said))
     for path in folder.glob("*.js"):
         if path.name not in files:
             path.unlink()
@@ -564,70 +555,3 @@ def _line(text: str) -> str:
 def date_number(date: str | None) -> int:
     """`1942-06-17` as 19420617; what is not known is zeros, and no date is 0."""
     return int(re.sub(r"\D", "", date)[:8].ljust(8, "0")) if date else 0
-
-
-# --- the page ----------------------------------------------------------------------------------------
-
-
-def _write_page(vault: Vault, count: int) -> int:
-    """`index.html` and the scripts it runs, which are copied into the vault whole; and the note that says
-    what the folder is."""
-    source = resources.files("qaudio") / "page"
-    written = _copy(vault, source, "app")
-    title, purpose = vault.name or vault.purpose.title, vault.purpose
-    one, several = purpose.words["recording"]
-    example = {
-        "artist": "The Paper Lanterns/1976 Night Ferry/01 Salt.mp3",
-        "show": "The Harbour Watch/1942/1942-06-17 The Last Boat.mp3",
-    }[purpose.centre]
-    said = {
-        "title": html.escape(title),
-        "count": f"one {one}" if count == 1 else f"{count:,} {several}",
-        "example": example,
-        "centre": purpose.words["centre"][0],
-        "scripts": "\n".join(
-            f'<script src=".qaudio/page/app/{name}.js"></script>' for name in SCRIPTS
-        ),
-    }
-
-    def filled(text: str) -> str:
-        for name, value in said.items():
-            text = text.replace("{{" + name + "}}", value)
-        return text
-
-    path = vault.root / "index.html"
-    if path.exists() and not _ours(path):
-        path = vault.root / "qaudio.html"  # someone's own page keeps its name
-    note = vault.folder / "README.txt"
-    if not note.exists():  # (its owner may have added to it)
-        text = (resources.files("qaudio") / "data" / "README.txt").read_text("utf-8")
-        written += write_text(note, filled(text))
-    return written + write_text(path, filled((source / "index.html").read_text("utf-8")))
-
-
-def _ours(path: Path) -> bool:
-    return 'name="generator" content="qaudio"' in path.read_text("utf-8", "replace")
-
-
-def page(root: Path) -> Path | None:
-    """Where a vault's page is; None when it has none yet."""
-    for path in (root / "index.html", root / "qaudio.html"):
-        if path.is_file() and _ours(path):
-            return path
-    return None
-
-
-def _copy(vault: Vault, source: Any, to: str) -> int:
-    folder, written, kept = vault.page / to, 0, set()
-    for item in source.iterdir():
-        if item.name == "index.html" or item.name.startswith("."):
-            continue
-        kept.add(item.name)
-        if item.is_dir():
-            written += _copy(vault, item, f"{to}/{item.name}")
-        else:
-            written += write_bytes(folder / item.name, item.read_bytes())
-    for old in folder.iterdir() if folder.is_dir() else ():
-        if old.name not in kept:  # an earlier qaudio's
-            shutil.rmtree(old) if old.is_dir() else old.unlink()
-    return written

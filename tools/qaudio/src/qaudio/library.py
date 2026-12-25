@@ -1,11 +1,13 @@
-"""A library: a folder with vaults in it (D7). It keeps no list of them: they are found."""
+"""A library: a folder with vaults in it (D7). It keeps no list of them: they are found. Above them stands a page
+that shows all of them in one player."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from qaudio import pages
 from qaudio.errors import QaudioError
-from qaudio.vault import Vault
+from qaudio.vault import FOLDER, Vault, kept_by, vaults_in
 
 
 def vaults(root: Path | str) -> list[Path]:
@@ -13,13 +15,26 @@ def vaults(root: Path | str) -> list[Path]:
     root = Path(root)
     if not root.is_dir():
         raise QaudioError(f"There is no folder {root}.")
-    found = [one for one in root.iterdir() if not one.name.startswith(".") and Vault.exists(one)]
-    return sorted(found, key=lambda one: (one.name.casefold(), one.name))
+    return vaults_in(root)
 
 
 def library_of(vault: Path | str) -> Path | None:
-    """The library a vault is in: the folder around it, when it has the library's page or another vault."""
+    """The library a vault is in: the folder around it, when it has the library's page or another vault. A home folder
+    is none, nor is one where another program keeps its library: nothing is written there."""
     around = Path(vault).resolve().parent
-    if (around / ".qaudio" / "library.js").is_file() or len(vaults(around)) > 1:
+    if around == Path.home().resolve():
+        return None
+    if (around / FOLDER / "library.js").is_file() or (
+        len(vaults_in(around)) > 1 and not kept_by(around)
+    ):
         return around
     return None
+
+
+def write(vault: Vault) -> int:
+    """Bring the page above a vault up to date, if there is to be one; how many files were written."""
+    try:
+        around = library_of(vault.root)
+        return pages.write_library(around, vaults_in(around)) if around else 0
+    except OSError:  # the folder is not to be written in, such as one that only holds disks
+        return 0
