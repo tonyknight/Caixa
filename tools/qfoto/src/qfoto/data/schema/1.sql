@@ -181,7 +181,7 @@ CREATE TABLE cx_photo_person (
 CREATE INDEX cx_photo_person_by_person ON cx_photo_person (person_id);
 
 -- Face and other regions. Rectangles are normalized 0..1, top-left origin,
--- relative to the image as stored (before orientation), like the source tags.
+-- relative to the image as displayed (after orientation), like the source tags.
 CREATE TABLE cx_face_region (
     region_id             INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     photo_id              INTEGER NOT NULL REFERENCES cx_photo  (photo_id)  ON DELETE CASCADE,

@@ -315,7 +315,7 @@ CREATE TABLE cx_photo_person (
 CREATE INDEX cx_photo_person_by_person ON cx_photo_person (person_id);
 
 -- Face and other regions. Rectangles are normalized 0..1, top-left origin,
--- relative to the image as stored (before orientation), like the source tags.
+-- relative to the image as displayed (after orientation), like the source tags.
 CREATE TABLE cx_face_region (
     region_id             INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     photo_id              INTEGER NOT NULL REFERENCES cx_photo  (photo_id)  ON DELETE CASCADE,
@@ -596,9 +596,10 @@ One row per region. The rectangle is stored the same way whatever the source:
 
 - `left_edge`, `top_edge`, `width`, `height`: fractions 0–1 of the image,
   measured from its **top-left** corner.
-- The coordinates refer to the image **as stored**, before EXIF orientation
-  is applied, which is how both source schemas define them. Apply the
-  orientation before drawing a region on an upright image.
+- The coordinates refer to the image **as displayed**, after EXIF orientation
+  is applied, which is how the maintainer's programs write both source schemas
+  (checked on portrait photos, 2026-12-25). They are drawn on the upright
+  image as they are, and a conversion to an upright JPEG leaves them alone.
 - `image_width` / `image_height`: the image size the region was drawn on
   (MWG `AppliedToDimensions`, in pixels). The Microsoft schema does not
   record it, so these are `NULL` for Microsoft regions.

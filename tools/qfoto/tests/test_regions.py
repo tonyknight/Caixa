@@ -1,48 +1,27 @@
-"""Regions, and how they turn with their picture."""
+"""Regions, as two programs write them."""
 
 from __future__ import annotations
 
 import pytest
-from photo_family import FACE, SIZE, region, stored_place
+from photo_family import FACE, SIZE, region
 
 from qfoto import regions
-from qfoto.regions import Region, upright
-
-UPRIGHT = (FACE[0] - FACE[2] / 2, FACE[1] - FACE[3] / 2, FACE[2], FACE[3])
+from qfoto.regions import Region
 
 
 def place(one: Region) -> list[float]:
     return [round(v, 3) for v in (one.left, one.top, one.width, one.height)]
 
 
-@pytest.mark.parametrize("orientation", range(1, 9))
-def test_a_face_is_in_its_place_at_every_orientation(orientation: int) -> None:
-    stored = (SIZE[1], SIZE[0]) if orientation >= 5 else SIZE
-    info = region(orientation, stored)
-    [read], wrong = regions.read_mwg(info)
-    assert not wrong and read.name == "Ana Silva" and read.applied == stored
-    turned = upright(read, orientation, stored)
-    assert place(turned) == pytest.approx(UPRIGHT, abs=0.002)
-    assert turned.applied == SIZE
-    # The same through what the file says, everything else kept.
-    said = regions.turned_mwg(info, orientation, stored)
-    [again], _ = regions.read_mwg(said)
-    assert place(again) == pytest.approx(UPRIGHT, abs=0.002)
-    assert said["RegionList"][0]["Type"] == "Face"
-    x, y, w, h = stored_place(orientation)
-    microsoft = {
-        "Regions": [
-            {"Rectangle": f"{x - w / 2}, {y - h / 2}, {w}, {h}", "PersonDisplayName": "Ana"}
-        ]
-    }
-    [other], _ = regions.read_microsoft(regions.turned_microsoft(microsoft, orientation, stored))
-    assert place(other) == pytest.approx(UPRIGHT, abs=0.002) and other.name == "Ana"
-
-
-def test_a_region_written_for_the_upright_picture_is_left_as_it_is() -> None:
-    one = Region(0.1, 0.2, 0.3, 0.2, applied=(3024, 4032))
-    assert upright(one, 6, stored=(4032, 3024)) is one
-    assert upright(one, 6, stored=(3024, 4032)) != one
+def test_the_same_face_from_both_programs() -> None:
+    x, y, w, h = FACE
+    corner = [x - w / 2, y - h / 2, w, h]
+    [one], wrong = regions.read_mwg(region())
+    assert not wrong and one.name == "Ana Silva" and one.applied == SIZE
+    assert place(one) == pytest.approx(corner, abs=0.002)
+    said = {"Rectangle": ", ".join(map(str, corner)), "PersonDisplayName": "Ana"}
+    [other], _ = regions.read_microsoft({"Regions": [said]})
+    assert place(other) == pytest.approx(corner, abs=0.002) and other.name == "Ana"
 
 
 def test_regions_that_make_no_sense_are_left_out_and_said() -> None:

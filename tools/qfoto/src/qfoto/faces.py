@@ -23,7 +23,7 @@ from qfoto.files import write_bytes, write_text
 from qfoto.kinds import content_of
 from qfoto.library import Library
 from qfoto.parallel import Workers
-from qfoto.regions import Region, upright
+from qfoto.regions import Region
 
 MANY = 12  # for each name
 SPACE = 1.6  # times the longer side of the face
@@ -36,8 +36,7 @@ LIST = "faces.json"
 LARGEST = f"""
 WITH face AS (
   SELECT person_name, photo_id, file_path, substr(original_sha256, 1, 16) AS mark, left_edge, top_edge,
-         r.width AS wide, r.height AS high, image_width, image_height, region_scheme, cx_orientation,
-         cx_width, cx_height, r.width * cx_width * r.height * cx_height AS size,
+         r.width AS wide, r.height AS high, cx_width, cx_height, r.width * cx_width * r.height * cx_height AS size,
          row_number() OVER (PARTITION BY person_id, original_sha256, left_edge, top_edge
                             ORDER BY photo_id) AS copy
   FROM cx_face_region r JOIN cx_person USING (person_id) JOIN cx_photo USING (photo_id)
@@ -74,14 +73,7 @@ def largest(library: Library) -> list[Face]:
     for row in ask:
         one = dict(zip(columns, row))
         size = (one["cx_width"], one["cx_height"])
-        turn = one["cx_orientation"] or 1
-        applied = (one["image_width"], one["image_height"]) if one["image_width"] else None
-        region = Region(
-            *(one["left_edge"], one["top_edge"], one["wide"], one["high"]),
-            applied=applied,
-            scheme=one["region_scheme"],
-        )
-        region = upright(region, turn, size[::-1] if turn >= 5 else size)
+        region = Region(one["left_edge"], one["top_edge"], one["wide"], one["high"])
         pixels = round(max(region.width * size[0], region.height * size[1]))
         faces.append(Face(one["person_name"], one["mark"], one["file_path"], region, pixels))
     return faces

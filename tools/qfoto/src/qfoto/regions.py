@@ -1,7 +1,7 @@
-"""Rectangles marked in a photo, such as faces, and how they turn with it.
+"""Rectangles marked in a photo, such as faces.
 
-Programs write them for the picture as it is stored. A viewer then turns the picture by its EXIF
-orientation, and the rectangle has to turn with it.
+They are places on the photo as it is seen, once a viewer has turned it by its EXIF orientation. That is
+how the programs write them whose photos qfoto was made for (D25), so nothing has to turn with it.
 """
 
 from __future__ import annotations
@@ -23,36 +23,6 @@ class Region:
     name: str | None = None
     applied: tuple[int, int] | None = None  # the size of the picture it was drawn on
     scheme: str = "mwg"
-
-
-def upright(region: Region, orientation: int, stored: tuple[int, int] | None = None) -> Region:
-    """Where a region is once the picture is turned upright.
-
-    Some programs write regions for the upright picture instead. The size they say it was drawn on
-    tells, when the picture is turned on its side: then the region is right already.
-    """
-    if orientation not in range(2, 9):
-        return region
-    if orientation >= 5 and region.applied and stored:
-        wide, applied_wide = stored[0] > stored[1], region.applied[0] > region.applied[1]
-        if (
-            stored[0] != stored[1]
-            and region.applied[0] != region.applied[1]
-            and wide != applied_wide
-        ):
-            return region
-    x, y, w, h = region.left, region.top, region.width, region.height
-    right, below = 1 - x - w, 1 - y - h
-    left, top = {
-        2: (right, y), 3: (right, below), 4: (x, below), 5: (y, x),
-        6: (below, x), 7: (below, right), 8: (y, right),
-    }[orientation]  # fmt: skip
-    if orientation >= 5:
-        w, h = h, w
-    applied = region.applied
-    if applied and orientation >= 5:
-        applied = (applied[1], applied[0])
-    return replace(region, left=left, top=top, width=w, height=h, applied=applied)
 
 
 KINDS = {"face": "face", "pet": "pet", "focus": "focus", "barcode": "barcode"}
@@ -142,54 +112,3 @@ def same(one: Region, other: Region) -> bool:
 def described(one: Region) -> str:
     place = ", ".join(f"{v:.4g}" for v in (one.left, one.top, one.width, one.height))
     return f"{one.name}: {place}" if one.name else place
-
-
-# --- turning what a file says ---
-
-
-def turned_mwg(info: Any, orientation: int, stored: tuple[int, int]) -> Any:
-    """`RegionInfo` for the upright picture, everything else in it kept."""
-    if not isinstance(info, Mapping):
-        return info
-    on = info.get("AppliedToDimensions")
-    applied = _size(on.get("W"), on.get("H")) if isinstance(on, Mapping) else None
-    regions = []
-    turned = False
-    for one in _listed(info.get("RegionList")):
-        area = one.get("Area") if isinstance(one, Mapping) else None
-        try:
-            assert isinstance(area, Mapping)
-            w, h = float(area["W"]), float(area["H"])
-            x, y = float(area["X"]) - w / 2, float(area["Y"]) - h / 2
-        except (AssertionError, KeyError, TypeError, ValueError):
-            regions.append(one)
-            continue
-        was = Region(x, y, w, h, applied=applied)
-        now = upright(was, orientation, stored)
-        turned = turned or now is not was
-        place = {
-            "X": now.left + now.width / 2,
-            "Y": now.top + now.height / 2,
-            "W": now.width,
-            "H": now.height,
-        }
-        regions.append({**one, "Area": {**area, **{k: round(v, 6) for k, v in place.items()}}})
-    result = {**info, "RegionList": regions}
-    if turned and orientation >= 5 and applied and isinstance(on, Mapping):
-        result["AppliedToDimensions"] = {**on, "W": applied[1], "H": applied[0]}
-    return result
-
-
-def turned_microsoft(info: Any, orientation: int, stored: tuple[int, int]) -> Any:
-    """`RegionInfoMP` for the upright picture."""
-    if not isinstance(info, Mapping):
-        return info
-    regions = []
-    for one in _listed(info.get("Regions")):
-        read, _ = read_microsoft({"Regions": [one]})
-        if read:
-            now = upright(read[0], orientation, stored)
-            place = ", ".join(f"{v:.6f}" for v in (now.left, now.top, now.width, now.height))
-            one = {**one, "Rectangle": place}
-        regions.append(one)
-    return {**info, "Regions": regions}

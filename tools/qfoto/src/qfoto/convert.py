@@ -15,7 +15,7 @@ from typing import Any
 
 from PIL import Image
 
-from qfoto import pictures, regions
+from qfoto import pictures
 from qfoto.errors import QfotoError
 from qfoto.exiftool import Exiftool
 from qfoto.kinds import Kind
@@ -62,7 +62,7 @@ def type_of(path: Path, content: str) -> str:
 def to_jpeg(
     path: Path, kind: Kind, sha256: str, target: Path, sidecars: list[Path], tool: Exiftool
 ) -> None:
-    """Make `target` from the photo at `path`. `sidecars` are our own copies, turned to match."""
+    """Make `target` from the photo at `path`. A RAW's `sidecars` go into it."""
     said = tool.read([path])[0]
     turn = int(said.get("IFD0:Orientation") or 1)
     data: bytes | None = None
@@ -78,15 +78,12 @@ def to_jpeg(
             image.save(file, "JPEG", quality=QUALITY, subsampling=0, optimize=True, **keep)
     else:
         target.write_bytes(data)
-    _carry(path, target, size, sha256, turn, said, tool)
+    _carry(path, target, size, sha256, tool)
     if path.suffix.lower().lstrip(".") not in sources()["writable"]:
         for sidecar in reversed(sidecars):  # what editing programs write for a RAW is its metadata
             tool.write(["-m", "-overwrite_original", "-tagsFromFile", str(sidecar), "-XMP:all", *LEFT_OUT, str(target)])  # fmt: skip
     made = history(type_of(path, kind.content))  # added to what the sidecar may have said
     tool.write(["-m", "-overwrite_original", f"-XMP-xmpMM:History+={made}", str(target)])
-    stored = (size[1], size[0]) if turn >= 5 else size
-    for sidecar in sidecars:
-        _turn_regions(sidecar, tool.read([sidecar])[0], turn, stored, tool)
     shutil.copystat(path, target)
     os.chmod(target, 0o644)
 
@@ -119,8 +116,6 @@ def _carry(
     target: Path,
     size: tuple[int, int],
     sha256: str,
-    turn: int,
-    said: dict[str, Any],
     tool: Exiftool,
 ) -> None:
     """Everything the source says, into the JPEG."""
@@ -129,34 +124,6 @@ def _carry(
         "-IFD0:Orientation#=1", f"-ExifIFD:ExifImageWidth={size[0]}", f"-ExifIFD:ExifImageHeight={size[1]}",
         f"-XMP-qmorig:OriginalSHA256={sha256}", str(target),
     ])  # fmt: skip
-    _turn_regions(target, said, turn, (size[1], size[0]) if turn >= 5 else size, tool)
-
-
-def _turn_regions(
-    file: Path, said: dict[str, Any], turn: int, stored: tuple[int, int], tool: Exiftool
-) -> None:
-    """Turn the rectangles a file marks, now that its picture is upright."""
-    if turn not in range(2, 9):
-        return
-    new: dict[str, Any] = {}
-    for tag, turned in (
-        ("XMP-mwg-rs:RegionInfo", regions.turned_mwg),
-        ("XMP-MP:RegionInfoMP", regions.turned_microsoft),
-    ):
-        if tag in said:
-            new[tag] = turned(said[tag], turn, stored)
-    if new:
-        write_tags(file, new, tool)
-
-
-def write_tags(file: Path, tags: dict[str, Any], tool: Exiftool) -> None:
-    """Write tags that are more than plain text, such as structures and lists."""
-    listed = file.with_name(file.name + ".json")
-    listed.write_text(json.dumps([{"SourceFile": "*", **tags}]), "utf-8")
-    try:
-        tool.write(["-m", "-n", "-struct", "-overwrite_original", f"-json={listed}", str(file)])
-    finally:
-        listed.unlink()
 
 
 def _size_of(path: Path, tool: Exiftool) -> tuple[int, int]:

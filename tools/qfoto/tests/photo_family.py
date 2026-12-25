@@ -80,21 +80,11 @@ def draw(seed: str, size: tuple[int, int] = SIZE) -> Image.Image:
     return image
 
 
-def stored_place(orientation: int) -> tuple[float, float, float, float]:
-    """The face's place in the picture as it is stored, before a viewer turns it."""
+def region() -> dict[str, Any]:
+    """The face as the Metadata Working Group writes it: on the picture as it is seen."""
     x, y, w, h = FACE
-    x, y = {
-        1: (x, y), 2: (1 - x, y), 3: (1 - x, 1 - y), 4: (x, 1 - y),
-        5: (y, x), 6: (y, 1 - x), 7: (1 - y, 1 - x), 8: (1 - y, x),
-    }[orientation]  # fmt: skip
-    return (x, y, h, w) if orientation >= 5 else (x, y, w, h)
-
-
-def region(orientation: int, stored: tuple[int, int]) -> dict[str, Any]:
-    """The face as the Metadata Working Group writes it."""
-    x, y, w, h = stored_place(orientation)
     return {
-        "AppliedToDimensions": {"W": stored[0], "H": stored[1], "Unit": "pixel"},
+        "AppliedToDimensions": {"W": SIZE[0], "H": SIZE[1], "Unit": "pixel"},
         "RegionList": [
             {
                 "Area": {"X": x, "Y": y, "W": w, "H": h, "Unit": "normalized"},
@@ -240,8 +230,7 @@ def build(folder: Path) -> Family:
         tags = dict(entry.get("tags", {}))
         turned = entry.get("orientation", 1)
         if entry.get("face"):
-            stored = (SIZE[1], SIZE[0]) if turned >= 5 else SIZE
-            tags["XMP-mwg-rs:RegionInfo"] = region(turned, stored)
+            tags["XMP-mwg-rs:RegionInfo"] = region()
         if turned > 1:
             tags["IFD0:Orientation"] = turned
         if tags:
