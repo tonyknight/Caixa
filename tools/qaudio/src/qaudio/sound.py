@@ -28,6 +28,11 @@ AUDIO = OTHERS | frozenset(
 )
 # What every browser plays, in these containers (D12).
 PLAYED = {("mp3", "mp3"), ("aac", "mp4"), ("flac", "flac")}
+# The signs files begin with, where they stand, and what browsers call such a file.
+MEDIA = (
+    (b"fLaC", 0, "audio/flac"), (b"ftyp", 4, "audio/mp4"), (b"OggS", 0, "audio/ogg"), (b"WAVE", 8, "audio/wav"),
+    (b"AIFF", 8, "audio/aiff"), (b"AIFC", 8, "audio/aiff"), (bytes.fromhex("3026b2758e66cf11"), 0, "audio/x-ms-wma"),
+)  # fmt: skip
 
 
 @dataclass
@@ -57,6 +62,25 @@ class Sound:
         return self.plays_everywhere or (
             self.container == "wav" and self.kind == "wav" and self.bit_depth in (8, 16, 24)
         )
+
+
+def media(path: Path) -> str | None:
+    """What a browser calls a file of sound, by its first bytes; None when it is none."""
+    if path.suffix[1:].lower() not in AUDIO:
+        return None
+    with open(path, "rb") as file:
+        size = file.seek(0, 2)
+        start = _id3_in_front(file, size, [])
+        file.seek(start)
+        head = file.read(12)
+        for sign, at, name in MEDIA:
+            if head[at : at + len(sign)] == sign:
+                return name
+        file.seek(start)
+        data = file.read(mpeg.LOOK)
+    at = mpeg.find(data, end=start + len(data) == size)
+    first = mpeg.frame(data[at : at + 7]) if at >= 0 else None
+    return {"aac": "audio/aac"}.get(first.kind, "audio/mpeg") if first else None
 
 
 def look(path: Path) -> Sound | None:

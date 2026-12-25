@@ -24,11 +24,14 @@ def library_of(vault: Path | str) -> Path | None:
     around = Path(vault).resolve().parent
     if around == Path.home().resolve():
         return None
-    if (around / FOLDER / "library.js").is_file() or (
-        len(vaults_in(around)) > 1 and not kept_by(around)
-    ):
+    if has_page(around) or (len(vaults_in(around)) > 1 and not kept_by(around)):
         return around
     return None
+
+
+def has_page(root: Path) -> bool:
+    """Whether a folder is a library already."""
+    return (root / FOLDER / "library.js").is_file()
 
 
 def write(vault: Vault) -> int:

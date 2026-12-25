@@ -6,6 +6,7 @@ import argparse
 import shlex
 import signal
 import sys
+import webbrowser
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
@@ -26,6 +27,7 @@ from qaudio import (
     pages,
     purposes,
     scan,
+    serve,
     telling,
 )
 from qaudio.errors import QaudioError
@@ -133,6 +135,24 @@ def parser() -> argparse.ArgumentParser:
     )
     _workers(finding)
     finding.set_defaults(run=_lookup)
+
+    serving = commands.add_parser(
+        "serve",
+        help="the player, with everything one does in it kept in the vault",
+        description="Serve the player to a browser on this computer, and to no other. There, playlists, stars and notes can be made and"
+        " changed, what was played is written down, and songs of an album are joined exactly; everything else is as when index.html is"
+        " opened from its folder.",
+    )
+    serving.add_argument("folder", type=Path, help="a vault, or a folder with several")
+    serving.add_argument(
+        "--port",
+        type=int,
+        metavar="N",
+        help=f"where the browser finds it (usual: {serve.PORT}, or another if that is in use; 0: any that is free)",
+    )
+    serving.add_argument("--read-only", action="store_true", help="change nothing")
+    serving.add_argument("--open", action="store_true", help="open it in the browser at once")
+    serving.set_defaults(run=_serve)
     return made
 
 
@@ -301,6 +321,21 @@ def _scanned(vault: Vault, chosen: argparse.Namespace) -> int:
     if not report.stopped:
         _afterwards(vault, chosen.workers)
     return 1 if report.stopped or report.failed else 0
+
+
+def _serve(chosen: argparse.Namespace) -> int:
+    with serve.Server(chosen.folder.expanduser(), chosen.port, chosen.read_only) as server:
+        for trouble in server.troubles:
+            print(f"Left out: {trouble}", file=sys.stderr)
+        print(f"The player is at {server.address}", flush=True)
+        print("Only this computer can open it. Press Ctrl-C to stop it.", flush=True)
+        if chosen.open:
+            webbrowser.open(server.address)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopped.")
+    return 0
 
 
 def _lookup(chosen: argparse.Namespace) -> int:
