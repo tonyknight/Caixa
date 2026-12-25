@@ -14,7 +14,8 @@ are drawn, so an import, a reading, a correction or a renamed author keeps the l
 they change and the box has person pages, a change waits for **Update the pages**.
 
 `person_links` is what Chattr's person pages show of documents (its generic `page_links` slot):
-each linked person's documents, newest first, each with **Open**.
+each linked person's documents, newest first, each with **Open**; then the posts they are tagged in, and
+their photos (`caixa.photos.people.on_pages`).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from typing import Any, Mapping, Optional
 
 from caixa.box import Box
 from caixa.master import Master
+from caixa.photos.people import on_pages
 
 #: The roles a document's people are linked by (see the module text).
 ROLES = ("author", "mentioned", "named")
@@ -190,27 +192,38 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
     found: dict[str, list[dict[str, Any]]] = {name: [{"group": "Documents", "links": links}] for name, links in _links(box).items()}
     for name, groups in social_links(box).items():  # the posts they are tagged in (Social, D17)
         found.setdefault(name, []).extend(groups)
+    for name, group in on_pages(box).items():  # the photos they are in (Phase1-QfotoIntegration, D14)
+        found.setdefault(name, []).append(group)
     return found
 
 
-def identity_documents(box: Box) -> dict[str, dict[str, Any]]:
-    """What a tile says of an identity's documents: `{name: {items, first, last}}` (days), counted
-    from the same list as the page's entries, so the tile and the page agree."""
+def identity_documents(box: Box, seen: Optional[dict[str, dict[str, Any]]] = None) -> dict[str, dict[str, Any]]:
+    """What a tile says of an identity's documents and photos: `{name: {items, first, last, sources}}`
+    (days; the items of each source), counted from the same lists as the page's entries, so the tile and
+    the page agree. `seen` is who is in the photos (`on_pages`), when it is known already."""
     said: dict[str, dict[str, Any]] = {}
+    shown: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(dict)
     for name, links in _links(box).items():
-        dates = [str(link["date"]) for link in links if link["date"]]
+        shown[name]["PDF"] = links
+    for name, group in (on_pages(box) if seen is None else seen).items():
+        shown[name][group["source"]] = group["links"]
+    for name, sources in shown.items():
+        dates = [str(link["date"]) for links in sources.values() for link in links if link["date"]]
+        counts = {source: sum(link.get("items", 1) for link in links) for source, links in sources.items()}
         said[name] = {
-            "items": len(links),
+            "items": sum(counts.values()),
             "first": min((_day(d, False) for d in dates), default=""),
             "last": max((_day(d, True) for d in dates), default=""),
+            "sources": counts,
         }
     return said
 
 
-def extra_people(box: Box) -> list[dict[str, Any]]:
+def extra_people(box: Box, seen: Optional[dict[str, dict[str, Any]]] = None) -> list[dict[str, Any]]:
     """The identities Chattr's conversations do not show, for its index (`extra_people`): each
-    identity with a document, and each PDF name nobody has matched yet, which carries the name as a
-    handle (service `PDF`) so the index names, merges or removes it as it does any other handle."""
+    identity with a document or a photo (`seen`: `on_pages`, when it is known already), and each PDF
+    name nobody has matched yet, which carries the name as a handle (service `PDF`) so the index names,
+    merges or removes it as it does any other handle."""
     if not box.master_path.exists():
         return []
     with box.master(read_only=True) as master:
@@ -227,7 +240,7 @@ def extra_people(box: Box) -> list[dict[str, Any]]:
         except Exception:
             return []
     told: list[dict[str, Any]] = []
-    for name in sorted(_links(box), key=str.casefold):
+    for name in sorted({*_links(box), *(on_pages(box) if seen is None else seen)}, key=str.casefold):
         if name in pending and name not in people:
             told.append({"title": name, "handles": [{"service": "PDF", "identifier": name}]})
         else:

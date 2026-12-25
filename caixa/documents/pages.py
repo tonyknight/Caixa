@@ -187,16 +187,21 @@ def _tidy(box: Box, folder: Path) -> None:
         folder = folder.parent
 
 
+def person_page(name: str) -> str:
+    """Where the page of someone of this name is in the box, when Chattr has drawn it."""
+    from chattr.attachment_manager import safe_name
+
+    return f"People/{safe_name(name, 'Unknown')}/{safe_name(name, 'Unknown')}.html"
+
+
 def _identity_pages(box: Box, names: list[str]) -> dict[str, str]:
     """Where each name's page is in the box (Chattr draws one for every identity with a document and
     every name nobody has matched), or nothing when the box has no index of Chattr's."""
-    from chattr.attachment_manager import safe_name
-
     from caixa.documents.view import chattrs_index
 
     if not chattrs_index(box):
         return {}
-    return {name: f"People/{safe_name(name, 'Unknown')}/{safe_name(name, 'Unknown')}.html" for name in names}
+    return {name: person_page(name) for name in names}
 
 
 def small_index(box: Box) -> None:
@@ -257,6 +262,12 @@ def draw_documents(box: Box) -> Drawn:
         for about in identities.values():
             if about["name"] == name:
                 about["href"] = page
+    from caixa.photos.people import faces
+
+    seen = faces(box)
+    for about in identities.values():
+        if about["matched"] and about["name"] in seen:
+            about["face"] = seen[about["name"]]
     environment = _environment()
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     drawn = Drawn()

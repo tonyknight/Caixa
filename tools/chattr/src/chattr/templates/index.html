@@ -58,7 +58,7 @@
 .overview .ov-when { color:var(--muted); min-width:5.5rem; font-variant-numeric:tabular-nums; }
 .badge.s-documents { background:#a3be8c; color:#2e3440; }
 .ov-messages { background:#5e81ac; } .ov-groups { background:#81a1c1; } .ov-mail { background:#d08770; } .ov-documents { background:#a3be8c; }
-.ov-facebook { background:#88c0d0; } .ov-instagram { background:#b48ead; } .badge.s-facebook { background:#88c0d0; color:#2e3440; } .badge.s-instagram { background:#b48ead; color:#2e3440; }
+.ov-facebook { background:#88c0d0; } .ov-instagram { background:#b48ead; } .ov-photos { background:#ebcb8b; } .badge.s-photos { background:#ebcb8b; color:#2e3440; } .badge.s-facebook { background:#88c0d0; color:#2e3440; } .badge.s-instagram { background:#b48ead; color:#2e3440; }
 a.ov-box.ov-source { color:inherit; text-decoration:none; } a.ov-box.ov-source:hover { border-color:var(--accent); } /* a card of a source with a page of its own */
 .ov-family { background:#d08770; } .ov-friends { background:#5e81ac; } .ov-business { background:#4c566a; } .ov-acquaintance { background:#b48ead; } .ov-unassigned { background:#d8dee9; } .ov-unrecognized { background:#bf616a; }
 table.sources { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow:hidden; font-size:.88rem; }
@@ -125,6 +125,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .names-grid .undo { font:inherit; font-size:.78rem; border:0; background:transparent; color:var(--link); text-decoration:underline; cursor:pointer; margin-left:.4rem; }
 .names-grid .pick { display:flex; flex-direction:column; gap:.4rem; }
 .names-grid .go { align-self:flex-start; font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
+.names-grid .go.apart { background:var(--card); color:var(--fg); border-color:var(--line); }
 .names-grid input { font:inherit; font-size:.85rem; padding:.4rem .6rem; border:1px solid var(--line); border-radius:.6rem; background:var(--card); color:var(--fg); width:100%; box-sizing:border-box; }
 .names-grid .options { border:1px solid var(--line); border-radius:.6rem; overflow:hidden; }
 .names-grid .options button { display:flex; width:100%; gap:.6rem; text-align:left; font:inherit; font-size:.82rem; padding:.4rem .6rem; border:0; border-top:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
@@ -157,11 +158,11 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
    drop people on */
 @media (max-width: 760px) {
   .app { display:flex; flex-direction:column; } .content { flex:1; }
-  .sidebar { position:sticky; top:0; z-index:4; height:auto; display:flex; gap:.3rem; overflow-x:auto; padding:.5rem .6rem; border-right:0; border-bottom:1px solid var(--line); }
-  .brand, .sep { display:none; }
+  .sidebar { position:sticky; top:0; z-index:4; align-self:stretch; height:auto; display:flex; gap:.3rem; overflow-x:auto; padding:.5rem .6rem; border-right:0; border-bottom:1px solid var(--line); }
+  .brand, .sep { display:none; } .sidebar form.find { flex:none; width:13rem; margin:0; } .sidebar a { flex:none; align-self:end; }
   .sidebar a { white-space:nowrap; margin:0; padding:.35rem .6rem; font-size:.85rem; }
   .sidebar .subs, .sidebar .fold { display:none; } .sidebar .fold-section { display:none; }
-  .cat-row, .sidebar .section, .sidebar .section > .section-body, .sidebar .section[data-folded] > .section-body, .sidebar .coll { display:contents; } .sidebar > a[data-view], .sidebar .section-body > a[data-view] { margin-left:0; }
+  .cat-row, .sidebar .section, .sidebar .section > .section-body, .sidebar .section[data-folded] > .section-body, .sidebar .coll { display:contents; } .sidebar > a[data-view], .sidebar .section-body > a[data-view], .sidebar .section-body > a.out { margin-left:0; }
   .content { padding:1rem 1rem 1.5rem; }
   .status { padding:.5rem 1rem; }
 }
@@ -242,7 +243,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 {% if mail_more %}<p class="more">Showing the newest {{ mail_shown }} of {{ mail_more.total }} mail conversations. All of them are here when this page is open with scripts on.</p>{% endif %}
 </section>
 {% if names_count %}<section class="list" id="names" aria-label="Names to match" data-served hidden><h2>Names waiting for an identity</h2>
-<p class="lead">Every name an import finds, a handle or a document's author, is matched to an identity or made into a new one. Type a few letters to pick an existing identity and merge into it, or to create a new one. A match is remembered, so later imports link it by themselves.</p>
+<p class="lead">Every name an import finds, a handle or a document's author, is matched to an identity or made into a new one. Type a few letters to pick an existing identity and merge into it, or to create a new one. A match is remembered, so later imports link it by themselves. Someone in your photos is an identity already, and waits here only when the name is close to another’s.</p>
 <div class="names-body"></div>
 </section>
 {% endif %}

@@ -83,6 +83,8 @@ export interface BoxStatus {
   readonly people: number
   readonly owner: string | null
   readonly imports: readonly ImportRecord[]
+  /** Null for a box without photos; `count` is null when they cannot be counted (a broken database). */
+  readonly photos?: { readonly count: number | null } | null
 }
 
 /** One property of a collector's options JSON Schema (the subset the worker validates). */
@@ -166,6 +168,8 @@ export interface UndoInfo {
   readonly taken?: string
   readonly people_changes?: number
   readonly reason: string | null
+  /** The last import, when it can never be undone; `reason` says why. */
+  readonly blocked?: number
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted'

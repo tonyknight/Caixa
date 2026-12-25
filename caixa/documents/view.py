@@ -34,13 +34,15 @@ def pdf_count(box: Box) -> int:
 
 
 def index_links(box: Box) -> list[dict[str, Any]]:
-    """The links the box's index shows beside its people: **Documents** ▸ **PDF (n)**, then
-    **Social** ▸ each platform imported (`caixa.social.sidebar`); none for what the box lacks."""
+    """The links the box's index shows beside its people: **Photos (n)**, on its own beside Mail, then
+    **Documents** ▸ **PDF (n)** and **Social** ▸ each platform imported (`caixa.social.sidebar`); none
+    for what the box lacks."""
+    from caixa.photos.pages import links as photo_links
     from caixa.social.sidebar import social_links
 
     count = pdf_count(box)
     documents = [{"group": "Documents", "links": [{"label": "PDF", "href": VIEW, "count": count}]}] if count else []
-    return documents + social_links(box)
+    return photo_links(box) + documents + social_links(box)
 
 
 #: The PDF count in the link an index shows: Chattr's sidebar (`PDF <span class="n">2,116</span>`)
@@ -148,8 +150,8 @@ def view_context(
 ) -> dict[str, Any]:
     """What the view page shows (paths relative to `Documents/PDF/`).
 
-    `identities` says, for an author's name, its `category`, whether it is `matched` and its page
-    (`href`, relative to the box); an author it does not know is unrecognized."""
+    `identities` says, for an author's name, its `category`, whether it is `matched`, its page (`href`) and
+    a picture of its face (`face`, both relative to the box); an author it does not know is unrecognized."""
     import os
     from collections import defaultdict
     from pathlib import PurePosixPath
@@ -202,6 +204,10 @@ def view_context(
 
     return {
         "count": f"{len(documents)} document{'' if len(documents) == 1 else 's'}",
+        "faces": {
+            one["name"]: quote(os.path.relpath(one["face"], folder).replace(os.sep, "/"), safe="/()")
+            for one in known.values() if one.get("face")
+        },
         "span": span,
         "home": quote(os.path.relpath("index.html", folder).replace(os.sep, "/"), safe="/"),
         "total": len(html),

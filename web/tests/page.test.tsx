@@ -26,7 +26,7 @@ describe('the Caixa page', () => {
     expect(screen.getByRole('button', { name: 'Jobs' }).getAttribute('aria-current')).toBe('page')
     fireEvent.click(screen.getByRole('button', { name: 'Import' }))
     await view.flush()
-    expect(screen.getByText('Where do your messages come from?')).toBeTruthy()
+    expect(screen.getByText('What do you want to bring in?')).toBeTruthy()
   })
 
   it('opens on the section that was open last time', async () => {
@@ -86,7 +86,9 @@ describe('the text', () => {
     walk(join(import.meta.dirname, '../src/client'))
     const source = files.map(file => readFileSync(file, 'utf8')).join('\n')
     const dynamic = ['type.', 'jobs.kind.', 'input.', 'import.step.', 'stage.', 'status.', 'nav.', 'worker.', 'form.', 'toast.', 'people.', 'browse.', 'settings.', 'mail.summaries.', 'mail.import.']
-    const unused = (Object.keys(en) as string[]).filter(key =>
+    // `words('import.x')` says `import.x.photos` when the importer is the photos one.
+    const forPhotos = (key: string) => key.endsWith('.photos') && source.includes(`words('${key.slice(0, -'.photos'.length)}'`)
+    const unused = (Object.keys(en) as string[]).filter(key => !forPhotos(key) &&
       !source.includes(`'${key}'`) && !source.includes(`"${key}"`) && !dynamic.some(prefix => key.startsWith(prefix) && source.includes(`\`${prefix}`)))
     expect(unused).toEqual([])
   })

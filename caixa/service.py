@@ -39,7 +39,7 @@ from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
-from caixa import apple_intelligence, session_log, settings, summaries, translation, undo
+from caixa import apple_intelligence, photos, requirements, session_log, settings, summaries, translation, undo
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
@@ -57,10 +57,14 @@ from caixa.mail import index as mail_index
 from caixa.mail import records as mail_records
 from caixa.mail import senders as mail_senders
 from caixa.mail import write as mail_write
+from caixa.identities.names import PHOTOS
+from caixa.photos import people as people_in_photos
 from caixa.state import State
 
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
+#: The option with which an importer deletes each original once the box holds it.
+DELETES_ORIGINALS = {"photos": "move", "pdf": "organized_only"}
 #: The importers whose imports change the left bar's Social section (the index is drawn after them).
 SOCIAL_COLLECTORS = frozenset({"facebook", "instagram"})
 #: How long a search waits for the embedding model before it searches by words alone.
@@ -283,6 +287,7 @@ class Service:
         self._cancelled: set[int] = set()
         self._finished: dict[int, threading.Event] = {}
         self._lock = threading.Lock()
+        self._albums = threading.Lock()  # one change of the photos' albums at a time
         self._previews: dict[str, threading.Event] = {}  # previews being watched, by token
         if box is not None:
             self.box_open(str(box))
@@ -416,13 +421,20 @@ class Service:
             )
         self.close()
         done = reset_box(box, forget_names=forget_names)
+        if photos.there(box):  # (the library stays, and with it who is in the photos)
+            if forget_names:
+                people_in_photos.forget(box)
+            self._index_follows_photos(box, lambda step: None)
         self._attach(box)
         self._announce("box.reset", {"removed": done.removed})
         return {"removed": done.removed, "left": done.left, "names_kept": done.names_kept}
 
     @method("box.status")
     def box_status(self) -> dict[str, Any]:
-        return self._require_box().status(read_only=self.read_only)
+        from caixa.photos import upkeep
+
+        box = self._require_box()
+        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box)}
 
     # --- Finding out what is wrong ----------------------------------------------------------
 
@@ -605,8 +617,10 @@ class Service:
         if Path(relative).is_absolute() or not wanted.is_relative_to(root):
             raise ServiceError("outside_roots", f"'{relative}' is outside the box.")
         parts = wanted.relative_to(root).parts
-        if parts and parts[0] == ".caixa":
+        if parts and parts[0].casefold() == ".caixa":  # (some disks do not tell capitals apart)
             raise ServiceError("outside_roots", "That part of the box belongs to Caixa itself.")
+        if photos.is_private(parts):
+            raise ServiceError("outside_roots", "That part of the photo library is qfoto's own.")
         if not wanted.exists():
             raise ServiceError("not_found", f"'{relative}' is not in the box.")
         return wanted
@@ -642,6 +656,75 @@ class Service:
             "modified": _iso(info.st_mtime),
             "absolute": str(file),
         }
+
+    @method("photos.change", write=True)
+    def photos_change(self, asked: dict[str, Any]) -> dict[str, Any]:
+        """Make or change an album or a smart album, as the gallery asked: qfoto does it (D19). Gives
+        what the gallery is to be answered with: a status, and all the albums as they are then."""
+        box = self._require_box()
+        if not photos.there(box):
+            raise ServiceError("not_found", "This box has no photos yet.")
+        requirements.check("change albums", ["qfoto"])
+        from qfoto import commands
+
+        with self._albums:  # one at a time: qfoto takes a library for itself while it changes it
+            status, said = commands.change_albums(photos.root(box), json.dumps(asked).encode("utf-8"))
+        return {"status": status, "answer": said}
+
+    @method("photos.faces")
+    def photos_faces(self, person: int) -> dict[str, Any]:
+        """The faces of a person in the photos, the largest first, to choose the one that stands for them:
+        `{faces: [{file, photo, name, label}], chosen: {photo, name} or null, initials}` (files from the
+        box; `photo` is the photo's lasting mark)."""
+        box = self._require_box()
+        with box.master(read_only=True) as master:
+            name = next((p.name for p in master.people() if p.id == person), None)
+        if name is None:
+            raise ServiceError("not_found", f"There is no person {person}.")
+        return people_in_photos.faces_of(box, name)
+
+    @method("photos.face.choose", write=True)
+    def photos_face_choose(
+        self, person: int, photo: Optional[str] = None, name: Optional[str] = None, initials: bool = False
+    ) -> dict[str, Any]:
+        """Choose the face that stands for a person: the one that has this `name` in this `photo` (both as
+        `photos.faces` gives them), their `initials`, or, with nothing given, the largest again."""
+        box = self._require_box()
+        given = self.photos_faces(person)["faces"]
+        if photo is not None and not any(f["photo"] == photo and f["name"] == name for f in given):
+            raise ServiceError("not_found", "That face is not in the photos any more. Choose another.")
+        with box.master() as master:
+            if photo is not None or initials:
+                master.choose_face(person, None if initials else (str(photo), str(name)))
+            else:
+                master.unchoose_face(person)
+            master.commit()
+            owner_file.save(box, master)
+        undo.note_people_change(box)
+        return {"job": self._redraw("pages"), "pending": box.pending()}
+
+    def _look_after_photos(self, job: str) -> dict[str, Any]:
+        box = self._require_box()
+        if not photos.there(box):
+            raise ServiceError("not_found", "This box has no photos yet.")
+        requirements.check("look after the photos", ["qfoto"])
+        return self._enqueue(job, None, None, {})
+
+    @method("photos.scan", write=True)
+    def photos_scan(self) -> dict[str, Any]:
+        """Bring the photo library in step with its files, as a job: after changes made in another
+        program, or by hand in the folder `Photos` (D8)."""
+        return self._look_after_photos("photos-scan")
+
+    @method("photos.rebuild", write=True)
+    def photos_rebuild(self) -> dict[str, Any]:
+        """Read every photo again and make the photo database anew, as a job. No photo is changed."""
+        return self._look_after_photos("photos-rebuild")
+
+    @method("photos.maps", write=True)
+    def photos_maps(self) -> dict[str, Any]:
+        """Download the street maps of where the photos were taken again, as a job."""
+        return self._look_after_photos("photos-maps")
 
     @method("browse.file")
     def browse_file(self, path: str) -> dict[str, Any]:
@@ -820,7 +903,7 @@ class Service:
         if latest is None:
             return {"job": None, "reason": "There is no import to undo."}
         if latest.get("blocked"):
-            return {"job": None, "reason": str(latest["blocked"])}
+            return {"job": None, "reason": str(latest["blocked"]), "blocked": latest["job"]}
         return {
             "job": latest["job"],
             "collector": latest["collector"],
@@ -1036,8 +1119,11 @@ class Service:
             waiting = box.pending()
             result = self._execute_job(box, job, progress)
             box.take_pending(waiting)
-            return result
-        return self._execute_job(box, job, progress)
+        else:
+            result = self._execute_job(box, job, progress)
+        if job["kind"] not in ("photos-scan", "photos-rebuild", "photos-maps"):  # (they saw to it)
+            people_in_photos.follow(box)
+        return result
 
     def _execute_job(
         self, box: Box, job: dict[str, Any], progress: Callable[[Progress], None]
@@ -1158,6 +1244,13 @@ class Service:
 
             done["pages"] = len(draw_documents(box).written)
             return done
+        if job["kind"] in ("photos-scan", "photos-rebuild", "photos-maps"):
+            from caixa.photos import upkeep
+
+            found = upkeep.run(box, job["kind"], progress)
+            if job["kind"] != "photos-maps":
+                self._index_follows_photos(box, progress)
+            return found
         if job["kind"] == "mail-import":
             imported = self._mail_import(box, job, progress)
             undo.note_moves(box, imported.pop("moved", []))
@@ -1177,23 +1270,35 @@ class Service:
         else:
             collector = self._collector(job["collector"])
             undo.begin(box, job["id"], job["collector"], job["source"])
+            deletes = bool(job["options"].get(DELETES_ORIGINALS.get(job["collector"], "")))
+            if deletes:  # said first: stopped half-way, some may be only in the box already
+                undo.forbid(
+                    box, job["id"],
+                    "This import was to delete each original once it was in the box, and did not reach "
+                    "its end, so the box may hold the only copy of some. Undoing it would take them out.",
+                )
             try:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
             if result.get("originals_removed"):
+                again = " To start again, use Remove the PDFs in Settings." if job["collector"] == "pdf" else ""
                 undo.forbid(
                     box, job["id"],
                     f"This import deleted {result['originals_removed']} original files once they "
                     "were in the box, so the box holds the only copy of them. Undoing it would "
-                    "take them out. To start again, use Remove the PDFs in Settings.",
+                    f"take them out.{again}",
                 )
+            elif deletes:
+                undo.allow(box, job["id"])
             if job["collector"] == "pdf" and job["options"].get("organized_only"):
                 self._library_follows_import(box, Path(job["source"]), result, progress)
                 result["pending"] = self._offer_pages(box, bool(result.get("inserted")))
             try:
                 if job["collector"] in SOCIAL_COLLECTORS:
                     self._index_follows_social(box, progress)
+                if job["collector"] == "photos":
+                    self._index_follows_photos(box, progress)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1283,6 +1388,17 @@ class Service:
         for aware in self._people_aware():
             aware.refresh(box, progress, scope)
 
+    def _index_follows_photos(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import of photos: whoever is in them is an identity, with a page that shows them, the
+        box's index says how many photos there are, and the gallery leads back to all of these."""
+        people_in_photos.take(box)
+        photos.when_free(people_in_photos.write, box)
+        waiting = box.pending()  # (changes to people that wait to be drawn are drawn with them)
+        for aware in self._people_aware():
+            aware.refresh(box, progress, "pages")
+        box.take_pending(waiting)
+        photos.when_free(people_in_photos.write, box)  # (their pages are there now, to be led to)
+
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
         redrawn alone when its count is out of date. (A box with no messages keeps its small index
@@ -1300,7 +1416,9 @@ class Service:
     def _undo(self, box: Box, target: int, progress: Callable[[Progress], None]) -> dict[str, Any]:
         """Put the box back as it was before import `target`, then redraw the pages."""
         progress(Progress("undoing", message="Putting the box back as it was"))
-        done = undo.restore(box, target)
+        done = undo.restore(
+            box, target, lambda current, total, _: progress(Progress("undoing", current, total))
+        )
         with box.master() as master:
             (last,) = master.connection.execute(
                 "SELECT COALESCE(MAX(id), 0) FROM imports"
@@ -1327,9 +1445,10 @@ class Service:
         for aware in self._people_aware():
             result = asdict(aware.refresh(box, progress, scope))
         if scope == "pages":  # the documents' pages are drawn with the rest
-            from caixa.documents.pages import draw_documents
+            from caixa.documents.pages import draw_documents, small_index
 
             drawn = draw_documents(box)
+            small_index(box)
             result["pages"] = int(result.get("pages") or 0) + len(drawn.written)
         return result
 
@@ -2892,7 +3011,8 @@ class Service:
 
         box = self._require_box()
         with box.master(read_only=self.read_only) as master:
-            return {"names": list_names(master, source=source, status=None if every else "pending")}
+            names = list_names(master, source=source, status=None if every else "pending")
+        return {"names": people_in_photos.tell(box, names)}
 
     def _decide_name(
         self, found: int, decide: Callable[[Box, Any], Optional[list[Any]]]
@@ -2915,8 +3035,13 @@ class Service:
             link(master)  # (a tagged identity is linked to its social posts as the decisions stand)
             row = master.connection.execute("SELECT source FROM found_names WHERE id = ?", (found,)).fetchone()
             master.commit()
+            if row and str(row[0]) == PHOTOS:  # (kept like any name the owner gave, over a reset too)
+                owner_file.save(box, master)
+                undo.note_people_change(box)
         undo.note_moves(box, moves)
-        if self.batch_pages:
+        if row and str(row[0]) == PHOTOS:  # an identity merged, or kept: as such a change is
+            pending = self._redrawn("pages")["pending"]
+        elif self.batch_pages:
             pending = box.add_pending("pages")
             self._announce("pages.pending", pending)
         else:
@@ -2925,6 +3050,7 @@ class Service:
         with box.master(read_only=True) as master:
             source = str(row[0]) if row else None
             name = list_names(master, source=source, status=None, found_id=found)[0]
+        people_in_photos.tell(box, [name])
         return {"name": name, "moved": len(moves), "pending": pending}
 
     @method("identities.automatic")
@@ -3265,6 +3391,8 @@ class Service:
 
     def _redrawn(self, scope: str) -> dict[str, Any]:
         """A change's reply: the job drawing it (none while it waits), and what is waiting."""
+        if scope == "pages":  # who is who changed, not only who is in which category
+            people_in_photos.follow(self._require_box())
         job = self._redraw(scope)
         return {"job": job, "pending": self._require_box().pending()}
 

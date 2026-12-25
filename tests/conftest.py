@@ -8,6 +8,8 @@ from it for the adapter tests. Treat what it returns as read-only; copy before c
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,7 +28,16 @@ CAIXA_FIXTURES = Path(__file__).resolve().parent / "fixtures"
 if str(CAIXA_FIXTURES) not in sys.path:
     sys.path.insert(0, str(CAIXA_FIXTURES))
 
+# The made-up photos live with qfoto, whose own tests use them too.
+QFOTO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qfoto" / "tests"
+if str(QFOTO_TESTS) not in sys.path:
+    sys.path.append(str(QFOTO_TESTS))  # (last: both tools have a `conftest`)
+
+os.environ["QFOTO_MAP_SERVER"] = "http://127.0.0.1:1"  # no test downloads real maps
+
 from pdf_family import PdfFamily, build_pdf_family  # noqa: E402  (needs the path above)
+from photo_family import Family as PhotoFamily  # noqa: E402  (needs the path above)
+from photo_family import build as build_photo_family  # noqa: E402  (needs the path above)
 from social_family import SocialFamily, build_social_family  # noqa: E402  (needs the path above)
 
 
@@ -53,6 +64,14 @@ def social_family(tmp_path_factory: pytest.TempPathFactory) -> SocialFamily:
     """The synthetic Facebook and Instagram exports (see `tests/fixtures/social_family.py`).
     Read-only: copy before changing."""
     return build_social_family(tmp_path_factory.mktemp("social-family"))
+
+
+@pytest.fixture(scope="session")
+def photo_family(tmp_path_factory: pytest.TempPathFactory) -> PhotoFamily:
+    """The made-up photos (`tools/qfoto/tests/photo_family.py`). Read-only: copy before changing."""
+    if shutil.which("exiftool") is None:
+        pytest.skip("exiftool is not installed")
+    return build_photo_family(tmp_path_factory.mktemp("photo-family"))
 
 
 @pytest.fixture(scope="session")

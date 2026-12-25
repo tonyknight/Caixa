@@ -354,9 +354,11 @@ def _people_page(box: Box, platform: str, reader: _Reader, environment: Any) -> 
 
     from caixa.documents.pages import _identity_pages
     from caixa.master import SORTED
+    from caixa.photos.people import faces
 
     name = PLATFORM_NAMES.get(platform, platform.title())
     base = platform_folder(platform)
+    seen = faces(box)
     folder = PurePosixPath(base)
     label, page_name = PEOPLE.get(platform, ("People", "People.html"))
     key = label.lower()
@@ -389,6 +391,7 @@ def _people_page(box: Box, platform: str, reader: _Reader, environment: Any) -> 
         html.append(str(card({
             "found": one["found"], "status": one["status"], "relations": " ".join(relations), "name": one["name"],
             "hue": _hue(shown), "initials": _initials(shown), "meta": meta, "identity": one["identity"],
+            "face": _href(seen[one["identity"]], folder).replace("#", "%23") if one["identity"] in seen else "",
             "href": _href(pages[one["identity"]], folder) if one["identity"] in pages else "", "catpath": catpath,
         })).strip())  # fmt: skip
     matched = sum(1 for p in people.values() if p["status"] == "matched")

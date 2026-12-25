@@ -3,9 +3,9 @@
 {% block content %}
 <header>
 <h1>{{ title }}</h1>
-<p class="summary">This box holds {{ links | map(attribute='group') | map('lower') | join(' and ') }} so far; people and their conversations come with their first import.</p>
+<p class="summary">This box holds {% for group in links %}{{ (group.group or group.links[0].label) | lower }}{% if loop.revindex > 2 %}, {% elif loop.revindex == 2 %} and {% endif %}{% endfor %} so far; people and their conversations come with their first import.</p>
 </header>
 <main>
-{% for group in links %}{% for l in group.links %}<p><a href="{{ l.href }}">{{ group.group }} ▸ {{ l.label }}</a> ({{ l.count }})</p>
+{% for group in links %}{% for l in group.links %}<p><a href="{{ l.href }}">{% if group.group %}{{ group.group }} ▸ {% endif %}{{ l.label }}</a>{% if l.count is number %} ({{ "{:,}".format(l.count) }}){% endif %}</p>
 {% endfor %}{% endfor %}</main>
 {% endblock %}

@@ -4,6 +4,10 @@
    and only browses. */
 (function () {
   document.documentElement.className += " js";
+  // a picture of a face that is gone leaves the initials it stood over
+  function gone(picture) { if (picture.closest && picture.closest(".face, .bar-face")) picture.parentNode.removeChild(picture); }
+  document.addEventListener("error", function (event) { if (event.target.tagName === "IMG") gone(event.target); }, true);
+  Array.prototype.forEach.call(document.querySelectorAll(".face img, .bar-face img"), function (one) { if (one.complete && !one.naturalWidth) gone(one); });
   // opened in Caixa, which serves the box under /box/
   // opened in Caixa, which serves the box under /box/ (and marks a box it opened read-only: then the
   // page offers no tool that changes the box, as when opened from disk)
@@ -1493,8 +1497,8 @@
     // disk the view, its sidebar entry and its Needs row are not shown. One count of the names waiting
     // is kept in the sidebar, the tabs and Needs you, and they stay equal as names are decided.
     var namesBody = document.querySelector("#names .names-body");
-    var NAME_TABS = { author: "PDF authors", handle: "Handles", filename_tag: "File name tags", photo_tag: "Photo tags", video_tag: "Video tags" };
-    var NAME_WHERE = { author: "PDF author", handle: "Handle", filename_tag: "File name", photo_tag: "Photo", video_tag: "Video" };
+    var NAME_TABS = { author: "PDF authors", handle: "Handles", filename_tag: "File name tags", photo_tag: "Photo tags", video_tag: "Video tags", photo_person: "People in photos" };
+    var NAME_WHERE = { author: "PDF author", handle: "Handle", filename_tag: "File name", photo_tag: "Photo", video_tag: "Video", photo_person: "Photos" };
     var namesState = { rows: null, people: [], tab: "all", shown: 100, loading: false };
     function waiting() { return (namesState.rows || []).filter(function (r) { return !r.decided; }); }
     function namesFooter() { var n = waiting().length; return namesState.rows ? plural(n, "name") + " waiting" : "Looking for names…"; }
@@ -1513,6 +1517,7 @@
       return e;
     }
     function itemsText(n) {
+      if (n.source === "photo_person") return plural(n.items, "photo");
       var word = n.source === "author" || n.source === "filename_tag" ? "document" : "item";
       return plural(n.items, word);
     }
@@ -1684,6 +1689,12 @@
         see.addEventListener("click", function (event) { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); peek(r); });
         name.appendChild(see);
       }
+      var inPhotos = n.source === "photo_person";  // it is an identity already, with a name close to another's
+      if (n.gallery) {
+        var gallery = el("a", "view", "See the photos");
+        gallery.href = n.gallery; gallery.target = "_blank"; gallery.rel = "noopener";
+        name.appendChild(gallery);
+      }
       var where = el("div", "nc"); where.appendChild(el("span", "where", NAME_WHERE[n.source] || n.source));
       var best = el("div", "nc");
       if (n.best) { best.appendChild(document.createTextNode(n.best.name)); best.appendChild(el("div", "sub", n.best.reason.charAt(0).toUpperCase() + n.best.reason.slice(1))); }
@@ -1697,9 +1708,15 @@
       } else {
         var pick = el("div", "pick");
         if (n.best) {
-          var go = el("button", "go", "Match " + n.best.name); go.type = "button";
-          go.addEventListener("click", function () { decide(r, "identities.match", { found: n.id, person: n.best.person_id }, "Linked to " + n.best.name); });
+          var go = el("button", "go", (inPhotos ? "Merge into " : "Match ") + n.best.name); go.type = "button";
+          go.addEventListener("click", function () { decide(r, "identities.match", { found: n.id, person: n.best.person_id }, (inPhotos ? "Merged into " : "Linked to ") + n.best.name); });
           pick.appendChild(go);
+          if (inPhotos) {
+            var apart = el("button", "go apart", "Keep apart"); apart.type = "button";
+            apart.title = n.name + " and " + n.best.name + " are two people";
+            apart.addEventListener("click", function () { decide(r, "identities.new", { found: n.id, name: n.name }, "Kept apart"); });
+            pick.appendChild(apart);
+          }
         }
         var input = el("input"); input.type = "text"; input.value = r.typed || ""; input.setAttribute("aria-label", "Identity for " + n.name); input.autocomplete = "off";
         var options = el("div", "options"); options.hidden = true;

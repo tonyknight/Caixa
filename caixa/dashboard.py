@@ -102,7 +102,12 @@ def names_waiting(box: Box) -> int:
     its sidebar, in the Names to match view's tabs and under Needs you."""
     waiting = _rows(box, "SELECT COUNT(*) FROM found_names WHERE status = 'pending' "
                          "AND source NOT IN ('friend', 'follower')")  # (they wait in Friends and Followers)
-    return int(waiting[0][0]) if waiting else 0
+    from caixa.identities.names import close_in_photos
+
+    if not waiting:
+        return 0
+    with box.master(read_only=True) as master:
+        return int(waiting[0][0]) + len(close_in_photos(master))
 
 
 def needs(box: Box) -> list[dict[str, Any]]:
@@ -199,19 +204,25 @@ def find(box: Box) -> list[dict[str, Any]]:
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    from caixa.photos.pages import source as photo_source
+    from caixa.photos.people import faces, on_pages
     from caixa.social.dashboard import sources as social_sources
 
+    photos = photo_source(box)
+    seen = on_pages(box)
     return {
         "documents": documents(box),
-        "sources": social_sources(box),  # Facebook, Instagram (Social, D15)
+        # Facebook, Instagram (Social, D15), and the photos (Phase1-QfotoIntegration, D13)
+        "sources": social_sources(box) + ([photos] if photos else []),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),
         "recent": recent(box),
         "kinds": kinds(box),
         "identity_aliases": identity_aliases(box),
-        "extra_people": extra_people(box),
-        "identity_documents": identity_documents(box),
+        "extra_people": extra_people(box, seen),
+        "identity_documents": identity_documents(box, seen),
+        "faces": faces(box),
         "sidebar": str(box.caixa_dir / "sidebar.html"),  # (kept for the document pages)
     }
 

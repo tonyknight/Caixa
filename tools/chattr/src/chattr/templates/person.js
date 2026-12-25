@@ -6,10 +6,15 @@
 (function () {
   var bar = document.querySelector(".identity > .bar");
   if (!bar) return;
+  // a picture of a face that is gone leaves the initials it stood over
+  function gone(picture) { if (picture.closest && picture.closest(".face, .bar-face")) picture.parentNode.removeChild(picture); }
+  document.addEventListener("error", function (event) { if (event.target.tagName === "IMG") gone(event.target); }, true);
+  Array.prototype.forEach.call(document.querySelectorAll(".face img, .bar-face img"), function (one) { if (one.complete && !one.naturalWidth) gone(one); });
   document.documentElement.classList.add("js");  // (the page lays itself out as a left bar and a column)
   var entries = Array.prototype.slice.call(document.querySelectorAll("main article.entry"));
   var days = Array.prototype.slice.call(document.querySelectorAll("main .day"));
   var blocks = Array.prototype.slice.call(document.querySelectorAll("main .year-block, main .undated-docs"));
+  var pictures = Array.prototype.slice.call(document.querySelectorAll(".pictures"));  // (rows of their latest pictures)
   var row = document.querySelector(".filter-row"), chipBox = row.querySelector(".chips"), count = row.querySelector(".count");
   var resetLink = row.querySelector(".reset-link");
   var calendar = document.querySelector(".week-calendar"), rows = calendar.querySelector(".rows"), calendarTitle = calendar.querySelector(".calendar-title");
@@ -22,6 +27,7 @@
   bar.hidden = false; row.hidden = false; calendar.hidden = false;
   function fold(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
   function yearOf(entry) { return (entry.getAttribute("data-date") || "").slice(0, 4); }
+  function items(entry) { return Number(entry.getAttribute("data-items")) || 1; }  // (an entry may stand for a day's photos)
   function passes(entry, ignoreSources) {
     var year = yearOf(entry), source = entry.getAttribute("data-source");
     if (state.years.length && state.years.indexOf(year) < 0) return false;
@@ -47,7 +53,12 @@
   function render() {
     // entries
     var shown = 0;
-    entries.forEach(function (entry) { var ok = passes(entry); entry.hidden = !ok; if (ok) shown += 1; });
+    entries.forEach(function (entry) { var ok = passes(entry); entry.hidden = !ok; if (ok) shown += items(entry); });
+    pictures.forEach(function (section) {
+      var own = state.sources.length && state.sources.indexOf(section.getAttribute("data-source")) < 0, any = false;
+      Array.prototype.forEach.call(section.querySelectorAll(".row a"), function (a) { a.hidden = own || !passes(a, true); if (!a.hidden) any = true; });
+      section.hidden = !any;
+    });
     days.forEach(function (day) { day.hidden = !day.querySelector("article.entry:not([hidden])"); });
     blocks.forEach(function (block) { block.hidden = !block.querySelector("article.entry:not([hidden])"); });
     // the bar's toggles and the chips
@@ -80,7 +91,7 @@
       var date = entry.getAttribute("data-date");
       if (!date || !passes(entry)) return;
       var key = date.slice(0, 4) + ":" + (Number(date.slice(5, 7)) - 1);
-      counts[key] = (counts[key] || 0) + 1;
+      counts[key] = (counts[key] || 0) + items(entry);
       if (!firsts[key]) firsts[key] = entry;
     });
     // seven shades, spread by how the months drawn are distributed: half where a count ranks among them (equal counts
@@ -105,9 +116,9 @@
         if (n) {
           cell.className = "l" + shades[n];
           cell.setAttribute("data-n", n);
-          cell.title = FULL[m] + " " + year + ": " + n + " item" + (n === 1 ? "" : "s");
+          cell.title = FULL[m] + " " + year + ": " + n.toLocaleString() + " item" + (n === 1 ? "" : "s");
           (function (target) { cell.addEventListener("click", function () { target.scrollIntoView({ block: "start" }); }); })(firsts[year + ":" + m]);
-        } else cell.tabIndex = -1;
+        } else { cell.tabIndex = -1; cell.setAttribute("aria-hidden", "true"); }
         grid.appendChild(cell);
       }
       line.appendChild(label); line.appendChild(grid); rows.appendChild(line);
@@ -268,7 +279,62 @@
         });
       }).catch(function (e) { after("Could not look up the names: " + e.message); });
     }
+    // whose face stands for them: a program that shows photos has them (`photos.faces`)
+    var another = tools.querySelector(".another-face"), FEW = 48;
+    another.hidden = !bar.querySelector('[data-source="photos"]');
+    function openFaces() {
+      toolPanel.textContent = ""; toolPanel.hidden = false; after("");
+      me().then(function (known) {
+        return rpc("photos.faces", { person: known.mine.id }).then(function (given) { listFaces(known.mine.id, given); });
+      }).catch(function (e) { after("Could not look up the faces: " + e.message); });
+    }
+    function listFaces(person, given) {
+      if (!given.faces.length) { after("No picture of their face was cut from the photos: one needs a face marked with their name, and a nested tag that ends in it."); return; }
+      var grid = document.createElement("div"), buttons = [], shown = 0;
+      grid.className = "faces"; grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Faces of " + title);
+      function press(button) { buttons.forEach(function (b) { b.setAttribute("aria-pressed", b === button ? "true" : "false"); }); }
+      function choice(button, what, file) {
+        button.type = "button"; buttons.push(button);
+        button.addEventListener("click", function () {
+          rpc("photos.face.choose", Object.assign({ person: person }, what)).then(function () {
+            press(button); stand(file); after("Saved. The other pages show it after Update the pages.");
+          }).catch(function (e) { after("Could not save: " + e.message); });
+        });
+        return button;
+      }
+      function address(file) { return "/box/" + file.split("/").map(encodeURIComponent).join("/"); }
+      function stand(file) {  // (on this page at once)
+        var face = bar.querySelector(".bar-face"), picture = face.querySelector("img");
+        if (picture) face.removeChild(picture);
+        if (!file) return;
+        picture = document.createElement("img"); picture.alt = ""; picture.src = address(file); face.appendChild(picture);
+      }
+      function more() {
+        var last = grid.querySelector(".more"), first = shown;
+        if (last) grid.removeChild(last);
+        given.faces.slice(shown, shown + FEW).forEach(function (one) {
+          var button = choice(document.createElement("button"), { photo: one.photo, name: one.name }, one.file), picture = document.createElement("img");
+          picture.loading = "lazy"; picture.alt = "Face from " + one.label; picture.src = address(one.file); button.title = one.label;
+          button.setAttribute("aria-pressed", given.chosen && given.chosen.photo === one.photo && given.chosen.name === one.name ? "true" : "false");
+          button.appendChild(picture); grid.appendChild(button);
+        });
+        shown = Math.min(given.faces.length, shown + FEW);
+        if (first) grid.children[first].focus();
+        if (shown >= given.faces.length) return;
+        last = document.createElement("button"); last.type = "button"; last.className = "more";
+        last.textContent = "Show more of " + given.faces.length.toLocaleString(); last.addEventListener("click", more); grid.appendChild(last);
+      }
+      [["Largest face", {}, given.faces[0].file, !given.chosen && !given.initials], ["Initials instead", { initials: true }, "", given.initials]].forEach(function (one) {
+        var button = choice(document.createElement("button"), one[1], one[2]);
+        button.className = "plain"; button.textContent = one[0]; button.setAttribute("aria-pressed", one[3] ? "true" : "false");
+        toolPanel.appendChild(button);
+      });
+      more();
+      toolPanel.appendChild(grid);
+      (buttons.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })[0] || buttons[0]).focus();
+    }
     tools.addEventListener("click", function (event) {
+      if (event.target.closest(".another-face")) { openFaces(); return; }
       var rename = event.target.closest(".rename");
       if (event.target.closest(".merge")) { openMerge(); return; }
       if (event.target.closest(".handles")) { openHandles(); return; }

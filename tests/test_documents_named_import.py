@@ -143,6 +143,21 @@ def test_such_an_import_cannot_be_undone(service: Service, folder: Path) -> None
     assert len(_docs(service)) == 3  # (nothing was taken out)
 
 
+def test_nor_can_one_that_was_stopped_half_way(service: Service, folder: Path) -> None:
+    def heard(name: str, payload: dict[str, Any]) -> None:
+        if name == "job.progress" and not all((folder / one).exists() for one in (GOOD, YEAR, MONTH)):
+            service.import_cancel(payload["job"])
+
+    service.subscribe(heard)
+    job = service.import_start("pdf", str(folder), {"organized_only": True})
+    assert service.wait(job["id"], 120)["status"] == "cancelled"
+    assert not all((folder / one).exists() for one in (GOOD, YEAR, MONTH))  # (some are only in the box now)
+    info = service.call("import.undo.info", {})
+    assert info["job"] is None and "only copy" in info["reason"]
+    with pytest.raises(ServiceError):
+        service.call("import.undo", {})
+
+
 def test_the_preview_says_what_will_happen(service: Service, folder: Path) -> None:
     told = service.import_preview("pdf", str(folder), {"organized_only": True})
     text = "\n".join(told["warnings"])

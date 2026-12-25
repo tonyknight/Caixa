@@ -2,6 +2,10 @@
    close as on the index, and are kept the same way (the index's own lists of what is open and which
    sections are folded), so the pages agree; what only Caixa running can follow shows when served. */
 (function () {
+  // a picture of a face that is gone leaves the initials it stood over
+  function gone(picture) { if (picture.closest && picture.closest(".face, .bar-face")) picture.parentNode.removeChild(picture); }
+  document.addEventListener("error", function (event) { if (event.target.tagName === "IMG") gone(event.target); }, true);
+  Array.prototype.forEach.call(document.querySelectorAll(".face img, .bar-face img"), function (one) { if (one.complete && !one.naturalWidth) gone(one); });
   var OPEN = "caixa-index-open", CLOSED = "caixa-index-closed", keep = [], shut = [];
   try { keep = JSON.parse(localStorage.getItem(OPEN) || "[]"); shut = JSON.parse(localStorage.getItem(CLOSED) || "[]"); } catch (e) { /* (from disk, not kept) */ }
   var served = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0 &&

@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from caixa import __version__
 from caixa import owner as owner_file
+from caixa import photos
 from caixa.box import Box
 from caixa.mail import write as mail_write
 from caixa.service import Service, ServiceError
@@ -155,7 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
     names = identity_commands.add_parser(
         "names", help="the names waiting for an identity, with their best match"
     )
-    names.add_argument("--source", choices=["author", "filename_tag"], help="only these names")
+    names.add_argument("--source", choices=["author", "filename_tag", "photo_person"], help="only these names")
     names.add_argument("--all", action="store_true", help="the decided names too")
     _box_argument(names)
     matching = identity_commands.add_parser("match", help="match a found name to an identity")
@@ -911,6 +912,7 @@ def _cmd_reset(args: argparse.Namespace) -> int:
                 f"This takes everything imported out of '{box.name}' ({box.root}): its pages, the "
                 f"files it filed, its people {names}. Its settings, its owner, README.md and "
                 "Inbox stay. The exports you imported from are not touched."
+                + (" The folder Photos stays, with who is in the photos." if photos.there(box) else "")
             )
             if input("Reset the box? [y/N] ").strip().lower() not in ("y", "yes"):
                 print("Nothing was changed.")
@@ -1040,7 +1042,7 @@ def _cmd_identities(args: argparse.Namespace) -> int:
             )  # fmt: skip
             status = "" if name["status"] == "pending" else f" [{name['status']}]"
             print(f"{name['id']:<5} {name['name']}  {name['source']}, "
-                  f"{_plural(name['items'], 'item')}{status}  {state}")  # fmt: skip
+                  f"{_plural(name['items'], 'photo' if name['source'] == 'photo_person' else 'item')}{status}  {state}")  # fmt: skip
         return 0
     if args.action == "cleanup":
         return _cmd_identities_cleanup(args)

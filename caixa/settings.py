@@ -10,13 +10,13 @@ kept in the box: see `caixa.translation.Keys`.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any, Mapping
 
 from caixa.box import Box
 from caixa import summaries, translation
 from caixa.collectors.options import OptionsError, defaults, validate
+from caixa.parallel import MOST_WORKERS, USUAL_WORKERS
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -247,14 +247,14 @@ SCHEMA: dict[str, Any] = {
         },
         "workers": {
             "type": "integer",
-            "default": min(os.cpu_count() or 1, 12),
+            "default": USUAL_WORKERS,
             "minimum": 1,
-            "maximum": 12,
+            "maximum": MOST_WORKERS,
             "title": "Workers",
             "description": (
                 "How many processes work at once where work can be shared out: reading, cleaning "
-                "and importing mail, and writing the pages. Starts at this computer's number of "
-                "processors (at most 12). "
+                "and importing mail, and writing the pages. Starts at all of this "
+                "computer's processor cores but one, so that long jobs end soon. "
                 "Fewer leaves the computer freer for other things."
             ),
         },

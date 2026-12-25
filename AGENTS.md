@@ -264,7 +264,9 @@ These rules apply to every contributor, human or AI.
 ### Long jobs
 
 - Long jobs always use several workers wherever the work can be shared
-  out: as many at once as the Workers setting. Never wait on a model,
-  the network or the disk one item at a time. Keep only what must be
-  serial (database writes, file moves, logs) on one thread
-  (`caixa.parallel.in_parallel`).
+  out: as many at once as the Workers setting, which begins at every
+  processor core but one. The user never has to count cores: the sooner
+  a long job is done, the sooner the computer is theirs again. Never
+  wait on a model, the network or the disk one item at a time. Keep
+  only what must be serial (database writes, file moves, logs) on one
+  thread (`caixa.parallel.in_parallel`).

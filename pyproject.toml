@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "Tony Knight" }]
 # Every third-party module Caixa imports is here or in an extra (tests/test_dependencies.py).
-dependencies = ["chattr", "jinja2>=3.0", "markupsafe>=2.0", "numpy>=1.24", "pymupdf>=1.26", "pillow>=9.0", "pillow-heif>=0.10"]
+dependencies = ["chattr", "qfoto", "jinja2>=3.0", "markupsafe>=2.0", "numpy>=1.24", "pymupdf>=1.26", "pillow>=9.0", "pillow-heif>=0.10"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "black>=24.0", "mypy>=1.10"]
@@ -25,6 +25,7 @@ caixa = "caixa.cli:main"
 chattr = "caixa.collectors.chattr:collectors"
 pdf = "caixa.collectors.pdfImport:collectors"
 social = "caixa.collectors.social:collectors"
+photos = "caixa.collectors.photos:collectors"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -58,7 +59,7 @@ disallow_any_generics = false
 warn_return_any = false
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "tools/chattr/tests"]
+testpaths = ["tests", "tools/chattr/tests", "tools/qfoto/tests"]
 addopts = "-ra --import-mode=importlib -m 'not slow'"
 # Scale tests (a multi-gigabyte synthetic mbox) run only when asked: `python -m pytest -m slow …`.
 markers = ["slow: a long-running scale test, left out of the default run"]

@@ -16,11 +16,12 @@ from pathlib import Path
 import pytest
 
 from caixa import requirements
+from caixa.collectors.inputs import InputError
 
 tomllib = pytest.importorskip("tomllib")
 
 ROOT = Path(__file__).resolve().parents[1]
-FIRST_PARTY = {"caixa", "chattr", "__future__"}
+FIRST_PARTY = {"caixa", "chattr", "qfoto", "__future__"}
 
 
 def _project() -> dict:
@@ -95,3 +96,20 @@ def test_optional_packages_are_in_an_extra_and_imported_with_care() -> None:
         assert distribution.lower() in extras, f"{distribution} is in no extra"
         for path, guarded in imports.get(module, {}).items():
             assert guarded, f"{path.name} never imports {module} under `except ImportError`"
+
+
+@pytest.mark.parametrize("tool", ["chattr", "qfoto"])
+def test_the_tools_developed_here_are_installed_from_here(tool: str) -> None:
+    """Both are named in Caixa's dependencies, so an install that did not take them from this
+    checkout would look on PyPI, where Chattr's name is another project's."""
+    assert tool in _names(_project()["dependencies"])
+    assert f'-e "$ROOT/tools/{tool}"' in (ROOT / "tools" / "install.sh").read_text(encoding="utf-8")
+    assert f"-e tools/{tool} " in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_a_tool_that_is_missing_is_installed_from_the_checkout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(requirements, "_found", lambda module: module != "qfoto")
+    with pytest.raises(InputError) as said:
+        requirements.check("import photos", ["qfoto"])
+    assert "Caixa cannot import photos: qfoto is missing" in str(said.value)
+    assert f"-e {ROOT / 'tools' / 'qfoto'}" in str(said.value) and "pip install qfoto" not in str(said.value)

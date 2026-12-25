@@ -39,6 +39,7 @@ def test_a_missing_file_reads_as_empty_and_a_damaged_one_is_set_aside(service: S
     assert box is not None
     assert owner.load(box) == {
         "schema": 1,
+        "faces": {},
         "names": [],
         "categories": {},
         "subcategories": [],

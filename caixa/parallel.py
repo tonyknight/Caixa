@@ -27,6 +27,7 @@ and answers picklable. With one worker, it stays in a thread of this process.
 from __future__ import annotations
 
 import multiprocessing
+import os
 from collections import deque
 from concurrent.futures import (
     FIRST_COMPLETED,
@@ -37,6 +38,12 @@ from concurrent.futures import (
     wait,
 )
 from typing import Callable, Iterable, Iterator, TypeVar
+
+CORES = os.cpu_count() or 1
+USUAL_WORKERS = max(1, CORES - 1)
+"""The rule for every long job: one worker for each processor core but one, unless told otherwise."""
+MOST_WORKERS = max(12, CORES)
+
 
 Item = TypeVar("Item")
 Answer = TypeVar("Answer")

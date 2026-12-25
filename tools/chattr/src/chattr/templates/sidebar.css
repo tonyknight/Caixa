@@ -22,7 +22,7 @@
 .sidebar .fold { flex:none; width:1.3rem; height:1.3rem; padding:0; border:0; border-radius:.3rem; background:transparent; color:var(--muted); cursor:pointer; font:inherit; font-size:.7rem; line-height:1; }
 .sidebar .fold::before { content:"\25BE"; display:inline-block; transition:transform .12s; } .sidebar .fold[aria-expanded="false"]::before { transform:rotate(-90deg); }
 .sidebar .fold:hover { background:var(--card); color:var(--fg); }
-.sidebar > a[data-view], .sidebar .section-body > a[data-view] { margin-left:1.4rem; } /* in line with the categories after their chevrons */
+.sidebar > a[data-view], .sidebar .section-body > a[data-view], .sidebar .section-body > a.out { margin-left:1.4rem; } /* in line with the categories after their chevrons */
 .sidebar .section-body > a.child { margin-left:2.4rem; font-size:.88rem; } /* Unrecognized and Unassigned, under All */
 .dot.c-dashboard { background:var(--fg); border-radius:.2rem; opacity:.55; }
 /* a section folds from its heading (Identities, Categories, Collections, and each group of links in Collections); the

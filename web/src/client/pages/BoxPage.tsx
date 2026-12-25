@@ -91,11 +91,12 @@ export function BoxPage({ onImport }: { onImport: () => void }) {
           <div><span className={css.number}>{box.people}</span> {t('box.dashboard.peopleLabel')}</div>
         </div>
         <h3>{t('box.dashboard.types')}</h3>
-        {types.length === 0 ? <p className={css.muted}>{t('box.dashboard.empty')}</p> : (
+        {types.length === 0 && !box.photos?.count ? <p className={css.muted}>{t('box.dashboard.empty')}</p> : (
           <ul>
             {types.map(([type, count]) => (
               <li key={type}>{KNOWN_TYPES.includes(type) ? t(`type.${type}` as CaixaKey) : type}: {count}</li>
             ))}
+            {box.photos?.count ? <li>{t('photos.count', { count: box.photos.count.toLocaleString() })}</li> : null}
           </ul>
         )}
         <h3>{t('box.dashboard.imports')}</h3>

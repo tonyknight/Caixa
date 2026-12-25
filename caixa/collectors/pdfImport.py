@@ -34,6 +34,7 @@ from caixa.collectors import inputs
 from caixa.collectors.base import Cancelled, CollectorInfo, Preview, Progress, RunResult
 from caixa.documents.pdf.inspect import inspect_pdf, text_hash
 from caixa.documents.pdf.process import ocr_and_validate
+from caixa.parallel import MOST_WORKERS
 
 FORMAT = "pdf"
 COLLECTOR = "pdf"
@@ -55,7 +56,7 @@ OPTIONS_SCHEMA: dict[str, Any] = {
         "workers": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 12,
+            "maximum": MOST_WORKERS,
             "title": "Workers",
             "description": "PDFs read at once (default: the box's Workers setting).",
         },

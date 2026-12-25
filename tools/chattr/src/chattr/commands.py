@@ -493,6 +493,7 @@ def publish(
     page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
     overview: Optional[Mapping[str, Any]] = None,
     draw_index: bool = True,
+    even_empty: bool = False,
 ) -> Optional[Published]:
     """File every attachment beside the person it came from, then draw every page (with several
     `workers`, shared out among worker processes; `page_progress(done, total)` follows them).
@@ -503,17 +504,18 @@ def publish(
     mail conversations; `subcategories` (`{"tree": [{id, category, parent_id, name, people}],
     "placed": {person's name: subcategory id}}`) go on the index, and `page_links` (`{a person's
     name: [{group, links: [{label, href, note}]}]}`, hrefs relative to `out`) on that person's
-    page, each with Open (see `pages.render_pages`). Returns None when the archive is
-    empty, unless it had pages before (everyone in it
-    was removed): then the old pages go and an empty index is drawn.
+    page, each with Open; a group may have pictures too (see `pages._page_links`). Returns None when the
+    archive is empty, unless it had pages before (everyone in it was removed): then the old pages go and an
+    empty index is drawn. With `even_empty` the index and the pages are drawn all the same: the program
+    using Chattr has something else to show on them.
     """
-    if not central_database(settings).exists():
+    if not central_database(settings).exists() and not even_empty:
         return None
     folder = Path(out) if out else output_folder(settings, "Chattr")
     roots = attachment_roots(settings, attachments_dirs)
     with DatabaseManager(central_database(settings)) as db:
         renderer = Renderer(db)
-        emptied = pages_list is not None and Path(pages_list).is_file()  # it had pages before
+        emptied = even_empty or (pages_list is not None and Path(pages_list).is_file())  # (it had pages before)
         if not renderer.pages and not emptied:
             return None
         message_pages = {mid: spec.path for spec in renderer.pages for mid in spec.message_ids}

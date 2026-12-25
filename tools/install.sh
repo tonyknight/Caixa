@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install what Caixa needs, from a checkout of this repository.
 #
-#   ./tools/install.sh                 Caixa, Chattr and the tools they use
+#   ./tools/install.sh                 Caixa, Chattr, qfoto and the tools they use
 #   ./tools/install.sh --dev           also the test tools and the window's Node packages
 #   ./tools/install.sh --help          every option
 #
@@ -10,7 +10,7 @@
 #      Tesseract (with its languages) and Ghostscript (Homebrew on a Mac, apt on Debian or Ubuntu;
 #      elsewhere it says what to install);
 #   2. makes a Python virtual environment (.venv) if there is none;
-#   3. installs Chattr and then Caixa into it, from this checkout (Chattr must come from
+#   3. installs Chattr, qfoto and then Caixa into it, from this checkout (Chattr must come from
 #      tools/chattr: an unrelated project of that name is on PyPI);
 #   4. with --dev, the test tools and the window's Node packages (pnpm);
 #   5. checks the result: `caixa --version` and `caixa doctor`.
@@ -153,15 +153,15 @@ else
 fi
 PIP="$VENV/bin/python -m pip"
 
-# --- 3. Chattr, then Caixa ----------------------------------------------------------------------
+# --- 3. Chattr and qfoto, then Caixa ------------------------------------------------------------
 
-say "Chattr and Caixa"
+say "Chattr, qfoto and Caixa"
 EXTRAS="ocr"
 [ "$DEV" -eq 1 ] && EXTRAS="ocr,dev"
 # shellcheck disable=SC2086  # ($PIP is a command and its argument)
 run $PIP install --upgrade pip
 # shellcheck disable=SC2086
-run $PIP install -e "$ROOT/tools/chattr" -e "$ROOT[$EXTRAS]"
+run $PIP install -e "$ROOT/tools/chattr" -e "$ROOT/tools/qfoto" -e "$ROOT[$EXTRAS]"
 
 # --- 4. For development: the window's packages --------------------------------------------------
 

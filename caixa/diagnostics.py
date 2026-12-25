@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 PROGRAMS = (
     ("ffmpeg", "voicemail transcription"),
     ("whisper-cli", "voicemail transcription"),
-    ("exiftool", "dates and places in photos and videos (optional)"),
+    ("exiftool", "importing photos; dates and places in social pictures and videos"),
     ("ocrmypdf", "making scanned PDFs searchable (brew install ocrmypdf)"),
     ("tesseract", "making scanned PDFs searchable (comes with ocrmypdf)"),
     ("gs", "OCR of some PDFs (Ghostscript, comes with ocrmypdf; optional)"),
@@ -79,7 +79,7 @@ def _collectors(service: "Service") -> list[str]:
         lines.append(
             f"{', '.join(registry.fallbacks)}: not in this install's records, loaded all the same; "
             "install again to bring them up to date (./tools/install.sh, or "
-            'pip install -e tools/chattr -e ".[ocr]")'
+            'pip install -e tools/chattr -e tools/qfoto -e ".[ocr]")'
         )
     lines += [f"could not load {problem}" for problem in registry.problems]
     return lines

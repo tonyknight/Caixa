@@ -9,6 +9,8 @@ it outlives a reset and applies again at the next import:
 - `subcategories`: the subcategories made under the categories (each with its `category` and its
   `path` of names from the top, two at most), and `placed`: the path of the subcategory each person
   is in, within their category;
+- `faces`: the face chosen for a person: the first 16 characters of its photo's fingerprint (`photo`) and
+  the `name` it has there, or `null` where their initials are wanted;
 - `removed`: the people (`person`, by name) and identifiers (`identifier`, with the `service`
   it is on) taken out of the box. Their one-to-one conversations are not imported again;
 - `mail`: what the owner decided about mail: the senders `kept` when cleaning (their mail is never
@@ -55,6 +57,7 @@ def load(box: Box) -> dict[str, Any]:
         "categories": {},
         "subcategories": [],
         "placed": {},
+        "faces": {},
         "removed": [],
         "mail": _mail({}),
     }
@@ -92,8 +95,14 @@ def load(box: Box) -> dict[str, Any]:
         for k, v in (data.get("placed") or {}).items()
         if isinstance(v, list) and v
     }
+    faces = {
+        str(k): {"photo": str(v["photo"]), "name": str(v["name"])} if v else None
+        for k, v in (data.get("faces") or {}).items()
+        if v is None or (isinstance(v, dict) and v.get("photo") and v.get("name"))
+    }
     return {
         "schema": SCHEMA,
+        "faces": faces,
         "names": names,
         "categories": categories,
         "subcategories": subcategories,
@@ -242,6 +251,11 @@ def apply(box: Box, master: Master, force: bool = False) -> int:
                 except ValueError:
                     sub = None
             master.set_category([person], category, sub)
+    chosen = master.faces()
+    for name, face in data["faces"].items():
+        person = master.add_person(name)
+        if person not in chosen:
+            master.choose_face(person, (face["photo"], face["name"]) if face else None)
     master.commit()
     return learned
 
@@ -272,13 +286,18 @@ def save(box: Box, master: Master) -> None:
         for p in sorted(master.people(), key=lambda p: p.name.casefold())
         if (sub := master.subcategory(p.id)) is not None
     }
+    data["faces"] = {
+        people[person].name: {"photo": face[0], "name": face[1]} if face else None
+        for person, face in master.faces().items()
+        if person in people
+    }
     _write(box, data)
 
 
 def forget_names(box: Box) -> None:
-    """Drop the names and categories (the removed list stays)."""
+    """Drop the names, the categories and the faces chosen (the removed list stays)."""
     data = load(box)
-    data["names"], data["categories"], data["placed"] = [], {}, {}
+    data["names"], data["categories"], data["placed"], data["faces"] = [], {}, {}, {}
     _write(box, data)
 
 
