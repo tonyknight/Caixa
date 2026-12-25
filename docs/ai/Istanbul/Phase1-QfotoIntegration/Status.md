@@ -6,10 +6,9 @@
 
 Photos in Caixa: import them through qfoto into the box, lead from the box to the gallery and back, match the people in them to identities, and give identities their photos and their face
 
-## In progress (1)
+## In progress (0)
 
-- **20261225-04-bringing-in-an-existing-library-whole** Bringing in an existing library whole [high]
-  - checkboxes: 2/7
+_No tickets in progress._
 
 ## Blocked (6)
 
@@ -22,7 +21,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 - **20261225-12-choose-another-face** Choose another face [medium]
   - depends on: 20261225-11-faces-in-place-of-initials (not yet marked blocked)
 - **20261225-13-every-mode-end-to-end** Every mode, end to end [high]
-  - depends on: 20261225-04-bringing-in-an-existing-library-whole, 20261225-05-the-gallery-in-caixa-s-window, 20261225-06-the-left-bar-the-dashboard-card-and-the-way-back, 20261225-07-scan-rebuild-and-maps-in-settings, 20261225-10-a-box-with-only-photos, 20261225-12-choose-another-face (not yet marked blocked)
+  - depends on: 20261225-05-the-gallery-in-caixa-s-window, 20261225-06-the-left-bar-the-dashboard-card-and-the-way-back, 20261225-07-scan-rebuild-and-maps-in-settings, 20261225-10-a-box-with-only-photos, 20261225-12-choose-another-face (not yet marked blocked)
 - **20261225-14-documentation-testing-guide-and-completion-report** Documentation, testing guide and completion report [medium]
   - depends on: 20261225-13-every-mode-end-to-end (not yet marked blocked)
 
@@ -33,13 +32,14 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 - **20261225-08-names-in-photos-become-identities** Names in photos become identities [high]
 - **20261225-07-scan-rebuild-and-maps-in-settings** Scan, rebuild and maps in Settings [medium]
 
-## Recently completed (last 3 of 3)
+## Recently completed (last 4 of 4)
 
 - **20261225-01-qfoto-comes-with-caixa** qfoto comes with Caixa (closed 2026-12-25)
 - **20261225-02-the-photos-importer** The Photos importer (closed 2026-12-25)
 - **20261225-03-undo-of-a-photo-import** Undo of a photo import (closed 2026-12-25)
+- **20261225-04-bringing-in-an-existing-library-whole** Bringing in an existing library whole (closed 2026-12-25)
 
 ## Stats
 
-- Total: 14 tickets · 3 done · 10 todo · 1 in-progress · 0 blocked
+- Total: 14 tickets · 4 done · 10 todo · 0 in-progress · 0 blocked
 - By type: 14 feature

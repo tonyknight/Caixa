@@ -3,10 +3,10 @@ id: 20261225-04-bringing-in-an-existing-library-whole
 title: Bringing in an existing library whole
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,11 +19,11 @@ Pointed at a folder with a qfoto library, Caixa brings it into the box as it is.
 
 ## Acceptance criteria
 
-- [ ] The preview recognizes the library and says what comes with it and how much room it takes.
-- [ ] Copy: every file is checked; albums, smart albums, thumbnails, faces and maps are there; no photo is read again by qfoto.
-- [ ] Move: an original goes only once its copy is checked, or the folder is renamed on the same disk.
-- [ ] A library in use is refused with the reason; interrupted, it goes on where it stopped or leaves the box as it was.
-- [ ] A box that has photos takes the library in as a folder of photos, and the preview says that its albums stay behind.
+- [x] The preview recognizes the library and says what comes with it and how much room it takes.
+- [x] Copy: every file is checked; albums, smart albums, thumbnails, faces and maps are there; no photo is read again by qfoto.
+- [x] Move: an original goes only once its copy is checked, or the folder is renamed on the same disk.
+- [x] A library in use is refused with the reason; interrupted, it goes on where it stopped or leaves the box as it was.
+- [x] A box that has photos takes the library in as a folder of photos, and the preview says that its albums stay behind.
 
 ## Context
 
@@ -35,7 +35,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: qfoto copies a library whole
@@ -63,10 +63,22 @@ Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_library.py tes
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Pointed at a folder with a qfoto library, and with no photos in the box yet, Caixa brings it in as it is: photos, albums, smart albums, thumbnails, faces and maps, every file checked, none read again. The preview says what comes along and the room it takes. A move renames the folder on the same disk, or deletes each original after its copy was checked. In a box that has photos it is taken in as a folder of photos, and the preview says that its albums stay behind.
+- **Files:** in qfoto `copying.py` (new), `keeping.py`, `library.py`, `commands.py` and the guide; in Caixa `collectors/photos.py`, `photos/__init__.py`; tests in both.
+- **Errors:** The first version compared originals with their copies after the gallery had been drawn anew, and so left `index.html` behind in a move; what was checked is now noted before. Hidden files outside `.qfoto` are not copied (qfoto looks at none), so a move to another disk leaves them where they were; the guide's text says "hidden files" nowhere else, the module does.
+- **Verify:** qfoto copying, keeping, documents 24 passed; photos library, import and undo 25 passed; types as before in both.
+
+## Review
+
+2026-12-25. Reviewed T01 and T02 against D5, R4 and the acceptance criteria.
+
+- The settings are copied last, so a copy that was stopped is never taken for a library; another folder cannot come into it by mistake, and the message says how to go on.
+- That nothing is read again is tested on the rows themselves: the moment each photo was read is the source's.
+- The source is held by qfoto's own lock while it is copied; one in use is refused in the preview already.
+- Undo takes a whole library out again, also one that was stopped, and leaves what a person put there since.
+- Minor: a move of a library stopped before anything was deleted is barred from undo all the same. Running it again goes on.
+
+**Verdict: clean.** (one minor, on the safe side)
 
 ## Notes
 
