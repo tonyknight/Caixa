@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import inspect
 import json
+import json
 import os
 import re
 import shutil
@@ -13,6 +14,7 @@ import sys
 import threading
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import pytest
 from photo_family import Family
@@ -122,6 +124,35 @@ def test_a_dry_run_says_when_each_photo_was_taken(tmp_path: Path, family: Family
         one.taken[:19] for one in new
     }
     assert all(one.destination.startswith("Undated/") == (one.taken == "") for one in new)
+
+
+def test_another_program_serves_the_gallery(root: Path, tmp_path: Path) -> None:
+    assert commands.gallery_page(tmp_path, "http://127.0.0.1:1/") is None
+    page = commands.gallery_page(root, "http://127.0.0.1:1234/box/Photos/", "/box/changes")
+    assert page is not None and page.file == "index.html"
+    assert b'<meta name="qfoto-changes" content="/box/changes">' in page.body
+    assert b"qfoto-served" not in page.body  # links out of the Master Folder lead somewhere there
+    policy = dict(part.strip().split(" ", 1) for part in page.policy.split(";"))
+    here = "http://127.0.0.1:1234/box/Photos/.qfoto"
+    assert policy["script-src"].split() == [f"{here}/gallery/", f"{here}/map-cache/"]
+    assert policy["default-src"] == "'none'" and "unsafe" not in page.policy
+    still = commands.gallery_page(root, "http://127.0.0.1:1234/box/Photos/")
+    assert still is not None and still.body == (root / "index.html").read_bytes()
+
+    def ask(**asked: object) -> tuple[int, dict[str, Any]]:
+        return commands.change_albums(root, json.dumps(asked).encode())
+
+    before = commands.about(root)
+    status, said = ask(do="make", kind="smart", name="From Caixa", query="date:2019")
+    assert status == 200 and said["made"][0] == "smart"
+    assert commands.about(root).smart_albums == before.smart_albums + 1
+    assert ask(do="make", kind="smart", name="From Caixa", query="date:2019")[0] == 409
+    assert ask(do="burn")[0] == 400 and commands.change_albums(root, b"no JSON")[0] == 400
+    assert ask(do="remove", one=said["made"])[0] == 200
+    with Library.open(root):
+        status, said = ask(do="make", kind="album", name="Another")
+        assert status == 409 and "Another qfoto" in said["wrong"]
+    assert commands.about(root) == before
 
 
 def test_who_is_in_the_photos(root: Path) -> None:

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from qfoto import copying, exiftool, index, intake, keeping, streets, thumbnails
+from qfoto import copying, exiftool, index, intake, keeping, serve, streets, thumbnails
 from qfoto import people as people_file
 from qfoto import rebuild as again
 from qfoto import scan as scanning
@@ -30,9 +30,9 @@ from qfoto.scan import Report
 from qfoto.serve import Server
 
 __all__ = [
-    "About", "Back", "Busy", "Copied", "Face", "Outcome", "Person", "Photo", "QfotoError", "Report", "Result",
-    "Server", "Someone", "about", "came_in", "copy_library", "keep", "maps", "people", "photos_of", "put_back", "rebuild",
-    "scan", "take_in", "write_people",
+    "About", "Back", "Busy", "Copied", "Face", "Outcome", "Page", "Person", "Photo", "QfotoError", "Report",
+    "Result", "Server", "Someone", "about", "change_albums", "came_in", "copy_library", "gallery_page",
+    "keep", "maps", "people", "photos_of", "put_back", "rebuild", "scan", "take_in", "write_people",
 ]  # fmt: skip
 
 Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
@@ -171,6 +171,37 @@ def copy_library(
         progress=progress,
         cancelled=cancelled,
     )
+
+
+# --- the gallery, served by another program ---
+
+
+@dataclass(frozen=True)
+class Page:
+    """The gallery's page, as it is to be sent."""
+
+    file: str  # which of the Master Folder it is: `index.html`, or `qfoto.html`
+    body: bytes
+    policy: str  # its Content-Security-Policy; without one like it the page goes on working
+
+
+def gallery_page(root: Path | str, address: str, changes: str | None = None) -> Page | None:
+    """The gallery's page for a program that serves the Master Folder at `address`, such as
+    `http://127.0.0.1:8000/photos/`; None when there is no gallery yet. `changes` is where that program
+    takes changes of albums, which it hands to `change_albums`; without it nothing can be changed.
+    """
+    root = Path(root)
+    page = index.page(root)
+    if page is None:
+        return None
+    return Page(page.name, serve.marked(page, changes), serve.policy(address))
+
+
+def change_albums(root: Path | str, asked: bytes) -> tuple[int, dict[str, Any]]:
+    """Do what the gallery asked in the body of its request. Gives the status and the JSON to answer
+    with. That the request came from the gallery's own page is the caller's to make sure of; and one
+    at a time, or the others are told that the library is in use."""
+    return serve.changed(Path(root), asked)
 
 
 # --- an undo ---

@@ -18,6 +18,7 @@ import sqlite3
 import stat
 import sys
 import threading
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -86,6 +87,27 @@ class Server(ThreadingHTTPServer):
             super().handle_error(request, client_address)  # type: ignore[arg-type]
 
 
+def marked(page: Path, changes: str | None, alone: bool = False) -> bytes:
+    """The gallery's page, told that it is served: where it can ask for changes of albums, and whether
+    the photos are served alone, so that links out of the Master Folder lead nowhere."""
+    marks = '<meta name="qfoto-served" content="yes">\n' if alone else ""
+    if changes is not None:
+        marks += f'<meta name="qfoto-changes" content="{escape(changes)}">\n'
+    return page.read_bytes().replace(b"</head>", marks.encode() + b"</head>", 1)
+
+
+def policy(address: str) -> str:
+    """The Content-Security-Policy of the gallery's page, when the Master Folder is served at `address`,
+    which ends in `/`: qfoto's own scripts and styles, and files of the same address."""
+    here = f"{address}{FOLDER}"
+    own = f"{here}/gallery/"
+    return (
+        f"default-src 'none'; script-src {own} {here}/map-cache/; style-src {own}; img-src 'self';"
+        " media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';"
+        " frame-ancestors 'none'"
+    )
+
+
 def _made_ready(root: Path, read_only: bool) -> Path:
     """The library's folder, once its gallery is there and, unless read-only, of this version."""
     try:
@@ -138,7 +160,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(411, "It does not say how long it is.")
         if int(length) > LARGEST:
             return self._refuse(413, "This is too much at once.")
-        self._answer(*_changed(self.server, self.rfile.read(int(length))))
+        body = self.rfile.read(int(length))
+        with self.server.changing:
+            said = changed(self.server.root, body)
+        self._answer(*said)
 
     # --- who is asking ---
 
@@ -184,22 +209,15 @@ class Handler(BaseHTTPRequestHandler):
         path = index.page(self.server.root)
         if path is None:
             return self._refuse(404, "The gallery is gone. Make it again with: qfoto scan")
-        body = path.read_bytes()
-        marks = '<meta name="qfoto-served" content="yes">\n'
-        if not self.server.read_only:
-            marks += f'<meta name="qfoto-changes" content="{CHANGES}">\n'
-        body = body.replace(b"</head>", marks.encode() + b"</head>", 1)
+        address = f"http://{self.headers['Host'].lower()}/"
+        body = marked(path, None if self.server.read_only else CHANGES, alone=True)
         mark = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
         if self._has(mark):
             return self._begin(304, ETag=mark, Cache_Control="no-cache")
-        here = f"http://{self.headers['Host'].lower()}/{FOLDER}"
-        own = f"{here}/gallery/"
-        policy = (
-            f"default-src 'none'; script-src {own} {here}/map-cache/; style-src {own}; img-src 'self';"
-            " media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';"
-            " frame-ancestors 'none'"
-        )
-        about = {"Content_Security_Policy": policy, "Cross_Origin_Opener_Policy": "same-origin"}
+        about = {
+            "Content_Security_Policy": policy(address),
+            "Cross_Origin_Opener_Policy": "same-origin",
+        }
         html = "text/html; charset=utf-8"
         self._send(200, body, Content_Type=html, ETag=mark, Cache_Control="no-cache", **about)
 
@@ -297,11 +315,11 @@ def _media(path: Path) -> str | None:
 # --- changing albums ---
 
 
-def _changed(server: Server, body: bytes) -> tuple[int, dict[str, Any]]:
+def changed(root: Path, body: bytes) -> tuple[int, dict[str, Any]]:
     """Do what the gallery asks, and answer with all the albums as they are then."""
     try:
         asked = _Asked(json.loads(body))
-        with server.changing, Library.open(server.root) as library:
+        with Library.open(root) as library:
             said = _change(library, asked)
             said["albums"], said["mark"] = index.all_albums(library)
         return 200, said

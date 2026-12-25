@@ -136,6 +136,9 @@ nothing.
 | `copy_library(source, root, move=False, dry_run=False)` | brings a whole library to a folder with nothing in it: photos, albums, thumbnails, faces and maps, each file checked and none read again. With `move` the folder is renamed, or, to another disk, each original deleted once its copy is checked | `Copied` |
 | `keep(root, folder)`, `came_in(root, folder)`, `put_back(root, folder)` | for a program with an undo: see below | how many photos, the last two |
 
+| `gallery_page(root, address, changes=None)` | the gallery's page, for a program that serves the folder itself: see below | `Page`, or `None` |
+| `change_albums(root, asked)` | does what the gallery asked in the body of its request | the status and the JSON to answer with |
+
 **The long ones,** `take_in`, `copy_library`, `scan`, `rebuild` and `maps`, also take:
 
 - `workers`: how many photos to work on at once. Left out, one for each processor core but one.
@@ -146,6 +149,17 @@ nothing.
 
 **Settings** are for a new library, and are ignored when there is one: `time_zone` (for videos that say
 their time only in UTC), `month_language`, and the others that `.qfoto/library.yaml` lists.
+
+**Serving the gallery from another program.** The files of the Master Folder are served as they are, but for
+two: the page, and changes of albums.
+
+- `gallery_page` gives `file` (`index.html` or `qfoto.html`), the `body` to send for it and the `policy` for
+  its `Content-Security-Policy`: scripts come from `.qfoto/gallery/` and `.qfoto/map-cache/` and nowhere else.
+  `address` is where the Master Folder is served, with a `/` at its end.
+- With `changes`, an address of that program, albums and smart albums can be made and changed. The gallery
+  sends a `POST` with JSON there, and the program hands its body to `change_albums`, one at a time. It makes
+  sure first that its own page sent it (`Origin`, and `Host` too, for a program on this computer).
+- Of `.qfoto` the gallery needs `gallery`, `thumbs`, `faces` and `map-cache`. The rest is nobody's to see.
 
 **A library that was stopped on its way** has `.qfoto/copied.json` and no `.qfoto/library.yaml`. Nothing else
 can be taken into that folder until the same library has come whole, or `put_back` has taken it out.
