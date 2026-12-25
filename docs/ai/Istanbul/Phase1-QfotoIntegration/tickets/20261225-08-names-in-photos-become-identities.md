@@ -56,7 +56,7 @@ Current task: T01
 
 **Verify:** `pytest -q tests/test_photos_people.py tests/test_identities_schema.py`
 
-- [ ] done
+- [x] done
 
 ### T03: It happens at each import and each change to people
 

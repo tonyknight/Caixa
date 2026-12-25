@@ -544,6 +544,33 @@ CREATE INDEX IF NOT EXISTS document_runs_by_stage ON document_runs (stage, item_
 CREATE INDEX IF NOT EXISTS documents_by_status ON documents (ocr_status, ai_status, processing_status);
 """
 
+# Version 12: the people in the box's photos (Phase1-QfotoIntegration, D9) are found names, so
+# `found_names.source` gains `photo_person`. The table is made again as SQLite's own procedure has it:
+# with foreign keys off (dropping it would else empty what refers to it), all of it or nothing.
+MIGRATION_12 = """
+PRAGMA foreign_keys = OFF;
+BEGIN;
+CREATE TABLE found_names_12 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    normalized TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('author', 'filename_tag', 'photo_tag', 'video_tag',
+        'handle', 'friend', 'follower', 'photo_person')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'matched', 'tag')),
+    person_id INTEGER REFERENCES people (id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    UNIQUE (source, normalized)
+);
+INSERT INTO found_names_12 (id, name, normalized, source, status, person_id, created_at, decided_at)
+    SELECT id, name, normalized, source, status, person_id, created_at, decided_at FROM found_names;
+DROP TABLE found_names;
+ALTER TABLE found_names_12 RENAME TO found_names;
+CREATE INDEX found_names_by_status ON found_names (status, source);
+COMMIT;
+PRAGMA foreign_keys = ON;
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -556,6 +583,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (9, MIGRATION_9),
     (10, MIGRATION_10),
     (11, MIGRATION_11),
+    (12, MIGRATION_12),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
 MIN_READ_VERSION = 10

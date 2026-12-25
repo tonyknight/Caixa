@@ -15,7 +15,7 @@ from photo_family import Family
 
 from caixa.box import Box
 from caixa.dashboard import overview
-from caixa.photos import pages
+from caixa.photos import pages, people
 from caixa.service import Service
 from fixtures import family
 from social_family import SocialFamily
@@ -101,10 +101,9 @@ def test_the_gallery_leads_back_to_the_box(service: Service, some: Path, tmp_pat
     root = tmp_path / "Box" / "Photos"
     commands.take_in(root, some)
     commands.write_people(root, [commands.Person("Ana Silva", ("Ana",))], commands.Back("Elsewhere", "../old.html"))
-    pages.lead_back(Box.open(tmp_path / "Box"))
-    people, back = commands.read_people(root)
-    assert back == commands.Back("Our box", "../index.html")
-    assert people == (commands.Person("Ana Silva", ("Ana",)),)  # who is who stays
+    people.take(Box.open(tmp_path / "Box"))
+    people.write(Box.open(tmp_path / "Box"))
+    assert commands.read_people(root)[1] == commands.Back("Our box", "../index.html")
     said = " ".join(f.read_text(encoding="utf-8") for f in (root / ".qfoto/gallery").rglob("*.js") if f.stat().st_size < 1 << 20)
     assert json.dumps("../index.html") in said and "Our box" in said
 

@@ -35,6 +35,10 @@ CONNECTIONS = ("friend", "follower")
 #: The service a matched name is kept under, as one of the identity's names (or usernames).
 _SERVICE = {"friend": "facebook", "follower": "instagram"}
 
+#: Names of people in the box's photos (`caixa.photos.people`): the source of the found name, and the
+#: service it is kept under as one of the identity's names.
+PHOTOS = "photo_person"
+
 #: Company suffixes set aside when comparing names, folded and without dots.
 SUFFIXES = {"sa", "lda", "ltd", "ltda", "inc", "llc", "na", "gmbh", "plc", "co", "corp"}
 
@@ -58,6 +62,24 @@ def _without_suffix(name: str) -> tuple[list[str], Optional[str]]:
 def _close(one: list[str], other: list[str]) -> bool:
     short, long = (one, other) if len(one) <= len(other) else (other, one)
     return bool(short) and all(any(w.startswith(s) for w in long) for s in short)
+
+
+def only_in_photos(master: Master) -> set[int]:
+    """The identities made for a name in the photos that nothing else in the box speaks of, and nobody
+    has touched but to sort them."""
+    return {
+        int(row[0])
+        for row in master.connection.execute(
+            "SELECT p.id FROM people p WHERE p.is_owner = 0 "
+            "AND p.id IN (SELECT person_id FROM found_names WHERE source = ?1) "
+            "AND p.id NOT IN (SELECT person_id FROM found_names WHERE source <> ?1 AND person_id IS NOT NULL) "
+            "AND p.id NOT IN (SELECT person_id FROM aliases WHERE source = 'human' OR service IS NOT ?1) "
+            "AND p.id NOT IN (SELECT person_id FROM authors WHERE person_id IS NOT NULL) "
+            "AND p.id NOT IN (SELECT home_person_id FROM mail_threads WHERE home_person_id IS NOT NULL) "
+            "AND NOT EXISTS (SELECT 1 FROM item_people i WHERE i.person_id = p.id)",
+            (PHOTOS,),
+        )
+    }
 
 
 def _identities(master: Master) -> list[dict[str, Any]]:
@@ -386,4 +408,7 @@ def decide_tag(master: Master, found_id: int) -> None:
     )
 
 
-__all__ = ["CONNECTIONS", "SUFFIXES", "decide_match", "decide_new", "decide_tag", "decide_undo", "list_names"]
+__all__ = [
+    "CONNECTIONS", "PHOTOS", "SUFFIXES", "decide_match", "decide_new", "decide_tag", "decide_undo",
+    "list_names", "only_in_photos",
+]  # fmt: skip

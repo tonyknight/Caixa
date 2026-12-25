@@ -57,6 +57,7 @@ from caixa.mail import index as mail_index
 from caixa.mail import records as mail_records
 from caixa.mail import senders as mail_senders
 from caixa.mail import write as mail_write
+from caixa.photos import people as people_in_photos
 from caixa.state import State
 
 PathLike = Union[str, Path]
@@ -419,6 +420,10 @@ class Service:
             )
         self.close()
         done = reset_box(box, forget_names=forget_names)
+        if photos.there(box):  # (the library stays, and with it who is in the photos)
+            if forget_names:
+                people_in_photos.forget(box)
+            self._index_follows_photos(box, lambda step: None)
         self._attach(box)
         self._announce("box.reset", {"removed": done.removed})
         return {"removed": done.removed, "left": done.left, "names_kept": done.names_kept}
@@ -1081,8 +1086,11 @@ class Service:
             waiting = box.pending()
             result = self._execute_job(box, job, progress)
             box.take_pending(waiting)
-            return result
-        return self._execute_job(box, job, progress)
+        else:
+            result = self._execute_job(box, job, progress)
+        if job["kind"] not in ("photos-scan", "photos-rebuild", "photos-maps"):  # (they saw to it)
+            people_in_photos.follow(box)
+        return result
 
     def _execute_job(
         self, box: Box, job: dict[str, Any], progress: Callable[[Progress], None]
@@ -1352,9 +1360,8 @@ class Service:
         left bar the other pages carry) says how many photos there are."""
         from caixa.documents.pages import small_index
         from caixa.documents.view import chattrs_index
-        from caixa.photos.pages import lead_back
-
-        lead_back(box)
+        people_in_photos.take(box)
+        people_in_photos.write(box)
         if chattrs_index(box):
             for aware in self._people_aware():
                 aware.refresh(box, progress, "index")
@@ -3346,6 +3353,8 @@ class Service:
 
     def _redrawn(self, scope: str) -> dict[str, Any]:
         """A change's reply: the job drawing it (none while it waits), and what is waiting."""
+        if scope == "pages":  # who is who changed, not only who is in which category
+            people_in_photos.follow(self._require_box())
         job = self._redraw(scope)
         return {"job": job, "pending": self._require_box().pending()}
 

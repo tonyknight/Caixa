@@ -1,5 +1,5 @@
 """The box's photos on the box's own pages (Phase1-QfotoIntegration, D12, D13): their entry in the left
-bar, their card on the dashboard, and the gallery's way back to the box.
+bar and their card on the dashboard. (The gallery's way back to the box is `caixa.photos.people`'s.)
 
 The gallery is qfoto's. What is said here comes from `qfoto.commands.about`; without qfoto, or with a
 library it cannot read, the entry stays, as the gallery opens all the same, and says no numbers.
@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from qfoto.commands import About
 
 NAME = "Photos"
-INDEX = "../index.html"  # the box's, as the gallery links to it
 
 
 def about(box: Box) -> Optional["About"]:
@@ -86,16 +85,4 @@ def source(box: Box) -> Optional[dict[str, Any]]:
     }  # fmt: skip
 
 
-def lead_back(box: Box) -> None:
-    """The gallery's way back leads to the box. Who is who in the photos stays as it is said there."""
-    if not photos.there(box) or requirements.missing(["qfoto"]):
-        return
-    from qfoto import commands
-
-    people, before = commands.read_people(photos.root(box))
-    back = commands.Back(box.name, INDEX)
-    if before != back:
-        commands.write_people(photos.root(box), people, back)
-
-
-__all__ = ["about", "gallery", "lead_back", "links", "source"]
+__all__ = ["about", "gallery", "links", "source"]
