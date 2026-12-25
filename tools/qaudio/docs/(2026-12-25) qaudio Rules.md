@@ -215,7 +215,12 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - A song counts as played in its album when the one before or after it in the queue is of the same album, and the queue is not shuffled.
 - Played alone, or mixed with others, a song is turned up or down to the vault's `loudness`, -18 LUFS; never so far up that its loudest sample would come within a decibel of being cut. An album played in its order is turned up or down as a
   whole, so that its quiet songs stay quiet.
-- From the folder a page can only turn down: songs quieter than the setting are played as they are.
+- From the folder a page can only turn down: songs quieter than the setting are played as they are. With the service they are turned up too, as far as the loudest sample allows; an album as far as the
+  loudest of all its songs does.
+- **Joins.** The next song is made ready while one plays, and is started a hair before the end. With the service, a song that follows another of the same album, in the album's order or not, begins at the very
+  sample after the last: both are decoded, a second after the first began, and the decoded sound takes over from the player at the sample it is at. So nothing waits for it. It needs about 100 MB of
+  memory for every five minutes; songs of fifteen minutes or more, episodes, and what is played at another speed are joined as from the folder. Sound is given out with 44,100 samples a second, as CDs have; songs
+  of another rate are a sample or two off at a join.
 
 ## 12. Playlists
 

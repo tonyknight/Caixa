@@ -397,7 +397,9 @@
       const song = this.song(item);
       if (!song) return song;
       const { store, row } = song;
-      return { src: store.sound(row), length: store.length[row], gain: store.gain(row, this.inAlbum(item)), from: store.speech ? store.place[row] : 0 };
+      const together = this.inAlbum(item);
+      const joins = together && store.album[row] >= 0 && !store.speech ? `${store.folder ?? ""}/${store.album[row]}` : null; // to the next with the same
+      return { src: store.sound(row), length: store.length[row], gain: store.gain(row, together), from: store.speech ? store.place[row] : 0, joins };
     }
 
     /** Play these, from one of them; `shuffled`, in an order of chance. */

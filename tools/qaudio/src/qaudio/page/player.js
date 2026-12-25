@@ -28,6 +28,7 @@
         audio.addEventListener("error", () => this.broken(audio));
         return audio;
       });
+      this.exact = qaudio.served ? new qaudio.Exact([...this.pair], () => this.even()) : null; // (a browser lets no page read files from a folder)
     }
 
     get audio() {
@@ -39,7 +40,7 @@
     }
 
     get time() {
-      return this.audio.currentTime || 0;
+      return this.exact?.time ?? (this.audio.currentTime || 0);
     }
 
     get length() {
@@ -59,6 +60,7 @@
       const { audio } = this;
       this.wake();
       this.forget();
+      this.exact?.stop();
       this.item = item;
       this.wanted = true;
       this.put(audio, item);
@@ -69,6 +71,7 @@
     /** Have something at hand without playing it, as when the page is opened again. */
     show(item) {
       this.forget();
+      this.exact?.stop();
       this.item = item;
       this.wanted = false;
       this.audio.preload = "metadata";
@@ -79,6 +82,7 @@
 
     pause() {
       this.wanted = false;
+      this.exact?.pause();
       for (const audio of this.pair) audio.pause();
       this.ask.changed();
     }
@@ -87,6 +91,7 @@
       if (!this.item) return;
       this.wake();
       this.wanted = true;
+      this.exact?.resume();
       this.start(this.audio);
       this.ask.changed();
     }
@@ -98,7 +103,9 @@
 
     seek(time) {
       if (!this.item) return;
-      this.audio.currentTime = Math.max(0, Math.min(time, this.length ? this.length - 0.05 : time));
+      const at = Math.max(0, Math.min(time, this.length ? this.length - 0.05 : time));
+      this.audio.currentTime = at;
+      this.exact?.seek(at);
       this.watch();
       this.ask.changed();
     }
@@ -106,6 +113,7 @@
     stop() {
       this.pause();
       this.forget();
+      this.exact?.stop();
       this.item = null;
       this.audio.removeAttribute("src");
       this.audio.load();
@@ -119,14 +127,19 @@
 
     /** How loud each one is: the listener's choice, and what makes it as loud as the others. */
     even() {
-      const [now, next] = this.pair;
-      now.volume = Math.min(1, this.volume * (this.item?.gain ?? 1));
-      if (this.following) next.volume = Math.min(1, this.volume * (this.following.gain ?? 1));
+      this.pair.forEach((audio, k) => {
+        const item = k ? this.following : this.item;
+        if (k && !item) return; // (its last hundredth of a second is still heard)
+        if (!this.exact?.level(audio, item, this.volume)) audio.volume = Math.min(1, this.volume * (item?.gain ?? 1));
+      });
     }
 
     setSpeed(speed) {
+      if (speed === this.speed) return; // (said again for each song)
       this.speed = speed;
+      this.exact?.stop();
       for (const audio of this.pair) audio.playbackRate = audio.defaultPlaybackRate = speed;
+      this.even();
       this.watch();
     }
 
@@ -142,6 +155,7 @@
 
     /** Some browsers let only a player that was touched by a click play later without one. */
     wake() {
+      this.exact?.wake();
       if (this.woken) return;
       this.woken = true;
       this.pair[1].load();
@@ -149,7 +163,7 @@
 
     put(audio, item) {
       audio.src = item.src;
-      audio.volume = Math.min(1, this.volume * (item.gain ?? 1));
+      this.even();
       audio.playbackRate = audio.defaultPlaybackRate = this.speed;
       audio.load();
       if (item.from) audio.currentTime = item.from;
@@ -168,6 +182,7 @@
     forget() {
       clearTimeout(this.timer);
       if (!this.following) return;
+      this.exact?.forget();
       this.following = null;
       this.pair[1].pause();
       this.pair[1].removeAttribute("src");
@@ -179,13 +194,14 @@
       clearTimeout(this.timer);
       if (!this.item || !this.wanted) return;
       const { audio } = this;
-      const left = (this.length - audio.currentTime) / this.speed;
+      const left = (this.length - this.time) / this.speed;
       if (!Number.isFinite(audio.duration) || audio.paused || audio.readyState < 3 || audio.seeking) {
         this.timer = setTimeout(() => this.watch(), 100);
         return;
       }
       this.prepare();
-      if (left > 0.06) this.timer = setTimeout(() => this.watch(), Math.min(1000, (left - 0.05) * 1000));
+      const soon = this.exact?.look(audio, this.item, this.following, left);
+      if (left > 0.06) this.timer = setTimeout(() => this.watch(), Math.min(soon ? 100 : 1000, (left - 0.05) * 1000));
       else this.turn(left);
     }
 
@@ -214,6 +230,8 @@
       this.pair = [after, before];
       this.item = this.following;
       this.following = null;
+      this.exact?.went(this.item);
+      this.even();
       this.ask.went(this.item);
       if (after.error) return this.broken(after);
       this.start(after);
@@ -225,6 +243,7 @@
       if (!this.following) this.prepare();
       if (this.following) return this.swap();
       this.wanted = false;
+      this.exact?.ended();
       this.ask.changed();
       this.ask.ended();
     }
@@ -232,6 +251,7 @@
     broken(audio) {
       if (!audio.getAttribute("src")) return; // it was emptied
       if (audio !== this.audio) return; // it is told of when it is its turn
+      this.exact?.stop();
       const [item, wanted] = [this.item, this.wanted];
       this.wanted = false;
       this.ask.changed();
