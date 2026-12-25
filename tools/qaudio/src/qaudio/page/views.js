@@ -106,6 +106,22 @@
       return { title: title[one], blocks };
     },
 
+    /** What a query finds. */
+    found(page, store, state) {
+      if (!store.whole) return page.waiting("Search");
+      let rows;
+      try {
+        rows = page.search.find(qaudio.query.parse(state.q));
+      } catch (error) {
+        if (!(error instanceof qaudio.QueryError)) throw error;
+        return { title: "Search", blocks: [heading("Search"), make("div.nothing", { role: "alert" }, make("p", {}, error.message))] };
+      }
+      const recordings = store.said.words.recording;
+      const blocks = [heading("Search", qaudio.count(rows.length, recordings), rows.length && qaudio.long(sum(store, rows)))];
+      if (rows.length) blocks.push(playing(page, store, rows), new qaudio.List(page, store, rows, { columns: store.said.columns, name: capital(recordings[1]) }));
+      return { title: "Search", blocks };
+    },
+
     /** A lasting link: the recording where it belongs. */
     recording(page, store, state) {
       if (!store.whole) return page.waiting("");
@@ -121,6 +137,7 @@
   /** The view an address asks for, or its first when it asks for none. */
   qaudio.view = (page, store, state) => {
     const { centre, words } = store.said;
+    if (state.q) return views.found(page, store, state);
     if (state.recording) return views.recording(page, store, state);
     if (state.album) return views.album(page, store, state);
     if (state.artist || state.show) return views.artist(page, store, state);

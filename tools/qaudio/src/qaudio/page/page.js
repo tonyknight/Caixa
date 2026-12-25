@@ -55,7 +55,9 @@
       this.follow();
       for (const piece of pieces) store.add(await piece);
       store.finish();
+      this.search = new qaudio.Search(store);
       this.follow(true);
+      this.search.prepare();
       root.dispatchEvent(new Event("qaudio ready"));
     }
 

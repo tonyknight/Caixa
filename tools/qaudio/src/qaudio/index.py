@@ -45,7 +45,7 @@ OTHERS = (
 )  # fmt: skip
 
 SCRIPTS = (
-    "address store rows list tiles queue player bar views".split()
+    "address query store search rows list tiles queue player bar views".split()
 )  # core before them, page after
 
 
