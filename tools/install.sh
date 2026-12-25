@@ -9,7 +9,8 @@
 #   1. installs the programs Caixa runs: ExifTool, FFmpeg, and for scanned PDFs OCRmyPDF,
 #      Tesseract (with its languages) and Ghostscript (Homebrew on a Mac, apt on Debian or Ubuntu;
 #      elsewhere it says what to install);
-#   2. makes a Python virtual environment (.venv) if there is none;
+#   2. makes a Python virtual environment (.venv) if there is none, with a Python from 3.10 to 3.14
+#      (with Homebrew, it installs 3.14 when there is none of these);
 #   3. installs Chattr, qfoto and then Caixa into it, from this checkout (Chattr must come from
 #      tools/chattr: an unrelated project of that name is on PyPI);
 #   4. with --dev, the test tools and the window's Node packages (pnpm);
@@ -22,6 +23,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV="$ROOT/.venv"
+NEWEST=14 # Python 3.14: pi-heif, with which qfoto reads HEIC, has no ready-made package for 3.15 yet
 PYTHON=""
 LANGUAGES="eng"
 DEV=0
@@ -38,7 +40,7 @@ Usage: tools/install.sh [options]
   --languages "eng por" Tesseract languages to install for scanned PDFs (default: eng).
                         Use Tesseract's codes: por, spa, fra, deu, ita, …
   --venv PATH           where the virtual environment goes (default: .venv in the checkout)
-  --python PROGRAM      the Python to make it with (default: python3; 3.10 or newer)
+  --python PROGRAM      the Python to make it with, 3.10 to 3.14 (default: one that is there)
   --no-system           leave the system programs alone (no Homebrew, no apt)
   --yes                 do not ask before installing system packages
   --dry-run             say what would be done, and do nothing
@@ -73,6 +75,61 @@ run() {
 }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# --- 0. Which Python, before anything is installed ----------------------------------------------
+
+version_of() { "$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null; }
+described() { # such as "python3 is 3.15"
+  local version
+  if version="$(version_of "$1")"; then echo "$1 is $version"; else echo "$1 does not run"; fi
+}
+# Whether a Python is one that every package exists for: 3.10 to 3.$NEWEST.
+suits() {
+  local version
+  have "$1" && version="$(version_of "$1")" || return 1
+  [ "${version%%.*}" = 3 ] && [ "${version#*.}" -ge 10 ] && [ "${version#*.}" -le "$NEWEST" ]
+}
+find_python() {
+  local minor=$NEWEST
+  if suits python3; then PYTHON=python3; return; fi
+  while [ "$minor" -ge 10 ]; do
+    if suits "python3.$minor"; then PYTHON="python3.$minor"; return; fi
+    minor=$((minor - 1))
+  done
+}
+
+BREW_PYTHON=""
+if [ -x "$VENV/bin/python" ]; then
+  if ! suits "$VENV/bin/python"; then
+    echo "install.sh: Caixa needs Python 3.10 to 3.$NEWEST, and the virtual environment has another:" >&2
+    echo "$(described "$VENV/bin/python"). Remove it, and run this script again:" >&2
+    printf '\n    rm -rf "%s"\n\n' "$VENV" >&2
+    echo "It holds installed packages only, unless you put something there yourself." >&2
+    exit 1
+  fi
+  PYTHON="$VENV/bin/python"
+elif [ -n "$PYTHON" ]; then
+  if ! have "$PYTHON"; then
+    echo "install.sh: $PYTHON was not found; Caixa needs Python 3.10 to 3.$NEWEST." >&2
+    exit 1
+  fi
+  if ! suits "$PYTHON"; then
+    echo "install.sh: Caixa needs Python 3.10 to 3.$NEWEST; $(described "$PYTHON")." >&2
+    exit 1
+  fi
+else
+  find_python
+  if [ -z "$PYTHON" ] && [ "$SYSTEM" -eq 1 ] && [ "$(uname -s)" = Darwin ] && have brew; then
+    BREW_PYTHON="python@3.$NEWEST"
+    PYTHON="python3.$NEWEST"
+  elif [ -z "$PYTHON" ]; then
+    there="there is none here"
+    if have python3; then there="$(described python3)"; fi
+    echo "install.sh: Caixa needs Python 3.10 to 3.$NEWEST; $there." >&2
+    echo "Install one (on a Mac: brew install python@3.$NEWEST), and run this script again." >&2
+    exit 1
+  fi
+fi
+
 # --- 1. The system programs ---------------------------------------------------------------------
 
 system_mac() {
@@ -87,8 +144,8 @@ system_mac() {
   for lang in $LANGUAGES; do
     if [ "$lang" != "eng" ]; then packages="$packages tesseract-lang"; break; fi
   done
-  # shellcheck disable=SC2086  # (a list of package names)
-  run brew install $packages
+  # shellcheck disable=SC2086  # (a list of package names; the Python only when none will do)
+  run brew install $packages $BREW_PYTHON
 }
 
 system_apt() {
@@ -133,18 +190,7 @@ fi
 # --- 2. Python and its virtual environment ------------------------------------------------------
 
 say "Python"
-if [ -z "$PYTHON" ]; then
-  if [ -x "$VENV/bin/python" ]; then PYTHON="$VENV/bin/python"; else PYTHON="python3"; fi
-fi
-if ! have "$PYTHON"; then
-  echo "install.sh: $PYTHON was not found; install Python 3.10 or newer (on a Mac: brew install python)." >&2
-  exit 1
-fi
-if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'; then
-  echo "install.sh: Caixa needs Python 3.10 or newer; $PYTHON is $("$PYTHON" --version 2>&1)." >&2
-  exit 1
-fi
-note "$("$PYTHON" --version 2>&1) ($(command -v "$PYTHON"))"
+if have "$PYTHON"; then note "Python $(version_of "$PYTHON") ($(command -v "$PYTHON"))"; fi
 
 if [ -x "$VENV/bin/python" ]; then
   note "Using the virtual environment at $VENV"
