@@ -1,6 +1,7 @@
-# Mirroring Chattr and qfoto to their own repositories
+# Mirroring Chattr, qfoto and qaudio to their own repositories
 
-Chattr and qfoto are developed in this repository, under `tools/chattr/` and `tools/qfoto/`. A GitHub
+Chattr, qfoto and qaudio are developed in this repository, under `tools/chattr/`, `tools/qfoto/` and
+`tools/qaudio/`. A GitHub
 Actions workflow for each publishes its history to its own repository, so people can use and install it
 without Caixa:
 
@@ -8,10 +9,11 @@ without Caixa:
 |---|---|---|---|
 | Chattr | `.github/workflows/mirror-chattr.yml` | `tonyknight/Chattr` | `CHATTR_MIRROR_TOKEN` |
 | qfoto | `.github/workflows/mirror-qfoto.yml` | `tonyknight/qfoto` | `QFOTO_MIRROR_TOKEN` |
+| qaudio | `.github/workflows/mirror-qaudio.yml` | `tonyknight/qaudio` | `QAUDIO_MIRROR_TOKEN` |
 
 ## How it works
 
-On every push to `main` (for qfoto, to `working` too; and when started by hand
+On every push to `main` (for qfoto and qaudio, to `working` too; and when started by hand
 from the Actions tab) the workflow runs
 `tools/mirror/mirror-chattr.sh` (for qfoto with `--prefix tools/qfoto`), which:
 
@@ -46,12 +48,13 @@ Do this once for each tool, with a token of its own:
 1. On GitHub, open *Settings → Developer settings → Personal access tokens → Fine-grained tokens* and
    generate a new fine-grained token.
 2. **Repository access:** *Only select repositories*, and choose the tool's repository
-   (`tonyknight/Chattr` or `tonyknight/qfoto`). Nothing else.
+   (`tonyknight/Chattr`, `tonyknight/qfoto` or `tonyknight/qaudio`). Nothing else.
 3. **Permissions → Repository permissions → Contents:** *Read and write*. No other permission.
 4. Choose an expiry you will remember to renew (the workflow fails with a clear message when the
    token has expired or is missing).
 5. In the Caixa repository open *Settings → Secrets and variables → Actions → New repository
-   secret*, name it `CHATTR_MIRROR_TOKEN` or `QFOTO_MIRROR_TOKEN`, and paste the token.
+   secret*, name it `CHATTR_MIRROR_TOKEN`, `QFOTO_MIRROR_TOKEN` or `QAUDIO_MIRROR_TOKEN`, and paste the
+   token.
 6. If the tool's `main` has branch protection, allow this token's owner to push to it (or exclude the
    branch from the rule that requires pull requests), since the mirror pushes directly.
 
@@ -60,6 +63,6 @@ workflow file and can be changed there.
 
 ## The tools' repositories are read-only in practice
 
-Changes to Chattr and qfoto are made in Caixa and flow out through these mirrors. A commit made
+Changes to Chattr, qfoto and qaudio are made in Caixa and flow out through these mirrors. A commit made
 directly in a tool's repository blocks its mirror (it is no longer a fast-forward) until it is brought
 into Caixa, so the tools' READMEs say where to send changes.

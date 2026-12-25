@@ -34,7 +34,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 What qaudio stands on: a package that installs alone, what it shares with qfoto, and the way to its own repository.
 
@@ -66,7 +66,7 @@ As qfoto's, also from the project's branch while it is built. Without its token 
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly tests/test_mirror.py`, and a rehearsal against the real repository
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

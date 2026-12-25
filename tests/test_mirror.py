@@ -1,4 +1,4 @@
-"""The mirrors of Chattr and qfoto: `git subtree split` pushed as a fast-forward, never forced."""
+"""The mirrors of Chattr, qfoto and qaudio: `git subtree split` pushed as a fast-forward, never forced."""
 
 from __future__ import annotations
 
@@ -192,13 +192,13 @@ def test_another_folder_is_mirrored_alone_and_named_in_what_is_said(
 # --- The workflow, its documentation and the banner ------------------------------------------
 
 WORKFLOWS = REPO / ".github" / "workflows"
-both = pytest.mark.parametrize("tool", ["chattr", "qfoto"])
+every = pytest.mark.parametrize("tool", ["chattr", "qfoto", "qaudio"])
 
 
-@both
+@every
 def test_the_workflow_runs_the_script_on_pushes_to_main_with_full_history(tool: str) -> None:
     text = (WORKFLOWS / f"mirror-{tool}.yml").read_text(encoding="utf-8")
-    assert "push:" in text and "branches: [main" in text  # (qfoto: `working` too)
+    assert "push:" in text and "branches: [main" in text  # (the others: `working` too)
     assert "workflow_dispatch" in text  # and by hand
     assert "fetch-depth: 0" in text  # a subtree split needs the whole history
     assert "tools/mirror/mirror-chattr.sh" in text
@@ -209,7 +209,7 @@ def test_the_workflow_runs_the_script_on_pushes_to_main_with_full_history(tool: 
         assert "CHATTR" not in text and "Chattr" not in text
 
 
-@both
+@every
 def test_the_workflow_uses_a_secret_and_fails_clearly_without_one(tool: str) -> None:
     text = (WORKFLOWS / f"mirror-{tool}.yml").read_text(encoding="utf-8")
     token = f"{tool.upper()}_MIRROR_TOKEN"
@@ -219,7 +219,7 @@ def test_the_workflow_uses_a_secret_and_fails_clearly_without_one(tool: str) -> 
     assert "::add-mask::" in text  # the token never appears in a log
 
 
-@both
+@every
 def test_the_workflow_never_writes_the_token_anywhere_it_could_leak(tool: str) -> None:
     text = (WORKFLOWS / f"mirror-{tool}.yml").read_text(encoding="utf-8")
     assert "set -x" not in text and f'echo "${tool.upper()}_MIRROR_TOKEN"' not in text
@@ -229,7 +229,8 @@ def test_the_workflow_never_writes_the_token_anywhere_it_could_leak(tool: str) -
 def test_the_token_is_documented_for_the_maintainer() -> None:
     for readme in (REPO / "README.md", REPO / "tools" / "mirror" / "README.md"):
         text = readme.read_text(encoding="utf-8")
-        assert "CHATTR_MIRROR_TOKEN" in text and "QFOTO_MIRROR_TOKEN" in text, readme
+        for tool in ("CHATTR", "QFOTO", "QAUDIO"):
+            assert f"{tool}_MIRROR_TOKEN" in text, readme
     guide = (REPO / "tools" / "mirror" / "README.md").read_text(encoding="utf-8")
     for needed in (
         "fine-grained",
@@ -241,7 +242,7 @@ def test_the_token_is_documented_for_the_maintainer() -> None:
         assert needed in guide, needed
 
 
-@both
+@every
 def test_its_readme_says_it_is_developed_in_caixa(tool: str) -> None:
     first = (REPO / "tools" / tool / "README.md").read_text(encoding="utf-8").splitlines()[:6]
     banner = "\n".join(first)

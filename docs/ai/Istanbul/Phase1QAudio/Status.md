@@ -9,7 +9,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 ## In progress (1)
 
 - **20261225-01-a-place-of-its-own-for-qaudio** A place of its own for qaudio [high]
-  - checkboxes: 2/7
+  - checkboxes: 3/7
 
 ## Blocked (21)
 

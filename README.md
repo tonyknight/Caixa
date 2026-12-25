@@ -425,13 +425,15 @@ no names, numbers or messages in it. Details are in
 
 **The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, **Photos** (the gallery of your photos and videos), and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
 
-## Chattr, qfoto and their mirrors
+## Chattr, qfoto, qaudio and their mirrors
 
-Chattr lives in `tools/chattr/` and qfoto in `tools/qfoto/`. Each is mirrored to its own repository
-([Chattr](https://github.com/tonyknight/Chattr), [qfoto](https://github.com/tonyknight/qfoto)) by a
-workflow, `.github/workflows/mirror-chattr.yml` and `mirror-qfoto.yml` (a fast-forward of
+Chattr lives in `tools/chattr/`, qfoto in `tools/qfoto/` and qaudio, a tool for music and spoken word that is being built,
+in `tools/qaudio/`. Each is mirrored to its own repository
+([Chattr](https://github.com/tonyknight/Chattr), [qfoto](https://github.com/tonyknight/qfoto),
+[qaudio](https://github.com/tonyknight/qaudio)) by a workflow, `.github/workflows/mirror-chattr.yml`, `mirror-qfoto.yml` and
+`mirror-qaudio.yml` (a fast-forward of
 `git subtree split`, never forced). Each needs a write token for its repository, stored as the
-repository secrets `CHATTR_MIRROR_TOKEN` and `QFOTO_MIRROR_TOKEN`. The maintainer creates them once;
+repository secrets `CHATTR_MIRROR_TOKEN`, `QFOTO_MIRROR_TOKEN` and `QAUDIO_MIRROR_TOKEN`. The maintainer creates them once;
 the steps are in [`tools/mirror/README.md`](tools/mirror/README.md).
 
 ## Contributing
