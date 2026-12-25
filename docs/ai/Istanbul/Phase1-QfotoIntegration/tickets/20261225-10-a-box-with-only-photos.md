@@ -34,7 +34,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: The whole box for photos alone
 
@@ -54,7 +54,7 @@ The dashboard, tiles, left bar, find box and settings of a box with photos alone
 
 **Verify:** `pnpm exec vitest run tests/e2e-photos.test.ts`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

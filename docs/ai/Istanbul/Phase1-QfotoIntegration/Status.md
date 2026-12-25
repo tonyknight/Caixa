@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-10-a-box-with-only-photos** A box with only photos [high]
-  - checkboxes: 1/5
+  - checkboxes: 2/5
 
 ## Blocked (3)
 

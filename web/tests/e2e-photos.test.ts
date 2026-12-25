@@ -79,6 +79,20 @@ run('the photo gallery, in a browser', () => {
     })
   }, 60_000)
 
+  it('makes a whole box of photos alone', async () => {
+    await open(async (page, wrong) => {
+      await page.locator('.overview, .ov-box').first().waitFor()
+      await shot(page, 'photos-only')
+      // Its people are identities like any other, in their category, and can be found.
+      await page.locator('nav.sidebar a[href="#family"]').first().click()
+      await page.locator('a.tile:visible', { hasText: 'Ana Silva' }).waitFor()
+      await shot(page, 'photos-only-family')
+      await page.getByRole('searchbox').first().fill('Ana Sil')
+      await page.getByRole('link', { name: /Ana Silva/ }).first().waitFor()
+      expect(wrong).toEqual([])
+    }, 'index.html')
+  }, 60_000)
+
   it('makes an album there', async () => {
     await open(async (page, wrong) => {
       await page.locator('.photo img').first().waitFor({ timeout: 20_000 })
