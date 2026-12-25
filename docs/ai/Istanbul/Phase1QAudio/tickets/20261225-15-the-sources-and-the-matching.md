@@ -3,10 +3,10 @@ id: 20261225-15-the-sources-and-the-matching
 title: The sources and the matching
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,11 +19,11 @@ Asking MusicBrainz, Wikidata, Wikipedia, Commons and Cover Art Archive, and find
 
 ## Acceptance criteria
 
-- [ ] Against made-up sources, everyone who can be told apart is found, and nobody else.
-- [ ] MusicBrainz is asked once a second at most; a source that is slow, refuses or is gone never stops anything.
-- [ ] Stopped, it goes on where it was; what was answered is kept in `found/`.
-- [ ] With look-ups off, nothing is asked of anyone.
-- [ ] A short trial with the real sources, or why it could not be made.
+- [x] Against made-up sources, everyone who can be told apart is found, and nobody else.
+- [x] MusicBrainz is asked once a second at most; a source that is slow, refuses or is gone never stops anything.
+- [x] Stopped, it goes on where it was; what was answered is kept in `found/`.
+- [x] With look-ups off, nothing is asked of anyone.
+- [x] A short trial with the real sources, or why it could not be made.
 
 ## Context
 
@@ -35,7 +35,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 Everything goes through one place that asks, `lookup/asking.py`: it names qaudio, keeps each source's pace, waits when asked to, and leaves a source
@@ -67,6 +67,15 @@ real ones is the user's first import.
 - [x] done
 
 ## Completion report
+
+- **Outcome:** After an import, a scan or a rebuild, qaudio asks about the artists, albums and shows that are new, while it also hears how loud everything is. MusicBrainz is asked by one thread, 1.05 seconds from one question to the next; Wikidata, Wikipedia and Wikimedia Commons by six, three at a time each. Who cannot be told apart is for the owner: `qaudio lookup --check`, whose answers are kept in `names.yaml`. What was answered is in `.qaudio/found/`, and is not asked again. `look_up: off` ends it.
+- **Files:** `lookup/` (`asking`, `musicbrainz`, `matching`, `who`, `wikidata`, `wikipedia`, `commons`, `texts`, `found`, `wanted`, `__init__`), `answers.py` (`leave`), `cli.py`, `telling.py`; Rules (section 14), Schema; tests `made_up_sources.py`, `test_asking.py`, `test_matching.py`, `test_texts.py`, `test_lookup.py`, `conftest.py` (no test reaches the real sources).
+- **Errors:** A name of an argument that was taken twice made every search for a show empty; the made-up sources, which refuse a question they do not know, showed it. Without a network the first try took 42 seconds to give up: 2 now.
+- **Verify:** `pytest tests/test_asking.py tests/test_matching.py tests/test_texts.py tests/test_lookup.py tests/test_cli.py tests/test_documents.py tests/test_answers.py tests/test_bring.py tests/test_rows.py`: 78 passed; `mypy`: clean. **The trial with the real sources could not be made:** their hosts are not reachable from the computer this was written on. The fields of MusicBrainz's answers were checked against two published packages (musicbrainzngs 0.7.1, musicbrainz-api 2.1.0); those of the wikis were not checked. So the first import of a real vault is the trial.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Minor: untried with the real sources (see above), which stands on the list for the testing guide; someone credited often but without an album here is found only by a number in the tags or by the owner, as D25 has it, so the list to choose from may be long for composers; of an artist with more than 1,000 albums at MusicBrainz only the first 1,000 are seen.
 
 ## Notes
 
