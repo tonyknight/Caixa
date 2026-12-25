@@ -147,6 +147,9 @@ nothing.
 **Settings** are for a new library, and are ignored when there is one: `time_zone` (for videos that say
 their time only in UTC), `month_language`, and the others that `.qfoto/library.yaml` lists.
 
+**A library that was stopped on its way** has `.qfoto/copied.json` and no `.qfoto/library.yaml`. Nothing else
+can be taken into that folder until the same library has come whole, or `put_back` has taken it out.
+
 **Undoing an import** takes three calls and a folder of the caller's, one for each import:
 
 1. `keep(root, folder)` before it: keeps the database, the settings, the people file, the albums and the

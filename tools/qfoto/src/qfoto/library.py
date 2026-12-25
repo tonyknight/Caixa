@@ -17,6 +17,7 @@ from qfoto.lock import Lock
 from qfoto.months import MONTHS
 
 FOLDER = ".qfoto"
+COPIED = "copied.json"  # in it: the files of a library that was copied whole (see `copying`)
 
 
 class Library:
@@ -85,6 +86,11 @@ class Library:
         something already, unless it is only what qfoto itself had begun when it was stopped."""
         _only_ours(root)
         folder = root / FOLDER
+        if (folder / COPIED).is_file():
+            raise QfotoError(
+                f"A library was being brought to {root} and that was stopped before its end. Bring the"
+                " same one again, and it goes on from there."
+            )
         maker, photos = _look(folder / "data" / "qfoto.db")
         data = [path.name for path in _files_of(folder / "data" / "qfoto.db")]
         if not photos and _holds(folder, ["data", "lock"]) and _holds(folder / "data", data):

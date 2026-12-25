@@ -14,7 +14,7 @@ from photo_family import Family
 
 from qfoto import commands, copying
 from qfoto.commands import Busy, QfotoError
-from qfoto.library import Library
+from qfoto.library import COPIED, Library
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +47,7 @@ def files(root: Path) -> dict[str, tuple[bytes, int]]:
         str(one.relative_to(root)): (one.read_bytes(), one.stat().st_mtime_ns)
         for one in root.rglob("*")
         if one.is_file()
-        and one.name not in ("lock", ".hidden", copying.COPIED, "qfoto.db")
+        and one.name not in ("lock", ".hidden", COPIED, "qfoto.db")
         and "logs" not in one.parts
     }
 
@@ -118,6 +118,9 @@ def test_stopped_it_is_no_library_yet_and_goes_on_from_there(source: Path, tmp_p
     there = {name: moment for name, (_, moment) in files(root).items()}
     numbers = {name: (root / name).stat().st_ino for name in there}
     assert 0 < len(there) < len(files(source))
+    for dry_run in (True, False):  # nothing else comes in between
+        with pytest.raises(QfotoError, match="was stopped"):
+            commands.take_in(root, source, dry_run=dry_run)
     copied = commands.copy_library(source, root)
     assert not copied.stopped and held(root) == held(source)
     kept = [

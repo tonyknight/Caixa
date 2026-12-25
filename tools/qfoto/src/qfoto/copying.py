@@ -25,12 +25,11 @@ from qfoto import database
 from qfoto.errors import QfotoError
 from qfoto.files import write_text
 from qfoto.intake import FULL, INCOMING, hash_of
-from qfoto.library import FOLDER, Library
+from qfoto.library import COPIED, FOLDER, Library
 from qfoto.lock import Lock
 from qfoto.parallel import Workers
 from qfoto.scan import scan
 
-COPIED = "copied.json"  # in .qfoto: the files that came, for an undo, and for a copy that goes on
 SETTINGS = f"{FOLDER}/library.yaml"
 DATABASE = f"{FOLDER}/data/qfoto.db"
 MOMENTARY = {"lock", COPIED, ".DS_Store"}  # of .qfoto

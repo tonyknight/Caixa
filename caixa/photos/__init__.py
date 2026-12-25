@@ -39,7 +39,21 @@ def root(box: "Box") -> Path:
 
 def there(box: "Box") -> bool:
     """Whether the box has a photo library."""
-    return (root(box) / LIBRARY / "library.yaml").is_file()
+    return is_library(root(box))
+
+
+def is_library(folder: Path) -> bool:
+    """Whether a folder is a qfoto library: this box's or any other."""
+    return (folder / LIBRARY / "library.yaml").is_file()
+
+
+def empty(box: "Box") -> bool:
+    """Whether `Photos/` has nothing of a person's in it yet (a library that was being brought in, and
+    was stopped, is not theirs: it goes on)."""
+    place = root(box)
+    if not place.is_dir() or (place / LIBRARY / "copied.json").is_file():
+        return True
+    return not any(one.name != ".DS_Store" for one in place.iterdir())
 
 
 def tell_readme(box: "Box") -> None:
@@ -107,6 +121,6 @@ def put_back(
 
 
 __all__ = [
-    "FOLDER", "LIBRARY", "README", "came_in", "keep", "put_back", "root", "tell_readme", "there",
+    "FOLDER", "LIBRARY", "README", "came_in", "empty", "is_library", "keep", "put_back", "root", "tell_readme", "there",
     "untell_readme",
 ]  # fmt: skip

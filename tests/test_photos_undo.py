@@ -121,6 +121,23 @@ def test_a_stopped_import_is_undone_too(
     assert not (tmp_path / "Box/Photos").exists()
 
 
+@pytest.mark.parametrize("ends", ["done", "cancelled"])
+def test_a_library_that_came_whole_is_undone(
+    service: Service, folders: tuple[Path, Path], tmp_path: Path, ends: str
+) -> None:
+    from qfoto import commands
+
+    library = tmp_path / "My photos"
+    commands.take_in(library, folders[0], time_zone="UTC")
+    (library / "notes.txt").write_text("a file that is no photo")
+    if ends == "cancelled":
+        stop_at(service, "importing", 1)
+    take(service, library, ends=ends, workers=1)
+    assert (tmp_path / "Box/Photos").is_dir()
+    undo_it(service)
+    assert not (tmp_path / "Box/Photos").exists() and (library / "notes.txt").is_file()
+
+
 def test_an_import_that_moved_cannot_be_undone(
     service: Service, folders: tuple[Path, Path], tmp_path: Path
 ) -> None:

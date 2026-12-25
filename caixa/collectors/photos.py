@@ -22,7 +22,7 @@ from caixa.collectors.inputs import InputError
 from caixa.parallel import MOST_WORKERS
 
 if TYPE_CHECKING:
-    from qfoto.commands import Result
+    from qfoto.commands import About, Result
 
 COLLECTOR = "photos"
 #: How many files that could not be taken in are named; the rest are counted.
@@ -150,13 +150,16 @@ class Photos:
         requirements.check("import photos", ["qfoto"])
         from qfoto import commands
 
+        source = Path(source).expanduser()
+        if comes_whole(box, source):
+            return self._preview_whole(box, source, options)
         steps = Steps(progress, ("importing", "{done} of {total} photos and videos looked at"))
         steps.say(Progress("looking", message="Looking for photos"))
         nowhere = Path(tempfile.gettempdir()) / "caixa-no-library-here"  # (never made)
         with qfoto_errors():
             found = commands.take_in(
                 photos.root(box) if box is not None else nowhere,
-                Path(source).expanduser(),
+                source,
                 move=bool(options.get("move")),
                 dry_run=True,
                 workers=self._workers(box, options),
@@ -170,8 +173,56 @@ class Photos:
             items=len(new),
             first=_whole(days[0], False) if days else None,
             last=_whole(max(days, key=lambda day: _whole(day, True)), True) if days else None,
-            warnings=self._notes(found, box, bool(options.get("move"))),
+            warnings=[*self._stays(source), *self._notes(found, box, bool(options.get("move")))],
         )
+
+    def _preview_whole(
+        self, box: Optional[Box], source: Path, options: Mapping[str, Any]
+    ) -> Preview:
+        """What comes with a qfoto library that is brought in as it is (D5)."""
+        from qfoto import commands
+
+        move = bool(options.get("move"))
+        root = photos.root(box) if box is not None else source.parent / ".caixa-no-library-here"
+        with qfoto_errors():
+            about = commands.about(source)
+            comes = commands.copy_library(source, root, move=move, dry_run=True)
+        notes = [
+            f"This folder is a qfoto library, and comes in whole: its photos, {_albums(about)}, its "
+            "thumbnails, faces and maps. Nothing is read again.",
+            f"It takes {size(comes.bytes)}.",
+        ]
+        if about.undated:
+            notes.append(f"{_plural(about.undated, 'is', 'are')} without a date.")
+        if comes.renamed:
+            notes.append(
+                "The folder itself moves into the box, and will not be where it is now. This import "
+                "cannot be undone."
+            )
+        elif move:
+            notes.append(
+                "Its files will be deleted from the folder, once every copy is checked. This import "
+                "cannot be undone."
+            )
+        return Preview(
+            items=about.photos + about.videos,
+            first=_whole(about.first, False) if about.first else None,
+            last=_whole(about.last, True) if about.last else None,
+            warnings=notes,
+        )
+
+    def _stays(self, source: Path) -> list[str]:
+        """What of a qfoto library does not come with its photos, in a box that has some."""
+        from qfoto import commands
+
+        if not photos.is_library(source):
+            return []
+        with qfoto_errors():
+            about = commands.about(source)
+        return [
+            "This folder is a qfoto library, and the box has photos already, so its photos come in "
+            f"like those of any folder. {_albums(about, 'Its').capitalize()} do not come with them."
+        ]
 
     def _notes(self, found: "Result", box: Optional[Box], move: bool) -> list[str]:
         """What a person should know before they say yes."""
@@ -226,7 +277,10 @@ class Photos:
         requirements.check("import photos", ["qfoto"])
         from qfoto import commands
 
+        source = Path(source).expanduser()
         move, workers = bool(options.get("move")), self._workers(box, options)
+        if comes_whole(box, source):
+            return self._run_whole(box, source, move, workers, progress)
         steps = Steps(
             progress,
             ("importing", "{done} of {total} photos and videos"),
@@ -236,7 +290,7 @@ class Photos:
         with qfoto_errors():
             found = commands.take_in(
                 photos.root(box),
-                Path(source).expanduser(),
+                source,
                 move=move,
                 workers=workers,
                 progress=steps,
@@ -251,6 +305,44 @@ class Photos:
             master.finish_import(master.start_import(COLLECTOR, source), len(new), 0, there)
             master.commit()
         steps.check()
+        result.warnings += update_maps(box, workers, progress)
+        return result
+
+    def _run_whole(
+        self,
+        box: Box,
+        source: Path,
+        move: bool,
+        workers: Optional[int],
+        progress: Callable[[Progress], None],
+    ) -> RunResult:
+        from qfoto import commands
+
+        steps = Steps(progress, ("importing", "{done} of {total} files"))
+        steps.say(Progress("looking", message="Looking at the library"))
+        with qfoto_errors():
+            came = commands.copy_library(
+                source,
+                photos.root(box),
+                move=move,
+                workers=workers,
+                progress=steps,
+                cancelled=steps.stopped,
+            )
+        steps.check()
+        photos.tell_readme(box)
+        about = commands.about(photos.root(box))
+        result = RunResult(inserted=about.photos + about.videos)
+        if move:
+            result.originals_removed = result.inserted if came.renamed else came.originals_removed
+        if came.failed:
+            said = "; ".join(f"{name} ({why})" for name, why in came.failed[:NAMED])
+            more = f"; and {len(came.failed) - NAMED:,} more" if len(came.failed) > NAMED else ""
+            many = _plural(len(came.failed), "file", "files")
+            result.warnings.append(f"{many} could not be copied and stay where they are: {said}{more}.")
+        with box.master() as master:
+            master.finish_import(master.start_import(COLLECTOR, source), result.inserted, 0, 0)
+            master.commit()
         result.warnings += update_maps(box, workers, progress)
         return result
 
@@ -271,6 +363,20 @@ class Photos:
                 "FFmpeg is not installed. Install it, then scan the photos in Settings."
             )
         return notes + self._failed(found)
+
+
+def comes_whole(box: Optional[Box], source: Path) -> bool:
+    """Whether a folder is a qfoto library that the box, which has no photos yet, takes as it is."""
+    if not photos.is_library(source):
+        return False
+    if box is None:
+        return True
+    return not photos.there(box) and photos.empty(box)
+
+
+def _albums(about: "About", whose: str = "its") -> str:
+    albums = _plural(about.albums, "album", "albums")
+    return f"{whose} {albums} and {_plural(about.smart_albums, 'smart album', 'smart albums')}"
 
 
 def update_maps(

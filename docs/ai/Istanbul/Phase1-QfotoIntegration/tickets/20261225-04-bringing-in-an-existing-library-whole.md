@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: qfoto copies a library whole
 
@@ -59,7 +59,7 @@ photos otherwise.
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_library.py tests/test_photos_import.py tests/test_photos_undo.py`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 
