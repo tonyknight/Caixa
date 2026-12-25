@@ -39,7 +39,7 @@ from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
-from caixa import apple_intelligence, session_log, settings, summaries, translation, undo
+from caixa import apple_intelligence, photos, requirements, session_log, settings, summaries, translation, undo
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
@@ -285,6 +285,7 @@ class Service:
         self._cancelled: set[int] = set()
         self._finished: dict[int, threading.Event] = {}
         self._lock = threading.Lock()
+        self._albums = threading.Lock()  # one change of the photos' albums at a time
         self._previews: dict[str, threading.Event] = {}  # previews being watched, by token
         if box is not None:
             self.box_open(str(box))
@@ -607,8 +608,10 @@ class Service:
         if Path(relative).is_absolute() or not wanted.is_relative_to(root):
             raise ServiceError("outside_roots", f"'{relative}' is outside the box.")
         parts = wanted.relative_to(root).parts
-        if parts and parts[0] == ".caixa":
+        if parts and parts[0].casefold() == ".caixa":  # (some disks do not tell capitals apart)
             raise ServiceError("outside_roots", "That part of the box belongs to Caixa itself.")
+        if photos.is_private(parts):
+            raise ServiceError("outside_roots", "That part of the photo library is qfoto's own.")
         if not wanted.exists():
             raise ServiceError("not_found", f"'{relative}' is not in the box.")
         return wanted
@@ -644,6 +647,20 @@ class Service:
             "modified": _iso(info.st_mtime),
             "absolute": str(file),
         }
+
+    @method("photos.change", write=True)
+    def photos_change(self, asked: dict[str, Any]) -> dict[str, Any]:
+        """Make or change an album or a smart album, as the gallery asked: qfoto does it (D19). Gives
+        what the gallery is to be answered with: a status, and all the albums as they are then."""
+        box = self._require_box()
+        if not photos.there(box):
+            raise ServiceError("not_found", "This box has no photos yet.")
+        requirements.check("change albums", ["qfoto"])
+        from qfoto import commands
+
+        with self._albums:  # one at a time: qfoto takes a library for itself while it changes it
+            status, said = commands.change_albums(photos.root(box), json.dumps(asked).encode("utf-8"))
+        return {"status": status, "answer": said}
 
     @method("browse.file")
     def browse_file(self, path: str) -> dict[str, Any]:

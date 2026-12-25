@@ -83,6 +83,19 @@ export function buildFixtures(into: string): Record<string, string> {
   return JSON.parse(execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' }).trim().split('\n').pop()!)
 }
 
+/** The made-up photos (`tools/qfoto/tests/photo_family.py`), built into a folder; returns it. */
+export function buildPhotos(into: string): string {
+  const code = [
+    'import sys',
+    "sys.path.insert(0, 'tools/qfoto/tests')",
+    'from pathlib import Path',
+    'from photo_family import build',
+    'build(Path(sys.argv[1]))',
+  ].join('\n')
+  execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' })
+  return into
+}
+
 /** Save a picture of the page when `CAIXA_SHOTS` names a folder (for looking at a change by eye). */
 export async function shot(page: any, name: string): Promise<void> {
   const folder = process.env.CAIXA_SHOTS

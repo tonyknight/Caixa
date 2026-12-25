@@ -13,16 +13,22 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Optional
+from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
 from caixa import requirements
 
 if TYPE_CHECKING:
+    from qfoto.commands import Page
+
     from caixa.box import Box
 
 #: The folder in the box, and the library's own inside it.
 FOLDER = "Photos"
 LIBRARY = ".qfoto"
+#: What the gallery needs of it; the rest is private.
+OPEN = ("gallery", "thumbs", "faces", "map-cache")
+#: Where the gallery, served by Caixa, asks for albums to be changed (below the box's address).
+CHANGES = f"{FOLDER}/{LIBRARY}/changes"
 #: What a box's README says of it.
 README = """\
 - `Photos/` holds the photos, by year and month, each named for the moment it was taken. Open
@@ -54,6 +60,26 @@ def empty(box: "Box") -> bool:
     if not place.is_dir() or (place / LIBRARY / "copied.json").is_file():
         return True
     return not any(one.name != ".DS_Store" for one in place.iterdir())
+
+
+def is_private(parts: Sequence[str]) -> bool:
+    """Whether a path in the box, as its parts, is of the library and nobody's to see: its database,
+    its settings and its logs."""
+    said = [part.casefold() for part in parts[:3]]  # (some disks do not tell capitals apart)
+    if said[:2] != [FOLDER.casefold(), LIBRARY]:
+        return False
+    return len(said) == 3 and said[2] not in OPEN
+
+
+def page(box: "Box", file: Path, address: str, changes: Optional[str]) -> Optional["Page"]:
+    """The gallery's page as it is to be sent when `file` is that page and the box is served at
+    `address`; None for any other file (D18)."""
+    if file.parent != root(box).resolve() or file.suffix != ".html" or requirements.missing(["qfoto"]):
+        return None
+    from qfoto import commands
+
+    said = commands.gallery_page(root(box), f"{address}{FOLDER}/", changes)
+    return said if said is not None and said.file == file.name else None
 
 
 def tell_readme(box: "Box") -> None:
@@ -121,6 +147,7 @@ def put_back(
 
 
 __all__ = [
-    "FOLDER", "LIBRARY", "README", "came_in", "empty", "is_library", "keep", "put_back", "root", "tell_readme", "there",
+    "CHANGES", "FOLDER", "LIBRARY", "OPEN", "README", "came_in", "empty", "is_library", "is_private",
+    "keep", "page", "put_back", "root", "tell_readme", "there",
     "untell_readme",
 ]  # fmt: skip

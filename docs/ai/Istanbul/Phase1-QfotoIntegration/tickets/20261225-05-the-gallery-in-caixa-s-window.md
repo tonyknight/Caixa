@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: qfoto's page and its changes, for a program that serves the library itself
 
@@ -57,7 +57,7 @@ every other change and passed on; read-only shows everything and changes nothing
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_served.py tests/test_web_server.py && pnpm --dir web exec vitest run tests/e2e-photos.test.ts`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

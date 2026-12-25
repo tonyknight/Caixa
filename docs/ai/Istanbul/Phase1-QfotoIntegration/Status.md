@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-05-the-gallery-in-caixa-s-window** The gallery in Caixa's window [high]
-  - checkboxes: 1/6
+  - checkboxes: 2/6
 
 ## Blocked (6)
 
