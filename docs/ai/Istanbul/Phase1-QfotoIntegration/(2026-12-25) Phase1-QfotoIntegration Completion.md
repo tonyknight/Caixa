@@ -5,14 +5,30 @@ hierarchy:
 last_reviewed: 2026-12-25
 status: complete
 origin_branch: working
-execute_branch: working
+execute_branch: 2026-Istanbul/Phase1-QfotoIntegration
 ---
 
 # Phase1-QfotoIntegration Completion
 
 Focus: Photos in Caixa: import them through qfoto into the box, lead from the box to the gallery and back, match the people in them to identities, and give identities their photos and their face
 
-Verify command (Requirements *Testing requirements*): **`(not named in Requirements)`**
+Verify command (Requirements *Testing requirements*): `PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly && pnpm --dir web test && python -m mypy --python-version 3.12 caixa`
+
+Its run on 2026-12-25, in the development container:
+
+| | Passed | Failed |
+| --- | --- | --- |
+| Caixa and Chattr, Python | 3,478 (75 skipped) | 8: four from this project, since put right, and four that fail without it too |
+| The window and the pages, in Chromium | 439 | 0 |
+| qfoto, Python | 637 | 0 |
+| qfoto's gallery, in Node and Chromium | 124 | 0 |
+| Types | none new | 41 older errors in 16 files |
+
+The four that fail without this project: `test_library_analyze` (a scan read by OCR), two of `test_perf_pdf_ai` (OCR is
+not installed in the container) and `test_pdf_family` (two builds of a made-up PDF are not byte for byte the same).
+After the four were put right, their tests and those beside them ran again (93 passed), not the whole.
+
+**Not tried:** anything on a Mac, in Safari or Firefox, with real photos, or with the real map server.
 
 ---
 
@@ -111,10 +127,10 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 
 ### 20261225-14-documentation-testing-guide-and-completion-report — Documentation, testing guide and completion report
 
-- **Outcome:** - **Files:**
-- **Files:** (not recorded)
-- **Errors:** - **Verify:**
-- **Verify:** (not recorded)
+- **Outcome:** *Photos and videos* is a chapter of the user's guide (`docs/Documentation/Collector.md`), and the README, `Development.md`, qfoto's guide for other programs and the briefing are up to date. The project's tests have run once as a whole; what they found is put right. The completion report has a guide for trying it with real photos.
+- **Files:** `docs/Documentation/Collector.md`, `README.md`, `Development.md`, the briefing, the completion report; `caixa/photos/__init__.py` (`when_free`), `caixa/collectors/photos.py`, `caixa/photos/upkeep.py`, `caixa/service.py`; `tests/test_photos_upkeep.py`, `tests/test_photos_names.py`, `tests/test_worker_protocol.py`, `tests/test_perf_migrations.py`.
+- **Errors:** The full run found four things of this project that the tickets' own tests had not. Three were tests that list what Caixa has (its calls, its database version), not brought up to date. The fourth was real: an import, scan or rebuild that began in the moment a rename or a change to an album had the library gave up at once; it now waits up to ten seconds.
+- **Verify:** Python 3,478 passed, 8 failed, 75 skipped; the four of this project pass since, with 93 beside them. The other four fail without this project too (OCR is not installed here, and a PDF that is not byte for byte the same). Window 439 passed; qfoto 637, and its gallery 124; types: the same 41 older errors, none new.
 
 ---
 
@@ -133,20 +149,61 @@ Verify command (Requirements *Testing requirements*): **`(not named in Requireme
 - **20261225-11-faces-in-place-of-initials**: A picture that was gone showed the browser's mark for a broken one beside the initials; it is now taken away.
 - **20261225-12-choose-another-face**: None that outlived their task.
 - **20261225-13-every-mode-end-to-end**: Four older ones, on pages photos are now on, all fixed. In a narrow window the index was more than three times as wide as the window, and a person's page kept its two columns, with a sliver left for what is on it. On a person's page the initials took the grey of the text beside them. A month without anything was a button without a name.
-- **20261225-14-documentation-testing-guide-and-completion-report**: - **Verify:**
+- **20261225-14-documentation-testing-guide-and-completion-report**: The full run found four things of this project that the tickets' own tests had not. Three were tests that list what Caixa has (its calls, its database version), not brought up to date. The fourth was real: an import, scan or rebuild that began in the moment a rename or a change to an album had the library gave up at once; it now waits up to ten seconds.
 
 ---
 
 ## Bugs found
 
-None recorded.
+Older than this project, and put right in it:
+
+- **Files could be lost.** An import of organized PDFs that moves its files, stopped half-way, could be undone, which
+  deleted the only copies (ticket 03).
+- Undoing the first import that draws the whole index, over a box with the small one, left the whole index behind (10).
+- The check that keeps `.caixa` private did not mind capitals, on disks that do not tell them apart (05).
+- In a narrow window the index was far wider than the window, and an identity's page kept two columns (13).
+
+Seen and left as they are: `pnpm check-types` fails in the window's test files (42 errors); white on Nord's blue and the
+orange counts in the dark are a little under the usual contrast.
 
 ---
 
-## Testing guide for human testers
+## Trying it with your real photos
 
-Run `(not named in Requirements)` first and confirm it passes, then walk through each
-ticket below by hand.
+This project was built and tested on made-up photos, in Chromium, on Linux. Your library, on your Mac and in
+Safari, is the test that matters. In the order that finds problems soonest:
+
+1. **Bring Caixa up to date.** Switch to `2026-Istanbul/Phase1-QfotoIntegration` and run `tools/install.sh` again: it
+   installs qfoto with Caixa. `caixa doctor` should list qfoto and exiftool.
+2. **A small folder into a new box.** Make a box, and import a folder of some hundred photos with people tagged in
+   them. The preview's count should be what you expect. Then open the box: *Photos* in the left bar, a person, their
+   page, a photo, and back. Do the same in Safari from the folder, with Caixa stopped.
+3. **Undo that import.** `Photos/` should be gone, and the box as it was.
+4. **Your qfoto library, whole.** In a box without photos, import the library's own folder, **as a copy**. It takes as
+   much room as the library. The preview should say that it comes in whole, with your albums. Note how long it takes,
+   and how busy the processors are.
+5. **The people.** In a box with messages: did the names in your photos join the right identities? Look at **Names to
+   match** for the close ones, and at the categories that came from your nested tags. Merge two people, press *Update
+   the pages*, and see that the gallery has them as one.
+6. **The faces.** Look through *All*. Where a face is a poor one, use *Choose another face* on that person's page, then
+   *Update the pages*.
+7. **Albums.** In the gallery inside Caixa, make a smart album and change it. Then open the gallery from the folder: it
+   should be there.
+8. **Change something outside.** Edit a caption or a tag in your photo program, on a photo in `Photos/`, then *Scan the
+   photos* in Settings.
+
+Leave *Move the photos into the box* for last, on a folder you have another copy of: it deletes the originals, and
+cannot be undone.
+
+Worth reporting: a photo in the wrong month, or missing from the count; a name that joined the wrong identity; a face
+that is not theirs; a page that looks wrong in Safari; a step that seems to stand still; and any error, with `caixa
+doctor`'s report.
+
+---
+
+## Ticket by ticket
+
+What each ticket was to do, to look at by hand.
 
 ### 20261225-01-qfoto-comes-with-caixa — qfoto comes with Caixa
 
