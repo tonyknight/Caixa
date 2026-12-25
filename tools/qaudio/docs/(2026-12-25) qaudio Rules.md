@@ -125,7 +125,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   here, where they are a list. The words are left out of the title that is shown.
 - **A name with `&`, `,`, `/` or `and` in it is never cut**, unless the tag itself keeps several, or `names.yaml` says who they are.
 - **What only says that nothing is known** is no name: `Unknown Artist`, `Unknown Album`, `[unknown]`.
-- **What is only probably one** is listed for the owner and changes nothing: names of eight letters or more that differ in one letter, or in two from sixteen on; and `Prado, Rui` and `Rui Prado`.
+- **What is only probably one** is listed for the owner and changes nothing: names of eight letters or more that differ in one letter, or in two from sixteen on; and `Prado, Rui` and `Rui Prado`. Not
+  when the letter is a digit, nor when both have a number at MusicBrainz. `qaudio names` goes through the list.
+- **An answer is followed at the next import or scan,** also when `names.yaml` was written by hand. The songs concerned, and all that are on an album with them, are read again. No file moves for it.
 - **`names.yaml`:**
 
   ```yaml

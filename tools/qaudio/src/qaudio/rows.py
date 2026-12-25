@@ -262,15 +262,15 @@ class Rows:
         ):
             uses[name_id][spelling] = count
         there = self.database.execute(
-            "SELECT name_id, name, sort_name, musicbrainz_id FROM cx_name"
+            "SELECT name_id, name, sort_name, musicbrainz_id, link FROM cx_name"
         ).fetchall()
         for name_id, *before in there:
             one = self.everyone.by_id[name_id]
             one.spellings = uses[name_id] or Counter({before[0]: 0})
-            after = [one.shown, one.sort_name, one.musicbrainz_id]
+            after = [one.shown, one.sort_name, one.musicbrainz_id, one.link]
             if after != before:
                 self.database.execute(
-                    "UPDATE cx_name SET name = ?, sort_name = ?, musicbrainz_id = ? WHERE name_id = ?",
+                    "UPDATE cx_name SET name = ?, sort_name = ?, musicbrainz_id = ?, link = ? WHERE name_id = ?",
                     (*after, name_id),
                 )
 

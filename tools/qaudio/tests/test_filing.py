@@ -22,7 +22,8 @@ def read(path: Path, shows: bool = False) -> filing.Item:
 def plan(items: list[filing.Item], purpose: str, root: Path, judged: Any = {}) -> filing.Albums:
     everyone = Everyone()
     albums = filing.Albums(everyone, judged=judged)
-    filing.plan(items, everyone, albums, filing.Filing(purposes.known(purpose), everyone, root))
+    filing.meet(items, everyone)
+    filing.plan(items, albums, filing.Filing(purposes.known(purpose), everyone, root))
     return albums
 
 

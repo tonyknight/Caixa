@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import signal
 import sys
 from contextlib import contextmanager
@@ -10,7 +11,18 @@ from pathlib import Path
 from types import FrameType
 from typing import Iterator, Sequence
 
-from qaudio import __version__, ffmpeg, importer, index, loudness, purposes, scan, telling
+from qaudio import (
+    __version__,
+    answers,
+    bring,
+    ffmpeg,
+    importer,
+    index,
+    loudness,
+    purposes,
+    scan,
+    telling,
+)
 from qaudio.errors import QaudioError
 from qaudio.parallel import usual
 from qaudio.reading import Cancelled, Progress
@@ -70,6 +82,15 @@ def parser() -> argparse.ArgumentParser:
     looking.add_argument("vault", type=Path, help="the vault")
     _workers(looking)
     looking.set_defaults(run=_scan)
+
+    asking = commands.add_parser(
+        "names",
+        help="names that are probably one",
+        description="Go through names that are only probably the same person, band or show. The answers are kept in .qaudio/names.yaml.",
+    )
+    asking.add_argument("vault", type=Path, help="the vault")
+    _workers(asking)
+    asking.set_defaults(run=_names)
     return made
 
 
@@ -141,6 +162,8 @@ def _import(chosen: argparse.Namespace) -> int:
                 cancelled=cancelled,
             )
         print(telling.imported(result, vault.purpose))
+        if result.of("transferred"):
+            _say_names(vault)
         _say_where(vault)
         if not result.stopped:
             _measure(vault, chosen.workers)
@@ -168,11 +191,49 @@ def _scan(chosen: argparse.Namespace) -> int:
         return _scanned(vault, chosen)
 
 
+def _names(chosen: argparse.Namespace) -> int:
+    with Vault.open(chosen.vault.expanduser()) as vault:
+        pairs = bring.probable(vault)
+        if not pairs:
+            print("There are no names here that look like one.")
+            return 0
+        if not sys.stdin.isatty():
+            for pair in pairs:
+                print(f"{pair.one}  ({pair.uses[0]:,})    {pair.other}  ({pair.uses[1]:,})")
+            return 0
+        path = vault.folder / answers.FILE
+        said = answers.read(path)
+        print(
+            "Are these one? y: yes, shown as the first; 2: yes, shown as the second; n: no; Enter: later; q: enough."
+        )
+        for number, pair in enumerate(pairs, start=1):
+            print(
+                f"\n{number} of {len(pairs)}:  1  {pair.one}  ({pair.uses[0]:,})\n{' ' * len(f'{number} of {len(pairs)}')}   2  {pair.other}  ({pair.uses[1]:,})"
+            )
+            answer = input("[y/2/n/Enter/q] ").strip().lower()
+            if answer == "q":
+                break
+            if answer in ("y", "yes", "1"):
+                said.say_same(pair.one, pair.other)
+            elif answer == "2":
+                said.say_same(pair.other, pair.one)
+            elif answer in ("n", "no"):
+                said.say_different(pair.one, pair.other)
+            else:
+                continue
+            answers.write(path, said)
+        if bring.follow(vault):
+            scan.again(vault, workers=chosen.workers)
+            print("\nDone. The answers are in", path)
+    return 0
+
+
 def _scanned(vault: Vault, chosen: argparse.Namespace) -> int:
     with progress() as (tell, cancelled):
         report = scan.scan(vault, workers=chosen.workers, progress=tell, cancelled=cancelled)
     print(telling.scanned(report, vault.purpose))
     if report:
+        _say_names(vault)
         _say_where(vault)
     if not report.stopped:
         _measure(vault, chosen.workers)
@@ -213,6 +274,12 @@ def _agreed() -> bool:
     if not sys.stdin.isatty():
         raise QaudioError("Add --yes to move without being asked.")
     return input("Move them? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def _say_names(vault: Vault) -> None:
+    if many := len(bring.probable(vault)):
+        what = "pair of names is probably one" if many == 1 else "pairs of names are probably one"
+        print(f"{many:,} {what}. To go through them: qaudio names {shlex.quote(str(vault.root))}")
 
 
 def _say_where(vault: Vault) -> None:

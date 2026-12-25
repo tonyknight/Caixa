@@ -11,7 +11,7 @@ from types import TracebackType
 from typing import Any
 from urllib.parse import quote
 
-from qaudio import __version__, config, database, purposes, schema
+from qaudio import __version__, answers, config, database, purposes, schema
 from qaudio.errors import QaudioError
 from qaudio.files import write_text
 from qaudio.lock import Lock
@@ -124,7 +124,7 @@ class Vault:
         folder = root / FOLDER
         maker, recordings = _look(folder / "data" / "qaudio.db")
         data = [path.name for path in _files_of(folder / "data" / "qaudio.db")]
-        begun = ["data", "lock", purposes.FILE]
+        begun = ["data", "lock", purposes.FILE, answers.FILE]
         if not recordings and _holds(folder, begun) and _holds(folder / "data", data):
             return
         if maker:
@@ -151,6 +151,8 @@ class Vault:
         _remove_database(folder / "data" / "qaudio.db")  # (one only begun)
         _new_database(folder / "data" / "qaudio.db", settled.vault_id, purpose)
         write_text(folder / purposes.FILE, said)
+        if not (folder / answers.FILE).exists():
+            answers.write(folder / answers.FILE, answers.Answers())
         config.write(folder / config.FILE, settled)  # last: with it, the vault exists
         return cls(root)
 

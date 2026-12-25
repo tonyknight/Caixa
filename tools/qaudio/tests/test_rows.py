@@ -29,7 +29,8 @@ def song(number: int, **said: Any) -> filing.Item:
 
 def write(vault: Vault, *songs: filing.Item, begin: int = 1) -> Rows:
     everyone = Everyone(vault.database)
-    filing.plan(songs, everyone, filing.Albums(everyone, vault.database))
+    filing.meet(songs, everyone)
+    filing.plan(songs, filing.Albums(everyone, vault.database))
     rows = Rows(vault.database, everyone)
     for number, one in enumerate(songs, begin):
         rows.add(

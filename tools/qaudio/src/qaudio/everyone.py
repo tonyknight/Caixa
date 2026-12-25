@@ -73,11 +73,16 @@ class Everyone:
             "SELECT spelling, name_id, uses FROM cx_spelling"
         ):
             self.by_id[name_id].spellings[spelling] = uses
-            self._by_key.setdefault(self.answers.key(spelling), self.by_id[name_id])
+            self._know(self.answers.key(spelling), self.by_id[name_id])
 
     def _new(self, key: str) -> One:
-        one = One(key, chosen=self.answers.chosen.get(key), link=self.answers.link(key))
-        self._by_key[key] = one
+        return self._know(key, One(key))
+
+    def _know(self, key: str, one: One) -> One:
+        """Find them by this key too; and what the owner says of the name counts for them."""
+        self._by_key.setdefault(key, one)
+        one.chosen = one.chosen or self.answers.chosen.get(key)
+        one.link = one.link or self.answers.link(key)
         return one
 
     @property
@@ -96,7 +101,7 @@ class Everyone:
         one, other = self._by_key.get(key), self._by_number.get(number or "")
         if other is not None and other is not one and not self._apart(key, one, other):
             if one is None:
-                self._by_key[key] = other
+                self._know(key, other)
             else:
                 self._join(one, other)
             one = other
@@ -122,6 +127,7 @@ class Everyone:
         for key, who in self._by_key.items():
             if who is one:
                 self._by_key[key] = other
+        other.chosen, other.link = other.chosen or one.chosen, other.link or one.link
         for spelling, uses in one.spellings.items():
             other.spellings[spelling] += uses
         other.sorts += one.sorts

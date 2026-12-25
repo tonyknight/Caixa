@@ -11,11 +11,11 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-from qaudio import index, names, playable, reading, rows, source as sources
+from qaudio import answers, bring, index, names, playable, reading, rows, source as sources
 from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
-from qaudio.filing import Albums, Item, plan, together
+from qaudio.filing import Albums, Item, meet, plan, together
 from qaudio.log import Log
 from qaudio.parallel import Workers
 from qaudio.reading import Cancelled, Progress, never
@@ -34,6 +34,7 @@ class Report:
 
     added: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
+    again: list[str] = field(default_factory=list)  # as they were, but read otherwise now
     moved: list[tuple[str, str]] = field(default_factory=list)  # from, and to
     missing: list[str] = field(default_factory=list)
     found_again: list[str] = field(default_factory=list)
@@ -48,6 +49,7 @@ class Report:
         return bool(
             self.added
             or self.changed
+            or self.again
             or self.moved
             or self.missing
             or self.found_again
@@ -75,14 +77,27 @@ def scan(
     cancelled: Cancelled = never,
 ) -> Report:
     """Find what is new, changed, moved, gone or back again in a vault's folder."""
+    followed = bring.follow(vault)
     with index.keeping(vault) as changes:
-        return _Scan(vault, changes.recordings).run(
-            workers, progress, cancelled, settle=changes.whole
+        report = _Scan(vault, changes.recordings).run(
+            workers, progress, cancelled, settle=changes.whole or followed
+        )
+    if not report.stopped and bring.marked(vault.database):  # two names turned out to be one
+        report.again += again(vault, workers=workers).again
+    return report
+
+
+def again(vault: Vault, *, workers: int | None = None) -> Report:
+    """Read only those files again that are marked: who made them is seen otherwise now."""
+    with index.keeping(vault) as changes:
+        return _Scan(vault, changes.recordings, only_marked=True).run(
+            workers, None, never, settle=True
         )
 
 
 class _Scan:
-    def __init__(self, vault: Vault, changed: set[int]) -> None:
+    def __init__(self, vault: Vault, changed: set[int], only_marked: bool = False) -> None:
+        self.only_marked = only_marked
         self.vault, self.root, self.database, self.changed = (
             vault,
             vault.root,
@@ -90,7 +105,7 @@ class _Scan:
             changed,
         )
         self.report = Report()
-        self.everyone = Everyone(self.database)
+        self.everyone = Everyone(self.database, answers.read(vault.folder / answers.FILE))
         self.rows = Rows(self.database, self.everyone)
         self.known = {
             path: _Row(
@@ -115,8 +130,13 @@ class _Scan:
     ) -> Report:
         started = now()
         self.log = Log(self.vault.logs, "scan")
-        found = sources.look(self.root)
-        self._be_sure(found)
+        if self.only_marked:
+            found = sources.Found(
+                self.root, [self.root / path for path in bring.marked(self.database)]
+            )
+        else:
+            found = sources.look(self.root)
+            self._be_sure(found)
         for path, why in found.failed:
             self._fail(self._stored(path), why)
         try:
@@ -126,8 +146,10 @@ class _Scan:
                 items = self._read(wanted, progress, cancelled)
                 if not self.report.stopped:
                     self._note_gone(there, [self._stored(path) for path, _why in found.failed])
-                    albums = Albums(self.everyone, self.database, self._judged(items))
-                    plan(items, self.everyone, albums)
+                    meet(items, self.everyone)
+                    with self.database:
+                        bring.join(self.database, self.everyone)
+                    plan(items, Albums(self.everyone, self.database, self._judged(items)))
                     self._write(items)
                     self._mark_missing()
                     self.report.copies = copies = playable.keep(
@@ -257,6 +279,8 @@ class _Scan:
     def _note_gone(self, there: set[str], unseen: Sequence[str]) -> None:
         """Files not at their path: one that turns up elsewhere may be one of them. What is in a folder that
         could not be opened is not known."""
+        if self.only_marked:
+            there = set(self.known)
         self.gone: dict[int, _Row] = {
             row.recording_id: row for path, row in self.known.items()
             if path not in there and not any(path.startswith(f"{one}/") for one in unseen)
@@ -306,7 +330,10 @@ class _Scan:
                 return
             self.rows.replace(row.recording_id, item, file, moment)
             self.changed.add(row.recording_id)
-            self._tell(self.report.changed, "changed", item.place)
+            if sha256 == row.sha256:
+                self._tell(self.report.again, "read again", item.place)
+            else:
+                self._tell(self.report.changed, "changed", item.place)
             return
         was = self._was(item)
         if was is not None:
@@ -363,12 +390,13 @@ class _Scan:
                     "UPDATE cx_import SET finished_at = ?, recordings_added = ? WHERE import_id = ?",
                     (ended, len(said.added), self.import_id),
                 )
-            self.database.execute(
-                "INSERT INTO cx_scan_history (started_at, finished_at, import_id, recordings_added, recordings_changed, recordings_moved,"
-                " recordings_missing, recordings_found_again, files_failed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (started, None if said.stopped else ended, self.import_id, len(said.added), len(said.changed), len(said.moved),
-                 len(said.missing), len(said.found_again), len(said.failed)),
-            )  # fmt: skip
+            if not self.only_marked:
+                self.database.execute(
+                    "INSERT INTO cx_scan_history (started_at, finished_at, import_id, recordings_added, recordings_changed, recordings_moved,"
+                    " recordings_missing, recordings_found_again, files_failed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (started, None if said.stopped else ended, self.import_id, len(said.added), len(said.changed), len(said.moved),
+                     len(said.missing), len(said.found_again), len(said.failed)),
+                )  # fmt: skip
         self.log.close()
         said.log = self.log.path
 

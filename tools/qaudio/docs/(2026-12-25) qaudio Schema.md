@@ -81,7 +81,8 @@ CREATE TABLE cx_vault (
     created_at        TEXT    NOT NULL,                    -- UTC, ISO 8601 with Z
     created_by_app    TEXT    NOT NULL,                    -- the program's name: 'qaudio'
     created_by_version TEXT   NOT NULL,
-    purpose           TEXT    NOT NULL                     -- 'music', 'spoken', or another purpose's name
+    purpose           TEXT    NOT NULL,                    -- 'music', 'spoken', or another purpose's name
+    names_said        TEXT    NOT NULL DEFAULT ''          -- what names.yaml said when it was last followed, as JSON
 ) STRICT;
 
 -- One row for each time recordings came in.

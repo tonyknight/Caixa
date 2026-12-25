@@ -22,6 +22,9 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from qaudio import (
+    answers,
+    bring,
+    scan,
     config,
     convert,
     ffmpeg,
@@ -39,7 +42,7 @@ from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
 from qaudio.files import write_text
-from qaudio.filing import Albums, Filing, Item, Judged, plan
+from qaudio.filing import Albums, Filing, Item, Judged, meet, plan
 from qaudio.log import Log
 from qaudio.parallel import Workers
 from qaudio.reading import Cancelled, Progress, never
@@ -110,11 +113,16 @@ def take_in(
         raise QaudioError(
             f"{vault.root} is used where it lies: qaudio puts nothing there. Add the files yourself, then: qaudio scan"
         )
+    if bring.follow(vault) or bring.marked(vault.database):
+        scan.again(vault, workers=workers)
     taking = _Import(vault.root, vault.config, vault.purpose, vault.database, move)
     with index.keeping(vault) as changes:
-        return taking.run(
+        result = taking.run(
             Path(source), workers, progress, cancelled, changes.recordings, settle=changes.whole
         )
+    if bring.marked(vault.database):  # two names there turned out to be one
+        scan.again(vault, workers=workers)
+    return result
 
 
 def dry_run(
@@ -183,7 +191,7 @@ class _Import:
         self.pretend = pretend
         self.incoming = root / FOLDER / INCOMING
         self.numbers = count(1)
-        self.everyone = Everyone(database)
+        self.everyone = Everyone(database, answers.read(root / FOLDER / answers.FILE))
         self.here: dict[str, tuple[int, str]] = (
             {}
         )  # the recordings there are, by their sound: number and path
@@ -244,7 +252,11 @@ class _Import:
                     items = self._without_duplicates(items, progress, cancelled)
                 if not self.result.stopped:
                     albums = Albums(self.everyone, self.database, judged)
-                    plan(items, self.everyone, albums, self.filing)
+                    meet(items, self.everyone)
+                    if self.database is not None and not self.pretend:
+                        with self.database:
+                            bring.join(self.database, self.everyone)
+                    plan(items, albums, self.filing)
                     if self.pretend:
                         self._foretell(items)
                     elif items:

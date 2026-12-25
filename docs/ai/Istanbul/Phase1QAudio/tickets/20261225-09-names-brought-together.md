@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 Names are compared, and guests found, since ticket 6; an import brings together what is written alike since ticket 7. What is missing are the owner's answers, the same MusicBrainz number under two names that are both there already, and the list of what is only probably one.
 
@@ -55,7 +55,7 @@ Files: `src/qaudio/bring.py`, `rows.py`, `scan.py`, `importer.py`, `data/schema/
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

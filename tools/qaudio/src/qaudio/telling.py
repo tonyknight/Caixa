@@ -97,7 +97,7 @@ def scanned(report: Report, purpose: Purpose) -> str:
     lines = [
         f"{count(len(paths), words)} {what}"
         for paths, what in (
-            (report.added, "new."), (report.changed, "changed, and read again."), (report.moved, "moved or renamed."),
+            (report.added, "new."), (report.changed, "changed, and read again."), (report.again, "read again."), (report.moved, "moved or renamed."),
             (report.found_again, "there again."), (report.missing, "missing. They are kept in mind, in case they are only elsewhere for now."),
         ) if paths
     ]  # fmt: skip

@@ -236,10 +236,8 @@ def year_of(songs: Sequence[tuple[str | None, str | None, str | None]]) -> int |
     return max(years, key=lambda one: (years[one], one)) if years else None
 
 
-def plan(
-    items: Sequence[Item], everyone: Everyone, albums: Albums, filing: Filing | None = None
-) -> None:
-    """Give every file its album; and with `filing` its place."""
+def meet(items: Iterable[Item], everyone: Everyone) -> None:
+    """Get to know everyone who is named in these files."""
     for item in items:
         tags = item.tags
         tags.credits = list(_divided(tags.credits, everyone.answers))
@@ -248,6 +246,10 @@ def plan(
                 credit.name, tags.musicbrainz_ids.get(credit.name), tags.sort_names.get(credit.name)
             )
         everyone.count(credit.name for credit in tags.credits)
+
+
+def plan(items: Sequence[Item], albums: Albums, filing: Filing | None = None) -> None:
+    """Give every file its album; and with `filing` its place. `meet` comes first."""
     albums.judge(items)
     if filing is not None:
         for item in items:

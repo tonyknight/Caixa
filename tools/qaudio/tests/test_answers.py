@@ -77,7 +77,8 @@ def test_a_name_that_stands_for_several(said: Answers) -> None:
         COMPOSER=["Ana Reis", "Rui Prado & Ana Reis"],
     )
     two = song(2, ARTIST="Rui Prado", ALBUM="Rain")
-    filing.plan([one, two], everyone, filing.Albums(everyone))
+    filing.meet([one, two], everyone)
+    filing.plan([one, two], filing.Albums(everyone))
     assert one.tags.of("artist") == ["Rui Prado", "Ana Reis"] and one.tags.of("composer") == [
         "Ana Reis",
         "Rui Prado",

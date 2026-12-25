@@ -24,7 +24,7 @@ def test_a_new_vault_is_a_folder_with_its_purpose_settings_and_database(tmp_path
             "SELECT created_by_app, purpose FROM cx_vault"
         ).fetchone() == ("qaudio", "spoken")
     assert everything(tmp_path / "Audio" / "Old Time Radio") == {
-        ".qaudio", ".qaudio/data", ".qaudio/data/qaudio.db", ".qaudio/lock", ".qaudio/purpose.yaml",
+        ".qaudio", ".qaudio/data", ".qaudio/data/qaudio.db", ".qaudio/lock", ".qaudio/names.yaml", ".qaudio/purpose.yaml",
         ".qaudio/vault.yaml",
     }  # fmt: skip
 
