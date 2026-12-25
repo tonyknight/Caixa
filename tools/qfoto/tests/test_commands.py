@@ -163,6 +163,8 @@ def test_who_is_in_the_photos(root: Path) -> None:
     before = {one.name: one for one in commands.people(root)}
     ana = before["Ana Silva"]
     assert ana.names == ("Ana Silva",) and ana.link is None
+    assert ana.tags[0] == "People|Family|Ana Silva"  # (the one on most of her photos)
+    assert all(tag.split("|")[-1].casefold() == "ana silva" and "|" in tag for tag in ana.tags)
     assert ana.photos == max(one.photos for one in before.values())
     assert 0 < len(ana.faces) <= 12
     assert [face.pixels for face in ana.faces] == sorted(
@@ -190,6 +192,7 @@ def test_who_is_in_the_photos(root: Path) -> None:
     both = after["Ana Maria"]
     assert len(after) == len(before) - 1
     assert set(both.names) == {"Ana Silva", other} and both.link == "../ana.html"
+    assert set(both.tags) == {*ana.tags, *before[other].tags}
     paths = {photo.path for name in both.names for photo in commands.photos_of(root, name)}
     assert both.photos == len(paths) == len(commands.photos_of(root, "Ana Maria"))
     assert commands.photos_of(root, "Nobody") == []

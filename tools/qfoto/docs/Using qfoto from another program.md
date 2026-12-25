@@ -188,7 +188,8 @@ can be taken into that folder until the same library has come whole, or `put_bac
   `originals_removed`, `stopped`. One that was stopped is not a library yet.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`,
   `log`. Paths start from the Master Folder.
-- `Someone`: `name` to show, `names` as the photos have them, `link` from the people file, `photos` (how
+- `Someone`: `name` to show, `names` as the photos have them, `link` from the people file, `tags` (the nested tags
+  that end in a name of theirs, such as `People|Family|Ana Silva`, the one on most photos first), `photos` (how
   many), `faces` (the twelve largest, each a `Face(file, pixels, photo)`), and `gallery`, a link to all their photos.
 - `Photo`: `fingerprint`, `path`, `kind` (`photo` or `video`), `taken`, `caption`, `thumbnail`, `link`.
   All paths and links start from the Master Folder.

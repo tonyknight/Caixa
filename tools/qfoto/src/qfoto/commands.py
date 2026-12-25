@@ -25,6 +25,7 @@ from qfoto.errors import Busy, QfotoError
 from qfoto.faces import LIST as FACES
 from qfoto.intake import Outcome, Result
 from qfoto.library import FOLDER, Library, language_found
+from qfoto.nested import SEPARATOR
 from qfoto.people import Back, Person
 from qfoto.scan import Report
 from qfoto.serve import Server
@@ -307,6 +308,7 @@ class Someone:
     name: str  # to show
     names: tuple[str, ...]  # as the photos have them
     link: str | None  # to their page, from the people file
+    tags: tuple[str, ...]  # nested ones that end in a name of theirs, the one on most photos first
     photos: int  # and videos: how many
     faces: tuple[Face, ...]  # up to twelve, the largest first
     gallery: str  # a link to all their photos in the gallery
@@ -339,6 +341,7 @@ def people(root: Path | str) -> list[Someone]:
             photos[shown].add(photo)
             names[shown].add(name)
         cut = _faces(library)
+        tags = _nested(library, {one for some in names.values() for one in some})
         page = _page(library.root)
         found = []
         for shown, theirs in photos.items():
@@ -350,6 +353,12 @@ def people(root: Path | str) -> list[Someone]:
                     name=shown,
                     names=tuple(sorted(names[shown])),
                     link=person.link if person else None,
+                    tags=tuple(
+                        tag
+                        for _, tag in sorted(
+                            {one for name in names[shown] for one in tags[people_file.same(name)]}
+                        )
+                    ),
                     photos=len(theirs),
                     faces=tuple(
                         Face(
@@ -429,6 +438,20 @@ def _faces(library: Library) -> dict[str, list[dict[str, Any]]]:
     except FileNotFoundError:
         return {}
     return dict(said)
+
+
+def _nested(library: Library, names: set[str]) -> dict[str, list[tuple[int, str]]]:
+    """The nested tags that end in each of these names, with minus how many photos have each."""
+    wanted = {people_file.same(name) for name in names}
+    found: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for tag, count in library.database.execute(
+        "SELECT tag_path, count(DISTINCT photo_id) FROM cx_photo_tag JOIN cx_tag USING (tag_id)"
+        f" JOIN cx_photo USING (photo_id) WHERE {index.SHOWN} GROUP BY tag_path"
+    ):
+        above, _, last = tag.rpartition(SEPARATOR)
+        if above and people_file.same(last) in wanted:
+            found[people_file.same(last)].append((-count, tag))
+    return found
 
 
 def _page(root: Path) -> str:
