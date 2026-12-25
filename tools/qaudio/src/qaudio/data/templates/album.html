@@ -1,0 +1,16 @@
+<!-- Where an album's page shows what is in about.md. How it is written stands in artist.html. -->
+<div class="said">
+  <div class="text" data-show="text"></div>
+  <p class="credit" data-if="text_from">From <a data-link="text_from"></a><span data-if="text_licence">, <span data-show="text_licence"></span></span></p>
+  <section class="own" data-if="notes"><h2>Notes</h2><div data-show="notes"></div></section>
+</div>
+<div class="facts">
+  <dl>
+    <div data-if="released"><dt>Released</dt><dd data-show="released"></dd></div>
+    <div data-if="type"><dt>Kind</dt><dd data-show="type"></dd></div>
+    <div data-if="genres"><dt>Genres</dt><dd data-show="genres"></dd></div>
+    <div data-more data-leave="artist looked_up"><dt></dt><dd></dd></div>
+  </dl>
+  <p class="links"><a data-link="musicbrainz">MusicBrainz</a> <a data-link="wikidata">Wikidata</a></p>
+  <p class="credit" data-if="cover_from">Cover: <a data-link="cover_from">Cover Art Archive</a></p>
+</div>

@@ -191,3 +191,32 @@ def test_pictures_that_do_not_answer_are_asked_for_again(
     assert (
         len(known.of("Cover Art Archive")) == asked
     )  # once told that there is none, it is not asked again
+
+
+def test_the_page_gets_them_in_pieces(root: Path) -> None:
+    data = root / ".qaudio/page/data"
+
+    def read(name: str) -> Any:
+        return json.loads((data / f"{name}.js").read_text()[len("qaudio.take(") : -len(");\n")])
+
+    manifest, names = read("manifest"), read("names")
+    assert {part: len(some) for part, some in manifest["about"].items()} == {"names": 1, "albums": 1}  # fmt: skip
+    [number, mark] = manifest["about"]["names"][0]
+    [(one, said)] = read(f"about/names-{number}").items()
+    assert said["kind"] == "artist" and said["text"] == "<p>They were a band.</p>\n"
+    assert said["fields"]["artist"] == LANTERN and said["notes"] == ""
+    assert list(names["pictures"]) == [one]
+    assert "data-show" in manifest["templates"]["artist"] and "<!--" not in manifest["templates"]["artist"]  # fmt: skip
+    stamp = (data / f"about/names-{number}.js").stat().st_mtime_ns
+    (root / ".qaudio/templates").mkdir()
+    (root / ".qaudio/templates/artist.html").write_text('<p data-show="text"></p>')
+    assert run("scan", root) == 0
+    assert read("manifest")["templates"]["artist"] == '<p data-show="text"></p>'
+    assert (data / f"about/names-{number}.js").stat().st_mtime_ns == stamp  # it is as it was
+    path = root / LANTERN / "about.md"
+    path.write_text(path.read_text() + "\nSeen in Porto.\n")
+    assert run("scan", root) == 0 and read("manifest")["about"]["names"][0][1] != mark
+    assert read(f"about/names-{number}")[one]["notes"] == "<p>Seen in Porto.</p>\n"
+    path.unlink()
+    assert run("scan", root) == 0 and read("manifest")["about"]["names"] == []
+    assert not (data / f"about/names-{number}.js").exists()

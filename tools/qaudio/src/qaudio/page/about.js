@@ -1,0 +1,106 @@
+// What is known of an artist, an album or a show: the fields and the text of its `about.md`, put where an
+// HTML template says (the Rules, section 15).
+(function (root) {
+  "use strict";
+  const qaudio = (root.qaudio = root.qaudio || {});
+  const { make } = qaudio;
+  const LONG = 700; // letters of a text that is folded
+  const SITES = { "wikipedia.org": "Wikipedia", "wikimedia.org": "Wikimedia Commons", "wikidata.org": "Wikidata", "musicbrainz.org": "MusicBrainz" };
+  const WEB = /^https?:\/\/\S+$/i;
+  const TEXTS = ["text", "notes"]; // the fields that are HTML, made by qaudio
+
+  const has = (value) => (Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "");
+  const listed = (said) => (said || "").split(/\s+/).filter(Boolean);
+
+  /** A date as people write it; anything else as it is. */
+  const plain = (value) => (/^\d{4}-\d\d(-\d\d)?$/.test(value) ? qaudio.day(Number(value.replaceAll("-", "").padEnd(8, "0"))) : typeof value === "object" ? Object.entries(value).map(([name, one]) => `${name}: ${one}`).join(", ") : String(value));
+
+  const site = (address) => {
+    const name = new URL(address).hostname.split(".").slice(-2).join(".");
+    return SITES[name] ?? name;
+  };
+
+  /** A link out of the page opens beside it: the music plays on. */
+  const out = (link, address) => {
+    for (const [name, value] of Object.entries({ href: address, target: "_blank", rel: "noreferrer" })) link.setAttribute(name, value);
+    if (!link.textContent.trim()) link.textContent = site(address);
+    return link;
+  };
+
+  const shown = (value) => (WEB.test(value) ? out(make("a"), value) : plain(value));
+  const commas = (all) => all.flatMap((one, k) => (k ? [", ", one] : [one]));
+  const written = (value, one = shown) => commas([value].flat().map(one)).flat();
+
+  /** The template with its fields filled in. `linked(name)`: a link to someone, or their name alone. */
+  qaudio.filled = (template, fields, linked = (name) => name) => {
+    const held = document.createElement("template");
+    held.innerHTML = template;
+    const all = (what) => [...held.content.querySelectorAll(`[data-${what}]`)];
+    const placed = new Set(["show", "names", "link"].flatMap((what) => all(what).map((one) => one.dataset[what])));
+    for (const one of all("if")) if (!listed(one.dataset.if).some((name) => has(fields[name]))) one.remove();
+    for (const what of ["show", "names"]) {
+      for (const one of all(what)) {
+        const name = one.dataset[what];
+        if (!has(fields[name])) one.remove();
+        else if (TEXTS.includes(name)) one.innerHTML = fields[name];
+        else one.replaceChildren(...written(fields[name], what === "names" ? person(linked) : shown));
+      }
+    }
+    for (const one of all("link")) {
+      if (WEB.test(fields[one.dataset.link])) out(one, fields[one.dataset.link]);
+      else one.remove();
+    }
+    for (const one of all("more")) {
+      const left = new Set([...placed, ...TEXTS, ...listed(one.dataset.leave), "artist", "album", "show"]);
+      for (const [name, value] of Object.entries(fields)) {
+        if (left.has(name) || !has(value)) continue;
+        const more = one.cloneNode(true);
+        more.children[0].textContent = name[0].toUpperCase() + name.slice(1).replaceAll("_", " ");
+        more.children[1].replaceChildren(...written(value));
+        one.before(more);
+      }
+      one.remove();
+    }
+    for (const one of held.content.querySelectorAll("dl, p, div")) if (!one.textContent.trim() && !one.querySelector("img, hr")) one.remove();
+    return held.content;
+  };
+
+  /** `Rui Prado (guitar, 1974–1980)`: the name is a link when they are here. */
+  const person = (linked) => (said) => {
+    const [, name, more] = /^(.*?)(\s+\([^()]*\))?$/s.exec(String(said));
+    return [linked(name), more && make("span.quiet", {}, more)].filter(Boolean);
+  };
+
+  /** Long texts begin folded. */
+  function fold(said, changed) {
+    if (!said || said.textContent.length < LONG) return;
+    said.classList.add("folded");
+    const button = make("button.link", { type: "button", "aria-expanded": "false", onclick: () => {
+      const open = !said.classList.toggle("folded");
+      button.setAttribute("aria-expanded", open);
+      button.textContent = open ? "Less" : "Read on";
+      changed();
+    } }, "Read on");
+    said.after(button);
+  }
+
+  /** What is known, for a page: a block that is filled as soon as it is read. `part`: "names" or "albums". */
+  qaudio.about = (page, store, part, place) => {
+    const block = make("section.known", { hidden: true, "aria-label": "About" });
+    const show = (said) => {
+      if (!said) return;
+      const linked = (name) => {
+        const one = store.named(name);
+        return one >= 0 ? page.links(store, [one])[0] : name;
+      };
+      block.replaceChildren(qaudio.filled(store.said.templates[said.kind], { ...said.fields, text: said.text, notes: said.notes }, linked));
+      fold(block.querySelector(".text"), () => page.place());
+      block.classList.toggle("alone", !block.querySelector(".said"));
+      block.hidden = !block.textContent.trim();
+    };
+    const said = store.known(part, place);
+    if (said instanceof Promise) said.then((one) => (show(one), block.isConnected && page.place()));
+    else show(said);
+    return block;
+  };
+})(typeof window === "undefined" ? globalThis : window);

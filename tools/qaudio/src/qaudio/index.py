@@ -24,6 +24,7 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
+from qaudio import about
 from qaudio.files import write_bytes, write_text
 from qaudio.vault import Vault
 from qaudio.words import words
@@ -32,6 +33,7 @@ VERSION = 1  # of these files' form
 SONGS = 5000  # recordings in a piece of the index
 LYRICS = 500  # in a piece of lyrics
 DETAILS = 100  # in a piece of everything else
+TOGETHER = 25  # in a piece of what about.md files say
 MARK = 16  # characters of the fingerprint: enough to name a recording
 SHOWN = "missing_since IS NULL"
 MANY = 0  # the owner of an album of many artists
@@ -45,7 +47,7 @@ OTHERS = (
     "director",
 )  # fmt: skip
 
-SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player bar keys views".split()  # core before them, page after
+SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player bar keys about views".split()  # core before them, page after
 
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
@@ -85,11 +87,14 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
     written += _each(vault, "lyrics", LYRICS, ids, _lyrics)
     written += _each(vault, "details", DETAILS, ids, _details)
     purpose, lists = vault.purpose, _call({"lists": _playlists(database)})
+    known, more = _known(vault)
+    written += more
     manifest = {
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds),
         "names": _mark(names), "albums": _mark(albums), "songs": pieces, **beside, "playlists": _mark(lists), "lyrics": LYRICS, "details": DETAILS,
+        "about": known, "together": TOGETHER, "templates": {kind: about.shown(kind, vault.folder) for kind in about.KINDS},
     }  # fmt: skip
     written += write_text(data / "playlists.js", lists)
     written += write_text(data / "manifest.js", _call(manifest))
@@ -140,13 +145,20 @@ def _marks(vault: Vault) -> tuple[dict[int, str], dict[str, dict[int, str]]]:
     """Which pieces of songs there are, and of what stands beside them, and the mark of each, from the last time; nothing when
     they are of another version."""
     try:
+        said = _manifest(vault)
+        return dict(said["songs"]), {name: dict(said[name]) for name in BESIDE}
+    except (KeyError, TypeError, ValueError):
+        return {}, {}
+
+
+def _manifest(vault: Vault) -> dict[str, Any]:
+    """That of the last time; empty when it is of another version."""
+    try:
         text = (vault.page / "data" / "manifest.js").read_text("utf-8")
         said = json.loads(text[len("qaudio.take(") : -len(");\n")])
-        if said["version"] != VERSION:
-            return {}, {}
-        return dict(said["songs"]), {name: dict(said[name]) for name in BESIDE}
-    except (FileNotFoundError, ValueError, KeyError, TypeError):
-        return {}, {}
+    except (OSError, ValueError):
+        return {}
+    return said if isinstance(said, dict) and said.get("version") == VERSION else {}
 
 
 def _pieces(database: sqlite3.Connection, size: int) -> list[tuple[int, int, float]]:
@@ -187,6 +199,38 @@ def _each(
     return sum(_put(folder / f"{number}.js", make(vault.database, number)) for number in numbers)
 
 
+# --- what is known of them ---------------------------------------------------------------------------
+
+
+def _known(vault: Vault) -> tuple[dict[str, list[tuple[int, str]]], int]:
+    """What the `about.md` files say, in pieces of 25 names or albums: which there are, with their marks; and how
+    many files were written. A piece is made anew only when one of its files is another than the last time.
+    """
+    ask, before = vault.database.execute, _manifest(vault).get("about", {})
+    folder = vault.page / "data" / "about"
+    pieces: dict[str, list[tuple[int, str]]] = {}
+    written, files = 0, set()
+    for part, column in (("names", "name_id"), ("albums", "release_id")):
+        pieces[part], marks = [], dict(before.get(part, ()))
+        rows = ask(f"SELECT {column}, kind, file_sha256, fields, body, notes FROM cx_about WHERE {column} ORDER BY 1, about_id DESC").fetchall()  # fmt: skip
+        for number, some in groupby(rows, key=lambda row: row[0] // TOGETHER):
+            of = list(some)
+            mark = _mark(repr([(about.RENDERED, *row[:3]) for row in of]))
+            path = folder / f"{part}-{number}.js"
+            pieces[part].append((number, mark))
+            files.add(path.name)
+            if marks.get(number) != mark or not path.exists():
+                said = {
+                    one: {"kind": kind, "fields": json.loads(fields), "text": about.as_html(body), "notes": about.as_html(notes)}
+                    for one, kind, _, fields, body, notes in of
+                }  # fmt: skip
+                written += write_text(path, _call(said))
+    for path in folder.glob("*.js"):
+        if path.name not in files:
+            path.unlink()
+    return pieces, written
+
+
 # --- everyone, and the albums ------------------------------------------------------------------------
 
 
@@ -217,6 +261,11 @@ def _names(database: sqlite3.Connection) -> dict[str, Any]:
         "albums": [albums.get(one, 0) for one, *_ in rows],
         "rank": _ranks(sort for _, _, sort, _ in rows),
         "links": {one: link for one, _, _, link in rows if link},
+        "pictures": dict(
+            database.execute(
+                "SELECT name_id, picture FROM cx_portrait WHERE name_id AND picture IS NOT NULL ORDER BY 1"
+            ).fetchall()
+        ),
     }
 
 

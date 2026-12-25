@@ -1,0 +1,28 @@
+<!-- Where an artist's page shows what is in about.md.
+     data-show="born"      the field's value is written here
+     data-names="members"  the same, and who is in the vault is a link
+     data-link="website"   a link to the address in the field
+     data-if="born died"   left out when none of these fields has a value
+     data-more             made once for every field that has no place here; data-leave: but not for these
+     What is shown of a field without a value is left out by itself. `text` and `notes` are what stands beneath the fields.
+     To change it, copy this file to .qaudio/templates/ in the vault. -->
+<div class="said">
+  <div class="text" data-show="text"></div>
+  <p class="credit" data-if="text_from">From <a data-link="text_from"></a><span data-if="text_licence">, <span data-show="text_licence"></span></span></p>
+  <section class="own" data-if="notes"><h2>Notes</h2><div data-show="notes"></div></section>
+</div>
+<div class="facts">
+  <dl>
+    <div data-if="from"><dt>From</dt><dd data-show="from"></dd></div>
+    <div data-if="born"><dt>Born</dt><dd data-show="born"></dd></div>
+    <div data-if="died"><dt>Died</dt><dd data-show="died"></dd></div>
+    <div data-if="founded"><dt>Founded</dt><dd data-show="founded"></dd></div>
+    <div data-if="ended"><dt>Ended</dt><dd data-show="ended"></dd></div>
+    <div data-if="members"><dt>Members</dt><dd data-names="members"></dd></div>
+    <div data-if="member_of"><dt>Member of</dt><dd data-names="member_of"></dd></div>
+    <div data-if="genres"><dt>Genres</dt><dd data-show="genres"></dd></div>
+    <div data-more data-leave="type looked_up"><dt></dt><dd></dd></div>
+  </dl>
+  <p class="links"><a data-link="website">Website</a> <a data-link="musicbrainz">MusicBrainz</a> <a data-link="wikidata">Wikidata</a></p>
+  <p class="credit" data-if="picture_from">Photo: <span data-if="picture_by"><span data-show="picture_by"></span>, </span><a data-link="picture_from"></a><span data-if="picture_licence">, <span data-show="picture_licence"></span></span></p>
+</div>

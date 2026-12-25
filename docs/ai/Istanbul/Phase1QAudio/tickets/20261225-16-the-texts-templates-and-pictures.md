@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 `about.py` knows the file: its Markdown template, its fields, text and notes, and how a new answer goes into a file that a person may have changed. What qaudio
 wrote the last time stands in `found/` under `written`; what is still like that is qaudio's, everything else is the owner's and stays. Lines are kept as they
@@ -58,7 +58,7 @@ are looked at, and fills the HTML template with them: an element with `data-show
 ### T03: On the page, through the HTML template
 - Files: `src/qaudio/data/templates/{artist,album,show}.html`, `index.py`, `page/about.js`, `store.js`, `views.js`, `page.js`, `page.css`; `tests/test_index.py`, `tests/page/about.test.mjs`, `tests/browser/texts.test.mjs`
 - Verify: `node --test 'tests/page/*.test.mjs'`, `node --test tests/browser/texts.test.mjs`, `pytest tests/test_index.py`
-- [ ] done
+- [x] done
 
 ## Completion report
 

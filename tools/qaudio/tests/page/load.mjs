@@ -74,7 +74,7 @@ export function storeOf(songs, more = {}, listening = null) {
   for (const name of ["title", "text", "file"]) piece[name] = piece[name].join("\n");
   const store = new qaudio.Store({ count: songs.length, centre: "artist", ...more });
   const ofName = (id, what) => songs.filter((song) => list(song[what]).some((name) => nameId(name) === id)).length;
-  store.setNames({ ids: names.length ? [1, names.length] : [], name: names.join("\n"), sort: names.map(() => "").join("\n"), rank: rank(names), links: {},
+  store.setNames({ ids: names.length ? [1, names.length] : [], name: names.join("\n"), sort: names.map(() => "").join("\n"), rank: rank(names), links: {}, pictures: {},
     songs: names.map((_, k) => ofName(k + 1, "artist") + ofName(k + 1, "show")), albums: names.map((_, k) => albums.filter((one) => one.of === k + 1).length) });
   const titles = albums.map((one) => one.title);
   const covers = albums.map((one) => one.cover ?? "");

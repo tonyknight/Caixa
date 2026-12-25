@@ -109,10 +109,12 @@
 
     setNames(said) {
       const ids = numbers(said.ids);
+      const at = places(ids);
       const name = said.name ? said.name.split("\n") : [];
       this.names = {
         count: ids.length, name, sort: said.sort.split("\n").map((sort, k) => sort || name[k]), songs: said.songs, albums: said.albums,
-        rank: said.rank, at: places(ids), links: new Map(Object.entries(said.links)),
+        rank: said.rank, ids, at, links: new Map(Object.entries(said.links)),
+        picture: new Map(Object.entries(said.pictures).map(([id, picture]) => [at(id), picture])),
       };
       this.keys = null;
     }
@@ -125,7 +127,7 @@
         count, title: count ? said.title.split("\n") : [], rank: said.rank, year: said.year, discs: said.discs,
         of: said.of.map((id) => (id > 0 ? names.at(id) : id - 1)), // a name's place; -1: of many artists; -2: not known
         cover: said.cover.map((place) => said.covers[place] ?? ""), folder: said.folder.split("\n"), loud: said.loud.map((one) => one / 10),
-        kind: said.kind.map((place) => said.kinds[place] ?? ""), at: places(ids),
+        kind: said.kind.map((place) => said.kinds[place] ?? ""), ids, at: places(ids),
       };
       const every = Uint32Array.from({ length: count }, (_, place) => place);
       let sorted = by(every, said.rank, count);
@@ -393,8 +395,22 @@
       return { album: title[album], artist: this.owner(album) || undefined, year: theirs.length > 1 && year[album] ? year[album] : undefined };
     }
 
+    /** What `about.md` says of someone (`names`) or of an album (`albums`), or a promise of it; nothing without one. */
+    known(part, place) {
+      const id = this[part].ids[place];
+      const piece = Math.floor(id / this.said.together);
+      this.read ??= Object.fromEntries(Object.entries(this.said.about).map(([part, pieces]) => [part, new Map(pieces)]));
+      const mark = this.read[part].get(piece);
+      if (typeof mark !== "string") return mark instanceof Promise ? mark.then((all) => all[id]) : mark?.[id];
+      const coming = qaudio.load(`${this.base}.qaudio/page/data/about/${part}-${piece}.js?${mark}`);
+      this.read[part].set(piece, coming);
+      return coming.then((all) => (this.read[part].set(piece, all), all[id]));
+    }
+
     /** Someone's picture; without one, a cover of theirs, or their letters. */
     portrait(name, more = "") {
+      const own = this.names.picture.get(name);
+      if (own) return qaudio.picture(this.picture(own, more === ".large" ? "l" : "s"), this.names.name[name], `${more}.portrait`);
       const album = this.albums.by.of(name).find((one) => this.albums.cover[one]);
       return qaudio.picture(album === undefined ? "" : this.picture(this.albums.cover[album], more ? "l" : "s"), this.names.name[name], more);
     }

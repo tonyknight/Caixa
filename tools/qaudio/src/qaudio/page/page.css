@@ -82,6 +82,7 @@ h1, h2, p { margin: 0; }
 
 /* Pictures. */
 .picture { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .6rem; background: var(--blank); }
+.portrait { object-position: 50% 25%; }
 .letters { display: grid; place-content: center; container-type: size; color: var(--text); font-weight: 600; }
 .letters::first-line { font-size: 34cqh; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
@@ -110,6 +111,30 @@ h1, h2, p { margin: 0; }
 .about > div { min-width: 0; }
 .about h1 { font-size: 2.3rem; margin: .1rem 0 .3rem; overflow-wrap: anywhere; }
 .about .by { font-size: 1.1rem; margin-bottom: .2rem; }
+
+/* What is known of someone or of an album: the text, and beside it the facts. */
+.known { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); align-items: start; gap: 1rem 2.6rem; margin-bottom: 1.8rem; }
+.credits + .known, .list + .known { margin-top: 2.4rem; }
+.known.alone { grid-template-columns: minmax(0, 1fr); }
+.known > .said { max-width: 46rem; }
+.known .text, .known .own { line-height: 1.6; overflow-wrap: anywhere; }
+.known .text > :first-child, .known .own > div > :first-child { margin-top: 0; }
+.known p, .known ul, .known ol { margin: 0 0 .7rem; }
+.known h2 { margin: 1.2rem 0 .5rem; }
+.known h3, .known h4 { margin: 1rem 0 .4rem; font-size: 1rem; }
+.known .folded { max-height: 12.4rem; overflow: hidden; mask-image: linear-gradient(#000 70%, transparent); }
+.known .link { margin-bottom: .6rem; }
+.known .credit { margin: 0; color: var(--quiet); font-size: .86em; }
+.known .credit a { color: inherit; }
+.known .facts { display: grid; gap: .8rem; }
+.known dl { margin: 0; display: grid; gap: .45rem; }
+.known.alone dl { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.known dl > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .8rem; }
+.known dt { color: var(--quiet); }
+.known dd { margin: 0; overflow-wrap: anywhere; }
+.known dd a, .known .links a { text-decoration: none; }
+.known dd a:hover, .known .links a:hover { text-decoration: underline; }
+.known .links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: 0; }
 
 /* Who did what. */
 .credits { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .45rem 1.6rem; margin: 0; line-height: 1.6; }
@@ -289,7 +314,8 @@ h1, h2, p { margin: 0; }
   .heads { top: -1rem; }
   .about { flex-direction: column; text-align: center; gap: 1rem; }
   .about .actions { justify-content: center; }
-  .player { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .8rem; }
+  .known { grid-template-columns: minmax(0, 1fr); }
+  .player { grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem .4rem; }
   .player .controls { display: contents; }
   .player .along { grid-column: 1 / -1; order: 3; max-width: none; }
   .player .shuffle, .player .repeat, .player .loud, .player .volume { display: none; }

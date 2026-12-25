@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
+from markdown_it import MarkdownIt
 
 from qaudio.errors import QaudioError
 
@@ -101,6 +102,49 @@ def _plain(value: Any) -> Any:
     if isinstance(value, list):
         return [_plain(one) for one in value]
     return value.isoformat() if isinstance(value, (datetime.date, datetime.datetime)) else value
+
+
+# --- For the page ----------------------------------------------------------------------------------------
+
+RENDERED = 1  # counts how `as_html` changes
+
+
+def _renderer() -> MarkdownIt:
+    """Without HTML of its own, and without pictures: the page asks for nothing from elsewhere."""
+    made = MarkdownIt("commonmark", {"html": False}).disable("image")
+
+    def outside(self: Any, tokens: Any, at: int, options: Any, env: Any) -> str:
+        tokens[at].attrSet("target", "_blank")  # so that the music plays on
+        tokens[at].attrSet("rel", "noreferrer")
+        said: str = self.renderToken(tokens, at, options, env)
+        return said
+
+    made.add_render_rule("link_open", outside)
+    return made
+
+
+HTML = _renderer()
+
+
+def as_html(text: str) -> str:
+    """A text as the page shows it; its headings are beneath the page's own."""
+    if not text.strip():
+        return ""
+    tokens = HTML.parse(text)
+    for token in tokens:
+        if token.type.startswith("heading_"):
+            token.tag = f"h{min(6, int(token.tag[1]) + 1)}"
+    said: str = HTML.renderer.render(tokens, HTML.options, {})
+    return said
+
+
+def shown(kind: str, own: Path) -> str:
+    """The HTML template: that of a vault, when it has one of its own, else qaudio's; without what it says of itself."""
+    path = own / FOLDER / f"{kind}.html"
+    content = (
+        path if path.is_file() else resources.files("qaudio") / "data" / FOLDER / f"{kind}.html"
+    )
+    return re.sub(r"<!--.*?-->\s*", "", content.read_text("utf-8"), flags=re.DOTALL).strip()
 
 
 # --- Templates -------------------------------------------------------------------------------------------

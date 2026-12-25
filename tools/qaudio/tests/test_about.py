@@ -168,3 +168,11 @@ def test_a_person_an_album_and_a_show() -> None:
         fields, title, _text = about.filled(about.template(kind), some)
         assert next(iter(fields)) == kind and title.startswith("# ") and None not in fields.values()
     assert facts.years("1941", "1941") == "1941" and facts.years(None, None) is None
+
+
+def test_a_text_for_the_page_asks_for_nothing_from_elsewhere() -> None:
+    said = about.as_html("## Life\n\n<script>x</script> ![a](https://b.example/c.png) [d](javascript:e) *f* [g](https://h.example)")  # fmt: skip
+    assert said.startswith("<h3>Life</h3>\n") and "<script" not in said and "<img" not in said
+    assert "javascript:e)" in said and 'href="javascript' not in said and "<em>f</em>" in said
+    assert '<a href="https://h.example" target="_blank" rel="noreferrer">g</a>' in said
+    assert about.as_html(" \n") == ""

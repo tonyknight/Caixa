@@ -271,7 +271,7 @@
         make("p.quiet", {}, facts(albums.length && qaudio.count(albums.length, ALBUMS), ...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link("genre", value)))),
         rows.length > 0 && playing(page, store, rows)));
-      const blocks = [head, ...favourites(page, store, rows, ["place", "title", "album", "plays", "length"])];
+      const blocks = [head, qaudio.about(page, store, "names", name), ...favourites(page, store, rows, ["place", "title", "album", "plays", "length"])];
       if (albums.length) blocks.push(make("h2", {}, "Albums"), tiles(page, albums.length, "Albums", (k) => album(page, store, albums[k])));
       const others = store.whole ? qaudio.alsoOn(store, name) : [];
       if (others.length) blocks.push(make("h2", {}, albums.length ? "Also on" : "On"), tiles(page, others.length, "Also on", (k) => album(page, store, others[k], true)));
@@ -317,6 +317,7 @@
       const on = (all) => all.length < rows.length && ` on ${all.map(place).join(", ")}`;
       const did = ({ name, details, rows: all }) => [page.links(store, [name]), make("span.quiet", {}, details.length > 0 && ` ${details.join(", ")}`, on(all))];
       if (parts.length) blocks.push(make("h2", {}, "Credits"), credits(parts.map(({ role, who }) => [qaudio.roleOf(role), who.map((one) => make("span.who", {}, did(one)))])));
+      blocks.push(qaudio.about(page, store, "albums", one));
       return { title: title[one], blocks };
     },
 
