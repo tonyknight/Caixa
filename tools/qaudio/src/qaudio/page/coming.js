@@ -11,15 +11,18 @@
       this.page = page;
       this.at = -1; // the line the keys are at
       this.said = make("p.quiet");
+      this.save = make("button.button", { type: "button", title: "Save the queue as a playlist", onclick: () => page.makeList({ rows: page.queue.entries.map(({ item }) => item) }) }, "Save");
       this.clear = make("button.button", { type: "button", onclick: () => page.clearQueue() }, "Clear");
       this.scroller = make("div.entries", {
         role: "listbox", tabindex: "0", "aria-label": "Queue", onkeydown: (event) => this.key(event), onclick: (event) => this.clicked(event),
-        onpointerdown: (event) => this.held(event),
+        onpointerdown: (event) => {
+          const line = this.lineOf(event);
+          if (line >= 0 && !event.target.closest("button")) this.rows.hold(event, line, (from, to) => page.moveQueued(from, to));
+        },
       });
       this.scroller.addEventListener("scroll", () => (this.rows.measure(), this.rows.place()), { passive: true });
-      this.mark = make("div.drop", { hidden: true });
       this.element = make("aside.coming", { "aria-label": "What comes next", hidden: true },
-        make("header", {}, make("div", {}, make("h2", {}, "Queue"), this.said), this.clear, make("button.round", { type: "button", "aria-label": "Hide the queue", title: "Hide", onclick: () => page.toggleQueue(false) }, "×")),
+        make("header", {}, make("div", {}, make("h2", {}, "Queue"), this.said), this.save, this.clear, make("button.round", { type: "button", "aria-label": "Hide the queue", title: "Hide", onclick: () => page.toggleQueue(false) }, "×")),
         this.scroller);
       new ResizeObserver(() => this.rows && !this.element.hidden && (this.rows.measure(), this.rows.place())).observe(this.scroller);
     }
@@ -31,11 +34,12 @@
       const { entries } = queue;
       const left = entries.length - queue.at - 1;
       this.said.textContent = !entries.length ? "Nothing is in it" : left > 0 ? `${qaudio.number(left)} to come` : "This is the last";
+      this.save.disabled = !entries.length;
       this.clear.disabled = left < 1 && queue.at < 1;
       const top = this.scroller.scrollTop;
       this.at = Math.min(this.at, entries.length - 1);
       this.rows = new qaudio.Rows(this.scroller, { count: entries.length, height: HIGH, draw: (line) => this.line(line), about: { role: "presentation" } });
-      this.scroller.replaceChildren(this.rows.element, this.mark);
+      this.scroller.replaceChildren(this.rows.element);
       this.scroller.scrollTop = follow ? Math.max(0, queue.at * HIGH) : top;
       this.rows.measure();
       this.rows.place();
@@ -60,7 +64,7 @@
 
     clicked(event) {
       const line = this.lineOf(event);
-      if (line < 0 || this.moved) return;
+      if (line < 0) return;
       if (event.target.closest(".gone")) this.page.unqueue(line);
       else this.page.playQueued(line);
     }
@@ -89,33 +93,6 @@
       else return;
       event.preventDefault();
       event.stopPropagation();
-    }
-
-    /** Held with the mouse, and moved: it goes where a line shows. */
-    held(event) {
-      const from = this.lineOf(event);
-      this.moved = false;
-      if (from < 0 || event.button || event.pointerType === "touch" || event.target.closest("button")) return;
-      let to = from;
-      const place = (y) => Math.max(0, Math.min(this.page.queue.size, Math.round((y - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop) / HIGH)));
-      const move = ({ clientY }) => {
-        if (!this.moved && Math.abs(clientY - event.clientY) < 6) return;
-        this.moved = true;
-        to = place(clientY);
-        this.mark.hidden = false;
-        this.mark.style.top = `${to * HIGH}px`;
-        const { top, bottom } = this.scroller.getBoundingClientRect();
-        if (clientY < top + 30) this.scroller.scrollTop -= 12;
-        else if (clientY > bottom - 30) this.scroller.scrollTop += 12;
-      };
-      const end = (how) => {
-        for (const name of ["pointerup", "pointercancel"]) document.removeEventListener(name, end);
-        document.removeEventListener("pointermove", move);
-        this.mark.hidden = true;
-        if (this.moved && how.type === "pointerup" && to !== from && to !== from + 1) this.page.moveQueued(from, to > from ? to - 1 : to);
-      };
-      document.addEventListener("pointermove", move);
-      for (const name of ["pointerup", "pointercancel"]) document.addEventListener(name, end);
     }
   }
 

@@ -9,6 +9,7 @@
   /** How wide a column is, what stands above it, and what is in it. `least`: the narrowest list it is in. */
   const COLUMNS = {
     track: { title: "#", wide: "2.6rem", right: true, cell: (store, row) => store.track[row] || "" },
+    place: { title: "#", wide: "2.6rem", right: true, cell: (store, row, page, line) => qaudio.number(line + 1) },
     title: { title: "Title", wide: "minmax(0, 5fr)" },
     artist: { title: "Artist", wide: "minmax(0, 3fr)", least: 620, cell: (store, row, page) => page.links(store, store.who(row, "artist")) },
     show: { title: "Show", wide: "minmax(0, 3fr)", least: 620, cell: (store, row, page) => page.links(store, store.who(row, "show")) },
@@ -21,9 +22,10 @@
 
   class List {
     /** `rows`: the recordings of `store`. `headings`: a Map of a place in `rows` -> what stands above it.
-     * `sort`: the order they are in; without it the columns do not offer any. */
-    constructor(page, store, rows, { columns, headings = new Map(), name, headed = true, sort } = {}) {
-      Object.assign(this, { page, store, rows, name, sort });
+     * `sort`: the order they are in; without it the columns do not offer any. `change`: of a list of one's own,
+     * `move(from, to)` and `remove(lines)`. */
+    constructor(page, store, rows, { columns, headings = new Map(), name, headed = true, sort, change } = {}) {
+      Object.assign(this, { page, store, rows, name, sort, change });
       this.wanted = columns.filter((column) => COLUMNS[column]);
       this.lines = headings.size ? [] : rows; // each a row, or a heading
       if (headings.size) {
@@ -40,7 +42,11 @@
       this.element = make("div.list", {
         role: "grid", tabindex: "0", "aria-label": name, "aria-rowcount": String(this.lines.length),
         onkeydown: (event) => this.key(event), onclick: (event) => this.clicked(event), ondblclick: (event) => this.twice(event),
-        oncontextmenu: (event) => this.asked(event), "aria-multiselectable": "true",
+        oncontextmenu: (event) => this.asked(event), "aria-multiselectable": "true", "data-hold": change && "list",
+        onpointerdown: change && ((event) => {
+          const line = this.at(event);
+          if (line >= 0 && !event.target.closest("a, button")) this.block.hold(event, line, change.move);
+        }),
       }, this.head && make("div.heads", { role: "rowgroup" }, this.head), this.block.element);
     }
 
@@ -83,7 +89,7 @@
       if (typeof row === "string") return make("div.heading", about, make("span", { role: "gridcell" }, row));
       const cells = this.columns.map((column) => {
         const { cell, right } = COLUMNS[column];
-        const inside = column === "title" ? this.title(row) : cell(store, row, page);
+        const inside = column === "title" ? this.title(row) : cell(store, row, page, line);
         if (column !== this.columns[0]) return make(`span.cell.${column}${right ? ".right" : ""}`, { role: "gridcell" }, inside);
         const play = make("button.now", { type: "button", tabindex: "-1", "aria-label": `Play ${store.title(row)}` }, qaudio.icon("play"));
         return make(`span.cell.first${right ? ".right" : ""}`, { role: "gridcell" }, make("span.said", {}, inside), play);
@@ -158,7 +164,8 @@
       event.preventDefault();
       if (!this.picked.has(line)) this.choose(line, false);
       const element = this.block.drawn.get(line);
-      this.page.menuFor(this.store, this.several, at ?? (event.target === this.element ? element : { x: event.clientX, y: event.clientY }), () => this.play(line));
+      const remove = this.change && ["Remove from this playlist", () => this.change.remove([...this.picked])];
+      this.page.menuFor(this.store, this.several, at ?? (event.target === this.element ? element : { x: event.clientX, y: event.clientY }), { play: () => this.play(line), remove });
     }
 
     at(event) {
@@ -183,7 +190,14 @@
     }
 
     key(event) {
-      if (event.target !== this.element || event.altKey) return;
+      if (event.target !== this.element) return;
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (event.altKey) {
+        const to = this.chosen + step;
+        if (!this.change || !step || this.chosen < 0 || to < 0 || to >= this.lines.length) return;
+        this.change.move(this.chosen, to);
+        return event.preventDefault();
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
         this.from = 0;
         this.choose(this.lines.length - 1, false, "until");
@@ -193,6 +207,7 @@
       const screen = Math.max(1, Math.floor(this.page.middle.clientHeight / HIGH) - 2);
       const steps = { ArrowDown: 1, ArrowUp: -1, PageDown: screen, PageUp: -screen, Home: -Infinity, End: Infinity };
       if (event.key in steps) this.choose(this.chosen < 0 ? (event.key === "End" ? Infinity : 0) : this.chosen + steps[event.key], true, event.shiftKey ? "until" : undefined);
+      else if (this.change && ["Delete", "Backspace"].includes(event.key) && this.picked.size) this.change.remove([...this.picked]);
       else if (event.key === "Enter" && this.picked.size > 1) this.page.play(this.store, this.several);
       else if (event.key === "Enter" && this.chosen >= 0) this.play(this.chosen);
       else return;

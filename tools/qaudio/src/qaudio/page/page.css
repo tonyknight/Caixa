@@ -35,6 +35,9 @@ h1, h2, p { margin: 0; }
 .side .vault { padding: 0 .7rem .7rem; font-size: 1.05rem; font-weight: 650; }
 .side ul { list-style: none; margin: 0; padding: 0; }
 .side .entry { display: block; padding: .38rem .7rem; border-radius: .5rem; color: inherit; text-decoration: none; }
+.side .lists { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+.side .lists:empty { display: none; }
+.side .lists .entry { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side .entry:hover { background: var(--over); }
 .side .entry[aria-current] { background: var(--accent); color: var(--on-accent); }
 
@@ -147,6 +150,24 @@ h1, h2, p { margin: 0; }
 .song:hover .first .said { opacity: 0; }
 .heading { height: 40px; padding: .9rem .8rem 0; color: var(--quiet); font-weight: 600; }
 
+/* Playlists. */
+.note { max-width: 44rem; margin: .1rem 0 .4rem; white-space: pre-line; }
+.link { padding: 0; border: 0; background: none; color: var(--link); cursor: pointer; font: inherit; }
+.link:hover { text-decoration: underline; }
+.lost { list-style: none; margin: 0; padding: 0; color: var(--quiet); }
+.lost li { display: flex; align-items: center; gap: .6rem; padding: .3rem .6rem; border-radius: .5rem; }
+.lost li:hover { background: var(--over); }
+.lost .gone { border: 0; background: none; color: inherit; font-size: 1.1rem; cursor: pointer; opacity: 0; }
+.lost li:hover .gone, .lost .gone:focus-visible { opacity: 1; }
+.asking { width: min(26rem, calc(100vw - 2rem)); padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); color: var(--text); box-shadow: 0 12px 40px var(--shade); }
+.asking::backdrop { background: rgb(0 0 0 / .35); }
+.asking h2 { margin: 0 0 .8rem; font-size: 1.15rem; }
+.asking p { margin: 0 0 .8rem; }
+.asking label { display: grid; gap: .3rem; margin-bottom: .8rem; color: var(--quiet); }
+.asking input, .asking textarea { width: 100%; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--page); color: var(--text); font: inherit; resize: vertical; }
+.asking .actions { flex-direction: row-reverse; justify-content: flex-start; margin-top: 1.2rem; }
+.asking .button { padding: .35rem 1.1rem; }
+
 /* The queue. */
 .coming { grid-area: coming; width: 20rem; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
 .coming header { display: flex; align-items: center; gap: .5rem; padding: 1rem .7rem .7rem 1.1rem; }
@@ -171,7 +192,7 @@ h1, h2, p { margin: 0; }
 .entries:focus-visible .at { box-shadow: inset 0 0 0 2px var(--accent); }
 .drop { position: absolute; left: .5rem; right: .5rem; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--accent); pointer-events: none; }
 
-.menu { position: fixed; z-index: 30; min-width: 12rem; max-width: 20rem; margin: 0; padding: .35rem; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: .7rem; box-shadow: 0 8px 28px var(--shade); }
+.menu { position: fixed; z-index: 30; max-height: min(26rem, calc(100vh - 16px)); overflow-y: auto; min-width: 12rem; max-width: 20rem; margin: 0; padding: .35rem; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: .7rem; box-shadow: 0 8px 28px var(--shade); }
 .menu [role="menuitem"] { display: block; width: 100%; padding: .38rem .75rem; border: 0; border-radius: .45rem; background: none; color: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus { background: var(--over); outline: none; color: var(--link); }
 .menu .between { height: 1px; margin: .35rem .5rem; background: var(--line); }
@@ -258,7 +279,7 @@ h1, h2, p { margin: 0; }
   .columns, .three { display: none; }
   .jumps { padding: .2rem 0; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); padding: .4rem .6rem; }
-  .side .vault { display: none; }
+  .side .vault, .side .lists { display: none; }
   .side ul { display: flex; gap: .2rem; overflow-x: auto; }
   .middle { padding: 1rem 1rem 2rem; }
   .heads { top: -1rem; }

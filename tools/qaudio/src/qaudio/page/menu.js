@@ -19,9 +19,9 @@
     const element = make("ul.menu", { role: "menu" }, all);
     const lines = [...element.querySelectorAll("[role=menuitem]")];
     document.body.append(element);
-    const { right, bottom, top } = at instanceof Element ? at.getBoundingClientRect() : { right: at.x, bottom: at.y, top: at.y };
+    const { left, right, bottom, top } = at instanceof Element ? at.getBoundingClientRect() : { left: at.x, right: at.x, bottom: at.y, top: at.y };
     const { width, height } = element.getBoundingClientRect();
-    const x = at instanceof Element ? right - width : right;
+    const x = at instanceof Element && right > innerWidth / 2 ? right - width : left;
     element.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`;
     element.style.top = `${bottom + height + 8 > innerHeight ? Math.max(8, top - height) : bottom}px`;
 

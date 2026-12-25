@@ -21,6 +21,7 @@
     document.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const at = event.target;
+      if (at.closest("dialog")) return;
       if (at.closest("textarea, select, [contenteditable], input:not([type=range])") || (at.closest("input") && event.key.startsWith("Arrow"))) return;
       if (event.key === " " && at.closest("button, a")) return; // it is pressed
       const act = does[event.key.length === 1 ? event.key.toLowerCase() : event.key];

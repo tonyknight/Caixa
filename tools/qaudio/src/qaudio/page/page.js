@@ -46,7 +46,7 @@
       });
       this.notes = make("div.notes", { role: "status" });
       this.side = make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, said.title),
-        make("ul", {}, qaudio.offered(said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(view === "home" ? {} : { view }), "data-view": view }, name)))));
+        make("ul", {}, qaudio.offered(said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(view === "home" ? {} : { view }), "data-view": view }, name)))), (this.names = make("ul.lists", { "aria-label": "Playlists" })));
       document.body.append(make("div.page", {}, this.side, make("header.bar", {}, this.box.element), this.middle, this.jumps.element, this.coming.element, this.bar.element), this.notes);
       this.middle.addEventListener("scroll", () => this.scrolled(), { passive: true });
       new ResizeObserver(() => this.place()).observe(this.middle);
@@ -71,6 +71,8 @@
     async read() {
       const { said, store } = this;
       const at = (name, mark) => `${store.base}.qaudio/page/data/${name}.js?${mark}`;
+      const lists = qaudio.load(at("playlists", said.playlists));
+      lists.catch(() => {});
       const pieces = said.songs.map(([number, mark]) => qaudio.load(at(`songs/${number}`, mark)));
       for (const piece of pieces) piece.catch(() => {}); // (told of below, when it is its turn)
       const [names, albums] = await Promise.all([qaudio.load(at("names", said.names)), qaudio.load(at("albums", said.albums))]);
@@ -80,6 +82,11 @@
       for (const piece of pieces) store.add(await piece);
       store.finish();
       this.search = new qaudio.Search(store);
+      const kept = `lists ${said.vault}`;
+      this.lists = this.search.lists = new qaudio.Lists(store, (await lists).lists, qaudio.remember(kept), (own) => qaudio.remember(kept, own));
+      this.lists.search = this.search;
+      this.lists.changed = () => this.listsChanged();
+      this.showLists();
       this.box.suggestions = new qaudio.Suggestions(this.search);
       this.restore();
       this.follow(true);
@@ -95,10 +102,47 @@
       const { store, said } = this;
       const place = new Map(said.songs.map(([number], k) => [number, k]));
       for (const [number, mark] of said.credits) store.addCredits(place.get(number), await qaudio.load(at(`credits/${number}`, mark)));
-      this.search.forget();
+      this.search.forget("with");
       const { artist, album, q, show, view, recording } = this.state;
       if (said.credits.length && !view && (artist || album || show || recording || q?.includes("with:"))) this.follow(true);
       root.dispatchEvent(new Event("qaudio everyone"));
+    }
+
+    // --- playlists ---
+
+    /** Their names, on the left. */
+    showLists() {
+      this.names.replaceChildren(...this.lists.all.map(({ title }) => make("li", {}, make("a.entry", { href: this.address({ playlist: title }), title }, title))));
+      this.markSide();
+    }
+
+    listsChanged() {
+      this.search.forget("playlist");
+      this.box.suggestions.forget("playlist");
+      this.showLists();
+      const { playlist, view, q } = this.state;
+      if (playlist || view === "playlists" || q?.includes("playlist:")) this.follow(true);
+    }
+
+    /** After a change of the list that is shown: the same line is chosen again, or another. */
+    chooseAgain(line) {
+      this.blocks.find((block) => block instanceof qaudio.List)?.choose(line);
+    }
+
+    /** Ask for a title, and make one: of recordings, or of a query. */
+    async makeList({ title = "New playlist", ...of }, show = false) {
+      const said = await qaudio.ask({ title: of.query ? "Save as a playlist" : "New playlist", text: of.query && "It keeps itself up to date: whatever matches the search is on it.", fields: [{ name: "title", label: "Name", value: this.lists.free(title), needed: true }], button: "Save" });
+      if (!said?.title) return;
+      const list = this.lists.make(said.title, of);
+      if (show) this.go({ playlist: list.title });
+      else this.tell(`“${list.title}” is a playlist now.`);
+    }
+
+    /** Which one to add recordings to. */
+    addToList(rows, at) {
+      const those = this.lists.all.filter((list) => !list.query);
+      const add = (list) => (this.lists.add(list, rows), this.tell(`Added to “${list.title}”.`));
+      qaudio.menu([["New playlist …", () => this.makeList({ rows })], ...(those.length ? [null] : []), ...those.map((list) => [list.title, () => add(list)])], at);
     }
 
     // --- what is shown ---
@@ -166,10 +210,7 @@
       this.jumps.show(view.letters); // (before anything is measured: they take some of the width)
       this.title = view.title;
       this.name();
-      for (const entry of this.side.querySelectorAll(".entry")) {
-        if (entry.dataset.view === (state.view ?? (Object.keys(state).length ? "" : "home"))) entry.setAttribute("aria-current", "page");
-        else entry.removeAttribute("aria-current");
-      }
+      this.markSide();
       this.place();
       this.middle.scrollTop = top;
       this.place();
@@ -178,17 +219,30 @@
       for (const block of this.blocks) if (block.first >= 0 && !top) block.choose(block.first);
     }
 
+    /** Mark on the left what is shown. */
+    markSide() {
+      const { view, playlist } = this.state;
+      const now = view ?? (Object.keys(this.state).length ? "" : "home");
+      const list = playlist && this.lists?.named(playlist)?.title;
+      for (const entry of this.side.querySelectorAll(".entry")) {
+        if (entry.dataset.view ? entry.dataset.view === now : entry.textContent === list) entry.setAttribute("aria-current", "page");
+        else entry.removeAttribute("aria-current");
+      }
+    }
+
     /** Something was chosen while searching: open it, or play it where it belongs. */
-    take({ name, album, row }) {
+    take({ name, album, list, row }) {
       const { store } = this;
+      if (list !== undefined) return this.go({ playlist: list });
       if (name !== undefined) return this.go({ [store.said.centre]: store.names.name[name] });
       if (album !== undefined) return this.go(store.nameOf(album));
       const rows = store.album[row] < 0 ? Uint32Array.of(row) : store.inAlbum.of(store.album[row]);
       this.play(store, rows, rows.indexOf(row), false);
     }
 
-    pictureOf({ name, album, row }) {
+    pictureOf({ name, album, list, row }) {
       const { store } = this;
+      if (list !== undefined) return qaudio.pictureOfList(store, this.lists, this.lists.named(list));
       if (name !== undefined) return store.portrait(name, ".round-one");
       if (album !== undefined) return qaudio.picture(store.picture(store.albums.cover[album]), store.albums.title[album]);
       return row !== undefined && qaudio.picture(store.picture(store.cover(row)), store.title(row));
@@ -335,8 +389,9 @@
       this.bar.update();
     }
 
-    /** What can be done with some recordings. */
-    menuFor(store, rows, at, play = () => this.play(store, rows)) {
+    /** What can be done with some recordings. `play`: what it is to play one of them where it stands; `remove`:
+     * how it goes from there. */
+    menuFor(store, rows, at, { play = () => this.play(store, rows), remove, more = [] } = {}) {
       const [row] = rows;
       const one = rows.length === 1;
       const [name] = one ? store.who(row, store.said.centre) : [];
@@ -344,6 +399,9 @@
         ["Play", one ? play : () => this.play(store, rows)],
         ["Play next", () => this.addToQueue(store, rows, true)],
         ["Play last", () => this.addToQueue(store, rows, false)],
+        ["Add to a playlist …", () => this.addToList(rows, at)],
+        ...(remove ? [remove] : []),
+        ...(more.length ? [null, ...more] : []),
         ...(one ? [null, [store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address({ recording: store.mark(row) })]] : []),
         ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address({ [store.said.centre]: store.names.name[name] })]]),
       ], at);

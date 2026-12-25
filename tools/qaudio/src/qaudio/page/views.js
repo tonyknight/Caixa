@@ -16,9 +16,10 @@
 
   /** Buttons that play all of something. */
   function playing(page, store, rows, ...more) {
+    const about = more.length && typeof more[0] === "object" && Array.isArray(more[0].menu) ? more.shift().menu : [];
     const button = (name, label, act) => make(`button.button.${name}`, { type: "button", onclick: act, disabled: !rows.length }, icon(name), label);
     return make("div.actions", {}, button("play", "Play", () => page.play(store, rows)), button("shuffle", "Shuffle", () => page.play(store, rows, undefined, true)),
-      make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", disabled: !rows.length, onclick: (event) => page.menuFor(store, rows, event.currentTarget) }, icon("more")), more);
+      make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", disabled: !rows.length && !about.length, onclick: (event) => (rows.length ? page.menuFor(store, rows, event.currentTarget, { more: about }) : qaudio.menu(about, event.currentTarget)) }, icon("more")), more);
   }
 
   // --- tiles ---
@@ -45,6 +46,18 @@
     if (covers.length < 4) return qaudio.picture(store.picture(covers[0]), name);
     return make("span.picture.mosaic", {}, covers.map((cover) => make("img", { src: store.picture(cover), alt: "", loading: "lazy", decoding: "async" })));
   }
+
+  /** A playlist's picture: the first covers on it. */
+  qaudio.pictureOfList = (store, lists, list, more = "") => {
+    const covers = new Set();
+    for (const row of lists.rows(list)) {
+      const cover = store.cover(row);
+      if (cover && covers.add(cover).size === 4) break;
+    }
+    const picture = mosaic(store, [...covers], list.title);
+    for (const one of more.split(".").filter(Boolean)) picture.classList.add(one);
+    return picture;
+  };
 
   const tiles = (page, count, name, draw, more) => new qaudio.Tiles(page.middle, { count, draw, about: { "aria-label": name }, ...more });
 
@@ -152,6 +165,55 @@
       return { title: "Decades", blocks: [heading("Decades", null, qaudio.count(found.length, ["decade", "decades"])), tiles(page, found.length, "Decades", draw)] };
     },
 
+    playlists(page, store) {
+      const { lists } = page;
+      const { all } = lists;
+      const said = (list) => [list.query ? "Up to date by itself" : qaudio.count(lists.rows(list).length, store.said.words.recording), list.own && "not saved"].filter(Boolean).join(" · ");
+      const draw = (k) => tile("", page.address({ playlist: all[k].title }), qaudio.pictureOfList(store, lists, all[k]), all[k].title, said(all[k]));
+      const made = make("div.actions", {}, make("button.button", { type: "button", onclick: () => page.makeList({}, true) }, icon("add"), "New playlist"));
+      const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, from the menu of any song, or as a file in the folder Playlists.");
+      const blocks = [heading("Playlists", null, all.length > 0 && qaudio.count(all.length, ["playlist", "playlists"])), made, ...(none ? [none] : [tiles(page, all.length, "Playlists", draw)])];
+      return { title: "Playlists", blocks };
+    },
+
+    playlist(page, store, state) {
+      const { lists } = page;
+      const list = lists.named(state.playlist);
+      if (!list) return nothing(page, `“${state.playlist}” is not here.`);
+      const { title, note, query, own } = list;
+      const [rows, lost, beneath] = [lists.rows(list), lists.lost(list), lists.beneath(list)];
+      const describe = async () => {
+        const said = await qaudio.ask({ title: "About this playlist", fields: [...(beneath || !own ? [] : [{ name: "title", label: "Name", value: title, needed: true }]), { name: "note", label: "Note", value: note, long: true }], button: "Save" });
+        if (said) page.go({ playlist: lists.describe(list, said).title });
+      };
+      const drop = async () => {
+        const said = await qaudio.ask({ title: beneath ? `Undo what you changed in “${title}”?` : `Delete “${title}”?`, text: beneath ? "It is then as its file in Playlists says." : "It is only in this browser.", button: beneath ? "Undo" : "Delete" });
+        if (!said) return;
+        lists.drop(list);
+        if (!beneath) page.go({ view: "playlists" });
+      };
+      const save = () => {
+        const { name, text } = lists.file(list);
+        qaudio.download(name, text);
+        page.tell(`Put ${name} into the folder Playlists of this library, then run: qaudio scan`);
+      };
+      const menu = [["Name and note …", describe], [own ? "Save as a file" : "Save a copy as a file", save], ...(own ? [[beneath ? "Undo the changes …" : "Delete …", drop]] : [])];
+      const change = !query && {
+        move: (from, to) => (lists.move(list, from, to), page.chooseAgain(to)),
+        remove: (places) => (lists.remove(list, places), page.chooseAgain(Math.min(...places))),
+      };
+      const blocks = [make("header.about", {}, qaudio.pictureOfList(store, lists, list, ".large.square"), make("div", {},
+        make("p.quiet", {}, "Playlist"), make("h1", {}, title), note && make("p.note", {}, note),
+        make("p.quiet", {}, facts(...(songs(store, rows) || ["Nothing is on it"]), query && ["up to date by itself: ", make("a", { href: page.address({ q: query }) }, query)])),
+        own && make("p.quiet.unsaved", {}, beneath ? "Changed in this browser only. " : "In this browser only. ", make("button.link", { type: "button", onclick: save }, "Save it as a file"), " for the folder Playlists, to have it everywhere."),
+        playing(page, store, rows, { menu })))];
+      if (rows.length) blocks.push(new qaudio.List(page, store, rows, { columns: ["place", ...store.said.columns.filter((column) => column !== "track")], name: title, change }));
+      const by = ({ title, creator, album, mark }) => (mark ? "A song that was here before" : [title, creator, album].filter(Boolean).join(" · "));
+      const line = (one) => make("li", {}, by(one), make("button.gone", { type: "button", "aria-label": `Remove ${by(one)}`, title: "Remove", onclick: () => lists.removeLost(list, one) }, "×"));
+      if (lost.length) blocks.push(make("h2", {}, "Not in this library"), make("ul.lost", {}, lost.map(line)));
+      return { title, blocks };
+    },
+
     artist(page, store, state) {
       const said = state[store.said.centre] ?? state.artist;
       const name = store.named(said);
@@ -227,7 +289,8 @@
       const blocks = [top];
       if (kind === "Year" || kind === "Decade") blocks.push(years(page, store, year, kind));
       if (!rows.length) return { title, blocks };
-      blocks.push(playing(page, store, rows));
+      const keep = make("button.button", { type: "button", title: "Save as a playlist that keeps itself up to date", onclick: () => page.makeList({ title: title.replace(/[“”]/g, ""), query: state.q, sort: state.sort }, true) }, icon("add"), "Save");
+      blocks.push(playing(page, store, rows, keep));
       const most = (one, other) => other.count - one.count;
       const who = qaudio.among(store, rows, centre).sort(most);
       if (who.length > 1 || !store.names.albums[who[0]?.place]) blocks.push(...line(page, capital(store.said.words.centre[1]), who.length, (k) => person(page, store, who[k].place, who[k].count), page.address({ view: `${centre}s`, q: state.q })));
@@ -272,12 +335,12 @@
     return make("nav.years", { "aria-label": "Years" }, link(decades[at - 1]), link(decades[at], kind === "Decade"), within.map((one) => link(one, kind === "Year" && Number(one.value) === year)), link(decades[at + 1]));
   }
 
-  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades });
+  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, playlists: views.playlists });
 
   /** The view an address asks for, or its first when it asks for none. */
   qaudio.view = (page, store, state) => {
     const view = named(store.said)[state.view];
-    if (!store.whole && (state.q || state.recording || [views.songs, views.genres, views.decades].includes(view))) return page.waiting();
+    if (!store.whole && (state.q || state.recording || state.playlist || [views.songs, views.genres, views.decades, views.playlists].includes(view))) return page.waiting();
     try {
       if (view) return view(page, store, state);
       if (state.q) return views.found(page, store, state);
@@ -286,6 +349,7 @@
       return { title: "Search", blocks: [heading("Search"), make("div.nothing", { role: "alert" }, make("p", {}, error.message))] };
     }
     if (state.recording) return views.recording(page, store, state);
+    if (state.playlist) return views.playlist(page, store, state);
     if (state.album) return views.album(page, store, state);
     if (state.artist || state.show) return views.artist(page, store, state);
     return views.home(page, store);

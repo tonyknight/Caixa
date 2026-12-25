@@ -49,6 +49,34 @@
       this.place();
     }
 
+    /** A line is held with the mouse. Once it is moved, show where it goes; `moved(from, to)` is told at the end. */
+    hold(event, from, moved) {
+      if (event.button || event.pointerType === "touch") return;
+      const mark = qaudio.make("div.drop");
+      let to = from;
+      const move = ({ clientY }) => {
+        if (!mark.isConnected && Math.abs(clientY - event.clientY) < 6) return;
+        if (!mark.isConnected) this.element.append(mark);
+        to = Math.max(0, Math.min(this.count, Math.round((clientY - this.element.getBoundingClientRect().top) / this.height)));
+        mark.style.top = `${to * this.height}px`;
+        const { top, bottom } = this.scroller.getBoundingClientRect();
+        if (clientY < top + 30) this.scroller.scrollTop -= 12;
+        else if (clientY > bottom - 30) this.scroller.scrollTop += 12;
+      };
+      const end = ({ type }) => {
+        for (const name of ["pointerup", "pointercancel"]) document.removeEventListener(name, end);
+        document.removeEventListener("pointermove", move);
+        if (!mark.isConnected) return;
+        mark.remove();
+        const click = (event) => event.stopPropagation(); // (that of letting it go is none)
+        document.addEventListener("click", click, { capture: true, once: true });
+        setTimeout(() => document.removeEventListener("click", click, { capture: true }));
+        if (type === "pointerup" && to !== from && to !== from + 1) moved(from, to > from ? to - 1 : to);
+      };
+      document.addEventListener("pointermove", move);
+      for (const name of ["pointerup", "pointercancel"]) document.addEventListener(name, end);
+    }
+
     /** Scroll until a line is the first one that is seen, beneath what covers the top. */
     jump(line, beneath = 0) {
       this.scroller.scrollTop += this.element.getBoundingClientRect().top + line * this.height - this.scroller.getBoundingClientRect().top - beneath;
