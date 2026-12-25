@@ -1,7 +1,7 @@
 """Making the database again from the files, when it is lost or broken.
 
 What the files say is read from them again. When each came in, and what it was before, is in
-`imports.jsonl`; which names are one, in `names.yaml`. No file is moved or changed, and the database there
+`imports.jsonl`; which names are one, in `names.yaml`; what the owner did with it, in `listening.json` and `plays/`. No file is moved or changed, and the database there
 was stays until the new one is complete.
 """
 
@@ -12,7 +12,7 @@ from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 
-from qaudio import arrivals, bring, index, m3u, playlists, scan
+from qaudio import arrivals, bring, index, listening, m3u, playlists, scan
 from qaudio.database import open_to_look
 from qaudio.reading import Cancelled, Progress, never
 from qaudio.vault import Vault
@@ -32,6 +32,7 @@ def rebuild(
         if report.stopped:
             return report  # the database there was is as it was
         _still_as_loud(vault)
+        listening.restore(vault)
         vault.put_in_place()
         with index.keeping(vault) as changes:
             changes.whole = True  # every recording has a new number, so everything is written again

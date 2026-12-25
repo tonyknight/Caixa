@@ -52,13 +52,15 @@ def test_however_a_list_writes_where_a_song_is(source: Path, tmp_path: Path, lin
 
 def test_what_a_list_says_of_songs_that_are_not_there(source: Path, tmp_path: Path) -> None:
     (source / "old.m3u").write_bytes(
-        "#EXTM3U\n#PLAYLIST:Para o João\n#EXTINF:241,Rui Prado - Ferry - Night\nD:\\gone\\x.mp3\nMusic/Rain/03 Salt.mp3\nhttp://radio.example/live\n"
+        "#EXTM3U\n#PLAYLIST:Para o João: 1/2\n#EXTINF:241,Rui Prado - Ferry - Night\nD:\\gone\\x.mp3\nMusic/Rain/03 Salt.mp3\nhttp://radio.example/live\n"
         "../01. Bell.mp3\nMusic/Wind/04 Kite.mp3\n".encode("cp1252")
     )
     with Vault.create(tmp_path / "v") as vault:
         result = importer.take_in(vault, source)
-        assert (result.playlists.changed, result.playlists.lost) == (["Para o João"], 2)
-        said = json.loads((vault.playlists / "Para o João.json").read_text("utf-8"))["playlist"]
+        assert (result.playlists.changed, result.playlists.lost) == (["Para o João: 1/2"], 2)
+        said = json.loads((vault.playlists / "Para o João - 1-2.json").read_text("utf-8"))[
+            "playlist"
+        ]
         assert said["track"][0] == {"title": "Ferry - Night", "creator": "Rui Prado", "duration": 241000}  # fmt: skip
         assert said["track"][2] == {"title": "Bell"}
         assert "1 playlist new or changed; 2 songs in it not here." in telling.imported(result, vault.purpose)  # fmt: skip

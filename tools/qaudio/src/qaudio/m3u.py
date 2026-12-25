@@ -60,7 +60,7 @@ def read(content: bytes) -> tuple[str, list[Line]]:
     return name, lines
 
 
-class _Places:
+class Places:
     """Which recording a file is, however a list writes where it is."""
 
     def __init__(self, recordings: Mapping[Path, int]) -> None:
@@ -79,8 +79,8 @@ class _Places:
         parts = _plain(said.replace("\\", "/")).split("/")
         alike = [(_same(parts, one), one) for one in self.named.get(parts[-1], ())]
         most = max((many for many, _one in alike), default=0)
-        best = [one for many, one in alike if many == most]
-        return self.of["/".join(best[0])] if most > 1 and len(best) == 1 else None
+        best = {self.of["/".join(one)] for many, one in alike if many == most}
+        return best.pop() if most > 1 and len(best) == 1 else None
 
 
 def _plain(path: str) -> str:
@@ -107,7 +107,7 @@ def take(vault: Vault, lists: Sequence[Path], recordings: Mapping[Path, int]) ->
     for path, ones in held.items():
         there.setdefault(tuple(ones), path)
     made: list[str] = []
-    places = _Places(recordings) if lists else None
+    places = Places(recordings) if lists else None
     for file in lists:
         try:
             content = file.read_bytes()
@@ -125,7 +125,7 @@ def take(vault: Vault, lists: Sequence[Path], recordings: Mapping[Path, int]) ->
             path = there.get(tuple(one or 0 for one in found))
             if path is None:
                 title = name or file.stem
-                path = _put(vault, title, [_track(vault, line, one) for line, one in zip(lines, found)])  # fmt: skip
+                path = put(vault, title, [_track(vault, line, one) for line, one in zip(lines, found)])  # fmt: skip
                 there[tuple(one or 0 for one in found)] = path
                 made.append(title)
         with database:
@@ -167,11 +167,12 @@ def _track(vault: Vault, line: Line, recording_id: int | None) -> dict[str, Any]
     return playlists.track(vault.database, recording_id)
 
 
-def _put(vault: Vault, title: str, tracks: list[dict[str, Any]]) -> str:
+def put(vault: Vault, title: str, tracks: list[dict[str, Any]], note: str = "") -> str:
     """Write a new playlist, under a name that is free."""
-    name = naming.file(title, ".json")
+    name = naming.file(naming.inside(title), ".json")
     path = next(
         path for one in naming.choices(name) if not (path := vault.playlists / one).exists()
     )
-    write_text(path, playlists.text({"playlist": {"title": title, "track": tracks}}))
+    head = {"title": title, **({"annotation": note} if note else {})}
+    write_text(path, playlists.text({"playlist": {**head, "track": tracks}}))
     return path.relative_to(vault.root).as_posix()

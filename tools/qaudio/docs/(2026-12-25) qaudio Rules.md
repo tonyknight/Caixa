@@ -24,6 +24,7 @@ which tag each value comes from.
 10. [Covers and pictures](#10-covers-and-pictures)
 11. [Loudness](#11-loudness)
 12. [Playlists](#12-playlists)
+13. [What you did with it](#13-what-you-did-with-it)
 
 ---
 
@@ -218,3 +219,16 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   the title does too.
 - **Lists of other programs** (`.m3u`, `.m3u8`) in an imported folder, or in one that is used where it lies, become playlists; the list itself stays as it is. A list that only names the album
   it lies beside becomes none. Each is taken once: a playlist that is removed does not come back.
+
+## 13. What you did with it
+
+- **`qaudio history`** reads the library file that Apple Music and iTunes export (*File > Library > Export Library*): when each song was added, how often and when last it was played, its stars, and the
+  playlists. Films and stations in it are passed by, and stars that the program worked out from an album's are not taken.
+- **A song of it is found** by the place its file had, when its title or its length (within 5 seconds) agrees: the import's logs know where each file came from, and a path of another computer counts
+  when its folder and file are the same. Else by title and artist (as an entry of a playlist is, section 12), when the album or the length agrees. What is not found is named in the log.
+- **Nothing is counted twice.** The same file, or a newer one, can be read again: the earlier date added, the higher count, the later last time and the newer stars are kept. A song that is twice in one
+  library is one here, with the plays of both. Stars given in qaudio stay.
+- **When a song was added** is the earlier of the two: when that program had it, and when it came into the vault.
+- **Its playlists** become files in `Playlists/`, with what is not here. A smart one comes with the songs it had when the library was exported. Each is taken once; one with the name of a playlist that
+  is here already is left out, and so is one with nothing on it that is here, until something is.
+- All of it is kept by the fingerprint of the sound, in `listening.json` and `plays/`: a corrected tag, a moved file or a rebuilt database loses nothing.
