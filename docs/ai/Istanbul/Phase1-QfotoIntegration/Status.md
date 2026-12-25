@@ -6,15 +6,12 @@
 
 Photos in Caixa: import them through qfoto into the box, lead from the box to the gallery and back, match the people in them to identities, and give identities their photos and their face
 
-## In progress (1)
+## In progress (0)
 
-- **20261225-09-the-photo-section-and-the-calendar-on-identity** The photo section and the calendar on identity pages [high]
-  - checkboxes: 3/7
+_No tickets in progress._
 
-## Blocked (4)
+## Blocked (3)
 
-- **20261225-10-a-box-with-only-photos** A box with only photos [high]
-  - depends on: 20261225-09-the-photo-section-and-the-calendar-on-identity (not yet marked blocked)
 - **20261225-12-choose-another-face** Choose another face [medium]
   - depends on: 20261225-11-faces-in-place-of-initials (not yet marked blocked)
 - **20261225-13-every-mode-end-to-end** Every mode, end to end [high]
@@ -22,11 +19,12 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 - **20261225-14-documentation-testing-guide-and-completion-report** Documentation, testing guide and completion report [medium]
   - depends on: 20261225-13-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (1)
+## Up next (2)
 
+- **20261225-10-a-box-with-only-photos** A box with only photos [high]
 - **20261225-11-faces-in-place-of-initials** Faces in place of initials [high]
 
-## Recently completed (last 8 of 8)
+## Recently completed (last 9 of 9)
 
 - **20261225-01-qfoto-comes-with-caixa** qfoto comes with Caixa (closed 2026-12-25)
 - **20261225-02-the-photos-importer** The Photos importer (closed 2026-12-25)
@@ -35,9 +33,10 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 - **20261225-05-the-gallery-in-caixa-s-window** The gallery in Caixa's window (closed 2026-12-25)
 - **20261225-06-the-left-bar-the-dashboard-card-and-the-way-back** The left bar, the dashboard card and the way back (closed 2026-12-25)
 - **20261225-08-names-in-photos-become-identities** Names in photos become identities (closed 2026-12-25)
+- **20261225-09-the-photo-section-and-the-calendar-on-identity** The photo section and the calendar on identity pages (closed 2026-12-25)
 - **20261225-07-scan-rebuild-and-maps-in-settings** Scan, rebuild and maps in Settings (closed 2026-12-25)
 
 ## Stats
 
-- Total: 14 tickets · 8 done · 5 todo · 1 in-progress · 0 blocked
+- Total: 14 tickets · 9 done · 5 todo · 0 in-progress · 0 blocked
 - By type: 14 feature
