@@ -13,8 +13,10 @@ The `model_tier` field is an advisory hint for the host. Bora does not choose mo
    testing-guide prose and any "(not recorded)" fields the ticket
    fragments left blank. Required before the menu below — not
    optional polish.
-3. Read `origin_branch` from the briefing (set by `bora-worktree`).
-   Do not default to `main`. Ask if missing or ambiguous.
+3. Run `bora dev bug list <project_path>` and show the user the release
+   train's open bugs.
+4. Read `origin_branch` and `feature_branch` from the briefing. Do not
+   default to `main`. Ask if missing or ambiguous.
 
 ```
 Board complete for <project_path>. What would you like to do?
@@ -24,25 +26,23 @@ Board complete for <project_path>. What would you like to do?
 3. Keep the branch as-is (I'll handle it later)
 ```
 
-**Option 1:** checkout `<origin_branch>`, merge `bora/<slug>` into it
-only. Run post-merge verify if Requirements name one.
+**Option 1:** checkout `<origin_branch>` and merge `<feature_branch>` into
+it only. Never squash: ticket commits must survive. Run post-merge verify
+if Requirements name one.
 
-**After option 1, if Bora created a worktree this run**, offer cleanup:
+**Option 2:** recommend a merge commit or rebase merge on the PR, not a
+squash merge, for the same reason.
 
-```
-Merge complete on <origin_branch>. Remove the bora worktree and execute
-branch to restore the repo?
+**After option 1**, run `bora dev worktree clean <project_path>` from the
+main checkout. Show the user what it would remove, and re-run with `--yes`
+only if they agree. Never remove anything it keeps.
 
-1. Yes — remove worktree + delete bora/<slug> (only what this session created)
-2. No — leave worktree/branch in place
-```
-
-Yes: remove worktree dir, delete merged `bora/<slug>`, leave checkout on
-`origin_branch`. Never remove human-created worktrees/branches.
+**When the release train itself ends**, ask which open bugs move on, then
+run `bora dev bug carry <project_path> <next-train> <bug-id>…` for those.
 
 Detached HEAD / external worktree: options 2 and 3 only.
 
 Options 2–3: no auto-clean; offer cleanup only if the human asks.
 
 Do not mark tickets `done` here. Note merge/PR URL on a ticket if useful.
-Agent runs `git` / `gh` — no `bora dev finish` command.
+Agent runs `git` / `gh` for the merge or PR — no `bora dev finish` command.

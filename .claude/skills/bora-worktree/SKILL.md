@@ -1,6 +1,6 @@
 ---
 name: bora-worktree
-description: Use when starting or resuming bora-execute on a bora project; when the user asks for an isolated branch or worktree; or before the first production commit of a project-level go. Do not create a nested worktree if already isolated.
+description: Use when starting or resuming bora-execute on a bora project; when the user asks for a branch or worktree; when a worktree or branch has a meaningless generated name; or when cleaning up finished worktrees.
 model_tier: economy
 ---
 
@@ -8,39 +8,45 @@ model_tier: economy
 
 The `model_tier` field is an advisory hint for the host. Bora does not choose models.
 
-Detect existing isolation → native harness tool → `git worktree` fallback.
-Never fight the harness.
+Names come from the release train and feature. Never invent a branch or
+worktree name, and never accept one a tool generated.
 
-## Record origin branch
+## Start (default)
 
-Before creating isolation, record the checked-out branch (or detached
-HEAD + short SHA) on the project briefing frontmatter:
-
-```yaml
-origin_branch: feature/share-extension
+```
+bora dev worktree create <project_path>
 ```
 
-`bora-finish` option 1 merges **only** to `origin_branch` — never
-assume `main`/`master`.
+Do not ask first. It uses Orca when Orca manages the repo and plain git
+otherwise, reuses an existing worktree on resume, and records
+`origin_branch`, `feature_branch`, and `worktree` on the briefing. Work in
+the folder it prints. Do not create worktrees any other way.
 
-## Consent (once per project)
+**The user names a branch and wants no worktree:**
+`bora dev branch <project_path> --use <branch>`.
 
-If no stored preference, ask: isolate this project's work?
+## Names
 
-- Yes → create isolation; set `worktree: true` on briefing frontmatter
-- No → work in place; set `worktree: false`
+| | Branch | Folder |
+| --- | --- | --- |
+| Feature | `2026-Istanbul/Metadata` | `2026-Istanbul-Metadata` |
+| Ticket, parallel work only | `2026-Istanbul/Metadata--20261221-03` | `2026-Istanbul-Metadata--20261221-03` |
 
-Do not re-ask later tickets in the same execute run.
+Branches follow ReleaseTrain/Feature, with a year prefix if the repo's
+latest branches for that train use one. If Bora reports a tie or a naming
+conflict, ask the user; do not work around it.
 
-## Execute branch
+A ticket worktree (`--ticket <id>`) starts from the feature branch, holds
+only that ticket, and merges back into the feature branch.
 
-`bora/<project_path-as-slug>` (e.g. `bora/photoapp-ios-share-extension`).
-Reuse if it exists (resume). Ticket commits land here; integration
-lands on `origin_branch`.
+## Already in a worktree with another name
 
-Worktree directory: prefer `.worktrees/` at repo root if gitignored;
-else harness default. Do not commit the worktree.
+Run `bora dev worktree adopt <project_path> --from <origin-branch>`, show
+the user the new name, and re-run with `--yes` once they agree.
 
-Do not start execute on `main`/`master` without explicit consent.
+## Clean up
 
-Cleanup is **`bora-finish`** (human-approved), not this skill.
+`bora dev worktree clean <project_path>` lists what is finished. Re-run
+with `--yes` only after the user approves. It keeps anything unmerged,
+uncommitted, locked, or not created by Bora. Never use `--force`, and never
+delete worktrees or branches yourself.

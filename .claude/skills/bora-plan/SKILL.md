@@ -11,9 +11,10 @@ The `model_tier` field is an advisory hint for the host. Bora does not choose mo
 Write `## Implementation plan` **on that ticket**. Do not create a
 `plans/` file. Do not append the commit script to Requirements.
 
-Each task is one commit (`T01`, `T02`, …), with exact files and a
-**Verify:** command copied from Requirements Testing requirements.
-No placeholders. During `bora-execute`, do not stop for per-ticket
+Tasks (`T01`, `T02`, …) are the ticket's steps, each with exact files
+and a **Verify:** command copied from Requirements Testing requirements.
+No placeholders. Commits belong to one ticket and may cover one or more
+of its tasks. During `bora-execute`, do not stop for per-ticket
 plan approval. If the human is planning a single ticket before "go",
 wait for their yes.
 

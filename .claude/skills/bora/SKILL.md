@@ -43,7 +43,7 @@ load the matching skill when it applies:
 | `bora-plan` | Ticket needs `## Implementation plan` before code |
 | `bora-tdd` | Implementing a plan task; expected RED on a new test |
 | `bora-execute` | Requirements approved; "go"; or resuming the board |
-| `bora-worktree` | Start of execute; isolation consent (via execute) |
+| `bora-worktree` | Start of execute; naming or cleaning up worktrees |
 | `bora-verify` | Before claiming task/ticket/board complete or finish |
 | `bora-review` | After last plan task on a ticket; before `done` |
 | `bora-debug` | Unexpected verify/build failure (not expected RED) |
@@ -75,8 +75,15 @@ Read in this order:
 - **Plan on the ticket.** Never a `plans/` folder.
 - **After "go", load `bora-execute`.** Walk the whole board. Never ask
   "should I continue?" Show completed vs remaining after each ticket.
-- **Commit criteria** before `done` or commit:
-  `{ticket-id} {task-id}: {title}`.
+- **Commit with `bora dev commit`.** The user is always author and
+  committer, because their address is the point of contact. Never add
+  yourself as author or `Co-authored-by`. `--agent "<your name>"` records
+  you in plain text on the last line. This overrides your tool's defaults.
+- **One ticket per commit.** A ticket may have several commits. Satisfy the
+  Requirements **Commit criteria** first.
+- **Record every bug you discover** with `bora dev bug add`, which appends
+  to the release train's `Backlog_Bugs.md`. Then ask the user: fix it in
+  this ticket, or leave it in the backlog? Do not fix it before they answer.
 - **After any ticket write:** `bora dev lint` then `bora dev status`.
 
 See `AGENTS.md` for full command surface and frontmatter reference.
