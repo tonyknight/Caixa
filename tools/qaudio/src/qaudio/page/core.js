@@ -102,26 +102,28 @@
   };
 
   const SVG = "http://www.w3.org/2000/svg";
-  const DRAWN = {
+  const SOLID = {
     play: "M7 4.5v15l12.5-7.5z",
     pause: "M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z",
     next: "M5 5v14l9.5-7zM16 5h3v14h-3z",
     previous: "M19 5v14l-9.5-7zM5 5h3v14h-3z",
-    queue: "M4 6h16v2H4zM4 11h16v2H4zM4 16h10v2H4z",
-    shuffle: "M4 7h3.6l8 10H20v2h-5.4l-8-10H4zM14.6 7H20v2h-4.4l-1.7 2.1-1.3-1.6zM4 17h3.6l1.7-2.1 1.3 1.6L8.6 19H4z",
-    repeat: "M7 6h9V3.5L20 7l-4 3.5V8H8v4H6V7zM17 18H8v2.5L4 17l4-3.5V16h8v-4h2v5z",
-    loud: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM14.5 8.5a5 5 0 0 1 0 7M16.8 6a8.4 8.4 0 0 1 0 12",
-    silent: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15 9.5l5 5M20 9.5l-5 5",
-    more: "M5 10.5h3v3H5zM10.5 10.5h3v3h-3zM16 10.5h3v3h-3z",
+    more: "M4.5 10.5h3v3h-3zM10.5 10.5h3v3h-3zM16.5 10.5h3v3h-3z",
+  };
+  const LINES = {
+    shuffle: "M3 7h3c4.5 0 6 10 10.5 10H21M18 14l3 3-3 3M3 17h3c1.7 0 3-1.4 4.1-3.2M12.9 10.2C14 8.4 15 7 16.5 7H21M18 4l3 3-3 3",
+    repeat: "M17 2.5L20.5 6 17 9.5M20 6H8a4.5 4.5 0 0 0-4.5 4.5V12M7 21.5L3.5 18 7 14.5M4 18h12a4.5 4.5 0 0 0 4.5-4.5V12",
+    queue: "M4 6h16M4 12h16M4 18h9",
+    loud: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
+    silent: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5",
   };
 
   /** One of the page's small drawings. It says nothing to a screen reader: its button does. */
   qaudio.icon = (name) => {
     const [svg, path] = ["svg", "path"].map((tag) => document.createElementNS(SVG, tag));
     svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("class", `icon ${name}`);
+    svg.setAttribute("class", SOLID[name] ? "icon solid" : "icon");
     svg.setAttribute("aria-hidden", "true");
-    path.setAttribute("d", DRAWN[name]);
+    path.setAttribute("d", SOLID[name] || LINES[name]);
     svg.append(path);
     return svg;
   };

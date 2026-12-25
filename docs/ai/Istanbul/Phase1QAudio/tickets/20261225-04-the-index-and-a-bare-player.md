@@ -69,7 +69,7 @@ Two players that take turns, the next one started a hair before the end. The que
 
 Verify: as T02, and `node --test 'tools/qaudio/tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T04: The page
 
