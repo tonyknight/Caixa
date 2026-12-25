@@ -6,11 +6,12 @@ import argparse
 import shlex
 import signal
 import sys
+import time
 import webbrowser
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
-from typing import Iterator, Sequence
+from typing import Callable, Iterator, Sequence
 
 from qaudio import (
     __version__,
@@ -87,7 +88,7 @@ def parser() -> argparse.ArgumentParser:
         help="find what was changed, moved or added by hand",
         description="Bring a vault in step with its files: corrected tags, moved and renamed files, new and missing ones.",
     )
-    looking.add_argument("vault", type=Path, help="the vault")
+    looking.add_argument("vault", type=Path, help="the vault, or a folder with several")
     _workers(looking)
     looking.set_defaults(run=_scan)
 
@@ -125,7 +126,7 @@ def parser() -> argparse.ArgumentParser:
         description="Ask MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about those who are new, as an import and a scan do by"
         " themselves, and go on where that was stopped. Only names, titles and numbers are sent.",
     )
-    finding.add_argument("vault", type=Path, help="the vault")
+    finding.add_argument("vault", type=Path, help="the vault, or a folder with several")
     which = finding.add_mutually_exclusive_group()
     which.add_argument(
         "--check", action="store_true", help="choose who is meant, where only you can say"
@@ -249,8 +250,33 @@ def _in_place(root: Path, chosen: argparse.Namespace) -> int:
 
 
 def _scan(chosen: argparse.Namespace) -> int:
-    with Vault.open(chosen.vault.expanduser()) as vault:
-        return _scanned(vault, chosen)
+    roots, worst = _each(chosen.vault), 0
+    for root in roots:  # first all of them, and then what takes long
+        with Vault.open(root) as vault:
+            worst = max(worst, _scanned(vault, chosen, alone=len(roots) == 1))
+    for root in roots if len(roots) > 1 and not worst else ():
+        with Vault.open(root) as vault:
+            _afterwards(vault, chosen.workers)
+    return worst
+
+
+def _each(folder: Path) -> list[Path]:
+    """The vault that is meant, or all that are in the folder."""
+    root: Path = folder.expanduser()
+    if Vault.exists(root) or not root.is_dir():
+        return [root]
+    return library.vaults(root) or [root]
+
+
+def _of_each(chosen: argparse.Namespace, do: Callable[[Vault, argparse.Namespace], int]) -> int:
+    """Do it with the vault that is meant, or with one after the other."""
+    roots, worst = _each(chosen.vault), 0
+    for root in roots:
+        with Vault.open(root) as vault:
+            if len(roots) > 1:
+                print(f"\n{vault.name}")
+            worst = max(worst, do(vault, chosen))
+    return worst
 
 
 def _rebuild(chosen: argparse.Namespace) -> int:
@@ -311,14 +337,16 @@ def _names(chosen: argparse.Namespace) -> int:
     return 0
 
 
-def _scanned(vault: Vault, chosen: argparse.Namespace) -> int:
+def _scanned(vault: Vault, chosen: argparse.Namespace, alone: bool = True) -> int:
+    if not alone:
+        print(f"\n{vault.name}")
     with progress() as (tell, cancelled):
         report = scan.scan(vault, workers=chosen.workers, progress=tell, cancelled=cancelled)
     print(telling.scanned(report, vault.purpose))
     if report:
         _say_names(vault)
         _say_where(vault)
-    if not report.stopped:
+    if alone and not report.stopped:
         _afterwards(vault, chosen.workers)
     return 1 if report.stopped or report.failed else 0
 
@@ -339,19 +367,22 @@ def _serve(chosen: argparse.Namespace) -> int:
 
 
 def _lookup(chosen: argparse.Namespace) -> int:
-    with Vault.open(chosen.vault.expanduser()) as vault:
-        if not vault.config.look_up:
-            raise QaudioError(
-                f"Looking up is turned off for this vault: `look_up: off` in {vault.folder / 'vault.yaml'}."
-            )
-        if chosen.check and not _check(vault, chosen.workers):
-            return 0
-        looking = lookup.LookingUp(vault, again=chosen.again)
-        if not looking:
-            print("Everyone here is looked up.")
-            return 0
-        _announce(looking)
-        return 1 if _look_up(looking) else 0
+    return _of_each(chosen, _looked_up)
+
+
+def _looked_up(vault: Vault, chosen: argparse.Namespace) -> int:
+    if not vault.config.look_up:
+        raise QaudioError(
+            f"Looking up is turned off for this vault: `look_up: off` in {vault.folder / 'vault.yaml'}."
+        )
+    if chosen.check and not _check(vault, chosen.workers):
+        return 0
+    looking = lookup.LookingUp(vault, again=chosen.again)
+    if not looking:
+        print("Everyone here is looked up.")
+        return 0
+    _announce(looking)
+    return 1 if _look_up(looking) else 0
 
 
 def _check(vault: Vault, workers: int | None) -> bool:
@@ -480,14 +511,16 @@ def _say_where(vault: Vault) -> None:
 
 @contextmanager
 def progress() -> Iterator[tuple[Progress, Cancelled]]:
-    """Say how far the work is, on a screen; and let Ctrl-C stop it once the files begun are finished."""
+    """Say how far the work is and how long the rest takes, on a screen; and let Ctrl-C stop it once the files begun are finished."""
     shown = sys.stderr.isatty()
     asked = False
+    since: dict[str, float] = {}
 
     def tell(what: str, total: int, done: int, name: str) -> None:
         if shown:
+            took = time.monotonic() - since.setdefault(what, time.monotonic())
             print(
-                f"\r\033[K{what.capitalize()}: {done:,} of {total:,}",
+                f"\r\033[K{what.capitalize()}: {done:,} of {total:,}{telling.left(took, done, total)}",
                 end="",
                 file=sys.stderr,
                 flush=True,

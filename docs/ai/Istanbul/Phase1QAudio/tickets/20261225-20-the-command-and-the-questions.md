@@ -1,13 +1,13 @@
 ---
 id: 20261225-20-the-command-and-the-questions
-title: "The command and the questions"
+title: The command and the questions
 type: feature
 priority: medium
-status: todo
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 closed:
-notes: ""
+notes: ''
 parent:
 depends_on:
 - 20261225-13-playlists
@@ -32,9 +32,36 @@ Requirements: D34 to D36; R18.
 
 ## Subtasks
 
-Written with the implementation plan, when the ticket is reached.
+See the implementation plan.
 
 ## Implementation plan
+
+Status: in-progress
+Current task: T01
+
+### T01: How far, how long, and all vaults at once
+- Files: `src/qaudio/cli.py`, `src/qaudio/telling.py`; `tests/test_cli.py`.
+- The line of progress says how long the rest takes, once that can be judged. `scan` and `lookup` of a folder with several vaults do each of them.
+- Verify: `python -m pytest -q tests/test_cli.py`
+- [x] done
+
+### T02: The questions
+- Files: `src/qaudio/interview.py` (new), `cli.py`, `telling.py`; `tests/test_interview.py` (new).
+- `qaudio` alone: import (what for, from where, where to, copy, move or where it lies), open the player, bring a vault up to date, who is who, take over what Apple Music knows. It says what it will do, and how much there is, before it does it.
+- Verify: `python -m pytest -q tests/test_interview.py tests/test_cli.py`
+- [ ] done
+
+### T03: A page elsewhere, and the way back
+- Files: `src/qaudio/answers.py`, `everyone.py`, `lookup/wanted.py`, `index.py`, `pages.py`, `serve.py`; `page/store.js`, `views.js`, `page.js`, `page.css`; `tests/test_answers.py`, `tests/test_index.py`, `tests/browser/elsewhere.test.mjs` (new); Rules section 6.
+- `names.yaml` names one page or several about someone, shown where they are; and the way back, shown at the top. Only web addresses, and paths from the vault. The lasting links of D34 are tried from another page.
+- Verify: `python -m pytest -q tests/test_answers.py tests/test_index.py tests/test_bring.py tests/test_lookup.py`; `node --test tests/browser/elsewhere.test.mjs`
+- [ ] done
+
+### T04: The Python calls
+- Files: `src/qaudio/commands.py` (new), `docs/Using qaudio from another program.md` (new); `tests/test_commands.py` (new).
+- Everything the command does, with progress, cancelling and a result, and nothing printed; who is in a vault, and what they are on; an import taken back. Each promise of the document has its test.
+- Verify: `python -m pytest -q tests/test_commands.py tests/test_documents.py`
+- [ ] done
 
 ## Completion report
 

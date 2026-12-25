@@ -10,7 +10,7 @@ import pytest
 from audio_family import Family
 
 import qaudio
-from qaudio import cli
+from qaudio import cli, telling
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -83,6 +83,43 @@ def test_a_folder_where_it_lies_by_command(
     assert run("import", "--in-place", own_family.radio, "--purpose", "spoken") == 0
     assert "9 episodes new." in capsys.readouterr().out
     assert run("import", "--in-place", own_family.radio, "--move") == 2
+
+
+def test_all_the_vaults_of_a_folder_at_once(
+    tmp_path: Path, own_family: Family, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run("import", own_family.radio, "--to", tmp_path / "Radio", "--purpose", "spoken") == 0
+    assert run("import", own_family.music / "Night Ferry", "--to", tmp_path / "Music") == 0
+    (tmp_path / "Radio/The Harbour Watch/1944/1944 Salvage.mp3").unlink()
+    capsys.readouterr()
+    assert run("scan", tmp_path) == 0
+    said = capsys.readouterr().out
+    assert said.index("Music\nNothing has changed.") < said.index("Radio\n1 episode missing.")
+
+
+def test_how_long_the_rest_takes() -> None:
+    assert telling.left(2, 50, 100) == "" and telling.left(9, 0, 100) == ""  # not to be judged yet
+    assert telling.left(9, 100, 100) == ""
+    assert telling.left(10, 50, 100) == ", less than a minute left"
+    assert telling.left(60, 50, 100) == ", about 1 minute left"
+    assert telling.left(60, 10, 100) == ", about 9 minutes left"
+    assert telling.left(60, 1, 181) == ", about 3 hours left"
+
+
+def test_how_far_it_is_stands_on_a_screen_only(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with cli.progress() as (tell, _cancelled):
+        tell("reading", 100, 10, "a.mp3")
+    assert capsys.readouterr().err == ""
+    now = iter((0.0, 0.0, 60.0, 0.0))
+    monkeypatch.setattr(cli.time, "monotonic", lambda: next(now))
+    monkeypatch.setattr(cli.sys.stderr, "isatty", lambda: True)
+    with cli.progress() as (tell, _cancelled):
+        tell("reading", 100, 10, "a.mp3")
+        tell("reading", 100, 20, "b.mp3")
+    said = capsys.readouterr().err
+    assert "Reading: 10 of 100\r" in said and "Reading: 20 of 100, about 4 minutes left" in said
 
 
 def test_what_is_wrong_is_said_in_a_line(

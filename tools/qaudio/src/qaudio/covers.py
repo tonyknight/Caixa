@@ -127,7 +127,7 @@ def keep(
                     )
         done += len(piece)
         if progress is not None:
-            progress("making covers of", len(tasks), done, piece[-1][2].path)
+            progress("making covers", len(tasks), done, piece[-1][2].path)
     gone = {
         one
         for one in known

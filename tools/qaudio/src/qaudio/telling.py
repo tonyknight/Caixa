@@ -21,6 +21,18 @@ def count(number: int, words: tuple[str, str] = ("file", "files")) -> str:
     return f"{number:,} {words[0] if number == 1 else words[1]}"
 
 
+def left(took: float, done: int, total: int) -> str:
+    """How long the rest takes, when as many were done in so many seconds; nothing while that cannot be judged."""
+    if took < 3 or not 0 < done < total:
+        return ""
+    minutes = took / done * (total - done) / 60
+    if minutes < 1:
+        return ", less than a minute left"
+    if minutes < 90:
+        return f", about {count(round(minutes), ('minute', 'minutes'))} left"
+    return f", about {round(minutes / 60)} hours left"
+
+
 def _some(lines: Iterable[str]) -> list[str]:
     lines = list(lines)
     more = [f"  and {len(lines) - SOME:,} more, all in the log"] if len(lines) > SOME + 1 else []
