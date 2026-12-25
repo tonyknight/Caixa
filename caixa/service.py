@@ -61,6 +61,8 @@ from caixa.state import State
 
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
+#: The option with which an importer deletes each original once the box holds it.
+DELETES_ORIGINALS = {"photos": "move", "pdf": "organized_only"}
 #: The importers whose imports change the left bar's Social section (the index is drawn after them).
 SOCIAL_COLLECTORS = frozenset({"facebook", "instagram"})
 #: How long a search waits for the embedding model before it searches by words alone.
@@ -1177,17 +1179,27 @@ class Service:
         else:
             collector = self._collector(job["collector"])
             undo.begin(box, job["id"], job["collector"], job["source"])
+            deletes = bool(job["options"].get(DELETES_ORIGINALS.get(job["collector"], "")))
+            if deletes:  # said first: stopped half-way, some may be only in the box already
+                undo.forbid(
+                    box, job["id"],
+                    "This import was to delete each original once it was in the box, and did not reach "
+                    "its end, so the box may hold the only copy of some. Undoing it would take them out.",
+                )
             try:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
             if result.get("originals_removed"):
+                again = " To start again, use Remove the PDFs in Settings." if job["collector"] == "pdf" else ""
                 undo.forbid(
                     box, job["id"],
                     f"This import deleted {result['originals_removed']} original files once they "
                     "were in the box, so the box holds the only copy of them. Undoing it would "
-                    "take them out. To start again, use Remove the PDFs in Settings.",
+                    f"take them out.{again}",
                 )
+            elif deletes:
+                undo.allow(box, job["id"])
             if job["collector"] == "pdf" and job["options"].get("organized_only"):
                 self._library_follows_import(box, Path(job["source"]), result, progress)
                 result["pending"] = self._offer_pages(box, bool(result.get("inserted")))
@@ -1300,7 +1312,9 @@ class Service:
     def _undo(self, box: Box, target: int, progress: Callable[[Progress], None]) -> dict[str, Any]:
         """Put the box back as it was before import `target`, then redraw the pages."""
         progress(Progress("undoing", message="Putting the box back as it was"))
-        done = undo.restore(box, target)
+        done = undo.restore(
+            box, target, lambda current, total, _: progress(Progress("undoing", current, total))
+        )
         with box.master() as master:
             (last,) = master.connection.execute(
                 "SELECT COALESCE(MAX(id), 0) FROM imports"

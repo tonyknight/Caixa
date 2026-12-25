@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-03-undo-of-a-photo-import** Undo of a photo import [high]
-  - checkboxes: 1/7
+  - checkboxes: 2/7
 
 ## Blocked (7)
 

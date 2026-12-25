@@ -11,6 +11,10 @@ their files follow) is noted on it. Undoing an import:
 after which the pages are redrawn from the restored databases. Changes made to people since the
 import go too (they live in the same databases); the snapshot counts them so a person can be told.
 
+`Photos/` is not among these files: it is a photo library with a database of its own, so qfoto keeps
+what it knows before an import of photos and puts that back (`caixa.photos`). No other import's undo
+touches it, and a photo someone put there by hand is never swept away.
+
 Only the newest snapshot can be undone, then the one before it, and so on. The last `KEEP` are kept.
 Nothing here touches the export a person imported from, or the `Inbox` folder.
 """
@@ -24,11 +28,13 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
+from caixa import photos
 from caixa.box import INBOX, Box
 
 KEEP = 3
+PHOTOS = "photos"  # the importer whose undo is qfoto's, and what it kept in a snapshot
 #: Parts of `.caixa/work` that are scratch space, not state: never copied, never restored.
 _SCRATCH = {"incoming", "imports", "temp", "Output"}
 _SMALL = 5 * 1024 * 1024  # working files larger than this (other than databases) are not state
@@ -43,12 +49,12 @@ def _snapshot(box: Box, job: int) -> Path:
 
 
 def visible_files(box: Box) -> set[str]:
-    """Every file a person can see in the box (not Caixa's own folder, not the Inbox)."""
+    """Every file a person can see in the box (not Caixa's own folder, the Inbox or the photos)."""
     root = box.root
     found = set()
     for folder, names, files in os.walk(root):
         if Path(folder) == root:
-            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX)]
+            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX, photos.FOLDER)]
         for name in files:
             found.add((Path(folder) / name).relative_to(root).as_posix())
     return found
@@ -115,6 +121,8 @@ def begin(box: Box, job: int, collector: str, source: str) -> None:
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source_file, target)
+    if collector == PHOTOS:
+        photos.keep(box, folder / PHOTOS)
     (folder / "before.txt").write_text("\n".join(sorted(visible_files(box))), encoding="utf-8")
     _write(
         folder / "meta.json",
@@ -138,6 +146,11 @@ def finish(box: Box, job: int) -> None:
     meta = _snapshot(box, job) / "meta.json"
     data = _read(meta)
     if data:
+        if data.get("collector") == PHOTOS:
+            try:
+                photos.came_in(box, meta.parent / PHOTOS)
+            except Exception as error:  # what it brought is not known, so nothing may be taken out
+                data["blocked"] = f"What this import brought could not be noted ({error})."
         data["complete"] = True
         _write(meta, data)
 
@@ -149,6 +162,14 @@ def forbid(box: Box, job: int, reason: str) -> None:
     data = _read(meta)
     if data:
         data["blocked"] = reason
+        _write(meta, data)
+
+
+def allow(box: Box, job: int) -> None:
+    """Import `job` can be undone after all: it was to delete originals, and deleted none."""
+    meta = _snapshot(box, job) / "meta.json"
+    data = _read(meta)
+    if data.pop("blocked", None):
         _write(meta, data)
 
 
@@ -209,7 +230,9 @@ def _tidy(folder: Path, stop: Path) -> None:
         folder = folder.parent
 
 
-def restore(box: Box, job: int) -> dict[str, int]:
+def restore(
+    box: Box, job: int, progress: Optional[Callable[[int, int, str], None]] = None
+) -> dict[str, int]:
     """Put the box back as it was before import `job`. Returns what was done, in numbers."""
     folder = _snapshot(box, job)
     data = _read(folder / "meta.json")
@@ -222,7 +245,10 @@ def restore(box: Box, job: int) -> dict[str, int]:
         hidden = path.is_relative_to(box.caixa_dir.resolve())
         return path if path.is_relative_to(root) and not hidden else None
 
-    back = 0
+    back = removed = 0
+    if data.get("collector") == PHOTOS:  # first: while something else uses them, nothing is undone
+        removed = photos.put_back(box, folder / PHOTOS, progress)
+
     for origin, place in reversed(data.get("moved", [])):
         here, there = inside(place), inside(origin)
         if here and there and here.is_file() and not there.exists():
@@ -239,7 +265,6 @@ def restore(box: Box, job: int) -> dict[str, int]:
             back += 1
 
     before = set((folder / "before.txt").read_text(encoding="utf-8").splitlines())
-    removed = 0
     for relative in sorted(visible_files(box) - before):
         path = inside(relative)
         if path and path.is_file():

@@ -11,8 +11,11 @@ found in photos, the identity each belongs to, and the face chosen for an identi
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, Optional
+
+from caixa import requirements
 
 if TYPE_CHECKING:
     from caixa.box import Box
@@ -51,4 +54,59 @@ def tell_readme(box: "Box") -> None:
         file.write_text(said.replace(_NEXT, README + _NEXT), encoding="utf-8")
 
 
-__all__ = ["FOLDER", "LIBRARY", "README", "root", "tell_readme", "there"]
+def untell_readme(box: "Box") -> None:
+    """Take that paragraph out again, when the photos it speaks of are gone."""
+    file = box.root / "README.md"
+    try:
+        said = file.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return
+    if README in said:
+        file.write_text(said.replace(README, ""), encoding="utf-8")
+
+
+# --- undo (D6): qfoto keeps what its library knows, and puts it back ---
+
+
+def keep(box: "Box", folder: Path) -> None:
+    """Before an import of photos: keep what the library knows, in `folder`."""
+    if requirements.missing(["qfoto"]):
+        return  # (the import says so, and stops there)
+    from qfoto import commands
+
+    commands.keep(root(box), folder)
+    if (box.root / "README.md").is_file():
+        shutil.copy2(box.root / "README.md", folder / "README.md")
+
+
+def came_in(box: "Box", folder: Path) -> int:
+    """After it, however it ended: note which photos it brought."""
+    if not folder.is_dir():
+        return 0
+    from qfoto import commands
+
+    return commands.came_in(root(box), folder)
+
+
+def put_back(
+    box: "Box", folder: Path, progress: Optional[Callable[[int, int, str], None]] = None
+) -> int:
+    """The photos as they were before it. Says how many were taken out."""
+    if not folder.is_dir():
+        return 0
+    from qfoto import commands
+
+    from caixa import settings
+
+    workers = int(settings.load(box)["workers"])
+    removed = commands.put_back(root(box), folder, workers=workers, progress=progress)
+    readme = folder / "README.md"  # (one that spoke of photos before the import still does)
+    if not there(box) and not (readme.is_file() and README in readme.read_text(encoding="utf-8")):
+        untell_readme(box)
+    return removed
+
+
+__all__ = [
+    "FOLDER", "LIBRARY", "README", "came_in", "keep", "put_back", "root", "tell_readme", "there",
+    "untell_readme",
+]  # fmt: skip

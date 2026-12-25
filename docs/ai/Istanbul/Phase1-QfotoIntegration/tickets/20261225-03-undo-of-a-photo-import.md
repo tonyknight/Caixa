@@ -58,7 +58,7 @@ hole).
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_undo.py tests/test_undo.py tests/test_documents_named_import.py`
 
-- [ ] done
+- [x] done
 
 ### T03: What the window says before undoing photos
 
