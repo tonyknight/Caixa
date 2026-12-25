@@ -12,6 +12,7 @@ import json
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -31,8 +32,8 @@ from qfoto.scan import Report
 from qfoto.serve import Server
 
 __all__ = [
-    "About", "Back", "Busy", "Copied", "Face", "Outcome", "Page", "Person", "Photo", "QfotoError", "Report",
-    "Result", "Server", "Someone", "about", "change_albums", "came_in", "copy_library", "gallery_page",
+    "About", "Appearances", "Back", "Busy", "Copied", "Day", "Face", "Outcome", "Page", "Person", "Photo", "QfotoError", "Report",
+    "Result", "Server", "Someone", "about", "appearances", "change_albums", "came_in", "copy_library", "gallery_page",
     "keep", "maps", "people", "photos_of", "put_back", "read_people", "rebuild", "scan", "take_in", "write_people",
 ]  # fmt: skip
 
@@ -324,7 +325,29 @@ class Photo:
     taken: str | None  # 2023-07-04T18:30:05, or as much of it as is known
     caption: str | None
     thumbnail: str | None  # up to 1080 pixels, upright
+    small: str | None  # the same, up to 400 pixels
     link: str  # to it in the gallery
+
+
+@dataclass(frozen=True)
+class Day:
+    """The photos of someone taken on one day."""
+
+    date: str  # 2023-07-04; 2023-07 or 2023 where no more is known, and "" where nothing is
+    photos: int
+    videos: int
+    gallery: str  # a link to them in the gallery
+
+
+@dataclass(frozen=True)
+class Appearances:
+    """When someone is in the photos."""
+
+    name: str  # to show
+    names: tuple[str, ...]  # as the photos have them
+    days: tuple[Day, ...]  # the first one first, and what has no date last
+    latest: tuple[Photo, ...]  # their latest photos and videos, the latest first
+    gallery: str  # a link to all of them in the gallery
 
 
 def people(root: Path | str) -> list[Someone]:
@@ -384,27 +407,88 @@ def photos_of(root: Path | str, name: str) -> list[Photo]:
             for id, one in library.database.execute("SELECT person_id, person_name FROM cx_person")
             if people_file.same(one) in wanted
         ]
-        page = _page(library.root)
-        found = []
-        for id, original, path, kind, taken, caption, named, failed in library.database.execute(
-            "SELECT photo_id, original_sha256, file_path, media_kind, cx_date_taken, cx_caption,"
-            " thumbnail_path_override, thumbnail_status IS NOT 'ok' FROM cx_photo"
-            " LEFT JOIN cx_photo_status USING (photo_id)"
-            f" WHERE {index.SHOWN} AND photo_id IN (SELECT photo_id FROM cx_photo_person"
-            f" WHERE person_id IN ({','.join(ids)})) ORDER BY cx_date_taken IS NULL, cx_date_taken, file_path"
+        theirs = f"SELECT photo_id FROM cx_photo_person WHERE person_id IN ({','.join(ids)})"
+        order = "cx_date_taken IS NULL, cx_date_taken, file_path"
+        return list(_photos(library, f"photo_id IN ({theirs}) ORDER BY {order}").values())
+
+
+def appearances(root: Path | str, latest: int = 12) -> list[Appearances]:
+    """For everyone named in the photos: the days they are on, and their `latest` photos."""
+    with Library.open(root, read_only=True) as library:
+        known = _by_name(library.root)
+        shown = cache(lambda name: _shown(known, name))
+        seen: dict[str, dict[int, tuple[str, str]]] = defaultdict(dict)
+        names: dict[str, set[str]] = defaultdict(set)
+        for name, photo, taken, kind in library.database.execute(
+            "SELECT person_name, photo_id, cx_date_taken, media_kind FROM cx_photo_person"
+            f" JOIN cx_person USING (person_id) JOIN cx_photo USING (photo_id) WHERE {index.SHOWN}"
         ):
-            small = named or thumbnails.name_of(path, id)[0]
+            seen[shown(name)][photo] = (taken or "", kind)
+            names[shown(name)].add(name)
+        # (Of one moment, the one that came in last; `2023-07` is before every day of it.)
+        last = {
+            name: sorted((id for id in theirs if theirs[id][0]), key=lambda id: (theirs[id][0], id))
+            for name, theirs in seen.items()
+        }
+        last = {name: ids[: -latest - 1 : -1] if latest > 0 else [] for name, ids in last.items()}
+        wanted = {id for ids in last.values() for id in ids}
+        page = _page(library.root)
+        photos = _by_id(library, wanted)
+        found = []
+        for name, theirs in seen.items():
+            days: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+            for taken, kind in theirs.values():
+                days[taken[:10]][kind == "video"] += 1
+            all_of_them = f"{page}#q={_query('person', name)}"
             found.append(
-                Photo(
-                    fingerprint=original,
-                    path=path,
-                    kind=kind,
-                    taken=taken,
-                    caption=caption,
-                    thumbnail=None if failed else f"{FOLDER}/thumbs/large/{small}",
-                    link=f"{page}#photo={original[: index.MARK]}",
+                Appearances(
+                    name=name,
+                    names=tuple(sorted(names[name])),
+                    days=tuple(
+                        Day(
+                            date=day,
+                            photos=days[day][0],
+                            videos=days[day][1],
+                            gallery=f"{all_of_them}+{f'date:{day}' if day else 'missing:date'}",
+                        )
+                        for day in sorted(days, key=lambda day: (not day, day))
+                    ),
+                    latest=tuple(photos[id] for id in last[name] if id in photos),
+                    gallery=all_of_them,
                 )
             )
+    return sorted(found, key=lambda one: people_file.same(one.name))
+
+
+def _by_id(library: Library, wanted: set[int]) -> dict[int, Photo]:
+    """These photos, some hundreds at a time."""
+    ids = sorted(wanted)
+    found: dict[int, Photo] = {}
+    for start in range(0, len(ids), 500):
+        listed = ",".join(map(str, ids[start : start + 500]))
+        found |= _photos(library, f"photo_id IN ({listed}) ORDER BY photo_id")
+    return found
+
+
+def _photos(library: Library, which: str) -> dict[int, Photo]:
+    page = _page(library.root)
+    found = {}
+    for id, original, path, kind, taken, caption, named, failed in library.database.execute(
+        "SELECT photo_id, original_sha256, file_path, media_kind, cx_date_taken, cx_caption,"
+        " thumbnail_path_override, thumbnail_status IS NOT 'ok' FROM cx_photo"
+        f" LEFT JOIN cx_photo_status USING (photo_id) WHERE {index.SHOWN} AND {which}"
+    ):
+        picture = named or thumbnails.name_of(path, id)[0]
+        found[id] = Photo(
+            fingerprint=original,
+            path=path,
+            kind=kind,
+            taken=taken,
+            caption=caption,
+            thumbnail=None if failed else f"{FOLDER}/thumbs/large/{picture}",
+            small=None if failed else f"{FOLDER}/thumbs/small/{picture}",
+            link=f"{page}#photo={original[: index.MARK]}",
+        )
     return found
 
 

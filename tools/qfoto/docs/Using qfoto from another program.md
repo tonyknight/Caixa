@@ -131,6 +131,7 @@ nothing.
 | `Server(root, port=None, read_only=False)` | what `qfoto serve` does. Use it in a `with`, and call its `serve_forever()`; `address` is where the gallery is, and `shutdown()`, from another thread, ends it | |
 | `people(root)` | everyone named in the photos, those in most photos first | a list of `Someone` |
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
+| `appearances(root, latest=12)` | for everyone in the photos, the days they are on and their latest photos | a list of `Appearances` |
 | `read_people(root)` | what that file says now | a tuple of `Person`, and a `Back` or `None` |
 | `write_people(root, people, back=None)` | writes the people file whole and shows it in the gallery. `people` is a list of `Person(name, names, link)`, `back` a `Back(name, link)` | |
 
@@ -191,8 +192,10 @@ can be taken into that folder until the same library has come whole, or `put_bac
 - `Someone`: `name` to show, `names` as the photos have them, `link` from the people file, `tags` (the nested tags
   that end in a name of theirs, such as `People|Family|Ana Silva`, the one on most photos first), `photos` (how
   many), `faces` (the twelve largest, each a `Face(file, pixels, photo)`), and `gallery`, a link to all their photos.
-- `Photo`: `fingerprint`, `path`, `kind` (`photo` or `video`), `taken`, `caption`, `thumbnail`, `link`.
-  All paths and links start from the Master Folder.
+- `Photo`: `fingerprint`, `path`, `kind` (`photo` or `video`), `taken`, `caption`, `thumbnail` and `small` (up to
+  1080 and 400 pixels), `link`. All paths and links start from the Master Folder.
+- `Appearances`: `name`, `names`, `days` (each a `Day(date, photos, videos, gallery)`: a date as far as it is
+  known, how many, and a link to them), `latest` (their latest, each a `Photo`), and `gallery`, a link to all.
 
 **Errors.** `QfotoError` says in a sentence what a person can put right: a folder that is not there, a
 setting that does not exist, exiftool not installed. `Busy`, one kind of it, means that another qfoto is

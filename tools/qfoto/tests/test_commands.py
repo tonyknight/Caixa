@@ -180,6 +180,10 @@ def test_who_is_in_the_photos(root: Path) -> None:
     for photo in theirs:
         assert (root / photo.path).is_file()
         assert photo.thumbnail and (root / photo.thumbnail).is_file()
+        assert (
+            photo.small
+            and (root / photo.small).stat().st_size < (root / photo.thumbnail).stat().st_size + 1
+        )
         assert photo.link == f"index.html#photo={photo.fingerprint[:16]}"
     # Two names that are one person have the photos of both, each once.
     assert commands.read_people(root) == ((), None)
@@ -196,6 +200,33 @@ def test_who_is_in_the_photos(root: Path) -> None:
     paths = {photo.path for name in both.names for photo in commands.photos_of(root, name)}
     assert both.photos == len(paths) == len(commands.photos_of(root, "Ana Maria"))
     assert commands.photos_of(root, "Nobody") == []
+
+
+def test_the_days_someone_is_in_the_photos(root: Path) -> None:
+    commands.write_people(root, [Person("Ana Maria", ("Ana Silva", "Rosa"))])
+    everyone = {one.name: one for one in commands.appearances(root)}
+    assert set(everyone) == {one.name for one in commands.people(root)}
+    ana = everyone["Ana Maria"]
+    theirs = commands.photos_of(root, "Ana Maria")
+    assert set(ana.names) == {"Ana Silva", "Rosa"}
+    # As many photos and videos as there are, each day once, the first one first and the undated last.
+    assert sum(day.photos + day.videos for day in ana.days) == len(theirs)
+    dates = [day.date for day in ana.days]
+    assert dates == sorted(
+        {(photo.taken or "")[:10] for photo in theirs}, key=lambda day: (not day, day)
+    )
+    dated = [photo for photo in theirs if photo.taken]
+    assert {photo.path for photo in ana.latest} <= {photo.path for photo in dated}
+    assert [p.taken for p in ana.latest] == sorted((p.taken or "" for p in dated), reverse=True)[
+        :12
+    ]
+    assert ana.gallery == "index.html#q=person:%22Ana+Maria%22"
+    assert ana.days[0].gallery == f"{ana.gallery}+date:{dates[0]}"
+    assert [d.gallery for d in ana.days if not d.date] in ([], [f"{ana.gallery}+missing:date"])
+    assert [
+        len(one.latest) for one in commands.appearances(root, latest=1) if one.name == "Ana Maria"
+    ] == [1]
+    assert not any(one.latest for one in commands.appearances(root, latest=0))
 
 
 def test_long_work_tells_how_far_it_is_and_stops_when_asked(
