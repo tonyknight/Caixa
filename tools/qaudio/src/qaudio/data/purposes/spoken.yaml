@@ -1,0 +1,28 @@
+# What this vault is for, as qaudio understands it. Change it with care: `filing` decides where new files go.
+purpose: spoken
+title: Spoken word
+
+# What stands in the centre, and what one recording is called.
+centre: show
+words:
+  centre: [show, shows]
+  recording: [episode, episodes]
+
+# Where a file goes: the first line whose values are all known. What stands in [ ] is left out when one of its values is not.
+filing:
+  - "{show}/{year}/{date} {title}"
+  - "{show}/Undated/{title}"
+  - "Unsorted/{file}"
+
+# What the page offers on the left, and the columns of a list.
+views: [shows, years, episodes, stations, playlists]
+columns: [date, title, show, station, length, heard]
+
+# How it plays.
+play:
+  even_volume: true # as loud as each other
+  go_on: true # start where one was stopped
+  speeds: true # slower and faster
+
+# What is looked up, and which templates its texts have.
+look_up: [show]

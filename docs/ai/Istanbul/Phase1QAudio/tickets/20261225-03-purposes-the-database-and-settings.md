@@ -58,11 +58,11 @@ How files are filed is a list of patterns in the purpose; the first one whose fi
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ### T03: A vault, and the library it is in
 
-Files: `vault.py`, `library.py`, `data/README.txt`, `tests/test_vault.py`
+Files: `vault.py`, `library.py`, `tests/test_vault.py`
 
 Making, opening, one at a time; whose folder it is; the vaults of a library.
 
