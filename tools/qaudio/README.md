@@ -96,9 +96,12 @@ And this makes a vault for spoken word:
 qaudio import ~/Downloads/Radio --to ~/Audio/Radio --purpose spoken
 ```
 
-qaudio copies each file into its folder, checks the copy byte for byte, and hears how loud it is, so that a quiet
-recording and a loud one can be played one after the other. When it is done it says how many came in, what was left and
+qaudio copies each file into its folder and checks the copy byte for byte. Then it says how many came in, what was left and
 why, and where the player is. Open that file, `index.html`, with a double click.
+
+You can listen at once. Meanwhile qaudio hears how loud each song is, so that a quiet recording and a loud one can follow
+each other, and [looks up](#texts-and-pictures) who is new. That takes a while for a large library. Ctrl-C stops it, and
+the next scan goes on from there.
 
 Bring in other folders in the same way, as often as you like. A song that is already there is not taken twice, whatever
 its file is called.

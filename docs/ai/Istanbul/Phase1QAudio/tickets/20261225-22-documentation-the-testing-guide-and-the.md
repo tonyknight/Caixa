@@ -47,7 +47,7 @@ Current task: T01
 - Files: `README.md`, `Development.md`; `docs/ai/Istanbul/Phase1QAudio/(2026-12-25) Phase1QAudio Testing guide.md` (new).
 - What qaudio is and where it stands. The guide: a real library step by step, what to look at, and what only Safari and Firefox can show.
 - Verify: `python -m pytest -q tests` of the documents and the mirror in Caixa; its links lead somewhere
-- [ ] done
+- [x] done
 
 ### T03: The project verified, and its report
 - Files: `docs/ai/Istanbul/Phase1QAudio/(2026-12-25) Phase1QAudio Completion.md`.
