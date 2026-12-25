@@ -42,8 +42,7 @@
 
     line(line) {
       const from = line * this.across;
-      const tiles = Array.from({ length: Math.min(this.across, this.count - from) }, (_, k) => this.tile(from + k));
-      for (const tile of tiles) tile.setAttribute("role", "listitem");
+      const tiles = Array.from({ length: Math.min(this.across, this.count - from) }, (_, k) => make("div", { role: "listitem" }, this.tile(from + k)));
       return make("div.line", { role: "presentation" }, tiles);
     }
   }
@@ -55,7 +54,7 @@
     const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? name).slice(0, 2);
     let tone = 0;
     for (const letter of name) tone = (tone * 31 + letter.codePointAt(0)) % 9973;
-    return make(`span.picture.letters.tone${tone % TONES}${more}`, { "aria-hidden": "true" }, letters.toUpperCase());
+    return make(`span.picture.letters.tone${tone % TONES}${more}`, { "aria-hidden": "true" }, make("span", {}, letters.toUpperCase()));
   };
 
   qaudio.Tiles = Tiles;

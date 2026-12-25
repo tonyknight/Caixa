@@ -84,7 +84,7 @@ h1, h2, p { margin: 0; }
 .picture { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .6rem; background: var(--blank); }
 .portrait { object-position: 50% 25%; }
 .letters { display: grid; place-content: center; container-type: size; color: var(--text); font-weight: 600; }
-.letters::first-line { font-size: 34cqh; }
+.letters span { font-size: 34cqh; line-height: 1; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
 .mosaic img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .tone0 { background: color-mix(in srgb, #8fbcbb 55%, var(--card)); } .tone1 { background: color-mix(in srgb, #88c0d0 55%, var(--card)); }
@@ -95,13 +95,20 @@ h1, h2, p { margin: 0; }
 .rows { position: relative; }
 .rows > * { position: absolute; left: 0; right: 0; }
 .tiles .line { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 20px; }
-.tile { display: block; min-width: 0; color: inherit; text-decoration: none; border-radius: .6rem; }
+.line > * { min-width: 0; }
+.tile { display: block; color: inherit; text-decoration: none; border-radius: .6rem; }
 .tile .name, .tile .more { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .name { margin-top: .5rem; font-weight: 550; }
 .tile .more { color: var(--quiet); font-size: .9em; }
 .tile .picture { box-shadow: 0 1px 3px var(--shade); transition: box-shadow .15s, transform .15s; }
 .tile:hover .picture { box-shadow: 0 6px 18px var(--shade); transform: translateY(-2px); }
 .tile:hover .name { color: var(--link); }
+button.tile { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.tile .with { position: relative; display: block; }
+.far { position: absolute; left: .5rem; right: .5rem; bottom: .5rem; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .6); box-shadow: 0 0 0 1px rgb(0 0 0 / .18); }
+.far span { display: block; width: calc(var(--at) * 100%); height: 100%; border-radius: 2px; background: #5e81ac; }
+.where { margin-top: .5rem; }
+.where .name { color: var(--text); }
 .person .picture { border-radius: 50%; }
 .person { text-align: center; }
 

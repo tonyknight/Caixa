@@ -51,7 +51,7 @@ The pieces `details/` and `lyrics/`, written since ticket 11, get their place on
 ### T02: Playing speech: going on, speed, back and forward, heard, the next one
 - Files: `page/speech.js`, `page.js`, `player.js`, `bar.js`, `keys.js`, `list.js`, `sort.js`, `index.py`; `tests/large_vault.py`; `tests/page/speech.test.mjs`, `tests/browser/speech.test.mjs`
 - Verify: `node --test 'tests/page/*.test.mjs'`, `node --test tests/browser/speech.test.mjs tests/browser/player.test.mjs`, `pytest tests/test_index.py`
-- [ ] done
+- [x] done
 
 ### T03: The show's page, years, stations and the first page
 - Files: `page/views.js`, `values.js`, `page.css`; `tests/browser/shows.test.mjs`

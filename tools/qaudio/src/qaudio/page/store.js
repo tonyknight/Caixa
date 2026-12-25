@@ -217,7 +217,7 @@
       let rows = Uint32Array.from({ length: count }, (_, row) => row);
       rows = by(rows, this.track, 65535);
       rows = by(rows, this.disc, 255);
-      if (this.said.centre === "show") rows = by(rows, ranks(this.date), count);
+      if (this.said.centre === "show") rows = by(rows, ranks(Float64Array.from(this.date, (date) => date || Infinity)), count); // (those without a date last)
       else {
         // an artist's albums by year, then their songs without an album
         const place = new Int32Array(albums.count + 1);
@@ -417,9 +417,17 @@
     /** Someone's picture; without one, a cover of theirs, or their letters. */
     portrait(name, more = "") {
       const own = this.names.picture.get(name);
-      if (own) return qaudio.picture(this.picture(own, more === ".large" ? "l" : "s"), this.names.name[name], `${more}.portrait`);
+      if (own) return qaudio.picture(this.picture(own, more.startsWith(".large") ? "l" : "s"), this.names.name[name], `${more}.portrait`);
       const album = this.albums.by.of(name).find((one) => this.albums.cover[one]);
-      return qaudio.picture(album === undefined ? "" : this.picture(this.albums.cover[album], more ? "l" : "s"), this.names.name[name], more);
+      const row = album === undefined && this.whole && this.said.centre === "show" ? this.episodes(name).find((one) => this.covers.has(one)) : undefined;
+      const cover = album === undefined ? this.covers.get(row) : this.albums.cover[album];
+      return qaudio.picture(cover && this.picture(cover, more ? "l" : "s"), this.names.name[name], more);
+    }
+
+    /** The episodes of a show, by date. */
+    episodes(show) {
+      this.shows ??= new Groups(this.names.count, this.order, (row, put) => this.centre[row] >= 0 && put(this.centre[row]));
+      return this.shows.of(show);
     }
 
     /** Everyone in the centre, in the order of the alphabet: who has an album or recordings of their own. */

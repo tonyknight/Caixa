@@ -104,7 +104,7 @@ test("the last episode of a show is the last", async () => {
   await click(page);
   const last = await page.evaluate(() => {
     const { store } = qaudio.page;
-    const all = store.speech.show(0);
+    const all = store.episodes(store.centre[0]);
     return all[all.length - 1];
   });
   await play(page, last);

@@ -97,7 +97,7 @@ test("episodes by show and date", () => {
     [{ title: "third", show: "The Watch", date: 19430105 }, { title: "undated", show: "The Watch" }, { title: "second", show: "The Watch", date: 19420617 }, { title: "other", show: "A Kitchen" }],
     { centre: "show" },
   );
-  assert.deepEqual([...some.order].map((row) => some.title(row)), ["other", "undated", "second", "third"]);
+  assert.deepEqual([...some.order].map((row) => some.title(row)), ["other", "second", "third", "undated"]);
 });
 
 test("everything as loud as the vault's setting, and an album's quiet songs quiet", () => {

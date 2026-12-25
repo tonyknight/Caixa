@@ -221,7 +221,7 @@
       this.box.show(state.q);
       const held = this.middle.contains(document.activeElement) && document.activeElement.dataset.hold;
       const view = qaudio.view(this, this.store, state);
-      this.blocks = view.blocks.filter((block) => block.place);
+      this.blocks = [...view.blocks.filter((block) => block.place), ...(view.within ?? [])];
       this.middle.replaceChildren(...view.blocks.map((block) => block.element ?? block));
       this.jumps.show(view.letters); // (before anything is measured: they take some of the width)
       this.title = view.title;

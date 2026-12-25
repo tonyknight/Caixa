@@ -66,16 +66,11 @@
       return place[row] ? `${qaudio.long(Math.max(60, length[row] - place[row]))} left` : "";
     }
 
-    /** The episodes of one's show, by date. */
-    show(row) {
-      const { store } = this;
-      const show = store.centre[row];
-      return show < 0 ? [] : store.order.filter((one) => store.centre[one] === show);
-    }
-
-    /** The show's next episode. */
+    /** The show's next episode, by date. */
     next(row) {
-      const all = this.show(row);
+      const { store } = this;
+      if (store.centre[row] < 0) return undefined;
+      const all = store.episodes(store.centre[row]);
       return all[all.indexOf(row) + 1];
     }
 

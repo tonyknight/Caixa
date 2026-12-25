@@ -1,6 +1,7 @@
 // What stands in the middle. Each view is made from the address, and says its title, its blocks (elements,
-// and lists and tiles that draw what is seen), and the letters to jump along. A query, `q`, narrows any
-// view: `#view=albums&q=genre:Jazz`. By itself it is a page of everything it finds.
+// and lists and tiles that draw what is seen), the letters to jump along, and what `within` its blocks changes
+// when something else plays. A query, `q`, narrows any view: `#view=albums&q=genre:Jazz`. By itself it is a
+// page of everything it finds.
 (function (root) {
   "use strict";
   const qaudio = (root.qaudio = root.qaudio || {});
@@ -31,7 +32,7 @@
     const { name: names, albums, songs } = store.names;
     const recordings = (many) => qaudio.count(many, store.said.words.recording);
     const said = count ? recordings(count) : albums[name] ? qaudio.count(albums[name], ALBUMS) : recordings(songs[name]);
-    return tile(".person", page.address({ [store.said.centre]: names[name] }), store.portrait(name), names[name], said);
+    return tile(store.said.centre === "show" ? "" : ".person", page.address({ [store.said.centre]: names[name] }), store.portrait(name), names[name], said);
   }
 
   /** `said`: what stands beneath it; true for its artist. */
@@ -47,6 +48,33 @@
   function song(page, store, row) {
     const by = store.who(row, store.said.centre).map((name) => store.names.name[name]).join(", ");
     return tile("", page.address({ recording: store.mark(row) }), qaudio.picture(store.picture(store.cover(row)), store.title(row)), store.title(row), by);
+  }
+
+  /** An episode that was begun: a click goes on with it. */
+  function begun(page, store, row) {
+    const [title, show, left] = [store.title(row), store.who(row, "show").map((name) => store.names.name[name]).join(", "), store.speech.left(row)];
+    const far = make("span.far", {}, make("span"));
+    far.style.setProperty("--at", Math.min(1, store.place[row] / store.length[row]));
+    return make("button.tile", { type: "button", "aria-label": `Go on with ${title}, ${left}`, onclick: () => page.play(store, Uint32Array.of(row)) },
+      make("span.with", {}, qaudio.picture(store.picture(store.cover(row)), show || title), far), make("span.name", {}, title), make("span.more", {}, [left, show].filter(Boolean).join(" · ")));
+  }
+
+  /** The buttons of a show: where one goes on, and the first episode. They are made anew when something was heard. */
+  function goingOn(page, store, rows) {
+    const element = make("div");
+    const marked = () => {
+      const { speech } = store;
+      const at = speech.goOn(rows);
+      const button = (name, label, act) => make(`button.button${name}`, { type: "button", onclick: act }, icon("play"), label);
+      const more = make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", onclick: (event) => page.menuFor(store, rows, event.currentTarget) }, icon("more"));
+      const first = button(at < 0 ? ".play" : "", at < 0 ? "Play" : "From the first", () => page.play(store, rows, 0));
+      const row = rows[at];
+      element.replaceChildren(
+        ...(at < 0 ? [] : [make("p.quiet.where", {}, facts(["Go on with ", make("span.name", {}, store.title(row))], qaudio.day(store.date[row]), speech.left(row)))]),
+        make("div.actions", {}, at >= 0 && button(".play", "Go on", () => page.play(store, rows, at)), first, more));
+    };
+    marked();
+    return { element, marked, measure() {}, place() {} };
   }
 
   /** Something with a picture made of up to four covers. */
@@ -84,6 +112,17 @@
   }
 
   /** Roles, and beside each who did it, or what. */
+  const MANY = 14; // names after a role, until all are asked for
+
+  /** Those who had a part in some episodes, those with the most first, and in how many. */
+  function troupe(page, store, rows) {
+    const said = ({ name, rows: all }) => make("span.who", {}, make("a", { href: page.asks("with", store.names.name[name]) }, store.names.name[name]), make("span.quiet", {}, ` ${qaudio.number(all.length)}`));
+    return qaudio.partsIn(store, rows).map(({ role, who }) => {
+      const more = who.length > MANY + 3 && make("button.link", { type: "button", onclick: () => more.replaceWith(...who.slice(MANY).map(said)) }, `and ${qaudio.number(who.length - MANY)} more`);
+      return [qaudio.roleOf(role), [(more ? who.slice(0, MANY) : who).map(said), more]];
+    });
+  }
+
   const credits = (lines) => make("dl.credits", {}, lines.map(([role, said]) => [make("dt", {}, role), make("dd", {}, said)]));
 
   /** Someone's part in the whole vault: on how many recordings, and on which albums. */
@@ -112,8 +151,10 @@
       const everyone = views.centre(page, store, {});
       const top = heading(said.title, null, qaudio.count(store.centred().length, said.words.centre), store.albums.count && qaudio.count(store.albums.count, ALBUMS), qaudio.count(said.count, said.words.recording), qaudio.long(said.seconds));
       const lately = store.whole ? qaudio.lately(store) : [];
-      const again = ({ album: one, row }) => (one === undefined ? song(page, store, row) : album(page, store, one, true));
-      return { ...everyone, title: "", blocks: [top, ...(lately.length ? line(page, "Played lately", lately.length, (k) => again(lately[k])) : []), ...(fresh.length ? line(page, "New", fresh.length, (k) => album(page, store, fresh[k], true)) : []), make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
+      const again = ({ album: one, show, row }) => (show !== undefined ? person(page, store, show) : one === undefined ? song(page, store, row) : album(page, store, one, true));
+      const recent = (one) => (said.centre === "show" ? person(page, store, one) : album(page, store, one, true));
+      const left = store.speech?.begun() ?? [];
+      return { ...everyone, title: "", blocks: [top, ...(left.length ? line(page, "Go on", left.length, (k) => begun(page, store, left[k])) : []), ...(lately.length ? line(page, "Played lately", lately.length, (k) => again(lately[k])) : []), ...(fresh.length ? line(page, "New", fresh.length, (k) => recent(fresh[k])) : []), make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
     },
 
     /** Everyone in the centre: artists, or shows. */
@@ -187,8 +228,42 @@
       return { title: "Decades", blocks: [heading("Decades", null, qaudio.count(found.length, ["decade", "decades"])), tiles(page, found.length, "Decades", draw)] };
     },
 
+    /** The years on the air, and the shows of each. */
+    onAir(page, store, state) {
+      const { recording, centre } = store.said.words;
+      const found = qaudio.onAir(store, page.rows(state));
+      const named = (year) => (year ? String(year) : "Without a date");
+      const blocks = found.flatMap(({ year, count, shows }) => {
+        const asked = year ? `year:${year}` : "missing:year";
+        const more = (extra = "") => page.address({ q: [state.q, extra, asked].filter(Boolean).join(" ") });
+        const draw = (k) => {
+          const { place, count: some } = shows[k];
+          const name = store.names.name[place];
+          return tile("", more(qaudio.query.write([qaudio.query.pair("show", name)])), store.portrait(place), name, qaudio.count(some, recording));
+        };
+        const [head, some] = line(page, named(year), shows.length, draw, page.address({ view: `${store.said.centre}s`, q: [state.q, asked].filter(Boolean).join(" ") }));
+        head.id = `year-${year}`;
+        return [head, make("p.quiet.beneath", {}, facts(shows.length > 0 && qaudio.count(shows.length, centre), make("a", { href: more() }, qaudio.count(count, recording)))), ...(shows.length ? [some] : [])];
+      });
+      const go = (k) => document.getElementById(`year-${found[k].year}`)?.scrollIntoView();
+      return { title: "Years", blocks: [heading("Years", null, "What was on the air in each"), ...blocks], letters: { all: found.map(({ year }, k) => [year ? String(year) : "…", k]), go } };
+    },
+
+    stations(page, store, state) {
+      const rows = page.rows(state);
+      const found = qaudio.among(store, rows, "station");
+      const place = new Map(found.map((one, k) => [one.place, k]));
+      const covers = qaudio.coversOf(store, found.length, rows, (row, put) => store.who(row, "station").forEach((name) => put(place.get(name))));
+      const draw = (k) => tile("", page.asks("station", found[k].value), mosaic(store, covers[k], found[k].value), found[k].value, qaudio.count(found[k].count, store.said.words.recording));
+      const none = make("p.nothing", {}, `No ${store.said.words.recording[0]} says which station it was on.`);
+      const top = heading("Stations", null, found.length > 0 && qaudio.count(found.length, ["station", "stations"]));
+      const all = tiles(page, found.length, "Stations", draw);
+      return { title: "Stations", blocks: [top, found.length ? all : none], letters: { count: found.length, of: (k) => qaudio.sort.letter(found[k].value), go: (k) => all.jump(k) } };
+    },
+
     /** What was added in each year, and what of it was played most. */
     years(page, store, state) {
+      if (store.said.centre === "show") return views.onAir(page, store, state);
       const found = qaudio.yearsAdded(store, page.rows(state));
       const q = (year) => [state.q, `added:${year}`].filter(Boolean).join(" ");
       const known = store.told.has("plays");
@@ -258,6 +333,7 @@
       const said = state[store.said.centre] ?? state.artist;
       const name = store.named(said);
       if (name < 0) return nothing(page, `“${said}” is not here.`);
+      if (store.said.centre === "show" && store.names.songs[name]) return views.show(page, store, name, state);
       const albums = store.albums.by.of(name);
       const rows = store.whole ? store.of(name) : [];
       const title = store.names.name[name];
@@ -280,6 +356,43 @@
       if (parts.length) blocks.push(make("h2", {}, "Credits"), credits(parts.map(({ role, details, rows }) => [qaudio.roleOf(role), whole(page, store, name, role, details, rows)])));
       if (rows.length) blocks.push(...views.list(page, store, rows, state, store.said.columns.filter((column) => column !== "show")));
       return { title, blocks };
+    },
+
+    /** A show: its episodes by date, a year at a time, and everyone who was on it. */
+    show(page, store, name, state = {}, chosen = -1) {
+      const title = store.names.name[name];
+      const { words, columns } = store.said;
+      const rows = store.whole ? qaudio.sort.sorted(store, store.episodes(name), state.sort) : [];
+      const years = [...rows].map((row) => Math.floor(store.date[row] / 10000)).filter(Boolean);
+      const span = years.length && [...new Set([years.reduce((a, b) => Math.min(a, b)), years.reduce((a, b) => Math.max(a, b))])].join("–");
+      const genres = qaudio.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
+      const actions = rows.length ? [store.speech ? goingOn(page, store, rows) : { element: playing(page, store, rows) }] : [];
+      const head = make("header.about", {}, store.portrait(name, ".large.square"), make("div", {},
+        make("p.quiet", {}, capital(words.centre[0])), make("h1", {}, title),
+        make("p.quiet", {}, facts(...(songs(store, rows) || []), span)),
+        genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link("genre", value)))),
+        actions.map(({ element }) => element)));
+      const blocks = [head, qaudio.about(page, store, "names", name)];
+      const parts = troupe(page, store, rows);
+      if (parts.length) blocks.push(make("h2", {}, "Who was on it"), credits(parts));
+      let letters;
+      if (rows.length) {
+        const headings = new Map();
+        const starts = []; // [a year, its line]
+        if (!state.sort) {
+          rows.forEach((row, k) => {
+            const year = Math.floor(store.date[row] / 10000);
+            if (k && year === Math.floor(store.date[rows[k - 1]] / 10000)) return;
+            starts.push([year ? String(year) : "…", k + headings.size]);
+            headings.set(k, year ? String(year) : "Without a date");
+          });
+        }
+        const list = new qaudio.List(page, store, rows, { columns: columns.filter((column) => column !== "show"), headings: headings.size > 1 ? headings : undefined, name: capital(words.recording[1]), sort: state.sort ?? "" });
+        if (chosen >= 0) list.first = list.lines.indexOf(chosen);
+        if (headings.size > 1) letters = { all: starts, go: (line) => list.jump(line) };
+        blocks.push(make("h2", {}, capital(words.recording[1])), list);
+      }
+      return { title, blocks, letters, within: actions.filter(({ marked }) => marked) };
     },
 
     /** Songs, beneath a heading, in the order that is asked for. */
@@ -344,6 +457,7 @@
     recording(page, store, state) {
       const row = store.find(state.recording);
       if (row < 0) return nothing(page, "This recording is not here.");
+      if (store.said.centre === "show" && store.centre[row] >= 0) return views.show(page, store, store.centre[row], {}, row);
       if (store.album[row] >= 0) return views.oneAlbum(page, store, store.album[row], row);
       const list = new qaudio.List(page, store, Uint32Array.of(row), { columns: store.said.columns, name: store.title(row) });
       list.first = 0;
@@ -354,6 +468,8 @@
   /** What a query asks for, in words: its title, the kind of thing it is, and its value. */
   function asked(store, parts) {
     const [{ field, values, not }] = parts;
+    const one = (name) => parts.find((part) => part.field === name && !part.not && part.values.length === 1)?.values[0];
+    if (parts.length === 2 && one("show") && one("year")) return [`${store.names.name[store.named(one("show"))] ?? one("show")}, ${one("year").replace("..", "–")}`, "Show and year"];
     if (field === null && !parts.some((part) => part.field || part.not)) return [`“${parts.flatMap((part) => part.values).join(" ")}”`, "Search"];
     if (parts.length > 1 || not || values.length > 1) return ["Search", null];
     const [value] = values;
@@ -376,12 +492,12 @@
     return make("nav.years", { "aria-label": "Years" }, link(decades[at - 1]), link(decades[at], kind === "Decade"), within.map((one) => link(one, kind === "Year" && Number(one.value) === year)), link(decades[at + 1]));
   }
 
-  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, years: views.years, playlists: views.playlists });
+  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists });
 
   /** The view an address asks for, or its first when it asks for none. */
   qaudio.view = (page, store, state) => {
     const view = named(store.said)[state.view];
-    if (!store.whole && (state.q || state.recording || state.playlist || [views.songs, views.genres, views.decades, views.years, views.playlists].includes(view))) return page.waiting();
+    if (!store.whole && (state.q || state.recording || state.playlist || [views.songs, views.genres, views.decades, views.stations, views.years, views.playlists].includes(view))) return page.waiting();
     try {
       if (view) return view(page, store, state);
       if (state.q) return views.found(page, store, state);

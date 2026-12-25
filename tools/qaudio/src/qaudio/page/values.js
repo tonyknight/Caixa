@@ -121,6 +121,22 @@
     return [...years.values()].sort((a, b) => b.year - a.year).map((one) => ({ ...one, albums: [...one.albums.values()].sort((a, b) => b.plays - a.plays || b.count - a.count) }));
   };
 
+  /** The episodes by the year they were on the air: `{ year, count, shows }`, the shows as `{ place, count }`, by name; those
+   * without a date last, as year 0. */
+  qaudio.onAir = (store, rows) => {
+    const years = new Map();
+    for (const row of rows) {
+      const year = Math.floor(store.date[row] / 10000);
+      const one = years.get(year) ?? years.set(year, { year, count: 0, shows: new Map() }).get(year);
+      one.count++;
+      if (store.centre[row] >= 0) one.shows.set(store.centre[row], (one.shows.get(store.centre[row]) ?? 0) + 1);
+    }
+    const { rank } = store.names;
+    return [...years.values()]
+      .sort((a, b) => (a.year || Infinity) - (b.year || Infinity))
+      .map((one) => ({ ...one, shows: [...one.shows].map(([place, count]) => ({ place, count })).sort((a, b) => rank[a.place] - rank[b.place]) }));
+  };
+
   /** How often each album was played. */
   qaudio.playsOf = (store) => {
     const plays = new Uint32Array(store.albums.count);
@@ -131,29 +147,31 @@
   /** The recordings that were played most, at most so many. */
   qaudio.most = (store, rows, many) => Uint32Array.from(Array.from(rows).filter((row) => store.plays[row]).sort((a, b) => store.plays[b] - store.plays[a]).slice(0, many));
 
-  /** What was played lately, the latest first: `{ album }`, or `{ row }` for a recording without one. */
+  /** What was played lately, the latest first: `{ album }`, or `{ row }` for a recording without one; of episodes `{ show }`. */
   qaudio.lately = (store, many = 40) => {
-    const { album, last } = store;
-    const latest = new Uint32Array(store.albums.count);
+    const { last } = store;
+    const [kind, count, album] = store.said.centre === "show" ? ["show", store.names.count, store.centre] : ["album", store.albums.count, store.album];
+    const latest = new Uint32Array(count);
     const found = [];
     for (let row = 0; row < store.count; row++) {
       if (!last[row]) continue;
       if (album[row] < 0) found.push({ row, at: last[row] });
       else if (last[row] > latest[album[row]]) latest[album[row]] = last[row];
     }
-    latest.forEach((at, album) => at && found.push({ album, at }));
+    latest.forEach((at, one) => at && found.push({ [kind]: one, at }));
     return found.sort((a, b) => b.at - a.at).slice(0, many);
   };
 
-  /** The albums that came into the vault after its first day, the newest first. */
+  /** The albums, or the shows with an episode, that came into the vault after its first day, the newest first. */
   qaudio.arrived = (store) => {
-    const { albums, added, album, count } = store;
-    const day = new Int32Array(albums.count);
+    const { albums, added, count } = store;
+    const [all, album] = store.said.centre === "show" ? [store.centred(), store.centre] : [albums.order, store.album];
+    const day = new Int32Array(store.said.centre === "show" ? store.names.count : albums.count);
     let first = Infinity;
     for (let row = 0; row < count; row++) {
       first = Math.min(first, added[row]);
       if (album[row] >= 0) day[album[row]] = Math.max(day[album[row]], added[row]);
     }
-    return Array.from(albums.order).filter((one) => day[one] > first).sort((a, b) => day[b] - day[a]);
+    return Array.from(all).filter((one) => day[one] > first).sort((a, b) => day[b] - day[a]);
   };
 })(typeof window === "undefined" ? globalThis : window);

@@ -56,3 +56,18 @@ test("the letters of a list", () => {
   const many = Array.from({ length: 60 }, (_, k) => String.fromCodePoint(k < 26 ? 97 + k : 0x430 + k - 26));
   assert.deepEqual(qaudio.sort.letters(60, (k) => qaudio.sort.letter(many[k])).at(-1), ["…", 26]);
 });
+
+test("shows: by the year on the air, played lately, and new", () => {
+  const store = storeOf([
+    { title: "a", show: "The Harbour Watch", date: 19420617 },
+    { title: "b", show: "The Harbour Watch", date: 19430105 },
+    { title: "c", show: "Captain Nettle's Kitchen", date: 19430000, added: 20260501 },
+    { title: "d", show: "The Harbour Watch" },
+  ], { centre: "show" }, { last: [5, 9, 7, 0] });
+  const name = (place) => store.names.name[place];
+  assert.deepEqual(qaudio.onAir(store, store.order).map(({ year, count, shows }) => [year, count, ...shows.map((one) => [name(one.place), one.count])]), [
+    [1942, 1, ["The Harbour Watch", 1]], [1943, 2, ["Captain Nettle's Kitchen", 1], ["The Harbour Watch", 1]], [0, 1, ["The Harbour Watch", 1]]]);
+  assert.deepEqual(qaudio.lately(store).map(({ show }) => name(show)), ["The Harbour Watch", "Captain Nettle's Kitchen"]);
+  assert.deepEqual(Array.from(qaudio.arrived(store), name), ["Captain Nettle's Kitchen"]);
+  assert.deepEqual(Array.from(store.episodes(store.centre[0]), (row) => store.title(row)), ["a", "b", "d"]);
+});
