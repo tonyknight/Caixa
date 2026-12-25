@@ -3,10 +3,10 @@ id: 20261225-18-several-vaults-in-one-player
 title: Several vaults in one player
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -20,9 +20,9 @@ The page above the vaults.
 
 ## Acceptance criteria
 
-- [ ] Music and spoken word stand side by side; going from one to the other does not stop the sound.
-- [ ] A search looks in one or in all; queue, shuffle and next stay in their vault.
-- [ ] A vault taken out of the library opens by itself.
+- [x] Music and spoken word stand side by side; going from one to the other does not stop the sound.
+- [x] A search looks in one or in all; queue, shuffle and next stay in their vault.
+- [x] A vault taken out of the library opens by itself.
 
 ## Context
 
@@ -34,8 +34,8 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
-Current task: T01
+Status: done
+Current task:
 
 Each vault stays whole in itself. The page above them (`<library>/index.html`) is the same page as a vault's, with its own copy of the
 scripts, and reads `<library>/.qaudio/library.js`: the folders of the vaults beside each other. In the page every vault is a `Store`
@@ -63,9 +63,20 @@ opened or searched, and by the library's first page one after the other, after t
 - The box says where it looks. In a vault it looks there, and offers to look in all; on the library's page in all: what is found stands by vault, each with a link to all of it. The first
   page shows of each vault what one was listening to, or what is new.
 - Verify: `node --test tests/browser/several.test.mjs tests/browser/search.test.mjs` and `$S/all-pages`
-- [ ] done
+- [x] done
 
 ## Completion report
+
+- **Outcome:** Vaults side by side in a folder have a page above them, made when the second one is there and kept up to date with each scan. It shows all of them in one player: on the left the vaults with their own views and playlists; the sound goes on from one to the other. Each vault has its queue, its shuffle and its place: an episode in between leaves the music where it was. A search looks in the vault one is in, or in all, and says which. Each vault still opens by itself.
+- **Files:** `src/qaudio/library.py`, `pages.py` (new, out of `index.py`), `vault.py`, `cli.py`; `page/library.html`, `library.js`, `reading.js` (new), `page.js`, `coming.js`, `suggest.js`, `box.js`, `views.js`, `columns.js`, `list.js`, `page.css`; Rules section 2.
+- **Errors:** A vault could be made in a folder that has vaults in it, whose files the outer one would then have taken for its own; it is refused now, and says which are there.
+- **Verify:** pytest of library, vault, index, documents, cli: 40 passed; mypy clean. Page tests 67 passed; browser tests, 14 files with `several`: all passed. Light, dark and narrow pages looked at.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Read against D7, D31, R17 and the ticket's criteria: all met.
+- Minor: a vault copied into a library by hand appears there after the next scan of any vault in it.
+- Minor: the library's first page reads all vaults, one after the other, to show what one was listening to; opened at a vault, only that one is read.
 
 ## Notes
 
