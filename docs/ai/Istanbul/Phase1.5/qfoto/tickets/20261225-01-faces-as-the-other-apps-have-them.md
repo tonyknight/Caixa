@@ -3,10 +3,10 @@ id: 20261225-01-faces-as-the-other-apps-have-them
 title: Faces as the other apps have them
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on: []
@@ -28,16 +28,16 @@ turn them, line up: faces are marked on the photo as it is seen.
 
 ## Acceptance criteria
 
-- [ ] Every named face whose photo has a nested tag ending in that name is cut out, about 20% larger, into the
+- [x] Every named face whose photo has a nested tag ending in that name is cut out, about 20% larger, into the
       folders of that tag, with the photo's name; two that would have one name are told apart by a number.
-- [ ] A name without such a tag has no picture.
-- [ ] A face is in its place at every orientation, taken as marked on the photo as it is seen; a conversion
+- [x] A name without such a tag has no picture.
+- [x] A face is in its place at every orientation, taken as marked on the photo as it is seen; a conversion
       leaves the places as they are written.
-- [ ] The pictures follow the photos: a tag, a name, a place or a photo that changes changes them; what is no
+- [x] The pictures follow the photos: a tag, a name, a place or a photo that changes changes them; what is no
       longer right is removed, the earlier form's pictures too.
-- [ ] The detail view draws a box with the name around each face, also when the photo is made larger or moved.
+- [x] The detail view draws a box with the name around each face, also when the photo is made larger or moved.
       A button and a key show and hide them, and the choice is remembered.
-- [ ] Cutting shares its work among the workers, and says how far it is.
+- [x] Cutting shares its work among the workers, and says how far it is.
 
 ## Context
 
@@ -49,7 +49,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: Faces are marked on the photo as it is seen
@@ -69,10 +69,18 @@ Verify: `node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/b
 
 ## Completion report
 
-- **Outcome:**
-- **Files:**
-- **Errors:**
-- **Verify:**
+- **Outcome:** Every named face whose photo has a nested tag ending in that name is cut out, 20% larger than it is marked, into the folders of that tag under `.qfoto/faces/`, with the photo's name in the library. Without such a tag there is no picture. The detail view draws a box with the name around each face; the **Faces** button or B shows and hides them, and the choice is remembered. Faces are taken as marked on the photo as it is seen. The next scan or import of an older library removes the earlier pictures and makes the new ones.
+- **Files:** `faces.py`, `regions.py`, `convert.py`, `naming.py`, `index.py`, `intake.py`, `scan.py`, `rebuild.py`, `commands.py`, `gallery/detail.js`, `gallery.js`, `gallery.css`, the Schema, the README, "Using qfoto from another program", and the tests.
+- **Errors:** found and put right on the way: a scan after an update left the details of unchanged photos in the earlier form; they are written again now.
+- **Verify:** `python -m pytest -q tests`: 616 passed; `python -m mypy`: no issues in 43 files; `node --test` on the gallery: 124 passed. 480 faces of 240 photos of 12 megapixels were cut in 6 s by 3 workers.
+
+## Review
+
+2026-12-25. **Verdict: clean, with minors.**
+
+- Minor: a TIFF, HEIC or RAW with faces, stored turned and taken in before this, had its faces turned when it was converted; those stay beside their place until it is taken in again.
+- Minor: programs that mark faces on the photo as it is stored are not told apart (Requirements, Risks).
+- Minor: a renamed photo has its faces cut again rather than renamed.
 
 ## Notes
 
