@@ -24,7 +24,8 @@ An importer beside the others: point at a folder, see what would come in, then c
 - [ ] Copy is the default; move says what it means and removes an original only once its copy is checked.
 - [ ] Progress and cancelling; an interrupted import goes on where it stopped; the Workers setting is used.
 - [ ] Street maps follow as the library's setting says; without a network the import still succeeds.
-- [ ] It is in Caixa's Import screen, in the group it belongs to.
+- [ ] It is in Caixa's Import screen.
+- [ ] Without exiftool or qfoto it says how to get them, before anything begins.
 
 ## Context
 

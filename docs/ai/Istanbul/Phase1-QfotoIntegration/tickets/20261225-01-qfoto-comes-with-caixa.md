@@ -20,7 +20,7 @@ Installing Caixa installs qfoto. A box knows its `Photos/` folder and says in it
 
 - [ ] `tools/install.sh` and `pyproject.toml` install qfoto with Caixa, and a test holds them to it.
 - [ ] A new box's README describes `Photos/`; a box made before gets it with its first photo import.
-- [ ] Without exiftool the photo import says how to get it, before anything begins; diagnostics list it for photos.
+- [ ] `caixa doctor` lists qfoto, and exiftool as what photos need.
 
 ## Context
 
@@ -33,7 +33,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Installing Caixa installs qfoto
 
@@ -55,7 +55,7 @@ come in; one a person wrote is never touched.
 
 Verify: `PYTHONUNBUFFERED=1 python -m pytest -q tests/test_photos_box.py tests/test_collector_contract.py`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

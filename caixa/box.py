@@ -7,6 +7,7 @@
       People/  Groups/                 the generated, durable files
       Documents/<FORMAT>/  documents (PDFs) by year and author, made with the first one
       Social/<Platform>/   Facebook and Instagram posts: Photos/<Album>/, Videos/
+      Photos/              the photos by date, as a qfoto library (made with the first ones)
       Inbox/               drop exports here for Caixa to import
       .caixa/
         caixa.sqlite       the master database
@@ -29,6 +30,7 @@ from typing import Any, Callable, Union
 
 from caixa import __version__
 from caixa.master import Master
+from caixa.photos import README as PHOTOS
 
 PathLike = Union[str, Path]
 INBOX = "Inbox"
@@ -55,7 +57,7 @@ files that open without any special software.
 - `Documents/` holds documents such as PDFs, by format, year and author:
   `Documents/PDF/<year>/<author>/(date) Title - Author.pdf`. Those whose author or date is not
   known yet wait in `Documents/PDF/Unrecognized/`. The original files were never moved or changed.
-- `index.html` is where to start: a dashboard, everyone as tiles, the groups, the mail and the
+{photos}- `index.html` is where to start: a dashboard, everyone as tiles, the groups, the mail and the
   documents, with a box at the top of the sidebar to find a name, a title or a tag. It works opened
   straight from this folder; with Caixa running it also searches inside the texts.
 - `.data/` (hidden) holds the data the index and its find box load as you use them. It is Caixa's
@@ -64,7 +66,7 @@ files that open without any special software.
 - `.caixa/` is Caixa's own working data. Everything above it is yours to keep, copy and open.
 
 To add more, use Caixa. To read, just open `index.html` (or any page) in a web browser.
-"""
+""".replace("{photos}", PHOTOS)
 
 
 #: How much of the box a change to people needs drawn again, narrowest first.
