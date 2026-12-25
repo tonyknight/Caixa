@@ -81,7 +81,7 @@ def test_an_answer_is_followed_and_taken_back(tmp_path: Path, source: Any) -> No
     source("c", "Paper Lanterns", "Fog")
     source("d", "The Lanterns", "Fog 2")
     with Vault.create(tmp_path / "v") as vault:
-        assert (vault.folder / answers.FILE).read_text("utf-8").count("#") == 6
+        assert (vault.folder / answers.FILE).read_text("utf-8").count("#") == 7
         importer.take_in(vault, source.folder)
         places = {path for path, in vault.database.execute("SELECT file_path FROM cx_recording")}
         assert who(vault) == {"Paper Lanterns": ["b", "c"], "The Lanterns": ["a", "d"]}

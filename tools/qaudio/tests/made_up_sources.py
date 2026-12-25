@@ -134,7 +134,7 @@ class MadeUp:
         if trouble == "nonsense":
             return self._send(to, 200, b"<html>Try again</html>")
         try:
-            status, content = getattr(self, f"_{first}")(unquote(path), given)
+            status, content = getattr(self, f"_{first}")(unquote(path), dict(given))
         except (AssertionError, KeyError) as error:
             print(f"The made-up {source} does not understand {to.path}: {error!r}")
             return self._send(to, 400, b"{}")

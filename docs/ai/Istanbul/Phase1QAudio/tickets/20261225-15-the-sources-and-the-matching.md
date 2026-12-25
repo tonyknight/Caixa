@@ -54,7 +54,7 @@ real ones is the user's first import.
 ### T02: Who is who: MusicBrainz and the matching
 - Files: `src/qaudio/lookup/musicbrainz.py`, `matching.py`; `answers.py` (`leave`); `tests/test_matching.py`
 - Verify: `pytest tests/test_matching.py tests/test_answers.py`
-- [ ] done
+- [x] done
 
 ### T03: Texts, pictures and shows: Wikidata, Wikipedia, Commons
 - Files: `src/qaudio/lookup/wikidata.py`, `wikipedia.py`, `commons.py`; `tests/test_texts.py`

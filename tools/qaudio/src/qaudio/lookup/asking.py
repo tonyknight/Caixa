@@ -27,6 +27,7 @@ TIMEOUT = 15.0  # seconds without a word
 LONGEST = 90.0  # seconds for one answer
 LARGEST = 40 * 1024 * 1024  # bytes
 FAILS = 3  # in a row, and the source is left alone
+PARTS = 10  # that one answer may come in
 TRIES = 4  # for one question
 WAIT = 2.0  # seconds before the second try; then twice that, and so on
 MOST_WAIT = 120.0  # seconds: a source that asks for more is left alone
@@ -102,16 +103,52 @@ class Asker:
         """The sources that are left alone, and why."""
         return {name: state.gone for name, state in self._states.items() if state.gone}
 
-    def json(self, source: str, path: str = "", language: str = "", **asked: str | int) -> Any:
+    def json(self, source: str, path: str = "", wiki: str = "", **asked: str | int) -> Any:
         """What a source answers; None when it has no such thing."""
-        base = self.sources[source].address.format(language=language)
+        base = self.sources[source].address.format(language=wiki)
         said = self.fetch(source, f"{base}{path}?{urllib.parse.urlencode(asked)}")
         if said is None:
             return None
         try:
-            return json.loads(said)
+            answer = json.loads(said)
         except ValueError as error:
             raise NoAnswer(source, "its answer cannot be read") from error
+        if isinstance(answer, dict) and "error" in answer:  # (so a wiki says that it will not)
+            raise NoAnswer(source, "it does not take the question")
+        return answer
+
+    def query(self, source: str, wiki: str = "", **asked: str | int) -> dict[str, Any]:
+        """What a wiki says about some pages, all of it: it may give it in several parts."""
+        pages: dict[str, dict[str, Any]] = {}
+        moved: dict[str, str] = {}
+        more: dict[str, Any] = {}
+        for _ in range(PARTS):
+            said = (
+                self.json(
+                    source,
+                    wiki=wiki,
+                    action="query",
+                    format="json",
+                    formatversion=2,
+                    **{**asked, **more},
+                )
+                or {}
+            )
+            query = said.get("query") or {}
+            for page in query.get("pages", []):
+                pages.setdefault(page["title"], {}).update(page)
+            for kind in ("normalized", "redirects"):
+                moved.update({one["from"]: one["to"] for one in query.get(kind, [])})
+            more = said.get("continue") or {}
+            if not more:
+                break
+        titles = str(asked["titles"]).split("|")
+        first = {title: moved.get(title, title) for title in titles}
+        return {
+            title: page
+            for title, to in first.items()
+            if (page := pages.get(moved.get(to, to))) and "missing" not in page
+        }
 
     def fetch(self, source: str, address: str) -> bytes | None:
         """What is at an address; None when there is nothing."""

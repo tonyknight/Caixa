@@ -21,6 +21,7 @@ PARTS = {
     "different": "These are not one, whatever they look like.",
     "several": "A name that stands for several.",
     "links": "A page elsewhere about someone.",
+    "leave": "Nothing is looked up about these.",
 }
 
 
@@ -30,6 +31,7 @@ class Answers:
     different: list[list[str]] = field(default_factory=list)
     several: dict[str, list[str]] = field(default_factory=dict)
     links: dict[str, str] = field(default_factory=dict)
+    leave: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self._work_out()
@@ -56,6 +58,7 @@ class Answers:
         }  # fmt: skip
         self._several = {self._key(name): who for name, who in self.several.items()}
         self._links = {self.key(name): link for name, link in self.links.items()}
+        self._leave = {self.key(name) for name in self.leave}
 
     def _key(self, name: str) -> str:
         return self._own.get(_exact(name)) or names.key(name)
@@ -76,6 +79,10 @@ class Answers:
     def link(self, key: str) -> str | None:
         return self._links.get(key)
 
+    def leaves(self, key: str) -> bool:
+        """Whether nothing is to be looked up about someone."""
+        return key in self._leave
+
     # --- answering ---
 
     def say_same(self, shown: str, other: str) -> None:
@@ -94,8 +101,22 @@ class Answers:
         self.different.append([one, other])
         self._work_out()
 
+    def say_link(self, name: str, page: str) -> None:
+        """This page is about them."""
+        self.links = {
+            one: link for one, link in self.links.items() if self.key(one) != self.key(name)
+        }
+        self.links[name] = page
+        self._work_out()
+
+    def say_leave(self, name: str) -> None:
+        """Nothing is to be looked up about them."""
+        if not self.leaves(self.key(name)):
+            self.leave.append(name)
+            self._work_out()
+
     def text(self) -> str:
-        """All of it, as JSON, to see whether it was changed."""
+        """All that says who is who, as JSON, to see whether it was changed."""
         return json.dumps(
             [self.same, self.different, self.several, self.links],
             ensure_ascii=False,
@@ -158,12 +179,16 @@ def read(path: Path) -> Answers:
         isinstance(some, list) and len(some) > 1 for some in different
     ):
         raise refuse("under `different` stand lists of two names or more: `- [one, another]`.")
+    leave = said.get("leave") or []
+    if not isinstance(leave, list):
+        raise refuse("under `leave` stands a list of names: `- Name`.")
     links = said.get("links") or {}
     if not isinstance(links, dict):
         raise refuse("under `links` stands each name with an address behind it.")
     return Answers(
         lists("same"), [[text(one, "different") for one in some] for some in different], lists("several"),
         {text(name, "links"): text(link, "links") for name, link in links.items()},
+        [text(name, "leave") for name in leave],
     )  # fmt: skip
 
 

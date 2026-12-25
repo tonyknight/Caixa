@@ -24,6 +24,7 @@ several:
   Rui Prado & Ana Reis: [Rui Prado, Ana Reis]
 links:
   Rui Prado: ../People/Rui Prado.html
+leave: [Paper Lantern]
 """
 NUMBER = "11111111-aaaa-4aaa-8aaa-000000000009"
 
@@ -45,6 +46,7 @@ def test_who_is_one_and_who_is_not(said: Answers) -> None:
     ana, other = everyone.of("Ana Reis"), everyone.of("Ana Reís")
     assert ana is not other and other is everyone.of("ana reís") and ana is everyone.of("ANA REIS")
     assert everyone.of("Rui Prado").link == "../People/Rui Prado.html" and ana.link is None
+    assert said.leaves(one.key) and not said.leaves(ana.key)
     assert len(everyone.all) == 5
 
 
@@ -88,7 +90,9 @@ def test_a_name_that_stands_for_several(said: Answers) -> None:
 
 def test_what_is_written_is_read_again(tmp_path: Path, said: Answers) -> None:
     answers.write(tmp_path / "again.yaml", said)
-    assert answers.read(tmp_path / "again.yaml") == said == answers.of(said.text())
+    assert answers.read(tmp_path / "again.yaml") == said
+    said.leave = []  # (this says nothing of who is who)
+    assert answers.of(said.text()) == said
     text = (tmp_path / "again.yaml").read_text("utf-8")
     assert (
         "The Paper Lanterns: [Paper Lantern, The Lanterns]" in text
