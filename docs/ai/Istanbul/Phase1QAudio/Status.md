@@ -6,15 +6,12 @@
 
 qaudio, an open source tool for the music and spoken word people keep: files them into vaults, each with a purpose of its own, and makes pages to search, read about and play them, with nothing running; it runs on its own, and Caixa will call it, as it calls qfoto for photos
 
-## In progress (1)
+## In progress (0)
 
-- **20261225-11-browsing-and-search** Browsing and search [high]
-  - checkboxes: 4/8
+_No tickets in progress._
 
-## Blocked (10)
+## Blocked (9)
 
-- **20261225-12-the-artist-s-and-the-album-s-page-and-the-whole** The artist's and the album's page, and the whole player [high]
-  - depends on: 20261225-11-browsing-and-search (not yet marked blocked)
 - **20261225-13-playlists** Playlists [medium]
   - depends on: 20261225-12-the-artist-s-and-the-album-s-page-and-the-whole (not yet marked blocked)
 - **20261225-14-what-you-did-with-it** What you did with it [medium]
@@ -34,11 +31,12 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 - **20261225-22-documentation-the-testing-guide-and-the** Documentation, the testing guide and the completion report [medium]
   - depends on: 20261225-21-every-mode-end-to-end (not yet marked blocked)
 
-## Up next (1)
+## Up next (2)
 
+- **20261225-12-the-artist-s-and-the-album-s-page-and-the-whole** The artist's and the album's page, and the whole player [high]
 - **20261225-15-the-sources-and-the-matching** The sources and the matching [high]
 
-## Recently completed (last 10 of 10)
+## Recently completed (last 10 of 11)
 
 - **20261225-01-a-place-of-its-own-for-qaudio** A place of its own for qaudio (closed 2026-12-25)
 - **20261225-02-made-up-sounds-a-small-family-and-a-very-large** Made-up sounds: a small family and a very large vault (closed 2026-12-25)
@@ -53,5 +51,5 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 
 ## Stats
 
-- Total: 22 tickets · 10 done · 11 todo · 1 in-progress · 0 blocked
+- Total: 22 tickets · 11 done · 11 todo · 0 in-progress · 0 blocked
 - By type: 20 feature · 1 spike · 1 chore
