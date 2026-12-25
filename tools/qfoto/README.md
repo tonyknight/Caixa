@@ -26,9 +26,10 @@ that opens in any browser **with nothing running and nothing installed**.
 - **Yours alone.** Your photos and what they say are sent nowhere. There is no account, no cloud, and no
   lock-in. The only thing qfoto ever downloads is [street maps](#street-maps).
 
-> **Status: new.** Everything below works and is tested on made-up photos. It has not yet seen many real
-> libraries, so begin with a copy (which is what it makes unless you say otherwise), and keep your
-> originals until you are satisfied.
+> **Status: first release.** Everything below works. It is tested on made-up photos, 200,000 of them for speed,
+> and in use on a Mac with a real library of more than 50,000. It has not seen every camera and every program
+> yet, so begin with a copy (which is what it makes unless you say otherwise), and keep your originals until
+> you are satisfied.
 
 ## Install
 
@@ -62,7 +63,7 @@ pipx install --python python3.14 "qfoto[raw] @ git+https://github.com/tonyknight
 What it needs: **Python 3.10 to 3.14** (one of its parts has no ready-made package for 3.15 yet);
 **[exiftool](https://exiftool.org)**, which reads what photos say about themselves; and, to have pictures of
 your videos in the gallery, **[FFmpeg](https://ffmpeg.org)**. The `[raw]` part develops camera RAW files that
-have no full-size JPEG inside. qfoto is developed and tested on Linux, and made for macOS too. On Windows it
+have no full-size JPEG inside. qfoto is developed and tested on Linux, and in use on macOS. On Windows it
 is untried: `winget install OliverBetz.ExifTool` brings exiftool.
 
 ## Your first library

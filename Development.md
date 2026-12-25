@@ -102,7 +102,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-02 | Round two, from the maintainer's live use of the box with the real 2,100 PDFs: one identity system (a PDF author is a name found for an identity, not a second kind of thing), Business only as a category, the PDF page as a list of documents. Six more tickets (17 to 22 of the project). |
 | 2026-12-10 | A hot fix on `working` readies the left bar (Identities, Categories, Collections, all folding; a Social group). Then `Istanbul/Social`: Facebook and Instagram posts as a domain of the box, planned with the maintainer and built in a day, 15 tickets on `2026-Istanbul/Social`, tested on synthetic exports; waiting for the maintainer's real exports. |
 | 2026-12-10 → 12-11 | `Istanbul/PerfPhaseA`: 11 tickets on `2026-Istanbul/PerfPhaseA` (branched from `working`) eliminating Python, SQLite, rendering, attachment filing, parser, PDF/OCR, AI, HTTP server, and UI bottlenecks while keeping HTML templates (`LAYOUT = 2`) and Chattr standalone. Synthetic benchmark shows `16.30x` faster document linking, `4.57x` faster 3-page incremental rebuild, `6.93x` faster `list_names`, and zero regressions across all stages. |
-| 2026-12-24 | `Istanbul/Phase1.5/qfoto`: photos get a tool of their own, planned with the maintainer and built in a day, 29 tickets on `2026-Istanbul/Phase1.5-qfoto`, tested on made-up photos, 200,000 of them for speed; waiting for the maintainer's speed trial and real photos. |
+| 2026-12-24 | `Istanbul/Phase1.5/qfoto`: photos get a tool of their own, planned with the maintainer and built in a day, 29 tickets on `2026-Istanbul/Phase1.5-qfoto`, tested on made-up photos, 200,000 of them for speed; then used by the maintainer on a Mac with a real library, and closed on 2026-12-25. |
 | 2026-12-25 | `Istanbul/Phase1-QfotoIntegration`: qfoto's photos become part of a box, and the people in them its identities. 14 tickets on `2026-Istanbul/Phase1-QfotoIntegration` (branched from qfoto's), tested on made-up photos, 50,000 of them for speed; to be tried by the maintainer on the real library of 54,000. |
 
 ---
@@ -846,7 +846,7 @@ both ways, from the page to the gallery and back, with nothing running.
   `test_social_filing.py` hiding Homebrew `exiftool`).
 - **qfoto** (`Istanbul/Phase1.5/qfoto`, 2026-12-24) is built on `2026-Istanbul/Phase1.5-qfoto` (branched from
   `working`), and merged into `working` with the project after it (2026-12-25): 616 Python tests and 124 of the gallery (in Node and in Chromium) passed. The
-  speed trial (its ticket 05) is the maintainer's to judge, and settles the size of the thumbnails.
+  maintainer has used it on a Mac with a real library and found the speed good (its ticket 05). All 29 tickets are done.
 - **Photos in the box** (`Istanbul/Phase1-QfotoIntegration`, 2026-12-25) is built on
   `2026-Istanbul/Phase1-QfotoIntegration`, branched from qfoto's, and merged into `working` (2026-12-25). How its full run went is in its
   completion report.
