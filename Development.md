@@ -847,8 +847,9 @@ that opens with nothing running. Old radio shows and other spoken word need near
 - **Install the way the user does.** The development container hid two install bugs: numpy came
   with other packages, and a fresh `pip install -e` recorded the new entry points. Test the
   install script in a fresh environment, and run it again after every pull.
-- **The whole test suite includes qfoto's.** Caixa does not need qfoto yet, but its tests run with
-  Caixa's: install it beside them with `pip install -e "tools/qfoto[dev,raw]"`. They also use
+- **The whole test suite includes qfoto's and qaudio's.** Caixa does not need qaudio yet, but its tests run with
+  Caixa's: install both beside them with `pip install -e "tools/qfoto[dev,raw]" -e "tools/qaudio[dev]"`. A file that several of a
+  tool's tests share needs a name no other tool has: another one of that name may be loaded in its place. They also use
   exiftool and FFmpeg; a test whose tool is missing is skipped and says so.
 - **Make decisions visible before tuning them.** The session log turned "most documents are in
   Unrecognized" into reasons that could be counted, and `prepare` turned a hunch about the models
