@@ -60,7 +60,7 @@ Files: `src/qaudio/page/people.js`, `views.js`, `page.css`, `tests/page/people.t
 
 Verify: `cd tools/qaudio && node --test 'tests/page/*.test.mjs' && node --test 'tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T03: The queue
 

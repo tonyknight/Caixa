@@ -26,15 +26,16 @@ sys.path.insert(0, "tests")
 import large_vault
 from qaudio import index
 from qaudio.vault import Vault
-with Vault.open(large_vault.build(Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]))) as vault:
+with Vault.open(large_vault.build(Path(sys.argv[1]), *map(int, sys.argv[2:]))) as vault:
     index.write(vault)
     print(vault.root)
 `;
 
-/** A made-up vault in a folder of its own, removed by `close`: songs that are tones of four seconds. */
-export async function vault({ recordings = 2000, artists = 120 } = {}) {
+/** A made-up vault in a folder of its own, removed by `close`: songs that are tones of four seconds, or three
+ * of ten of them `long` ones. */
+export async function vault({ recordings = 2000, artists = 120, long = 4 } = {}) {
   const folder = mkdtempSync(join(tmpdir(), "qaudio #1 "));
-  const root = python("-c", MAKE, folder, String(recordings), String(artists)).trim();
+  const root = python("-c", MAKE, folder, String(recordings), String(artists), String(long)).trim();
   const visits = await opened(root);
   return {
     ...visits,

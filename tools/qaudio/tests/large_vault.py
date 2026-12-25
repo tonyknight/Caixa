@@ -39,14 +39,13 @@ SONG = "After Before Down Every Goodbye Hello In Leaving My No On One Over Sing 
 GENRES = "Ambient Blues Bossa Chamber Choral Country Dance Disco Drone Dub Electronic Fado Folk Funk Gospel House Indie Jazz Latin Metal Opera Pop Punk Reggae Rock Samba Ska Soul Swing Techno Waltz".split()
 
 
-def build(root: Path, recordings: int = 100_000, artists: int = 5_000) -> Path:
-    """Make the vault in `root/Audio/Music`, and give its folder."""
+def build(root: Path, recordings: int = 100_000, artists: int = 5_000, long: int = 0) -> Path:
+    """Make the vault in `root/Audio/Music`, and give its folder. Three of ten songs are `long` seconds long,
+    without it as long as songs are if there are many; the others are only tones of four seconds."""
     chance = random.Random(1976)
     folder = root / "Audio" / "Music"
     tones = []
-    long = (
-        180 if recordings > 10_000 else 4
-    )  # two are as long as songs are, to have something to listen to
+    long = long or (180 if recordings > 10_000 else 4)
     for number in range(8):
         path = root / "tones" / f"{number}.mp3"
         sound(path, "mp3", 220 + 20 * number, long if number > 5 else 4)

@@ -17,7 +17,8 @@
   /** Buttons that play all of something. */
   function playing(page, store, rows, ...more) {
     const button = (name, label, act) => make(`button.button.${name}`, { type: "button", onclick: act, disabled: !rows.length }, icon(name), label);
-    return make("div.actions", {}, button("play", "Play", () => page.play(store, rows)), button("shuffle", "Shuffle", () => page.play(store, rows, undefined, true)), more);
+    return make("div.actions", {}, button("play", "Play", () => page.play(store, rows)), button("shuffle", "Shuffle", () => page.play(store, rows, undefined, true)),
+      make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", disabled: !rows.length, onclick: (event) => page.menuFor(store, rows, event.currentTarget) }, icon("more")), more);
   }
 
   // --- tiles ---
@@ -33,7 +34,9 @@
 
   function album(page, store, one, by = false) {
     const { title, cover, year } = store.albums;
-    const said = by ? store.owner(one) || "No artist" : year[one] || "No year";
+    const { kind } = store.albums;
+    const what = kind[one] && kind[one] !== "album" ? ` · ${kind[one] === "ep" ? "EP" : capital(kind[one])}` : "";
+    const said = by ? store.owner(one) || "No artist" : `${year[one] || "No year"}${what}`;
     return tile("", page.albumAddress(store, one), qaudio.picture(store.picture(cover[one]), title[one]), title[one], String(said));
   }
 
@@ -49,6 +52,19 @@
   function line(page, title, count, draw, address) {
     const all = address && make("a.all", { href: address, "aria-label": `All ${title.toLowerCase()}` }, `All ${qaudio.number(count)}`);
     return [make("h2.with", {}, title, all), tiles(page, count, title, draw, { lines: 1, all })];
+  }
+
+  /** Roles, and beside each who did it, or what. */
+  const credits = (lines) => make("dl.credits", {}, lines.map(([role, said]) => [make("dt", {}, role), make("dd", {}, said)]));
+
+  /** Someone's part in the whole vault: on how many recordings, and on which albums. */
+  function whole(page, store, name, role, details, rows) {
+    const { title } = store.albums;
+    const albums = [...new Set(rows.map((row) => store.album[row]))].filter((one) => one >= 0).sort((a, b) => store.albums.year[a] - store.albums.year[b]);
+    const field = { guest: "artist", composer: "composer", station: "station" }[role] ?? "with";
+    const all = make("a", { href: page.asks(field, store.names.name[name]) }, qaudio.count(rows.length, store.said.words.recording));
+    const some = albums.slice(0, 6).map((one) => make("a", { href: page.albumAddress(store, one) }, title[one]));
+    return [details.length > 0 && `${details.join(", ")} · `, all, some.length > 0 && make("span.quiet", {}, " on ", page.commas(some), albums.length > 6 && ` and ${albums.length - 6} more`)];
   }
 
   const nothing = (page, text) => ({ title: text, blocks: [make("div.nothing", {}, make("p", {}, text), make("a.button", { href: page.address({}) }, "Show everything"))] });
@@ -143,12 +159,23 @@
       const albums = store.albums.by.of(name);
       const rows = store.whole ? store.of(name) : [];
       const title = store.names.name[name];
+      const dated = [...albums].map((one) => store.albums.year[one]).filter(Boolean);
+      const span = dated.length && [...new Set([dated[0], dated.at(-1)])].join("–"); // (they stand by their years)
+      const genres = qaudio.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
+      const parts = store.whole ? qaudio.partsOf(store, name) : [];
+      const kind = rows.length || albums.length || !parts.length ? capital(store.said.words.centre[0]) : qaudio.roleOf(parts[0].role);
       const head = make("header.about", {}, store.portrait(name, ".large"), make("div", {},
-        make("p.quiet", {}, capital(store.said.words.centre[0])), make("h1", {}, title),
-        make("p.quiet", {}, facts(albums.length && qaudio.count(albums.length, ALBUMS), ...(songs(store, rows) || []))),
-        playing(page, store, rows)));
+        make("p.quiet", {}, kind), make("h1", {}, title),
+        make("p.quiet", {}, facts(albums.length && qaudio.count(albums.length, ALBUMS), ...(songs(store, rows) || []), span)),
+        genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link("genre", value)))),
+        rows.length > 0 && playing(page, store, rows)));
       const blocks = [head];
       if (albums.length) blocks.push(make("h2", {}, "Albums"), tiles(page, albums.length, "Albums", (k) => album(page, store, albums[k])));
+      const others = store.whole ? qaudio.alsoOn(store, name) : [];
+      if (others.length) blocks.push(make("h2", {}, albums.length ? "Also on" : "On"), tiles(page, others.length, "Also on", (k) => album(page, store, others[k], true)));
+      const company = store.whole ? qaudio.company(store, name) : [];
+      if (company.length) blocks.push(make("h2", {}, "Played with"), tiles(page, company.length, "Played with", (k) => person(page, store, company[k].place, company[k].count), { lines: 1, least: 110 }));
+      if (parts.length) blocks.push(make("h2", {}, "Credits"), credits(parts.map(({ role, details, rows }) => [qaudio.roleOf(role), whole(page, store, name, role, details, rows)])));
       if (rows.length) blocks.push(...views.list(page, store, rows, state, store.said.columns.filter((column) => column !== "show")));
       return { title, blocks };
     },
@@ -183,6 +210,11 @@
         if (chosen >= 0) list.first = list.lines.indexOf(chosen);
         blocks.push(list);
       }
+      const parts = qaudio.partsIn(store, rows).filter(({ role }) => role !== "guest"); // (guests stand beside the titles)
+      const place = (row) => `${discs.size > 1 ? `${store.disc[row] || 1}-` : ""}${store.track[row] || store.title(row)}`;
+      const on = (all) => all.length < rows.length && ` on ${all.map(place).join(", ")}`;
+      const did = ({ name, details, rows: all }) => [page.links(store, [name]), make("span.quiet", {}, details.length > 0 && ` ${details.join(", ")}`, on(all))];
+      if (parts.length) blocks.push(make("h2", {}, "Credits"), credits(parts.map(({ role, who }) => [qaudio.roleOf(role), who.map((one) => make("span.who", {}, did(one)))])));
       return { title: title[one], blocks };
     },
 
