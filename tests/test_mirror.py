@@ -198,7 +198,7 @@ both = pytest.mark.parametrize("tool", ["chattr", "qfoto"])
 @both
 def test_the_workflow_runs_the_script_on_pushes_to_main_with_full_history(tool: str) -> None:
     text = (WORKFLOWS / f"mirror-{tool}.yml").read_text(encoding="utf-8")
-    assert "push:" in text and "branches: [main" in text  # (qfoto: its project branch too)
+    assert "push:" in text and "branches: [main" in text  # (qfoto: `working` too)
     assert "workflow_dispatch" in text  # and by hand
     assert "fetch-depth: 0" in text  # a subtree split needs the whole history
     assert "tools/mirror/mirror-chattr.sh" in text

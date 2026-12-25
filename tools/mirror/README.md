@@ -11,7 +11,7 @@ without Caixa:
 
 ## How it works
 
-On every push to `main` (for qfoto, to its project branch too until that is merged; and when started by hand
+On every push to `main` (for qfoto, to `working` too; and when started by hand
 from the Actions tab) the workflow runs
 `tools/mirror/mirror-chattr.sh` (for qfoto with `--prefix tools/qfoto`), which:
 

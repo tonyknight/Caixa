@@ -7,9 +7,8 @@ name: Mirror qfoto
 
 on:
   push:
-    # The project's own branch too, so that qfoto can be tried from its repository while it is built.
-    # It goes when the project is merged.
-    branches: [main, 2026-Istanbul/Phase1.5-qfoto]
+    # `working` too, so that qfoto's repository has each change as soon as Caixa's integration branch has it.
+    branches: [main, working]
   workflow_dispatch:
 
 # One mirror run at a time, so two pushes can't race each other.
