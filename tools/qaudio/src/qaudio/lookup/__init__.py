@@ -1,0 +1,181 @@
+"""Looking up artists, shows and albums (D23 to D27, R9; Rules, section 14).
+
+    looking = LookingUp(vault)     # who is new, and what a source still owes
+    looking.begin()                # asks, while the vault can be worked on
+    report = looking.finish()      # waits for the rest
+
+One thread asks MusicBrainz, which may be asked once a second; several ask the others. None of them touches
+the database. What was found for one is kept at once, so whatever is stopped goes on where it was.
+"""
+
+from __future__ import annotations
+
+import queue
+import threading
+from dataclasses import dataclass, field
+from typing import Any
+
+from qaudio.lookup import asking, found, pictures, texts, who, wikidata
+from qaudio.lookup.asking import Asker, NoAnswer, Stopped
+from qaudio.lookup.matching import Wanted, page_of
+from qaudio.lookup.wanted import wanted
+from qaudio.reading import Cancelled, Progress, never
+from qaudio.vault import Vault
+
+WORKERS = 6  # that ask the others; how many ask one source at once is less (asking.py)
+SHORT = 0.2  # seconds until it is seen that someone wants to stop
+
+
+@dataclass
+class Report:
+    found: int = 0
+    to_check: int = 0
+    nobody: int = 0
+    waiting: int = 0  # that could not be asked about, or not of everyone
+    troubles: dict[str, str] = field(
+        default_factory=dict
+    )  # the sources that did not answer, and why
+    odd: dict[str, str] = field(
+        default_factory=dict
+    )  # of whom an answer made no sense, and what happened
+    stopped: bool = False
+
+
+@dataclass
+class _Task:
+    wanted: Wanted
+    said: dict[str, Any] | None = None  # what is known already: only the texts are missing
+
+
+class LookingUp:
+    def __init__(
+        self, vault: Vault, *, again: bool = False, asker: Asker | None = None, only: tuple[str, str] | None = None
+    ) -> None:  # fmt: skip
+        """`again`: also what is known already. `only`: the kind and the key of the one who is asked about."""
+        self.vault, self.again = vault, again
+        self.language = vault.config.language
+        self.tasks = [
+            task for one in wanted(vault) if only in (None, (one.kind, one.key)) and (task := self._task(one, again))
+        ] if vault.config.look_up else []  # fmt: skip
+        self.ask = asker or Asker()
+        self.report = Report()
+        self.done = 0
+        self._results: queue.SimpleQueue[dict[str, Any] | None] = queue.SimpleQueue()
+        self._others: queue.SimpleQueue[_Task] = queue.SimpleQueue()
+        self._begun = False
+
+    def __bool__(self) -> bool:
+        return bool(self.tasks)
+
+    def _task(self, one: Wanted, again: bool) -> _Task | None:
+        """What is to be asked about one; None: nothing."""
+        said = None if again else found.read(found.path(self.vault, one.kind, one.key))
+        if (
+            said is None
+            or said["asked_as"] != (one.number or one.entity)
+            or {album.key for album in one.albums} - set(said["albums"])
+        ):
+            return _Task(one)
+        owed = said["state"] == "found" and ("left" in said or said.get("language") != self.language)  # fmt: skip
+        return _Task(one, said) if owed else None
+
+    def begin(self) -> None:
+        """Start asking. Threads that end with the program: one may be waiting for an answer."""
+        self._begun = True
+        first = []
+        for task in self.tasks:
+            of_musicbrainz = task.said is None and not (task.wanted.kind == "show" or task.wanted.entity)  # fmt: skip
+            first.append(task) if of_musicbrainz else self._others.put(task)
+        threading.Thread(target=self._ask_musicbrainz, args=(first,), daemon=True).start()
+        for _ in range(min(WORKERS, len(self.tasks))):
+            threading.Thread(target=self._ask_others, daemon=True).start()
+
+    def stop(self) -> None:
+        """Begin nothing more. What was found is kept."""
+        self.ask.stop()
+
+    def finish(self, *, progress: Progress | None = None, cancelled: Cancelled = never) -> Report:
+        """Wait until everything is asked, or until it is cancelled."""
+        if not self._begun:
+            self.begin()
+        while self.done < len(self.tasks):
+            if cancelled():
+                self.stop()
+            if self.ask.stopping.is_set():
+                self.report.stopped = True
+                break
+            try:
+                said = self._results.get(timeout=SHORT)
+            except queue.Empty:
+                continue
+            self._count(said)
+            if progress:
+                progress("looking up", len(self.tasks), self.done, (said or {}).get("name", ""))
+        while not self._results.empty():
+            self._count(self._results.get())
+        self.report.troubles = self.ask.troubles()
+        return self.report
+
+    def _count(self, said: dict[str, Any] | None) -> None:
+        self.done += 1
+        report, state = self.report, (said or {}).get("state")
+        report.found += state == "found"
+        report.to_check += state == "check"
+        report.nobody += state == "nobody"
+        report.waiting += said is None or "left" in said
+
+    # --- in the threads ---
+
+    def _ask_musicbrainz(self, tasks: list[_Task]) -> None:
+        for task in tasks:
+            try:
+                ask = who.album if task.wanted.kind == "album" else who.artist
+                task.said = ask(self.ask, task.wanted)
+            except Stopped:
+                return
+            except Exception as error:
+                self._failed(task, error)
+                continue
+            self._others.put(task)
+
+    def _ask_others(self) -> None:
+        while True:
+            try:
+                task = self._others.get(timeout=SHORT)
+            except queue.Empty:
+                if self.ask.stopping.is_set() or self.done >= len(self.tasks):
+                    return
+                continue
+            try:
+                self._results.put(self._rest(task))
+            except Stopped:
+                return
+            except Exception as error:
+                self._failed(task, error)
+
+    def _failed(self, task: _Task, error: Exception) -> None:
+        """Whatever it is, the others are asked about, and this one the next time."""
+        if not isinstance(error, NoAnswer):
+            self.report.odd[task.wanted.name] = f"{type(error).__name__}: {error}"
+        self._results.put(None)
+
+    def _rest(self, task: _Task) -> dict[str, Any]:
+        said = task.said
+        before = found.read(found.path(self.vault, task.wanted.kind, task.wanted.key)) or {}
+        if said is None:
+            one = task.wanted
+            ask = wikidata.show if one.kind == "show" else None
+            said = ask(self.ask, one, texts.languages(self.language)) if ask else who.artist(self.ask, one)  # fmt: skip
+        if said["state"] == "found":
+            texts.fill(self.ask, said, self.language)
+            pictures.fetch(self.ask, self.vault, task.wanted, said, before, self.again)
+        return found.write(self.vault, task.wanted, said, before, self.again)
+
+
+def to_check(vault: Vault) -> list[tuple[Wanted, dict[str, Any]]]:
+    """Those of whom only the owner can say who they are, with the candidates."""
+    all = ((one, found.read(found.path(vault, one.kind, one.key))) for one in wanted(vault))
+    return [(one, said) for one, said in all if said and said["state"] == "check" and not one.chosen]  # fmt: skip
+
+
+__all__ = ["LookingUp", "Report", "Wanted", "asking", "found", "page_of", "to_check"]

@@ -16,6 +16,7 @@ together.
 - [PerfPhaseA: Python, SQLite, rendering and UI performance](#perfphasea-python-sqlite-rendering-and-ui-performance-2026-12-10)
 - [qfoto: photos](#qfoto-photos-2026-12-24)
 - [Phase1-QfotoIntegration: photos in the box](#phase1-qfotointegration-photos-in-the-box-2026-12-25)
+- [Phase1QAudio: music and spoken word](#phase1qaudio-music-and-spoken-word-2026-12-25)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -104,6 +105,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-10 → 12-11 | `Istanbul/PerfPhaseA`: 11 tickets on `2026-Istanbul/PerfPhaseA` (branched from `working`) eliminating Python, SQLite, rendering, attachment filing, parser, PDF/OCR, AI, HTTP server, and UI bottlenecks while keeping HTML templates (`LAYOUT = 2`) and Chattr standalone. Synthetic benchmark shows `16.30x` faster document linking, `4.57x` faster 3-page incremental rebuild, `6.93x` faster `list_names`, and zero regressions across all stages. |
 | 2026-12-24 | `Istanbul/Phase1.5/qfoto`: photos get a tool of their own, planned with the maintainer and built in a day, 29 tickets on `2026-Istanbul/Phase1.5-qfoto`, tested on made-up photos, 200,000 of them for speed; then used by the maintainer on a Mac with a real library, and closed on 2026-12-25. |
 | 2026-12-25 | `Istanbul/Phase1-QfotoIntegration`: qfoto's photos become part of a box, and the people in them its identities. 14 tickets on `2026-Istanbul/Phase1-QfotoIntegration` (branched from qfoto's), tested on made-up photos, 50,000 of them for speed; to be tried by the maintainer on the real library of 54,000. |
+| 2026-12-25 | `Istanbul/Phase1QAudio`: music and spoken word get a tool of their own, qaudio, as photos have qfoto. 22 tickets on `2026-Istanbul/Phase1QAudio` (branched from `working`), tested on made-up sounds, 100,000 of them for speed; to be tried by the maintainer on a real library. Its place in a box is a project of its own, later. |
 
 ---
 
@@ -700,6 +702,42 @@ both ways, from the page to the gallery and back, with nothing running.
 - **Test each page where people are.** The index had been far too wide in a narrow window, and an identity's page all
   but unreadable there, since the left bar was redrawn. Nobody had looked at them at that size again.
 
+## Phase1QAudio: music and spoken word (2026-12-25)
+
+Project files: [`docs/ai/Istanbul/Phase1QAudio/`](docs/ai/Istanbul/Phase1QAudio/). The tool:
+[`tools/qaudio/`](tools/qaudio/).
+
+### What we set out to do
+
+What someone listened to says much about them, and little of it is left: it lies in a program's own library, or was rented. qaudio is
+to music what qfoto is to photos: files in folders that last, everything their tags say in a readable database, and a player
+that opens with nothing running. Old radio shows and other spoken word need nearly all of the same, so it is one tool: a
+**vault** has a purpose, and a purpose is a small file that says what stands in the centre, how files are named and how it plays.
+
+### What was built
+
+- **Vaults** of music filed by artist and album, and of spoken word filed by show and date; or a folder used where it lies, in which
+  nothing is touched. What every browser plays is kept bit for bit, the rest becomes FLAC or AAC.
+- **A song is known by its sound,** the fingerprint of the bytes that hold it. Playlists, stars and plays hold on to that, so a corrected
+  tag or a moved file loses nothing.
+- **A player,** in Nord, light and dark: an artist's page, search by word and field, a queue, playlists in JSON, speeds and a place to go on
+  from for episodes. From the folder, or served, when it can also write and joins songs to the exact sample.
+- **Texts and pictures** from MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons, as `about.md` beside the music, through templates.
+- **What Caixa will build on:** lasting links, a file that says who is who and leads back, and Python calls.
+
+### What building it taught us
+
+- **One thing to know a file by, decided first.** Nearly every promise ("no playlist loses an entry", "nothing counts twice", "the database can
+  be made again") rests on the sound's fingerprint. It was worth the first tickets.
+- **What is only in a name is lost with it.** An episode's number that stood only in the file's old name went at a rebuild. The whole suite
+  found it ten tickets later; now it is run at the end of each ticket, with its parts side by side in under a minute.
+- **A reader that is nearly right is the wrong one.** The library that reads tags joins names that must stay apart. qaudio reads the three
+  usual kinds itself, and leaves it the rest.
+- **Take the right one, or none.** Many artists share a name. A look-up counts only when an album here is theirs; all others wait for a person.
+- **Silence can be measured.** The tests listen to what is played and count the samples between two songs, instead of trusting the code.
+- **Walk the whole way in every size.** With the queue open, an upright tablet had no room left for the page. Each ticket had looked at the
+  queue, and each at the tablet.
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -809,8 +847,9 @@ both ways, from the page to the gallery and back, with nothing running.
 - **Install the way the user does.** The development container hid two install bugs: numpy came
   with other packages, and a fresh `pip install -e` recorded the new entry points. Test the
   install script in a fresh environment, and run it again after every pull.
-- **The whole test suite includes qfoto's.** Caixa does not need qfoto yet, but its tests run with
-  Caixa's: install it beside them with `pip install -e "tools/qfoto[dev,raw]"`. They also use
+- **The whole test suite includes qfoto's and qaudio's.** Caixa does not need qaudio yet, but its tests run with
+  Caixa's: install both beside them with `pip install -e "tools/qfoto[dev,raw]" -e "tools/qaudio[dev]"`. A file that several of a
+  tool's tests share needs a name no other tool has: another one of that name may be loaded in its place. They also use
   exiftool and FFmpeg; a test whose tool is missing is skipped and says so.
 - **Make decisions visible before tuning them.** The session log turned "most documents are in
   Unrecognized" into reasons that could be counted, and `prepare` turned a hunch about the models
@@ -850,7 +889,10 @@ both ways, from the page to the gallery and back, with nothing running.
 - **Photos in the box** (`Istanbul/Phase1-QfotoIntegration`, 2026-12-25) is built on
   `2026-Istanbul/Phase1-QfotoIntegration`, branched from qfoto's, and merged into `working` (2026-12-25). How its full run went is in its
   completion report.
-- **Not yet tried on real data**: photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
+- **qaudio** (`Istanbul/Phase1QAudio`, 2026-12-25) is built on `2026-Istanbul/Phase1QAudio` and merged into `working` (2026-12-25). How its full run
+  went is in its completion report; what to try by hand is in its
+  [testing guide](<docs/ai/Istanbul/Phase1QAudio/(2026-12-25) Phase1QAudio Testing guide.md>).
+- **Not yet tried on real data**: qaudio, with real music, real radio shows and the real sources; photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
@@ -878,6 +920,8 @@ Items to plan into future projects. Each names where it came from.
 - Obsidian vaults (Stage 1.5).
 - For qfoto, later: writing metadata and deleting from the gallery; the other pages of a multi-page TIFF;
   the page noticing new photos by itself; sharing it on the home network.
+- For qaudio, next: music and spoken word in the box, a project of its own. Later: changing tags; playlists that
+  reach over several vaults; cutting a file that holds several episodes; playing on other devices at home.
 - **Person page redesign**: the calendar at the top is a stopgap (Phase 1.5, `20261123-02`).
 - Further message sources: Slack, Telegram, Google Chat (Phase 1).
 - Stage 2: the search index, the personal model and the heirs' "Ask" experience.
@@ -927,7 +971,7 @@ Items to plan into future projects. Each names where it came from.
   recipient not recorded" for iMessages that name nobody; the sign-in link valid until Caixa stops;
   original HEIC/PNG not kept beside the JPEG; voicemail audio at 16 kbit/s; three undo snapshots.
 - Real-data trials still to do: WhatsApp, Instagram, a vCard, faster-whisper, Windows, and the
-  mirrors of Chattr and qfoto (they need the `CHATTR_MIRROR_TOKEN` and `QFOTO_MIRROR_TOKEN` secrets and run on
+  mirrors of Chattr, qfoto and qaudio (they need the `CHATTR_MIRROR_TOKEN`, `QFOTO_MIRROR_TOKEN` and `QAUDIO_MIRROR_TOKEN` secrets and run on
   every push to `main`).
 
 ## Next

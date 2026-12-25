@@ -260,6 +260,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **PDF maintenance** (Istanbul/PDF-Maintenance): a Maintenance tab with two jobs: name leftover PDFs (look for names, review in groups with evidence, rename and import in one step) and improve the PDFs already in Caixa (OCR, summaries tried before kept, search by meaning, by identity, with every worker) | Built, tested on synthetic PDFs and in a real browser; to be tried by the maintainer on a copy of the real library |
 | **Social posts** (Istanbul/Social): Facebook and Instagram exports, only the owner's own photo and video posts, albums and stories (no statuses, link-shares, reshares, comments or likes); each picture filed once by its post's date with the date and place inside; friends, followers and tags matched to identities; a Social section in the left bar with each platform's dashboard, Posts, Photos by album, Videos and Friends or Followers; posts in the find box and on identity pages | Built, tested on synthetic exports shaped as the maintainer's export guide describes, and in a real browser from disk, served and read-only; to be tried by the maintainer on real exports and in Safari |
 | **Photos and video** (Istanbul/Phase1.5/qfoto): [qfoto](tools/qfoto/), a tool of its own: import, scan and rebuild; HEIC, RAW and TIFF as JPEG; all of the standard metadata; a gallery from the folder or served, with search, smart albums, albums and a map; links, faces and Python calls for other programs | Built, tested on made-up photos and at 200,000 of them in a real browser; to be tried by the maintainer on real photos, and in Safari and Firefox |
+| **Music and spoken word** (Istanbul/Phase1QAudio): [qaudio](tools/qaudio/), a tool of its own: import, or use a folder where it lies; vaults for music and for radio shows; a player from the folder or served, artist or show first, with search, a queue and JSON playlists; texts and pictures looked up into Markdown; Apple Music's history. Not yet part of a box | Built, tested on made-up sounds and at 100,000 songs in a real browser; to be tried by the maintainer on real music and real radio shows, with the real sources, and in Safari and Firefox |
 | **Photos in the box** (Istanbul/Phase1-QfotoIntegration): import a folder of photos or a whole qfoto library, undo, scan, rebuild and maps from Settings; the people in them as identities, close names in Names to match; the gallery in the left bar and on the dashboard; photos on each identity's page, one entry for each day; faces in place of initials, with another to choose; a box of photos alone | Built, tested on made-up photos in a real browser, from the folder, served and read-only, and at 50,000 photos of 500 people; to be tried by the maintainer on real photos, and in Safari |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
@@ -280,7 +281,8 @@ Each project's briefing, requirements and ticket history are in
 [`docs/ai/Istanbul/Phase 1.5 - Mbox/`](docs/ai/Istanbul/Phase%201.5%20-%20Mbox/) and
 [`docs/ai/Istanbul/Phase 1.5 - PDF/`](docs/ai/Istanbul/Phase%201.5%20-%20PDF/); qfoto's are in
 [`docs/ai/Istanbul/Phase1.5/qfoto/`](docs/ai/Istanbul/Phase1.5/qfoto/), and those of photos in the box in
-[`docs/ai/Istanbul/Phase1-QfotoIntegration/`](docs/ai/Istanbul/Phase1-QfotoIntegration/).
+[`docs/ai/Istanbul/Phase1-QfotoIntegration/`](docs/ai/Istanbul/Phase1-QfotoIntegration/); qaudio's are in
+[`docs/ai/Istanbul/Phase1QAudio/`](docs/ai/Istanbul/Phase1QAudio/).
 
 ## Installation
 
@@ -425,13 +427,15 @@ no names, numbers or messages in it. Details are in
 
 **The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, **Photos** (the gallery of your photos and videos), and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
 
-## Chattr, qfoto and their mirrors
+## Chattr, qfoto, qaudio and their mirrors
 
-Chattr lives in `tools/chattr/` and qfoto in `tools/qfoto/`. Each is mirrored to its own repository
-([Chattr](https://github.com/tonyknight/Chattr), [qfoto](https://github.com/tonyknight/qfoto)) by a
-workflow, `.github/workflows/mirror-chattr.yml` and `mirror-qfoto.yml` (a fast-forward of
+Chattr lives in `tools/chattr/`, qfoto in `tools/qfoto/` and qaudio, for music and spoken word,
+in `tools/qaudio/`. Each is mirrored to its own repository
+([Chattr](https://github.com/tonyknight/Chattr), [qfoto](https://github.com/tonyknight/qfoto),
+[qaudio](https://github.com/tonyknight/qaudio)) by a workflow, `.github/workflows/mirror-chattr.yml`, `mirror-qfoto.yml` and
+`mirror-qaudio.yml` (a fast-forward of
 `git subtree split`, never forced). Each needs a write token for its repository, stored as the
-repository secrets `CHATTR_MIRROR_TOKEN` and `QFOTO_MIRROR_TOKEN`. The maintainer creates them once;
+repository secrets `CHATTR_MIRROR_TOKEN`, `QFOTO_MIRROR_TOKEN` and `QAUDIO_MIRROR_TOKEN`. The maintainer creates them once;
 the steps are in [`tools/mirror/README.md`](tools/mirror/README.md).
 
 ## Contributing
@@ -444,5 +448,5 @@ data.
 ## License
 
 Caixa is free software, licensed under the **GNU General Public License, version 3 or later
-(GPL-3.0-or-later)**; qfoto, in `tools/qfoto/`, is under the MIT License. See [`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE) for
+(GPL-3.0-or-later)**; qfoto, in `tools/qfoto/`, and qaudio, in `tools/qaudio/`, are under the MIT License. See [`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE) for
 copyright and included components.

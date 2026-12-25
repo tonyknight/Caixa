@@ -1,0 +1,137 @@
+"""What files and folders are called (Rules, section 2)."""
+
+from __future__ import annotations
+
+import errno
+import os
+import re
+import shutil
+import unicodedata
+from itertools import count
+from pathlib import Path
+from typing import Callable, Iterator
+
+from qaudio.errors import QaudioError
+
+LETTERS, BYTES = 120, 240  # a name has at most
+RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE | re.ASCII)
+SIGNS = str.maketrans(
+    {
+        "/": "-",
+        "\\": "-",
+        "|": "-",
+        '"': "'",
+        "?": "",
+        "*": "",
+        "<": "",
+        ">": "",
+        "\n": " ",
+        "\t": " ",
+    }
+)
+
+
+def inside(text: str) -> str:
+    """A title or a name as a part of a file's name: without the signs that some disks refuse."""
+    text = unicodedata.normalize("NFC", text)
+    text = re.sub(r"\s*:\s+", " - ", text).replace(":", "-").translate(SIGNS)
+    text = "".join(one for one in text if unicodedata.category(one) != "Cc")
+    return re.sub(r" {2,}", " ", text).strip()
+
+
+def folder(text: str) -> str:
+    """The name of a folder."""
+    return _whole(cut(text))
+
+
+def file(text: str, ending: str) -> str:
+    """The name of a file; `ending` with its dot."""
+    return _whole(cut(text, ending)) + ending
+
+
+def _whole(name: str) -> str:
+    name = name.strip().rstrip(". ")
+    if name.startswith("."):
+        name = "_" + name[1:]
+    return f"{name}_" if not name or RESERVED.match(name) else name
+
+
+def cut(name: str, addition: str = "") -> str:
+    """As much of a name as leaves room for what follows it, up to the end of a word where it can be."""
+
+    def fits(text: str) -> bool:
+        return len(text) + len(addition) <= LETTERS and len((text + addition).encode()) <= BYTES
+
+    if fits(name):
+        return name
+    short = name
+    while not fits(short):
+        short = short[:-1]
+    at = short.rfind(" ")
+    if at > len(short) // 2 and name[len(short) : len(short) + 1] != " ":
+        short = short[:at]
+    return short.rstrip(" ,;-(&")
+
+
+def choices(name: str) -> Iterator[str]:
+    """A name, then `<stem> 2.<ext>`, `<stem> 3.<ext>` and so on, for as long as they are taken."""
+    yield name
+    stem, ending = os.path.splitext(name)
+    for number in count(2):
+        yield cut(stem, f" {number}{ending}") + f" {number}{ending}"
+
+
+def place(
+    ours: Path, to: Path, name: str, taken: Callable[[Path], bool] = lambda path: False
+) -> Path:
+    """Move a file of our own into a folder, under the first name that is free.
+
+    The name is taken in one step that never replaces anything, so names that differ only in capitals
+    are safe on disks that do not tell them apart. `taken` may refuse a name that is free on the disk.
+    """
+    to.mkdir(parents=True, exist_ok=True)
+    for chosen in choices(name):
+        target = to / chosen
+        if taken(target):
+            continue
+        try:
+            _move_without_replacing(ours, target)
+        except FileExistsError:
+            continue
+        return target
+    raise AssertionError("there is always another number")
+
+
+NO_LINKS = {errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.ENOSYS, errno.EXDEV, errno.EMLINK}
+
+
+def _move_without_replacing(ours: Path, target: Path) -> None:
+    try:
+        os.link(ours, target)  # (fails when the name is taken; a rename would replace)
+    except FileExistsError:
+        raise
+    except OSError as error:
+        if error.errno not in NO_LINKS and os.name != "nt":
+            raise
+        # A disk without links, such as exFAT: take the name with an empty file, then fill it.
+        os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+        try:
+            os.replace(ours, target)
+        except OSError:
+            try:
+                shutil.copyfile(ours, target)
+                ours.unlink()
+            except BaseException:
+                target.unlink(missing_ok=True)
+                raise
+    else:
+        ours.unlink()
+
+
+def as_stored(path: Path, root: Path) -> str:
+    """A file's path as the database writes it: from the vault, with `/`, composed (NFC)."""
+    try:
+        within = path.relative_to(root)
+    except ValueError as error:
+        raise QaudioError(f"{path} is not in {root}.") from error
+    return unicodedata.normalize("NFC", within.as_posix())

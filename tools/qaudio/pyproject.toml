@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qaudio"
+version = "0.1.0"
+description = "Keep music and spoken word in folders that last, and listen to them in a fast player that opens with nothing running."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Tony Knight" }]
+# Everything here is compatible with MIT. Tags are read with tinytag, not mutagen, which is under the GPL.
+dependencies = ["tinytag>=2.1", "Pillow>=10.1", "PyYAML>=6.0", "markdown-it-py>=3.0"]
+
+[project.optional-dependencies]
+# mutagen writes the tags of the made-up sounds the tests use. qaudio itself never needs it.
+dev = ["pytest>=8.0", "pytest-xdist>=3.5", "mypy>=1.10", "types-PyYAML>=6.0", "black>=24.0", "mutagen>=1.47"]
+
+[project.scripts]
+qaudio = "qaudio.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+qaudio = ["py.typed", "data/**/*", "page/**/*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/qaudio"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib -m 'not slow'"
+# Speed at 100,000 recordings: `python -m pytest -m slow`.
+markers = ["slow: a long-running scale test, left out of the default run"]

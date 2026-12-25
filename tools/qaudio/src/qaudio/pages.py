@@ -1,0 +1,108 @@
+"""The pages one opens: that of a vault, and the one above several vaults (D7). Each has the scripts it runs
+beside it, so that it can be opened wherever it is taken."""
+
+from __future__ import annotations
+
+import html
+import json
+import shutil
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from qaudio.files import write_bytes, write_text
+from qaudio.vault import FOLDER, Vault
+
+VERSION = 1  # of the form of what the pages read
+SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player speech bar keys about checking details views library service exact reading".split()  # core before them, page after
+
+
+def call(data: Any) -> str:
+    """A file that hands something to the page."""
+    return f"qaudio.take({json.dumps(data, ensure_ascii=False, separators=(',', ':'))});\n"
+
+
+def write_vault(vault: Vault, count: int) -> int:
+    """`index.html` and the scripts it runs, which are copied into the vault whole; and the note that says
+    what the folder is. How many files were written."""
+    title, purpose = vault.name or vault.purpose.title, vault.purpose
+    one, several = purpose.words["recording"]
+    example = {
+        "artist": "The Paper Lanterns/1976 Night Ferry/01 Salt.mp3",
+        "show": "The Harbour Watch/1942/1942-06-17 The Last Boat.mp3",
+    }[purpose.centre]
+    said = {
+        "title": html.escape(title),
+        "count": f"one {one}" if count == 1 else f"{count:,} {several}",
+        "example": example,
+        "centre": purpose.words["centre"][0],
+    }
+    written = 0
+    note = vault.folder / "README.txt"
+    if not note.exists():  # (its owner may have added to it)
+        text = (resources.files("qaudio") / "data" / "README.txt").read_text("utf-8")
+        written += write_text(note, _filled(text, said))
+    return written + _write(vault.root, "index.html", said)
+
+
+def write_library(root: Path, vaults: list[Path]) -> int:
+    """The page above some vaults, which it finds as `library.js` says. How many files were written."""
+    names = [one.name for one in vaults]
+    written = int(
+        write_text(
+            root / FOLDER / "library.js",
+            call({"version": VERSION, "title": root.name, "vaults": names}),
+        )
+    )
+    said = {
+        "title": html.escape(root.name),
+        "vaults": "\n".join(f"<li>{html.escape(name)}</li>" for name in names),
+    }
+    return written + _write(root, "library.html", said)
+
+
+def page(root: Path) -> Path | None:
+    """Where the page of a vault or a library is; None when it has none yet."""
+    for path in (root / "index.html", root / "qaudio.html"):
+        if path.is_file() and _ours(path):
+            return path
+    return None
+
+
+def _write(root: Path, name: str, said: dict[str, str]) -> int:
+    source = resources.files("qaudio") / "page"
+    written = _copy(source, root / FOLDER / "page" / "app")
+    scripts = "\n".join(
+        f'<script src=".qaudio/page/app/{one}.js"></script>' for one in ("core", *SCRIPTS, "page")
+    )
+    path = root / "index.html"
+    if path.exists() and not _ours(path):
+        path = root / "qaudio.html"  # someone's own page keeps its name
+    text = _filled((source / name).read_text("utf-8"), {**said, "scripts": scripts})
+    return written + write_text(path, text)
+
+
+def _filled(text: str, said: dict[str, str]) -> str:
+    for name, value in said.items():
+        text = text.replace("{{" + name + "}}", value)
+    return text
+
+
+def _ours(path: Path) -> bool:
+    return 'name="generator" content="qaudio"' in path.read_text("utf-8", "replace")
+
+
+def _copy(source: Any, folder: Path) -> int:
+    written, kept = 0, set()
+    for item in source.iterdir():
+        if item.name.endswith(".html") or item.name.startswith("."):
+            continue
+        kept.add(item.name)
+        if item.is_dir():
+            written += _copy(item, folder / item.name)
+        else:
+            written += write_bytes(folder / item.name, item.read_bytes())
+    for old in folder.iterdir() if folder.is_dir() else ():
+        if old.name not in kept:  # an earlier qaudio's
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
+    return written

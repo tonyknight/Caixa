@@ -1,0 +1,113 @@
+"""MusicBrainz: who an artist is, and what they released."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from qaudio.lookup.asking import Asker
+
+SOURCE = "MusicBrainz"
+PAGE = 100  # what it gives at once, at most
+PAGES = 10  # of an artist's albums: some composers have tens of thousands
+SPECIAL = re.compile(r'([+\-&|!(){}\[\]^"~*?:\\/])')  # what means something in a question
+
+
+def artist(ask: Asker, number: str) -> dict[str, Any] | None:
+    """What is known of an artist: facts, who played with whom, and pages elsewhere."""
+    said = ask.json(SOURCE, f"artist/{number}", inc="url-rels artist-rels genres", fmt="json")
+    return None if said is None else plain(said)
+
+
+def search(ask: Asker, name: str) -> list[dict[str, Any]]:
+    """Artists with such a name, or with one that is like it; the likeliest first."""
+    asked = SPECIAL.sub(r"\\\1", name)
+    said = ask.json(SOURCE, "artist", query=f'artist:"{asked}" OR alias:"{asked}"', limit=PAGE, fmt="json")  # fmt: skip
+    return [plain(one) for one in (said or {}).get("artists", [])]
+
+
+def albums(ask: Asker, number: str) -> list[dict[str, Any]]:
+    """What an artist released, each once however often it came out again."""
+    found: list[dict[str, Any]] = []
+    for page in range(PAGES):
+        said = ask.json(
+            SOURCE, "release-group", artist=number, inc="url-rels genres", limit=PAGE, offset=page * PAGE, fmt="json"
+        )  # fmt: skip
+        some = (said or {}).get("release-groups", [])
+        found += map(plain_album, some)
+        if len(some) < PAGE or len(found) >= said.get("release-group-count", 0):
+            break
+    return found
+
+
+def album(ask: Asker, number: str) -> dict[str, Any] | None:
+    said = ask.json(SOURCE, f"release-group/{number}", inc="url-rels genres", fmt="json")
+    return None if said is None else plain_album(said)
+
+
+# --- What is kept of an answer ---------------------------------------------------------------------------
+
+
+def plain(said: dict[str, Any]) -> dict[str, Any]:
+    """An artist as they answer, without what is empty or means something to MusicBrainz only."""
+    life = said.get("life-span") or {}
+    kept = {
+        "id": said["id"],
+        "name": said["name"],
+        "also": [one["name"] for one in said.get("aliases") or []],
+        "type": said.get("type"),
+        "about": said.get("disambiguation"),
+        "area": (said.get("area") or {}).get("name"),
+        "from": (said.get("begin-area") or said.get("begin_area") or {}).get("name"),
+        "began": life.get("begin"),
+        "ended": life.get("end"),
+        "over": bool(life.get("ended")),
+        "genres": _genres(said),
+        "with": [_who(one) for one in said.get("relations") or [] if one.get("artist")],
+        "links": _links(said),
+    }
+    return {key: value for key, value in kept.items() if value}
+
+
+def plain_album(said: dict[str, Any]) -> dict[str, Any]:
+    kept = {
+        "id": said["id"],
+        "title": said["title"],
+        "first": said.get("first-release-date"),
+        "type": said.get("primary-type"),
+        "kinds": said.get("secondary-types"),
+        "about": said.get("disambiguation"),
+        "genres": _genres(said),
+        "links": _links(said),
+    }
+    return {key: value for key, value in kept.items() if value}
+
+
+def _genres(said: dict[str, Any]) -> list[str]:
+    """Those most agree on first."""
+    genres = said.get("genres") or []
+    return [one["name"] for one in sorted(genres, key=lambda one: -int(one.get("count") or 0))]
+
+
+def _who(said: dict[str, Any]) -> dict[str, Any]:
+    kept = {
+        "type": said["type"],
+        "turned": said.get("direction") == "backward",
+        "id": said["artist"]["id"],
+        "name": said["artist"]["name"],
+        "as": said.get("attributes"),
+        "began": said.get("begin"),
+        "ended": said.get("end"),
+        "over": said.get("ended"),
+    }
+    return {key: value for key, value in kept.items() if value}
+
+
+def _links(said: dict[str, Any]) -> dict[str, list[str]]:
+    """Pages elsewhere, by what they are: `wikidata`, `official homepage`."""
+    links: dict[str, list[str]] = {}
+    for one in said.get("relations") or []:
+        address = (one.get("url") or {}).get("resource")
+        if address and not one.get("ended"):
+            links.setdefault(one["type"], []).append(address)
+    return links

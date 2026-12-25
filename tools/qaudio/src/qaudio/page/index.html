@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="qaudio">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<link rel="stylesheet" href=".qaudio/page/app/page.css">
+</head>
+<body>
+<noscript>
+<article class="plain">
+<h1>{{title}}</h1>
+<p>This folder holds {{count}}. This page plays them, and needs a browser that runs scripts. Nothing else does: they are
+ordinary audio files, and any player opens them.</p>
+<h2>How the folder is arranged</h2>
+<ul>
+<li><strong>A folder for each {{centre}},</strong> such as <em>{{example}}</em>. <em>about.md</em> in it, if there is one, says who
+or what it is.</li>
+<li><strong>Unsorted</strong> holds what does not say where it belongs.</li>
+<li><strong>Playlists</strong> holds lists of what goes together, as text.</li>
+<li><strong>.qaudio</strong> is hidden on most computers. It holds what is known about the files.</li>
+</ul>
+<h2>What is known about them</h2>
+<p>Everything the files say of themselves is also in <em>.qaudio/data/qaudio.db</em>, an SQLite database that many programs can
+open. Its view <em>cx_recording_overview</em> is a good place to start.</p>
+</article>
+</noscript>
+{{scripts}}
+</body>
+</html>
