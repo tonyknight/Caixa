@@ -166,6 +166,8 @@ export interface UndoInfo {
   readonly taken?: string
   readonly people_changes?: number
   readonly reason: string | null
+  /** The last import, when it can never be undone; `reason` says why. */
+  readonly blocked?: number
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted'

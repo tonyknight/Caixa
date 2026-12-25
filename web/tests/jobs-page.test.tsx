@@ -254,6 +254,22 @@ describe('undoing the last import, and running one again', () => {
     expect(screen.getByText('This also undoes 2 change(s) made to people since that import.')).toBeTruthy()
   })
 
+  it('says what undoing an import of photos deletes', async () => {
+    await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'photos', source: '/photos', people_changes: 0, reason: null }) })
+    const card = screen.getByRole('region', { name: 'Undo the last import' })
+    expect(card.textContent).toContain('DELETES from the box the photos this import brought')
+    expect(card.textContent).toContain('the box has the only copies')
+    expect(card.textContent).not.toContain('export')
+  })
+
+  it('says so when the last import cannot be undone, and why', async () => {
+    await page((api) => { last(api); api.undoReply = ok({ job: null, blocked: 4, reason: 'This import deleted 12 original files once they were in the box.' }) })
+    const card = screen.getByRole('region', { name: 'Undo the last import' })
+    expect(card.textContent).toContain('The last import, #4, cannot be undone.')
+    expect(card.textContent).toContain('deleted 12 original files')
+    expect(within(card).queryByRole('button')).toBeNull()
+  })
+
   it('offers nothing when there is nothing to undo, or the box is read-only', async () => {
     await page((api) => { api.jobList = [job({ id: 4 })] })
     expect(screen.queryByRole('region', { name: 'Undo the last import' })).toBeNull()

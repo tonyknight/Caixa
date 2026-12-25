@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: qfoto keeps what a library knows, and puts it back
 
@@ -66,7 +66,7 @@ Files: `web/src/client/pages/JobsPage.tsx`, `web/src/client/locales.ts`, `web/te
 
 Verify: `pnpm --dir web exec vitest run tests/jobs-page.test.tsx tests/page.test.tsx`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

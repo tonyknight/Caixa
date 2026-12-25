@@ -83,7 +83,16 @@ function UndoLast() {
     void store.api.undoInfo().then((reply) => { if (current && reply.ok) setInfo(reply.result) })
     return () => { current = false }
   }, [store, finished, boxVersion])
-  if (!info || info.job === null || readOnly) return null
+  if (!info || readOnly) return null
+  if (info.job === null) {
+    return info.blocked == null ? null : (
+      <div className={css.card} role="region" aria-label={t('undo.heading')}>
+        <h3>{t('undo.heading')}</h3>
+        <p>{t('undo.blocked', { job: info.blocked })}</p>
+        <p className={css.muted}>{info.reason}</p>
+      </div>
+    )
+  }
   const undo = async () => {
     setAsking(false)
     const reply = await store.api.undo()
@@ -94,7 +103,7 @@ function UndoLast() {
     <div className={css.card} role="region" aria-label={t('undo.heading')}>
       <h3>{t('undo.heading')}</h3>
       <p>{t('undo.what', { job: info.job, name: (info.collector && names[info.collector]) || info.collector || '', source: info.source ?? '' })}</p>
-      <p className={css.muted}>{t('undo.lead')}</p>
+      <p className={css.muted}>{t(info.collector === 'photos' ? 'undo.lead.photos' : 'undo.lead')}</p>
       {(info.people_changes ?? 0) > 0 && <p className={css.banner}>{t('undo.people', { count: info.people_changes ?? 0 })}</p>}
       {note && <p role="status">{note}</p>}
       <div className={css.actions}>

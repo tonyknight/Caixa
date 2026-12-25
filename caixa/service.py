@@ -822,7 +822,7 @@ class Service:
         if latest is None:
             return {"job": None, "reason": "There is no import to undo."}
         if latest.get("blocked"):
-            return {"job": None, "reason": str(latest["blocked"])}
+            return {"job": None, "reason": str(latest["blocked"]), "blocked": latest["job"]}
         return {
             "job": latest["job"],
             "collector": latest["collector"],

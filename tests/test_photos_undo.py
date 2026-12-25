@@ -128,6 +128,7 @@ def test_an_import_that_moved_cannot_be_undone(
     assert done["result"]["originals_removed"] > 5
     info = service.import_undo_info()
     assert info["job"] is None and "only copy" in info["reason"] and "PDF" not in info["reason"]
+    assert info["blocked"] == done["id"]
     held = seen(tmp_path / "Box")
     with pytest.raises(ServiceError, match="only copy"):
         service.import_undo()
