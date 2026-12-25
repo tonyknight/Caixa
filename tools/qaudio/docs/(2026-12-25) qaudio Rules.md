@@ -121,7 +121,7 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   the American `06-17-1942` and `06-17-42`. **Two digits for the year mean 1920 to 2019.** Of two readings, the older is right: `12-06-30` is 1930-12-06, not 2012. The date, and what
   joined it to the rest, is left out of the title that is shown and filed: `42-06-17 The Last Boat` is *The Last Boat*. `42-06-xx`, `42xxxx` and `42-00-00` say only a part of it.
 - **An episode's number** is the one in its tags, else the one in front of its title or, with `ep`, behind it: `(012)`, `[ep 12]`, `ep012`, `#12`, `012` or `123`. It is left out of the title too. What has
-  a number and no title is called *Episode 12*.
+  a number and no title is called *Episode 12*. A number that stood only in the name a file came with is kept, though the file is named by its date.
 - **An episode's show** is the one in its tags, else the album, else the artist, else what stands in front of the date in the file's name, when it is no abbreviation. An album that is only called
   *Old Time Radio*, *OTR* or the like is no show. `Harbour Watch 1942` as an album is the show *Harbour Watch*, and 1942 the date of what has none.
 

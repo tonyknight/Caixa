@@ -465,7 +465,7 @@ All are in `.qaudio/`, and a person can read them. Those marked * are the truth,
 | `vault.yaml` * | the settings, each with what it means |
 | `purpose.yaml` * | what the vault is for: how files are filed and what the page shows |
 | `names.yaml` * | which spellings are one name, and which are not |
-| `imports.jsonl` * | when each recording came in, with which import, and what it was converted from: a line for each |
+| `imports.jsonl` * | when each recording came in, with which import, what it was converted from, and an episode's number that only its first file name had: a line for each. One more for an import that was taken back |
 | `data/qaudio.db` | this database |
 | `listening.json` * | the same as `cx_listening` |
 | `plays/<year>.jsonl` * | the same as `cx_play`, a line for each |

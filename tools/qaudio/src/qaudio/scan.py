@@ -37,6 +37,7 @@ from qaudio.parallel import Workers
 from qaudio.reading import Cancelled, Progress, never
 from qaudio.rows import File, Rows
 from qaudio.sound import READER
+from qaudio.tags import FILE_NAME
 from qaudio.vault import Vault
 
 STATS = 200  # files a worker looks up at a time
@@ -307,7 +308,22 @@ class _Scan:
                     known.append(item)
             paths = items  # type: ignore[assignment]
         self.report.stopped = seen < len(paths) or cancelled()
+        self._numbered(known)
         return known
+
+    def _numbered(self, items: Sequence[Item]) -> None:
+        """An episode's number that only the name had with which it came."""
+        if not items or self.vault.purpose.centre != "show":
+            return
+        numbers = arrivals.by_name(self.database)
+        if self.before:
+            said = self.before.sounds.items()
+            numbers |= {heard: one["number"] for heard, one in said if "number" in one}
+        for item in items:
+            tags = item.tags
+            number = numbers.get(item.known[1]) if item.known else None
+            if number and "cx_track_number" not in tags.values:
+                tags.values["cx_track_number"], tags.sources["cx_track_number"] = number, FILE_NAME
 
     def _unreadable(self, stored: str, why: str) -> None:
         self._fail(stored, why)

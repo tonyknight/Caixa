@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from mutagen.id3 import ID3, TIT2, TRCK
 
 import audio_family as made
 from audio_family import Family
@@ -48,6 +49,31 @@ def a_vault(root: Path, family: Family, purpose: str) -> None:
         scan.scan(vault)
         if ffmpeg.tool():
             loudness.keep(vault, workers=2)
+
+
+def test_a_number_that_only_the_first_name_had_stays(tmp_path: Path, family: Family) -> None:
+    root = tmp_path / "v"
+    a_vault(root, family, "spoken")  # "… Cold Water (ep 31)", which is named by its date now
+    path = "The Harbour Watch/1943/1943-01-12 Cold Water.mp3"
+
+    def number() -> Any:
+        with Vault.open(root) as vault:
+            scan.scan(vault)
+            [said] = vault.database.execute(
+                "SELECT cx_track_number, cx_title FROM cx_recording WHERE file_path = ?", (path,)
+            )
+            return said
+
+    assert number() == (31, "Cold Water")
+    tags = ID3(root / path)
+    tags.add(TIT2(3, "Colder Water"))
+    tags.save()
+    assert number() == (31, "Colder Water")
+    rebuild(root)
+    assert number() == (31, "Colder Water")
+    tags.add(TRCK(3, "32"))
+    tags.save()
+    assert number() == (32, "Colder Water")  # a tag says more
 
 
 @pytest.mark.parametrize("purpose", ["music", "spoken"])

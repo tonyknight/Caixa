@@ -68,3 +68,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-25
+The whole Python suite found one failure, there since ticket 17 T01: an episode's number that stood only in the name a file came with was lost when the file was read again or the database made again. It is now noted with the file's arrival (imports.jsonl) and kept.

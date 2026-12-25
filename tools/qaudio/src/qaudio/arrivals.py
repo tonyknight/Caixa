@@ -1,5 +1,5 @@
-"""When each recording came in, with which import, and what it was converted from: in `.qaudio/imports.jsonl`,
-since no file says it itself. A line for each import and for each recording, and for each import that was taken back; none is ever changed.
+"""When each recording came in, with which import, what it was converted from, and the number of an episode that only its first
+file name had: in `.qaudio/imports.jsonl`, since no file says it itself. A line for each import and for each recording, and for each import that was taken back; none is ever changed.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from qaudio.database import now
+from qaudio.tags import FILE_NAME
 
 FILE = "imports.jsonl"
 
@@ -66,6 +67,7 @@ def keep(database: sqlite3.Connection, folder: Path) -> None:
                     "finished": finished,
                 }
             )
+    numbers = by_name(database)
     for heard, added, number, was, was_heard in database.execute(
         "SELECT sound_sha256, added_at, import_uuid, converted_from, source_sound_sha256 FROM cx_recording LEFT JOIN cx_import"
         " USING (import_id) ORDER BY recording_id"
@@ -77,9 +79,17 @@ def keep(database: sqlite3.Connection, folder: Path) -> None:
                 "import": number,
                 "was": was,
                 "was_sound": was_heard,
+                "number": numbers.get(heard),
             }
             lines.append({name: value for name, value in line.items() if value is not None})
     _add(folder, lines)
+
+
+def by_name(database: sqlite3.Connection) -> dict[str, int]:
+    """The numbers of episodes that only a file's name says. Filed by its date, its name does not have it any more."""
+    return dict(database.execute(
+        "SELECT sound_sha256, cx_track_number FROM cx_recording JOIN cx_value_source USING (recording_id)"
+        " WHERE field = 'cx_track_number' AND source_tag = ? AND show_id IS NOT NULL", (FILE_NAME,)))  # fmt: skip
 
 
 def taken_back(folder: Path, number: str) -> None:
