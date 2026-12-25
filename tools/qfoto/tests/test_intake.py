@@ -368,6 +368,8 @@ def test_stopped_at_any_step_and_run_again(
         shutil.copytree(few / "Sidecars", few / "Sidecars too")  # so that there is a second
         shutil.copy2(family["Same name/3/x.jpg"], few / "Sidecars too/DSC_0101.JPG")
         shutil.copy2(few / "Same name/1/x.jpg", few / "another copy.jpg")
+    if step == "the faces":
+        shutil.copy2(family["Faces/face 1.jpg"], few)
     before = contents(few)
     whole, stopped = tmp_path / "whole", tmp_path / "stopped"
     for root in (whole, stopped):

@@ -219,7 +219,7 @@ def test_a_photo_that_is_gone_is_kept_and_is_found_again(library: Library) -> No
     album_of(library, 1)
     aside = library.root.parent / "aside"
     kept = {name: size for name, size in files(library.folder).items() if "thumbs/" in name}
-    pictures = sorted(library.faces.glob("*.jpg"))
+    pictures = sorted(library.faces.rglob("*.jpg"))
     assert kept and pictures
     aside.mkdir()
     for folder in [one for one in library.root.iterdir() if one.is_dir() and one.name != ".qfoto"]:
@@ -229,7 +229,7 @@ def test_a_photo_that_is_gone_is_kept_and_is_found_again(library: Library) -> No
     assert paths(library) == everything and one(library, "SELECT count(*) FROM cx_album_photo") == 1
     now = files(library.folder)
     assert {name: size for name, size in now.items() if "thumbs/" in name} == kept
-    assert sorted(library.faces.glob("*.jpg")) == pictures
+    assert sorted(library.faces.rglob("*.jpg")) == pictures
     assert '"photos":0' in (library.gallery / "data/manifest.js").read_text("utf-8")
     assert quiet(scan.scan(library))  # missing already
     for folder in aside.iterdir():
@@ -440,15 +440,13 @@ def test_stopping_and_going_on(library: Library, family: Family, unhurried: None
 
 
 def test_faces_follow_their_photo(library: Library) -> None:
-    path = one(library, "SELECT file_path FROM cx_photo WHERE original_sha256 = (SELECT original_sha256 FROM cx_photo JOIN cx_face_region USING (photo_id) ORDER BY photo_id LIMIT 1)")  # fmt: skip
-    mark = one(library, "SELECT original_sha256 FROM cx_photo WHERE file_path = ?", path)[:16]
-    before = {file.name for file in library.faces.glob("*.jpg")}
-    assert any(name.startswith(mark) for name in before)
+    path = one(library, "SELECT file_path FROM cx_photo JOIN cx_face_region USING (photo_id) JOIN cx_photo_tag USING (photo_id) ORDER BY photo_id LIMIT 1")  # fmt: skip
+    before = {file.name for file in library.faces.rglob("*.jpg")}
+    assert Path(path).stem + ".jpg" in before
     write(library.root / path, "-RegionInfo=")
     scan.scan(library)
-    after = {file.name for file in library.faces.glob("*.jpg")}
-    assert after == {name for name in before if not name.startswith(mark)}
-    assert mark not in (library.faces / faces.LIST).read_text()
+    after = {file.name for file in library.faces.rglob("*.jpg")}
+    assert after == before - {Path(path).stem + ".jpg"}
 
 
 @pytest.mark.parametrize("when", ["before", "after"])

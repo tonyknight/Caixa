@@ -74,20 +74,28 @@ people:
 
 ## The pictures of faces
 
-Where a photo says where a face is and whose it is, qfoto cuts the face out, upright, with some space
-around it: a square JPEG of at most 512 pixels. There are up to twelve for each name, the largest in the
-photos. They are in `.qfoto/faces/`, and `.qfoto/faces/faces.json` lists them by the names the photos
-have, the largest first:
+Where a photo says where a face is and whose it is, and has a nested tag that ends in that name, qfoto cuts
+the face out, upright and 20% larger than it is marked: a JPEG of at most 512 pixels. It is in the folders
+of that tag, and named as the photo is: `People|Family|Ana Silva` is `.qfoto/faces/People/Family/Ana Silva/`.
+Characters that some disks refuse in a name are a `-` there, and a second face that would have the same
+name ends in ` 2`. Without such a tag there is no picture. `.qfoto/faces/faces.json` lists them by the names
+the photos have, the largest first:
 
 ```json
 {
  "Ana Silva": [
-  { "file": "ba7816bf8f01cfea-400-250-200-300.jpg", "photo": "ba7816bf8f01cfea", "pixels": 912 }
+  {
+   "file": "People/Family/Ana Silva/(2023-07-04) 18-30-05 [042].jpg",
+   "photo": "ba7816bf8f01cfea",
+   "pixels": 912,
+   "made_from": "1-5c1b0f9a7e2d4c3b-400-250-200-300"
+  }
  ]
 }
 ```
 
 `photo` is what a link to the photo ends in, and `pixels` is how large the face is in the full-size photo.
+`made_from` is qfoto's own, to see when a photo has changed.
 The pictures can always be made again, so their files may come and go: read the list each time.
 
 ## The Python calls
@@ -144,7 +152,7 @@ their time only in UTC), `month_language`, and the others that `.qfoto/library.y
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`,
   `log`. Paths start from the Master Folder.
 - `Someone`: `name` to show, `names` as the photos have them, `link` from the people file, `photos` (how
-  many), `faces` (each a `Face(file, pixels, photo)`), and `gallery`, a link to all their photos.
+  many), `faces` (the twelve largest, each a `Face(file, pixels, photo)`), and `gallery`, a link to all their photos.
 - `Photo`: `fingerprint`, `path`, `kind` (`photo` or `video`), `taken`, `caption`, `thumbnail`, `link`.
   All paths and links start from the Master Folder.
 

@@ -34,7 +34,7 @@ WHAT IS IN THIS FOLDER
   people.yaml    which names are one person, as text, if someone wrote it
   library.yaml   the settings, as text
   thumbs/        small copies of the photos, for the gallery
-  faces/         small pictures of the people named in the photos
+  faces/         the faces named in the photos, in folders as they are tagged
   gallery/       the gallery's own files
   logs/          what was brought in, and when
   lock           empty; it keeps two programs from working here at once

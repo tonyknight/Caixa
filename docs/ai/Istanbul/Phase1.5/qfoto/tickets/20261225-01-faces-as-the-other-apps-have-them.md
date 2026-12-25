@@ -60,7 +60,7 @@ Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && pytho
 ### T02: Cut 20% larger, into the folders of the nested tag, named as the photo
 Files: `src/qfoto/faces.py`, `naming.py`, `intake.py`, `scan.py`, `commands.py`, `docs/`, the README, `tests/`.
 Verify: `cd tools/qfoto && PYTHONUNBUFFERED=1 python -m pytest -q tests && python -m mypy`
-- [ ] done
+- [x] done
 
 ### T03: The boxes in the detail view, and their button
 Files: `src/qfoto/index.py`, `gallery/detail.js`, `gallery/gallery.js`, `gallery/gallery.css`, the README, `tests/browser/detail.test.mjs`.

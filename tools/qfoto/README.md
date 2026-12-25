@@ -121,6 +121,7 @@ alone:
 | + − 0 | closer, further away, all of it |
 | F | the full screen |
 | Space | play or stop a video |
+| B | hide or show the boxes around faces |
 | I | hide or show what is known about the photo |
 | / | search |
 | Escape | back |
@@ -224,7 +225,8 @@ Photos/
     albums.yaml                               your albums, as text
     people.yaml                               optional: which names are one person
     map-cache/                                the street maps
-    thumbs/  faces/  gallery/  logs/
+    faces/People/Family/Ana Silva/            the faces your photos name, in the folders of the nested tag
+    thumbs/  gallery/  logs/
 ```
 
 To back up or move the library, copy the whole folder, `.qfoto` included.

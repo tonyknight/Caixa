@@ -150,9 +150,12 @@ Not at all:
 - **D24. The lasting link:** `index.html#photo=<fingerprint>`, from the photo's original fingerprint,
   so it survives edits, moves, renames and a rebuilt database. The first 16 characters are enough. If
   photos share a fingerprint, it opens the one that came first.
-- **D25. Face pictures:** the faces marked and named in the photos are cut out of the full-size photo,
-  with some space around them, up to 12 of the largest for each person. They live in `.qfoto/faces/`,
-  named by fingerprint, and can always be made again.
+- **D25. Face pictures** (changed with the maintainer, 2026-12-25, to be as in the maintainer's other apps):
+  every face marked and named in the photos is cut out of the full-size photo, 20% larger than it is marked
+  (a tenth on each side), at most 512 pixels long. Its folder is the nested tag that names the person, so
+  that `People|Family|Ana Silva` is `.qfoto/faces/People/Family/Ana Silva/`, and its file is named as the photo
+  is in the library. A name that no nested tag of the photo ends in has no picture: no path is made up. Faces
+  are marked on the photo as it is seen, so nothing turns them. They can always be made again.
 - **D26. The people file:** `.qfoto/people.yaml`, optional, says which names are one person, the name
   to show, and a page to link to; and where the way back leads. Caixa will write it. Anyone may write
   one by hand. Without it, names are shown as they are in the photos.
@@ -354,9 +357,12 @@ slowed six times to stand in for a slow computer. **These targets are to be conf
 
 - The photo at full resolution: the large thumbnail at once, then the file itself. The neighbours are
   made ready.
-- Keys: ← → for the previous and next, Home and End, + − 0 for size, F for the full screen, I for the
-  metadata, Space to play a video, Escape to go back to the same place in the gallery. In the gallery,
-  the arrows move the selection and Enter opens it.
+- Keys: ← → for the previous and next, Home and End, + − 0 for size, F for the full screen, B for the
+  boxes around faces, I for the metadata, Space to play a video, Escape to go back to the same place in
+  the gallery. In the gallery, the arrows move the selection and Enter opens it.
+- A box with the name around each face the photo marks, without a name where there is none. A button in the
+  bar, with how many there are, shows and hides them, and the choice is remembered (the maintainer,
+  2026-12-25).
 - A file the browser cannot show (a HEIC already in a folder qfoto was pointed at, some videos) shows
   its large thumbnail and a link to the file.
 
@@ -500,8 +506,8 @@ Each item becomes a ticket, in this order. Each stage ends with something the ma
 - **A page opened from a folder can do less than a served one:** browsers refuse it modules and
   `fetch`. Scripts and data are therefore plain script files, as in the box's pages.
 - **Faces and orientation.** Programs differ in whether a face's place is given before or after the photo
-  is turned. The family has one at every orientation, and the maintainer's trial with real photos is the
-  test that matters.
+  is turned. In the maintainer's photos it is after (2026-12-25), and qfoto takes it so for all. A program
+  that writes it before would have its faces beside their place in photos that are turned.
 - **A JPEG is the library's only copy** of a HEIC, RAW or TIFF. If a conversion loses something, it is
   lost once the owner deletes the original. That is why D11 is strict and the summary says where the
   originals are.

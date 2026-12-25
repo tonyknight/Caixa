@@ -17,11 +17,11 @@ from typing import Any
 from urllib.parse import quote
 
 from qfoto import index, intake, streets, thumbnails
-from qfoto import faces as faces_of_photos
 from qfoto import people as people_file
 from qfoto import rebuild as again
 from qfoto import scan as scanning
 from qfoto.errors import Busy, QfotoError
+from qfoto.faces import LIST as FACES
 from qfoto.intake import Outcome, Result
 from qfoto.library import FOLDER, Library, language_found
 from qfoto.people import Back, Person
@@ -35,6 +35,7 @@ __all__ = [
 
 Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
 Cancelled = Callable[[], bool]  # asked after every few photos; True ends the work there
+MANY = 12  # faces said of each person
 
 
 def _never() -> bool:
@@ -208,7 +209,7 @@ def people(root: Path | str) -> list[Someone]:
                             face["pixels"],
                             f"{page}#photo={face['photo']}",
                         )
-                        for face in faces[: faces_of_photos.MANY]
+                        for face in faces[:MANY]
                     ),
                     gallery=f"{page}#q={_query('person', shown)}",
                 )
@@ -270,7 +271,7 @@ def _shown(known: dict[str, Person], name: str) -> str:
 
 def _faces(library: Library) -> dict[str, list[dict[str, Any]]]:
     try:
-        said = json.loads((library.faces / faces_of_photos.LIST).read_text("utf-8"))
+        said = json.loads((library.faces / FACES).read_text("utf-8"))
     except FileNotFoundError:
         return {}
     return dict(said)

@@ -130,7 +130,7 @@ def draw(
     touched.update(report.drawn.photos)
     report.stopped = report.drawn.stopped
     if not report.stopped:
-        faces.refresh(library, workers=workers, cancelled=cancelled)
+        faces.refresh(library, workers=workers, progress=progress, cancelled=cancelled)
         thumbnails.tidy(library)
 
 
@@ -360,7 +360,7 @@ class Scan:
         if row.missing:
             self._found_again(row)
         if one.sha256 != row.sha256:
-            self._redraw(row.photo_id)
+            rows.draw_again(self.database, row.photo_id)
         if one.reading is not None:
             self._read(row.photo_id, one)
             self._tell(self.report.changed, "changed", file.stored)
@@ -385,7 +385,7 @@ class Scan:
         self._set_file(was.photo_id, one)
         thumbnails.move(self.library, was.photo_id, was.path, one.task.file.stored)
         if one.sha256 != was.sha256:
-            self._redraw(was.photo_id)
+            rows.draw_again(self.database, was.photo_id)
         self._read(was.photo_id, one)
         self.report.moved.append((was.path, one.task.file.stored))
         self.log.add(source=was.path, action="moved", destination=one.task.file.stored)
@@ -398,10 +398,6 @@ class Scan:
         rows.set_reading(self.database, photo_id, one.reading, now())
         rows.set_sidecars(self.database, self.root, photo_id, one.sidecars)
         self.touched.add(photo_id)
-
-    def _redraw(self, photo_id: int) -> None:
-        rows.draw_again(self.database, photo_id)
-        faces.forget(self.library, photo_id)
 
     def _found_again(self, row: _Row) -> None:
         self.database.execute(

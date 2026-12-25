@@ -143,7 +143,7 @@ def take_in(
             intake.empty_incoming()
         if changes:
             albums.follow(library, changes.photos)
-            faces.refresh(library, workers=workers)
+        faces.refresh(library, workers=workers, progress=progress, cancelled=cancelled)
     return result
 
 

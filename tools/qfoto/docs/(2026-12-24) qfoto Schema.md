@@ -916,7 +916,7 @@ qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 | Original fingerprints that the files cannot say themselves, for a rebuild | `.qfoto/data/originals.json` |
 | Config | `.qfoto/library.yaml` (section 9) |
 | Thumbnails | `.qfoto/thumbs/large/…`, `.qfoto/thumbs/small/…` |
-| Face pictures | `.qfoto/faces/…` |
+| Face pictures, in the folders of the nested tag that names the person | `.qfoto/faces/People/Family/Ana Silva/…` |
 | Smart albums and albums, as readable text | `.qfoto/albums.yaml` |
 | Which names are one person (optional) | `.qfoto/people.yaml` |
 | The gallery's data and scripts | `.qfoto/gallery/…` |

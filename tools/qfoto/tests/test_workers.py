@@ -128,7 +128,7 @@ def everything(root: Path) -> tuple[Any, ...]:
             *ask("SELECT file_path, file_sha256 FROM cx_sidecar ORDER BY file_path"),
             *ask("SELECT * FROM cx_face_region ORDER BY 1, 2, 3"),
             *((p.name, p.read_bytes()) for p in sorted((root / ".qfoto/thumbs").rglob("*.jpg"))),
-            *(p.name for p in sorted((root / ".qfoto/faces").glob("*.jpg"))),
+            *(p.name for p in sorted((root / ".qfoto/faces").rglob("*.jpg"))),
         )
 
 

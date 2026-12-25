@@ -77,6 +77,22 @@ def choices(file_name: str) -> Iterator[str]:
         yield _fit(file_name, f" {number}")
 
 
+RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE | re.ASCII)
+
+
+def safe(name: str) -> str:
+    """Words someone chose, such as a tag, as the name of a folder on any disk people use."""
+    name = re.sub(r'[\x00-\x1f\x7f/\\:*?"<>|]', "-", unicodedata.normalize("NFC", name))
+    name = name.strip().rstrip(". ")
+    if name.startswith("."):
+        name = "_" + name[1:]
+    if not name or RESERVED.match(name):
+        name += "_"
+    while len(name.encode()) > LONGEST:
+        name = name[:-1]
+    return name
+
+
 def place(
     file: Path, to: Path, file_name: str, taken: Callable[[Path], bool] = lambda path: False
 ) -> Path:
