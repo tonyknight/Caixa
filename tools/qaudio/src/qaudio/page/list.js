@@ -30,9 +30,9 @@
   class List {
     /** `rows`: the recordings of `store`. `headings`: a Map of a place in `rows` -> what stands above it.
      * `sort`: the order they are in; without it the columns do not offer any. `change`: of a list of one's own,
-     * `move(from, to)` and `remove(lines)`. */
-    constructor(page, store, rows, { columns, headings = new Map(), name, headed = true, sort, change } = {}) {
-      Object.assign(this, { page, store, rows, name, sort, change });
+     * `move(from, to)` and `remove(lines)`. `all`: more than is shown, when `rows` are only the first of them: these are played. */
+    constructor(page, store, rows, { columns, headings = new Map(), name, headed = true, sort, change, all = rows } = {}) {
+      Object.assign(this, { page, store, rows, name, sort, change, all });
       this.wanted = columns.filter((column) => COLUMNS[column] && (!COLUMNS[column].told || store.told.has(column)));
       this.lines = headings.size ? [] : rows; // each a row, or a heading
       if (headings.size) {
@@ -156,7 +156,7 @@
     play(line) {
       if (typeof this.lines[line] !== "number") return;
       const before = this.lines === this.rows ? 0 : this.lines.slice(0, line).filter((one) => typeof one === "string").length;
-      this.page.play(this.store, this.rows, line - before);
+      this.page.play(this.store, this.all, line - before);
     }
 
     /** The recordings that are chosen, as they stand in the list. */

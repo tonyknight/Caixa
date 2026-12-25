@@ -124,6 +124,56 @@ test("music goes on where it was, after something else was heard", async () => {
   assert.deepEqual(page.complaints, []);
 });
 
+test("a search in one vault, or in all", async () => {
+  const page = await made.open("#vault=Radio");
+  const box = page.getByRole("combobox");
+  assert.equal(await box.getAttribute("placeholder"), "Search Radio");
+  const word = await page.evaluate(async () => {
+    const { page } = qaudio;
+    await page.openAll(page.stores);
+    const [music, radio] = page.stores;
+    const some = (store) => new Set([...store.order].flatMap((row) => store.title(row).split(" ")));
+    const there = some(radio);
+    return [...some(music)].find((one) => one.length > 4 && there.has(one));
+  });
+  const many = (at) => page.evaluate(([at, word]) => { const { stores } = qaudio.page; return stores[at].search.find(qaudio.query.parse(word)).length; }, [at, word]);
+  await box.fill(word);
+  await page.getByRole("option", { name: `Everything with “${word}”`, exact: true }).click();
+  await heading(page, `“${word}”`).waitFor();
+  assert.match(page.url(), /#vault=Radio&q=/);
+  assert.equal(await page.locator(".list .song[id]").count(), await many(1));
+
+  // From there to all of them, and into one of these.
+  await page.getByRole("link", { name: "In all vaults" }).click();
+  await page.locator("h2.whole", { hasText: "Music" }).waitFor();
+  assert.equal(new URL(page.url()).hash, `#q=${word}`);
+  assert.equal(await box.getAttribute("aria-label"), "Search all vaults");
+  for (const [at, name, what] of [[0, "Music", "songs"], [1, "Radio", "episodes"]]) await page.locator("h2.whole", { hasText: name }).filter({ hasText: `${await many(at)} ${what}` }).waitFor();
+  await page.evaluate(() => qaudio.page.setVolume(0));
+  const music = page.getByRole("grid", { name: "Music" });
+  const title = await music.locator(".song[id] .title .name").nth(1).textContent();
+  await music.locator(".song[id] .length").nth(1).dblclick();
+  await page.waitForFunction(() => qaudio.page.player.playing);
+  assert.deepEqual([(await playing(page)).title, await page.evaluate(() => qaudio.page.queue.size)], [title, await many(0)]); // all that was found, not only what is shown
+  await page.getByRole("link", { name: "All of it in Radio" }).click();
+  await page.waitForFunction(() => qaudio.page.store?.folder === "Radio");
+  assert.match(page.url(), /#vault=Radio&q=/);
+
+  // While writing, in all of them: who is found is said with their vault.
+  await page.goto(made.address);
+  const show = await page.evaluate(() => { const [, radio] = qaudio.page.stores; return radio.names.name[radio.centred()[0]]; });
+  await box.fill(show);
+  const option = page.getByRole("option", { name: new RegExp(`^(show)?\\s*${show}\\s*Radio$`, "i") });
+  await option.click();
+  await heading(page, show).waitFor();
+  assert.match(page.url(), /#vault=Radio&show=/);
+  await box.fill("xyzzy");
+  await page.getByRole("option", { name: "Everything in all vaults with “xyzzy”" }).click();
+  await page.getByText("Nothing was found.").waitFor();
+  assert.equal(new URL(page.url()).hash, "#q=xyzzy");
+  assert.deepEqual(page.complaints, []);
+});
+
 test("a vault that is taken out of the library", async () => {
   const [there, away] = [join(made.root, "Radio"), `${made.root} away`];
   renameSync(there, away);

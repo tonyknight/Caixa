@@ -56,7 +56,7 @@ opened or searched, and by the library's first page one after the other, after t
 - On the left the vaults, and beneath the one in view its own views and playlists. Each vault has its queue with its place and its shuffle; playing something from another vault
   leaves the first one's queue where it was, and the panel on the right shows both. Links lead into the vault something is from, also from the player.
 - Verify: `node --test tests/browser/several.test.mjs tests/browser/queue.test.mjs tests/browser/browse.test.mjs`
-- [ ] done
+- [x] done
 
 ### T03: Searching in one or in all, and the library's first page
 - Files: `page/library.js` (new), `box.js`, `suggest.js`, `views.js`, `page.js`; `tests/browser/several.test.mjs`

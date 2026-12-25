@@ -15,6 +15,7 @@
       this.listed = [];
       this.at = -1; // the suggestion that is marked
       this.said = "";
+      this.where = "Search";
       this.tags = make("span.tags");
       this.input = make("input", {
         type: "text", role: "combobox", placeholder: "Search", "aria-label": "Search", "aria-expanded": "false", "aria-controls": "suggestions",
@@ -71,7 +72,7 @@
         }),
       );
       this.ends();
-      this.input.placeholder = this.parts.length ? "" : "Search";
+      this.input.placeholder = this.parts.length ? "" : this.where;
       requestAnimationFrame(() => (this.field.scrollLeft = 1e6)); // (asked for now, it would lay out the page once more)
     }
 
@@ -106,7 +107,7 @@
     }
 
     /** What was written is done: its parts join the others. False when it cannot be read. */
-    finish() {
+    finish(everywhere) {
       const text = this.input.value;
       try {
         this.parts.push(...qaudio.query.parse(text));
@@ -116,16 +117,23 @@
       }
       this.input.value = "";
       this.draw();
-      this.tell();
+      this.tell(everywhere);
       return true;
     }
 
-    /** Hand the query over. */
-    tell() {
+    /** Hand the query over. `everywhere`: it is for all vaults, not only for the one it was asked in. */
+    tell(everywhere) {
       const text = qaudio.query.write(this.parts);
-      if (text === this.said) return;
+      if (text === this.said && !everywhere) return;
       this.said = text;
-      this.search(text);
+      this.search(text, everywhere);
+    }
+
+    /** Where it looks is said, where there are several vaults. */
+    looks(where) {
+      this.where = where ? `Search ${where}` : "Search";
+      this.input.setAttribute("aria-label", this.where);
+      this.input.placeholder = this.parts.length ? "" : this.where;
     }
 
     say(error, text) {
@@ -186,7 +194,7 @@
      * waits for its value, and a value finishes its part. */
     take(one) {
       const { input } = this;
-      if (one.words) return this.done();
+      if (one.words) return this.done(one.everywhere);
       if (!("insert" in one)) {
         input.value = "";
         this.ends();
@@ -202,8 +210,8 @@
       else this.done();
     }
 
-    done() {
-      if (this.finish()) this.close();
+    done(everywhere) {
+      if (this.finish(everywhere)) this.close();
     }
 
     key(event) {

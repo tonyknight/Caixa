@@ -6,6 +6,7 @@
   const MOST = 9; // values of one field
   const MATCHES = 4; // artists, and albums
   const SONGS = 5;
+  const FEW = 2; // of each kind, from each vault, when all are searched
   const LOOKED = 3000; // songs that are looked at for the best ones
   // What is worth asking of the fields with numbers, and what it means where the number does not say it.
   const SOME = {
@@ -14,6 +15,32 @@
     heard: [["no"], ["yes"]],
   };
   const VALUES = ["genre", "composer", "station"]; // suggested without their field
+
+  /** The same for all vaults of a library at once: what is found in each, and the fields and values any of them has. */
+  class Everywhere {
+    constructor(stores) {
+      this.stores = stores;
+    }
+
+    for(text, at, alone = true) {
+      const found = this.stores.filter(({ suggestions }) => suggestions).flatMap((store) => store.suggestions.for(text, at, alone).map((one) => ({ ...one, store })));
+      const named = new Map(); // of each kind the best ones of each vault
+      const shown = ({ kind, store }) => {
+        const key = `${kind} ${store.folder}`;
+        named.set(key, (named.get(key) ?? 0) + 1);
+        return named.get(key) <= FEW;
+      };
+      const matches = found.filter((one) => !one.words && !("insert" in one) && shown(one)).map((one) => ({ ...one, about: [one.about, one.store.folder].filter(Boolean).join(" · ") }));
+      const words = found.filter((one) => one.everywhere).slice(0, 1);
+      const inserts = new Map();
+      for (const { store, ...one } of found.filter((each) => "insert" in each)) {
+        const there = inserts.get(one.insert);
+        if (there) there.count = (there.count ?? 0) + (one.count ?? 0);
+        else inserts.set(one.insert, one);
+      }
+      return [...matches, ...words, ...[...inserts.values()].slice(0, MOST)];
+    }
+  }
 
   /** The part of the text being typed: from where to where, its field, and the value so far. */
   function typed(text, at) {
@@ -66,6 +93,7 @@
       if (!plain && !qaudio.words(now.value)) return fields;
       const matches = alone && plain ? this.matches(plain) : [];
       const words = plain ? [{ text: `Everything with “${text.trim()}”`, words: true }] : [];
+      if (plain && this.beside) words.push({ text: `Everything in all vaults with “${text.trim()}”`, words: true, everywhere: true });
       if (!wanted) return [...matches, ...words]; // (the next word is not begun yet)
       const values = VALUES.flatMap((name) => this.values(name, now.value).slice(0, 2)).map((one) => ({ ...one, from, to, insert: `${qaudio.query.writePart(qaudio.query.pair(one.field, one.value, not))} ` }));
       return [...matches, ...words, ...values, ...fields.slice(0, 2)];
@@ -185,5 +213,5 @@
     }
   }
 
-  qaudio.Suggestions = Suggestions;
+  Object.assign(qaudio, { Suggestions, Everywhere });
 })(typeof window === "undefined" ? globalThis : window);

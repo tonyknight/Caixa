@@ -19,6 +19,7 @@
       const last = (store) => qaudio.remember(`sounded ${store.said.vault}`) ?? 0;
       this.store = title ? null : stores[0]; // the vault that is in view; none when it is all of them
       this.now = stores.reduce((one, other) => (last(other) > last(one) ? other : one)); // the one that sounds, or did: its queue goes on
+      this.everywhere = new qaudio.Everywhere(stores);
       this.state = {};
       this.places = new Map(); // an address -> how far it was scrolled
       this.blocks = [];
@@ -51,7 +52,7 @@
       this.middle = make("main.middle", { tabindex: "-1" });
       this.jumps = new qaudio.Letters();
       this.box = new qaudio.Box({
-        search: (q) => this.go(this.store, { ...(this.state.view && this.state.view !== "home" && { view: this.state.view, sort: this.state.sort }), q }),
+        search: (q, everywhere) => this.go(everywhere ? null : this.store, { ...(this.state.view && this.state.view !== "home" && { view: this.state.view, sort: this.state.sort }), q }),
         take: (one) => this.take(one),
         picture: (one) => this.pictureOf(one),
       });
@@ -100,6 +101,7 @@
       return (store.opening ??= qaudio.read(store, {
         first: () => shown() && this.follow(true),
         whole: () => {
+          store.suggestions.beside = this.stores.length > 1; // (there are others to look in)
           this.showLists(store);
           this.restore(store);
           this.remind(store);
@@ -241,7 +243,8 @@
       this.store = this.library ? (this.stores.find(({ folder }) => folder === state.vault) ?? null) : this.stores[0];
       if (!again) this.openAll(this.store ? [this.store] : this.stores);
       this.box.show(state.q);
-      this.box.suggestions = this.store?.suggestions;
+      if (this.library) this.box.looks(this.store?.folder ?? "all vaults");
+      this.box.suggestions = this.store ? this.store.suggestions : this.everywhere;
       const held = this.middle.contains(document.activeElement) && document.activeElement.dataset.hold;
       const view = this.view(state);
       this.blocks = [...view.blocks.filter((block) => block.place), ...(view.within ?? [])];

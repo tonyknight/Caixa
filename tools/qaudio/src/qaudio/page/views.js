@@ -451,10 +451,11 @@
       const [title, kind, year] = asked(store, qaudio.query.parse(state.q));
       const top = heading(title, kind, ...(songs(store, rows) || ["Nothing was found."]));
       const blocks = [top];
+      const others = page.stores.length > 1 && make("a.button", { href: page.address(null, { q: state.q }) }, "In all vaults");
       if (kind === "Year" || kind === "Decade") blocks.push(years(page, store, year, kind));
-      if (!rows.length) return { title, blocks };
+      if (!rows.length) return { title, blocks: [...blocks, ...(others ? [make("div.actions", {}, others)] : [])] };
       const keep = make("button.button", { type: "button", title: "Save as a playlist that keeps itself up to date", onclick: () => page.makeList(store, { title: title.replace(/[“”]/g, ""), query: state.q, sort: state.sort }, true) }, icon("add"), "Save");
-      blocks.push(playing(page, store, rows, keep));
+      blocks.push(playing(page, store, rows, keep, others));
       const most = (one, other) => other.count - one.count;
       const who = qaudio.among(store, rows, centre).sort(most);
       if (who.length > 1 || !store.names.albums[who[0]?.place]) blocks.push(...line(page, capital(store.said.words.centre[1]), who.length, (k) => person(page, store, who[k].place, who[k].count), page.address(store, { view: `${centre}s`, q: state.q })));
@@ -505,6 +506,12 @@
 
   const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists });
 
+  /** What stands there when a query cannot be read. */
+  function misread(error) {
+    if (!(error instanceof qaudio.QueryError)) throw error;
+    return { title: "Search", blocks: [heading("Search"), make("div.nothing", { role: "alert" }, make("p", {}, error.message))] };
+  }
+
   /** The view an address asks for, or its first when it asks for none. */
   qaudio.view = (page, store, state) => {
     const view = named(store.said)[state.view];
@@ -514,8 +521,7 @@
       if (view) return view(page, store, state);
       if (state.q) return views.found(page, store, state);
     } catch (error) {
-      if (!(error instanceof qaudio.QueryError)) throw error;
-      return { title: "Search", blocks: [heading("Search"), make("div.nothing", { role: "alert" }, make("p", {}, error.message))] };
+      return misread(error);
     }
     if (state.recording) return views.recording(page, store, state);
     if (state.playlist) return views.playlist(page, store, state);
@@ -524,7 +530,7 @@
     return views.home(page, store);
   };
 
-  Object.assign(qaudio, { facts, heading, holds, shelves, tiles, person, album });
+  Object.assign(qaudio, { facts, heading, holds, shelves, tiles, person, album, asked, misread });
 
   /** What stands on the left, of what the purpose offers: `[view, its name]`. */
   qaudio.offered = (said) => ["home", ...said.views].filter((view) => named(said)[view]).map((view) => [view, capital(view)]);
