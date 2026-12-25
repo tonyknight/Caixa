@@ -90,7 +90,7 @@
       const lists = new Map(this.stores.map((store) => [store, make("ul.lists", { "aria-label": "Playlists" })]));
       this.names = lists;
       this.toCheck = new Map(this.stores.map((store) => [store, make("li", { hidden: true }, make("a.entry", { href: this.address(store, { view: "check" }), "data-view": "check" }))]));
-      const views = (store, all) => [...all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, name))), this.toCheck.get(store)];
+      const views = (store, all) => [...all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, name))), ...(qaudio.served === "changes" ? [this.toCheck.get(store)] : [])];
       if (!this.library) {
         const [store] = this.stores;
         return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views(store, qaudio.offered(store.said))), lists.get(store));

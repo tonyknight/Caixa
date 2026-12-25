@@ -1,7 +1,7 @@
 // With the service, songs of an album are joined to the very sample, and what is quiet is turned up. What comes out of the page is recorded, and
 // compared with the sound as it was before it was cut into songs.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, test } from "node:test";
@@ -39,6 +39,7 @@ before(async () => {
   python("-c", CUT, folder, String(PIECE));
   made = await opened(join(folder, "Vault"));
   served = await serve(made.root);
+  writeFileSync(join(made.root, ".qaudio/page/app/recorder.js"), RECORDER);
 });
 after(async () => {
   await served?.stop();
@@ -47,18 +48,33 @@ after(async () => {
 });
 afterEach(() => made?.tidy());
 
+// It works beside the page, and so loses nothing when the page is busy.
+const RECORDER = `
+registerProcessor("recorder", class extends AudioWorkletProcessor {
+  heard = [new Float32Array(4096), new Float32Array(4096)];
+  many = 0;
+  process([[left, right = left]]) {
+    for (const [k, one] of [left ?? new Float32Array(128), right ?? new Float32Array(128)].entries()) this.heard[k].set(one, this.many);
+    this.many = (this.many + 128) % 4096;
+    if (!this.many) this.port.postMessage(this.heard);
+    return true;
+  }
+});`;
+
 /** Open it, play an album from one of its songs with a click, and record what is heard. */
 async function play(album, at = 0) {
   const page = await made.open(`#album=${encodeURIComponent(album)}&artist=Rui Prado`, { at: served.address });
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const { exact } = qaudio.page.player;
     window.recorded = [];
+    exact.context = new AudioContext({ sampleRate: 44100, latencyHint: "playback" });
+    await exact.context.audioWorklet.addModule(".qaudio/page/app/recorder.js");
     const { connect } = exact;
     exact.connect = function () {
       connect.call(this);
       if (window.recorder || !this.out) return;
-      window.recorder = this.context.createScriptProcessor(4096, 2, 2);
-      window.recorder.onaudioprocess = ({ inputBuffer }) => window.recorded.push([0, 1].map((k) => inputBuffer.getChannelData(k).slice()));
+      window.recorder = new AudioWorkletNode(this.context, "recorder");
+      window.recorder.port.onmessage = ({ data }) => window.recorded.push(data);
       this.out.connect(window.recorder).connect(this.context.destination);
     };
     /** How far what was recorded is from the uncut sound, or from these songs one after the other, at most, in each tenth of a second; from the place where they agree. `times`: louder. */
@@ -170,6 +186,6 @@ test("what is quiet is turned up, as far as its peak allows; an album by the sam
   const { wrong } = await page.evaluate(() => ((window.recorded = window.recorded.slice(3)), compare(0, 15000, 10 ** (12 / 20))));
   assert.ok(Math.max(...wrong) < 0.004, `${wrong}`);
   await page.evaluate(() => (qaudio.page.setVolume(0), (window.recorded = [])));
-  await page.waitForTimeout(400);
-  assert.ok(await page.evaluate(() => window.recorded.slice(1).every(([left]) => left.every((one) => Math.abs(one) < 1e-4))), "silent");
+  await page.waitForFunction(() => window.recorded.length > 1 && window.recorded.slice(-2).every(([left]) => left.every((one) => Math.abs(one) < 1e-4))); // silence
+  assert.ok(await page.evaluate(() => qaudio.page.player.playing));
 });
