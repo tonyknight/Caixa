@@ -3,6 +3,9 @@ hierarchy:
 - Istanbul
 - Phase1QAudio
 last_reviewed: 2026-12-25
+worktree: false
+origin_branch: working
+execute_branch: 2026-Istanbul/Phase1QAudio
 focus: "qaudio, an open source tool for the music and spoken word people keep: files them into vaults, each with a purpose of its own, and makes pages to search, read about and play them, with nothing running; it runs on its own, and Caixa will call it, as it calls qfoto for photos"
 ---
 
@@ -309,6 +312,6 @@ needs the system's own decoder, which Macs and Windows have. Not tried: Safari, 
 
 ## Where the rest is settled
 
-The design is in `(2026-12-25) Phase1QAudio Requirements.md`, a draft for the maintainer's approval. It takes up what this briefing
+The design is in `(2026-12-25) Phase1QAudio Requirements.md`, approved by the maintainer on 2026-12-25. It takes up what this briefing
 recommended: look-ups that run by themselves, with a switch; texts and pictures beside the music; Apple Music's file; old radio as
 `Show/Year/Date Title`; and vaults that are whole in themselves, with one page above that shows them all.

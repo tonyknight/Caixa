@@ -9,7 +9,7 @@ focus: "qaudio on its own: from folders of music and spoken word to vaults with 
 
 # Phase1QAudio Requirements
 
-**Draft of 2026-12-25, for the maintainer's approval.** No ticket is made and no code is written before that.
+**Approved by the maintainer on 2026-12-25.**
 
 ## Overview
 
@@ -569,14 +569,11 @@ Each item becomes a ticket, in this order. Each stage ends with something the ma
 
 ## Open questions
 
-The recommendations of the briefing are taken up here and are approved with this file: look-ups by themselves (D24), texts and pictures beside
+The recommendations of the briefing were taken up here and approved with this file: look-ups by themselves (D24), texts and pictures beside
 the music (D26), Apple Music's file (R15), `Show/Year/Date Title` (D17), vaults whole in themselves with one page above (D7).
 
-For the maintainer, with the approval:
-
-- **Names of folders** a person will see: `Playlists`, `Unsorted`, `Various Artists`, `Undated`, and the file `about.md`.
-
-Settled: the tool's name is *qaudio*; the maintainer made its repository on 2026-12-25.
+Settled: the names a person will see (`Playlists`, `Unsorted`, `Various Artists`, `Undated`, and the file `about.md`), approved
+with this file; and the tool's name *qaudio*, whose repository the maintainer made on 2026-12-25.
 
 Later, when they are reached:
 
@@ -584,7 +581,7 @@ Later, when they are reached:
   for the mirror to run; nothing else waits for it.
 - The name of the second project.
 
-## Trials behind this draft (2026-12-25)
+## Trials behind these Requirements (2026-12-25)
 
 In the development container (4 cores), with sounds made for it:
 
