@@ -3,10 +3,10 @@ id: 20261225-20-the-command-and-the-questions
 title: The command and the questions
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -22,9 +22,9 @@ subtasks: []
 
 ## Acceptance criteria
 
-- [ ] `qaudio` alone leads from nothing to a page that plays.
-- [ ] Every command of R18, with its progress and a plain summary.
-- [ ] Everything can be called from Python, with progress and cancelling, and is written down with a test for each promise.
+- [x] `qaudio` alone leads from nothing to a page that plays.
+- [x] Every command of R18, with its progress and a plain summary.
+- [x] Everything can be called from Python, with progress and cancelling, and is written down with a test for each promise.
 
 ## Context
 
@@ -36,7 +36,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: How far, how long, and all vaults at once
@@ -64,6 +64,15 @@ Current task:
 - [x] done
 
 ## Completion report
+
+- **Outcome:** `qaudio` alone asks what to do and leads from nothing to a page that plays. Every command says how far it is and how long it still takes, and takes a folder with several vaults. Names can have several pages elsewhere, and a vault a way back to what it is part of. Everything the command does can be called from Python, and an import can be taken back into a folder, with nothing deleted. What another program may rely on is written down.
+- **Files:** `src/qaudio/interview.py`, `commands.py`, `undo.py`, `cli.py`, `telling.py`, `answers.py`, `arrivals.py`, `bring.py`, `index.py`, `scan.py`, `listening.py`; the page's `about.js`, `page.js`, `store.js`; `docs/Using qaudio from another program.md`, Rules sections 5 and 6, Schema; tests `test_cli.py`, `test_interview.py`, `test_commands.py`, `test_answers.py`, `test_rebuild.py`, `browser/elsewhere.test.mjs`.
+- **Errors:** An episode's number that stood only in its first file name was lost at a rebuild since ticket 17; found by the whole suite, corrected, with a test of its own. No others open.
+- **Verify:** Whole Python suite 595 passed; all page and browser tests passed (18 files, none failed); mypy clean (68 files).
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Each promise of the document has a test that uses it as another program would, and the document's example is run. Minor: a file that is taken back and brought in again has the name it had in the vault, so a number that only its first name had is not known then. Minor: the failure from ticket 17 went unseen for three tickets, because only each ticket's own tests were run; the whole suite takes 50 seconds and is run at the end of each ticket from here on.
 
 ## Notes
 
