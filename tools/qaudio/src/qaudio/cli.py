@@ -16,6 +16,7 @@ from qaudio import (
     answers,
     bring,
     ffmpeg,
+    history,
     importer,
     index,
     loudness,
@@ -92,6 +93,16 @@ def parser() -> argparse.ArgumentParser:
     making.add_argument("vault", type=Path, help="the vault")
     _workers(making)
     making.set_defaults(run=_rebuild)
+
+    knowing = commands.add_parser(
+        "history",
+        help="take over what Apple Music or iTunes knows",
+        description="Read the library file that Apple Music or iTunes exports (File > Library > Export Library): when each song was"
+        " added, how often and when last it was played, its stars, and the playlists. A newer one can be read again at any time.",
+    )
+    knowing.add_argument("file", type=Path, help="that file, such as Library.xml")
+    knowing.add_argument("--to", type=Path, metavar="FOLDER", required=True, help="the vault")
+    knowing.set_defaults(run=_history)
 
     asking = commands.add_parser(
         "names",
@@ -213,6 +224,13 @@ def _rebuild(chosen: argparse.Namespace) -> int:
         _say_where(vault)
         _measure(vault, chosen.workers)
     return 1 if report.failed else 0
+
+
+def _history(chosen: argparse.Namespace) -> int:
+    with Vault.open(chosen.to.expanduser()) as vault:
+        print(telling.history(history.take(vault, chosen.file.expanduser()), vault.purpose))
+        _say_where(vault)
+    return 0
 
 
 def _names(chosen: argparse.Namespace) -> int:

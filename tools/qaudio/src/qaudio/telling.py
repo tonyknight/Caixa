@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Iterable, Sequence
 
 from qaudio import ffmpeg, playlists
+from qaudio import history as past
 from qaudio.importer import NOT_PLAYED, PROTECTED, Result
 from qaudio.purposes import Purpose
 from qaudio.scan import Report
@@ -135,6 +136,24 @@ def scanned(report: Report, purpose: Purpose) -> str:
         lines.append("Stopped before the end. Run it again to go on.")
     if report.log:
         lines.append(f"The log: {report.log}")
+    return "\n".join(lines)
+
+
+def history(result: past.Result, purpose: Purpose) -> str:
+    """What came of the library of another program."""
+    one, many = purpose.words["recording"]
+    lines = [
+        f"{result.found:,} of its {count(result.songs, (one, many))} are in this vault: when they were added, their plays and their stars are here now."
+    ]
+    if result.lost:
+        lines.append(
+            f"The other {len(result.lost):,} {'is' if len(result.lost) == 1 else 'are'} named in the log. After importing more, run this again."
+        )
+    lines += _playlists(result.playlists, purpose)
+    if result.there:
+        lines.append(f"{count(result.there, PLAYLISTS)} of that name {'was' if result.there == 1 else 'were'} here already, and stayed as {'it is' if result.there == 1 else 'they are'}.")  # fmt: skip
+    if result.log:
+        lines.append(f"The log: {result.log}")
     return "\n".join(lines)
 
 
