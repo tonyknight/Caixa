@@ -11,6 +11,9 @@ they decided about has both of the owner's hand (`caixa.identities.names`).
 
 `write` tells the library who is who: `Photos/.qfoto/people.yaml` holds each identity that is in the photos,
 with one name, its other names and its page, and the gallery's way back to the box.
+
+`on_pages` is what an identity's page and tile show of their photos (D14, D15): the latest as qfoto's own
+thumbnails, a link to all of them, and one entry for each day, which leads to that day's.
 """
 
 from __future__ import annotations
@@ -262,6 +265,59 @@ def tell(box: Box, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return found
 
 
+def on_pages(box: Box) -> dict[str, dict[str, Any]]:
+    """`{an identity's name: their photos}`, as a group of links of their page (`chattr.pages._page_links`):
+    addresses are from the box, and nothing is copied."""
+    if not photos.there(box) or requirements.missing(["qfoto"]):
+        return {}
+    from qfoto import commands
+
+    try:
+        seen = commands.appearances(photos.root(box))
+        with box.master(read_only=True) as master:
+            whose = dict(
+                master.connection.execute(
+                    "SELECT f.normalized, p.name FROM found_names f JOIN people p ON p.id = f.person_id "
+                    "WHERE f.source = ?",
+                    (PHOTOS,),
+                ).fetchall()
+            )
+    except (commands.QfotoError, OSError, sqlite3.Error):
+        return {}
+    found: dict[str, dict[str, Any]] = {}
+    for one in seen:
+        name = next((str(whose[fold(n)]) for n in one.names if fold(n) in whose), None)
+        if name is None or name in found:  # (kept as a tag; or the library is yet to be told who is who)
+            continue
+        found[name] = {
+            "group": "Photos",
+            "source": "Photos",
+            "linked": "Photos they are in",
+            "links": [
+                {"label": _how_many(day.photos, day.videos), "items": day.photos + day.videos,
+                 "date": day.date, "href": f"{photos.FOLDER}/{day.gallery}"}
+                for day in one.days
+            ],
+            "pictures": [
+                {"src": f"{photos.FOLDER}/{photo.small}", "href": f"{photos.FOLDER}/{photo.link}",
+                 "label": photo.caption or "", "date": (photo.taken or "")[:10], "video": photo.kind == "video"}
+                for photo in one.latest if photo.small
+            ],
+            "all": {
+                "label": f"See all {_how_many(*(sum(n) for n in zip(*((d.photos, d.videos) for d in one.days))))}",
+                "href": f"{photos.FOLDER}/{one.gallery}",
+            },
+        }  # fmt: skip
+    return found
+
+
+def _how_many(pictures: int, videos: int) -> str:
+    said = [
+        f"{n:,} {what}{'' if n == 1 else 's'}" for n, what in ((pictures, "photo"), (videos, "video")) if n
+    ]
+    return " and ".join(said)
+
+
 def _page(box: Box, name: str) -> Optional[str]:
     """An identity's page, from the library; None while there is none."""
     from caixa.documents.pages import person_page
@@ -270,4 +326,4 @@ def _page(box: Box, name: str) -> Optional[str]:
     return quote(f"../{page}", safe="/()") if (box.root / page).is_file() else None
 
 
-__all__ = ["INDEX", "follow", "forget", "named", "take", "tell", "write"]
+__all__ = ["INDEX", "follow", "forget", "named", "on_pages", "take", "tell", "write"]

@@ -68,7 +68,7 @@
 {% if person %}<aside class="bar" aria-label="Filters" hidden>
 <a class="home-button" href="{{ back }}#all">&larr; All people</a>
 <div class="who"><span class="bar-face {{ hue }}{% if identity_kind == 'business' %} sq{% endif %}" aria-hidden="true">{{ initials }}</span><div><strong>{{ title }}</strong><span>{{ identity_category or "Unassigned" }}</span></div></div>
-<p class="facts">{{ total }} · {{ first[:4] }}{% if last[:4] != first[:4] %}–{{ last[:4] }}{% endif %}</p>
+<p class="facts">{{ total }}{% if first %} · {{ first[:4] }}{% if last[:4] != first[:4] %}–{{ last[:4] }}{% endif %}{% endif %}</p>
 <div class="tools" data-served hidden><button type="button" class="rename">Rename</button><button type="button" class="merge">Merge into…</button><button type="button" class="handles">Names and handles</button><span class="said" role="status"></span><div class="tool-panel" hidden></div></div>
 <h4>Years<button type="button" class="all-years">All</button></h4>
 <div class="toggles years-toggles">{% for y in years %}<button type="button" data-year="{{ y.year }}" aria-pressed="false"><b>{{ y.year }}</b><small>{{ y.n }}</small></button>{% endfor %}</div>
@@ -84,7 +84,7 @@
 <header>
 <a class="home-button" href="{{ back }}#all">&larr; All people</a>
 <h1>{{ title }}</h1>
-<p class="summary">{{ total }}, from {{ first }} to {{ last }}.</p>
+<p class="summary">{{ total }}{% if first %}, from {{ first }} to {{ last }}{% endif %}.</p>
 <p class="sources">{% for s in sources %}<span class="badge s-{{ s.slug }}">{{ s.name }}</span> <span class="count">{{ s.count }}</span> {% endfor %}</p>
 {% if related %}<details class="related"><summary>{{ "Groups" if kind == "person" else "People in this group" }} ({{ related | length }})</summary>
 <ul>{% for r in related %}<li>{% if r.href %}<a href="{{ r.href }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</li>{% endfor %}</ul></details>
@@ -139,7 +139,7 @@
 </article>
 {% endif %}{% endfor %}</div>
 {% endfor %}</section>
-{% endfor %}<p class="end note" id="end">The latest: {{ last }}. <a href="#top">Back to the top</a></p>
+{% endfor %}<p class="end note" id="end">{% if last %}The latest: {{ last }}. {% endif %}<a href="#top">Back to the top</a></p>
 {% if undated %}<section class="undated-docs" aria-label="Items without a date"><h2 class="year-title">No date <span class="count">{{ undated | sum(attribute="n") }}</span></h2>
 {% for e in undated %}<article class="entry received k-document" data-source="{{ e.slug or 'pdf' }}" data-date=""{% if e.n > 1 %} data-items="{{ e.n }}"{% endif %}><div class="meta"><span class="badge s-{{ 'documents' if (e.slug or 'pdf') == 'pdf' else e.slug }}">{{ e.source or 'PDF' }}</span><span class="note">{{ e.note }}</span></div><div class="body"><a class="out" href="{{ e.href }}">{{ e.label }}</a></div></article>
 {% endfor %}</section>{% endif %}

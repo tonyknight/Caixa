@@ -5,23 +5,24 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 from PIL import Image
 
 
-def tagged(folder: Path, *photos: tuple[str, Sequence[str], Sequence[str]]) -> Path:
+def tagged(folder: Path, *photos: Sequence[Any]) -> Path:
     """`(file name, the people in it, its nested tags)` for each photo; the folder they are in. Each is a
-    picture of its own, taken on a day of its own."""
+    picture of its own, taken on a day of its own, or on the one that stands fourth (`2023:07:04`; "" for none)."""
     folder.mkdir(parents=True, exist_ok=True)
     said = []
-    for name, people, tags in photos:
+    for name, people, tags, *day in photos:
         shade = sum(name.encode()) * 7919 % (1 << 24)
         Image.new("RGB", (96, 64), (shade >> 16, shade >> 8 & 255, shade & 255)).save(folder / name)
+        date = day[0] if day else f"2023:07:{shade % 28 + 1:02}"
         said.append({
             "SourceFile": str(folder / name), "XMP-iptcExt:PersonInImage": list(people),
             "XMP-lr:HierarchicalSubject": list(tags),
-            "ExifIFD:DateTimeOriginal": f"2023:07:{shade % 28 + 1:02} 10:{shade % 60:02}:00",
+            **({"ExifIFD:DateTimeOriginal": f"{date} 10:{shade % 60:02}:00"} if date else {}),
         })  # fmt: skip
     listed = folder / "said.json"
     listed.write_text(json.dumps(said), encoding="utf-8")

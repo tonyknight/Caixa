@@ -115,4 +115,28 @@ run('the photo gallery, in a browser', () => {
     expect(names).toContain('Rosa')
     expect(names).toContain('Rosa Maria')
   }, 90_000)
+
+  it("shows someone's photos on their page, which lead to the gallery and back", async () => {
+    await open(async (page, wrong) => {
+      const latest = page.locator('.pictures')
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.pictures img')].filter(one => one.naturalWidth > 0).length > 5)
+      await shot(page, 'person')
+      const all = await page.locator('.filter-row .count').textContent()
+      expect(all).toMatch(/^All 1[0-9] items$/)
+      // A year shows that year's alone.
+      await page.locator('.bar [data-year]').first().click()
+      expect(await page.locator('.filter-row .count').textContent()).not.toBe(all)
+      await page.locator('.bar .reset').click()
+      await page.locator('main .entry[data-source="photos"] a').last().click()
+      await page.waitForFunction(() => /^person:"Ana Silva" date:\d{4}-\d\d-\d\d$/.test((window as any).qfoto?.gallery?.state.q))
+      await page.locator('.photo img').first().waitFor()
+      await page.goBack()
+      await latest.locator('.row a').first().click()
+      await page.waitForFunction(() => (document.querySelector<HTMLImageElement>('.detail img')?.naturalWidth ?? 0) > 0)
+      await page.goto(page.url().split('#')[0] + '#q=person:%22Ana+Silva%22')
+      await page.locator('a[href*="People/Ana%20Silva/"]').first().click()
+      await latest.waitFor()
+      expect(wrong).toEqual([])
+    }, 'People/Ana%20Silva/Ana%20Silva.html')
+  }, 90_000)
 })

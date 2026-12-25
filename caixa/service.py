@@ -1357,15 +1357,19 @@ class Service:
             aware.refresh(box, progress, scope)
 
     def _index_follows_photos(self, box: Box, progress: Callable[[Progress], None]) -> None:
-        """After an import of photos: the gallery leads back to the box, and the box's index (with the
-        left bar the other pages carry) says how many photos there are."""
+        """After an import of photos: whoever is in them is an identity, with a page that shows them, the
+        box's index says how many photos there are, and the gallery leads back to all of these."""
         from caixa.documents.pages import small_index
         from caixa.documents.view import chattrs_index
+
         people_in_photos.take(box)
         people_in_photos.write(box)
         if chattrs_index(box):
+            waiting = box.pending()  # (changes to people that wait to be drawn are drawn with them)
             for aware in self._people_aware():
-                aware.refresh(box, progress, "index")
+                aware.refresh(box, progress, "pages")
+            box.take_pending(waiting)
+            people_in_photos.write(box)  # (their pages are there now, to be led to)
         else:
             small_index(box)
 
