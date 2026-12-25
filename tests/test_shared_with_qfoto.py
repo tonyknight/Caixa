@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
-SAME = ("words.py", "files.py", "log.py", "lock.py")
+SAME = ("words.py", "files.py", "log.py", "lock.py", "database.py")
 
 
 def as_qaudio(text: str) -> str:
