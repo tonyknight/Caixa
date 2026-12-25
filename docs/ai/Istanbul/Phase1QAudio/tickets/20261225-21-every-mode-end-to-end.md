@@ -3,10 +3,10 @@ id: 20261225-21-every-mode-end-to-end
 title: Every mode, end to end
 type: feature
 priority: medium
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -20,9 +20,9 @@ From the folder and served, light and dark, by keyboard, with a screen reader's 
 
 ## Acceptance criteria
 
-- [ ] The whole way, from an import to a playlist, is walked in each mode.
-- [ ] Every control has a name, a visible focus and enough contrast.
-- [ ] Nothing is asked of anyone from the page.
+- [x] The whole way, from an import to a playlist, is walked in each mode.
+- [x] Every control has a name, a visible focus and enough contrast.
+- [x] Nothing is asked of anyone from the page.
 
 ## Context
 
@@ -34,7 +34,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 ### T01: Without a mouse, by day and by night
@@ -56,6 +56,15 @@ Current task:
 - [x] done
 
 ## Completion report
+
+- **Outcome:** The whole way, from the import by command to a playlist, is walked by a test from the folder, served, and served read-only, by day and by night, from a telephone to a large screen; nothing is cut off, goes wrong, or is asked of anywhere else. Every control has a name, text stands out by 4.5 to 1 and more, and all of it can be done with the keys alone. The page is as fast as it was, and a scan with 5,000 texts takes a second.
+- **Files:** new `tests/browser/access.test.mjs`, `tests/browser/modes.test.mjs`; `page.css`, `bar.js`.
+- **Errors:** Found and corrected: with the queue open, an upright tablet had no room left for the page (the queue lies over it now); Previous and Next could be pressed with nothing playing; letters on half of the coloured tiles, a marked line of a menu, "not" in a search and the queue's title stood out too little.
+- **Verify:** All 20 browser files and the page's unit tests passed, Python suite 595 passed, mypy clean (68 files). Speed measured three times, the middle one inside every limit of R4.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Each acceptance criterion has a test that walks it. Minor: Firefox and Safari are not here to be tried; the testing guide of ticket 22 lists what to try there by hand, the exact joins above all. Minor: one speed value of one run in three was above its limit on the computer that is made six times slower.
 
 ## Notes
 
