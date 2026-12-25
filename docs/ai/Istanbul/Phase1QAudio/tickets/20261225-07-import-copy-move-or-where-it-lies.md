@@ -3,10 +3,10 @@ id: 20261225-07-import-copy-move-or-where-it-lies
 title: 'Import: copy, move, or where it lies'
 type: feature
 priority: high
-status: in-progress
+status: done
 created: 2026-12-25
 updated: 2026-12-25
-closed:
+closed: 2026-12-25
 notes: ''
 parent:
 depends_on:
@@ -19,11 +19,11 @@ Taking folders of audio into a vault, safely.
 
 ## Acceptance criteria
 
-- [ ] The small family gives exactly the folders, names and rows expected, for music and for spoken word.
-- [ ] Nothing in the source changes when copying; when moving, an original goes only after its copy was checked and recorded.
-- [ ] A folder used where it lies has no audio file moved, renamed or changed.
-- [ ] Stopped at each step and run again, it ends as if it had not been stopped; run twice, it takes in nothing.
-- [ ] The summary is plain, and does not mention what is not audio.
+- [x] The small family gives exactly the folders, names and rows expected, for music and for spoken word.
+- [x] Nothing in the source changes when copying; when moving, an original goes only after its copy was checked and recorded.
+- [x] A folder used where it lies has no audio file moved, renamed or changed.
+- [x] Stopped at each step and run again, it ends as if it had not been stopped; run twice, it takes in nothing.
+- [x] The summary is plain, and does not mention what is not audio.
 
 ## Context
 
@@ -35,7 +35,7 @@ See the implementation plan.
 
 ## Implementation plan
 
-Status: in-progress
+Status: done
 Current task:
 
 An import first looks and plans, then writes. It reads the tags of every file, judges each album as a whole and gives every file its place; then workers copy and check, and one thread names, records and, in a move, removes.
@@ -75,6 +75,15 @@ Verify: as T01
 - [x] done
 
 ## Completion report
+
+- **Outcome:** `qaudio import` copies or moves audio into a vault, or takes a folder in where it lies; `qaudio scan` finds what was changed by hand. Every file is read and placed before anything is written. 6,000 songs (17 GB) came in within a minute on 4 cores.
+- **Files:** `parallel.py`, `helper.py`, `naming.py`, `everyone.py`, `filing.py`, `rows.py`, `source.py`, `reading.py`, `importer.py`, `scan.py`, `telling.py`, `cli.py`, `data/schema/1.sql` (`sound_bytes`), the Schema and Rules documents, their tests.
+- **Errors:** A recording that was missing and came again was named as if its own old path were taken; an answer to Ctrl-C given in the last moment of the reading was not heeded. Both corrected, with tests.
+- **Verify:** `pytest tests` 265 passed; `mypy` without complaint.
+
+## Review
+
+2026-12-25. **Verdict: minors only.** Killed at eight different steps, in copies and moves, and run again, the vault is the same as if nothing had happened. The scan is already most of what ticket 10 needs, as a folder used where it lies is taken in by it. Minor: whoever moves files that differ only in their tags from ones the vault has keeps those originals, as intended, and is told so in the log only.
 
 ## Notes
 
