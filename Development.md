@@ -889,7 +889,7 @@ that opens with nothing running. Old radio shows and other spoken word need near
 - **Photos in the box** (`Istanbul/Phase1-QfotoIntegration`, 2026-12-25) is built on
   `2026-Istanbul/Phase1-QfotoIntegration`, branched from qfoto's, and merged into `working` (2026-12-25). How its full run went is in its
   completion report.
-- **qaudio** (`Istanbul/Phase1QAudio`, 2026-12-25) is built on `2026-Istanbul/Phase1QAudio`, branched from `working`. How its full run
+- **qaudio** (`Istanbul/Phase1QAudio`, 2026-12-25) is built on `2026-Istanbul/Phase1QAudio` and merged into `working` (2026-12-25). How its full run
   went is in its completion report; what to try by hand is in its
   [testing guide](<docs/ai/Istanbul/Phase1QAudio/(2026-12-25) Phase1QAudio Testing guide.md>).
 - **Not yet tried on real data**: qaudio, with real music, real radio shows and the real sources; photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
