@@ -1,9 +1,10 @@
 // How fast the page is with a very large vault, on a fast computer and on one six times slower.
 //
-//   node tests/speed/measure.mjs <vault> [--json]
+//   node tests/speed/measure.mjs <vault> [--json] [--once]
 //
 // Make the vault first: python tests/large_vault.py <folder>
-// It fails when a target of the Requirements (R4) is missed. The numbers are the middle of three tries.
+// It fails when a target of the Requirements (R4) is missed. The numbers are the middle of three tries,
+// or, with --once, those of one.
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,6 +15,11 @@ const TARGETS = {
   "Everything read": null, // told, without a target
   "The list after a change of the query": [100, 300],
   "The same, the longest of eight": null, // the first word, when it is typed before all is ready
+  "What is suggested after a key": [100, 300],
+  "The songs in another order": [100, 300],
+  "The same by title, the first time": null,
+  "The genres, and the decades": [100, 300],
+  "A choice in the three columns": [100, 300],
   "An artist's page": [100, 300],
   "An album's page": [100, 300],
   "The sound after a click on a song": [200, 500],
@@ -46,6 +52,24 @@ async function go(addresses) {
     await new Promise((done) => setTimeout(done, 60));
   }
   return took;
+}
+
+/** Types into the search box, and says how long each key took until its suggestions were drawn. */
+async function type(text) {
+  const input = document.querySelector(".search input");
+  input.focus();
+  const took = [];
+  for (let k = 1; k <= text.length; k++) {
+    const from = performance.now();
+    input.value = text.slice(0, k);
+    input.setSelectionRange(k, k);
+    input.dispatchEvent(new Event("input"));
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    took.push(performance.now() - from);
+  }
+  input.value = "";
+  input.blur();
+  return Math.max(...took);
 }
 
 /** Scrolls the page steadily, about 3,600 pixels a second, and says how long the longest frame took. */
@@ -111,7 +135,16 @@ async function once(slow) {
     "An artist's page": Math.max(...(await page.evaluate(go, artists))),
     "An album's page": Math.max(...(await page.evaluate(go, albums))),
   };
-  await page.mouse.click(700, 400); // (browsers want one before there is sound)
+  await page.evaluate(go, ["#view=songs"]);
+  result["What is suggested after a key"] = Math.max(await page.evaluate(type, "ember lan"), await page.evaluate(type, "genre:ja"));
+  [result["The same by title, the first time"]] = await page.evaluate(go, ["#view=songs&sort=title"]);
+  result["The songs in another order"] = Math.max(...(await page.evaluate(go, ["#view=songs&sort=-year", "#view=songs&sort=album", "#view=songs&sort=-title"])));
+  result["The genres, and the decades"] = Math.max(...(await page.evaluate(go, ["#view=genres", "#view=decades"])));
+  await page.evaluate(go, ["#view=songs"]);
+  await page.evaluate(() => qaudio.page.toggleColumns());
+  result["A choice in the three columns"] = Math.max(...(await page.evaluate(go, ["#view=songs&q=genre:Jazz", "#view=songs&q=genre:Folk,Jazz", "#view=songs&q=year:1975"])));
+  await page.evaluate(() => qaudio.page.toggleColumns());
+  await page.mouse.click(700, 500); // (browsers want one before there is sound)
   result["The sound after a click on a song"] = await page.evaluate(sound);
   await page.evaluate(go, ["#view=songs"]);
   result["Longest pause while scrolling songs"] = await page.evaluate(scroll);
@@ -181,7 +214,7 @@ async function silence(slow) {
 const results = {};
 for (const slow of [1, 6]) {
   const tries = [];
-  for (let k = 0; k < 3; k++) tries.push(await once(slow));
+  for (let k = 0; k < (process.argv.includes("--once") ? 1 : 3); k++) tries.push(await once(slow));
   const silences = await Promise.all(tries.map(() => silence(slow))); // (at once: they mostly wait)
   tries.forEach((one, k) => (one["Silence between two songs"] = silences[k]));
   for (const name of Object.keys(TARGETS)) (results[name] ??= []).push(middleOf(tries.map((one) => one[name])));

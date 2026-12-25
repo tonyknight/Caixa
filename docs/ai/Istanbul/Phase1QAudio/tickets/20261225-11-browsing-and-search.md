@@ -36,7 +36,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 Status: in-progress
 Current task: T01
@@ -81,7 +81,7 @@ Files: `suggest.js`, `box.js`, `page.js`, `page.css`, `tests/page/suggest.test.m
 
 Verify: as T01, and as T02
 
-- [ ] done
+- [x] done
 
 ## Completion report
 
