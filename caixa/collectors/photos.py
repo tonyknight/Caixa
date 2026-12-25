@@ -100,7 +100,8 @@ class Steps:
         self._stop: Optional[BaseException] = None
 
     def __call__(self, done: int, total: int, name: str) -> None:
-        if len(self._stages) > 1 and (done < self._last[0] or total != self._last[1] != 0):
+        begun = self._last != (0, 0)
+        if begun and len(self._stages) > 1 and (done <= self._last[0] or total != self._last[1]):
             self._stages.pop(0)
         self._last = (done, total)
         stage, words = self._stages[0]

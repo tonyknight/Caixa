@@ -425,7 +425,10 @@ class Service:
 
     @method("box.status")
     def box_status(self) -> dict[str, Any]:
-        return self._require_box().status(read_only=self.read_only)
+        from caixa.photos import upkeep
+
+        box = self._require_box()
+        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box)}
 
     # --- Finding out what is wrong ----------------------------------------------------------
 
@@ -661,6 +664,29 @@ class Service:
         with self._albums:  # one at a time: qfoto takes a library for itself while it changes it
             status, said = commands.change_albums(photos.root(box), json.dumps(asked).encode("utf-8"))
         return {"status": status, "answer": said}
+
+    def _look_after_photos(self, job: str) -> dict[str, Any]:
+        box = self._require_box()
+        if not photos.there(box):
+            raise ServiceError("not_found", "This box has no photos yet.")
+        requirements.check("look after the photos", ["qfoto"])
+        return self._enqueue(job, None, None, {})
+
+    @method("photos.scan", write=True)
+    def photos_scan(self) -> dict[str, Any]:
+        """Bring the photo library in step with its files, as a job: after changes made in another
+        program, or by hand in the folder `Photos` (D8)."""
+        return self._look_after_photos("photos-scan")
+
+    @method("photos.rebuild", write=True)
+    def photos_rebuild(self) -> dict[str, Any]:
+        """Read every photo again and make the photo database anew, as a job. No photo is changed."""
+        return self._look_after_photos("photos-rebuild")
+
+    @method("photos.maps", write=True)
+    def photos_maps(self) -> dict[str, Any]:
+        """Download the street maps of where the photos were taken again, as a job."""
+        return self._look_after_photos("photos-maps")
 
     @method("browse.file")
     def browse_file(self, path: str) -> dict[str, Any]:
@@ -1177,6 +1203,13 @@ class Service:
 
             done["pages"] = len(draw_documents(box).written)
             return done
+        if job["kind"] in ("photos-scan", "photos-rebuild", "photos-maps"):
+            from caixa.photos import upkeep
+
+            found = upkeep.run(box, job["kind"], progress)
+            if job["kind"] != "photos-maps":
+                self._index_follows_photos(box, progress)
+            return found
         if job["kind"] == "mail-import":
             imported = self._mail_import(box, job, progress)
             undo.note_moves(box, imported.pop("moved", []))
