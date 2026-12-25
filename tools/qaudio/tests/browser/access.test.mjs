@@ -94,8 +94,8 @@ const VIEWS = {
   "an artist": [MUSIC, async (page) => (await page.locator(".side a", { hasText: "Artists" }).first().click(), await page.locator(".tile").first().click(), page.locator("header.about").waitFor())],
   "an album": [`${MUSIC}&view=albums`, async (page) => (await page.locator(".tile").first().click(), page.locator("header.about").waitFor())],
   "suggestions": [MUSIC, (page) => type(page, "a")],
-  "a query": [`${MUSIC}&q=year:1990-2005+-genre:folk`],
-  "a query that cannot be read": [MUSIC, (page) => type(page, "year:x ")],
+  "a query": [`${MUSIC}&q=year:1990..2005+-genre:folk`],
+  "a query that cannot be read": [MUSIC, async (page) => (await type(page, "year:x"), await page.keyboard.press("Enter"), page.locator(".search .wrong").waitFor())],
   "nothing found": [`${MUSIC}&q=zzzz`],
   "to check": [`${MUSIC}&view=check`, (page) => page.locator(".which").first().waitFor()],
   "everything about a song": [`${MUSIC}&view=songs`, async (page) => {
@@ -287,8 +287,9 @@ test("a whole visit with the keys alone", async () => {
   await page.locator("header.about").waitFor();
   // Their songs: go to the third, choose two, play them.
   await page.keyboard.press("/");
-  await page.keyboard.type("year:1960- ");
-  await press("Escape");
+  await page.keyboard.type("year:1960..");
+  await press("Enter");
+  await page.waitForFunction(() => qaudio.page.state.q === "year:1960..");
   await page.locator(".list").first().waitFor();
   await page.evaluate(() => document.activeElement.blur());
   for (let k = 0; k < 150 && !(await page.evaluate(() => document.activeElement.matches(".list"))); k++) await press("Tab");

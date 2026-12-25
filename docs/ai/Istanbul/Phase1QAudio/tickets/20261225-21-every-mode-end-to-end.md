@@ -47,7 +47,7 @@ Current task: T01
 - Files: `tests/browser/modes.test.mjs` (new); the page where it finds something.
 - `qaudio import` of the made-up music and radio into two vaults of a library, then artist, album, playing, search, three columns, a show, the queue and a playlist: from the folder, served, and served read-only, by day and by night, at the widths of small laptops, a large screen, a tablet and a telephone. Nothing is cut off, nothing goes wrong, and nothing is asked of anywhere else. Without scripts the page says what the folder is and how it is arranged.
 - Verify: `node --test tests/browser/modes.test.mjs`
-- [ ] done
+- [x] done
 
 ### T03: Fast still
 - Files: `tests/speed/measure.mjs`, and what turns out slow; Requirements R4 has the limits.
