@@ -150,13 +150,12 @@
     }
 
     played(value, bytes) {
-      const { store } = this;
-      this.days(value, store.last.map((at) => at && qaudio.dayOf(at)), bytes);
-      const { from, to } = qaudio.query.days(value);
-      for (let k = 0; k < store.before.length; k += 2) {
-        const day = qaudio.dayOf(store.before[k + 1]);
-        if (day >= from && day <= to) bytes[store.before[k]] = 1;
-      }
+      const { last, before } = this.store;
+      const said = qaudio.query.days(value);
+      const from = said.from ? qaudio.dawn(said.from) : 1;
+      const end = said.to === Infinity ? Infinity : qaudio.dawn(said.to + 1);
+      for (let row = 0; row < bytes.length; row++) if (last[row] >= from && last[row] && last[row] < end) bytes[row] = 1;
+      for (let k = 0; k < before.length; k += 2) if (before[k + 1] >= from && before[k + 1] < end) bytes[before[k]] = 1;
     }
 
     plays(value, bytes) {

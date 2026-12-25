@@ -150,7 +150,9 @@ h1, h2, p { margin: 0; }
 .song:hover .first .said { opacity: 0; }
 .heading { height: 40px; padding: .9rem .8rem 0; color: var(--quiet); font-weight: 600; }
 
-.stars { color: var(--link); letter-spacing: .05em; }
+.given { color: var(--link); letter-spacing: .05em; }
+
+.beneath { margin: -.5rem 0 .8rem; }
 
 /* Playlists. */
 .note { max-width: 44rem; margin: .1rem 0 .4rem; white-space: pre-line; }
@@ -234,7 +236,7 @@ h1, h2, p { margin: 0; }
 .suggestions:not([hidden]) ~ .wrong { display: none; }
 
 .jumps { grid-area: letters; display: flex; flex-direction: column; justify-content: center; padding: .4rem .35rem; }
-.jumps button { flex: 0 1 1.35rem; min-height: 0; width: 1.5rem; padding: 0; border: 0; border-radius: .3rem; background: none; color: var(--quiet); font-size: .74rem; font-weight: 600; line-height: 1; cursor: pointer; }
+.jumps button { flex: 0 1 1.35rem; min-height: 0; min-width: 1.5rem; padding: 0 .15rem; border: 0; border-radius: .3rem; background: none; color: var(--quiet); font-size: .74rem; font-weight: 600; line-height: 1; cursor: pointer; }
 .jumps button:hover { background: var(--over); color: var(--link); }
 
 .player { grid-area: player; display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 1.5fr) minmax(0, 1fr); align-items: center; gap: 1.2rem; padding: .55rem 1.1rem; background: var(--card); border-top: 1px solid var(--line); min-height: 4.9rem; }

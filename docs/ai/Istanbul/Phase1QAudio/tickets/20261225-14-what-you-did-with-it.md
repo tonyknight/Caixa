@@ -34,7 +34,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 `qaudio history <file> --to <vault>` reads the library file that Apple Music and iTunes export. Each song of it is matched by where its file was (as the import log has it, or the vault itself), if title or length agree; else by title and artist, if album or length agree. When it was added, how often it was played, when last, and its stars are kept by the recording's fingerprint in `cx_listening` and in `listening.json`, so a rebuild loses nothing. Its playlists become files in `Playlists/`. The page gets it in small pieces of its own (`listening/<n>.js`), as a play changes them often, and shows it in lists, in the query, year by year, on the artist's page and on the first page.
 
@@ -60,7 +60,7 @@ Current task: T01
 
 - Files: `page/values.js`, `views.js`, `page.js`, `page.css`, `tests/page/listening.test.mjs`, `tests/browser/years.test.mjs`
 - Verify: `node --test 'tests/page/*.test.mjs' 'tests/browser/*.test.mjs'`
-- [ ] done
+- [x] done
 
 ## Completion report
 

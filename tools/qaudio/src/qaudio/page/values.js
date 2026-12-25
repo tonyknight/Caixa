@@ -23,10 +23,10 @@
   const listed = (many, texts, rank) =>
     Array.from(qaudio.Store.by(Uint32Array.from(many.keys()).filter((one) => many[one]), rank, rank.length), (place) => ({ place, value: texts[place], count: many[place] }));
 
-  /** How many recordings each year has: `of(row)` is a day. */
-  function byYear(rows, of) {
+  /** How many recordings each year has: `days` has a day for each, as 19420617, or 0. */
+  function byYear(rows, days) {
     const many = new Uint32Array(10000);
-    for (const row of rows) many[Math.floor(of(row) / 10000)]++;
+    for (const row of rows) many[Math.floor(days[row] / 10000)]++;
     return Array.from(many, (count, year) => ({ value: String(year), count })).filter((one, year) => year && one.count);
   }
 
@@ -59,9 +59,18 @@
       return store.kinds.list.map((value, place) => ({ value, count: many[place] })).filter((one) => one.count).sort((a, b) => b.count - a.count);
     },
 
-    year: (store, rows) => byYear(rows, (row) => store.date[row]),
-    added: (store, rows) => byYear(rows, (row) => store.added[row]),
-    played: (store, rows) => byYear(rows, (row) => store.last[row] && qaudio.dayOf(store.last[row])),
+    year: (store, rows) => byYear(rows, store.date),
+    added: (store, rows) => byYear(rows, store.added),
+    played(store, rows) {
+      const begins = Array.from({ length: 200 }, (_, k) => qaudio.dawn((2000 + k) * 10000 + 101));
+      const year = (minute) => {
+        let k = Math.floor(minute / 525960); // (a year has so many minutes; it is that one, or the next)
+        if (begins[k + 1] <= minute) k++;
+        else if (begins[k] > minute) k--;
+        return (2000 + k) * 10000;
+      };
+      return byYear(rows, Int32Array.from(store.last, (at) => at && year(at)));
+    },
   };
 
   /** What there is of a field among these recordings, with how many have each. */
@@ -92,6 +101,48 @@
       if (cover) each(row, put);
     }
     return covers;
+  };
+
+  /** The recordings by the year they were added, the newest year first: `{ year, rows, plays, albums }`, the albums as
+   * `{ album, count, plays }`, those that were played most first. */
+  qaudio.yearsAdded = (store, rows) => {
+    const years = new Map();
+    for (const row of rows) {
+      const year = Math.floor(store.added[row] / 10000);
+      const one = years.get(year) ?? years.set(year, { year, rows: [], plays: 0, albums: new Map() }).get(year);
+      one.rows.push(row);
+      one.plays += store.plays[row];
+      const album = store.album[row];
+      if (album < 0) continue;
+      const its = one.albums.get(album) ?? one.albums.set(album, { album, count: 0, plays: 0 }).get(album);
+      its.count++;
+      its.plays += store.plays[row];
+    }
+    return [...years.values()].sort((a, b) => b.year - a.year).map((one) => ({ ...one, albums: [...one.albums.values()].sort((a, b) => b.plays - a.plays || b.count - a.count) }));
+  };
+
+  /** How often each album was played. */
+  qaudio.playsOf = (store) => {
+    const plays = new Uint32Array(store.albums.count);
+    for (let row = 0; row < store.count; row++) if (store.album[row] >= 0) plays[store.album[row]] += store.plays[row];
+    return plays;
+  };
+
+  /** The recordings that were played most, at most so many. */
+  qaudio.most = (store, rows, many) => Uint32Array.from(Array.from(rows).filter((row) => store.plays[row]).sort((a, b) => store.plays[b] - store.plays[a]).slice(0, many));
+
+  /** What was played lately, the latest first: `{ album }`, or `{ row }` for a recording without one. */
+  qaudio.lately = (store, many = 40) => {
+    const { album, last } = store;
+    const latest = new Uint32Array(store.albums.count);
+    const found = [];
+    for (let row = 0; row < store.count; row++) {
+      if (!last[row]) continue;
+      if (album[row] < 0) found.push({ row, at: last[row] });
+      else if (last[row] > latest[album[row]]) latest[album[row]] = last[row];
+    }
+    latest.forEach((at, album) => at && found.push({ album, at }));
+    return found.sort((a, b) => b.at - a.at).slice(0, many);
   };
 
   /** The albums that came into the vault after its first day, the newest first. */

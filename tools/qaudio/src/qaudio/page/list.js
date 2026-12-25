@@ -23,7 +23,7 @@
     stars: { title: "Stars", wide: "4.6rem", least: 860, told: true, cell: (store, row) => stars(store.stars[row]) },
   };
 
-  const stars = (many) => many > 0 && make("span.stars", { role: "img", "aria-label": `${many} of 5 stars` }, "★".repeat(Math.floor(many)) + (many % 1 ? "½" : ""));
+  const stars = (many) => many > 0 && make("span.given", { role: "img", "aria-label": `${many} of 5 stars` }, "★".repeat(Math.floor(many)) + (many % 1 ? "½" : ""));
 
   class List {
     /** `rows`: the recordings of `store`. `headings`: a Map of a place in `rows` -> what stands above it.

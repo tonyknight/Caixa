@@ -71,10 +71,10 @@ test("one song or several, next or last", async () => {
   await menu(page, "Play next");
   assert.deepEqual(await queue(page), [a, x, b, c]);
   await page.getByText(`“${x}” next`).waitFor();
-  await song(6).click();
-  await song(7).click({ modifiers: ["Shift"] });
+  await song(6).locator(".cell.length").click();
+  await song(7).locator(".cell.length").click({ modifiers: ["Shift"] });
   assert.equal(await page.locator(".song.chosen").count(), 2);
-  await song(6).click({ button: "right", position: { x: 300, y: 10 } });
+  await song(6).locator(".cell.length").click({ button: "right" });
   await menu(page, "Play last");
   assert.deepEqual(await queue(page), [a, x, b, c, y, z]);
 
@@ -100,7 +100,7 @@ test("the menu goes away by itself, and shows a song on its album", async () => 
   const page = await made.open("#view=songs");
   const [title] = await titles(page, 3, 4);
   for (const away of [() => page.keyboard.press("Escape"), () => page.mouse.click(700, 20)]) {
-    await page.locator(".rows .song").nth(3).click({ button: "right" });
+    await page.locator(".rows .song").nth(3).click({ button: "right", position: { x: 200, y: 10 } });
     await page.locator(".menu").waitFor();
     await away();
     assert.equal(await page.locator(".menu").count(), 0);

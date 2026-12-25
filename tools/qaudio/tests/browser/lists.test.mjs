@@ -56,15 +56,15 @@ test("a playlist of the vault: on the left, as a page, and with what is not here
 
 test("made from songs, ordered, and saved as a file that the vault then has", async () => {
   const page = await made.open("#view=songs");
-  await song(page, 0).click();
-  await song(page, 3).click({ modifiers: ["Shift"] });
-  await song(page, 1).click({ button: "right", position: { x: 300, y: 10 } });
+  await song(page, 0).locator(".cell.length").click();
+  await song(page, 3).locator(".cell.length").click({ modifiers: ["Shift"] });
+  await song(page, 1).locator(".cell.length").click({ button: "right" });
   await menu(page, "Add to a playlist …");
   await menu(page, "New playlist …");
   await ask(page, { Name: "Harbour" }, "Save");
   await page.getByText("“Harbour” is a playlist now.").waitFor();
   assert.deepEqual(await side(page), ["Boat", "Harbour"]);
-  await song(page, 6).click({ button: "right", position: { x: 300, y: 10 } });
+  await song(page, 6).locator(".cell.length").click({ button: "right" });
   await menu(page, "Add to a playlist …");
   await menu(page, "Harbour");
   await page.locator(".side").getByText("Harbour").click();

@@ -171,7 +171,7 @@ def fill(
                         (count, "composer", 1, writer, people[writer - 1], None)
                     )
                 played = int(chance.paretovariate(0.9)) - 1 if track % 4 else 0
-                last = f"{max(bought, 2026 - int(chance.expovariate(0.4)))}-{chance.randint(1, 12):02}-{chance.randint(1, 28):02}T{chance.randint(0, 23):02}:15:00Z"
+                last = f"{max(bought, 2025 - int(chance.expovariate(0.4)))}-{chance.randint(1, 12):02}-{chance.randint(1, 28):02}T{chance.randint(0, 23):02}:15:00Z"
                 rows["cx_listening"].append(
                     (fingerprint, f"{bought}-{1 + release % 12:02}-{1 + release % 28:02}T10:00:00Z", min(played, 400),
                      last if played else None, count % 6 or None if count % 7 == 0 else None, None, None, None)

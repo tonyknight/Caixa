@@ -130,13 +130,16 @@
     /** Whether the vault has any of a field. */
     has(field) {
       if (typeof this.search[field] !== "function") return false;
-      return ["title", "date", "length", "missing"].includes(field) || this.all(field).length > 0;
+      const { told, said } = this.store;
+      if (field === "heard") return told.has("heard") || said.centre === "show";
+      if (["plays", "stars", "played"].includes(field)) return told.has(field === "played" ? "last" : field);
+      return ["title", "date", "added", "length", "missing"].includes(field) || this.all(field).length > 0;
     }
 
     /** The values of a field with a word that begins as typed: those that begin so first, then those
      * that most have. */
     values(field, text) {
-      if (!Object.hasOwn(qaudio.FIELDS, field) || typeof this.search[field] !== "function") return [];
+      if (!Object.hasOwn(qaudio.FIELDS, field) || !this.has(field)) return [];
       const wanted = qaudio.words(text);
       const found = [];
       for (const one of this.all(field)) {
@@ -161,7 +164,6 @@
         return [...decades, ...years];
       }
       if (SOME[field]) {
-        if (!store.told.has(field) && !(field === "heard" && store.said.centre === "show")) return [];
         const many = (value) => this.search.part({ field, values: [value], not: false, exact: [false] }).reduce((all, one) => all + one, 0);
         return SOME[field].map(([value, about]) => ({ value, about, count: many(value) })).filter(({ count }) => count);
       }

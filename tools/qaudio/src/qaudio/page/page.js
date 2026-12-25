@@ -5,6 +5,7 @@
   const { qaudio } = root;
   const { make } = qaudio;
   const KEPT = 2000; // songs of the queue that are remembered until the next visit
+  const REMEMBERED = 100; // songs that were played lately
   const TRIES = 3; // files that cannot be played, one after another, before it stops
 
   class Page {
@@ -59,7 +60,7 @@
       this.steps = root.history.state?.steps ?? 0;
       if (!root.history.state) root.history.replaceState({ steps: 0 }, "");
       this.setVolume(this.volume);
-      setInterval(() => this.player.playing && this.bar.update(), 250);
+      setInterval(() => this.player.playing && (this.bar.update(), this.listen()), 250);
       setInterval(() => this.player.playing && this.keepPlace(), 5000);
       root.addEventListener("pagehide", () => this.keepPlace());
       qaudio.keys(this);
@@ -71,13 +72,14 @@
     async read() {
       const { said, store } = this;
       const at = (name, mark) => `${store.base}.qaudio/page/data/${name}.js?${mark}`;
+      const first = [qaudio.load(at("names", said.names)), qaudio.load(at("albums", said.albums))];
       const lists = qaudio.load(at("playlists", said.playlists));
       lists.catch(() => {});
       const listening = said.listening.map(([number, mark]) => [number, qaudio.load(at(`listening/${number}`, mark))]);
       for (const [, piece] of listening) piece.catch(() => {});
       const pieces = said.songs.map(([number, mark]) => qaudio.load(at(`songs/${number}`, mark)));
       for (const piece of pieces) piece.catch(() => {}); // (told of below, when it is its turn)
-      const [names, albums] = await Promise.all([qaudio.load(at("names", said.names)), qaudio.load(at("albums", said.albums))]);
+      const [names, albums] = await Promise.all(first);
       store.setNames(names);
       store.setAlbums(albums);
       this.follow();
@@ -93,6 +95,7 @@
       this.showLists();
       this.box.suggestions = new qaudio.Suggestions(this.search);
       this.restore();
+      this.remind();
       this.follow(true);
       // (not by title: that takes a fifth of a second at once, and is done for whoever asks for it)
       const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
@@ -336,12 +339,38 @@
 
     /** Another one plays: say so everywhere. */
     shown() {
+      Object.assign(this, { listened: 0, counted: false });
       this.bar.show(this.current);
       this.media.said();
       for (const block of this.blocks) block.marked?.();
       this.coming.show(true);
       this.keepQueue();
       this.update();
+    }
+
+    /** What is heard to its half, or for four minutes, was played. From a folder a page can write nothing down: this browser
+     * remembers it, for the first page. */
+    listen() {
+      const { current, player } = this;
+      const now = performance.now() / 1000;
+      if (current && !player.audio.paused) this.listened += Math.min(now - (this.looked ?? now), 5);
+      this.looked = now;
+      if (this.counted || !current || this.listened * player.speed < Math.min(player.length / 2, 240)) return;
+      this.counted = true;
+      const { store, row } = current;
+      store.playedAt(row);
+      this.search.forget("played");
+      const mark = store.mark(row);
+      const before = qaudio.remember(`played ${this.said.vault}`) ?? [];
+      qaudio.remember(`played ${this.said.vault}`, [[mark, store.last[row]], ...before.filter(([one]) => one !== mark)].slice(0, REMEMBERED));
+    }
+
+    /** What this browser remembers of that. */
+    remind() {
+      const kept = qaudio.remember(`played ${this.said.vault}`) ?? [];
+      const { store } = this;
+      const rows = store.findAll(kept.map(([mark]) => mark));
+      kept.forEach(([, minute], k) => rows[k] >= 0 && store.playedAt(rows[k], minute));
     }
 
     // --- the queue ---

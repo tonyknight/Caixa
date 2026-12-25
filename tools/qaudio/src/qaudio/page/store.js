@@ -198,6 +198,15 @@
       }
     }
 
+    /** One was played just now, or at that minute. */
+    playedAt(row, minute = qaudio.minutes()) {
+      if (minute <= this.last[row]) return;
+      if (this.last[row]) this.before.push(row, this.last[row]);
+      this.last[row] = minute;
+      this.told.add("last");
+      this.sorts?.delete("played");
+    }
+
     /** All pieces are in: put them in order, and find what belongs together. */
     finish() {
       const { count, names, albums } = this;

@@ -50,3 +50,21 @@ test("suggested with what there is", () => {
   assert.equal(suggestions.for("stars:4", 7)[0].insert, "4.. ");
   assert.deepEqual(new qaudio.Suggestions(new qaudio.Search(storeOf([{ title: "a", artist: "b" }]))).for("plays:", 6), []);
 });
+
+test("by the year they were added, and what was played most", () => {
+  const years = qaudio.yearsAdded(store, store.order);
+  assert.deepEqual(years.map(({ year, rows, plays, albums }) => [year, rows.length, plays, albums.map((one) => [store.albums.title[one.album], one.count, one.plays])]), [[2005, 2, 12, [["Rain", 1, 0]]], [2004, 2, 60, [["Fog", 2, 60]]]]);
+  assert.deepEqual([...qaudio.most(store, store.order, 5)].map((row) => store.title(row)), ["b", "d", "a"]);
+  assert.deepEqual([...qaudio.playsOf(store)], [60, 0]);
+});
+
+test("what was played lately, and what is played now", () => {
+  const lately = () => qaudio.lately(store).map(({ album, row }) => (row === undefined ? store.albums.title[album] : store.title(row)));
+  assert.deepEqual(lately(), ["Fog", "d"]);
+  store.playedAt(2);
+  search.forget("played");
+  assert.deepEqual(lately(), ["Rain", "Fog", "d"]);
+  assert.match(found(`played:${new Date().getFullYear()}`), /c/);
+  store.playedAt(1, 5); // (that was long before)
+  assert.match(found("played:2026"), /b/);
+});

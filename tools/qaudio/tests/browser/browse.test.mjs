@@ -14,18 +14,17 @@ const query = (page) => page.evaluate(() => qaudio.page.state.q);
 /** How many a query finds. */
 const count = (page, text) => page.evaluate((text) => qaudio.page.search.find(qaudio.query.parse(text)).length, text);
 
-test("the first page has everyone, and what is new", async () => {
+test("the first page has everyone, what was played lately, and what is new", async () => {
   const page = await made.open();
   await headed(page, "Music");
   assert.match(await facts(page), /^\d+ artists · \d+ albums · 2,000 songs · /);
-  assert.deepEqual(await page.locator(".middle h2").allTextContents(), ["Artists"]); // nothing came later than all the others
+  assert.deepEqual(await page.locator(".middle h2").allTextContents(), ["Played lately", "New", "Artists"]);
   await page.evaluate(() => {
     const { store } = qaudio.page;
-    for (const row of store.inAlbum.of(7)) store.added[row] += 1;
+    for (const row of store.inAlbum.of(7)) store.added[row] = 20991231;
     qaudio.page.follow(true);
   });
-  assert.deepEqual(await page.locator(".middle h2").allTextContents(), ["New", "Artists"]);
-  assert.equal(await page.locator(".tiles").first().locator(".name").textContent(), await page.evaluate(() => qaudio.page.store.albums.title[7]));
+  assert.equal(await page.getByLabel("New", { exact: true }).locator(".tile").first().locator(".name").textContent(), await page.evaluate(() => qaudio.page.store.albums.title[7]));
   assert.equal(await page.locator(".entry[aria-current]").textContent(), "Home");
 });
 

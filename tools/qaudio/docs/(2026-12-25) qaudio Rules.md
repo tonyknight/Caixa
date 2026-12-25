@@ -232,3 +232,5 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **Its playlists** become files in `Playlists/`, with what is not here. A smart one comes with the songs it had when the library was exported. Each is taken once; one with the name of a playlist that
   is here already is left out, and so is one with nothing on it that is here, until something is.
 - All of it is kept by the fingerprint of the sound, in `listening.json` and `plays/`: a corrected tag, a moved file or a rebuilt database loses nothing.
+- **A song counts as played** when it was heard to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 100 for the first page. The service
+  writes each into `plays/`.
