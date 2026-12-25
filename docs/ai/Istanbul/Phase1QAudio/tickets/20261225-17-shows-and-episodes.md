@@ -56,7 +56,7 @@ The pieces `details/` and `lyrics/`, written since ticket 11, get their place on
 ### T03: The show's page, years, stations and the first page
 - Files: `page/views.js`, `values.js`, `page.css`; `tests/browser/shows.test.mjs`
 - Verify: `node --test tests/browser/shows.test.mjs`
-- [ ] done
+- [x] done
 
 ### T04: Everything about one recording, and `lyrics:`
 - Files: `page/details.js`, `page/search.js`, `page/page.js`, `page.css`; `tests/browser/details.test.mjs`, `tests/page/search.test.mjs`

@@ -110,6 +110,12 @@
       for (const key of this.kept.keys()) if (key.startsWith(`${field}:`)) this.kept.delete(key);
     }
 
+    /** The words of the songs, once they were read. */
+    lyrics(value, bytes) {
+      const words = qaudio.words(value);
+      for (const [row, text] of this.store.lyrics ?? []) if (holds(text, words, false)) bytes[row] = 1;
+    }
+
     playlist(value, bytes) {
       for (const rows of this.lists.of(value)) for (const row of rows) bytes[row] = 1;
     }

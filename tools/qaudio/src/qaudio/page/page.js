@@ -106,6 +106,7 @@
       this.box.suggestions = new qaudio.Suggestions(this.search);
       this.restore();
       this.remind();
+      for (const { query } of this.lists.all) if (query?.includes("lyrics:")) this.wantsLyrics(store, query);
       this.follow(true);
       // (not by title: that takes a fifth of a second at once, and is done for whoever asks for it)
       const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
@@ -271,8 +272,22 @@
       this.follow(true);
     }
 
-    waiting() {
-      return { title: "", blocks: [make("div.nothing", { role: "status" }, "Reading…")] };
+    waiting(text = "Reading…") {
+      return { title: "", blocks: [make("div.nothing", { role: "status" }, text)] };
+    }
+
+    /** Whether a query asks for words of songs that were not read yet. They are read then, and the page drawn again. */
+    wantsLyrics(store, q) {
+      if (store.lyrics || !store.said.lyrics.pieces.length || !qaudio.query.parse(q).some(({ field }) => field === "lyrics")) return false;
+      qaudio.readLyrics(store).then(
+        () => {
+          for (const field of ["lyrics", "playlist"]) this.search.forget(field);
+          this.showLists();
+          this.follow(true);
+        },
+        (error) => this.tell(error.message),
+      );
+      return true;
     }
 
     /** Draw what is on the screen now: first everything is measured, then changed. */
@@ -515,7 +530,7 @@
         ...(speech && one && store.place[row] ? [["From the beginning", () => (speech.anew(row), play())]] : []),
         ...(speech ? [[fresh ? "Mark as heard" : "Mark as not heard", () => this.markHeard(store, rows, fresh)]] : []),
         ...(more.length ? [null, ...more] : []),
-        ...(one ? [null, [speech ? "Show it in its show" : store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address({ recording: store.mark(row) })]] : []),
+        ...(one ? [null, [`About this ${store.said.words.recording[0]} …`, () => qaudio.details(this, store, row)], [speech ? "Show it in its show" : store.album[row] < 0 ? "Show it alone" : "Show it on its album", this.address({ recording: store.mark(row) })]] : []),
         ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address({ [store.said.centre]: store.names.name[name] })]]),
       ], at);
     }

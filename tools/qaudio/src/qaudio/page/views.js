@@ -476,6 +476,7 @@
     const [, from, to] = /^(\d{3}0)\.\.(\d{3}9)$/.exec(value) ?? [];
     if (field === "year" && Number(to) === Number(from) + 9) return [`${from}s`, "Decade", Number(from)];
     if (field === "year" && /^\d+$/.test(value)) return [value, "Year", Number(value)];
+    if (field === "lyrics") return [`“${value}”`, "Lyrics"];
     if (field === "genre") return [store.genres.list.flat().find((one) => qaudio.key(one) === qaudio.key(value)) ?? value, "Genre"];
     if (["artist", "composer", "station", "with"].includes(field)) return [store.names.name[store.named(value)] ?? value, capital(field)];
     return ["Search", null];
@@ -499,6 +500,7 @@
     const view = named(store.said)[state.view];
     if (!store.whole && (state.q || state.recording || state.playlist || [views.songs, views.genres, views.decades, views.stations, views.years, views.playlists].includes(view))) return page.waiting();
     try {
+      if (state.q && page.wantsLyrics(store, state.q)) return page.waiting("Reading the words of all songs…");
       if (view) return view(page, store, state);
       if (state.q) return views.found(page, store, state);
     } catch (error) {

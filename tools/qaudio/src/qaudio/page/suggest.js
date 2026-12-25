@@ -131,6 +131,7 @@
     has(field) {
       if (typeof this.search[field] !== "function") return false;
       const { told, said } = this.store;
+      if (field === "lyrics") return Boolean(said.lyrics?.pieces.length);
       if (field === "heard") return told.has("heard") || said.centre === "show";
       if (["plays", "stars", "played"].includes(field)) return told.has(field === "played" ? "last" : field);
       return ["title", "date", "added", "length", "missing"].includes(field) || this.all(field).length > 0;

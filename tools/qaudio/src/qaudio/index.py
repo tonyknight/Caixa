@@ -47,7 +47,7 @@ OTHERS = (
     "director",
 )  # fmt: skip
 
-SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player speech bar keys about views".split()  # core before them, page after
+SCRIPTS = "address query store search values sort people rows list tiles letters menu columns suggest box asking lists queue coming player speech bar keys about details views".split()  # core before them, page after
 
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
@@ -93,7 +93,8 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds),
-        "names": _mark(names), "albums": _mark(albums), "songs": pieces, **beside, "playlists": _mark(lists), "lyrics": LYRICS, "details": DETAILS,
+        "names": _mark(names), "albums": _mark(albums), "songs": pieces, **beside, "playlists": _mark(lists), "details": DETAILS,
+        "lyrics": {"each": LYRICS, "pieces": sorted(int(one.stem) for one in (data / "lyrics").glob("*.js"))},
         "about": known, "together": TOGETHER, "templates": {kind: about.shown(kind, vault.folder) for kind in about.KINDS},
     }  # fmt: skip
     written += write_text(data / "playlists.js", lists)
