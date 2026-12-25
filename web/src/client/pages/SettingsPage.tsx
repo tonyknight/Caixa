@@ -5,6 +5,7 @@ import { OptionsForm } from '../components/OptionsForm.tsx'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
 import type { CaixaKey } from '../locales.ts'
 import { fields as formFields, initialValues, toOptions, type FormValues } from '../options-form.ts'
+import { PhotosSection } from './PhotosSection.tsx'
 import css from '../caixa.module.css'
 
 /** Why this Mac's Contacts could not be used, as the worker names it, and the words for it. */
@@ -260,6 +261,7 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
         <p>{t('diagnostics.lead')}</p>
         <DiagnosticsReport />
       </div>
+      {box.photos && !readOnly && <PhotosSection count={box.photos.count} />}
       <div className={css.card} role="region" aria-label={t('clear.heading')}>
         <h3>{t('clear.heading')}</h3>
         <p>{t('clear.lead')}</p>

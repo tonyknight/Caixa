@@ -3,7 +3,6 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Page } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildPhotos, canRun, playwright, startCaixa, type Running } from './e2e-support.ts'
 
@@ -29,17 +28,17 @@ run('the photo gallery, in a browser', () => {
   afterAll(async () => { await running?.stop() })
 
   /** Open the gallery, and note everything the browser refuses or cannot do. */
-  async function open(work: (page: Page, wrong: string[]) => Promise<void>, hash = '') {
+  async function open(work: (page: any, wrong: string[]) => Promise<void>) {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await browser.newPage()
       page.setDefaultTimeout(15_000)
       const wrong: string[] = []
-      page.on('pageerror', error => wrong.push(String(error)))
-      page.on('console', message => { if (message.type() === 'error') wrong.push(message.text()) })
-      page.on('requestfailed', request => { if (request.failure()?.errorText !== 'net::ERR_ABORTED') wrong.push(`${request.url()} ${request.failure()?.errorText}`) })
-      page.on('response', response => { if (response.status() >= 400) wrong.push(`${response.status()} ${response.url()}`) })
-      await page.goto(`${running.link.replace(/\/$/, '')}/box/Photos/index.html${hash}`)
+      page.on('pageerror', (error: Error) => wrong.push(String(error)))
+      page.on('console', (message: any) => { if (message.type() === 'error') wrong.push(message.text()) })
+      page.on('requestfailed', (request: any) => { if (request.failure()?.errorText !== 'net::ERR_ABORTED') wrong.push(`${request.url()} ${request.failure()?.errorText}`) })
+      page.on('response', (response: any) => { if (response.status() >= 400) wrong.push(`${response.status()} ${response.url()}`) })
+      await page.goto(`${running.link.replace(/\/$/, '')}/box/Photos/index.html`)
       await work(page, wrong)
     } finally {
       await browser.close()

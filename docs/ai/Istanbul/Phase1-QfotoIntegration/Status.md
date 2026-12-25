@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-07-scan-rebuild-and-maps-in-settings** Scan, rebuild and maps in Settings [medium]
-  - checkboxes: 1/5
+  - checkboxes: 2/5
 
 ## Blocked (6)
 

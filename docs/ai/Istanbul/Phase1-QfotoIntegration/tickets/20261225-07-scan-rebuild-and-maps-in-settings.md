@@ -34,7 +34,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Scan, rebuild and maps as jobs
 
@@ -55,7 +55,7 @@ A card with the three, there only when the box has photos and can be changed; Jo
 
 Verify: `pnpm --dir web exec vitest run tests/photos-section.test.tsx tests/settings-page.test.tsx tests/jobs-page.test.tsx tests/box-page.test.tsx tests/page.test.tsx`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

@@ -83,6 +83,8 @@ export interface BoxStatus {
   readonly people: number
   readonly owner: string | null
   readonly imports: readonly ImportRecord[]
+  /** Null for a box without photos; `count` is null when they cannot be counted (a broken database). */
+  readonly photos?: { readonly count: number | null } | null
 }
 
 /** One property of a collector's options JSON Schema (the subset the worker validates). */
