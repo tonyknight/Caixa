@@ -83,6 +83,12 @@
       this.loud = many(Float32Array); // LUFS; 0 for not known
       this.peak = many(Float32Array); // dBFS
       this.added = many(Int32Array); // the day it came into the vault
+      this.plays = many(Uint32Array); // how often it was played
+      this.last = many(Uint32Array); // when last, in minutes since 2000; 0 for never
+      this.stars = many(Float32Array); // 0 for none
+      this.heard = many(Uint8Array); // an episode that was heard to its end
+      this.before = []; // flat: a row, and when it was played before the last time
+      this.told = new Set(); // which of these there is anything of: "plays", "last" ...
       this.partsOf = new Uint32Array(count + 1); // where each one's parts begin
       this.parts = new Uint32Array(count); // a name's place * 8 + a role
       this.genres = new Values(); // `["Jazz", "Folk"]`
@@ -180,6 +186,16 @@
       const said = new Map();
       for (let n = 0; n < detailOf.length; n += 2) said.set(detailOf[n], details[detailOf[n + 1]]);
       this.others.set(k, { starts, details: said, who: Uint32Array.from(who, (one) => this.names.at(one >> 4) * 16 + (one & 15)) });
+    }
+
+    /** Take in what was done with the recordings of the k-th piece. */
+    addListening(k, said) {
+      const from = this.starts[k];
+      for (const [name, values] of Object.entries(said)) {
+        this.told.add(name);
+        if (name === "before") values.forEach((one, at) => this.before.push(at % 2 ? one : from + one));
+        else this[name].set(name === "stars" ? values.map((stars) => stars / 10) : values, from);
+      }
     }
 
     /** All pieces are in: put them in order, and find what belongs together. */

@@ -149,6 +149,35 @@
       this.days(value, this.store.added, bytes);
     }
 
+    played(value, bytes) {
+      const { store } = this;
+      this.days(value, store.last.map((at) => at && qaudio.dayOf(at)), bytes);
+      const { from, to } = qaudio.query.days(value);
+      for (let k = 0; k < store.before.length; k += 2) {
+        const day = qaudio.dayOf(store.before[k + 1]);
+        if (day >= from && day <= to) bytes[store.before[k]] = 1;
+      }
+    }
+
+    plays(value, bytes) {
+      this.numbers(value, (row) => this.store.plays[row], bytes);
+    }
+
+    /** Four and a half are four. */
+    stars(value, bytes) {
+      this.numbers(value, (row) => Math.floor(this.store.stars[row]), bytes);
+    }
+
+    numbers(value, of, bytes) {
+      const { from, to } = qaudio.query.numbers(value);
+      for (let row = 0; row < bytes.length; row++) if (of(row) >= from && of(row) <= to) bytes[row] = 1;
+    }
+
+    heard(value, bytes) {
+      const wanted = value === "yes" ? 1 : 0;
+      for (let row = 0; row < bytes.length; row++) if (this.store.heard[row] === wanted) bytes[row] = 1;
+    }
+
     /** What is dated only to the year or month is in a range that holds all of that year or month. */
     days(value, dates, bytes) {
       const { from, to } = qaudio.query.days(value);

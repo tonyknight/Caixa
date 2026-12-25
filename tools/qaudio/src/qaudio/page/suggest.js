@@ -7,6 +7,12 @@
   const MATCHES = 4; // artists, and albums
   const SONGS = 5;
   const LOOKED = 3000; // songs that are looked at for the best ones
+  // What is worth asking of the fields with numbers, and what it means where the number does not say it.
+  const SOME = {
+    plays: [["0", "never played"], ["1..", "played at all"], ["10.."], ["50.."], ["100.."]],
+    stars: [["5"], ["4.."], ["3.."], ["0", "without stars"]],
+    heard: [["no"], ["yes"]],
+  };
   const VALUES = ["genre", "composer", "station"]; // suggested without their field
 
   /** The part of the text being typed: from where to where, its field, and the value so far. */
@@ -124,7 +130,7 @@
     /** Whether the vault has any of a field. */
     has(field) {
       if (typeof this.search[field] !== "function") return false;
-      return ["title", "date", "added", "length", "missing"].includes(field) || this.all(field).length > 0;
+      return ["title", "date", "length", "missing"].includes(field) || this.all(field).length > 0;
     }
 
     /** The values of a field with a word that begins as typed: those that begin so first, then those
@@ -135,9 +141,9 @@
       const found = [];
       for (const one of this.all(field)) {
         const at = wanted ? one.words.indexOf(wanted) : 0;
-        if (at >= 0) found.push({ field, text: one.value, value: one.query ?? one.value, count: one.count, first: at === 0 ? 1 : 0 });
+        if (at >= 0) found.push({ field, text: one.value, value: one.query ?? one.value, count: one.count, ...(one.about && { about: one.about }), first: at === 0 ? 1 : 0 });
       }
-      return field === "year" ? found : found.sort((a, b) => b.first - a.first || b.count - a.count);
+      return ["year", "added", "played"].includes(field) || SOME[field] ? found : found.sort((a, b) => b.first - a.first || b.count - a.count);
     }
 
     all(field) {
@@ -154,8 +160,14 @@
         const decades = qaudio.decades(years).map(({ value, years, count }) => ({ value, query: years.join(".."), count }));
         return [...decades, ...years];
       }
+      if (SOME[field]) {
+        if (!store.told.has(field) && !(field === "heard" && store.said.centre === "show")) return [];
+        const many = (value) => this.search.part({ field, values: [value], not: false, exact: [false] }).reduce((all, one) => all + one, 0);
+        return SOME[field].map(([value, about]) => ({ value, about, count: many(value) })).filter(({ count }) => count);
+      }
+      if (["added", "played"].includes(field)) return qaudio.among(store, rows, field).reverse();
       if (field === "playlist") return this.search.lists?.all.map((list) => ({ value: list.title, count: list.query ? 0 : list.items.length })) ?? [];
-      return ["title", "date", "added", "length"].includes(field) ? [] : qaudio.among(store, rows, field);
+      return ["title", "date", "length"].includes(field) ? [] : qaudio.among(store, rows, field);
     }
   }
 

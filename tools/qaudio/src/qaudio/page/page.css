@@ -150,6 +150,8 @@ h1, h2, p { margin: 0; }
 .song:hover .first .said { opacity: 0; }
 .heading { height: 40px; padding: .9rem .8rem 0; color: var(--quiet); font-weight: 600; }
 
+.stars { color: var(--link); letter-spacing: .05em; }
+
 /* Playlists. */
 .note { max-width: 44rem; margin: .1rem 0 .4rem; white-space: pre-line; }
 .link { padding: 0; border: 0; background: none; color: var(--link); cursor: pointer; font: inherit; }

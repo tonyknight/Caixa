@@ -73,6 +73,8 @@
       const at = (name, mark) => `${store.base}.qaudio/page/data/${name}.js?${mark}`;
       const lists = qaudio.load(at("playlists", said.playlists));
       lists.catch(() => {});
+      const listening = said.listening.map(([number, mark]) => [number, qaudio.load(at(`listening/${number}`, mark))]);
+      for (const [, piece] of listening) piece.catch(() => {});
       const pieces = said.songs.map(([number, mark]) => qaudio.load(at(`songs/${number}`, mark)));
       for (const piece of pieces) piece.catch(() => {}); // (told of below, when it is its turn)
       const [names, albums] = await Promise.all([qaudio.load(at("names", said.names)), qaudio.load(at("albums", said.albums))]);
@@ -80,6 +82,8 @@
       store.setAlbums(albums);
       this.follow();
       for (const piece of pieces) store.add(await piece);
+      const place = new Map(said.songs.map(([number], k) => [number, k]));
+      for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
       store.finish();
       this.search = new qaudio.Search(store);
       const kept = `lists ${said.vault}`;
@@ -94,13 +98,12 @@
       const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
       this.search.prepare([...this.box.suggestions.work, ...orders]);
       root.dispatchEvent(new Event("qaudio ready"));
-      await this.readCredits(at);
+      await this.readCredits(at, place);
     }
 
     /** What everyone else did, players and conductors: read when all else is there. */
-    async readCredits(at) {
+    async readCredits(at, place) {
       const { store, said } = this;
-      const place = new Map(said.songs.map(([number], k) => [number, k]));
       for (const [number, mark] of said.credits) store.addCredits(place.get(number), await qaudio.load(at(`credits/${number}`, mark)));
       this.search.forget("with");
       const { artist, album, q, show, view, recording } = this.state;

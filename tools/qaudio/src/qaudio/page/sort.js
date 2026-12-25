@@ -28,6 +28,9 @@
     length: (store) => numbers(store, (row) => Math.round(store.length[row])),
     track: (store) => numbers(store, (row) => store.track[row]),
     added: (store) => numbers(store, (row) => store.added[row]),
+    plays: (store) => numbers(store, (row) => store.plays[row]),
+    played: (store) => numbers(store, (row) => store.last[row]),
+    stars: (store) => numbers(store, (row) => store.stars[row]),
   };
 
   function byName(store, role) {

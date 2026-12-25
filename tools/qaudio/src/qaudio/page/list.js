@@ -6,7 +6,8 @@
   const { make } = qaudio;
   const HIGH = 40;
 
-  /** How wide a column is, what stands above it, and what is in it. `least`: the narrowest list it is in. */
+  /** How wide a column is, what stands above it, and what is in it. `least`: the narrowest list it is in. `told`: it is
+   * there when anything is known of it, and the most comes first. */
   const COLUMNS = {
     track: { title: "#", wide: "2.6rem", right: true, cell: (store, row) => store.track[row] || "" },
     place: { title: "#", wide: "2.6rem", right: true, cell: (store, row, page, line) => qaudio.number(line + 1) },
@@ -18,7 +19,11 @@
     genre: { title: "Genre", wide: "minmax(0, 2fr)", least: 940, cell: (store, row, page) => page.commas(store.genres.list[store.genre[row]].map((genre) => page.link("genre", genre))) },
     date: { title: "Date", wide: "9rem", least: 560, cell: (store, row) => qaudio.day(store.date[row]) },
     length: { title: "Length", wide: "4rem", right: true, cell: (store, row) => qaudio.time(store.length[row]) },
+    plays: { title: "Plays", wide: "3.4rem", right: true, least: 520, told: true, cell: (store, row) => store.plays[row] > 0 && qaudio.number(store.plays[row]) },
+    stars: { title: "Stars", wide: "4.6rem", least: 860, told: true, cell: (store, row) => stars(store.stars[row]) },
   };
+
+  const stars = (many) => many > 0 && make("span.stars", { role: "img", "aria-label": `${many} of 5 stars` }, "★".repeat(Math.floor(many)) + (many % 1 ? "½" : ""));
 
   class List {
     /** `rows`: the recordings of `store`. `headings`: a Map of a place in `rows` -> what stands above it.
@@ -26,7 +31,7 @@
      * `move(from, to)` and `remove(lines)`. */
     constructor(page, store, rows, { columns, headings = new Map(), name, headed = true, sort, change } = {}) {
       Object.assign(this, { page, store, rows, name, sort, change });
-      this.wanted = columns.filter((column) => COLUMNS[column]);
+      this.wanted = columns.filter((column) => COLUMNS[column] && (!COLUMNS[column].told || store.told.has(column)));
       this.lines = headings.size ? [] : rows; // each a row, or a heading
       if (headings.size) {
         rows.forEach((row, k) => {
@@ -69,10 +74,11 @@
 
     /** What stands above a column. A click sorts by it, another the other way round, a third not at all. */
     above(column) {
-      const { title, right } = COLUMNS[column];
+      const { title, right, told } = COLUMNS[column];
       const [by, back] = qaudio.sort.read(this.sort) ?? [];
       const sorted = by === column && (back ? "descending" : "ascending");
-      const next = by !== column ? column : back ? undefined : `-${column}`;
+      const [first, then] = told ? [`-${column}`, column] : [column, `-${column}`];
+      const next = by !== column ? first : this.sort === first ? then : undefined;
       const inside = this.sort === undefined ? title : make("button", { type: "button", "data-hold": column, onclick: () => this.page.go({ ...this.page.state, sort: next }) }, title);
       return make(`span${right ? ".right" : ""}`, { role: "columnheader", "aria-sort": sorted }, inside);
     }

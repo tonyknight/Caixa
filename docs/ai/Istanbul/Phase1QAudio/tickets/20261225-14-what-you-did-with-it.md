@@ -42,21 +42,25 @@ Current task: T01
 
 - Files: `listening.py`, `history.py`, `m3u.py`, `rebuild.py`, `data/schema/1.sql`, `docs/(2026-12-25) qaudio Schema.md`, `docs/(2026-12-25) qaudio Rules.md`, `tests/test_history.py`
 - Verify: `pytest tests/test_history.py tests/test_rebuild.py tests/test_schema.py tests/test_m3u.py`
+- [x] done
 
 ### T02: Its playlists, and the command
 
 - Files: `history.py`, `cli.py`, `telling.py`, `tests/test_history.py`, `tests/test_cli.py`
 - Verify: `pytest tests/test_history.py tests/test_cli.py`
+- [x] done
 
 ### T03: Plays, stars and dates in the query, the lists and the suggestions
 
 - Files: `index.py`; `page/store.js`, `search.js`, `sort.js`, `values.js`, `suggest.js`, `list.js`, `page.js`; `tests/large_vault.py`, `tests/test_index.py`, `tests/page/listening.test.mjs`
 - Verify: `pytest tests/test_index.py`; `node --test 'tests/page/*.test.mjs'`
+- [x] done
 
 ### T04: The years, what was played most, and what was played lately
 
 - Files: `page/values.js`, `views.js`, `page.js`, `page.css`, `tests/page/listening.test.mjs`, `tests/browser/years.test.mjs`
 - Verify: `node --test 'tests/page/*.test.mjs' 'tests/browser/*.test.mjs'`
+- [ ] done
 
 ## Completion report
 

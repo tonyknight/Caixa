@@ -2,8 +2,8 @@
 
 A page opened from a folder may only load scripts, so the data are scripts too: each file hands one
 thing to the page. `names.js` and `albums.js` hold everyone and every album. `songs/<n>.js` holds, for
-5,000 recordings in columns, only what lists, the query and playing need; what else is known is in
-`credits/`, `lyrics/` and `details/`, loaded when it is looked at. A recording is always in the same
+5,000 recordings in columns, only what lists, the query and playing need. What the owner did with them is in `listening/`,
+as it changes often; what else is known is in `credits/`, `lyrics/` and `details/`, loaded when it is looked at. A recording is always in the same
 piece, worked out from its id, so a change rewrites few files.
 """
 
@@ -18,6 +18,7 @@ import shutil
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from importlib import resources
 from itertools import groupby
 from pathlib import Path
@@ -59,26 +60,28 @@ def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
 
 def _write(vault: Vault, ids: set[int] | None) -> int:
     data, database = vault.page / "data", vault.database
-    before, credited = _marks(vault)
+    before, marks = _marks(vault)
     names, albums = _call(_names(database)), _call(_albums(database))
     written = write_text(data / "names.js", names) + write_text(data / "albums.js", albums)
     pieces: list[tuple[int, str]] = []
-    others: list[tuple[int, str]] = []  # the pieces with credits of their own
+    beside: dict[str, list[tuple[int, str]]] = {name: [] for name in BESIDE}
     count, seconds = 0, 0.0
     for number, songs, length in _pieces(database, SONGS):
         count, seconds = count + songs, seconds + length
         if ids is not None and number in before and not any(one // SONGS == number for one in ids):
             pieces.append((number, before[number]))
-            others += [(number, credited[number])] if number in credited else []
+            for name, has in marks.items():
+                beside[name] += [(number, has[number])] if number in has else []
             continue
         text = _call(_songs(database, number))
         written += write_text(data / "songs" / f"{number}.js", text)
-        credits = _credits(database, number)
-        written += _put(data / "credits" / f"{number}.js", credits)
-        others += [(number, _mark(_call(credits)))] if credits else []
+        for name, make in BESIDE.items():
+            piece = make(database, number)
+            written += _put(data / name / f"{number}.js", piece)
+            beside[name] += [(number, _mark(_call(piece)))] if piece else []
         pieces.append((number, _mark(text)))
-    _tidy(data / "songs", {number for number, _ in pieces})
-    _tidy(data / "credits", {number for number, _ in pieces})
+    for name in ("songs", *BESIDE):
+        _tidy(data / name, {number for number, _ in pieces})
     written += _each(vault, "lyrics", LYRICS, ids, _lyrics)
     written += _each(vault, "details", DETAILS, ids, _details)
     purpose, lists = vault.purpose, _call({"lists": _playlists(database)})
@@ -86,7 +89,7 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds),
-        "names": _mark(names), "albums": _mark(albums), "songs": pieces, "credits": others, "playlists": _mark(lists), "lyrics": LYRICS, "details": DETAILS,
+        "names": _mark(names), "albums": _mark(albums), "songs": pieces, **beside, "playlists": _mark(lists), "lyrics": LYRICS, "details": DETAILS,
     }  # fmt: skip
     written += write_text(data / "playlists.js", lists)
     written += write_text(data / "manifest.js", _call(manifest))
@@ -133,15 +136,15 @@ def _mark(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
-def _marks(vault: Vault) -> tuple[dict[int, str], dict[int, str]]:
-    """Which pieces of songs and of credits there are, and the mark of each, from the last time; nothing when
+def _marks(vault: Vault) -> tuple[dict[int, str], dict[str, dict[int, str]]]:
+    """Which pieces of songs there are, and of what stands beside them, and the mark of each, from the last time; nothing when
     they are of another version."""
     try:
         text = (vault.page / "data" / "manifest.js").read_text("utf-8")
         said = json.loads(text[len("qaudio.take(") : -len(");\n")])
-        return (
-            (dict(said["songs"]), dict(said["credits"])) if said["version"] == VERSION else ({}, {})
-        )
+        if said["version"] != VERSION:
+            return {}, {}
+        return dict(said["songs"]), {name: dict(said[name]) for name in BESIDE}
     except (FileNotFoundError, ValueError, KeyError, TypeError):
         return {}, {}
 
@@ -323,8 +326,9 @@ def _songs(database: sqlite3.Connection, number: int) -> dict[str, Any]:
     playable: list[Any] = []
     rows = database.execute(
         "SELECT recording_id, file_path, file_name, sound_sha256, sound_kind, length_seconds, r.loudness_lufs, loudest_peak_dbfs,"
-        " cx_title, r.release_id, cx_disc_number, cx_track_number, cx_date, added_at, r.cover, playable_path, a.folder, a.cover"
-        f" FROM cx_recording r LEFT JOIN cx_release a USING (release_id) WHERE {SHOWN} AND recording_id BETWEEN ? AND ?"
+        " cx_title, r.release_id, cx_disc_number, cx_track_number, cx_date, min(r.added_at, coalesce(l.added_at, r.added_at)), r.cover,"
+        " playable_path, a.folder, a.cover FROM cx_recording r LEFT JOIN cx_release a USING (release_id)"
+        f" LEFT JOIN cx_listening l USING (sound_sha256) WHERE {SHOWN} AND recording_id BETWEEN ? AND ?"
         " ORDER BY recording_id",
         (first, last),
     )
@@ -409,6 +413,47 @@ def _credits(database: sqlite3.Connection, number: int) -> dict[str, Any] | None
         if who
         else None
     )
+
+
+def _listening(database: sqlite3.Connection, number: int) -> dict[str, Any] | None:
+    """What the owner did with the recordings of a piece, in the same order. Times are minutes since the year 2000."""
+    first, last = number * SONGS, number * SONGS + SONGS - 1
+    plays = _many(database, PLAYS, first, last)
+    columns: dict[str, list[int]] = {name: [] for name in ("plays", "last", "stars", "heard")}
+    before: list[int] = []  # flat: the row, and when it was played before the last time
+    for row, (one, many, when, stars, heard) in enumerate(
+        database.execute(
+            "SELECT recording_id, coalesce(plays, 0), last_played_at, coalesce(stars, cx_stars, 0), heard_at IS NOT NULL FROM cx_recording"
+            f" LEFT JOIN cx_listening USING (sound_sha256) WHERE {SHOWN} AND recording_id BETWEEN ? AND ? ORDER BY recording_id",
+            (first, last),
+        )
+    ):
+        times = sorted(
+            {*(_minutes(at) for at, _ in plays.get(one, ())), *([_minutes(when)] if when else [])}
+        )
+        columns["plays"].append(many + len(plays.get(one, ())))
+        columns["last"].append(times[-1] if times else 0)
+        columns["stars"].append(round(stars * 10))
+        columns["heard"].append(heard)
+        for at in times[:-1]:
+            before += [row, at]
+    said = {name: values for name, values in {**columns, "before": before}.items() if any(values)}
+    return said or None
+
+
+PLAYS = (
+    "SELECT recording_id, played_at, 0 FROM cx_play JOIN cx_recording USING (sound_sha256) WHERE"
+)
+
+
+def _minutes(when: str) -> int:
+    return round((datetime.fromisoformat(when.replace("Z", "+00:00")) - datetime(2000, 1, 1, tzinfo=timezone.utc)).total_seconds() // 60)  # fmt: skip
+
+
+BESIDE: dict[str, Callable[[sqlite3.Connection, int], dict[str, Any] | None]] = {
+    "credits": _credits,
+    "listening": _listening,
+}
 
 
 def _lyrics(database: sqlite3.Connection, number: int) -> dict[int, str]:

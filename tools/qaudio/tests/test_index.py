@@ -174,3 +174,23 @@ def test_playlists_with_what_is_lost_in_them(vault: Vault) -> None:
     [boat, _old] = read(vault, "playlists")["lists"]
     assert (boat["of"], boat["lost"][1]) == ([2, -1, -2], ["Salt", "", ""])
     assert read(vault, "manifest")["playlists"] != marks
+
+
+def test_what_was_done_with_a_recording(vault: Vault) -> None:
+    marks = [sound for (sound,) in vault.database.execute("SELECT sound_sha256 FROM cx_recording ORDER BY recording_id LIMIT 3")]  # fmt: skip
+    with vault.database as database:
+        database.execute("DELETE FROM cx_listening")
+        database.execute("UPDATE cx_recording SET added_at = '2026-05-01T00:00:00Z'")
+        index.write(vault)
+        assert read(vault, "manifest")["listening"] == []
+        assert not (vault.page / "data" / "listening" / "0.js").exists()
+        database.execute("INSERT INTO cx_listening (sound_sha256, plays, last_played_at, stars, added_at) VALUES (?, 5, '2020-01-01T00:01:59Z', 4.5, '2004-02-03T10:00:00Z')", (marks[1],))  # fmt: skip
+        database.executemany("INSERT INTO cx_play VALUES (?, ?)", [(marks[1], "2000-01-02T00:00:00.000Z"), (marks[1], "2026-01-01T00:00:00Z"), (marks[2], "2000-01-01T01:00:00Z")])  # fmt: skip
+        database.execute("UPDATE cx_recording SET cx_stars = 2 WHERE recording_id IN (1, 2)")
+    index.write(vault, [1, 2, 3])
+    said = read(vault, "listening/0")
+    assert (said["plays"][:3], said["stars"][:3], said["last"][2]) == ([0, 7, 1], [20, 45, 0], 60)
+    assert said["before"] == [1, 1440, 1, 10519201] and "heard" not in said
+    assert [one for one, _ in read(vault, "manifest")["listening"]] == [0]
+    songs = read(vault, "songs/0")
+    assert [songs["days"][songs["added"][row]] for row in (0, 1)] == [20260501, 20040203]

@@ -84,6 +84,14 @@
     return [day || "", month ? qaudio.MONTHS[month - 1] : "", year || ""].filter(Boolean).join(" ");
   };
 
+  /** The day of a time that is minutes since 2000, where the reader is. */
+  const FIRST = Date.UTC(2000, 0, 1) / 60000;
+  qaudio.dayOf = (minutes) => {
+    const at = new Date((FIRST + minutes) * 60000);
+    return at.getFullYear() * 10000 + (at.getMonth() + 1) * 100 + at.getDate();
+  };
+  qaudio.minutes = () => Math.floor(Date.now() / 60000 - FIRST);
+
   // --- the page ---
 
   /** Make an element: `make("a.tile", { href }, "text", child)`. */

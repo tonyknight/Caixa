@@ -23,6 +23,13 @@
   const listed = (many, texts, rank) =>
     Array.from(qaudio.Store.by(Uint32Array.from(many.keys()).filter((one) => many[one]), rank, rank.length), (place) => ({ place, value: texts[place], count: many[place] }));
 
+  /** How many recordings each year has: `of(row)` is a day. */
+  function byYear(rows, of) {
+    const many = new Uint32Array(10000);
+    for (const row of rows) many[Math.floor(of(row) / 10000)]++;
+    return Array.from(many, (count, year) => ({ value: String(year), count })).filter((one, year) => year && one.count);
+  }
+
   const kinds = {
     names(store, rows, field) {
       const { parts, partsOf, names } = store;
@@ -52,11 +59,9 @@
       return store.kinds.list.map((value, place) => ({ value, count: many[place] })).filter((one) => one.count).sort((a, b) => b.count - a.count);
     },
 
-    year(store, rows) {
-      const many = new Uint32Array(10000);
-      for (const row of rows) many[Math.floor(store.date[row] / 10000)]++;
-      return Array.from(many, (count, year) => ({ value: String(year), count })).filter((one, year) => year && one.count);
-    },
+    year: (store, rows) => byYear(rows, (row) => store.date[row]),
+    added: (store, rows) => byYear(rows, (row) => store.added[row]),
+    played: (store, rows) => byYear(rows, (row) => store.last[row] && qaudio.dayOf(store.last[row])),
   };
 
   /** What there is of a field among these recordings, with how many have each. */

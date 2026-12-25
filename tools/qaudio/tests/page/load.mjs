@@ -29,8 +29,8 @@ export function reader(folder) {
 }
 
 /** A store of songs given as `{ title, artist, guests, album, of, year, track, disc, date, genres, composer, show … }`,
- * with everyone else as `credits: [["Rui Prado", "performer", "trumpet"]]`. */
-export function storeOf(songs, more = {}) {
+ * with everyone else as `credits: [["Rui Prado", "performer", "trumpet"]]`; `listening`: a piece of that. */
+export function storeOf(songs, more = {}, listening = null) {
   const qaudio = load("core", "store");
   const names = [];
   const albums = [];
@@ -83,5 +83,6 @@ export function storeOf(songs, more = {}) {
     kind: albums.map(() => -1), kinds: [] });
   store.add(piece);
   if (others.who.length) store.addCredits(0, others);
+  if (listening) store.addListening(0, listening);
   return store.finish();
 }
