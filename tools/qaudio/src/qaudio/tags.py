@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -133,6 +134,7 @@ class Tags:
     )  # (what, the tag): what it said instead
     of_many: bool = False  # the album's artist is `Various Artists`
     cover: bytes | None = None
+    picture: str | None = None  # the same, by the start of its SHA-256
 
     def of(self, role: str) -> list[str]:
         return [one.name for one in self.credits if one.role == role]
@@ -151,6 +153,8 @@ class _Reader:
     def __init__(self, raw: Raw, stem: str, shows: bool) -> None:
         self.raw, self.stem, self.shows = raw, stem, shows
         self.tags = Tags(cover=raw.cover)
+        if raw.cover:
+            self.tags.picture = hashlib.sha256(raw.cover).hexdigest()[:16]
         self.title()
         self.people()
         self.album()

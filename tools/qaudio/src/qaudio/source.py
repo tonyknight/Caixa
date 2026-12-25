@@ -23,6 +23,9 @@ OTHER = frozenset(
     " torrent txt url vob webm webp wmv wpl xlsx xml xspf yaml yml zip 7z gz tar dmg iso".split()
 )
 
+# What the cover of the songs in a folder is called.
+NAMED = re.compile(r"(?:cover|folder|front|albumart.*)\.(?:jpe?g|png|webp)", re.IGNORECASE)
+
 
 @dataclass
 class Found:
@@ -32,6 +35,9 @@ class Found:
     files: list[Path] = field(default_factory=list)  # those that may be audio
     failed: list[tuple[Path, str]] = field(default_factory=list)  # folders that cannot be opened
     others: int = 0  # files that are no audio
+    pictures: list[Path] = field(
+        default_factory=list
+    )  # of those, the covers of what lies beside them
 
 
 def natural(name: str) -> list[tuple[int, str]]:
@@ -75,6 +81,8 @@ def look(source: Path, but: Path | None = None) -> Found:
             path = here / name
             if name.startswith(".") or path.suffix[1:].lower() in OTHER:
                 found.others += 1
+                if NAMED.fullmatch(name):
+                    found.pictures.append(path)
             else:
                 found.files.append(path)
     return found

@@ -32,6 +32,9 @@ CONVERTED = {
 }
 
 
+BESIDE = "The Paper Lanterns/1976 Night Ferry/cover.jpg"  # lay beside the songs, and came with them
+
+
 def contents(folder: Path) -> dict[str, str]:
     """Every file below a folder with its fingerprint and its date, but qaudio's own."""
     return {
@@ -73,7 +76,12 @@ def expect(vault: Vault, source: Path, family: list[made.Made], result: importer
         else:
             assert went[one.path].reason == importer.PROTECTED
     places = {one.place for one in family if comes(one)}
-    assert set(contents(vault.root)) == places
+    pictures = (
+        {BESIDE}
+        if BESIDE.rpartition("/")[0] in {one.rpartition("/")[0] for one in places}
+        else set()
+    )
+    assert set(contents(vault.root)) == places | pictures
     there = vault.database.execute(
         "SELECT file_path, file_sha256, sound_sha256, sound_bytes, file_size_bytes FROM cx_recording"
     ).fetchall()
@@ -128,7 +136,7 @@ def test_the_family_ends_in_its_folders(tmp_path: Path, family: Family) -> None:
         assert result.others and result.log is not None
         with result.log.open(encoding="utf-8", newline="") as file:
             lines = list(csv.DictReader(file))
-        assert len(lines) == len(result.outcomes) + 1
+        assert len(lines) == len(result.outcomes) + 2  # the cover, and the others
         assert lines[-1]["reason"] == f"{result.others} files there are no audio"
 
         held, before_rows = contents(vault.root), rows(vault)
@@ -177,7 +185,9 @@ def test_a_move_removes_what_is_safe_and_nothing_else(tmp_path: Path, own_family
         result = importer.take_in(vault, source, move=True, workers=2)
         assert {one.action for one in result.of("transferred")} == {"move", "convert"}
         assert "Their originals stay" in telling.imported(result, vault.purpose)
-        assert set(contents(vault.root)) == {one.place for one in made.MUSIC if comes(one)}
+        assert set(contents(vault.root)) == {one.place for one in made.MUSIC if comes(one)} | {
+            BESIDE
+        }
         # the twin had the very same bytes; `Again/copy.mp3` only the same sound
         assert set(contents(source)) == left | others and not twin.exists()
         reasons = {one.source.name: one.reason for one in result.of("skipped")}

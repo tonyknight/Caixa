@@ -131,6 +131,7 @@ class Rows:
         values = {name: tags.values.get(name) for name in self.tagged} | {
             "release_id": self.release(item.album) if item.album else None,
             "show_id": self.name(self.everyone.of(shows[0])) if shows else None,
+            "cover_in_file": tags.picture,
         }
         ask(
             f"UPDATE cx_recording SET {', '.join(f'{one} = ?' for one in values)} WHERE recording_id = ?",

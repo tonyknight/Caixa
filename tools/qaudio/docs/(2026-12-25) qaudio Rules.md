@@ -182,11 +182,13 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 
 ## 10. Covers and pictures
 
-- **A recording's cover** is the front cover in the file, else the first picture in it; else a picture in its folder called `cover`, `folder` or `front`, or `AlbumArt` and the like, `.jpg`, `.jpeg`, `.png` or `.webp`; of several,
-  the largest.
+- **A recording's cover** is the front cover in the file, else the first picture in it; else a picture in its folder called `cover`, `folder` or `front`, or `AlbumArt` and the like, `.jpg`, `.jpeg`,
+  `.png` or `.webp`; of several, the largest file. For a disc's folder, one in the album's folder does too. A picture beside the songs of several albums is the cover of none.
+- **An album's cover** is the one most of its songs have.
+- **An import brings the picture along** that lies beside the songs of one album, when one of them has none of its own: as `cover.jpg` or `.png` in the album's folder, unless that has one. The original stays.
 - **A picture of an artist, album or show** that was looked up is `artist.jpg`, `cover.jpg` or `show.jpg` in their folder. One that is there already is never replaced.
 - Each different picture is kept once in `.qaudio/covers/`, named by the first 16 digits of its SHA-256, as JPEG in two sizes: `-s` with 320 pixels on its longer side, and `-l` with 1,000. A smaller picture
-  is not made larger.
+  is not made larger. They can be made again from the files at any time, and one that nothing needs any more goes.
 
 ## 11. Loudness
 

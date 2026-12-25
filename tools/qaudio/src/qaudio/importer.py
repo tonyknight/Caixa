@@ -27,6 +27,7 @@ from qaudio import (
     scan,
     config,
     convert,
+    covers,
     ffmpeg,
     index,
     naming,
@@ -41,8 +42,8 @@ from qaudio import (
 from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
-from qaudio.files import write_text
-from qaudio.filing import Albums, Filing, Item, Judged, meet, plan
+from qaudio.files import write_bytes, write_text
+from qaudio.filing import Album, Albums, Filing, Item, Judged, meet, plan, together
 from qaudio.log import Log
 from qaudio.parallel import Workers
 from qaudio.reading import Cancelled, Progress, never
@@ -120,6 +121,11 @@ def take_in(
         result = taking.run(
             Path(source), workers, progress, cancelled, changes.recordings, settle=changes.whole
         )
+        if not result.stopped:
+            with Workers(workers) as pool:
+                result.stopped = not covers.keep(
+                    vault, pool, changes.recordings, None, changes.whole, progress, cancelled
+                )
     if bring.marked(vault.database):  # two names there turned out to be one
         scan.again(vault, workers=workers)
     return result
@@ -218,6 +224,7 @@ class _Import:
                 )
             ]
         self.filing = Filing(purpose, self.everyone, root, folders)
+        self.beside: dict[Album | None, Path] = {}  # the pictures that come with an album
         self.duplicates: list[tuple[Outcome, str]] = []  # and the fingerprint of the sound
         if database is not None:
             self.rows = Rows(database, self.everyone)
@@ -262,6 +269,7 @@ class _Import:
                     elif items:
                         self._check_room(items)
                         self._note(asked, albums.decided)
+                        self._note_pictures(found.pictures, items)
                         self._bring_all(items, progress, cancelled)
         finally:
             if not self.pretend:
@@ -382,6 +390,38 @@ class _Import:
                 f"There is not enough room for this: it needs {needed / 1e9:,.1f} GB, and {above} has {free / 1e9:,.1f} GB free."
             )
 
+    def _note_pictures(self, pictures: Sequence[Path], items: Sequence[Item]) -> None:
+        """The picture beside the songs of one album, and of no other, comes with them."""
+        albums: dict[str, set[Album | None]] = defaultdict(set)
+        for item in items:
+            albums[item.folder].add(item.album)
+        there = covers.best(pictures)
+        for folder in sorted(
+            there, key=lambda one: len(one.parts)
+        ):  # (that of the album before one of a disc)
+            here = albums.get(together(folder), set())
+            if len(here) == 1 and (album := next(iter(here))) is not None:
+                self.beside.setdefault(album, there[folder])
+
+    def _bring_picture(self, album: Album) -> None:
+        """Put it in the album's folder, if that has none."""
+        picture, folder = self.beside.pop(album), album.folder
+        if folder is None or covers.beside([self.root / folder]):
+            return
+        name = f"cover{picture.suffix.lower()}"
+        try:
+            stat = picture.stat()
+            write_bytes(self.root / folder / name, picture.read_bytes())
+            os.utime(self.root / folder / name, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+            self.log.add(
+                source=str(picture),
+                action="copy",
+                destination=f"{folder}/{name}",
+                outcome="transferred",
+            )
+        except OSError as error:
+            self.log.add(source=str(picture), outcome="failed", reason=error.strerror or str(error))
+
     # --- the import before this one ---
 
     def _left_behind(self, source: Path) -> Judged:
@@ -464,6 +504,14 @@ class _Import:
                 )
         finally:
             self.database.commit()
+        for item, outcome in zip(batch, outcomes):
+            if (
+                outcome.outcome == "transferred"
+                and item.album in self.beside
+                and item.tags.picture is None
+            ):
+                assert item.album is not None
+                self._bring_picture(item.album)
         if self.move:
             for item, outcome in zip(batch, outcomes):
                 if outcome.outcome == "transferred" and outcome.action == "move":

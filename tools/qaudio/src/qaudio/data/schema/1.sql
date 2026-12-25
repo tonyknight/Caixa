@@ -130,7 +130,8 @@ CREATE TABLE cx_recording (
     cx_date                TEXT CHECK (cx_date                GLOB '[0-9][0-9][0-9][0-9]*'),   -- the one it is shown and filed by (Rules, section 5)
     cx_year                INTEGER GENERATED ALWAYS AS (CAST(substr(cx_date, 1, 4) AS INTEGER)) VIRTUAL,
 
-    cover             TEXT,                                -- a picture in .qaudio/covers, by the start of its SHA-256
+    cover_in_file     TEXT,                                -- the picture in the file, by the start of its SHA-256
+    cover             TEXT,                                -- that, or the one beside it, as it is in .qaudio/covers; NULL: none
     cx_musicbrainz_recording_id TEXT,
     cx_musicbrainz_track_id     TEXT
 ) STRICT;
@@ -215,6 +216,15 @@ CREATE TABLE cx_playlist_entry (
     PRIMARY KEY (playlist_id, position)
 ) STRICT;
 CREATE INDEX cx_playlist_entry_by_recording ON cx_playlist_entry (recording_id);
+
+-- The covers that lie beside recordings, one for a folder.
+CREATE TABLE cx_picture (
+    folder            TEXT    NOT NULL PRIMARY KEY,        -- relative to the vault
+    file_path         TEXT    NOT NULL,                    -- the picture: of several, the largest file
+    file_size_bytes   INTEGER NOT NULL,
+    file_modified_at  TEXT    NOT NULL,
+    cover             TEXT                                 -- in .qaudio/covers; NULL: it cannot be read
+) STRICT;
 
 -- The about.md files.
 CREATE TABLE cx_about (

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-from qaudio import answers, bring, index, names, playable, reading, rows, source as sources
+from qaudio import answers, bring, covers, index, names, playable, reading, rows, source as sources
 from qaudio.database import now
 from qaudio.errors import QaudioError
 from qaudio.everyone import Everyone
@@ -152,12 +152,21 @@ class _Scan:
                     plan(items, Albums(self.everyone, self.database, self._judged(items)))
                     self._write(items)
                     self._mark_missing()
+                    complete = covers.keep(
+                        self.vault,
+                        self.workers,
+                        self.changed,
+                        None if self.only_marked else found.pictures,
+                        False,
+                        progress,
+                        cancelled,
+                    )
                     self.report.copies = copies = playable.keep(
                         self.vault, self.workers, self.changed, progress, cancelled
                     )
                     for one, why in copies.failed:
                         self._fail(one, why)
-                    self.report.stopped = copies.stopped
+                    self.report.stopped = copies.stopped or not complete
         finally:
             self._end(started, settle)
         return self.report
