@@ -224,6 +224,11 @@
       return this.line(this.titles, row);
     }
 
+    /** Its title as it is searched and sorted. */
+    text(row) {
+      return qaudio.words(this.title(row)) || this.title(row);
+    }
+
     /** Where its file is in the vault. */
     path(row) {
       const folder = this.folders.get(row) ?? this.albums.folder[this.album[row]] ?? "";
