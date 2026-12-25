@@ -1,0 +1,258 @@
+// The page: its parts put together. What it shows is in its address: a link changes the address, and the
+// page follows it, so that going back and forward work, and the music plays on.
+(function (root) {
+  "use strict";
+  const { qaudio } = root;
+  const { make } = qaudio;
+  const TRIES = 3; // files that cannot be played, one after another, before it stops
+
+  class Page {
+    constructor(said) {
+      this.said = said;
+      this.store = new qaudio.Store(said);
+      this.queue = new qaudio.Queue();
+      this.places = new Map(); // an address -> how far it was scrolled
+      this.blocks = [];
+      this.failures = 0;
+      this.volume = qaudio.remember("volume") ?? 1;
+      this.muted = false;
+      this.player = new qaudio.Player({
+        next: () => this.sound(this.queue.peek()),
+        went: () => {
+          this.queue.next(true);
+          this.shown();
+        },
+        ended: () => {
+          const next = this.queue.next(true);
+          if (next) this.start(next);
+        },
+        failed: (one, wanted) => this.failed(wanted),
+        changed: () => this.update(),
+      });
+      this.bar = new qaudio.Bar(this);
+      this.middle = make("main.middle", { tabindex: "-1" });
+      this.notes = make("div.notes", { role: "status" });
+      this.side = make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, said.title),
+        make("ul", {}, qaudio.offered(said).map(([view, name]) => make("li", {}, make("a.entry", { href: qaudio.place.write({ view }), "data-view": view }, name)))));
+      document.body.append(make("div.page", {}, this.side, this.middle, this.bar.element), this.notes);
+      this.middle.addEventListener("scroll", () => this.scrolled(), { passive: true });
+      new ResizeObserver(() => this.place()).observe(this.middle);
+      root.addEventListener("hashchange", () => this.follow());
+      this.setVolume(this.volume);
+      setInterval(() => this.player.playing && this.bar.update(), 250);
+      this.update();
+    }
+
+    /** Read the vault: first everyone and the albums, which are drawn at once, then the recordings. */
+    async read() {
+      const { said, store } = this;
+      const at = (name, mark) => `${store.base}.qaudio/page/data/${name}.js?${mark}`;
+      const pieces = said.songs.map(([number, mark]) => qaudio.load(at(`songs/${number}`, mark)));
+      for (const piece of pieces) piece.catch(() => {}); // (told of below, when it is its turn)
+      const [names, albums] = await Promise.all([qaudio.load(at("names", said.names)), qaudio.load(at("albums", said.albums))]);
+      store.setNames(names);
+      store.setAlbums(albums);
+      this.follow();
+      for (const piece of pieces) store.add(await piece);
+      store.finish();
+      this.follow(true);
+      root.dispatchEvent(new Event("qaudio ready"));
+    }
+
+    // --- what is shown ---
+
+    /** The address of a view. */
+    address(state) {
+      return qaudio.place.write(state);
+    }
+
+    albumAddress(store, album) {
+      return this.address(store.nameOf(album));
+    }
+
+    albumLink(store, album) {
+      return make("a", { href: this.albumAddress(store, album), tabindex: "-1" }, store.albums.title[album]);
+    }
+
+    /** Names as links, with commas between them. */
+    links(store, names) {
+      const link = (name) => make("a", { href: this.address({ [store.said.centre]: store.names.name[name] }), tabindex: "-1" }, store.names.name[name]);
+      return names.flatMap((name, k) => (k ? [", ", link(name)] : [link(name)]));
+    }
+
+    /** The address changed. `again`: it is the same, and there is more to show. */
+    follow(again = false) {
+      const state = qaudio.place.read(root.location.hash);
+      const address = qaudio.place.write(state);
+      if (address === this.shows && !again) return;
+      const top = again ? this.middle.scrollTop : (this.places.get(address) ?? 0);
+      if (!again) this.places.set(this.shows, this.top ?? 0);
+      this.shows = address;
+      const view = qaudio.view(this, this.store, state);
+      this.blocks = view.blocks.filter((block) => block.place);
+      this.middle.replaceChildren(...view.blocks.map((block) => block.element ?? block));
+      this.title = view.title;
+      this.name();
+      for (const entry of this.side.querySelectorAll(".entry")) {
+        if (entry.dataset.view === (state.view ?? (Object.keys(state).length ? "" : this.said.views[0]))) entry.setAttribute("aria-current", "page");
+        else entry.removeAttribute("aria-current");
+      }
+      this.place();
+      this.middle.scrollTop = top;
+      this.place();
+      this.top = this.middle.scrollTop;
+      for (const block of this.blocks) if (block.first >= 0 && !top) block.choose(block.first);
+    }
+
+    waiting(title) {
+      return { title, blocks: [make("div.nothing", { role: "status" }, "Reading…")] };
+    }
+
+    /** Draw what is on the screen now: first everything is measured, then changed. */
+    place() {
+      for (const block of this.blocks) block.measure();
+      for (const block of this.blocks) block.place();
+    }
+
+    scrolled() {
+      this.top = this.middle.scrollTop;
+      this.drawing ??= requestAnimationFrame(() => {
+        this.drawing = undefined;
+        this.place();
+      });
+    }
+
+    /** The name of the window: what plays, else what is shown. */
+    name() {
+      const song = this.current;
+      const playing = song && this.player.playing;
+      root.document.title = playing ? [song.store.title(song.row), ...song.store.who(song.row, song.store.said.centre).slice(0, 1).map((name) => song.store.names.name[name])].join(" · ") : [this.title, this.said.title].filter(Boolean).join(" · ");
+    }
+
+    /** Say something for a few seconds. */
+    tell(text) {
+      const note = make("p", {}, text);
+      this.notes.append(note);
+      setTimeout(() => note.remove(), 6000);
+    }
+
+    // --- what plays ---
+
+    /** What the queue holds, as `{ store, row }`. */
+    song(item) {
+      return item === undefined ? null : { store: this.store, row: item };
+    }
+
+    get current() {
+      return this.song(this.queue.current);
+    }
+
+    isCurrent(store, row) {
+      const song = this.current;
+      return Boolean(song) && song.store === store && song.row === row;
+    }
+
+    /** What the player needs to know of it. */
+    sound(item) {
+      const song = this.song(item);
+      return song && { src: song.store.sound(song.row), length: song.store.length[song.row], gain: 1 };
+    }
+
+    /** Play these, from one of them; `shuffled`, in an order of chance. */
+    play(store, rows, at, shuffled) {
+      if (shuffled !== undefined) this.queue.shuffled = shuffled;
+      this.failures = 0;
+      const first = this.queue.set(rows, at);
+      if (first !== undefined) this.start(first);
+    }
+
+    start(item) {
+      this.player.play(this.sound(item));
+      this.shown();
+    }
+
+    /** Another one plays: say so everywhere. */
+    shown() {
+      this.bar.show(this.current);
+      for (const block of this.blocks) block.marked?.();
+      this.update();
+    }
+
+    update() {
+      if (!this.bar) return;
+      if (this.player.audio.currentTime > 0) this.failures = 0;
+      this.bar.update();
+      this.name();
+      document.body.classList.toggle("sounding", this.player.playing);
+    }
+
+    toggle() {
+      if (this.player.item) this.player.toggle();
+      else if (this.current) this.start(this.queue.current);
+      else if (this.store.whole && this.store.count) this.play(this.store, this.store.order);
+    }
+
+    next() {
+      const next = this.queue.next();
+      if (next !== undefined) this.start(next);
+    }
+
+    /** Back to its beginning, or, near that, to the one before. */
+    previous() {
+      if (this.player.time > 3 || this.queue.at === 0) this.player.seek(0);
+      else this.start(this.queue.previous());
+    }
+
+    shuffle() {
+      this.queue.shuffle();
+      this.player.changed();
+      this.update();
+    }
+
+    repeat() {
+      this.queue.repeat = { off: "all", all: "one", one: "off" }[this.queue.repeat];
+      this.player.changed();
+      this.update();
+    }
+
+    setVolume(volume) {
+      this.volume = volume;
+      this.muted = false;
+      this.player.setVolume(volume * volume); // (as loud as it looks: the ear hears a square, more or less)
+      qaudio.remember("volume", volume);
+      this.update();
+    }
+
+    mute() {
+      this.muted = !this.muted;
+      if (!this.muted && !this.volume) this.volume = 0.5;
+      this.player.setVolume(this.muted ? 0 : this.volume * this.volume);
+      this.update();
+    }
+
+    failed(wanted) {
+      const { store, row } = this.current;
+      this.tell(`“${store.title(row)}” could not be played.`);
+      this.failures += 1;
+      const next = wanted && this.failures < TRIES ? this.queue.next(true) : undefined;
+      if (next !== undefined && this.queue.repeat !== "one") this.start(next);
+    }
+  }
+
+  function sorry(message) {
+    document.body.append(make("div.nothing", { role: "alert" }, make("p", {}, message), make("p", {}, "The page's data can be made again with: qaudio scan")));
+  }
+
+  async function begin() {
+    try {
+      const said = await qaudio.load(".qaudio/page/data/manifest.js");
+      qaudio.page = new Page(said);
+      await qaudio.page.read();
+    } catch (error) {
+      sorry(error.message);
+      throw error;
+    }
+  }
+
+  begin();
+})(window);

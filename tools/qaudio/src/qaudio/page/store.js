@@ -277,16 +277,45 @@
 
     /** Someone by name, however it is written; -1 when nobody here has it. */
     named(name) {
-      if (!this.keys) this.keys = new Map(this.names.name.map((one, place) => [qaudio.key(one), place]));
-      return this.keys.get(qaudio.key(name)) ?? -1;
+      if (!this.keys) {
+        this.keys = new Map(this.names.name.map((one, place) => [qaudio.key(one), place]));
+        this.exact = new Map(this.names.name.map((one, place) => [one, place]));
+      }
+      return this.exact.get(name) ?? this.keys.get(qaudio.key(name)) ?? -1;
     }
 
-    /** An album by its title, and whose it is if that is said; -1 when it is not here. */
-    titled(title, artist) {
-      const key = qaudio.key(title);
+    /** The albums by their titles as titles are compared. */
+    get byTitle() {
+      if (!this.sameTitle) {
+        this.sameTitle = new Map();
+        this.albums.title.forEach((title, album) => {
+          const key = qaudio.key(title);
+          if (this.sameTitle.has(key)) this.sameTitle.get(key).push(album);
+          else this.sameTitle.set(key, [album]);
+        });
+      }
+      return this.sameTitle;
+    }
+
+    /** An album by its title, and by whose it is and its year if that is said; -1 when it is not here. */
+    titled(title, artist, year) {
+      const same = this.byTitle.get(qaudio.key(title)) ?? [];
       const of = artist === undefined ? undefined : this.named(artist);
-      const fits = this.albums.title.flatMap((one, album) => (qaudio.key(one) === key ? [album] : []));
-      return fits.find((album) => of === undefined || this.albums.of[album] === of) ?? -1;
+      const theirs = of === undefined ? same : same.filter((album) => this.albums.of[album] === of || qaudio.key(this.owner(album)) === qaudio.key(artist));
+      return theirs.find((album) => String(this.albums.year[album]) === String(year)) ?? theirs[0] ?? -1;
+    }
+
+    /** What an album's address says: enough to tell it from every other. */
+    nameOf(album) {
+      const { title, of, year } = this.albums;
+      const theirs = this.byTitle.get(qaudio.key(title[album])).filter((other) => of[other] === of[album]);
+      return { album: title[album], artist: this.owner(album) || undefined, year: theirs.length > 1 && year[album] ? year[album] : undefined };
+    }
+
+    /** Someone's picture; without one, a cover of theirs, or their letters. */
+    portrait(name, more = "") {
+      const album = this.albums.by.of(name).find((one) => this.albums.cover[one]);
+      return qaudio.picture(album === undefined ? "" : this.picture(this.albums.cover[album], more ? "l" : "s"), this.names.name[name], more);
     }
 
     /** Everyone in the centre, in the order of the alphabet: who has an album or recordings of their own. */

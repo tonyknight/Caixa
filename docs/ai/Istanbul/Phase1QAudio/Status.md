@@ -9,7 +9,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 ## In progress (1)
 
 - **20261225-04-the-index-and-a-bare-player** The index and a bare player [high]
-  - checkboxes: 3/9
+  - checkboxes: 4/9
 
 ## Blocked (17)
 

@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 The page's data first, then what reads them, then what one sees and hears.
 
@@ -79,7 +79,7 @@ Artists, an artist's albums and songs, an album, all songs; the bar below. Only 
 
 Verify: as T03; screenshots looked at
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

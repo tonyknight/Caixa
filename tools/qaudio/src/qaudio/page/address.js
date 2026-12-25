@@ -4,7 +4,7 @@
 (function (root) {
   "use strict";
   const qaudio = (root.qaudio = root.qaudio || {});
-  const KNOWN = ["vault", "view", "artist", "album", "show", "playlist", "recording", "q", "sort"];
+  const KNOWN = ["vault", "view", "artist", "album", "year", "show", "playlist", "recording", "q", "sort"];
 
   /** `#artist=The+Paper+Lanterns&sort=year` as what the page should show. What it does not know it leaves out. */
   function read(hash) {
