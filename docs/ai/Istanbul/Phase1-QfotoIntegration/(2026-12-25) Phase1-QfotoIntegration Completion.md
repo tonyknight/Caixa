@@ -26,7 +26,8 @@ Its run on 2026-12-25, in the development container:
 
 The four that fail without this project: `test_library_analyze` (a scan read by OCR), two of `test_perf_pdf_ai` (OCR is
 not installed in the container) and `test_pdf_family` (two builds of a made-up PDF are not byte for byte the same).
-After the four were put right, their tests and those beside them ran again (93 passed), not the whole.
+After the four were put right, their tests and those beside them ran again (93 passed). On `working`, after the merge
+of 2026-12-25, the whole Python suite ran again, qfoto's with it: 3,487 passed, and only the four older ones failed.
 
 **Not tried:** anything on a Mac, in Safari or Firefox, with real photos, or with the real map server.
 
