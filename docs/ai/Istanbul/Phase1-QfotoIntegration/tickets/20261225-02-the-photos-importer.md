@@ -37,7 +37,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: qfoto says what a library holds, and when a photo was taken
 
@@ -68,7 +68,7 @@ Photos are not an export of conversations: the preview, the steps and the report
 
 Verify: `pnpm --dir web exec vitest run tests/import-page.test.tsx tests/progress.test.tsx && pnpm --dir web check-types`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

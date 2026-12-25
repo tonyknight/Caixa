@@ -9,6 +9,14 @@ export const IMPORT_STAGES = ['preparing', 'importing', 'linking', 'filing', 're
 /** Stages an import has only when asked for, and the stage each one follows. */
 const OPTIONAL_STAGES: Readonly<Record<string, string>> = { transcribing: 'preparing', translating: 'linking' }
 export const PREVIEW_STAGES = ['preparing', 'importing', 'linking'] as const
+/** Photos come from a folder, not an export, and go through steps of their own. */
+export const PHOTO_STAGES = ['looking', 'importing', 'faces', 'maps', 'linking', 'rendering'] as const
+
+/** The stages of an importer's import, or of its preview. */
+export function stagesOf(collector: string | null | undefined, preview = false): readonly string[] {
+  if (collector === 'photos') return preview ? PHOTO_STAGES.slice(0, 2) : PHOTO_STAGES
+  return preview ? PREVIEW_STAGES : IMPORT_STAGES
+}
 
 /** `75` → "1 min 15 s"; under a minute, just seconds. */
 export function duration(seconds: number): string {

@@ -49,7 +49,7 @@ run('stopping and starting Caixa again', () => {
     const browser = await playwright()!.chromium.launch()
     try {
       const page = await openCaixa(browser, second!)
-      await page.getByRole('heading', { name: 'Where do your messages come from?' }).or(page.getByRole('list', { name: 'Steps' })).first().waitFor({ timeout: 20_000 })
+      await page.getByRole('heading', { name: 'What do you want to bring in?' }).or(page.getByRole('list', { name: 'Steps' })).first().waitFor({ timeout: 20_000 })
       expect(await page.getByLabel('Speech model').inputValue()).toBe('/models/ggml-small.bin')
       expect(await page.getByLabel('Language', { exact: true }).inputValue()).toBe('pt')
       expect(await page.getByLabel('Transcribe on this computer').isChecked()).toBe(true)

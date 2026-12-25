@@ -261,7 +261,7 @@ describe('a read-only box', () => {
   it('cannot import, and says so', async () => {
     await renderWith(<ImportPage onShowJob={() => undefined} onShowPeople={() => undefined} />, (api) => { api.readOnly = true })
     expect(screen.getByText('This box is open read-only, so nothing can be imported.')).toBeTruthy()
-    expect(screen.queryByText('Where do your messages come from?')).toBeNull()
+    expect(screen.queryByText('What do you want to bring in?')).toBeNull()
   })
 })
 
@@ -269,7 +269,7 @@ describe('step 1: the source', () => {
   it('lists every collector with what it takes', async () => {
     await wizard()
     expect(currentStep()).toBe('Source')
-    expect(screen.getByText('Where do your messages come from?')).toBeTruthy()
+    expect(screen.getByText('What do you want to bring in?')).toBeTruthy()
     const whatsapp = screen.getByRole('button', { name: /WhatsApp/ })
     expect(whatsapp.textContent).toContain('Takes a file, a folder, a .zip')
     expect(screen.getByRole('button', { name: /iMessage/ }).textContent).toContain('a database file')
@@ -585,5 +585,39 @@ describe('PDFs already named well (20261128-05)', () => {
     click('Preview')
     await view.flush()
     expect(view.api.calls).toContainEqual(['preview', 'pdf', '/home/me/Statements', { organized: true }])
+  })
+})
+
+const PHOTOS = {
+  id: 'photos', name: 'Photos', platform: 'photos', inputs: ['folder'], source: 'photos',
+  how_to_export: 'Point Caixa at a folder of photos and videos.',
+  options_schema: { type: 'object', properties: { move: { type: 'boolean', default: false, title: 'Move the photos into the box' } } },
+} as const
+
+describe('importing photos', () => {
+  it('speaks of photos and a folder, never of an export or conversations', async () => {
+    const view = await renderWith(<ImportPage onShowJob={() => undefined} onShowPeople={() => undefined} />, (api) => {
+      api.collectorList = [PHOTOS as never]
+      api.previewReply = ok({ items: 1204, conversations: 0, first: '1999-05-01', last: '2024-12-31', participants: [], unresolved: [], warnings: ['36 are in the box already, and will not come in twice.'] })
+    })
+    const said: string[] = []
+    const look = () => said.push(document.body.textContent ?? '')
+    click(/Photos/); look()
+    click('I know where they are'); look()
+    type(/Path to the folder/, '/photos')
+    click('Continue'); look()
+    click('Preview')
+    await view.flush(); look()
+    expect(screen.getByText('1204 new photos and videos')).toBeTruthy()
+    click('Import')
+    await view.flush()
+    view.api.jobList = [job({ id: 5, collector: 'photos', status: 'running', stage: 'importing', result: null, finished_at: null })]
+    await view.store.refreshJobs()
+    await view.emit('job.progress', { job: 5, stage: 'faces', current: 40, total: 200, message: '' })
+    const stages = screen.getByRole('list', { name: 'Steps of the import' })
+    expect(Array.from(stages.querySelectorAll('li')).map(li => li.textContent)).toEqual(
+      ['Looking for photos', 'Importing', 'Cutting out the faces', 'Getting street maps', 'Matching people', 'Writing the pages'])
+    look()
+    for (const text of said) expect(text).not.toMatch(/\bexport\b|conversation/i)
   })
 })
