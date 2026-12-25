@@ -300,6 +300,8 @@ class Face:
     file: str
     pixels: int  # of the face in the full-size photo: how good the picture can be
     photo: str  # a link to the photo in the gallery
+    mark: str  # the first 16 characters of the photo's fingerprint: they stay, whatever becomes of its name
+    name: str  # as the photo has it
 
 
 @dataclass(frozen=True)
@@ -311,7 +313,7 @@ class Someone:
     link: str | None  # to their page, from the people file
     tags: tuple[str, ...]  # nested ones that end in a name of theirs, the one on most photos first
     photos: int  # and videos: how many
-    faces: tuple[Face, ...]  # up to twelve, the largest first
+    faces: tuple[Face, ...]  # the largest first
     gallery: str  # a link to all their photos in the gallery
 
 
@@ -350,8 +352,9 @@ class Appearances:
     gallery: str  # a link to all of them in the gallery
 
 
-def people(root: Path | str) -> list[Someone]:
-    """Everyone named in the photos, those in most photos first."""
+def people(root: Path | str, faces: int | None = MANY) -> list[Someone]:
+    """Everyone named in the photos, those in most photos first, each with this many of their faces
+    (`None`: all of them)."""
     with Library.open(root, read_only=True) as library:
         known = _by_name(library.root)
         photos: dict[str, set[int]] = defaultdict(set)
@@ -368,8 +371,8 @@ def people(root: Path | str) -> list[Someone]:
         page = _page(library.root)
         found = []
         for shown, theirs in photos.items():
-            faces = [face for name in names[shown] for face in cut.get(name, [])]
-            faces.sort(key=lambda face: -int(face["pixels"]))
+            cuts = [(face, name) for name in sorted(names[shown]) for face in cut.get(name, [])]
+            cuts.sort(key=lambda one: -int(one[0]["pixels"]))
             person = known.get(people_file.same(shown))
             found.append(
                 Someone(
@@ -388,8 +391,10 @@ def people(root: Path | str) -> list[Someone]:
                             f"{FOLDER}/faces/{face['file']}",
                             face["pixels"],
                             f"{page}#photo={face['photo']}",
+                            face["photo"],
+                            name,
                         )
-                        for face in faces[:MANY]
+                        for face, name in cuts[:faces]
                     ),
                     gallery=f"{page}#q={_query('person', shown)}",
                 )

@@ -167,6 +167,15 @@ def test_who_is_in_the_photos(root: Path) -> None:
     assert all(tag.split("|")[-1].casefold() == "ana silva" and "|" in tag for tag in ana.tags)
     assert ana.photos == max(one.photos for one in before.values())
     assert 0 < len(ana.faces) <= 12
+    (whole,) = [one for one in commands.people(root, faces=None) if one.name == ana.name]
+    assert whole.faces[:12] == ana.faces and len(
+        {(face.mark, face.name) for face in whole.faces}
+    ) >= len(ana.faces)
+    (one,) = [one for one in commands.people(root, faces=1) if one.name == ana.name]
+    assert one.faces == ana.faces[:1]
+    assert all(
+        face.photo.endswith(f"#photo={face.mark}") and face.name in ana.names for face in ana.faces
+    )
     assert [face.pixels for face in ana.faces] == sorted(
         (face.pixels for face in ana.faces), reverse=True
     )

@@ -129,7 +129,7 @@ nothing.
 | `maps(root, again=False, source=None, …)` | what `qfoto maps` does: downloads the street maps that are missing of where the photos were taken; with `again=True`, all of them. `take_in`, `scan` and `rebuild` download none by themselves here: call this after them | `streets.Report` |
 | `about(root)` | what the library holds | `About` |
 | `Server(root, port=None, read_only=False)` | what `qfoto serve` does. Use it in a `with`, and call its `serve_forever()`; `address` is where the gallery is, and `shutdown()`, from another thread, ends it | |
-| `people(root)` | everyone named in the photos, those in most photos first | a list of `Someone` |
+| `people(root, faces=12)` | everyone named in the photos, those in most photos first, with that many of their faces (`None`: all) | a list of `Someone` |
 | `photos_of(root, name)` | the photos of a person, by any of their names, the oldest first | a list of `Photo` |
 | `appearances(root, latest=12)` | for everyone in the photos, the days they are on and their latest photos | a list of `Appearances` |
 | `read_people(root)` | what that file says now | a tuple of `Person`, and a `Back` or `None` |
@@ -191,7 +191,10 @@ can be taken into that folder until the same library has come whole, or `put_bac
   `log`. Paths start from the Master Folder.
 - `Someone`: `name` to show, `names` as the photos have them, `link` from the people file, `tags` (the nested tags
   that end in a name of theirs, such as `People|Family|Ana Silva`, the one on most photos first), `photos` (how
-  many), `faces` (the twelve largest, each a `Face(file, pixels, photo)`), and `gallery`, a link to all their photos.
+  many), `faces` (the largest first), and `gallery`, a link to all their photos.
+- `Face`: `file`, `pixels` (of the face in the full-size photo), `photo` (a link to it), `mark` (the first 16
+  characters of the photo's fingerprint, which stay whatever becomes of the file's name) and `name`, as the photo
+  has it.
 - `Photo`: `fingerprint`, `path`, `kind` (`photo` or `video`), `taken`, `caption`, `thumbnail` and `small` (up to
   1080 and 400 pixels), `link`. All paths and links start from the Master Folder.
 - `Appearances`: `name`, `names`, `days` (each a `Day(date, photos, videos, gallery)`: a date as far as it is
