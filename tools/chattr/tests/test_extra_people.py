@@ -332,7 +332,7 @@ def test_an_archive_without_messages_is_drawn_when_asked(chattr_root: Path, tmp_
 
 def test_a_face_that_is_given_stands_over_the_initials(full_archive, tmp_path: Path) -> None:
     faces = {
-        BANK: "Photos/faces/Banco Atlântico/a b.jpg",
+        BANK: "Photos/faces/Banco Atlântico/a #1.jpg",
         family.ANA.name: "Photos/faces/ana.jpg",
         CAFE: "../elsewhere.jpg",  # (outside: left out)
     }
@@ -341,12 +341,12 @@ def test_a_face_that_is_given_stands_over_the_initials(full_archive, tmp_path: P
     index = (tmp_path / "index.html").read_text(encoding="utf-8")
     shown = re.search(r'<span class="face [^"]*" aria-hidden="true">(.*?)</span>', _tile(index, BANK))
     assert shown and shown.group(1) == (
-        'BA<img src="Photos/faces/Banco%20Atl%C3%A2ntico/a%20b.jpg" alt="" loading="lazy" decoding="async" draggable="false">'
+        'BA<img src="Photos/faces/Banco%20Atl%C3%A2ntico/a%20%231.jpg" alt="" loading="lazy" decoding="async" draggable="false">'
     )
     assert 'src="Photos/faces/ana.jpg"' in _tile(index, family.ANA.name)
     assert "<img" not in _tile(index, CAFE)
     page = (tmp_path / "People" / BANK / f"{BANK}.html").read_text(encoding="utf-8")
-    assert re.search(r'<span class="bar-face [^>]*>BA<img src="../../Photos/faces/Banco%20Atl%C3%A2ntico/a%20b.jpg"', page)
+    assert re.search(r'<span class="bar-face [^>]*>BA<img src="../../Photos/faces/Banco%20Atl%C3%A2ntico/a%20%231.jpg"', page)
 
 
 def test_another_face_draws_that_page_again_and_no_other(full_archive, tmp_path: Path) -> None:

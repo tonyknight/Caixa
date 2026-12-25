@@ -4,6 +4,10 @@
    and only browses. */
 (function () {
   document.documentElement.className += " js";
+  // a picture of a face that is gone leaves the initials it stood over
+  function gone(picture) { if (picture.closest && picture.closest(".face, .bar-face")) picture.parentNode.removeChild(picture); }
+  document.addEventListener("error", function (event) { if (event.target.tagName === "IMG") gone(event.target); }, true);
+  Array.prototype.forEach.call(document.querySelectorAll(".face img, .bar-face img"), function (one) { if (one.complete && !one.naturalWidth) gone(one); });
   // opened in Caixa, which serves the box under /box/
   // opened in Caixa, which serves the box under /box/ (and marks a box it opened read-only: then the
   // page offers no tool that changes the box, as when opened from disk)

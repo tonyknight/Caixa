@@ -378,6 +378,7 @@
   // whose they are (an identity known, or a new name that makes one) and a tile dropped on another merges them;
   // what is done shows at once, and the pages show it after Update the pages.
   var peopleBox = document.querySelector(".people");
+  var FACES = JSON.parse(peopleBox && peopleBox.getAttribute("data-faces") || "{}");  // (a picture for whoever has one)
   var viewSwitch = rowSearch && rowSearch.querySelector(".view-switch");
   var TILES = 120, tileLimit = TILES, dragging = "", knownNames = [];
   var LOOSE = "Unrecognized";
@@ -427,6 +428,12 @@
     var loose = group.name === LOOSE, edit = canEdit() && !loose, n = group.rows.length;
     var box = make("div", "ptile"); box.setAttribute("data-name", group.name);
     var face = make("div", "pface c-" + (group.category || "unassigned"), initials(group.name));
+    if (Object.prototype.hasOwnProperty.call(FACES, group.name)) {  // (over the initials, which stay where it is gone)
+      var picture = make("img"); picture.alt = ""; picture.loading = "lazy"; picture.draggable = false;
+      picture.addEventListener("error", function () { face.removeChild(picture); });
+      picture.src = FACES[group.name];
+      face.appendChild(picture);
+    }
     face.setAttribute("role", "button"); face.tabIndex = 0; face.title = "Show the documents as a list";
     face.setAttribute("aria-label", "List the documents of " + group.name);
     face.addEventListener("click", function () { openList(group.name); });

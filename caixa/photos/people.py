@@ -12,6 +12,8 @@ they decided about has both of the owner's hand (`caixa.identities.names`).
 `write` tells the library who is who: `Photos/.qfoto/people.yaml` holds each identity that is in the photos,
 with one name, its other names and its page, and the gallery's way back to the box.
 
+`faces` is the picture that stands for each identity: their largest face (D16).
+
 `on_pages` is what an identity's page and tile show of their photos (D14, D15): the latest as qfoto's own
 thumbnails, a link to all of them, and one entry for each day, which leads to that day's.
 """
@@ -265,6 +267,38 @@ def tell(box: Box, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return found
 
 
+def _whose(box: Box) -> dict[str, str]:
+    """`{a name in the photos, folded: the name of the identity it is}`."""
+    if not box.master_path.exists():
+        return {}
+    with box.master(read_only=True) as master:
+        return dict(
+            master.connection.execute(
+                "SELECT f.normalized, p.name FROM found_names f JOIN people p ON p.id = f.person_id "
+                "WHERE f.source = ?",
+                (PHOTOS,),
+            ).fetchall()
+        )
+
+
+def faces(box: Box) -> dict[str, str]:
+    """`{an identity's name: the picture of their face}`, from the box: the largest one."""
+    said = named(box)
+    if not said:
+        return {}
+    try:
+        whose = _whose(box)
+    except sqlite3.Error:  # an older database, before the photos
+        return {}
+    largest: dict[str, tuple[int, str]] = {}
+    for one in said:
+        name = next((whose[fold(n)] for n in one.names if fold(n) in whose), None)
+        if name is not None and one.faces:
+            face = (one.faces[0].pixels, f"{photos.FOLDER}/{one.faces[0].file}")
+            largest[name] = max(largest.get(name, face), face, key=lambda each: each[0])
+    return {name: file for name, (_, file) in largest.items() if (box.root / file).is_file()}
+
+
 def on_pages(box: Box) -> dict[str, dict[str, Any]]:
     """`{an identity's name: their photos}`, as a group of links of their page (`chattr.pages._page_links`):
     addresses are from the box, and nothing is copied."""
@@ -274,19 +308,12 @@ def on_pages(box: Box) -> dict[str, dict[str, Any]]:
 
     try:
         seen = commands.appearances(photos.root(box))
-        with box.master(read_only=True) as master:
-            whose = dict(
-                master.connection.execute(
-                    "SELECT f.normalized, p.name FROM found_names f JOIN people p ON p.id = f.person_id "
-                    "WHERE f.source = ?",
-                    (PHOTOS,),
-                ).fetchall()
-            )
+        whose = _whose(box)
     except (commands.QfotoError, OSError, sqlite3.Error):
         return {}
     found: dict[str, dict[str, Any]] = {}
     for one in seen:
-        name = next((str(whose[fold(n)]) for n in one.names if fold(n) in whose), None)
+        name = next((whose[fold(n)] for n in one.names if fold(n) in whose), None)
         if name is None or name in found:  # (kept as a tag; or the library is yet to be told who is who)
             continue
         found[name] = {
@@ -326,4 +353,4 @@ def _page(box: Box, name: str) -> Optional[str]:
     return quote(f"../{page}", safe="/()") if (box.root / page).is_file() else None
 
 
-__all__ = ["INDEX", "follow", "forget", "named", "on_pages", "take", "tell", "write"]
+__all__ = ["INDEX", "faces", "follow", "forget", "named", "on_pages", "take", "tell", "write"]

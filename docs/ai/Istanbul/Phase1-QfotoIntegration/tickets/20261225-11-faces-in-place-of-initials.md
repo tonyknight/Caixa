@@ -55,7 +55,7 @@ Each identity's largest face, on the tiles and pages, on the Friends and Followe
 
 **Verify:** `pytest -q tests/test_photos_faces.py tests/test_photos_pages.py tests/test_social_people.py tests/test_documents_view.py`
 
-- [ ] done
+- [x] done
 
 ### T03: Faces in a browser
 

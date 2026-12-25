@@ -6,6 +6,10 @@
 (function () {
   var bar = document.querySelector(".identity > .bar");
   if (!bar) return;
+  // a picture of a face that is gone leaves the initials it stood over
+  function gone(picture) { if (picture.closest && picture.closest(".face, .bar-face")) picture.parentNode.removeChild(picture); }
+  document.addEventListener("error", function (event) { if (event.target.tagName === "IMG") gone(event.target); }, true);
+  Array.prototype.forEach.call(document.querySelectorAll(".face img, .bar-face img"), function (one) { if (one.complete && !one.naturalWidth) gone(one); });
   document.documentElement.classList.add("js");  // (the page lays itself out as a left bar and a column)
   var entries = Array.prototype.slice.call(document.querySelectorAll("main article.entry"));
   var days = Array.prototype.slice.call(document.querySelectorAll("main .day"));

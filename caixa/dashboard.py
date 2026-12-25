@@ -205,7 +205,7 @@ def find(box: Box) -> list[dict[str, Any]]:
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
     from caixa.photos.pages import source as photo_source
-    from caixa.photos.people import on_pages
+    from caixa.photos.people import faces, on_pages
     from caixa.social.dashboard import sources as social_sources
 
     photos = photo_source(box)
@@ -222,6 +222,7 @@ def overview(box: Box) -> dict[str, Any]:
         "identity_aliases": identity_aliases(box),
         "extra_people": extra_people(box, seen),
         "identity_documents": identity_documents(box, seen),
+        "faces": faces(box),
         "sidebar": str(box.caixa_dir / "sidebar.html"),  # (kept for the document pages)
     }
 

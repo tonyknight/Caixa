@@ -150,8 +150,8 @@ def view_context(
 ) -> dict[str, Any]:
     """What the view page shows (paths relative to `Documents/PDF/`).
 
-    `identities` says, for an author's name, its `category`, whether it is `matched` and its page
-    (`href`, relative to the box); an author it does not know is unrecognized."""
+    `identities` says, for an author's name, its `category`, whether it is `matched`, its page (`href`) and
+    a picture of its face (`face`, both relative to the box); an author it does not know is unrecognized."""
     import os
     from collections import defaultdict
     from pathlib import PurePosixPath
@@ -204,6 +204,10 @@ def view_context(
 
     return {
         "count": f"{len(documents)} document{'' if len(documents) == 1 else 's'}",
+        "faces": {
+            one["name"]: quote(os.path.relpath(one["face"], folder).replace(os.sep, "/"), safe="/()")
+            for one in known.values() if one.get("face")
+        },
         "span": span,
         "home": quote(os.path.relpath("index.html", folder).replace(os.sep, "/"), safe="/"),
         "total": len(html),

@@ -538,7 +538,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         person=spec.kind == "person",
         initials=_initials(spec.title),
         hue=_hue(spec.title),
-        face=_address(site, identity.get("face"), page_dir),
+        face=_address(site, identity.get("face"), page_dir, picture=True),
         identity_kind="business" if identity.get("category") == "Business" else "person",
         identity_category=identity.get("category", ""),
         linked=[{"label": label, "n": f"{n:,}"} for label, n in linked if n],
@@ -590,10 +590,10 @@ def _faces(overview: Optional[Mapping[str, Any]]) -> dict[str, str]:
     return {str(name).casefold(): str(face) for name, face in ((overview or {}).get("faces") or {}).items()}
 
 
-def _address(site: _Site, address: Any, page_dir: Path) -> Optional[str]:
+def _address(site: _Site, address: Any, page_dir: Path, picture: bool = False) -> Optional[str]:
     """An address a program gave, from the output folder, made relative to a page; None when it is not a
-    path inside that folder."""
-    href, _, anchor = str(address or "").partition("#")
+    path inside that folder. (In a picture's, a # is part of the file's name.)"""
+    href, _, anchor = (str(address or ""), "", "") if picture else str(address or "").partition("#")
     if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
         return None
     relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
@@ -622,7 +622,8 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
             continue
         pictures = []
         for picture in group.get("pictures") or []:
-            src, href = (_address(site, picture.get(key), page_dir) for key in ("src", "href"))
+            src = _address(site, picture.get("src"), page_dir, picture=True)
+            href = _address(site, picture.get("href"), page_dir)
             if src and href:
                 date = str(picture.get("date") or "")
                 when = _document_day(date)
@@ -1339,7 +1340,7 @@ def _index(
             groups.append(card)
             continue
         card["named"] = _named(renderer, page)
-        card["face"] = _address(site, faces.get(page.title.casefold()), site.out_root)
+        card["face"] = _address(site, faces.get(page.title.casefold()), site.out_root, picture=True)
         card["handles"] = "" if card["named"] else _handles(renderer, page)
         card["words"] = _fold(" ".join([
             page.title, *(a for a in aliases.get(page.title.casefold(), [])),

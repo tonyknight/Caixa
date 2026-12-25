@@ -262,6 +262,12 @@ def draw_documents(box: Box) -> Drawn:
         for about in identities.values():
             if about["name"] == name:
                 about["href"] = page
+    from caixa.photos.people import faces
+
+    seen = faces(box)
+    for about in identities.values():
+        if about["matched"] and about["name"] in seen:
+            about["face"] = seen[about["name"]]
     environment = _environment()
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     drawn = Drawn()
