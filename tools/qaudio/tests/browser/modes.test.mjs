@@ -133,7 +133,13 @@ async function walk(page, name) {
   await page.waitForFunction(() => qaudio.page.now.folder === "Old Radio" && (qaudio.page.player.time > 0 || qaudio.page.queue.at > 0));
   await page.keyboard.press("q");
   await page.locator(".entry-line").first().waitFor();
-  assert.deepEqual(await page.evaluate(() => (document.documentElement.scrollWidth > innerWidth ? ["the page scrolls sideways"] : [])), [], "the queue");
+  if (narrow) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the queue"); // (it lies over all else there)
+  else {
+    await side("Music");
+    await page.goBack();
+    await about("The Harbour Watch");
+    await whole("beside the queue");
+  }
   await page.keyboard.press("q");
   assert.deepEqual(page.complaints, []);
 }

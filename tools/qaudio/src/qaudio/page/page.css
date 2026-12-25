@@ -70,7 +70,7 @@ h1, h2, p { margin: 0; }
 .button:disabled { opacity: .5; cursor: default; }
 .button .icon { width: 1.05rem; height: 1.05rem; }
 .button.play { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.actions { display: flex; gap: .6rem; margin: 1rem 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 0; }
 .top ~ .actions { margin: 0 0 1.2rem; }
 .three { margin-left: auto; }
 .three[aria-pressed="true"] { border-color: var(--accent); color: var(--link); }
@@ -371,6 +371,10 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .notes { position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%); display: grid; gap: .4rem; justify-items: center; z-index: 5; }
 .notes p { background: var(--text); color: var(--page); padding: .45rem .9rem; border-radius: .6rem; box-shadow: 0 4px 16px var(--shade); }
 
+/* Where there is no room beside it, the queue lies over the page. */
+@media (max-width: 999px) {
+  .coming { grid-area: 1 / 2 / 3 / -1; justify-self: end; z-index: 10; box-shadow: -8px 0 28px var(--shade); }
+}
 @media (max-width: 760px) {
   .page { grid-template: "bar bar" auto "side side" auto "middle letters" minmax(0, 1fr) "player player" auto / minmax(0, 1fr) auto; }
   .coming { position: fixed; inset: 0; width: auto; z-index: 10; }

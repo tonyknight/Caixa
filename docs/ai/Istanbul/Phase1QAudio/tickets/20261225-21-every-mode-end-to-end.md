@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Without a mouse, by day and by night
 - Files: `tests/browser/access.test.mjs` (new); `src/qaudio/page/*.js`, `page.css` where it finds something.
@@ -53,10 +53,13 @@ Current task: T01
 - Files: `tests/speed/measure.mjs`, and what turns out slow; Requirements R4 has the limits.
 - The speed of the page measured again on the very large vault, as built now; the time of a scan of a vault with thousands of `about.md`.
 - Verify: `node tests/speed/measure.mjs <large vault> --once`, three times; the time of `qaudio scan`
-- [ ] done
+- [x] done
 
 ## Completion report
 
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-25
+Speed on 100,000 songs, three runs, the middle one: first artists 344 ms (818 ms on a computer six times slower), a change of the query 18 (128), another order 17 (211), an artist's page 17 (133), sound after a click 17 (82), silence between two songs 0.3 ms. All inside R4; in one of the three runs another order took 388 of 300 ms on the slower one. A scan of 2,500 songs with 5,000 about.md: 1.9 s when all of them are new, 0.9 s when nothing is.
