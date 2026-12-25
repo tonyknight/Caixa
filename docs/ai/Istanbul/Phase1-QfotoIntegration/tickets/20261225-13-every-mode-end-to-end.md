@@ -59,7 +59,7 @@ Index, gallery, person, photo and back, by keyboard alone: from the folder and s
 
 **Verify:** `pnpm exec vitest run tests/e2e-photos.test.ts`
 
-- [ ] done
+- [x] done
 
 ### T03: At 50,000 photos and 500 people
 

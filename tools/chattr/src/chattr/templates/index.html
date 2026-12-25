@@ -158,8 +158,8 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
    drop people on */
 @media (max-width: 760px) {
   .app { display:flex; flex-direction:column; } .content { flex:1; }
-  .sidebar { position:sticky; top:0; z-index:4; height:auto; display:flex; gap:.3rem; overflow-x:auto; padding:.5rem .6rem; border-right:0; border-bottom:1px solid var(--line); }
-  .brand, .sep { display:none; }
+  .sidebar { position:sticky; top:0; z-index:4; align-self:stretch; height:auto; display:flex; gap:.3rem; overflow-x:auto; padding:.5rem .6rem; border-right:0; border-bottom:1px solid var(--line); }
+  .brand, .sep { display:none; } .sidebar form.find { flex:none; width:13rem; margin:0; } .sidebar a { flex:none; align-self:end; }
   .sidebar a { white-space:nowrap; margin:0; padding:.35rem .6rem; font-size:.85rem; }
   .sidebar .subs, .sidebar .fold { display:none; } .sidebar .fold-section { display:none; }
   .cat-row, .sidebar .section, .sidebar .section > .section-body, .sidebar .section[data-folded] > .section-body, .sidebar .coll { display:contents; } .sidebar > a[data-view], .sidebar .section-body > a[data-view], .sidebar .section-body > a.out { margin-left:0; }

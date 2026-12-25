@@ -118,7 +118,7 @@
           cell.setAttribute("data-n", n);
           cell.title = FULL[m] + " " + year + ": " + n.toLocaleString() + " item" + (n === 1 ? "" : "s");
           (function (target) { cell.addEventListener("click", function () { target.scrollIntoView({ block: "start" }); }); })(firsts[year + ":" + m]);
-        } else cell.tabIndex = -1;
+        } else { cell.tabIndex = -1; cell.setAttribute("aria-hidden", "true"); }
         grid.appendChild(cell);
       }
       line.appendChild(label); line.appendChild(grid); rows.appendChild(line);

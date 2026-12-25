@@ -3,6 +3,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildPhotos, canRun, playwright, shot, startCaixa, type Running } from './e2e-support.ts'
 
@@ -32,17 +33,17 @@ run('the photo gallery, in a browser', () => {
   }
 
   /** Open the gallery, and note everything the browser refuses or cannot do. */
-  async function open(work: (page: any, wrong: string[]) => Promise<void>, at = 'Photos/index.html') {
+  async function open(work: (page: any, wrong: string[]) => Promise<void>, at = 'Photos/index.html', how: { folder?: boolean; look?: object } = {}) {
     const browser = await playwright()!.chromium.launch()
     try {
-      const page = await browser.newPage()
+      const page = await browser.newPage(how.look)
       page.setDefaultTimeout(15_000)
       const wrong: string[] = []
       page.on('pageerror', (error: Error) => wrong.push(String(error)))
       page.on('console', (message: any) => { if (message.type() === 'error') wrong.push(message.text()) })
       page.on('requestfailed', (request: any) => { if (request.failure()?.errorText !== 'net::ERR_ABORTED') wrong.push(`${request.url()} ${request.failure()?.errorText}`) })
       page.on('response', (response: any) => { if (response.status() >= 400) wrong.push(`${response.status()} ${response.url()}`) })
-      await page.goto(`${running.link.replace(/\/$/, '')}/box/${at}`)
+      await page.goto(how.folder ? pathToFileURL(join(running.work, 'Box')).href + '/' + at : `${running.link.replace(/\/$/, '')}/box/${at}`)
       await work(page, wrong)
     } finally {
       await browser.close()
@@ -208,4 +209,76 @@ run('the photo gallery, in a browser', () => {
       expect(wrong).toEqual([])
     }, 'People/Ana%20Silva/Ana%20Silva.html')
   }, 90_000)
+
+  /** Go to a link or button by keyboard alone, and press it: Tab until it has the focus. */
+  async function tabTo(page: any, name: RegExp, most = 80) {
+    for (let i = 0; i < most; i++) {
+      await page.keyboard.press('Tab')
+      const at = await page.evaluate(() => {
+        const one = document.activeElement as HTMLElement
+        const box = one.getBoundingClientRect(), style = getComputedStyle(one)
+        return { name: (one.getAttribute('aria-label') || one.textContent || (one as HTMLInputElement).placeholder || one.querySelector('img')?.alt || '').replace(/\s+/g, ' ').trim(),
+          seen: box.width > 0 && box.height > 0 && (style.outlineStyle !== 'none' || style.boxShadow !== 'none') }
+      })
+      if (!name.test(at.name)) continue
+      expect(at.seen, `the focus on ${at.name}`).toBe(true)
+      await page.keyboard.press('Enter')
+      return
+    }
+    throw new Error(`Tab never came to ${name}`)
+  }
+
+  const MODES = [
+    { how: 'from the folder, light', folder: true, look: { colorScheme: 'light', viewport: { width: 1360, height: 900 } } },
+    { how: 'from the folder, dark and narrow', folder: true, look: { colorScheme: 'dark', viewport: { width: 420, height: 860 } } },
+    { how: 'served, light and narrow', folder: false, look: { colorScheme: 'light', viewport: { width: 420, height: 860 } } },
+    { how: 'served, dark', folder: false, look: { colorScheme: 'dark', viewport: { width: 1360, height: 900 } } },
+  ]
+  it.each(MODES)('goes the whole way and back by keyboard alone: $how', async ({ how, folder, look }) => {
+    await open(async (page, wrong) => {
+      const wide = look.viewport.width > 800
+      const fits = async (what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} is wider than the window`).toBeLessThanOrEqual(0)
+      const roomy = async (what: string, part: string, least: number) => expect((await page.locator(part).first().boundingBox())!.width, what).toBeGreaterThan(least)
+      const look_at = async (what: string) => { await fits(what); await shot(page, `way-${what}-${look.colorScheme}-${wide ? 'wide' : 'narrow'}`) }
+      await look_at('index')
+      await roomy('the search box', '.find-input', 150)
+      await tabTo(page, /^Photos/)
+      await page.waitForURL(/Photos\/index\.html/)
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.photo img')].some(one => one.naturalWidth > 0))
+      await look_at('gallery')
+      // A person, in the gallery and in the box
+      await page.keyboard.press('/')
+      await page.keyboard.type('person:"Ana Silva" ')
+      await page.keyboard.press('Escape')
+      if (!wide) await tabTo(page, /^The panel on the left$/)  // (folded away in a narrow window)
+      await tabTo(page, /^The page of Ana Silva$/)
+      await page.waitForURL(/People\/Ana%20Silva\/Ana%20Silva\.html/)
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.pictures img')].some(one => one.naturalWidth > 0))
+      await look_at('person')
+      await roomy('their photos', '.pictures .row', 340)
+      // A photo of them, larger in the gallery, then all of theirs, and back to the box
+      await page.locator('.pictures .row a').first().focus()
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(() => (document.querySelector<HTMLImageElement>('.detail img')?.naturalWidth ?? 0) > 0)
+      await look_at('photo')
+      await page.keyboard.press('Escape')
+      await page.locator('.detail').waitFor({ state: 'hidden' })
+      await tabTo(page, /Photo box$/)
+      await page.waitForURL(/Box\/index\.html$|box\/index\.html$/)
+      expect(wrong, how).toEqual([])
+    }, 'index.html', { folder, look })
+  }, 60_000)
+
+  it('has a name for every control', async () => {
+    for (const at of ['index.html#all', 'index.html#names', 'People/Ana%20Silva/Ana%20Silva.html', 'Photos/index.html']) await open(async page => {
+      await page.waitForLoadState('networkidle')
+      if (at.startsWith('People')) await page.getByRole('button', { name: 'Choose another face' }).click()
+      await page.waitForTimeout(300)
+      const session = await page.context().newCDPSession(page)
+      const { nodes } = await session.send('Accessibility.getFullAXTree')
+      const nameless = nodes.filter((node: any) => !node.ignored && node.role.value !== 'RootWebArea' && !node.name?.value.trim()
+        && (node.role.value === 'image' || node.properties?.some((one: any) => one.name === 'focusable' && one.value.value)))
+      expect(nameless.map((node: any) => node.role.value), at).toEqual([])
+    }, at)
+  }, 60_000)
 })
