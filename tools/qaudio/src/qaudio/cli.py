@@ -170,10 +170,14 @@ def main(arguments: Sequence[str] | None = None) -> int:
     """Run the command; the number it returns is the exit status."""
     asked = parser()
     chosen = asked.parse_args(arguments)
-    if chosen.command is None:
-        asked.print_help(sys.stderr)
-        return 2
     try:
+        if chosen.command is None:
+            if not sys.stdin.isatty():  # nobody is there to be asked
+                asked.print_help(sys.stderr)
+                return 2
+            from qaudio import interview
+
+            return interview.run()
         status: int = chosen.run(chosen)
         return status
     except QaudioError as error:
@@ -211,25 +215,33 @@ def _import(chosen: argparse.Namespace) -> int:
         )
         print(telling.imported(result, purpose))
         return 0
-    with _open_or_make(root, chosen.purpose) as vault:
+    with open_or_make(root, chosen.purpose) as vault:
         moves = vault.config.handling == "move" if chosen.move is None else chosen.move
         if moves and not chosen.yes and not _agreed():
             return 1
-        with progress() as (tell, cancelled):
-            result = importer.take_in(
-                vault,
-                source,
-                move=moves,
-                workers=chosen.workers,
-                progress=tell,
-                cancelled=cancelled,
-            )
-        print(telling.imported(result, vault.purpose))
-        if result.of("transferred"):
-            _say_names(vault)
-        _say_where(vault)
-        if not result.stopped:
-            _afterwards(vault, chosen.workers)
+        return taken_in(vault, source, moves, chosen.workers)
+
+
+def taken_in(
+    vault: Vault,
+    source: Path,
+    move: bool,
+    workers: int | None = None,
+    then: Callable[[Vault], None] | None = None,
+) -> int:
+    """Take a folder in, and say what came; the exit status. `then`: what comes before all that takes long and nobody has to wait for."""
+    with progress() as (tell, cancelled):
+        result = importer.take_in(
+            vault, source, move=move, workers=workers, progress=tell, cancelled=cancelled
+        )
+    print(telling.imported(result, vault.purpose))
+    if result.of("transferred"):
+        _say_names(vault)
+    _say_where(vault)
+    if not result.stopped:
+        if then:
+            then(vault)
+        _afterwards(vault, workers)
     return 1 if result.stopped or result.of("failed") else 0
 
 
@@ -240,20 +252,15 @@ def _in_place(root: Path, chosen: argparse.Namespace) -> int:
         )
     if not root.is_dir():
         raise QaudioError(f"{root} is no folder.")
-    vault = (
-        Vault.open(root)
-        if Vault.exists(root)
-        else Vault.create(root, chosen.purpose, in_place=True)
-    )
-    with vault:
-        return _scanned(vault, chosen)
+    with open_or_make(root, chosen.purpose, in_place=True) as vault:
+        return scanned(vault, chosen.workers)
 
 
 def _scan(chosen: argparse.Namespace) -> int:
     roots, worst = _each(chosen.vault), 0
     for root in roots:  # first all of them, and then what takes long
         with Vault.open(root) as vault:
-            worst = max(worst, _scanned(vault, chosen, alone=len(roots) == 1))
+            worst = max(worst, scanned(vault, chosen.workers, alone=len(roots) == 1))
     for root in roots if len(roots) > 1 and not worst else ():
         with Vault.open(root) as vault:
             _afterwards(vault, chosen.workers)
@@ -337,17 +344,25 @@ def _names(chosen: argparse.Namespace) -> int:
     return 0
 
 
-def _scanned(vault: Vault, chosen: argparse.Namespace, alone: bool = True) -> int:
+def scanned(
+    vault: Vault,
+    workers: int | None = None,
+    then: Callable[[Vault], None] | None = None,
+    alone: bool = True,
+) -> int:
+    """Bring a vault up to date, and say what was found; the exit status. `then`: as for `taken_in`."""
     if not alone:
         print(f"\n{vault.name}")
     with progress() as (tell, cancelled):
-        report = scan.scan(vault, workers=chosen.workers, progress=tell, cancelled=cancelled)
+        report = scan.scan(vault, workers=workers, progress=tell, cancelled=cancelled)
     print(telling.scanned(report, vault.purpose))
     if report:
         _say_names(vault)
         _say_where(vault)
     if alone and not report.stopped:
-        _afterwards(vault, chosen.workers)
+        if then:
+            then(vault)
+        _afterwards(vault, workers)
     return 1 if report.stopped or report.failed else 0
 
 
@@ -475,12 +490,12 @@ def _measure(vault: Vault, workers: int | None) -> bool:
     return report.stopped
 
 
-def _open_or_make(root: Path, purpose: str) -> Vault:
+def open_or_make(root: Path, purpose: str, in_place: bool = False) -> Vault:
     if Vault.exists(root):
         return Vault.open(root)
-    Vault.check_free(root)
+    Vault.check_free(root, in_place)
     print(f"Making a new vault for {purposes.known(purpose).title.lower()} in {root}.")
-    return Vault.create(root, purpose)
+    return Vault.create(root, purpose, in_place=in_place)
 
 
 def _agreed() -> bool:

@@ -49,7 +49,7 @@ Current task: T01
 - Files: `src/qaudio/interview.py` (new), `cli.py`, `telling.py`; `tests/test_interview.py` (new).
 - `qaudio` alone: import (what for, from where, where to, copy, move or where it lies), open the player, bring a vault up to date, who is who, take over what Apple Music knows. It says what it will do, and how much there is, before it does it.
 - Verify: `python -m pytest -q tests/test_interview.py tests/test_cli.py`
-- [ ] done
+- [x] done
 
 ### T03: A page elsewhere, and the way back
 - Files: `src/qaudio/answers.py`, `everyone.py`, `lookup/wanted.py`, `index.py`, `pages.py`, `serve.py`; `page/store.js`, `views.js`, `page.js`, `page.css`; `tests/test_answers.py`, `tests/test_index.py`, `tests/browser/elsewhere.test.mjs` (new); Rules section 6.
