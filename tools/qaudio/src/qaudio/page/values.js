@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   const qaudio = (root.qaudio = root.qaudio || {});
-  const ROLES = { artist: [0, 1], composer: [2], show: [3], station: [4] }; // (as in `qaudio.ROLES`)
+  const ROLES = { artist: [0, 1], composer: [2], show: [3], station: [4], with: [0, 1, 2, 3, 4, 5] }; // (as in `qaudio.ROLES`)
 
   /** Count things that are numbered: `each(row, put)` says which a recording has. Each is counted once for it. */
   function counted(count, rows, each) {
@@ -77,8 +77,12 @@
   qaudio.coversOf = (store, count, rows, each) => {
     const covers = Array.from({ length: count }, () => []);
     let cover;
-    const put = (one) => covers[one].length < 4 && !covers[one].includes(cover) && covers[one].push(cover);
+    let left = count; // those that have fewer than four yet
+    const put = (one) => {
+      if (covers[one].length < 4 && !covers[one].includes(cover) && covers[one].push(cover) === 4) left--;
+    };
     for (const row of rows) {
+      if (!left) break;
       cover = store.cover(row);
       if (cover) each(row, put);
     }

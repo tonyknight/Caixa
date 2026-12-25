@@ -49,6 +49,13 @@
       this.place();
     }
 
+    /** Scroll until a line is the first one that is seen, beneath what covers the top. */
+    jump(line, beneath = 0) {
+      this.scroller.scrollTop += this.element.getBoundingClientRect().top + line * this.height - this.scroller.getBoundingClientRect().top - beneath;
+      this.measure();
+      this.place();
+    }
+
     /** Scroll, if need be, until a line can be seen whole. `beneath`: pixels at the top that cover lines. */
     reveal(line, beneath = 0) {
       const screen = this.scroller.getBoundingClientRect();

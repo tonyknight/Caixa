@@ -8,9 +8,10 @@
   const TONES = 8;
 
   class Tiles {
-    /** `draw(k)` makes the k-th tile. */
-    constructor(scroller, { count, draw, least = 150, about }) {
-      Object.assign(this, { scroller, count, tile: draw, least });
+    /** `draw(k)` makes the k-th tile. `lines`: how many lines there may be; `all`: a link to all of them,
+     * hidden when all are here. */
+    constructor(scroller, { count, draw, least = 150, lines = Infinity, all, about }) {
+      Object.assign(this, { scroller, every: count, tile: draw, least, lines, all });
       this.element = make("div.tiles", { role: "list", ...about });
     }
 
@@ -19,6 +20,8 @@
       if (wide !== this.wide) {
         this.wide = wide;
         this.across = Math.max(2, Math.floor((wide + GAP) / (this.least + GAP)));
+        this.count = Math.min(this.every, this.lines * this.across);
+        if (this.all) this.all.hidden = this.count === this.every;
         const size = (wide - GAP * (this.across - 1)) / this.across;
         this.element.style.setProperty("--across", this.across);
         this.rows = new qaudio.Rows(this.scroller, { count: Math.ceil(this.count / this.across), height: Math.round(size + WORDS + GAP), draw: (line) => this.line(line), about: { role: "presentation" } });
@@ -30,6 +33,11 @@
 
     place() {
       this.rows.place();
+    }
+
+    /** Scroll to a tile. */
+    jump(k) {
+      this.rows.jump(Math.floor(k / this.across), GAP);
     }
 
     line(line) {

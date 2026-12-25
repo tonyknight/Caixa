@@ -13,16 +13,17 @@
     artist: { title: "Artist", wide: "minmax(0, 3fr)", least: 620, cell: (store, row, page) => page.links(store, store.who(row, "artist")) },
     show: { title: "Show", wide: "minmax(0, 3fr)", least: 620, cell: (store, row, page) => page.links(store, store.who(row, "show")) },
     album: { title: "Album", wide: "minmax(0, 3fr)", least: 800, cell: (store, row, page) => store.album[row] >= 0 && page.albumLink(store, store.album[row]) },
-    year: { title: "Year", wide: "3.4rem", right: true, least: 700, cell: (store, row) => Math.floor(store.date[row] / 10000) || "" },
+    year: { title: "Year", wide: "3.4rem", right: true, least: 700, cell: (store, row, page) => store.date[row] >= 10000 && page.link("year", String(Math.floor(store.date[row] / 10000))) },
+    genre: { title: "Genre", wide: "minmax(0, 2fr)", least: 940, cell: (store, row, page) => page.commas(store.genres.list[store.genre[row]].map((genre) => page.link("genre", genre))) },
     date: { title: "Date", wide: "9rem", least: 560, cell: (store, row) => qaudio.day(store.date[row]) },
     length: { title: "Length", wide: "4rem", right: true, cell: (store, row) => qaudio.time(store.length[row]) },
   };
 
   class List {
     /** `rows`: the recordings of `store`. `headings`: a Map of a place in `rows` -> what stands above it.
-     * `numbered`: count from 1 in place of each one's track. */
-    constructor(page, store, rows, { columns, headings = new Map(), name, headed = true } = {}) {
-      Object.assign(this, { page, store, rows, name });
+     * `sort`: the order they are in; without it the columns do not offer any. */
+    constructor(page, store, rows, { columns, headings = new Map(), name, headed = true, sort } = {}) {
+      Object.assign(this, { page, store, rows, name, sort });
       this.wanted = columns.filter((column) => COLUMNS[column]);
       this.lines = headings.size ? [] : rows; // each a row, or a heading
       if (headings.size) {
@@ -47,7 +48,7 @@
         this.wide = wide;
         this.columns = this.wanted.filter((column) => wide >= (COLUMNS[column].least ?? 0));
         this.element.style.setProperty("--columns", this.columns.map((column) => COLUMNS[column].wide).join(" "));
-        this.head && this.head.replaceChildren(...this.columns.map((column) => make(`span${COLUMNS[column].right ? ".right" : ""}`, { role: "columnheader" }, COLUMNS[column].title)));
+        this.head && this.head.replaceChildren(...this.columns.map((column) => this.above(column)));
         this.block.measure();
         this.block.again();
       }
@@ -56,6 +57,21 @@
 
     place() {
       this.block.place();
+    }
+
+    /** What stands above a column. A click sorts by it, another the other way round, a third not at all. */
+    above(column) {
+      const { title, right } = COLUMNS[column];
+      const [by, back] = qaudio.sort.read(this.sort) ?? [];
+      const sorted = by === column && (back ? "descending" : "ascending");
+      const next = by !== column ? column : back ? undefined : `-${column}`;
+      const inside = this.sort === undefined ? title : make("button", { type: "button", "data-hold": column, onclick: () => this.page.go({ ...this.page.state, sort: next }) }, title);
+      return make(`span${right ? ".right" : ""}`, { role: "columnheader", "aria-sort": sorted }, inside);
+    }
+
+    /** Scroll to a recording. */
+    jump(line) {
+      this.block.jump(line, this.head ? HIGH : 0);
     }
 
     line(line) {

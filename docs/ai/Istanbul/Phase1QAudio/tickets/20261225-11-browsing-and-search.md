@@ -61,7 +61,7 @@ Files: `views.js`, `letters.js`, `list.js`, `tiles.js`, `rows.js`, `page.js`, `p
 
 Verify: `cd tools/qaudio && node --test 'tests/browser/*.test.mjs'`
 
-- [ ] done
+- [x] done
 
 ### T03: Three columns
 

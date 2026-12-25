@@ -14,9 +14,9 @@ const headed = (page, text) => page.waitForFunction((text) => document.querySele
 const shown = (page) => page.locator(".rows .song").evaluateAll((all) => all.map((one) => Number(one.id.split("-")[1])));
 
 test("from the artists to an artist, an album, and back", async () => {
-  const page = await made.open();
+  const page = await made.open("#view=artists");
   assert.equal(await heading(page), "Artists");
-  assert.match(await page.locator(".top p").textContent(), /^\d+ artists · 2,000 songs · /);
+  assert.match(await page.locator(".top p").textContent(), /^\d+ artists$/);
   const artist = await page.locator(".tile .name").nth(4).textContent();
   await page.locator(".tile").nth(4).click();
   await headed(page, artist);
@@ -105,8 +105,9 @@ test("without scripts, the page says what the folder is", async () => {
 });
 
 test("on a telephone nothing is wider than the screen", async () => {
-  for (const hash of ["", "#view=songs", "#view=albums"]) {
+  for (const hash of ["", "#view=songs", "#view=albums", "#view=genres", "#q=year:1970..1979"]) {
     const page = await made.open(hash, { viewport: { width: 380, height: 700 }, isMobile: true, hasTouch: true });
-    assert.equal(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector(".middle").scrollWidth)), 380);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 380);
+    assert.ok(await page.evaluate(() => ((one) => one.scrollWidth === one.clientWidth)(document.querySelector(".middle"))), hash);
   }
 });

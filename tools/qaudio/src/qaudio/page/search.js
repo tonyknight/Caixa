@@ -15,10 +15,11 @@
       this.values = new Map(); // a list of values -> each as it is searched and as it is compared
     }
 
-    /** Get ready while nothing else is going on: what is typed is then found at once. */
-    prepare(later = root.requestIdleCallback || ((work) => setTimeout(work, 20))) {
+    /** Get ready while nothing else is going on: what is typed is then found at once. `more`: what else
+     * there is to do then. */
+    prepare(more = [], later = root.requestIdleCallback || ((work) => setTimeout(work, 20))) {
       const { store } = this;
-      const work = [() => store.of(0), () => store.named(""), () => store.byTitle, () => this.said("names"), () => this.said("albums"), () => this.said("genres"), () => this.rowOf, ...this.lines.map((_, piece) => () => this.titles(piece))];
+      const work = [() => store.of(0), () => store.named(""), () => store.byTitle, () => this.said("names"), () => this.said("albums"), () => this.said("genres"), () => this.rowOf, ...this.lines.map((_, piece) => () => this.titles(piece)), ...more];
       const next = () => {
         work.shift()();
         if (work.length) later(next);
@@ -69,6 +70,11 @@
     title(value, bytes, exact = false) {
       const words = qaudio.words(value);
       if (words) for (const piece of this.lines.keys()) this.titles(piece).find(words, exact, bytes);
+    }
+
+    /** The words of a title, as they are searched. */
+    text(row) {
+      return this.titles(this.store.piece(row)).line(row);
     }
 
     titles(piece) {
@@ -226,6 +232,8 @@
     const starts = [0];
     for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
     return {
+      /** What stands in a row. */
+      line: (row) => text.slice(starts[row - first], (starts[row - first + 1] ?? text.length + 1) - 1),
       /** Mark the lines that hold these words. */
       find(words, exact, bytes) {
         // Every word has a space before it. To look for that first would stop at every word there is.

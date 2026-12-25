@@ -16,6 +16,7 @@
       this.failures = 0;
       this.volume = qaudio.remember("volume") ?? 1;
       this.muted = false;
+      this.withColumns = Boolean(qaudio.remember("columns"));
       this.player = new qaudio.Player({
         next: () => this.sound(this.queue.peek()),
         went: () => {
@@ -30,11 +31,18 @@
         changed: () => this.update(),
       });
       this.bar = new qaudio.Bar(this);
+      this.columns = new qaudio.Columns(this);
       this.middle = make("main.middle", { tabindex: "-1" });
+      this.jumps = new qaudio.Letters();
+      this.box = new qaudio.Box({
+        search: (q) => this.go({ ...(this.state.view && this.state.view !== "home" && { view: this.state.view, sort: this.state.sort }), q }),
+        take: (one) => this.take(one),
+        picture: (one) => this.pictureOf(one),
+      });
       this.notes = make("div.notes", { role: "status" });
       this.side = make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, said.title),
-        make("ul", {}, qaudio.offered(said).map(([view, name]) => make("li", {}, make("a.entry", { href: qaudio.place.write({ view }), "data-view": view }, name)))));
-      document.body.append(make("div.page", {}, this.side, this.middle, this.bar.element), this.notes);
+        make("ul", {}, qaudio.offered(said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(view === "home" ? {} : { view }), "data-view": view }, name)))));
+      document.body.append(make("div.page", {}, this.side, make("header.bar", {}, this.box.element), this.middle, this.jumps.element, this.bar.element), this.notes);
       this.middle.addEventListener("scroll", () => this.scrolled(), { passive: true });
       new ResizeObserver(() => this.place()).observe(this.middle);
       root.addEventListener("hashchange", () => this.follow());
@@ -56,8 +64,11 @@
       for (const piece of pieces) store.add(await piece);
       store.finish();
       this.search = new qaudio.Search(store);
+      this.box.suggestions = new qaudio.Suggestions(this.search);
       this.follow(true);
-      this.search.prepare();
+      // (not by title: that takes a fifth of a second at once, and is done for whoever asks for it)
+      const orders = said.columns.filter((column) => column !== "title" && qaudio.sort.read(column)).map((column) => () => qaudio.sort.sorted(store, store.order, column));
+      this.search.prepare([...this.box.suggestions.work, ...orders]);
       root.dispatchEvent(new Event("qaudio ready"));
     }
 
@@ -76,10 +87,32 @@
       return make("a", { href: this.albumAddress(store, album), tabindex: "-1" }, store.albums.title[album]);
     }
 
+    commas(all) {
+      return all.flatMap((one, k) => (k ? [", ", one] : [one]));
+    }
+
     /** Names as links, with commas between them. */
     links(store, names) {
-      const link = (name) => make("a", { href: this.address({ [store.said.centre]: store.names.name[name] }), tabindex: "-1" }, store.names.name[name]);
-      return names.flatMap((name, k) => (k ? [", ", link(name)] : [link(name)]));
+      return this.commas(names.map((name) => make("a", { href: this.address({ [store.said.centre]: store.names.name[name] }), tabindex: "-1" }, store.names.name[name])));
+    }
+
+    /** The address of what shares a value: a genre, a year. */
+    asks(field, value) {
+      return this.address({ q: qaudio.query.write([qaudio.query.pair(field, value)]) });
+    }
+
+    link(field, value) {
+      return make("a", { href: this.asks(field, value), tabindex: "-1" }, value);
+    }
+
+    /** The recordings an address asks for. */
+    rows(state) {
+      return state.q ? this.search.find(qaudio.query.parse(state.q)) : this.store.order;
+    }
+
+    /** Go to a view, as a link does. */
+    go(state) {
+      root.location.hash = this.address(state);
     }
 
     /** The address changed. `again`: it is the same, and there is more to show. */
@@ -90,24 +123,52 @@
       const top = again ? this.middle.scrollTop : (this.places.get(address) ?? 0);
       if (!again) this.places.set(this.shows, this.top ?? 0);
       this.shows = address;
+      this.state = state;
+      this.box.show(state.q);
+      const held = this.middle.contains(document.activeElement) && document.activeElement.dataset.hold;
       const view = qaudio.view(this, this.store, state);
       this.blocks = view.blocks.filter((block) => block.place);
       this.middle.replaceChildren(...view.blocks.map((block) => block.element ?? block));
       this.title = view.title;
       this.name();
       for (const entry of this.side.querySelectorAll(".entry")) {
-        if (entry.dataset.view === (state.view ?? (Object.keys(state).length ? "" : this.said.views[0]))) entry.setAttribute("aria-current", "page");
+        if (entry.dataset.view === (state.view ?? (Object.keys(state).length ? "" : "home"))) entry.setAttribute("aria-current", "page");
         else entry.removeAttribute("aria-current");
       }
       this.place();
       this.middle.scrollTop = top;
       this.place();
       this.top = this.middle.scrollTop;
+      this.jumps.show(view.letters);
+      if (held !== false) [...this.middle.querySelectorAll("[data-hold]")].find((one) => one.dataset.hold === held)?.focus({ preventScroll: true });
       for (const block of this.blocks) if (block.first >= 0 && !top) block.choose(block.first);
     }
 
-    waiting(title) {
-      return { title, blocks: [make("div.nothing", { role: "status" }, "Reading…")] };
+    /** Something was chosen while searching: open it, or play it where it belongs. */
+    take({ name, album, row }) {
+      const { store } = this;
+      if (name !== undefined) return this.go({ [store.said.centre]: store.names.name[name] });
+      if (album !== undefined) return this.go(store.nameOf(album));
+      const rows = store.album[row] < 0 ? Uint32Array.of(row) : store.inAlbum.of(store.album[row]);
+      this.play(store, rows, rows.indexOf(row), false);
+    }
+
+    pictureOf({ name, album, row }) {
+      const { store } = this;
+      if (name !== undefined) return store.portrait(name, ".round-one");
+      if (album !== undefined) return qaudio.picture(store.picture(store.albums.cover[album]), store.albums.title[album]);
+      return row !== undefined && qaudio.picture(store.picture(store.cover(row)), store.title(row));
+    }
+
+    /** Show the columns above the songs, or not. */
+    toggleColumns() {
+      qaudio.remember("columns", !this.withColumns);
+      this.withColumns = !this.withColumns;
+      this.follow(true);
+    }
+
+    waiting() {
+      return { title: "", blocks: [make("div.nothing", { role: "status" }, "Reading…")] };
     }
 
     /** Draw what is on the screen now: first everything is measured, then changed. */
