@@ -8,7 +8,8 @@ their files follow) is noted on it. Undoing an import:
 2. removes every file that is in the box now and was not in it then;
 3. puts the databases and working files back as they were;
 
-after which the pages are redrawn from the restored databases. Changes made to people since the
+after which the pages are redrawn from the restored databases (a box that had only its small index
+gets that one back). Changes made to people since the
 import go too (they live in the same databases); the snapshot counts them so a person can be told.
 
 `Photos/` is not among these files: it is a photo library with a database of its own, so qfoto keeps
@@ -290,5 +291,7 @@ def restore(
             shutil.copy2(saved, live)
     for name in ("People", "Groups"):  # the folders a box always has
         (root / name).mkdir(exist_ok=True)
+    if "pages.json" not in kept:  # the import drew the first whole index, in place of the small one
+        (root / "index.html").unlink(missing_ok=True)
     shutil.rmtree(folder, ignore_errors=True)
     return {"files_removed": removed, "files_put_back": back}

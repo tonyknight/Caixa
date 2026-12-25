@@ -263,8 +263,7 @@ def test_imports_and_changes_to_people_reach_the_gallery(
     camera = tagged(tmp_path / "camera", ("a.jpg", ["Ana Costa", "Rui", "Zé"], []), ("b.jpg", ["Ana"], []))
     _import(service, "photos", camera)
     assert set(_identities(box)) == {family.OWNER.name, "Ana Costa", "Ana", "Rui", "Zé"}
-    assert _file(box)["Ana Costa"] == (set(), None)
-    # Another import draws the page of someone who is in the photos too: the gallery leads there.
+    assert _file(box)["Ana Costa"] == (set(), "../People/Ana%20Costa/Ana%20Costa.html")
     _import(service, "whatsapp", fixture_family.paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt")
     assert _file(box)["Ana Costa"][1] == "../People/Ana%20Costa/Ana%20Costa.html"
     # What the owner says of people, one way or another.

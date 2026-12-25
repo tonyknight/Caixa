@@ -44,7 +44,7 @@ def test_a_scan_finds_what_changed_and_the_box_follows(service: Service, tmp_pat
     assert found["photos"]["added"] == 1 and found["photos"]["missing"] == 1
     assert service.box_status()["photos"] == {"count": before}
     index = (box / "index.html").read_text(encoding="utf-8")
-    assert f'href="Photos/index.html">Photos</a> ({before})' in index
+    assert f'href="Photos/index.html"><span class="dot c-out"></span>Photos <span class="n">{before}</span></a>' in index
 
 
 def test_a_broken_database_is_made_again(service: Service, tmp_path: Path) -> None:

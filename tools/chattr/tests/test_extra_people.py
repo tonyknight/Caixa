@@ -308,3 +308,20 @@ def test_a_page_without_pictures_has_no_section_for_them(drawn) -> None:
     out, _ = drawn
     page = (out / "People" / BANK / f"{BANK}.html").read_text(encoding="utf-8")
     assert '<section class="pictures"' not in page
+
+
+def test_an_archive_without_messages_is_drawn_when_asked(chattr_root: Path, tmp_path: Path) -> None:
+    from chattr import commands
+    from chattr.config import Settings
+
+    def drawn(**more: Any) -> Any:
+        return commands.publish(
+            Settings.load(chattr_root), out=tmp_path / "out", pages_list=tmp_path / "pages.json",
+            page_links=LINKS, overview=OVERVIEW, **more,
+        )  # fmt: skip
+
+    assert drawn() is None and not (tmp_path / "out").exists()
+    assert drawn(even_empty=True)
+    index = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
+    assert 'class="index-page"' in index and "2 items · 2023–2024" in _tile(index, BANK)
+    assert (tmp_path / "out" / "People" / CAFE / f"{CAFE}.html").is_file()
