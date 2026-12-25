@@ -9,7 +9,7 @@ qaudio, an open source tool for the music and spoken word people keep: files the
 ## In progress (1)
 
 - **20261225-07-import-copy-move-or-where-it-lies** Import: copy, move, or where it lies [high]
-  - checkboxes: 2/9
+  - checkboxes: 3/9
 
 ## Blocked (15)
 

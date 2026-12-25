@@ -146,6 +146,7 @@ CREATE TABLE cx_recording (
     file_modified_at  TEXT    NOT NULL,                    -- UTC, up to 9 digits of a second, Z
     file_sha256       TEXT    NOT NULL CHECK (length(file_sha256) = 64),     -- of the whole file
     sound_sha256      TEXT    NOT NULL CHECK (length(sound_sha256) = 64),    -- of the sound alone (Rules, section 3): what the recording is known by
+    sound_bytes       INTEGER NOT NULL CHECK (sound_bytes >= 0),   -- how many bytes that sound is: files that differ in it differ
     source_sound_sha256 TEXT  CHECK (source_sound_sha256 IS NULL OR length(source_sound_sha256) = 64),   -- the same of the file it was converted from
     converted_from    TEXT,                                -- the kind of sound it was, such as 'alac'; NULL: as it came
     playable_path     TEXT,                                -- a copy browsers can play, for a file that is used where it lies

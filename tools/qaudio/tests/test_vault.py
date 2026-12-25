@@ -102,8 +102,8 @@ def test_without_its_settings_or_its_purpose_it_says_so(tmp_path: Path) -> None:
     with Vault.create(tmp_path / "Music") as vault:
         vault.database.execute(
             "INSERT INTO cx_recording (file_path, file_name, file_type, file_size_bytes, file_modified_at, file_sha256,"
-            " sound_sha256, added_at, last_seen_at, reader_version, sound_kind, length_seconds)"
-            " VALUES ('a', 'a', 'mp3', 1, 'x', ?, ?, 'x', 'x', 1, 'mp3', 1.0)",
+            " sound_sha256, sound_bytes, added_at, last_seen_at, reader_version, sound_kind, length_seconds)"
+            " VALUES ('a', 'a', 'mp3', 1, 'x', ?, ?, 1, 'x', 'x', 1, 'mp3', 1.0)",
             ("a" * 64, "b" * 64),
         )
         vault.database.commit()

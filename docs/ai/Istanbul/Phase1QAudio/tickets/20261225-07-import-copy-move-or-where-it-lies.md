@@ -64,7 +64,7 @@ Files: `src/qaudio/rows.py`, `src/qaudio/data/schema/1.sql`, the Schema document
 
 Verify: as T01
 
-- [ ] done
+- [x] done
 
 ### T04: Taking in: copy, move, or where it lies; and saying how it went
 

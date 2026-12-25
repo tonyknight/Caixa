@@ -187,7 +187,7 @@ def fill(
         " (recording_id, file_path, file_name, file_type, file_size_bytes, file_modified_at, file_sha256, sound_sha256, added_at,"
         " last_seen_at, reader_version, sound_kind, length_seconds, bit_rate, sample_rate, channels, loudness_measured_at,"
         " loudness_lufs, loudest_peak_dbfs, cx_title, release_id, cx_disc_number, cx_track_number, cx_track_count,"
-        " cx_date_released, cx_date, cover)"
+        " cx_date_released, cx_date, cover, sound_bytes)"
     )
     with database:
         for table in (
@@ -203,6 +203,8 @@ def fill(
         ):
             many = rows[table]
             into = table + (columns if table == "cx_recording" else "")
+            if table == "cx_recording":
+                many = [(*row, row[4]) for row in many]  # (the sound is as large as the file)
             database.executemany(
                 f"INSERT INTO {into} VALUES ({', '.join('?' * len(many[0]))})", many
             )
