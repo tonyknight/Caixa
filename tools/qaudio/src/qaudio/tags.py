@@ -71,6 +71,9 @@ FIRST = _all("ORIGINALDATE", "TDOR", "TORY")
 FIRST_YEAR = _all("ORIGINALYEAR")
 RECORDED = _all("RECORDINGDATE")
 BROADCAST = Asked(("TXXX:BROADCASTDATE", "TXXX:AIRDATE"), ("----:BROADCASTDATE", "----:AIRDATE"), ("BROADCASTDATE", "AIRDATE"))  # fmt: skip
+COMPILATION = Asked(("TCMP", "TXXX:COMPILATION"), ("cpil",), ("COMPILATION",))
+BPM = Asked(("TBPM",), ("tmpo", "----:BPM"), ("BPM",))
+RATING = _all("RATING", "POPM")
 PURCHASED = Asked((), ("purd",), ("PURCHASEDATE",))
 
 ROLES: dict[str, Asked] = {
@@ -101,6 +104,7 @@ SORTS = {
 IDS = {"artist": _all("MusicBrainz Artist Id"), "album_artist": _all("MusicBrainz Album Artist Id")}
 CREW = {"producer": "producer", "arranger": "arranger", "engineer": "engineer", "mix": "engineer", "mixer": "engineer",
         "remixer": "remixer", "dj-mix": "remixer", "conductor": "conductor"}  # fmt: skip
+YES = {"1": 1, "true": 1, "yes": 1, "0": 0, "false": 0, "no": 0}
 WITH_DETAIL = re.compile(r"(?P<who>.*\S)\s*\((?P<detail>[^()]+)\)")
 DISC_IN_NAME = re.compile(
     r"(?P<album>.*\S?)(?:\s*[(\[]\s*(?:disc|disk|cd)\s*(?P<a>\d{1,2})(?:\s+of\s+\d+)?(?:\s*[:\-–][^)\]]*)?[)\]]"
@@ -319,10 +323,9 @@ class _Reader:
                 self.put(count, total, lambda said: _number(said[0]))
             if number not in values and by_name[0]:
                 values[number], self.tags.sources[number] = by_name
-        yes = {"1": 1, "true": 1, "yes": 1, "0": 0, "false": 0, "no": 0}
-        self.put("cx_is_compilation", _all("COMPILATION", "TCMP")._replace(mp4=("cpil",)), lambda said: yes.get(said[0].lower()))  # fmt: skip
-        self.put("cx_bpm", Asked(("TBPM",), ("tmpo",), ("BPM",)), lambda said: _real(said[0]))
-        self.put("cx_stars", _all("RATING", "POPM"), self.stars)
+        self.put("cx_is_compilation", COMPILATION, lambda said: YES.get(said[0].lower()))
+        self.put("cx_bpm", BPM, lambda said: _real(said[0]))
+        self.put("cx_stars", RATING, self.stars)
         for column, (asked, form) in CODES.items():
             self.put(column, asked, lambda said: _code(said[0], form))
         for column, asked in NUMBERS.items():
@@ -336,7 +339,7 @@ class _Reader:
         if number is None:
             return None
         if "POPM" in self.raw.values and said is self.raw.values["POPM"]:  # 1 to 255
-            return float(1 + sum(number >= step for step in (32, 96, 160, 224)))
+            return float(popularity(int(number)))
         if number < 1:
             return round(number * 10) / 2
         return number if number <= 5 else round(number / 10) / 2 if number <= 100 else None
@@ -348,12 +351,7 @@ class _Reader:
             return next((one for one in map(dates.parse, said) if one), None)
 
         tags, values = self.tags, self.tags.values
-        if (
-            "TYER" in self.raw.values and "TDAT" in self.raw.values
-        ):  # ID3v2.3 has the day and the month apart
-            in_year, day = self.raw.values["TYER"][0], self.raw.values["TDAT"][0]
-            if re.fullmatch(r"\d{4}", in_year) and re.fullmatch(r"\d{4}", day):
-                self.raw.values["TYER"][0] = f"{in_year}-{day[2:]}-{day[:2]}"
+        day_and_year(self.raw.values)
         released, recorded = DAY, RECORDED
         if "TDRL" in self.raw.values:  # then this is when it was recorded
             released, recorded = Asked(("TDRL",), (), ()), _all("RECORDINGDATE", "TDRC")
@@ -415,6 +413,18 @@ class _Reader:
         for one in self.ask("genre", GENRE, apart, conflicts=False) or []:
             found.setdefault(names.key(one), one)
         self.tags.genres = list(found.values())
+
+
+def day_and_year(values: dict[str, list[str]]) -> None:
+    """ID3v2.3 has the year apart from the day and the month."""
+    in_year, day = values.get("TYER", [""])[0], values.get("TDAT", [""])[0]
+    if re.fullmatch(r"\d{4}", in_year) and re.fullmatch(r"\d{4}", day):
+        values["TYER"][0] = f"{in_year}-{day[2:]}-{day[:2]}"
+
+
+def popularity(number: int) -> int:
+    """The stars of ID3's popularity meter, which goes from 1 to 255."""
+    return 1 + sum(number >= step for step in (32, 96, 160, 224))
 
 
 def _named(name: str) -> str:
