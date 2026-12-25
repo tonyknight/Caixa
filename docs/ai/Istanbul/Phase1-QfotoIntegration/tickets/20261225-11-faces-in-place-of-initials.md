@@ -35,7 +35,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: Chattr shows a face where a program gives one
 
@@ -65,7 +65,7 @@ They load as they come into view and not with the dashboard; one that is gone sh
 
 **Verify:** `pnpm exec vitest run tests/e2e-photos.test.ts`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

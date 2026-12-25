@@ -130,6 +130,34 @@ run('the photo gallery, in a browser', () => {
     expect(names).toContain('Rosa Maria')
   }, 90_000)
 
+  it('shows faces as they come into view, and the initials of one that is gone', async () => {
+    await open(async page => {
+      const asked: string[] = []
+      page.on('request', (request: any) => { if (request.url().includes('/faces/')) asked.push(request.url()) })
+      await page.reload()
+      await page.locator('.ov-box').first().waitFor()
+      await page.waitForLoadState('networkidle')
+      expect(asked).toEqual([]) // the dashboard asks for none
+      await page.locator('nav.sidebar a[href="#all"]').first().click()
+      const face = page.locator('a.tile:visible', { hasText: 'Ana Silva' }).locator('.face')
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.tile .face img')].some(one => one.naturalWidth > 0))
+      expect(asked.length).toBeGreaterThan(0)
+      await shot(page, 'faces')
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await shot(page, 'faces-dark')
+      // Read aloud as the name; the picture says nothing of its own.
+      expect(await face.getAttribute('aria-hidden')).toBe('true')
+      expect(await face.locator('img').getAttribute('alt')).toBe('')
+      await page.route('**/faces/**', (route: any) => route.fulfill({ status: 404, body: '' }))
+      await page.reload()
+      await face.locator('img').waitFor({ state: 'detached' })
+      expect((await face.textContent()).trim()).toBe('AS')
+      await face.click()
+      await page.locator('.bar-face img').waitFor({ state: 'detached' })
+      expect((await page.locator('.bar-face').textContent()).trim()).toBe('AS')
+    }, 'index.html')
+  }, 60_000)
+
   it("shows someone's photos on their page, which lead to the gallery and back", async () => {
     await open(async (page, wrong) => {
       const latest = page.locator('.pictures')
