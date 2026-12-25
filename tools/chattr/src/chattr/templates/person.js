@@ -279,7 +279,62 @@
         });
       }).catch(function (e) { after("Could not look up the names: " + e.message); });
     }
+    // whose face stands for them: a program that shows photos has them (`photos.faces`)
+    var another = tools.querySelector(".another-face"), FEW = 48;
+    another.hidden = !bar.querySelector('[data-source="photos"]');
+    function openFaces() {
+      toolPanel.textContent = ""; toolPanel.hidden = false; after("");
+      me().then(function (known) {
+        return rpc("photos.faces", { person: known.mine.id }).then(function (given) { listFaces(known.mine.id, given); });
+      }).catch(function (e) { after("Could not look up the faces: " + e.message); });
+    }
+    function listFaces(person, given) {
+      if (!given.faces.length) { after("No picture of their face was cut from the photos: one needs a face marked with their name, and a nested tag that ends in it."); return; }
+      var grid = document.createElement("div"), buttons = [], shown = 0;
+      grid.className = "faces"; grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Faces of " + title);
+      function press(button) { buttons.forEach(function (b) { b.setAttribute("aria-pressed", b === button ? "true" : "false"); }); }
+      function choice(button, what, file) {
+        button.type = "button"; buttons.push(button);
+        button.addEventListener("click", function () {
+          rpc("photos.face.choose", Object.assign({ person: person }, what)).then(function () {
+            press(button); stand(file); after("Saved. The other pages show it after Update the pages.");
+          }).catch(function (e) { after("Could not save: " + e.message); });
+        });
+        return button;
+      }
+      function address(file) { return "/box/" + file.split("/").map(encodeURIComponent).join("/"); }
+      function stand(file) {  // (on this page at once)
+        var face = bar.querySelector(".bar-face"), picture = face.querySelector("img");
+        if (picture) face.removeChild(picture);
+        if (!file) return;
+        picture = document.createElement("img"); picture.alt = ""; picture.src = address(file); face.appendChild(picture);
+      }
+      function more() {
+        var last = grid.querySelector(".more"), first = shown;
+        if (last) grid.removeChild(last);
+        given.faces.slice(shown, shown + FEW).forEach(function (one) {
+          var button = choice(document.createElement("button"), { photo: one.photo, name: one.name }, one.file), picture = document.createElement("img");
+          picture.loading = "lazy"; picture.alt = "Face from " + one.label; picture.src = address(one.file); button.title = one.label;
+          button.setAttribute("aria-pressed", given.chosen && given.chosen.photo === one.photo && given.chosen.name === one.name ? "true" : "false");
+          button.appendChild(picture); grid.appendChild(button);
+        });
+        shown = Math.min(given.faces.length, shown + FEW);
+        if (first) grid.children[first].focus();
+        if (shown >= given.faces.length) return;
+        last = document.createElement("button"); last.type = "button"; last.className = "more";
+        last.textContent = "Show more of " + given.faces.length.toLocaleString(); last.addEventListener("click", more); grid.appendChild(last);
+      }
+      [["Largest face", {}, given.faces[0].file, !given.chosen && !given.initials], ["Initials instead", { initials: true }, "", given.initials]].forEach(function (one) {
+        var button = choice(document.createElement("button"), one[1], one[2]);
+        button.className = "plain"; button.textContent = one[0]; button.setAttribute("aria-pressed", one[3] ? "true" : "false");
+        toolPanel.appendChild(button);
+      });
+      more();
+      toolPanel.appendChild(grid);
+      (buttons.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })[0] || buttons[0]).focus();
+    }
     tools.addEventListener("click", function (event) {
+      if (event.target.closest(".another-face")) { openFaces(); return; }
       var rename = event.target.closest(".rename");
       if (event.target.closest(".merge")) { openMerge(); return; }
       if (event.target.closest(".handles")) { openHandles(); return; }

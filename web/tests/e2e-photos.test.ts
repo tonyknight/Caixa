@@ -158,6 +158,33 @@ run('the photo gallery, in a browser', () => {
     }, 'index.html')
   }, 60_000)
 
+  it('lets the owner choose another face, or the initials', async () => {
+    await open(async (page, wrong) => {
+      const panel = page.locator('.tool-panel'), standing = page.locator('.bar-face img')
+      const before = await standing.getAttribute('src')
+      await page.getByRole('button', { name: 'Choose another face' }).press('Enter')
+      const faces = panel.getByRole('group', { name: 'Faces of Ana Silva' }).getByRole('button')
+      await faces.first().waitFor()
+      expect(await faces.count()).toBeGreaterThan(5)
+      expect(await panel.getByRole('button', { name: 'Largest face' }).getAttribute('aria-pressed')).toBe('true')
+      await faces.nth(2).press('Enter')
+      await page.getByText('Saved. The other pages show it after Update the pages.').waitFor()
+      expect(await faces.nth(2).getAttribute('aria-pressed')).toBe('true')
+      expect(await standing.getAttribute('src')).not.toContain(before!.split('/').pop())
+      await page.waitForFunction(() => document.querySelector<HTMLImageElement>('.bar-face img')!.naturalWidth > 0)
+      await shot(page, 'choose-face')
+      await panel.getByRole('button', { name: 'Initials instead' }).click()
+      await standing.waitFor({ state: 'detached' })
+      await page.reload()
+      await page.getByRole('button', { name: 'Choose another face' }).click()
+      await faces.first().waitFor()
+      expect(await panel.getByRole('button', { name: 'Initials instead' }).getAttribute('aria-pressed')).toBe('true')
+      await panel.getByRole('button', { name: 'Largest face' }).click()
+      await page.getByText('Saved.').waitFor()
+      expect(wrong).toEqual([])
+    }, 'People/Ana%20Silva/Ana%20Silva.html')
+  }, 60_000)
+
   it("shows someone's photos on their page, which lead to the gallery and back", async () => {
     await open(async (page, wrong) => {
       const latest = page.locator('.pictures')

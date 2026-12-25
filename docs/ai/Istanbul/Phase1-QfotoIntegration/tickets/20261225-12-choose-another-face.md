@@ -34,7 +34,7 @@ See the implementation plan.
 ## Implementation plan
 
 Status: in-progress
-Current task: T01
+Current task:
 
 ### T01: qfoto tells all the faces of someone
 
@@ -64,7 +64,7 @@ A tool beside Rename and Merge on a person's page, with Caixa running and the bo
 
 **Verify:** `pnpm exec vitest run tests/e2e-photos.test.ts`
 
-- [ ] done
+- [x] done
 
 ## Completion report
 

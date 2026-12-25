@@ -34,6 +34,10 @@
 .bar .tool-panel ul { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:.2rem; }
 .bar .tool-panel li small { color:var(--muted); }
 .bar .tool-panel button { text-align:left; }
+.bar .tool-panel .faces { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.3rem; max-height:15rem; overflow-y:auto; padding:.15rem; }
+.bar .tool-panel .faces button { position:relative; aspect-ratio:1; padding:0; border-radius:.5rem; overflow:hidden; } .bar .tool-panel .faces img { display:block; width:100%; height:100%; object-fit:cover; }
+.bar .tool-panel .faces button[aria-pressed="true"] { outline:3px solid var(--accent); outline-offset:0; } .bar .tool-panel .faces .more { grid-column:1/-1; aspect-ratio:auto; padding:.25rem; text-align:center; }
+.bar .tool-panel button.plain[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .filter-row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding-top:1.2rem; }
 .filter-row .count { font-weight:700; margin-right:.2rem; }
 .filter-row .chips { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
@@ -69,7 +73,7 @@
 <a class="home-button" href="{{ back }}#all">&larr; All people</a>
 <div class="who"><span class="bar-face {{ hue }}{% if identity_kind == 'business' %} sq{% endif %}" aria-hidden="true">{{ initials }}{% if face %}<img src="{{ face }}" alt="" decoding="async">{% endif %}</span><div><strong>{{ title }}</strong><span>{{ identity_category or "Unassigned" }}</span></div></div>
 <p class="facts">{{ total }}{% if first %} · {{ first[:4] }}{% if last[:4] != first[:4] %}–{{ last[:4] }}{% endif %}{% endif %}</p>
-<div class="tools" data-served hidden><button type="button" class="rename">Rename</button><button type="button" class="merge">Merge into…</button><button type="button" class="handles">Names and handles</button><span class="said" role="status"></span><div class="tool-panel" hidden></div></div>
+<div class="tools" data-served hidden><button type="button" class="rename">Rename</button><button type="button" class="merge">Merge into…</button><button type="button" class="handles">Names and handles</button><button type="button" class="another-face" hidden>Choose another face</button><span class="said" role="status"></span><div class="tool-panel" hidden></div></div>
 <h4>Years<button type="button" class="all-years">All</button></h4>
 <div class="toggles years-toggles">{% for y in years %}<button type="button" data-year="{{ y.year }}" aria-pressed="false"><b>{{ y.year }}</b><small>{{ y.n }}</small></button>{% endfor %}</div>
 <h4>Sources<button type="button" class="all-sources">All</button></h4>
