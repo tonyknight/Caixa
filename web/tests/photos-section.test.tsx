@@ -22,6 +22,7 @@ describe('looking after the photos', () => {
     cleanup()
     await page((api) => { api.box = photos(51) })
     expect(card().textContent).toContain('51 photos and videos')
+    expect(screen.getByRole('region', { name: 'Start this box again' }).textContent).toContain('Photos stays as it is')
   })
 
   it('starts each of the three as a job', async () => {

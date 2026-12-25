@@ -9,7 +9,7 @@ Photos in Caixa: import them through qfoto into the box, lead from the box to th
 ## In progress (1)
 
 - **20261225-08-names-in-photos-become-identities** Names in photos become identities [high]
-  - checkboxes: 2/9
+  - checkboxes: 3/9
 
 ## Blocked (6)
 

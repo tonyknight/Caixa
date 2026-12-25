@@ -284,6 +284,7 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
       <div className={css.card} role="region" aria-label={t('reset.heading')}>
         <h3>{t('reset.heading')}</h3>
         <p>{t('reset.lead')}</p>
+        {box.photos && <p>{t('reset.photos')}</p>}
         <label className={css.check}>
           <input type="checkbox" checked={forgetNames} disabled={readOnly || resetting === 'busy'} onChange={event => setForgetNames(event.target.checked)} />
           <span>{t('reset.forgetNames')}</span>

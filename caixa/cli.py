@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from caixa import __version__
 from caixa import owner as owner_file
+from caixa import photos
 from caixa.box import Box
 from caixa.mail import write as mail_write
 from caixa.service import Service, ServiceError
@@ -911,6 +912,7 @@ def _cmd_reset(args: argparse.Namespace) -> int:
                 f"This takes everything imported out of '{box.name}' ({box.root}): its pages, the "
                 f"files it filed, its people {names}. Its settings, its owner, README.md and "
                 "Inbox stay. The exports you imported from are not touched."
+                + (" The folder Photos stays, with who is in the photos." if photos.there(box) else "")
             )
             if input("Reset the box? [y/N] ").strip().lower() not in ("y", "yes"):
                 print("Nothing was changed.")

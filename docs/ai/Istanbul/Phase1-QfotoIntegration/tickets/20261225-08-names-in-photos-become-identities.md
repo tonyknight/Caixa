@@ -66,7 +66,7 @@ After an import, scan or rebuild of photos, after any other import, after each c
 
 **Verify:** `pytest -q tests/test_photos_people.py tests/test_photos_import.py tests/test_photos_upkeep.py tests/test_service_people.py`
 
-- [ ] done
+- [x] done
 
 ### T04: Close names in Names to match
 

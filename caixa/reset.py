@@ -17,6 +17,9 @@ It keeps:
   apply again on the next import, and the list of people removed from the box, who stay out.
   Asked to forget the names, the names and categories are dropped from it; the removed list stays.
 
+`Photos/` stays as it is: it is a photo library with a database of its own, and who is in the photos are
+identities again at once (`caixa.service.box_reset`).
+
 Only files Caixa wrote are deleted: a file someone put in a person's folder stays, and is reported.
 Nothing here touches the exports a person imported from, or Caixa's own per-user folder (where the
 translation key is).
