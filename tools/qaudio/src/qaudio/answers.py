@@ -4,7 +4,8 @@ several, and which page is about someone (Rules, section 6). It may be written b
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+import re
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -20,9 +21,22 @@ PARTS = {
     "same": "Each name as it should be shown, and the other ways it is written.",
     "different": "These are not one, whatever they look like.",
     "several": "A name that stands for several.",
-    "links": "A page elsewhere about someone.",
+    "links": "A page elsewhere about someone, or several.",
     "leave": "Nothing is looked up about these.",
+    "back": "The way back to what this vault is part of: its name, and a link.",
 }
+WEB = re.compile(r"https?://\S+", re.IGNORECASE)
+# What begins otherwise is a path from the vault's folder, as it is written in a web page.
+ELSEWHERE = re.compile(r"[a-z][a-z0-9+.-]*:|[/\\]|.*[\x00-\x1f]", re.IGNORECASE | re.DOTALL)
+WHO = re.compile(r"https?://(?:[\w-]+\.)?(?:musicbrainz|wikidata)\.org/", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Back:
+    """The way back to another program."""
+
+    name: str
+    link: str
 
 
 @dataclass
@@ -30,8 +44,9 @@ class Answers:
     same: dict[str, list[str]] = field(default_factory=dict)
     different: list[list[str]] = field(default_factory=list)
     several: dict[str, list[str]] = field(default_factory=dict)
-    links: dict[str, str] = field(default_factory=dict)
+    links: dict[str, list[str]] = field(default_factory=dict)
     leave: list[str] = field(default_factory=list)
+    back: Back | None = None
 
     def __post_init__(self) -> None:
         self._work_out()
@@ -57,7 +72,7 @@ class Answers:
             for some in self.different for at, one in enumerate(some) for other in some[at + 1 :]
         }  # fmt: skip
         self._several = {self._key(name): who for name, who in self.several.items()}
-        self._links = {self.key(name): link for name, link in self.links.items()}
+        self._links = {self.key(name): "\n".join(some) for name, some in self.links.items()}
         self._leave = {self.key(name) for name in self.leave}
 
     def _key(self, name: str) -> str:
@@ -77,6 +92,7 @@ class Answers:
         return self._several.get(self._key(name))
 
     def link(self, key: str) -> str | None:
+        """The pages about someone, a line for each."""
         return self._links.get(key)
 
     def leaves(self, key: str) -> bool:
@@ -102,11 +118,13 @@ class Answers:
         self._work_out()
 
     def say_link(self, name: str, page: str) -> None:
-        """This page is about them."""
-        self.links = {
-            one: link for one, link in self.links.items() if self.key(one) != self.key(name)
-        }
-        self.links[name] = page
+        """This page at MusicBrainz or Wikidata is about them: it takes the place of another there."""
+        others = [
+            link
+            for one in [one for one in self.links if self.key(one) == self.key(name)]
+            for link in self.links.pop(one)
+        ]
+        self.links[name] = [*(one for one in others if not WHO.match(one)), page]
         self._work_out()
 
     def say_leave(self, name: str) -> None:
@@ -185,10 +203,23 @@ def read(path: Path) -> Answers:
     links = said.get("links") or {}
     if not isinstance(links, dict):
         raise refuse("under `links` stands each name with an address behind it.")
+
+    def address(value: Any, part: str) -> str:
+        link = text(value, part)
+        if not WEB.fullmatch(link) and ELSEWHERE.match(link):
+            raise refuse(
+                f"under `{part}`, {link!r} should be a web address, or a path from the vault's folder."
+            )
+        return link
+
+    back = said.get("back")
+    if back and not (isinstance(back, dict) and set(back) == {"name", "link"}):
+        raise refuse("under `back` stand a `name` and a `link`.")
     return Answers(
         lists("same"), [[text(one, "different") for one in some] for some in different], lists("several"),
-        {text(name, "links"): text(link, "links") for name, link in links.items()},
+        {text(name, "links"): [address(one, "links") for one in (some if isinstance(some, list) else [some])] for name, some in links.items()},
         [text(name, "leave") for name in leave],
+        Back(text(back["name"], "back"), address(back["link"], "back")) if back else None,
     )  # fmt: skip
 
 
@@ -196,13 +227,17 @@ def write(path: Path, answers: Answers) -> None:
     lines = [HEAD]
     for part, what in PARTS.items():
         said = getattr(answers, part)
+        if part == "links":
+            said = {name: some[0] if len(some) == 1 else some for name, some in said.items()}
+        elif isinstance(said, Back):
+            said = asdict(said)
         lines.append(f"# {what}\n")
         shown = yaml.safe_dump(
             {part: said},
             allow_unicode=True,
             sort_keys=False,
             width=1000,
-            default_flow_style=False if part in ("links", "leave") else None,
+            default_flow_style=False if part in ("links", "leave", "back") else None,
         )
         lines.append(shown if said else f"{part}:\n")
     write_text(path, "".join(lines))

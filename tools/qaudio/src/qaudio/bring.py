@@ -41,6 +41,13 @@ def follow(vault: Vault) -> bool:
                     }
         again |= {name_id for rows in parts.values() for name_id, _spelling in rows}
         read_again(database, again)
+        for name_id, key, link in database.execute(
+            "SELECT name_id, name_key, link FROM cx_name"
+        ).fetchall():
+            if said.link(key) != link:
+                database.execute(
+                    "UPDATE cx_name SET link = ? WHERE name_id = ?", (said.link(key), name_id)
+                )
         database.execute("UPDATE cx_vault SET names_said = ?", (said.text(),))
     return True
 
@@ -52,7 +59,6 @@ def _changed(database: sqlite3.Connection, old: Answers, said: Answers) -> set[i
         for name_id, spelling in database.execute("SELECT name_id, spelling FROM cx_spelling")
         if (key := said.key(spelling)) != (before := old.key(spelling))
         or said.chosen.get(key) != old.chosen.get(before)
-        or said.link(key) != old.link(before)
     } | {
         one.name_id for some in (*old.different, *said.different) for name in some
         if (some in old.different) != (some in said.different) and (one := Everyone(database, old).find(name)) and one.name_id

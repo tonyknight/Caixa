@@ -360,6 +360,7 @@
         make("p.quiet", {}, kind), make("h1", {}, title),
         make("p.quiet", {}, facts(albums.length && qaudio.count(albums.length, ALBUMS), ...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link(store, "genre", value)))),
+        qaudio.elsewheres(store, name),
         rows.length > 0 && playing(page, store, rows, { menu: notes(page, store, "names", name) })));
       const blocks = [head, qaudio.about(page, store, "names", name), ...favourites(page, store, rows, ["place", "title", "album", "plays", "length"])];
       if (albums.length) blocks.push(make("h2", {}, "Albums"), tiles(page, albums.length, "Albums", (k) => album(page, store, albums[k])));
@@ -385,6 +386,7 @@
         make("p.quiet", {}, capital(words.centre[0])), make("h1", {}, title),
         make("p.quiet", {}, facts(...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link(store, "genre", value)))),
+        qaudio.elsewheres(store, name),
         actions.map(({ element }) => element)));
       const blocks = [head, qaudio.about(page, store, "names", name)];
       const parts = troupe(page, store, rows);

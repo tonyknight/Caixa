@@ -91,13 +91,15 @@
       this.names = lists;
       this.toCheck = new Map(this.stores.map((store) => [store, make("li", { hidden: true }, make("a.entry", { href: this.address(store, { view: "check" }), "data-view": "check" }))]));
       const views = (store, all) => [...all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, name))), ...(qaudio.served === "changes" ? [this.toCheck.get(store)] : [])];
+      const back = this.stores.map((store) => store.back).find(Boolean); // (beside the music, when that plays)
+      const away = back && make("a.back", { href: back.link, onclick: ({ currentTarget }) => (currentTarget.target = this.player.playing ? "_blank" : "") }, back.name);
       if (!this.library) {
         const [store] = this.stores;
-        return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views(store, qaudio.offered(store.said))), lists.get(store));
+        return make("nav.side", { "aria-label": "The vault" }, away, make("p.vault", {}, store.said.title), make("ul", {}, views(store, qaudio.offered(store.said))), lists.get(store));
       }
       this.parts = new Map(this.stores.map((store) => [store, make("li", {}, make("a.entry.of", { href: this.address(store, {}), "data-view": "home" }, store.folder), make("div.within", {}, make("ul", {}, views(store, qaudio.offered(store.said).filter(([view]) => view !== "home"))), lists.get(store)))]));
       this.all = make("a.entry.of", { href: this.address(null, {}) }, "All vaults");
-      return make("nav.side", { "aria-label": "The vaults" }, make("p.vault", {}, this.library), make("ul.vaults", {}, make("li", {}, this.all), [...this.parts.values()]));
+      return make("nav.side", { "aria-label": "The vaults" }, away, make("p.vault", {}, this.library), make("ul.vaults", {}, make("li", {}, this.all), [...this.parts.values()]));
     }
 
     /** Read a vault, once, when it is first looked at. */

@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from qaudio import answers
+
 DOCUMENTS = sorted((Path(__file__).resolve().parents[1] / "docs").glob("*.md"))
 
 
@@ -26,4 +28,4 @@ def test_the_links_inside_lead_to_a_heading(document: Path) -> None:
 def test_the_example_of_names_can_be_read() -> None:
     [rules] = [one for one in DOCUMENTS if "Rules" in one.name]
     [example] = re.findall(r"```yaml\n(.*?)```", rules.read_text("utf-8"), re.S)
-    assert set(yaml.safe_load(example)) == {"same", "different", "several", "links"}
+    assert set(yaml.safe_load(example)) == set(answers.PARTS)

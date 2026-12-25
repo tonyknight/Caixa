@@ -115,7 +115,7 @@
       const name = said.name ? said.name.split("\n") : [];
       this.names = {
         count: ids.length, name, sort: said.sort.split("\n").map((sort, k) => sort || name[k]), songs: said.songs, albums: said.albums,
-        rank: said.rank, ids, at, links: new Map(Object.entries(said.links)),
+        rank: said.rank, ids, at, links: new Map(Object.entries(said.links).map(([id, links]) => [Number(id), links])),
         picture: new Map(Object.entries(said.pictures).map(([id, picture]) => [at(id), picture])),
       };
       this.keys = null;
@@ -282,6 +282,18 @@
     }
 
     /** Where its file is in the vault. */
+    /** The pages about someone that `names.yaml` names, as the browser finds them. */
+    pages(name) {
+      return (this.names.links.get(this.names.ids[name]) ?? []).map((link) => qaudio.elsewhere(link, this.base)).filter(Boolean);
+    }
+
+    /** The way back to what the vault is part of: `{ name, link }`, or nothing. */
+    get back() {
+      const { back } = this.said;
+      const link = back && qaudio.elsewhere(back.link, this.base);
+      return link ? { name: back.name, link } : null;
+    }
+
     path(row) {
       const folder = this.folders.get(row) ?? this.albums.folder[this.album[row]] ?? "";
       const file = this.line(this.files, row).replace("\t", () => this.title(row));

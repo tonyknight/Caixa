@@ -15,13 +15,13 @@ import os
 import re
 import sqlite3
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from itertools import groupby
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from qaudio import about, library, pages
+from qaudio import about, answers, library, pages
 from qaudio.files import write_text
 from qaudio.pages import VERSION, call
 from qaudio.vault import FOLDER, Vault
@@ -84,13 +84,14 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
     purpose, lists = vault.purpose, call({"lists": _playlists(database)})
     known, more = _known(vault)
     written += more
+    back = answers.read(vault.folder / answers.FILE).back
     manifest = {
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds),
         "names": _mark(names), "albums": _mark(albums), "songs": pieces, **beside, "playlists": _mark(lists), "details": DETAILS,
         "lyrics": {"each": LYRICS, "pieces": sorted(int(one.stem) for one in (data / "lyrics").glob("*.js"))},
-        "about": known, "together": TOGETHER, "templates": {kind: about.shown(kind, vault.folder) for kind in about.KINDS},
+        "back": back and asdict(back), "about": known, "together": TOGETHER, "templates": {kind: about.shown(kind, vault.folder) for kind in about.KINDS},
     }  # fmt: skip
     written += write_text(data / "playlists.js", lists)
     written += write_text(data / "manifest.js", call(manifest))
@@ -319,13 +320,18 @@ def _names(database: sqlite3.Connection) -> dict[str, Any]:
         "songs": [songs.get(one, 0) for one, *_ in rows],
         "albums": [albums.get(one, 0) for one, *_ in rows],
         "rank": _ranks(sort for _, _, sort, _ in rows),
-        "links": {one: link for one, _, _, link in rows if link},
+        "links": {one: some for one, _, _, link in rows if link and (some := _elsewhere(link))},
         "pictures": dict(
             database.execute(
                 "SELECT name_id, picture FROM cx_portrait WHERE name_id AND picture IS NOT NULL ORDER BY 1"
             ).fetchall()
         ),
     }
+
+
+def _elsewhere(link: str) -> list[str]:
+    """The pages about someone, but for those that only say who is meant."""
+    return [one for one in link.splitlines() if not answers.WHO.match(one)]
 
 
 def _albums(database: sqlite3.Connection) -> dict[str, Any]:

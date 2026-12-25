@@ -33,6 +33,9 @@ h1, h2, p { margin: 0; }
 .page { display: grid; grid-template: "side bar bar coming" auto "side middle letters coming" minmax(0, 1fr) "player player player player" auto / 13.5rem minmax(0, 1fr) auto auto; height: 100%; }
 .side { grid-area: side; background: var(--panel); border-right: 1px solid var(--line); padding: 1.1rem .6rem; overflow-y: auto; }
 .side .vault { padding: 0 .7rem .7rem; font-size: 1.05rem; font-weight: 650; }
+.side .back { display: block; padding: 0 .7rem .8rem; color: var(--quiet); text-decoration: none; font-size: .9rem; }
+.side .back::before { content: "‹ "; content: "‹ " / ""; } /* (a screen reader says the name alone) */
+.side .back:hover { color: inherit; }
 .side ul { list-style: none; margin: 0; padding: 0; }
 .side .entry { display: block; padding: .38rem .7rem; border-radius: .5rem; color: inherit; text-decoration: none; }
 .side .of { font-weight: 600; }

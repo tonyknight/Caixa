@@ -151,10 +151,23 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   # A name that stands for several.
   several:
     Rui Prado & Ana Reis: [Rui Prado, Ana Reis]
-  # A page elsewhere about someone.
+  # A page elsewhere about someone, or several.
   links:
     Rui Prado: ../../People/Rui Prado.html
+    Ana Reis:
+    - https://musicbrainz.org/artist/00000000-0000-4000-8000-000000000001
+    - https://ana.example/
+  # Nothing is looked up about these.
+  leave:
+  - The Harbour Choir
+  # The way back to what this vault is part of: its name, and a link.
+  back:
+    name: Caixa
+    link: ../index.html
   ```
+
+- **A link** is a web address, or a path from the vault's folder, written as in a web page (`%23` for a `#`). Anything else is refused, and the work does not begin. A page at MusicBrainz or Wikidata says who is
+  meant (section 14); every other stands beneath their name. The way back is above the vault's name. What leads out of the folder that `qaudio serve` serves is left out there.
 
 ## 7. What makes an album
 

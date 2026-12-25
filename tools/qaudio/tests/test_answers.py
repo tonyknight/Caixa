@@ -24,6 +24,10 @@ several:
   Rui Prado & Ana Reis: [Rui Prado, Ana Reis]
 links:
   Rui Prado: ../People/Rui Prado.html
+  Ana Reis: [https://musicbrainz.org/artist/1, "https://ana.example/#reis"]
+back:
+  name: Caixa
+  link: ../../index.html
 leave: [Paper Lantern]
 """
 NUMBER = "11111111-aaaa-4aaa-8aaa-000000000009"
@@ -45,7 +49,9 @@ def test_who_is_one_and_who_is_not(said: Answers) -> None:
     assert everyone.of("Three Eleven").shown == "311"
     ana, other = everyone.of("Ana Reis"), everyone.of("Ana Reís")
     assert ana is not other and other is everyone.of("ana reís") and ana is everyone.of("ANA REIS")
-    assert everyone.of("Rui Prado").link == "../People/Rui Prado.html" and ana.link is None
+    assert everyone.of("Rui Prado").link == "../People/Rui Prado.html" and other.link is None
+    assert ana.link == "https://musicbrainz.org/artist/1\nhttps://ana.example/#reis"
+    assert said.back == answers.Back("Caixa", "../../index.html")
     assert said.leaves(one.key) and not said.leaves(ana.key)
     assert len(everyone.all) == 5
 
@@ -91,7 +97,7 @@ def test_a_name_that_stands_for_several(said: Answers) -> None:
 def test_what_is_written_is_read_again(tmp_path: Path, said: Answers) -> None:
     answers.write(tmp_path / "again.yaml", said)
     assert answers.read(tmp_path / "again.yaml") == said
-    said.leave = []  # (this says nothing of who is who)
+    said.leave, said.back = [], None  # (these say nothing of who is who)
     assert answers.of(said.text()) == said
     text = (tmp_path / "again.yaml").read_text("utf-8")
     assert (
@@ -114,12 +120,16 @@ def test_answering() -> None:
     assert said.apart(said.key("RUI PRADO"), said.key("Rui Prada"))
     said.say_same("Rui Prado", "Rui Prada")  # another answer takes the place of the first
     assert not said.different and said.key("Rui Prada") == said.key("Rui Prado")
+    said.links = {"Ana Reis": ["../Ana.html", "https://www.wikidata.org/wiki/Q1"]}
+    said.say_link("Anna Reis", "https://musicbrainz.org/artist/1")  # who is meant is one page
+    assert said.links == {"Anna Reis": ["../Ana.html", "https://musicbrainz.org/artist/1"]}
 
 
 @pytest.mark.parametrize(
     ("text", "why"),
     [("same: [a, b]", "Name:"), ("different: [a, b]", "lists of two"), ("other: 1", "only `same`"), ("same: {a: [{b: c}]}", "should be a name"),
-     ("links: 3", "address"), ("same: [", "cannot be read"), ("just words", "only `same`")],
+     ("links: 3", "address"), ("links: {a: 'javascript:alert(1)'}", "web address"), ("links: {a: /home/ana.html}", "from the vault's folder"),
+     ("links: {a: [x.html, 'C:/a.html']}", "web address"), ("back: Caixa", "`name` and a `link`"), ("back: {name: Caixa, link: 'file:///a'}", "web address"), ("same: [", "cannot be read"), ("just words", "only `same`")],
 )  # fmt: skip
 def test_what_is_wrong_is_said(tmp_path: Path, text: str, why: str) -> None:
     (tmp_path / "names.yaml").write_text(text)

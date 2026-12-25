@@ -86,7 +86,8 @@ def _one(vault: Vault, kind: str, who: int, recordings: int, albums: list[Here])
     )
     written = ask("SELECT spelling FROM cx_spelling WHERE name_id = ?", (who,))
     keys = frozenset({names.key(name), *(names.key(one) for (one,) in written)})
-    chosen, entity = page(link or "")
+    pages = filter(any, map(page, (link or "").splitlines()))
+    chosen, entity = next(pages, (None, None))
     picture = ask("SELECT picture FROM cx_portrait WHERE name_id = ?", (who,)).fetchone()
     return Wanted(
         kind, name, key, keys, recordings, chosen or (None if entity else number), entity,

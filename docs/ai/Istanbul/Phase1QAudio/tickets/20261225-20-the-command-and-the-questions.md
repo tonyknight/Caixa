@@ -55,7 +55,7 @@ Current task: T01
 - Files: `src/qaudio/answers.py`, `everyone.py`, `lookup/wanted.py`, `index.py`, `pages.py`, `serve.py`; `page/store.js`, `views.js`, `page.js`, `page.css`; `tests/test_answers.py`, `tests/test_index.py`, `tests/browser/elsewhere.test.mjs` (new); Rules section 6.
 - `names.yaml` names one page or several about someone, shown where they are; and the way back, shown at the top. Only web addresses, and paths from the vault. The lasting links of D34 are tried from another page.
 - Verify: `python -m pytest -q tests/test_answers.py tests/test_index.py tests/test_bring.py tests/test_lookup.py`; `node --test tests/browser/elsewhere.test.mjs`
-- [ ] done
+- [x] done
 
 ### T04: The Python calls
 - Files: `src/qaudio/commands.py` (new), `docs/Using qaudio from another program.md` (new); `tests/test_commands.py` (new).

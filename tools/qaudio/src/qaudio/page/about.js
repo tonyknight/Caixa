@@ -27,6 +27,20 @@
     return link;
   };
 
+  /** A link that somebody wrote: a web address, or a path from the vault's folder (`base`, seen from the page). When the page is served, nothing
+   * outside its folder is: a link that leads there is left out. */
+  qaudio.elsewhere = (link, base) => {
+    if (WEB.test(link)) return link;
+    const inside = new URL(base + link, "http://served/inside/").pathname.startsWith("/inside/");
+    return inside || !qaudio.served ? base + link : null;
+  };
+
+  /** Links to the pages about someone. One that is no web address is named after what the vault is part of. */
+  qaudio.elsewheres = (store, name) => {
+    const links = store.pages(name).map((link) => out(make("a", {}, WEB.test(link) ? "" : `${store.names.name[name]}${store.said.back ? ` in ${store.said.back.name}` : ": another page"}`), link));
+    return links.length > 0 && make("p.quiet.elsewhere", {}, commas(links));
+  };
+
   const shown = (value) => (WEB.test(value) ? out(make("a"), value) : plain(value));
   const commas = (all) => all.flatMap((one, k) => (k ? [", ", one] : [one]));
   const written = (value, one = shown) => commas([value].flat().map(one)).flat();

@@ -9,7 +9,7 @@ import pytest
 from mutagen.id3 import ID3, TALB, TIT2, TPE1, TPE2, TRCK, TXXX, UFID
 from audio_family import Family
 
-from qaudio import answers, bring, cli, importer, scan
+from qaudio import answers, bring, cli, importer, lookup, scan
 from qaudio.answers import Answers
 from qaudio.vault import Vault
 
@@ -81,7 +81,7 @@ def test_an_answer_is_followed_and_taken_back(tmp_path: Path, source: Any) -> No
     source("c", "Paper Lanterns", "Fog")
     source("d", "The Lanterns", "Fog 2")
     with Vault.create(tmp_path / "v") as vault:
-        assert (vault.folder / answers.FILE).read_text("utf-8").count("#") == 7
+        assert (vault.folder / answers.FILE).read_text("utf-8").count("#") == 8
         importer.take_in(vault, source.folder)
         places = {path for path, in vault.database.execute("SELECT file_path FROM cx_recording")}
         assert who(vault) == {"Paper Lanterns": ["b", "c"], "The Lanterns": ["a", "d"]}
@@ -92,7 +92,9 @@ def test_an_answer_is_followed_and_taken_back(tmp_path: Path, source: Any) -> No
         ]
 
         say(
-            vault, same={"The Paper Lanterns": ["The Lanterns"]}, links={"Paper Lanterns": "x.html"}
+            vault,
+            same={"The Paper Lanterns": ["The Lanterns"]},
+            links={"Paper Lanterns": ["x.html", "y.html"]},
         )
         report = scan.scan(vault)
         assert len(report.again) == 4 and not report.changed
@@ -103,10 +105,21 @@ def test_an_answer_is_followed_and_taken_back(tmp_path: Path, source: Any) -> No
             ("Rain", "The Paper Lanterns", 2),
         ]
         assert vault.database.execute("SELECT link, sort_name FROM cx_name").fetchall() == [
-            ("x.html", "Paper Lanterns, The")
+            ("x.html\ny.html", "Paper Lanterns, The")
         ]
         assert "The Paper Lanterns" in (vault.page / "data" / "names.js").read_text("utf-8")
         assert not scan.scan(vault)
+
+        # Another page about them: nothing has to be read again for it. The page has it, but not what only says who is meant.
+        said = answers.read(vault.folder / answers.FILE)
+        said.links = {"Paper Lanterns": [lookup.page_of("Q5"), "../People/Lanterns.html"]}
+        said.back = answers.Back("Caixa", "../index.html")
+        answers.write(vault.folder / answers.FILE, said)
+        assert not scan.scan(vault).again
+        written = (vault.page / "data" / "names.js").read_text("utf-8")
+        assert '"../People/Lanterns.html"' in written and "wikidata" not in written
+        written = (vault.page / "data" / "manifest.js").read_text("utf-8")
+        assert '"back":{"name":"Caixa","link":"../index.html"}' in written
 
         say(vault)
         scan.scan(vault)
@@ -182,11 +195,15 @@ def test_the_same_when_a_tag_is_corrected_by_hand(tmp_path: Path, source: Any) -
         source("b", "Olle Brandt", "Fog", NUMBER + "1", place=path)
         scan.scan(vault)
         assert list(who(vault).values()) == [["a", "b"]]
-        say(vault, same={"Olle B.": []}, links={"Olle Brandt": "x.html", "Olof Brandt": "x.html"})
+        say(
+            vault,
+            same={"Olle B.": []},
+            links={"Olle Brandt": ["x.html"], "Olof Brandt": ["x.html"]},
+        )
         scan.scan(vault)
         assert list(who(vault).values()) == [["a", "b"]]
         assert vault.database.execute("SELECT link FROM cx_name").fetchall() == [("x.html",)]
-        say(vault, different=[["Olle Brandt", "Olof Brandt"]], links={"Olle Brandt": "x.html"})
+        say(vault, different=[["Olle Brandt", "Olof Brandt"]], links={"Olle Brandt": ["x.html"]})
         scan.scan(vault)
         assert who(vault) == {"Olle Brandt": ["b"], "Olof Brandt": ["a"]}
         assert vault.database.execute("SELECT link FROM cx_name ORDER BY name").fetchall() == [

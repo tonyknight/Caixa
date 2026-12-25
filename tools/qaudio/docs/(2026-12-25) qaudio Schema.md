@@ -106,7 +106,7 @@ CREATE TABLE cx_name (
     name_key          TEXT    NOT NULL UNIQUE,             -- how names are compared (Rules, section 6)
     sort_name         TEXT    NOT NULL,                    -- its place in lists: 'Paper Lanterns, The'
     musicbrainz_id    TEXT,                                -- UUID, lowercase
-    link              TEXT                                 -- a page elsewhere about them (names.yaml)
+    link              TEXT                                 -- pages elsewhere about them, a line for each (names.yaml)
 ) STRICT;
 CREATE INDEX cx_name_by_musicbrainz ON cx_name (musicbrainz_id) WHERE musicbrainz_id IS NOT NULL;
 
