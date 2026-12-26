@@ -4,8 +4,9 @@
     looking.begin()                # asks, while the vault can be worked on
     report = looking.finish()      # waits for the rest
 
-One thread asks MusicBrainz, which may be asked once a second; several ask the others. None of them touches
-the database. What was found for one is kept at once, so whatever is stopped goes on where it was.
+Some threads ask MusicBrainz, which may be asked once a second: while one waits for its answer, the next one asks.
+Others ask the other sources. None of them touches the database. What was found for one is kept at once, so whatever
+is stopped goes on where it was.
 """
 
 from __future__ import annotations
@@ -61,6 +62,7 @@ class LookingUp:
         self.report = Report()
         self.done = 0
         self._results: queue.SimpleQueue[dict[str, Any] | None] = queue.SimpleQueue()
+        self._first: queue.SimpleQueue[_Task] = queue.SimpleQueue()  # to ask MusicBrainz about
         self._others: queue.SimpleQueue[_Task] = queue.SimpleQueue()
         self._begun = False
 
@@ -82,11 +84,13 @@ class LookingUp:
     def begin(self) -> None:
         """Start asking. Threads that end with the program: one may be waiting for an answer."""
         self._begun = True
-        first = []
+        first = 0
         for task in self.tasks:
             of_musicbrainz = task.said is None and not (task.wanted.kind == "show" or task.wanted.entity)  # fmt: skip
-            first.append(task) if of_musicbrainz else self._others.put(task)
-        threading.Thread(target=self._ask_musicbrainz, args=(first,), daemon=True).start()
+            (self._first if of_musicbrainz else self._others).put(task)
+            first += of_musicbrainz
+        for _ in range(min(self.ask.sources["MusicBrainz"].at_once, first)):
+            threading.Thread(target=self._ask_musicbrainz, daemon=True).start()
         for _ in range(min(WORKERS, len(self.tasks))):
             threading.Thread(target=self._ask_others, daemon=True).start()
 
@@ -126,8 +130,12 @@ class LookingUp:
 
     # --- in the threads ---
 
-    def _ask_musicbrainz(self, tasks: list[_Task]) -> None:
-        for task in tasks:
+    def _ask_musicbrainz(self) -> None:
+        while True:
+            try:
+                task = self._first.get_nowait()
+            except queue.Empty:
+                return
             try:
                 ask = who.album if task.wanted.kind == "album" else who.artist
                 task.said = ask(self.ask, task.wanted)

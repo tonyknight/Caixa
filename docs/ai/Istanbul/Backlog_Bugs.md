@@ -23,9 +23,9 @@ Reported by the maintainer on 2026-12-25 with a library of 93 GB and 70 GB free.
 
 ## Phase1QAudio-b1: Look-ups ask MusicBrainz less often than it allows
 
-- **Status:** open
+- **Status:** scheduled
 - **Severity:** medium
 - **Found:** 2026-12-26, Phase1QAudio
-- **Fixed by:**
+- **Fixed by:** Phase1QAudio, ticket 20261226-01-look-ups-ask-musicbrainz-less-often-than-it-allows
 
 Reported by the maintainer on 2026-12-26 with a vault of over 700 artists: the look-up is very slow and the computer idles. MusicBrainz allows one question a second for each address (https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting), so its part cannot use more processors. But qaudio waits for each answer before it asks the next, so slow answers slow it down further. Measured with made-up answers of 2 seconds: one question each 2.0 s, 6 s an artist, 70 minutes for 700; with four under way at once and still at least 1.05 s between their starts: 38 minutes. And an artist whose name others have too costs a question or more for each of them (4 of one name: 6 questions in place of 3). Files: tools/qaudio/src/qaudio/lookup/asking.py (at_once=1 for MusicBrainz), lookup/__init__.py (one thread asks it), lookup/who.py. Suggested fix: several questions to MusicBrainz under way at once, their starts still 1.05 s apart; for a name that several have, one search with the titles of the albums here in place of reading every candidate's albums; and texts and pictures put on the page while it goes on, not only at its end.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -146,6 +147,15 @@ def test_an_answer_that_makes_no_sense_stops_nothing(tmp_path: Path, made: MadeU
             1,
             1,
         )
+
+
+def test_musicbrainz_is_asked_about_several_at_once(tmp_path: Path, made: MadeUp) -> None:
+    made.trouble["MusicBrainz"] = "slow"  # a second for each answer
+    with vault_of(tmp_path / "v", *({"ARTIST": f"Somebody {one}"} for one in range(8))) as vault:
+        began = time.monotonic()
+        assert lookup.LookingUp(vault).finish().nobody == 8
+        assert time.monotonic() - began < 4
+    assert len({one.given["query"] for one in made.asked}) == len(made.asked) == 8
 
 
 def test_it_can_be_stopped(tmp_path: Path, made: MadeUp) -> None:
