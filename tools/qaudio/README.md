@@ -265,6 +265,10 @@ After an import or a scan, qaudio looks up the artists, albums and shows that ar
 [Wikimedia Commons](https://commons.wikimedia.org) and the [Cover Art Archive](https://coverartarchive.org). It sends the names
 of artists, albums and shows, and nothing about you. Where a text and a picture are from, and their licences, stand beneath them.
 
+MusicBrainz allows one question a second, whatever the computer, and an artist takes three or more: several hundred artists take
+half an hour or longer. What is found comes onto the page meanwhile, about once a minute: load it again to see it. You can listen all
+the while, or stop with Ctrl-C and go on later with `qaudio lookup`.
+
 It takes the right one or none. Where several artists have one name, and only you can say who is meant:
 
 ```bash

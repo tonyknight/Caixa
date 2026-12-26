@@ -12,7 +12,7 @@ from made_up_sources import Artist, MadeUp, album, link, number
 from test_bring import source  # noqa: F401  (a fixture)
 from test_rows import song, write
 
-from qaudio import cli, lookup
+from qaudio import cli, commands, describe, index, lookup
 from qaudio.lookup import asking, found
 from qaudio.lookup.wanted import wanted
 from qaudio.vault import Vault
@@ -171,6 +171,53 @@ def test_it_can_be_stopped(tmp_path: Path, made: MadeUp) -> None:
         assert lookup.LookingUp(vault).finish().nobody == left
 
 
+def texts(vault: Vault) -> dict[str, str]:
+    """The `about.md` files, by the folder that each is in, or its name."""
+    return {
+        one.stem if one.stem != "about" else one.parent.name: one.read_text("utf-8")
+        for one in vault.root.rglob("*.md")
+    }
+
+
+def test_what_is_found_can_be_shown_meanwhile(
+    tmp_path: Path, made: MadeUp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """At once after the first, and then again and again; never while something is being written down."""
+    monkeypatch.setattr(lookup, "OFTEN", 0.0)
+    monkeypatch.setattr(lookup, "PART", 0)
+    for one in range(12):
+        made.add(Artist(number(4, one), f"Band {one}", [album(100 + one, f"Album {one}", "1980")]))
+    songs = [{"ARTIST": f"Band {one}", "ALBUM": f"Album {one}"} for one in range(12)]
+    with vault_of(tmp_path / "v", *songs) as vault:
+        many: list[int] = []
+
+        def meanwhile() -> None:
+            files = {one: one.stat().st_mtime_ns for one in found.folder(vault).rglob("*.json")}
+            many.append(len(files))
+            time.sleep(0.1)
+            assert files == {one: one.stat().st_mtime_ns for one in found.folder(vault).rglob("*.json")}  # fmt: skip
+            describe.written(vault, workers=1)
+            assert len([one for one in texts(vault) if " - " not in one]) == len(files)
+
+        report = lookup.LookingUp(vault).finish(meanwhile=meanwhile)
+        assert (report.found, report.odd) == (12, {}) and len(many) > 2 and many[0] < 12
+
+
+def test_an_answer_that_changed_is_shown_too_when_it_is_shown_meanwhile(
+    tmp_path: Path, made: MadeUp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What qaudio wrote meanwhile is known to be its own."""
+    monkeypatch.setattr(lookup, "OFTEN", 0.0)
+    monkeypatch.setattr(lookup, "PART", 0)
+    with vault_of(tmp_path / "v", FERRY, SALT, {"ARTIST": "Nobody Known"}) as vault:
+        for text in ("They were a band.", "They were a band of five.", "They are a band again."):
+            made.articles["en", "The Paper Lanterns"] = text
+            lookup.LookingUp(vault, again=True).finish(meanwhile=lambda: (describe.written(vault, workers=1), None)[1])  # fmt: skip
+            describe.written(vault, workers=1)
+            assert any(text in one for one in texts(vault).values())
+            assert describe.written(vault, workers=1).written == 0
+
+
 # --- By the command --------------------------------------------------------------------------------------
 
 
@@ -247,3 +294,32 @@ def test_the_owner_chooses(
             OTHER,
         )
         assert not lookup.to_check(vault) and not lookup.LookingUp(vault)
+
+
+@pytest.mark.parametrize("by", ["the command", "another program"])
+def test_the_page_has_it_before_the_end(
+    tmp_path: Path, made: MadeUp, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], by: str
+) -> None:  # fmt: skip
+    monkeypatch.setattr(lookup, "OFTEN", 0.0)
+    monkeypatch.setattr(lookup, "PART", 0)
+    songs = [FERRY, *({"ARTIST": f"Somebody {one}"} for one in range(20))]
+    root = tmp_path / "v"
+    with vault_of(root, *songs) as vault:
+        vault.database.commit()
+    real, seen = describe.written, []
+
+    def written(vault: Vault, workers: int | None = None) -> describe.Report:
+        report = real(vault, workers=1)
+        seen.append((len(list(found.all(vault))), index.texts(root)))
+        return report
+
+    monkeypatch.setattr(describe, "written", written)
+    if by == "the command":
+        assert run("lookup", root) == 0
+        said = capsys.readouterr().out
+        assert "1 artist found." in said and "2 about.md files written." in said
+    else:
+        assert commands.look_up(root).found == 1
+    (sooner, first), (later, last) = seen[0], seen[-1]
+    assert len(seen) == 2 and sooner < later == 21  # (only when there is something new to show)
+    assert first == last and any(first.values())

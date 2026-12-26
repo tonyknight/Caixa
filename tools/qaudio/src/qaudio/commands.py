@@ -126,16 +126,21 @@ def look_up(
     progress: Progress | None = None,
     cancelled: Cancelled = never,
 ) -> lookup.Report:
-    """What `qaudio lookup` does. The vault can be used by others while the sources are asked."""
-    with Vault.open(root, read_only=True) as vault:
-        looking = lookup.LookingUp(vault, again=again)
-        report = looking.finish(progress=progress, cancelled=cancelled)
-    if looking:
+    """What `qaudio lookup` does. The vault can be used by others while the sources are asked, but for a moment now and then
+    when what was found comes onto the page."""
+
+    def show() -> None:
         try:
             with Vault.open(root) as vault:
                 describe.written(vault, workers)
         except Busy:
             pass  # an import or a scan runs, and brings it to the page
+
+    with Vault.open(root, read_only=True) as vault:
+        looking = lookup.LookingUp(vault, again=again)
+        report = looking.finish(progress=progress, cancelled=cancelled, meanwhile=show)
+    if looking:
+        show()
     return report
 
 

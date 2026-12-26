@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import queue
 import threading
+import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from qaudio.lookup import asking, found, pictures, texts, who, wikidata
 from qaudio.lookup.asking import Asker, NoAnswer, Stopped
@@ -25,6 +26,8 @@ from qaudio.vault import Vault
 
 WORKERS = 6  # that ask the others; how many ask one source at once is less (asking.py)
 SHORT = 0.2  # seconds until it is seen that someone wants to stop
+OFTEN = 60.0  # seconds between two times that what was found is shown meanwhile, at least
+PART = 10  # and that takes one part in so many of the time, at most
 
 
 @dataclass
@@ -65,6 +68,7 @@ class LookingUp:
         self._first: queue.SimpleQueue[_Task] = queue.SimpleQueue()  # to ask MusicBrainz about
         self._others: queue.SimpleQueue[_Task] = queue.SimpleQueue()
         self._begun = False
+        self._keeping = threading.Lock()  # held by who changes the files of what was found
 
     def __bool__(self) -> bool:
         return bool(self.tasks)
@@ -98,10 +102,15 @@ class LookingUp:
         """Begin nothing more. What was found is kept."""
         self.ask.stop()
 
-    def finish(self, *, progress: Progress | None = None, cancelled: Cancelled = never) -> Report:
-        """Wait until everything is asked, or until it is cancelled."""
+    def finish(
+        self, *, progress: Progress | None = None, cancelled: Cancelled = never, meanwhile: Callable[[], object] | None = None
+    ) -> Report:  # fmt: skip
+        """Wait until everything is asked, or until it is cancelled. `meanwhile` puts what was found so far into the vault: it
+        is called now and then when there is more of it, in this thread, and no file of what was found changes under it.
+        """
         if not self._begun:
             self.begin()
+        shown, due = 0, time.monotonic()
         while self.done < len(self.tasks):
             if cancelled():
                 self.stop()
@@ -115,6 +124,11 @@ class LookingUp:
             self._count(said)
             if progress:
                 progress("looking up", len(self.tasks), self.done, (said or {}).get("name", ""))
+            if meanwhile and self.report.found > shown and (now := time.monotonic()) >= due:
+                with self._keeping:
+                    meanwhile()
+                shown, took = self.report.found, time.monotonic() - now
+                due = now + max(OFTEN, PART * took)
         while not self._results.empty():
             self._count(self._results.get())
         self.report.troubles = self.ask.troubles()
@@ -169,7 +183,8 @@ class LookingUp:
 
     def _rest(self, task: _Task) -> dict[str, Any]:
         said = task.said
-        before = found.read(found.path(self.vault, task.wanted.kind, task.wanted.key)) or {}
+        file = found.path(self.vault, task.wanted.kind, task.wanted.key)
+        before = found.read(file) or {}
         if said is None:
             one = task.wanted
             ask = wikidata.show if one.kind == "show" else None
@@ -177,7 +192,9 @@ class LookingUp:
         if said["state"] == "found":
             texts.fill(self.ask, said, self.language)
             pictures.fetch(self.ask, self.vault, task.wanted, said, before, self.again)
-        return found.write(self.vault, task.wanted, said, before, self.again)
+        with self._keeping:  # what is in the vault may have been written meanwhile
+            before = found.read(file) or {}
+            return found.write(self.vault, task.wanted, said, before, self.again)
 
 
 def to_check(vault: Vault) -> list[tuple[Wanted, dict[str, Any]]]:

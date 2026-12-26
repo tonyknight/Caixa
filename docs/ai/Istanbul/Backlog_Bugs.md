@@ -23,7 +23,7 @@ Reported by the maintainer on 2026-12-25 with a library of 93 GB and 70 GB free.
 
 ## Phase1QAudio-b1: Look-ups ask MusicBrainz less often than it allows
 
-- **Status:** scheduled
+- **Status:** fixed
 - **Severity:** medium
 - **Found:** 2026-12-26, Phase1QAudio
 - **Fixed by:** Phase1QAudio, ticket 20261226-01-look-ups-ask-musicbrainz-less-often-than-it-allows

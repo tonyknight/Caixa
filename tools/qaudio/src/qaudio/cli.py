@@ -444,16 +444,23 @@ def _announce(looking: lookup.LookingUp) -> None:
         )
     if many > 40:
         print(
-            f"This takes about {many * 3 // 60:,} minutes, as MusicBrainz is asked once a second. You can listen meanwhile, or stop it with"
-            " Ctrl-C: the next import or scan goes on."
+            f"This takes about {many * 3 // 60:,} minutes or more, as MusicBrainz allows one question a second. What is found comes onto the"
+            " page meanwhile: load it again to see it. You can listen, or stop this with Ctrl-C: the next import or scan goes on."
         )
 
 
 def _look_up(looking: lookup.LookingUp) -> bool:
     """Wait for it; whether it was stopped."""
+    many = 0
+
+    def show() -> None:
+        nonlocal many
+        many += describe.written(looking.vault).written
+
     with progress() as (tell, cancelled):
-        report = looking.finish(progress=tell, cancelled=cancelled)
+        report = looking.finish(progress=tell, cancelled=cancelled, meanwhile=show)
     written = describe.written(looking.vault)
+    written.written += many
     print(telling.looked_up(report, looking.vault))
     print(telling.described(written), end="")
     return report.stopped
