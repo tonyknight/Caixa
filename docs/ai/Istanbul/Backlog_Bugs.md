@@ -20,3 +20,12 @@ On a Mac whose python3 is 3.15, tools/install.sh stops at 'Building wheel for pi
 - **Fixed by:**
 
 Reported by the maintainer on 2026-12-25 with a library of 93 GB and 70 GB free. The preview says only 'These photos cannot be imported: There is not enough room for .../Photos: 93,341,084,539 bytes are needed and 70,639,931,392 are free.' The library was recognised (that check is only made for a whole library), but the reason comes before the words that say so, and nothing says that Move, on the same disk, needs no more room because the folder itself is renamed. Files: _preview_whole in caixa/collectors/photos.py, copy_library in tools/qfoto/src/qfoto/copying.py. Suggested fix: say first that the folder is a qfoto library, give the sizes in GB, and, when the library and the box are on one disk, name the Move option as the way that takes no more room; the start of the import has the same words.
+
+## Phase1QAudio-b1: Look-ups ask MusicBrainz less often than it allows
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-26, Phase1QAudio
+- **Fixed by:**
+
+Reported by the maintainer on 2026-12-26 with a vault of over 700 artists: the look-up is very slow and the computer idles. MusicBrainz allows one question a second for each address (https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting), so its part cannot use more processors. But qaudio waits for each answer before it asks the next, so slow answers slow it down further. Measured with made-up answers of 2 seconds: one question each 2.0 s, 6 s an artist, 70 minutes for 700; with four under way at once and still at least 1.05 s between their starts: 38 minutes. And an artist whose name others have too costs a question or more for each of them (4 of one name: 6 questions in place of 3). Files: tools/qaudio/src/qaudio/lookup/asking.py (at_once=1 for MusicBrainz), lookup/__init__.py (one thread asks it), lookup/who.py. Suggested fix: several questions to MusicBrainz under way at once, their starts still 1.05 s apart; for a name that several have, one search with the titles of the albums here in place of reading every candidate's albums; and texts and pictures put on the page while it goes on, not only at its end.
