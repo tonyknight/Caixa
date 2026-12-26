@@ -86,6 +86,55 @@ def test_nobody_is_guessed(made: MadeUp) -> None:
     assert ask(made, wanted("Ruy Prado", "Salt")) == {"state": "nobody"}
 
 
+def namesakes(made: MadeUp, many: int) -> list[str]:
+    """Several with one name; all have a `Greatest Hits`, and each an album that is only theirs."""
+    ids = [number(2, one) for one in range(many)]
+    made.add(*(
+        Artist(one, "Ana Reis", [album(2 * at, f"Beacon {at}", "1980"), album(2 * at + 1, "Greatest Hits")])
+        for at, one in enumerate(ids)
+    ))  # fmt: skip
+    return ids
+
+
+def questions(made: MadeUp) -> list[str]:
+    return [one.path.removeprefix("ws/2/").partition("/")[0] for one in made.of("MusicBrainz")]
+
+
+def test_however_many_have_a_name_one_question_tells_who_it_is(made: MadeUp) -> None:
+    ids = namesakes(made, 30)
+    said = ask(
+        made, wanted("Ana Reis", "Greatest Hits", "Beacon 17 (Deluxe Edition)", "Not theirs")
+    )
+    assert (said["state"], said["by"], said["musicbrainz"]["id"]) == ("found", "albums", ids[17])
+    assert [one["title"] for one in said["albums"].values() if "musicbrainz" in one] == [
+        "Greatest Hits",
+        "Beacon 17 (Deluxe Edition)",
+    ]
+    # the name; whose these albums are; what the one who is meant released; and who that is
+    assert questions(made) == ["artist", "release-group", "release-group", "artist"]
+
+
+def test_what_one_question_does_not_tell_is_looked_at_one_by_one(made: MadeUp) -> None:
+    ids = namesakes(made, 3)
+    # all three have it, and nobody has it: the owner is shown the albums of each
+    for title in ("Greatest Hits", "Rope"):
+        made.asked.clear()
+        said = ask(made, wanted("Ana Reis", title))
+        assert [one["id"] for one in said["candidates"]] == ids
+        assert [one["albums"] for one in said["candidates"]] == [[f"Beacon {one}", "Greatest Hits"] for one in range(3)]  # fmt: skip
+        assert questions(made) == ["artist"] + 4 * ["release-group"]
+    # a title that a search does not find, as it is written in other words
+    said = ask(made, wanted("Ana Reis", "Beacon1"))
+    assert said["musicbrainz"]["id"] == ids[1]
+
+
+def test_a_question_that_would_be_too_long_is_not_asked(made: MadeUp) -> None:
+    ids = namesakes(made, 3)
+    many = [f"A title that is rather long, as some are, and has a number: {one}" for one in range(80)]  # fmt: skip
+    assert ask(made, wanted("Ana Reis", *many, "Beacon 2"))["musicbrainz"]["id"] == ids[2]
+    assert all("arid" not in one.given.get("query", "") for one in made.asked)
+
+
 def test_an_other_name_is_a_name(made: MadeUp) -> None:
     made.add(Artist(LANTERNS, "Papirlygter", [album(1, "Night Ferry")], also=["Paper Lanterns"]))
     assert ask(made, wanted("The Paper Lanterns", "Night Ferry"))["state"] == "found"

@@ -11,7 +11,7 @@ notes: ''
 parent:
 depends_on: []
 subtasks: []
-current_task: T02
+current_task: T03
 plan_status: in-progress
 ---
 ## Description
@@ -24,7 +24,7 @@ Reported by the maintainer on 2026-12-26 with a vault of over 700 artists: the l
 
 - [ ] MusicBrainz is still asked once a second at most, and its slow answers no longer make that less
 - [ ] A short outage of MusicBrainz is waited out as long as before
-- [ ] A name that three or more have costs one question for all of them, wherever that tells who it is; nobody is taken who was not before
+- [ ] A name that three or more have costs one question for all of them, wherever that tells who it is; the same rule as before decides who it is (D25)
 - [ ] What was found comes onto the page while the look-up goes on, at most once a minute, and nothing found meanwhile is lost
 
 ## Context
@@ -34,7 +34,7 @@ D23 to D27 and R9 of the Requirements stand as they are. Rules, sections 14 and 
 ## Implementation plan
 
 Status: in-progress
-Current task: T02
+Current task: T03
 
 ### T01: Several questions to MusicBrainz under way, their starts a second apart
 
@@ -47,7 +47,7 @@ Current task: T02
 - [ ] T02
 - **Files:** `lookup/musicbrainz.py`, `lookup/who.py`, `tests/made_up_sources.py`, `tests/test_matching.py`
 - **Verify:** `python -m pytest tests/test_matching.py`
-
+- [x] done
 ### T03: Texts and pictures on the page while it goes on
 
 - [ ] T03

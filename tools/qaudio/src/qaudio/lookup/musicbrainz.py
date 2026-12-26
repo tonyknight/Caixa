@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Collection
+from urllib.parse import quote
 
 from qaudio.lookup.asking import Asker
 
 SOURCE = "MusicBrainz"
 PAGE = 100  # what it gives at once, at most
 PAGES = 10  # of an artist's albums: some composers have tens of thousands
+LONGEST = 4000  # letters of a question: an address may not be as long as one likes
 SPECIAL = re.compile(r'([+\-&|!(){}\[\]^"~*?:\\/])')  # what means something in a question
 
 
@@ -21,8 +23,8 @@ def artist(ask: Asker, number: str) -> dict[str, Any] | None:
 
 def search(ask: Asker, name: str) -> list[dict[str, Any]]:
     """Artists with such a name, or with one that is like it; the likeliest first."""
-    asked = SPECIAL.sub(r"\\\1", name)
-    said = ask.json(SOURCE, "artist", query=f'artist:"{asked}" OR alias:"{asked}"', limit=PAGE, fmt="json")  # fmt: skip
+    asked = _words(name)
+    said = ask.json(SOURCE, "artist", query=f"artist:{asked} OR alias:{asked}", limit=PAGE, fmt="json")  # fmt: skip
     return [plain(one) for one in (said or {}).get("artists", [])]
 
 
@@ -40,9 +42,31 @@ def albums(ask: Asker, number: str) -> list[dict[str, Any]]:
     return found
 
 
+def whose(ask: Asker, numbers: Collection[str], titles: Collection[str]) -> dict[str, list[dict[str, Any]]] | None:  # fmt: skip
+    """Which albums with such titles each of these artists released, in one question. None: that is too much for one."""
+    asked = f"arid:({' OR '.join(numbers)}) AND releasegroup:({' OR '.join(map(_words, titles))})"
+    if len(quote(asked)) > LONGEST:
+        return None
+    answer = ask.json(SOURCE, "release-group", query=asked, limit=PAGE, fmt="json") or {}
+    if answer.get("count", 0) > PAGE:
+        return None
+    found: dict[str, list[dict[str, Any]]] = {number: [] for number in numbers}
+    for one in answer.get("release-groups", []):
+        for by in one.get("artist-credit") or []:
+            if (number := (by.get("artist") or {}).get("id")) in found:
+                found[number].append({"id": one["id"], "title": one["title"]})
+    return found
+
+
 def album(ask: Asker, number: str) -> dict[str, Any] | None:
     said = ask.json(SOURCE, f"release-group/{number}", inc="url-rels genres", fmt="json")
     return None if said is None else plain_album(said)
+
+
+def _words(text: str) -> str:
+    """A text as a question has it: these words in this order, and no sign means anything."""
+    escaped = SPECIAL.sub(r"\\\1", text)
+    return f'"{escaped}"'
 
 
 # --- What is kept of an answer ---------------------------------------------------------------------------
