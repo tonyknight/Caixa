@@ -28,7 +28,7 @@ WHO = f"qaudio/{__version__} (+https://github.com/tonyknight/qaudio)"
 TIMEOUT = 15.0  # seconds without a word
 LONGEST = 90.0  # seconds for one answer
 LARGEST = 40 * 1024 * 1024  # bytes
-FAILS = 3  # in a row, and the source is left alone
+FAILS = 3  # in a row, and a source is left alone
 PARTS = 10  # that one answer may come in
 TRIES = 4  # for one question
 WAIT = 2.0  # seconds before the second try; then twice that, and so on
@@ -41,14 +41,19 @@ class Source:
     name: str
     address: str  # `{language}` is that of the text
     pace: float = 0.0  # seconds from one question to the next
-    at_once: int = 3
+    at_once: int = 3  # questions under way
+    fails: int = FAILS  # in a row, and it is left alone
 
 
 SOURCES = {
     one.name: one
     for one in (
         # Once a second at most is what MusicBrainz asks of everyone; the rest is for two clocks that differ.
-        Source("MusicBrainz", "https://musicbrainz.org/ws/2/", pace=1.05, at_once=1),
+        # Its answers may take longer than that, so several are waited for; when it is gone they fail together, and
+        # that counts as once.
+        Source(
+            "MusicBrainz", "https://musicbrainz.org/ws/2/", pace=1.05, at_once=4, fails=4 * FAILS
+        ),
         Source("Wikidata", "https://www.wikidata.org/w/api.php"),
         Source("Wikipedia", "https://{language}.wikipedia.org/w/api.php"),
         Source("Wikimedia Commons", "https://commons.wikimedia.org/w/api.php"),
@@ -209,9 +214,9 @@ class Asker:
 
     def _failed(self, source: str, state: _State, why: str, at_once: bool = False) -> NoAnswer:
         with state.turn:
-            state.fails += FAILS if at_once else 1
+            state.fails += 1
             state.trouble = why
-            state.gone = state.gone or state.fails >= FAILS
+            state.gone = state.gone or at_once or state.fails >= self.sources[source].fails
         return NoAnswer(source, why)
 
     def _get(self, address: str) -> bytes:

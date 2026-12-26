@@ -31,7 +31,34 @@ def asker(made: MadeUp, pace: float | None = None) -> Asker:
 
 
 def test_musicbrainz_is_asked_once_a_second_at_most() -> None:
-    assert SOURCES["MusicBrainz"].pace >= 1 and SOURCES["MusicBrainz"].at_once == 1
+    assert SOURCES["MusicBrainz"].pace >= 1
+
+
+def test_slow_answers_do_not_slow_the_questions(made: MadeUp) -> None:
+    made.trouble["MusicBrainz"] = "slow"  # a second for each
+    asking = Asker(made.sources)
+    began = time.monotonic()
+    with ThreadPoolExecutor(4) as pool:
+        said = pool.map(lambda _: asking.json("MusicBrainz", f"artist/{ONE}", fmt="json"), range(4))
+        assert all(said)
+    assert 1 < time.monotonic() - began < 2
+
+
+def test_an_outage_is_waited_out_as_long_with_many_as_with_one(made: MadeUp) -> None:
+    """Questions that are under way at once and fail together are one failure, not several."""
+    made.trouble["MusicBrainz"] = 503
+    asking = Asker(made.sources, wait=0.01)
+
+    def fail(_: int) -> None:
+        with pytest.raises(NoAnswer):
+            asking.json("MusicBrainz", f"artist/{ONE}", fmt="json")
+
+    many = SOURCES["MusicBrainz"].at_once
+    with ThreadPoolExecutor(many) as pool:
+        list(pool.map(fail, range(2 * many)))
+        assert not asking.gone()
+        list(pool.map(fail, range(many)))
+    assert asking.gone() == ["MusicBrainz"]
 
 
 def test_a_pace_is_kept_however_many_ask(made: MadeUp) -> None:

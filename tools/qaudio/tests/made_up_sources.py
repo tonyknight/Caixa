@@ -189,6 +189,18 @@ class MadeUp:
                 "offset": offset,
                 "artists": found[offset : offset + limit],
             }
+        if what == ["release-group"] and "query" in given:
+            text = r'"(?:[^"\\]|\\.)+"'
+            asked = re.fullmatch(rf"arid:\(([0-9a-f-]{{36}}(?: OR [0-9a-f-]{{36}})*)\) AND releasegroup:\(({text}(?: OR {text})*)\)", given.pop("query"))  # fmt: skip
+            assert asked and not given
+            titles = [_heard(one) for one in re.findall(text, asked[2])]
+            some = [
+                {**{key: group[key] for key in ("id", "title", "first-release-date", "primary-type")}, "score": 100,
+                 "artist-credit": [{"name": artist.name, "artist": {"id": artist.id, "name": artist.name}}]}
+                for one in asked[1].split(" OR ") if (artist := self.artists.get(one))
+                for group in artist.albums if any(title in _heard(group["title"]) for title in titles)
+            ]  # fmt: skip
+            return 200, {"count": len(some), "offset": offset, "release-groups": some[offset : offset + limit]}  # fmt: skip
         if what == ["release-group"]:
             who = given.pop("artist")
             known = {"url-rels", "genres", "tags", "artist-credits"}
@@ -366,6 +378,11 @@ class MadeUp:
 
     def _pictures(self, path: str, given: dict[str, str]) -> tuple[int, Any]:
         return (200, picture(path)) if path.replace("_", " ") in self.pictures else (404, b"")
+
+
+def _heard(title: str) -> str:
+    """A title as a search compares it: its words, whatever is between them."""
+    return f" {' '.join(re.findall(r'[^\W_]+', title.casefold()))} "
 
 
 def picture(name: str) -> bytes:

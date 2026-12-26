@@ -282,13 +282,16 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   a vault for spoken word, the shows. Not those under `leave` in `names.yaml`.
 - **An artist is found** by the MusicBrainz number in the tags. Without one, by the name, capitals, accents and signs aside (section 6), also when it is one of their other names there: and then only when
   an album here is theirs. Of several with one name, it is the one that has all the albums here that any other has, and more. Titles of albums are compared as names are, and without what only says
-  which edition it is: `(Remastered)`, `[Deluxe Edition]`, ` - Single`.
+  which edition it is: `(Remastered)`, `[Deluxe Edition]`, ` - Single`. When three or more have the name, MusicBrainz is asked at once which of them released albums with these titles; only when that
+  does not tell are the albums of each looked at.
 - **An album is found** by its number in the tags, else by its title among the artist's own. When they used a title several times, by its year; else it is the one that is a plain album; else none.
 - **A show is found** when it has the same name at Wikidata, is a radio or podcast series there, and ran when the episodes here were heard, give or take a year; and when no other is all this too.
 - **Everyone else with a candidate of the same name is for the owner to choose:** `qaudio lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under
   `leave`. With the service the page has the same list, *To check*, as long as someone is on it; the one who is chosen there is looked up at once. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
-- **How often:** MusicBrainz once a second, the others a few at a time. A source that says how long to wait is waited for, up to two minutes. One that fails three times in a row, refuses, or cannot be
-  reached is left alone until qaudio is started again, and is asked the next time.
+- **How often:** MusicBrainz once a second, the others a few at a time. While MusicBrainz takes long to answer, up to four questions wait for it, and still only one begins each second. A source that says
+  how long to wait is waited for, up to two minutes. One that fails three times in a row (MusicBrainz: four questions, three times), refuses, or cannot be reached is left alone until qaudio is started again,
+  and is asked the next time.
+- **What was found is on the page** after the first artist, and then about once a minute while the rest is asked for.
 - **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
   for the texts when the language of the settings is another, and for all with `qaudio lookup --again`.
 - **Turned off** with `look_up: off` in `vault.yaml`: then nobody is asked anything.
