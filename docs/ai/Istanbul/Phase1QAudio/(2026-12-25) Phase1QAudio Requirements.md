@@ -361,8 +361,8 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 
 ### R9. Looking things up
 
-- D23 to D29. MusicBrainz is asked once a second at most, and qaudio waits when a source asks it to. The other sources are asked
-  several at a time.
+- D23 to D29. MusicBrainz is asked once a second at most, and qaudio waits when a source asks it to. Wikimedia's wikis are asked one
+  question at a time, and pictures come two at a time, as its rules for programs say.
 - It is never in the way: a source that is slow, refuses or is gone costs a text, never an import.
 - Before the first look-up qaudio says in one line what is asked, of whom, and how to turn it off.
 - `qaudio lookup` goes on where it stopped; `--check` goes through the list *To check*; `--again` asks anew, and keeps what the owner

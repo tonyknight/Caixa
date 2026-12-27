@@ -32,18 +32,18 @@ Reported by the maintainer on 2026-12-26 with a vault of over 700 artists: the l
 
 ## Phase1QAudio-b2: Pictures are fetched three at a time, and Wikimedia allows two
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** medium
 - **Found:** 2026-12-27, Phase1QAudio
-- **Fixed by:**
+- **Fixed by:** Phase1QAudio, ticket 20261227-01-pictures-are-fetched-three-at-a-time-and
 
 Found on 2026-12-27 while looking into the maintainer's report that most artists have no photo. Wikimedia's robot policy allows two downloads at once from upload.wikimedia.org and 25 Mbit/s in all, and one question at a time to its wikis (https://wikitech.wikimedia.org/wiki/Robot_policy, read through a search only); it answers 429 beyond that. qaudio fetches pictures three at a time and asks each wiki three questions at a time. After three failures in a row the pictures are left alone until the next run, so a short refusal can leave hundreds of artists without one. Whether this happened in the maintainer's run is not known. Files: tools/qaudio/src/qaudio/lookup/asking.py. Suggested fix: two at once for pictures, one for each wiki, and more patience before pictures are given up.
 
 ## Phase1QAudio-b3: After a look-up nothing says who is missing something, and why
 
-- **Status:** open
+- **Status:** scheduled
 - **Severity:** medium
 - **Found:** 2026-12-27, Phase1QAudio
-- **Fixed by:**
+- **Fixed by:** Phase1QAudio, ticket 20261227-02-after-a-look-up-nothing-says-who-is-missing
 
 Reported by the maintainer on 2026-12-27 after a whole look-up of over 700 artists: there are no details on what it missed or why, and most artists have no photo. The end of the look-up gives numbers only. Tried on a made-up vault, an artist shows two letters because: they only have songs on albums of many artists and fewer than ten, so they are never asked about; they have single songs and no album, so they wait on To check even when MusicBrainz knows one of that name only; no album here is theirs there; MusicBrainz does not know them; it has no link to Wikidata; Wikidata has no picture; or the pictures were refused. Files: tools/qaudio/src/qaudio/telling.py, lookup/__init__.py, lookup/wanted.py, lookup/who.py. Suggested fix: a list of who has no photo or text, with the reason and what to do, on the page and by the command.

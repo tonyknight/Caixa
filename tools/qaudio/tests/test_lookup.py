@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -302,6 +303,8 @@ def test_the_page_has_it_before_the_end(
 ) -> None:  # fmt: skip
     monkeypatch.setattr(lookup, "OFTEN", 0.0)
     monkeypatch.setattr(lookup, "PART", 0)
+    slower = replace(made.sources["MusicBrainz"], pace=0.05)  # than all that is asked of the others
+    monkeypatch.setattr(lookup.asking, "SOURCES", made.sources | {"MusicBrainz": slower})
     songs = [FERRY, *({"ARTIST": f"Somebody {one}"} for one in range(20))]
     root = tmp_path / "v"
     with vault_of(root, *songs) as vault:

@@ -9,7 +9,7 @@ from typing import Any, Sequence
 from qaudio.lookup.asking import Asker
 
 SOURCE = "Wikimedia Commons"
-WIDTH = 1200  # pixels
+WIDTH = 1280  # pixels: one of the few widths that Wikimedia has ready
 AT_ONCE = 50
 SAID = {"by": ("Artist", "Credit"), "licence": ("LicenseShortName", "UsageTerms"), "licence_link": ("LicenseUrl",)}  # fmt: skip
 

@@ -288,9 +288,10 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **A show is found** when it has the same name at Wikidata, is a radio or podcast series there, and ran when the episodes here were heard, give or take a year; and when no other is all this too.
 - **Everyone else with a candidate of the same name is for the owner to choose:** `qaudio lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under
   `leave`. With the service the page has the same list, *To check*, as long as someone is on it; the one who is chosen there is looked up at once. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
-- **How often:** MusicBrainz once a second, the others a few at a time. While MusicBrainz takes long to answer, up to four questions wait for it, and still only one begins each second. A source that says
-  how long to wait is waited for, up to two minutes. One that fails three times in a row (MusicBrainz: four questions, three times), refuses, or cannot be reached is left alone until qaudio is started again,
-  and is asked the next time.
+- **How often:** MusicBrainz once a second. While it takes long to answer, up to four questions wait for it, and still only one begins each second. Wikidata, Wikipedia and Wikimedia Commons are asked one
+  question at a time, all three together, and no more than 170 a minute; pictures come two at a time. That is what Wikimedia asks of programs. A source that says how long to wait is waited for, up to two
+  minutes; one that only says that it was too much, for five seconds and longer. One that fails three times in a row (MusicBrainz: four questions, three times; pictures: six of them), refuses, or cannot be
+  reached is left alone until qaudio is started again, and is asked the next time.
 - **What was found is on the page** after the first artist, and then about once a minute while the rest is asked for.
 - **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
   for the texts when the language of the settings is another, and for all with `qaudio lookup --again`.

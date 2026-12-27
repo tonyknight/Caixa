@@ -151,3 +151,58 @@ def test_whoever_waits_can_be_stopped(made: MadeUp) -> None:
     with pytest.raises(Stopped):
         asking.json("MusicBrainz", f"artist/{ONE}", fmt="json")
     assert time.monotonic() - begun < 1
+
+
+# --- what Wikimedia asks of a program -----------------------------------------------------------------------
+
+WIKIS = ("Wikidata", "Wikipedia", "Wikimedia Commons")
+
+
+def test_the_wikis_are_asked_one_question_at_a_time_all_together(made: MadeUp) -> None:
+    made.trouble |= {wiki: "slow" for wiki in WIKIS}  # a second for each
+    asking = Asker(made.sources)
+    began = time.monotonic()
+    with ThreadPoolExecutor(3) as pool:
+        for one in [pool.submit(asking.json, wiki, wiki="en") for wiki in WIKIS]:
+            one.result()  # (it is no question for them; that does not matter here)
+    assert time.monotonic() - began >= 3
+    assert 60 / SOURCES["Wikidata"].pace <= 200  # a minute
+
+
+def test_pictures_come_two_at_a_time(made: MadeUp) -> None:
+    made.pictures = {"Shot.jpg": {}}
+    made.trouble["pictures"] = "slow"
+    asking = Asker(made.sources)
+    began = time.monotonic()
+    with ThreadPoolExecutor(4) as pool:
+        got = pool.map(
+            lambda _: asking.fetch("pictures", f"{made.base}/pictures/Shot.jpg"), range(5)
+        )
+        assert all(got)
+    assert 3 <= time.monotonic() - began < 4
+
+
+def test_told_that_it_is_too_much_it_waits_longer(made: MadeUp) -> None:
+    made.trouble["pictures"], made.pictures = [429, 503], {"Shot.jpg": {}}
+    asking = Asker(made.sources, wait=0.1)
+    assert asking.fetch("pictures", f"{made.base}/pictures/Shot.jpg")
+    first, second, third = (one.at for one in made.of("pictures"))
+    assert second - first >= 0.25  # five seconds, when it is two after other failures
+    assert 0.2 <= third - second < 0.25
+
+
+def test_a_few_pictures_that_fail_do_not_end_all_of_them(made: MadeUp) -> None:
+    made.trouble["pictures"], made.pictures = 429, {"Shot.jpg": {}}
+    asking = Asker(made.sources, wait=0.001)
+    for number_of_failures in range(1, 7):
+        with pytest.raises(NoAnswer):
+            asking.fetch("pictures", f"{made.base}/pictures/Shot.jpg")
+        assert bool(asking.gone()) == (number_of_failures == 6)
+
+
+def test_one_picture_that_is_refused_is_one_only(made: MadeUp) -> None:
+    made.trouble["pictures"], made.pictures = [403], {"Shot.jpg": {}}
+    asking = Asker(made.sources, wait=0.001)
+    with pytest.raises(NoAnswer, match="403"):
+        asking.fetch("pictures", f"{made.base}/pictures/Shot.jpg")
+    assert asking.fetch("pictures", f"{made.base}/pictures/Shot.jpg")
