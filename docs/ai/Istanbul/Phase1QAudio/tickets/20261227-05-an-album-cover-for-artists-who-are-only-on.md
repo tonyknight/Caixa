@@ -57,7 +57,7 @@ Current task:
 
 - **Outcome:** Every artist is looked up. Without an album here, MusicBrainz is asked in one question who recorded songs with up to three of the titles that are here; only the one of that name with these songs is taken. Who is found gets a photo and a text as others do. Who has neither a photo nor an album with a cover here gets the cover of an album of their own, never of a compilation, a soundtrack or a record of others; so do several who are credited together. The page leaves out the covers of compilations. Whoever was not told before is asked about once more. The database has version 2: `cx_name.cover`.
 - **Files:** `tools/qaudio/src/qaudio/lookup/` (`who.py`, `musicbrainz.py`, `matching.py`, `wanted.py`, `pictures.py`, `missing.py`, `__init__.py`), `describe.py`, `covers.py`, `index.py`, `changes.py`, `telling.py`, `schema.py`, `data/schema/2.sql`, `page/store.js`, their tests, the README, the Rules, the Schema, the Requirements
-- **Errors:** A page test of ticket 20261227-01 clicked before the page had noticed that its list was scrolled; it waits for that now.
+- **Errors:** A page test of ticket 20261227-02 clicked before the page had noticed that its list was scrolled; it waits for that now.
 - **Verify:** 649 Python tests, 108 of the page in a browser and 71 of its parts passed; mypy clean; compiles with Python 3.11. Not tried with the real MusicBrainz and Cover Art Archive, which cannot be reached from here.
 
 ## Review
