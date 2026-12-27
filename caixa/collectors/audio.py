@@ -558,7 +558,7 @@ class Audio:
             result.warnings += self._hear(into.root, workers, steps)
             steps.say(Progress("rendering", message="Writing the pages"))
         finally:
-            audio.settle(box)
+            audio.settle(box, [into.root])
         return result
 
     def _hear(self, root: Path, workers: Optional[int], steps: AudioSteps) -> list[str]:
@@ -634,7 +634,7 @@ class Audio:
             for one in coming:
                 self._bring(box, one, options, progress, result, several=len(coming) > 1)
         finally:  # (stopped half-way, those before it are in the box all the same)
-            audio.settle(box)
+            audio.settle(box, [one.here or _at(box, one) for one in coming])
         return result
 
     def _bring(

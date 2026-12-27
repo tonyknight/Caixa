@@ -1344,6 +1344,8 @@ class Service:
                     self._index_follows_social(box, progress)
                 if job["collector"] == "photos":
                     self._index_follows_photos(box, progress)
+                if job["collector"] == "audio":
+                    self._index_follows_audio(box, progress)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1443,6 +1445,12 @@ class Service:
             aware.refresh(box, progress, "pages")
         box.take_pending(waiting)
         photos.when_free(people_in_photos.write, box)  # (their pages are there now, to be led to)
+
+    def _index_follows_audio(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import of audio, the box's index leads to each vault and says what is in it. No identity
+        comes of it, so no other page changes."""
+        for aware in self._people_aware():
+            aware.refresh(box, progress, "index")
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is

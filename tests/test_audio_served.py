@@ -90,7 +90,7 @@ def test_the_player_s_page_lets_in_its_own_scripts_and_no_others(browser: Browse
             "unsafe" not in headers["content-security-policy"]
             and "sha256" not in headers["content-security-policy"]
         )
-        assert b'<meta name="qaudio-served" content="changes">' in body
+        assert b'<meta name="qaudio-served" content="changes" data-around>' in body
         found = re.findall(rb'src="([^"]+\.js[^"]*)"', body)
         assert found
         for script in found:
@@ -190,7 +190,7 @@ def test_read_only_all_is_shown_and_nothing_changed(reader: Browser, box: Path) 
     root = box / "Audio" / MUSIC
     before = {one: one.stat().st_mtime_ns for one in root.rglob("*") if one.is_file()}
     _, _, body = reader.ask("GET", "/box/Audio/index.html")
-    assert b'<meta name="qaudio-served" content="read-only">' in body
+    assert b'<meta name="qaudio-served" content="read-only" data-around>' in body
     song = commands.recordings(root)[0]
     assert reader.ask("GET", f"/box/Audio/{AT}/{quote(song.path)}")[0] == 200
     assert tell(reader, {"stars": {song.fingerprint[:16]: [WHEN, 1]}})[0] == 403

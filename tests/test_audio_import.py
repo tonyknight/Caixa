@@ -47,16 +47,25 @@ def files(folder: Path) -> dict[str, bytes]:
 def test_it_is_an_importer_like_the_others() -> None:
     importer = Audio()
     assert isinstance(importer, Collector) and isinstance(importer, Asks)
-    assert (importer.info.id, importer.info.name, importer.info.inputs) == ("audio", "Audio", ("folder",))
+    assert (importer.info.id, importer.info.name, importer.info.inputs) == (
+        "audio",
+        "Audio",
+        ("folder",),
+    )
     move = importer.info.options_schema["properties"]["move"]
     assert move["default"] is False and "cannot be undone" in move["description"]
 
 
-def test_a_vault_says_its_name_and_type_before_anything_is_asked(box: Box, audio_vaults: Path) -> None:
+def test_a_vault_says_its_name_and_type_before_anything_is_asked(
+    box: Box, audio_vaults: Path
+) -> None:
     asked = Audio().ask(audio_vaults / "Old Time Radio", box)
     about = commands.about(audio_vaults / "Old Time Radio")
     assert asked.about[0] == "Old Time Radio: a qaudio vault of spoken word."
-    assert f"{about.names} shows" in asked.about[1] and f"{about.recordings} episodes" in asked.about[1]
+    assert (
+        f"{about.names} shows" in asked.about[1]
+        and f"{about.recordings} episodes" in asked.about[1]
+    )
     assert asked.about[2] == f"From {about.years[0]} to {about.years[1]}."
     assert list(asked.options_schema["properties"]) == ["name", "move", "workers"]
     assert asked.options_schema["properties"]["name"]["default"] == "Old Time Radio"
@@ -67,7 +76,9 @@ def test_a_preview_says_what_would_come_and_writes_nothing(box: Box, audio_vault
     before, there = files(box.root), files(audio_vaults)
     about = commands.about(audio_vaults / "Songs")
     said = Audio().preview(audio_vaults / "Songs", {}, box)
-    assert files(box.root) == before and files(audio_vaults) == there and not audio.root(box).exists()
+    assert (
+        files(box.root) == before and files(audio_vaults) == there and not audio.root(box).exists()
+    )
     assert said.items == about.recordings and not said.blocked and not said.warnings
     assert said.about[:2] == ["Songs: a qaudio vault of music.", f"{names.holds(about)}."]
     assert "2 playlists" in said.about[1] and said.about[-1].startswith("It takes ")
@@ -84,11 +95,22 @@ def test_a_vault_comes_in_whole_under_the_name_it_is_given(box: Box, audio_vault
     assert audio.vaults(box) == [music] and files(audio_vaults / "Songs") == source
     assert result.inserted == len(was) and not result.originals_removed and not result.warnings
     came = files(music)
-    assert {name: came.get(name) for name in source} == source  # playlists, stars, plays, texts and settings too
+    led = came.pop(
+        ".qaudio/names.yaml"
+    ).decode()  # (the player leads back to the box: that is all it says more)
+    assert (
+        led.replace("  name: Our Family\n  link: ../../index.html\n", "")
+        == source.pop(".qaudio/names.yaml").decode()
+    )
+    assert {
+        name: came.get(name) for name in source
+    } == source  # playlists, stars, plays, texts and settings too
     assert commands.recordings(music) == was and any(one.stars == 5 and one.plays for one in was)
     page = audio.root(box) / "index.html"  # above the vault, though it is the only one
     assert commands.page(audio.root(box)) == page
-    assert '"vaults":["Music"]' in (audio.root(box) / ".qaudio" / "library.js").read_text(encoding="utf-8")
+    assert '"vaults":["Music"]' in (audio.root(box) / ".qaudio" / "library.js").read_text(
+        encoding="utf-8"
+    )
     assert dashboard.recent(box)[0]["name"] == "Audio" and told[-1].current == told[-1].total
     assert "`Audio/`" in (box.root / "README.md").read_text(encoding="utf-8")
 
@@ -98,17 +120,29 @@ def test_a_name_that_is_taken_is_refused(box: Box, audio_vaults: Path) -> None:
     radio = audio_vaults / "Old Time Radio"
     for name in ("Radio", "radio"):
         said = Audio().preview(radio, {"name": name}, box)
-        assert f"another vault called {name} already" in said.blocked and "spoken word" in said.about[0]
+        assert (
+            f"another vault called {name} already" in said.blocked
+            and "spoken word" in said.about[0]
+        )
         with pytest.raises(InputError, match="Nothing was brought in"):
             Audio().run(box, radio, {"name": name}, quiet)
     assert [one.name for one in audio.vaults(box)] == ["Radio"]
-    for name, why in ((" .", "begin or end"), ("AC/DC", "cannot have /"), (".x", "begin or end"), ("x" * 101, "too long")):
+    for name, why in (
+        (" .", "begin or end"),
+        ("AC/DC", "cannot have /"),
+        (".x", "begin or end"),
+        ("x" * 101, "too long"),
+    ):
         with pytest.raises(InputError, match=why):
             Audio().preview(radio, {"name": name}, box)
     Audio().run(box, radio, {}, quiet)
     shutil.copytree(radio, box.root.parent / "Radio")
-    config = box.root.parent / "Radio" / ".qaudio" / "vault.yaml"  # another vault, with a name that is taken
-    config.write_text(config.read_text().replace(commands.about(radio).id, "1" * 32), encoding="utf-8")
+    config = (
+        box.root.parent / "Radio" / ".qaudio" / "vault.yaml"
+    )  # another vault, with a name that is taken
+    config.write_text(
+        config.read_text().replace(commands.about(radio).id, "1" * 32), encoding="utf-8"
+    )
     asked = Audio().ask(box.root.parent / "Radio", box).options_schema
     assert asked["required"] == ["name"] and "default" not in asked["properties"]["name"]
     assert "another vault that is called Radio" in asked["properties"]["name"]["description"]
@@ -118,8 +152,13 @@ def test_the_very_vault_again_adds_only_its_new_songs(box: Box, songs: Path) -> 
     Audio().run(box, songs, {"name": "Music"}, quiet)
     before = commands.about(audio.root(box) / "Music")
     asked = Audio().ask(songs, box)
-    assert "name" not in asked.options_schema["properties"] and "move" not in asked.options_schema["properties"]
-    assert "very vault already (Audio/Music)" in asked.about[-1] and "do not come" in asked.about[-1]
+    assert (
+        "name" not in asked.options_schema["properties"]
+        and "move" not in asked.options_schema["properties"]
+    )
+    assert (
+        "very vault already (Audio/Music)" in asked.about[-1] and "do not come" in asked.about[-1]
+    )
     again = Audio().preview(songs, {}, box)
     assert again.items == 0 and f"{before.recordings:,} there already" in again.warnings[0]
     old = next(songs.rglob("recording 14.mp3"), None) or next(songs.rglob("*.mp3"))
@@ -138,7 +177,9 @@ def test_the_very_vault_again_adds_only_its_new_songs(box: Box, songs: Path) -> 
 
 def test_a_folder_with_several_vaults_brings_all_of_them(box: Box, audio_vaults: Path) -> None:
     asked = Audio().ask(audio_vaults, box)
-    assert "name" not in asked.options_schema["properties"] and asked.about[0].startswith("2 qaudio vaults")
+    assert "name" not in asked.options_schema["properties"] and asked.about[0].startswith(
+        "2 qaudio vaults"
+    )
     assert "of spoken word" in asked.about[1] and "of music" in asked.about[2]
     said = Audio().preview(audio_vaults, {}, box)
     many = sum(commands.about(one).recordings for one in audio.within(audio_vaults))
@@ -146,12 +187,17 @@ def test_a_folder_with_several_vaults_brings_all_of_them(box: Box, audio_vaults:
     told: list[Progress] = []
     assert Audio().run(box, audio_vaults, {}, told.append).inserted == many
     assert [one.name for one in audio.vaults(box)] == ["Old Time Radio", "Songs"]
-    assert {step.message.split(":")[0] for step in told if step.stage == "importing"} == {"Old Time Radio", "Songs"}
+    assert {step.message.split(":")[0] for step in told if step.stage == "importing"} == {
+        "Old Time Radio",
+        "Songs",
+    }
     with pytest.raises(InputError, match="point at its own folder"):
         Audio().preview(audio_vaults, {"name": "All"}, box)
 
 
-def test_a_move_and_what_cannot_be_moved(box: Box, songs: Path, audio_family: Any, tmp_path: Path) -> None:
+def test_a_move_and_what_cannot_be_moved(
+    box: Box, songs: Path, audio_family: Any, tmp_path: Path
+) -> None:
     result = Audio().run(box, songs, {"move": True}, quiet)
     assert not songs.exists() and result.originals_removed == result.inserted
     kept = tmp_path / "kept elsewhere"
@@ -166,7 +212,9 @@ def test_a_move_and_what_cannot_be_moved(box: Box, songs: Path, audio_family: An
     assert not (audio.root(box) / kept.name / "iTunes Library.itl").exists()
 
 
-def test_without_room_it_says_first_what_it_found(box: Box, songs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_without_room_it_says_first_what_it_found(
+    box: Box, songs: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from qaudio import whole
 
     little = shutil.disk_usage(box.root)._replace(free=5000)
@@ -189,7 +237,10 @@ def test_stopped_it_goes_on_from_there(box: Box, songs: Path) -> None:
     with pytest.raises(Cancelled):
         Audio().run(box, songs, {"workers": 1}, stop)
     assert not audio.there(box) and (audio.root(box) / "Songs").is_dir()
-    came = {name: (audio.root(box) / "Songs" / name).stat().st_ino for name in files(audio.root(box) / "Songs")}
+    came = {
+        name: (audio.root(box) / "Songs" / name).stat().st_ino
+        for name in files(audio.root(box) / "Songs")
+    }
     Audio().run(box, songs, {}, quiet)
     assert audio.there(box)
     assert {name: (audio.root(box) / "Songs" / name).stat().st_ino for name in came} == came
@@ -199,7 +250,9 @@ def test_through_the_service(tmp_path: Path, audio_vaults: Path) -> None:
     service = Service(roots=[tmp_path])
     service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
     [described] = [one for one in service.collectors_list() if one["id"] == "audio"]
-    assert described["asks"] and not [one for one in service.collectors_list() if one["asks"] and one["id"] != "audio"]
+    assert described["asks"] and not [
+        one for one in service.collectors_list() if one["asks"] and one["id"] != "audio"
+    ]
     asked = service.import_ask("audio", str(audio_vaults / "Songs"))
     assert asked["options_schema"]["properties"]["name"]["default"] == "Songs"
     assert service.import_ask("photos", str(tmp_path))["options_schema"]["properties"]["move"]

@@ -94,7 +94,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `look_up(root, again=False, …)` | what `qaudio lookup` does, which the command also does after each import, scan and rebuild: asks MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about those who are new. Only names, titles and numbers are sent. MusicBrainz is asked once a second. What is found comes onto the page meanwhile, about once a minute, and the vault is in use for that moment. With `look_up: off` in the vault's settings nobody is asked | `found`, `to_check`, `nobody`, `together` (several artists credited as one), `waiting`, `troubles`, `stopped` |
 | `history(root, file)` | what `qaudio history` does: takes over plays, stars and playlists from the file that Apple Music or iTunes exports | `songs`, `found`, `lost`, `there` |
 | `Server(root, port=None, read_only=False)` | what `qaudio serve` does, for a vault or a folder with several. Use it in a `with`, and call its `serve_forever()`; `address` is where the page is, and `shutdown()`, from another thread, ends it | |
-| `Player(read_only=False)` | the player for a program that has a server of its own. See below | |
+| `Player(read_only=False, around=False)` | the player for a program that has a server of its own. See below | |
 
 **In a server of your own,** at any address on it. Make one `Player` and keep it; several threads may ask it at once.
 
@@ -104,6 +104,8 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 - The page sends what a person does to `.qaudio/changes` in the vault's folder, with `POST`, as JSON of up to `LARGEST_CHANGE` bytes.
   `player.change(vault, body)` keeps it and gives the status and the JSON to answer with. With `read_only=True` nothing is changed, and the page
   knows.
+- Links that lead out of the folder, such as the way back, are left out of a page that is served, as nothing may be there. `around=True` says that your
+  server gives out what the vaults are part of too, and keeps them.
 - Your server gives out the files. Of `.qaudio`, only the folders in `OPEN`, and above the vaults `page/app` and `library.js`; the database, the settings and
   the logs are private. `media_type(file)` says what a browser calls a file of audio. Answer requests for a part of a file (`Range`), or there is no
   going to a place in a song.

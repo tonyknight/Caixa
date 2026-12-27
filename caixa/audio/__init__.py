@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 #: The folder in the box, and qaudio's own: in each vault, and beside the vaults.
 FOLDER = "Audio"
 OWN = ".qaudio"
+#: What the box's pages call it, for its colour.
+SLUG = "audio"
 #: What the player needs of a vault's, and of the one beside them; the rest is private.
 OPEN = ("page", "covers", "playable")
 OPEN_ABOVE = ("page", "library.js")
@@ -80,14 +82,18 @@ def drop_empty(folder: Path) -> bool:
     return True
 
 
-def settle(box: "Box") -> None:
+def settle(box: "Box", came: Sequence[Path] = ()) -> None:
     """The page above the vaults, which is there from the first one on (D1), and the README's paragraph. With the last
-    vault the page goes, and so does the folder when nothing else is in it."""
+    vault the page goes, and so does the folder when nothing else is in it. The vaults that `came` lead back to the box.
+    """
     from qaudio import commands
+
+    from caixa.audio.pages import lead_back
 
     folder = root(box)
     if not folder.is_dir():
         return
+    lead_back(box, came)
     commands.page_above(folder)
     if there(box):
         tell_readme(box)
@@ -116,6 +122,6 @@ def untell_readme(box: "Box") -> None:
 
 
 __all__ = [
-    "FOLDER", "OPEN", "OPEN_ABOVE", "OWN", "README", "drop_empty", "is_private", "is_vault", "root", "settle", "tell_readme", "there",
+    "FOLDER", "OPEN", "OPEN_ABOVE", "OWN", "README", "SLUG", "drop_empty", "is_private", "is_vault", "root", "settle", "tell_readme", "there",
     "untell_readme", "vaults", "within",
 ]  # fmt: skip

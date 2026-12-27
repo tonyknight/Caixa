@@ -27,7 +27,7 @@ def make(read_only: bool) -> Optional["Player"]:
         return None
     from qaudio import commands
 
-    return commands.Player(read_only=read_only)
+    return commands.Player(read_only=read_only, around=True)  # (the box is served whole: the way back leads to its index)
 
 
 def asked(path: str) -> Optional[str]:
@@ -42,14 +42,20 @@ def page(player: Optional["Player"], box: "Box", file: Path, address: str) -> Op
     """The player's page as it is to be sent, when `file` is one and the box is served at `address`; None for any other file."""
     above = audio.root(box).resolve()
     folder = file.parent
-    if player is None or file.suffix != ".html" or folder not in (above, *(above / one.name for one in audio.vaults(box))):
+    if (
+        player is None
+        or file.suffix != ".html"
+        or folder not in (above, *(above / one.name for one in audio.vaults(box)))
+    ):
         return None
     inside = "" if folder == above else f"{quote(folder.name, safe='')}/"
     said = player.page(folder, f"{address}{audio.FOLDER}/{inside}")
     return said if said is not None and said.file == file.name else None
 
 
-def change(player: Optional["Player"], box: "Box", name: str, body: bytes) -> tuple[int, dict[str, Any]]:
+def change(
+    player: Optional["Player"], box: "Box", name: str, body: bytes
+) -> tuple[int, dict[str, Any]]:
     """Keep what a person did in the player, in the vault of this name."""
     vault = next((one for one in audio.vaults(box) if one.name == name), None)
     if vault is None or player is None:

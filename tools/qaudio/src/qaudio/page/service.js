@@ -8,7 +8,9 @@
   const START = Date.UTC(2000, 0, 1);
 
   /** How the page is served: "changes", when the vault keeps what is done; "read-only"; or "", from a folder. */
-  qaudio.served = root.document?.querySelector('meta[name="qaudio-served"]')?.content ?? "";
+  const mark = root.document?.querySelector('meta[name="qaudio-served"]');
+  qaudio.served = mark?.content ?? "";
+  qaudio.around = !mark || "around" in mark.dataset; // (what lies around the vaults is there to be opened)
 
   /** A moment, as the vault writes it, from its minutes since the year 2000; without them, now. */
   const time = (minutes) => new Date(minutes === undefined ? Date.now() : START + minutes * 60000).toISOString();

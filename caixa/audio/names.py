@@ -78,13 +78,13 @@ def songs(about: "About", count: Optional[int] = None) -> str:
     return plural(about.recordings if count is None else count, *about.words["recording"])
 
 
-def holds(about: "About") -> str:
+def holds(about: "About", playlists: bool = True) -> str:
     """What is in a vault: "312 artists, 540 albums, 6,104 songs and 12 playlists"."""
     parts = [plural(about.names, *about.words["centre"])] if about.names else []
     if about.albums:
         parts.append(plural(about.albums, "album", "albums"))
     parts.append(songs(about))
-    if about.playlists:
+    if about.playlists and playlists:
         parts.append(plural(about.playlists, "playlist", "playlists"))
     return listed(parts)
 

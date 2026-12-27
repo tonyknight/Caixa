@@ -417,7 +417,10 @@ def test_the_player_for_a_server_of_ones_own(around: Path, root: Path) -> None:
     assert player.change(root, asked)[0] == 200 and commands.recordings(root)[0].stars == 3
     assert player.change(root, b" " * (commands.LARGEST_CHANGE + 1))[0] == 413
     assert player.change(around, asked)[0] == 404
-    reader = commands.Player(read_only=True).page(around, address)
-    assert (
-        reader and b'content="read-only"' in reader.body and set(commands.OPEN) == set(serve.OPEN)
-    )
+    assert set(commands.OPEN) == set(serve.OPEN)
+    for player, mark in (
+        (commands.Player(read_only=True), b'content="read-only">'),
+        (commands.Player(around=True), b'content="changes" data-around>'),
+    ):
+        page = player.page(around, address)
+        assert page and b'<meta name="qaudio-served" ' + mark in page.body

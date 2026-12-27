@@ -204,6 +204,7 @@ def find(box: Box) -> list[dict[str, Any]]:
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    from caixa.audio.pages import sources as audio_sources
     from caixa.photos.pages import source as photo_source
     from caixa.photos.people import faces, on_pages
     from caixa.social.dashboard import sources as social_sources
@@ -212,8 +213,9 @@ def overview(box: Box) -> dict[str, Any]:
     seen = on_pages(box)
     return {
         "documents": documents(box),
-        # Facebook, Instagram (Social, D15), and the photos (Phase1-QfotoIntegration, D13)
-        "sources": social_sources(box) + ([photos] if photos else []),
+        # Facebook, Instagram (Social, D15), the photos (Phase1-QfotoIntegration, D13), and each vault of
+        # audio (Phase1-QaudioIntegration, D16)
+        "sources": social_sources(box) + ([photos] if photos else []) + audio_sources(box),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),
