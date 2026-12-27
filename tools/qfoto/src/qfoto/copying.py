@@ -23,7 +23,7 @@ from typing import Callable
 
 from qfoto import database
 from qfoto.errors import QfotoError
-from qfoto.files import write_text
+from qfoto.files import size_in_words, write_text
 from qfoto.intake import FULL, INCOMING, hash_of
 from qfoto.library import COPIED, FOLDER, Library
 from qfoto.lock import Lock
@@ -43,6 +43,8 @@ class Copied:
 
     files: int = 0  # all of them, thumbnails and maps too
     bytes: int = 0
+    needed: int = 0  # bytes of room it still takes; none when the folder is renamed
+    free: int = 0
     renamed: bool = False  # the folder was moved as one
     failed: list[tuple[str, str]] = field(default_factory=list)  # which, and why
     originals_removed: int = 0
@@ -73,17 +75,22 @@ def copy_library(
         done = Copied(files=len(names), bytes=sum(sizes.values()))
         above = _above(root)
         done.renamed = move and earlier is None and _same_disk(source, above)
+        done.free = shutil.disk_usage(above).free
         if not done.renamed:
             there = {name for name in names if _is_there(source / name, root / name)}
-            needed = sum(size for name, size in sizes.items() if name not in there)
-            free = shutil.disk_usage(above).free
-            if needed > free:
-                raise QfotoError(
-                    f"There is not enough room for {root}: {needed:,} bytes are needed and"
-                    f" {free:,} are free."
-                )
+            done.needed = sum(size for name, size in sizes.items() if name not in there)
         if dry_run:
             return done
+        if done.needed > done.free:
+            raise QfotoError(
+                "There is not enough room for this qfoto library: it needs"
+                f" {size_in_words(done.needed)}, and {above} has {size_in_words(done.free)} free."
+                + (
+                    " To move it there needs none, as both are on the same disk."
+                    if not move and earlier is None and _same_disk(source, above)
+                    else ""
+                )
+            )
         if done.renamed:
             _release(lock)
             lock = None

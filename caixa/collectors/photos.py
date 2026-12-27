@@ -188,6 +188,16 @@ class Photos:
         with qfoto_errors():
             about = commands.about(source)
             comes = commands.copy_library(source, root, move=move, dry_run=True)
+            blocked = ""
+            if box is not None and comes.needed > comes.free:
+                blocked = (
+                    f"There is not enough room for this library: it needs {size(comes.needed)}, and the box's disk "
+                    f"has {size(comes.free)} free."
+                )
+                if not move and commands.copy_library(source, root, move=True, dry_run=True).renamed:
+                    blocked += (
+                        " To move it into the box needs none, as both are on the same disk: go back and choose that."
+                    )
         notes = [
             f"This folder is a qfoto library, and comes in whole: its photos, {_albums(about)}, its "
             "thumbnails, faces and maps. Nothing is read again.",
@@ -210,6 +220,7 @@ class Photos:
             first=_whole(about.first, False) if about.first else None,
             last=_whole(about.last, True) if about.last else None,
             warnings=notes,
+            blocked=blocked,
         )
 
     def _stays(self, source: Path) -> list[str]:

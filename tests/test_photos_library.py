@@ -67,6 +67,28 @@ def test_the_preview_says_what_comes_with_it(box: Box, library: Path) -> None:
     assert "will not be where it is now" in notes and "cannot be undone" in notes
 
 
+def test_without_room_it_says_first_what_it_found(
+    box: Box, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from qfoto import copying
+
+    little = shutil.disk_usage(box.root)._replace(free=5000)
+    monkeypatch.setattr(copying.shutil, "disk_usage", lambda _: little)
+    said, what = Photos().preview(library, {}, box), about(library)
+    assert said.items == what.photos + what.videos and said.first and said.last
+    assert "is a qfoto library" in said.warnings[0] and "2 albums" in said.warnings[0]
+    assert "not enough room" in said.blocked and " MB, and the box's disk has 5 KB free." in said.blocked
+    assert "needs none" in said.blocked and "go back" in said.blocked
+    with pytest.raises(InputError, match="not enough room for this qfoto library.*needs none"):
+        Photos().run(box, library, {}, quiet)
+    assert not Photos().preview(library, {"move": True}, box).blocked
+    monkeypatch.setattr(copying, "_same_disk", lambda *_: False)
+    for move in (False, True):
+        blocked = Photos().preview(library, {"move": move}, box).blocked
+        assert "not enough room" in blocked and "needs none" not in blocked
+    assert not (box.root / "Photos").exists() and library.exists()
+
+
 def test_it_comes_whole(box: Box, library: Path) -> None:
     what = about(library)
     result = Photos().run(box, library, {}, quiet)
