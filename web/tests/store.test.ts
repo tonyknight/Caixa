@@ -188,6 +188,20 @@ describe('read-only and the pages-redrawn jobs', () => {
   })
 })
 
+describe('a scan of the photos or the audio that was stopped half-way', () => {
+  it.each(['photos-scan', 'audio-scan'])('counts the box again, and says nothing: %s', async (kind) => {
+    const { api, store } = make()
+    await store.start()
+    let asked = 0
+    const status = api.boxStatus
+    api.boxStatus = async () => { asked += 1; return await status.call(api) }
+    api.emit('job.finished', { ...job({ id: 9, kind, collector: null, status: 'cancelled', result: null }), job: 9 })
+    await settle()
+    expect(asked).toBe(1)
+    expect(store.getState().toasts).toEqual([])
+  })
+})
+
 describe('a reply that is older than what the event stream already said', () => {
   it('does not bring a finished job back to life', async () => {
     const { api, store } = make()

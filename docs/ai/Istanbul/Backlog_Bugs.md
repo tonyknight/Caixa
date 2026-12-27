@@ -59,10 +59,10 @@ qaudio, the page. A playlist written by hand with a query that cannot be read, s
 
 ## Phase1-QaudioIntegration-20261227-11-b1: A failed or stopped job of the photos is announced as Updating the pages failed
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-27, Phase1-QaudioIntegration, ticket 20261227-11-looking-up-beside-the-other-jobs
-- **Fixed by:**
+- **Fixed by:** Phase1-QaudioIntegration, ticket 20261227-11-looking-up-beside-the-other-jobs
 
 In Caixa's window, a scan, a rebuild or a maps update of the photos that fails is announced as 'Updating the pages failed: ...', and one that a person stopped as 'Updating the pages failed: ' with nothing after it. To see it: start Update the maps in Settings without a network. The Jobs page itself says it right. Files: web/src/client/Toasts.tsx (every kind that it does not name falls to toast.refreshFailed) and web/src/client/store.ts. Suggested fix: words of its own for kinds that begin with photos-, and no notice when a person stopped it, as the audio jobs have since ticket 11.
 

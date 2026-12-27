@@ -305,6 +305,7 @@ export const en = {
   'toast.refreshFailed': 'Updating the pages failed: {error}',
   'toast.lookupFailed': 'Looking up artists and albums: {error}',
   'toast.audioFailed': 'Looking after the audio failed: {error}',
+  'toast.photosFailed': 'Looking after the photos failed: {error}',
   'toast.mailReadFailed': 'Reading the mbox failed: {error}',
   'toast.mailCleanFailed': 'Writing the cleaned mbox failed: {error}',
 
@@ -997,6 +998,7 @@ export const zh: Dictionary = {
   'toast.refreshFailed': '更新页面失败：{error}',
   'toast.lookupFailed': '查找艺人和专辑资料：{error}',
   'toast.audioFailed': '处理音频库失败：{error}',
+  'toast.photosFailed': '处理照片库失败：{error}',
   'toast.mailReadFailed': '读取 mbox 失败：{error}',
   'toast.mailCleanFailed': '写出清理后的 mbox 失败：{error}',
 

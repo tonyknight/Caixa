@@ -242,6 +242,19 @@ describe('the toasts', () => {
     expect(screen.getByText('Looking after the audio failed: disk full')).toBeTruthy()
   })
 
+  it('announce failed work on the photos in its own words, and nothing when it was stopped', async () => {
+    const view = await renderWith(<ToastHost />)
+    for (const [number, status] of ['cancelled', 'interrupted'].entries()) {
+      await view.emit('job.finished', finished(18 + number, { kind: 'photos-maps', collector: null, status, result: null }))
+    }
+    expect(screen.queryByRole('region')).toBeNull()
+    for (const [number, kind] of ['photos-scan', 'photos-rebuild', 'photos-maps'].entries()) {
+      await view.emit('job.finished', finished(20 + number, { kind, collector: null, status: 'failed', error: `no ${kind}`, result: null }))
+      expect(screen.getByText(`Looking after the photos failed: no ${kind}`)).toBeTruthy()
+    }
+    expect(screen.queryByText(/Updating the pages failed/)).toBeNull()
+  })
+
   it('speak Chinese when asked', async () => {
     const view = await renderWith(<ToastHost />, () => undefined, 'zh')
     await view.emit('job.finished', finished(5))
