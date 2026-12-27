@@ -17,10 +17,12 @@ interface LibraryRenamed { readonly renamed: number; readonly refused: readonly 
 const scanText = (r: LibraryScan) => ({ seen: r.seen, ready: r.ready, left: r.leftover, fresh: r.new, changed: r.changed, gone: r.gone })
 /** What looking after the photos found (see `caixa.photos.upkeep`). */
 interface PhotosFound { readonly added: number; readonly changed: number; readonly moved: number; readonly missing: number; readonly found: number }
+/** What asking the sources about a vault's artists and albums brought (see `caixa.audio.upkeep.answered`). */
+interface LookedUp { readonly found: number; readonly nobody: number; readonly to_check: number }
 /** What looking after a vault of audio found (see `caixa.audio.upkeep`), in the same words. */
 const audioLine = (t: ReturnType<typeof useT>, job: Job): string => {
-  const { audio, warnings } = job.result as unknown as { audio?: PhotosFound; warnings?: readonly string[] }
-  return [audio && t('jobs.photos', { added: audio.added, changed: audio.changed, moved: audio.moved, missing: audio.missing, found: audio.found }), ...warnings ?? []].filter(Boolean).join(' ')
+  const { audio, looked_up, warnings } = job.result as unknown as { audio?: PhotosFound; looked_up?: LookedUp; warnings?: readonly string[] }
+  return [looked_up && t('jobs.audioLookedUp', { found: looked_up.found, nobody: looked_up.nobody }), !!looked_up?.to_check && t('jobs.audioToCheck', { count: looked_up.to_check }), audio && t('jobs.photos', { added: audio.added, changed: audio.changed, moved: audio.moved, missing: audio.missing, found: audio.found }), ...warnings ?? []].filter(Boolean).join(' ')
 }
 const photosLine = (t: ReturnType<typeof useT>, job: Job): string => {
   const found = (job.result as unknown as { photos?: PhotosFound }).photos
@@ -89,7 +91,7 @@ function UndoLast() {
   const [info, setInfo] = useState<UndoInfo | undefined>()
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState<string | undefined>()
-  const busy = jobs.some(job => ACTIVE.has(job.status))
+  const busy = jobs.some(job => ACTIVE.has(job.status) && job.kind !== 'audio-lookup') // (looking up goes on beside whatever is done)
   const finished = jobs.filter(job => !ACTIVE.has(job.status)).length
   useEffect(() => {
     let current = true

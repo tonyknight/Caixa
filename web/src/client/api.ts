@@ -82,6 +82,8 @@ export interface AudioVault {
   readonly count: number | null
   readonly holds: string | null
   readonly missing?: number
+  /** Whether the vault's own settings let the sources (MusicBrainz and others) be asked about it. */
+  readonly looks_up?: boolean
 }
 
 export interface BoxStatus {

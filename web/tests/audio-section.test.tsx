@@ -9,9 +9,9 @@ afterEach(cleanup)
 
 type Setup = NonNullable<Parameters<typeof renderWith>[1]>
 const page = (setup: Setup) => renderWith(<SettingsPage onChangeBox={vi.fn()} />, setup)
-const SONGS = { name: 'Songs', type: 'music', count: 28, holds: '6 artists, 8 albums and 28 songs', missing: 0 }
-const RADIO = { name: 'Old Time Radio', type: 'spoken word', count: 12, holds: '3 shows and 12 episodes', missing: 1 }
-const BROKEN = { name: 'Jazz', type: null, count: null, holds: null }
+const SONGS = { name: 'Songs', type: 'music', count: 28, holds: '6 artists, 8 albums and 28 songs', missing: 0, looks_up: true }
+const RADIO = { name: 'Old Time Radio', type: 'spoken word', count: 12, holds: '3 shows and 12 episodes', missing: 1, looks_up: false }
+const BROKEN = { name: 'Jazz', type: null, count: null, holds: null, looks_up: false }
 const audio = (...vaults: object[]) => ok({ ...BOX, audio: { vaults } })
 const card = () => screen.getByRole('region', { name: 'Audio' })
 const vault = (name: string) => within(within(card()).getByRole('group', { name }))
@@ -39,14 +39,25 @@ describe('looking after the audio', () => {
   it('starts each of them as a job of that vault', async () => {
     const view = await page((api) => {
       api.box = audio(RADIO, SONGS)
-      for (const task of ['scan', 'rebuild']) api.generic[`audio.${task}`] = () => ok(job({ id: 9, kind: `audio-${task}`, status: 'queued', result: null, options: { vault: 'Songs' } }))
+      for (const task of ['scan', 'rebuild', 'lookup']) api.generic[`audio.${task}`] = () => ok(job({ id: 9, kind: `audio-${task}`, status: 'queued', result: null, options: { vault: 'Songs' } }))
     })
-    for (const name of ['Scan Songs', 'Rebuild the database Songs']) {
+    for (const name of ['Scan Songs', 'Rebuild the database Songs', 'Look up artists and albums Songs']) {
       fireEvent.click(vault('Songs').getByRole('button', { name }))
       await view.flush()
       expect(within(card()).getByRole('status').textContent).toContain('Started')
     }
-    expect(asked(view)).toEqual([['audio.scan', { vault: 'Songs' }], ['audio.rebuild', { vault: 'Songs' }]])
+    expect(asked(view)).toEqual([['audio.scan', { vault: 'Songs' }], ['audio.rebuild', { vault: 'Songs' }], ['audio.lookup', { vault: 'Songs' }]])
+  })
+
+  it('says when looking up is turned off, or going on', async () => {
+    await page((api) => {
+      api.box = audio(RADIO, SONGS)
+      api.jobList = [job({ id: 4, kind: 'audio-lookup', collector: null, source: null, status: 'running', stage: 'looking-up', result: null, options: { vault: 'Songs' } })]
+    })
+    const button = (name: string) => vault(name).getByRole('button', { name: `Look up artists and albums ${name}` }) as HTMLButtonElement
+    expect([button('Songs').disabled, button('Old Time Radio').disabled]).toEqual([true, true])
+    expect(vault('Songs').getByText(/^Its artists and albums are being looked up/)).toBeTruthy()
+    expect(vault('Old Time Radio').getByText(/^Looking up is turned off/)).toBeTruthy()
   })
 
   it('does not start again what is running in this vault, and says why something did not start', async () => {

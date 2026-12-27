@@ -893,13 +893,30 @@ def _follow(service: Service, job: dict[str, Any], as_json: bool) -> int:
     """Wait for a job, showing its stages; print its result. The exit code says how it ended."""
     try:
         done = service.wait(job["id"])
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
+        if done["result"].get("look_up_job"):
+            _follow_looking_up(service, int(done["result"]["look_up_job"]))
     finally:
         service.close()
+    return 0
+
+
+def _follow_looking_up(service: Service, job: int) -> None:
+    """The import is done, whatever comes of this. Said beside the result, which a program may read."""
+    print(
+        "Looking up its artists and albums. This can take long, and Ctrl-C stops it: "
+        "Look up artists and albums, in Settings, goes on with the rest.",
+        file=sys.stderr,
+    )
+    done = service.wait(job)
     if done["status"] != "done":
         print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
-        return 1
-    print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
-    return 0
+        return
+    many = done["result"]["looked_up"]
+    print(f"{many['found']:,} found, {many['nobody']:,} not known to the sources.", file=sys.stderr)
 
 
 def _cmd_reset(args: argparse.Namespace) -> int:

@@ -286,6 +286,7 @@ export class Store {
       if (merged.kind === 'undo') { void this.refreshBox(); void this.refreshJobs() } // the counts went back; the undone import is marked
       return
     }
+    if (merged.kind.startsWith('audio-') && merged.status !== 'failed') return // stopped by whoever reads this
     void this.loadNames().then(() => this.toast(merged))
     void this.refreshBox() // the counts changed
   }

@@ -96,6 +96,8 @@ class RunResult:
     #: Originals deleted from where they were found, once their copy in the box was checked (a PDF
     #: import that was asked to). Such an import cannot be undone: the box holds the only copy.
     originals_removed: int = 0
+    #: A vault of audio whose artists and albums are to be looked up next, in a job of its own.
+    look_up: Optional[str] = None
 
 
 @runtime_checkable

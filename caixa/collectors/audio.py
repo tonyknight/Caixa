@@ -87,6 +87,7 @@ class AudioSteps(Steps):
         "converting": ("converting", "Converting: {done} of {total} files"),
         "making covers": ("covers", "Pictures: {done} of {total}"),
         "measuring": ("measuring", "How loud each is: {done} of {total}"),
+        "looking up": ("looking-up", "{done} of {total}"),
     }
 
     def __init__(self, tell: Optional[Callable[[Progress], None]], which: str = "") -> None:
@@ -581,6 +582,8 @@ class Audio:
                     f"There is no audio in {source} that can come in.", result.warnings
                 )
             result.warnings += hear(into.root, workers, steps)
+            if new and commands.about(into.root).looks_up:
+                result.look_up = into.name
             steps.say(Progress("rendering", message="Writing the pages"))
         finally:
             audio.settle(box, [into.root])

@@ -280,6 +280,7 @@ class About:
         str, tuple[str, str]
     ]  # what a "recording" and its "centre", such as an artist, are called: one, and several
     in_place: bool
+    looks_up: bool  # whether its settings let the sources be asked
     recordings: int
     seconds: float
     bytes: int
@@ -307,7 +308,7 @@ def about(root: Path | str) -> About:
         purpose = vault.purpose
         return About(
             id=vault.config.vault_id, title=vault.name, purpose=purpose.purpose, kind=purpose.title, words=purpose.words,
-            years=(int(years[0]), int(years[1])) if years[0] else None, in_place=vault.config.in_place, recordings=many, seconds=seconds, bytes=size,
+            years=(int(years[0]), int(years[1])) if years[0] else None, in_place=vault.config.in_place, looks_up=vault.config.look_up, recordings=many, seconds=seconds, bytes=size,
             names=names, albums=albums, playlists=lists, missing=missing, page=page(vault.root),
         )  # fmt: skip
 

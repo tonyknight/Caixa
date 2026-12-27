@@ -7,6 +7,7 @@ import css from '../caixa.module.css'
 const TASKS: readonly { readonly task: string; readonly name: CaixaKey; readonly help: CaixaKey }[] = [
   { task: 'scan', name: 'audio.scan', help: 'audio.scan.help' },
   { task: 'rebuild', name: 'audio.rebuild', help: 'audio.rebuild.help' },
+  { task: 'lookup', name: 'audio.lookup', help: 'audio.lookup.help' },
 ]
 const ACTIVE = new Set(['queued', 'running'])
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
@@ -40,12 +41,13 @@ export function AudioSection({ vaults }: { vaults: readonly AudioVault[] }) {
             {!!vault.missing && <p className={css.muted}>{t('audio.missing', { count: vault.missing.toLocaleString() })}</p>}
             <div className={css.actions}>
               {TASKS.map(({ task, name }) => (
-                <button key={task} type="button" className={css.button} disabled={busy.some(one => one.task === task)} aria-describedby={`caixa-audio-${task}`} onClick={() => void start(task, vault.name)}>
+                <button key={task} type="button" className={css.button} disabled={busy.some(one => one.task === task) || (task === 'lookup' && vault.looks_up === false && vault.holds !== null)} aria-describedby={`caixa-audio-${task}`} onClick={() => void start(task, vault.name)}>
                   {t(name)}<span className="sr-only"> {vault.name}</span>
                 </button>
               ))}
             </div>
-            {busy.length > 0 && <p className={css.muted}>{t('audio.busy')}</p>}
+            {busy.length > 0 && <p className={css.muted}>{t(busy.every(one => one.task === 'lookup') ? 'audio.lookup.busy' : 'audio.busy')}</p>}
+            {vault.looks_up === false && vault.holds !== null && <p className={css.muted}>{t('audio.lookup.off')}</p>}
           </div>
         )
       })}
