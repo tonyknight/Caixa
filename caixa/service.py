@@ -39,7 +39,7 @@ from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
-from caixa import apple_intelligence, photos, requirements, session_log, settings, summaries, translation, undo
+from caixa import apple_intelligence, audio, photos, requirements, session_log, settings, summaries, translation, undo
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
@@ -621,6 +621,8 @@ class Service:
             raise ServiceError("outside_roots", "That part of the box belongs to Caixa itself.")
         if photos.is_private(parts):
             raise ServiceError("outside_roots", "That part of the photo library is qfoto's own.")
+        if audio.is_private(parts):
+            raise ServiceError("outside_roots", "That part of the vault is qaudio's own.")
         if not wanted.exists():
             raise ServiceError("not_found", f"'{relative}' is not in the box.")
         return wanted

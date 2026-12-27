@@ -14,7 +14,8 @@ import go too (they live in the same databases); the snapshot counts them so a p
 
 `Photos/` is not among these files: it is a photo library with a database of its own, so qfoto keeps
 what it knows before an import of photos and puts that back (`caixa.photos`). No other import's undo
-touches it, and a photo someone put there by hand is never swept away.
+touches it, and a photo someone put there by hand is never swept away. The same goes for `Audio/`, which holds
+qaudio's vaults (`caixa.audio`).
 
 Only the newest snapshot can be undone, then the one before it, and so on. The last `KEEP` are kept.
 Nothing here touches the export a person imported from, or the `Inbox` folder.
@@ -31,7 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-from caixa import photos
+from caixa import audio, photos
 from caixa.box import INBOX, Box
 
 KEEP = 3
@@ -50,12 +51,12 @@ def _snapshot(box: Box, job: int) -> Path:
 
 
 def visible_files(box: Box) -> set[str]:
-    """Every file a person can see in the box (not Caixa's own folder, the Inbox or the photos)."""
+    """Every file a person can see in the box (not Caixa's own folder, the Inbox, the photos or the audio)."""
     root = box.root
     found = set()
     for folder, names, files in os.walk(root):
         if Path(folder) == root:
-            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX, photos.FOLDER)]
+            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX, photos.FOLDER, audio.FOLDER)]
         for name in files:
             found.add((Path(folder) / name).relative_to(root).as_posix())
     return found

@@ -33,8 +33,15 @@ QFOTO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qfoto" / "tests"
 if str(QFOTO_TESTS) not in sys.path:
     sys.path.append(str(QFOTO_TESTS))  # (last: both tools have a `conftest`)
 
+# So do the made-up songs and broadcasts, with qaudio.
+QAUDIO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qaudio" / "tests"
+if str(QAUDIO_TESTS) not in sys.path:
+    sys.path.append(str(QAUDIO_TESTS))
+
 os.environ["QFOTO_MAP_SERVER"] = "http://127.0.0.1:1"  # no test downloads real maps
 
+from audio_family import Family as AudioFamily  # noqa: E402  (needs the path above)
+from audio_family import build as build_audio_family  # noqa: E402  (needs the path above)
 from pdf_family import PdfFamily, build_pdf_family  # noqa: E402  (needs the path above)
 from photo_family import Family as PhotoFamily  # noqa: E402  (needs the path above)
 from photo_family import build as build_photo_family  # noqa: E402  (needs the path above)
@@ -72,6 +79,26 @@ def photo_family(tmp_path_factory: pytest.TempPathFactory) -> PhotoFamily:
     if shutil.which("exiftool") is None:
         pytest.skip("exiftool is not installed")
     return build_photo_family(tmp_path_factory.mktemp("photo-family"))
+
+
+@pytest.fixture(scope="session")
+def audio_family(tmp_path_factory: pytest.TempPathFactory) -> AudioFamily:
+    """The made-up songs and broadcasts (`tools/qaudio/tests/audio_family.py`). Read-only: copy before changing."""
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("FFmpeg is not installed")
+    return build_audio_family(tmp_path_factory.mktemp("audio-family"))
+
+
+@pytest.fixture(autouse=True)
+def _no_source_of_qaudio_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test asks MusicBrainz and the others about people who do not exist: for all of them they are gone."""
+    from dataclasses import replace
+
+    from qaudio.lookup import asking
+
+    gone = {name: replace(one, address="http://127.0.0.1:9/", pace=0) for name, one in asking.SOURCES.items()}
+    monkeypatch.setattr(asking, "SOURCES", gone)
+    monkeypatch.setattr(asking, "WAIT", 0.0)
 
 
 @pytest.fixture(scope="session")

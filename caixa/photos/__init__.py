@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence, TypeVar
 
-from caixa import requirements
+from caixa import readme, requirements
 
 if TYPE_CHECKING:
     from qfoto.commands import Page
@@ -39,7 +39,6 @@ README = """\
 #: How long a job waits for a library that something else has (seconds).
 PATIENCE = 10.0
 _T = TypeVar("_T")
-_NEXT = "- `index.html` is where to start:"
 
 
 def root(box: "Box") -> Path:
@@ -102,26 +101,13 @@ def page(box: "Box", file: Path, address: str, changes: Optional[str]) -> Option
 
 
 def tell_readme(box: "Box") -> None:
-    """Add the paragraph about photos to the README of a box made before there were any. One that a
-    person wrote, or changed there, is left alone."""
-    file = box.root / "README.md"
-    try:
-        said = file.read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return
-    if f"`{FOLDER}/`" not in said and said.count(_NEXT) == 1 and "This folder is a box made with Caixa" in said:
-        file.write_text(said.replace(_NEXT, README + _NEXT), encoding="utf-8")
+    """Add the paragraph about photos to the README of a box made before there were any."""
+    readme.tell(box, FOLDER, README, before=("- `Audio/`",))
 
 
 def untell_readme(box: "Box") -> None:
     """Take that paragraph out again, when the photos it speaks of are gone."""
-    file = box.root / "README.md"
-    try:
-        said = file.read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return
-    if README in said:
-        file.write_text(said.replace(README, ""), encoding="utf-8")
+    readme.untell(box, README)
 
 
 # --- undo (D6): qfoto keeps what its library knows, and puts it back ---
@@ -159,8 +145,8 @@ def put_back(
 
     workers = int(settings.load(box)["workers"])
     removed = when_free(commands.put_back, root(box), folder, workers=workers, progress=progress)
-    readme = folder / "README.md"  # (one that spoke of photos before the import still does)
-    if not there(box) and not (readme.is_file() and README in readme.read_text(encoding="utf-8")):
+    before = folder / "README.md"  # (one that spoke of photos before the import still does)
+    if not there(box) and not (before.is_file() and README in before.read_text(encoding="utf-8")):
         untell_readme(box)
     return removed
 
