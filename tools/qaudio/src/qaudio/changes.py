@@ -111,6 +111,8 @@ class Keeper:
         if "who" in it:
             kind, name, chosen = _exactly(it["who"], "kind", "name", "is")
             return partial(self._choose, _text(kind), _text(name), None if chosen is None else _text(chosen))  # fmt: skip
+        if "missing" in it:
+            return self._missing
         return self._check if "check" in it else partial(self._keep, Asked(it))
 
     def _keep(self, asked: Asked) -> dict[str, Any]:
@@ -142,6 +144,12 @@ class Keeper:
         """Those of whom the sources know several."""
         with Vault.open(self.root, read_only=True) as vault:
             return {"waiting": [_waiting(one, said) for one, said in lookup.to_check(vault)]}
+
+    def _missing(self) -> dict[str, Any]:
+        """Those without a photo, and those without a text, by the reason."""
+        with Vault.open(self.root, read_only=True) as vault:
+            all, purpose = lookup.missing(vault), vault.purpose
+        return {"missing": {what: telling.missing_by_reason(all, what, purpose) for what in ("photo", "text")}}  # fmt: skip
 
     def _choose(self, kind: str, name: str, chosen: str | None) -> dict[str, Any]:
         """That one is meant, or none of them. The one who is meant is looked up at once; the vault can be used meanwhile."""

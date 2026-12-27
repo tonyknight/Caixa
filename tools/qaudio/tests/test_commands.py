@@ -309,7 +309,7 @@ def test_the_document_names_every_call_and_every_value() -> None:
     text = DOCUMENT.read_text("utf-8")
     calls = {one for one in commands.__all__ if one[0].islower()} | {"Server"}
     assert set(re.findall(r"^\| `(\w+)\(", text, re.M)) == calls
-    for kind in (commands.About, commands.Someone, commands.Recording, commands.Import, commands.Unsure, commands.Pair):  # fmt: skip
+    for kind in (commands.About, commands.Someone, commands.Recording, commands.Import, commands.Unsure, commands.Missing, commands.Pair):  # fmt: skip
         [said] = re.findall(rf"^- `{kind.__name__}`: (.*?)(?=^- `|^\*\*|^$)", text, re.M | re.S)
         assert set(re.findall(r"`(\w+)`", said)) >= {one.name for one in fields(kind)}, kind
 

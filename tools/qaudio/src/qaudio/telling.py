@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shlex
+import textwrap
 from typing import Any, Iterable, Sequence
 
 from qaudio import describe, ffmpeg, lookup, playlists
@@ -209,7 +210,64 @@ def looked_up(report: lookup.Report, vault: Vault) -> str:
         lines.append("Stopped. The next import or scan goes on with the rest.")
     elif report.waiting:
         lines.append(f"The next import or scan asks again about {report.waiting:,}.")
+    lines += _how_many_missing(lookup.missing(vault), vault)
     return "\n".join(lines) or "Nobody was found."
+
+
+def _how_many_missing(all: Sequence[lookup.Missing], vault: Vault) -> list[str]:
+    photos, texts = sum(one.photo is not None for one in all), sum(one.text is not None for one in all)  # fmt: skip
+    if not all:
+        return []
+    first, other, many = ("photo", "text", photos) if photos else ("text", "", texts)
+    said = f"{many:,} {who(vault.purpose, many)} {'has' if many == 1 else 'have'} no {first}"
+    said += f", and {texts:,} no {other}" if other and texts else ""
+    return [f"{said}. Who, and why: qaudio lookup --missing {shlex.quote(str(vault.root))}"]
+
+
+def why_missing(why: str, what: str, purpose: Purpose) -> tuple[str, str]:
+    """Why some have no `photo`, or no `text`: in a few words, and in a sentence, with what can be done."""
+    source = "Wikidata" if purpose.centre == "show" else "MusicBrainz"
+    one, _ = purpose.words["centre"]
+    return {
+        "check": ("Only you can say who is meant", f"{source} knows someone of this name, and nothing here tells whether it is the {one} you have. To choose: qaudio lookup --check, or To check on the page."),
+        "left": ("A source did not answer", "The next look-up asks it again: qaudio lookup"),
+        "waiting": ("Not asked about yet", "The next look-up does: qaudio lookup"),
+        "off": ("Looking up is turned off", "It is `look_up: off` in .qaudio/vault.yaml."),
+        "none": ("No free photo" if what == "photo" else "No article", "They were found, but neither Wikidata nor Wikipedia has a photo that may be shown." if what == "photo" else "They were found, but there is no article about them at Wikipedia."),
+        "nobody": (f"Not known to {source}", "Nobody there has this name. It may be written another way in the tags."),
+        "few": ("Not looked up", "They are only on albums of others, and on fewer than ten recordings: nothing tells which person of this name it is."),
+        "gone": ("You took it away", "It comes back with: qaudio lookup --again"),
+        "leave": ("You said that nobody is meant", "They are under `leave` in .qaudio/names.yaml, and nothing is looked up about them."),
+    }[why]  # fmt: skip
+
+
+def missing_by_reason(all: Iterable[lookup.Missing], what: str, purpose: Purpose) -> list[dict[str, Any]]:  # fmt: skip
+    """Those without a `photo`, or without a `text`, in groups: `why`, `title`, `about`, and their `names`."""
+    groups: dict[str, list[str]] = {}
+    for one in all:
+        if why := getattr(one, what):
+            groups.setdefault(why, []).append(one.name)
+    said = []
+    for why in sorted(groups, key=lookup.WHY.index):
+        title, about = why_missing(why, what, purpose)
+        said.append({"why": why, "title": title, "about": about, "names": groups[why]})
+    return said
+
+
+def missing(all: Sequence[lookup.Missing], vault: Vault) -> str:
+    """The whole list, for the command."""
+    lines = []
+    for what in ("photo", "text"):
+        groups = missing_by_reason(all, what, vault.purpose)
+        many = sum(len(one["names"]) for one in groups)
+        said = f"{many:,} {who(vault.purpose, many)} {'has' if many == 1 else 'have'} no {what}"
+        lines += ["", f"{said}:"] if groups else []
+        for one in groups:
+            lines += ["", f"  {one['title']}: {len(one['names']):,}", f"  {one['about']}", ""]
+            lines += textwrap.wrap(" · ".join(one["names"]), 100, initial_indent="    ", subsequent_indent="    ", break_long_words=False, break_on_hyphens=False)  # fmt: skip
+    if not lines:
+        return f"Every {vault.purpose.words['centre'][0]} here has a photo and a text."
+    return "\n".join(lines[1:])
 
 
 def described(report: describe.Report) -> str:

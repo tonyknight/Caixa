@@ -297,6 +297,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **What was found is on the page** after the first artist, and then about once a minute while the rest is asked for.
 - **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
   for the texts when the language of the settings is another, and for all with `qaudio lookup --again`.
+- **Who has no photo or no text, and why,** is what `qaudio lookup --missing` lists, and with the service *What's missing* on the page. Everyone is there once, with one reason: only you can say who is meant; a
+  source did not answer; nobody was asked about them yet, or looking up is turned off; they were found, and there is no free photo, or no article; the source does not know them; they were not looked up, as
+  they are only on albums of others; you took it away; you said that nobody is meant. A look-up ends with how many there are.
 - **Turned off** with `look_up: off` in `vault.yaml`: then nobody is asked anything.
 
 ## 15. Texts and pictures

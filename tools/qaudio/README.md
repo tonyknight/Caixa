@@ -275,6 +275,14 @@ It takes the right one or none. Where several artists have one name, and only yo
 qaudio lookup ~/Audio/Music --check
 ```
 
+Not everyone has a photo or a text afterwards. Who has none, and why:
+
+```bash
+qaudio lookup ~/Audio/Music --missing
+```
+
+With `qaudio serve`, the page has the same list, *What's missing*.
+
 To have none of this, write `look_up: off` in the vault's `.qaudio/vault.yaml`.
 
 **What was found is a file you can change,** `about.md`, in the folder of the artist, the album or the show:

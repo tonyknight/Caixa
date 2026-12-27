@@ -20,6 +20,8 @@ from typing import Any, Callable
 from qaudio.lookup import asking, found, pictures, texts, who, wikidata
 from qaudio.lookup.asking import Asker, NoAnswer, Stopped
 from qaudio.lookup.matching import Wanted, page_of
+from qaudio.lookup.missing import WHY, Missing
+from qaudio.lookup.missing import missing as _missing
 from qaudio.lookup.wanted import wanted
 from qaudio.reading import Cancelled, Progress, never
 from qaudio.vault import Vault
@@ -216,4 +218,21 @@ def to_check(vault: Vault) -> list[tuple[Wanted, dict[str, Any]]]:
     return [(one, said) for one, said in all if said and said["state"] == "check" and not one.chosen]  # fmt: skip
 
 
-__all__ = ["LookingUp", "Report", "Wanted", "asking", "found", "page_of", "to_check"]
+def missing(vault: Vault) -> list[Missing]:
+    """Those without a photo or without a text, by the alphabet, and why."""
+    owed = {(task.wanted.kind, task.wanted.key): task.said is None for task in LookingUp(vault).tasks}  # fmt: skip
+    return _missing(vault, owed)
+
+
+__all__ = [
+    "WHY",
+    "LookingUp",
+    "Missing",
+    "Report",
+    "Wanted",
+    "asking",
+    "found",
+    "missing",
+    "page_of",
+    "to_check",
+]

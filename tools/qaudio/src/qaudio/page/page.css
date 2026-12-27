@@ -129,6 +129,7 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .about .by { font-size: 1.1rem; margin-bottom: .2rem; }
 
 /* Who is meant: someone here, and those it could be. */
+.why { max-width: 46rem; margin: -.4rem 0 1.1rem; color: var(--quiet); }
 .to-check { display: grid; gap: 1.1rem; max-width: 52rem; }
 .which { padding: 1.1rem 1.3rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); }
 .which header { display: flex; align-items: center; gap: 1rem; }

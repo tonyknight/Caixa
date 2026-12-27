@@ -132,6 +132,11 @@ def parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="choose who is meant, where only you can say"
     )
     which.add_argument(
+        "--missing",
+        action="store_true",
+        help="list who has no photo or no text, and why; nothing is asked",
+    )
+    which.add_argument(
         "--again", action="store_true", help="ask about everyone anew; what you wrote is kept"
     )
     _workers(finding)
@@ -386,6 +391,9 @@ def _lookup(chosen: argparse.Namespace) -> int:
 
 
 def _looked_up(vault: Vault, chosen: argparse.Namespace) -> int:
+    if chosen.missing:
+        print(telling.missing(lookup.missing(vault), vault))
+        return 0
     if not vault.config.look_up:
         raise QaudioError(
             f"Looking up is turned off for this vault: `look_up: off` in {vault.folder / 'vault.yaml'}."

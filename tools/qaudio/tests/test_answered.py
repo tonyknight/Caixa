@@ -151,6 +151,14 @@ def test_the_one_that_is_chosen_is_looked_up(several: Keeper) -> None:
     assert do(several, who=lanterns)[0] == 409  # that was answered
 
 
+def test_who_is_missing_something(several: Keeper) -> None:
+    status, said = do(several, missing=True)
+    assert status == 200 and set(said["missing"]) == {"photo", "text"}
+    [one] = said["missing"]["photo"]
+    assert (one["why"], one["names"]) == ("check", [LANTERN, "Rui Prado"])
+    assert one["title"] == "Only you can say who is meant" and "To choose" in one["about"]
+
+
 def test_none_of_them(several: Keeper) -> None:
     assert do(several, who={"kind": "artist", "name": "Rui Prado", "is": "x"})[0] == 409
     status, said = do(several, who={"kind": "artist", "name": "Rui Prado", "is": None})

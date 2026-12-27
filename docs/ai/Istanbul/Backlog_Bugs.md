@@ -41,7 +41,7 @@ Found on 2026-12-27 while looking into the maintainer's report that most artists
 
 ## Phase1QAudio-b3: After a look-up nothing says who is missing something, and why
 
-- **Status:** scheduled
+- **Status:** fixed
 - **Severity:** medium
 - **Found:** 2026-12-27, Phase1QAudio
 - **Fixed by:** Phase1QAudio, ticket 20261227-02-after-a-look-up-nothing-says-who-is-missing

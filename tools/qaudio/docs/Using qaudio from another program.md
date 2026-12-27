@@ -103,6 +103,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `same(root, shown, other)` | these two are one, to be shown as the first | |
 | `different(root, one, other)` | these two are not | |
 | `to_check(root)` | those of whom the sources know several | a list of `Unsure` |
+| `missing(root)` | those without a photo or without a text, by the alphabet, and why | a list of `Missing` |
 | `choose(root, name, who)` | the candidate with this `id` is meant, or with `None` nobody. The next `look_up` asks about that one | |
 | `write_links(root, links, back)` | the pages elsewhere of each name in `links`, a list for each, and the way back: a `Back(name, link)` or `None`. Names that are not given keep theirs; an empty list takes them away. A page at MusicBrainz or Wikidata, which says who is meant, always stays | |
 
@@ -148,6 +149,10 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
   `plays`, `last_played`, `stars`, `cover` and `link`. Times are UTC. Paths and links start from the vault. Pictures have up to 1,000 pixels.
 - `Import`: `number`, `how` (`copy`, `move`, `in place`, or `scan` for what somebody put there by hand), `source`, `started`, `finished` and how many `recordings` of it are here.
 - `Unsure`: `kind`, `name` and `candidates`, each with an `id` and what else the source says of them.
+- `Missing`: `kind` and `name`, `recordings`, how many are theirs, and why there is no `photo` and no `text`; `None` when there is one. Why is
+  one word: `check` (several have the name, or none of their albums is here: only a person can say), `left` (a source did not answer),
+  `waiting` (not asked about yet), `off` (looking up is turned off), `none` (found, and there is none that is free), `nobody` (the source does
+  not know them), `few` (only on albums of others, and too few to ask), `gone` (it was taken away), `leave` (a person said that nobody is meant).
 - `Pair`: `one`, the name used more, `other`, and `uses`, how often each is used.
 
 **Errors.** `QaudioError` says in a sentence what a person can put right: a folder that is not there, a setting that does not exist, a link

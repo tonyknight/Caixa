@@ -510,7 +510,7 @@
     return make("nav.years", { "aria-label": "Years" }, link(decades[at - 1]), link(decades[at], kind === "Decade"), within.map((one) => link(one, kind === "Year" && Number(one.value) === year)), link(decades[at + 1]));
   }
 
-  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists, check: qaudio.checking });
+  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists, check: qaudio.checking, missing: qaudio.missing });
 
   /** What stands there when a query cannot be read. */
   function misread(error) {
@@ -536,7 +536,7 @@
     return views.home(page, store);
   };
 
-  Object.assign(qaudio, { facts, heading, holds, shelves, tiles, person, album, asked, misread });
+  Object.assign(qaudio, { facts, heading, holds, orders, shelves, tiles, person, album, asked, misread });
 
   /** What stands on the left, of what the purpose offers: `[view, its name]`. */
   qaudio.offered = (said) => ["home", ...said.views].filter((view) => named(said)[view]).map((view) => [view, capital(view)]);
