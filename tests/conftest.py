@@ -165,3 +165,29 @@ def noisy_mail(tmp_path_factory: pytest.TempPathFactory) -> "NoisyMail":
 
 if TYPE_CHECKING:
     from fixtures.builders.noisy_mbox import NoisyMail
+
+
+@pytest.fixture(scope="session")
+def audio_vaults(audio_family: AudioFamily, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A folder with two qaudio vaults that a person has used: `Songs`, music, and `Old Time Radio`, spoken word.
+    Read-only: copy before changing."""
+    import json
+
+    from qaudio import commands
+    from qaudio.changes import Keeper
+
+    folder = tmp_path_factory.mktemp("audio-vaults") / "My audio"
+    commands.take_in(folder / "Songs", audio_family.music)
+    commands.take_in(folder / "Old Time Radio", audio_family.radio, purpose="spoken")
+    first = commands.recordings(folder / "Songs")[0].fingerprint[:16]
+    when = "2026-12-01T10:00:00.000Z"
+    done, _ = Keeper(folder / "Songs").do(
+        json.dumps({"stars": {first: [when, 5]}, "plays": [[first, when]]}).encode()
+    )
+    assert done == 200
+    (folder / "Songs" / "Playlists").mkdir(exist_ok=True)
+    (folder / "Songs" / "Playlists" / "Evening.json").write_text(
+        json.dumps({"playlist": {"title": "Evening", "track": []}}), encoding="utf-8"
+    )
+    commands.scan(folder / "Songs")
+    return folder

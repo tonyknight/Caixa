@@ -104,11 +104,20 @@ export interface OptionSpec {
   readonly 'x-labels'?: Readonly<Record<string, string>>
   /** Choices that cannot be picked now, and why. */
   readonly 'x-unavailable'?: Readonly<Record<string, string>>
+  /** Asked only when another option has one of these values. */
+  readonly 'x-when'?: { readonly option: string; readonly is: readonly string[] }
 }
 
 export interface OptionsSchema {
   readonly type: 'object'
   readonly properties: Readonly<Record<string, OptionSpec>>
+  readonly required?: readonly string[]
+}
+
+/** What a source is, in sentences, and what is asked about it. */
+export interface AskedResult {
+  readonly about: readonly string[]
+  readonly options_schema: OptionsSchema
 }
 
 export interface CollectorDescription {
@@ -119,6 +128,8 @@ export interface CollectorDescription {
   readonly how_to_export: string
   readonly options_schema: OptionsSchema
   readonly source: string
+  /** It looks at a source first, and has questions of its own about each (`ask`). */
+  readonly asks?: boolean
 }
 
 export interface PreviewResult {
@@ -129,6 +140,10 @@ export interface PreviewResult {
   readonly participants: readonly string[]
   readonly unresolved: readonly string[]
   readonly warnings: readonly string[]
+  /** What was found, in sentences, shown instead of the counts. */
+  readonly about?: readonly string[]
+  /** Why it cannot be imported as it is. */
+  readonly blocked?: string
 }
 
 /** How far a preview or an import is. */
@@ -353,6 +368,8 @@ export interface Api {
   boxCreate(path: string, name: string, owner: string): Promise<CaixaResult<BoxStatus>>
   boxOpen(path: string): Promise<CaixaResult<BoxStatus>>
   collectors(): Promise<CaixaResult<CollectorDescription[]>>
+  /** What a source is, and what is asked about it (for a collector that `asks`). */
+  ask(collector: string, source: string): Promise<CaixaResult<AskedResult>>
   /** With a `token`, the preview's progress is announced (`preview.progress`) and it can be cancelled. */
   preview(collector: string, source: string, options: Record<string, unknown>, token?: string): Promise<CaixaResult<PreviewResult>>
   cancelPreview(token: string): Promise<CaixaResult<{ cancelled: boolean }>>
@@ -406,6 +423,7 @@ export function makeApi(fetcher: typeof fetch = fetch, makeSource?: (url: string
     boxCreate: (path, name, owner) => run('box.create', { path, name, owner }),
     boxOpen: path => run('box.open', { path }),
     collectors: () => run('collectors.list'),
+    ask: (collector, source) => run('import.ask', { collector, source }),
     preview: (collector, source, options, token) => run('import.preview', token ? { collector, source, options, token } : { collector, source, options }),
     cancelPreview: token => run('import.preview.cancel', { token }),
     undoInfo: () => run('import.undo.info'),

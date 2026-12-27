@@ -52,6 +52,19 @@ class Preview:
     participants: list[str] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)  # handles no person is known for
     warnings: list[str] = field(default_factory=list)
+    #: What was found, in sentences, the first of them the most important; shown instead of the counts.
+    about: list[str] = field(default_factory=list)
+    #: Why this cannot be imported as it is. What was found is still said.
+    blocked: str = ""
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What a collector asks about one source, once it has looked at it."""
+
+    about: list[str]  # what the source is, in sentences
+    #: The questions, in place of the collector's own. A subset of its options, with their defaults for this source.
+    options_schema: dict[str, Any]
 
 
 class Cancelled(Exception):
@@ -103,6 +116,13 @@ class Collector(Protocol):
         options: Mapping[str, Any],
         progress: Callable[[Progress], None],
     ) -> RunResult: ...
+
+
+@runtime_checkable
+class Asks(Protocol):
+    """Optional: a collector whose questions depend on the source. It looks at it, without writing anything."""
+
+    def ask(self, source: Path, box: Optional["Box"] = None) -> Asked: ...
 
 
 @runtime_checkable

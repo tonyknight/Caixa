@@ -347,7 +347,7 @@ Check it worked:
 
 ```bash
 caixa --version         # caixa 0.5.1
-caixa collectors        # lists the collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail, PDF documents, photos)
+caixa collectors        # lists the collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail, PDF documents, photos, music and spoken word)
 ```
 
 Then start the browser interface:

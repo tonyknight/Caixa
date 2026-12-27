@@ -621,3 +621,72 @@ describe('importing photos', () => {
     for (const text of said) expect(text).not.toMatch(/\bexport\b|conversation/i)
   })
 })
+
+const AUDIO = {
+  id: 'audio', name: 'Audio', platform: 'audio', inputs: ['folder'], source: 'audio', asks: true,
+  how_to_export: 'Point Caixa at a folder.',
+  options_schema: { type: 'object', properties: { name: { type: 'string', title: 'Name' }, move: { type: 'boolean', default: false, title: 'Move it' } } },
+} as const
+
+describe('importing audio', () => {
+  const vault = (name?: string) => ok({
+    about: ['Old Time Radio: a qaudio vault of spoken word.', '12 shows, 1,204 episodes and 3 playlists.'],
+    options_schema: {
+      type: 'object' as const, required: name ? [] : ['name'],
+      properties: { name: { type: 'string' as const, title: 'The vault\u2019s name in the box', ...(name ? { default: name } : {}) } },
+    },
+  })
+  const open = async (path: string) => { click(/Audio/); click('I know where it is'); type(/Path to the folder/, path); click('Continue') }
+
+  it('looks at the folder, says the vault\u2019s name and type, and asks only what it must know', async () => {
+    const view = await renderWith(<ImportPage onShowJob={() => undefined} onShowPeople={() => undefined} />, (api) => {
+      api.collectorList = [AUDIO as never]
+      api.askReply = vault('Old Time Radio')
+      api.previewReply = ok({ items: 1204, conversations: 0, first: '1938', last: '1959', participants: [], unresolved: [], warnings: [],
+                              about: ['Old Time Radio: a qaudio vault of spoken word.', 'It takes 58.3 GB.'],
+                              blocked: 'There is not enough room for this: it needs 58.3 GB, and the box\u2019s disk has 12.0 GB free.' })
+    })
+    await open('/radio')
+    expect(screen.getByText('Looking at what you chose…')).toBeTruthy()
+    await view.flush()
+    expect(view.api.calls).toContainEqual(['ask', 'audio', '/radio'])
+    expect(screen.getByText('Old Time Radio: a qaudio vault of spoken word.')).toBeTruthy()
+    expect((screen.getByLabelText(/name in the box/) as HTMLInputElement).value).toBe('Old Time Radio')
+    expect(screen.queryByLabelText('Move it')).toBeNull() // (this one cannot be moved)
+    type(/name in the box/, 'Radio')
+    click('Preview')
+    await view.flush()
+    expect(view.api.calls).toContainEqual(['preview', 'audio', '/radio', { name: 'Radio' }])
+    // what was found is said first, and then why it cannot come
+    const text = document.body.textContent!
+    expect(text.indexOf('a qaudio vault of spoken word')).toBeLessThan(text.indexOf('not enough room'))
+    expect(text).not.toMatch(/conversation|\bexport\b/i)
+    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(true)
+    click('Back')
+    expect((screen.getByLabelText(/name in the box/) as HTMLInputElement).value).toBe('Radio') // the answer stayed
+    click('Back')
+    type(/Path to the folder/, '/songs')
+    view.api.askReply = vault('Songs')
+    click('Continue')
+    await view.flush()
+    expect((screen.getByLabelText(/name in the box/) as HTMLInputElement).value).toBe('Songs') // another folder, another answer
+  })
+
+  it('needs a name when the vault\u2019s own is taken, and says why a folder cannot come', async () => {
+    const view = await renderWith(<ImportPage onShowJob={() => undefined} onShowPeople={() => undefined} />, (api) => {
+      api.collectorList = [AUDIO as never]
+      api.askReply = vault()
+    })
+    await open('/radio')
+    await view.flush()
+    click('Preview')
+    expect(screen.getByRole('alert').textContent).toMatch(/needs an answer/)
+    expect(view.api.calls.filter(([name]) => name === 'preview')).toEqual([])
+    click('Back')
+    view.api.askReply = { ok: false, error: { kind: 'input', message: 'That is in this box already.' } } as never
+    click('Continue')
+    await view.flush()
+    expect(screen.getByRole('alert').textContent).toMatch(/That is in this box already/)
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
+  })
+})

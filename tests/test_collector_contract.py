@@ -188,6 +188,7 @@ def test_the_description_is_plain_json_for_the_ui() -> None:
         "how_to_export": "Press the button.",
         "options_schema": {"type": "object", "properties": {}},
         "source": "one",
+        "asks": False,
     }
 
 
@@ -253,16 +254,16 @@ def _installed(*names: str) -> list[Any]:
 
 
 def test_a_stale_install_still_has_the_pdf_collector() -> None:
-    stale = _installed("chattr")  # installed before the pdf, social and photos entry points existed
+    stale = _installed("chattr")  # installed before the pdf, social, photos and audio entry points existed
     registry = discover(stale, built_in=True)
     ids = [c.info.id for c in registry.all()]
     assert "pdf" in ids and "whatsapp" in ids and "facebook" in ids
     assert len(ids) == len(set(ids))
-    assert registry.fallbacks == ["pdf", "social", "photos"] and registry.problems == []
+    assert registry.fallbacks == ["pdf", "social", "photos", "audio"] and registry.problems == []
 
 
 def test_an_installed_entry_point_comes_first() -> None:
-    registry = discover(_installed("chattr", "pdf", "social", "photos"), built_in=True)
+    registry = discover(_installed("chattr", "pdf", "social", "photos", "audio"), built_in=True)
     assert registry.fallbacks == []
     assert [c.info.id for c in registry.all()].count("pdf") == 1
 

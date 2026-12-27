@@ -1,4 +1,5 @@
 import type {
+  AskedResult,
   TranslationTest, ContactsCheck, ResetResult,
   Api, BoxStatus, BrowseListing, SettingsReply, Handle, Person, PersonChange, Removal, WorkerInfo, CaixaResult, CollectorDescription, FilesListing, InboxListing, Job, JobLog,
   PreviewResult, SessionInfo, ImportDraft, UndoInfo,
@@ -97,6 +98,8 @@ export class FakeApi implements Api {
   async boxStatus() { this.record('boxStatus'); return this.box }
   async boxCreate(path: string, name: string, owner: string) { this.record('boxCreate', path, name, owner); return this.box }
   async boxOpen(path: string) { this.record('boxOpen', path); return this.box }
+  askReply: CaixaResult<AskedResult> = ok({ about: [], options_schema: { type: 'object', properties: {} } })
+  async ask(collector: string, source: string) { this.record('ask', collector, source); return this.askReply }
   async collectors() { this.record('collectors'); return ok(this.collectorList) }
   /** Set to hold previews open until `releasePreview()` (to look at the wizard while one counts). */
   holdPreview = false

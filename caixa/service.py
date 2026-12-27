@@ -41,7 +41,7 @@ from chattr.translation import TranslationError, is_local_endpoint
 from caixa import owner as owner_file
 from caixa import apple_intelligence, audio, photos, requirements, session_log, settings, summaries, translation, undo
 from caixa.box import LAYOUT, Box, BoxError
-from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
+from caixa.collectors.base import Asks, Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
 from caixa.documents.limits import Limits
 from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
@@ -64,7 +64,7 @@ from caixa.state import State
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
 #: The option with which an importer deletes each original once the box holds it.
-DELETES_ORIGINALS = {"photos": "move", "pdf": "organized_only"}
+DELETES_ORIGINALS = {"photos": "move", "audio": "move", "pdf": "organized_only"}
 #: The importers whose imports change the left bar's Social section (the index is drawn after them).
 SOCIAL_COLLECTORS = frozenset({"facebook", "instagram"})
 #: How long a search waits for the embedding model before it searches by words alone.
@@ -816,6 +816,21 @@ class Service:
             return validate(collector.info.options_schema, given)
         except OptionsError as error:
             raise ServiceError("invalid_params", str(error), {"errors": error.errors}) from None
+
+    @method("import.ask")
+    def import_ask(self, collector: str, source: str) -> dict[str, Any]:
+        """What a source is and what is asked about it, for a collector whose questions depend on that; for the others,
+        their options. Writes nothing."""
+        box = self._require_box()
+        self._whole(collector)
+        found = self._collector(collector)
+        if not isinstance(found, Asks):
+            [schema] = [one["options_schema"] for one in self.collectors_list() if one["id"] == collector]
+            return {"about": [], "options_schema": schema}
+        try:
+            return asdict(found.ask(Path(source).expanduser(), box))
+        except InputError as error:
+            raise ServiceError("input", str(error), {"details": error.details}) from None
 
     @method("import.preview")
     def import_preview(

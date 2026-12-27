@@ -646,7 +646,7 @@ def _cmd_collectors(args: argparse.Namespace) -> int:
 
 
 def _preview_text(preview: dict[str, Any]) -> str:
-    lines = [
+    lines = preview.get("about") or [
         f"{_plural(preview['items'], 'item')} in {_plural(preview['conversations'], 'conversation')}"
         + (f", {preview['first']} to {preview['last']}" if preview["first"] else "")
     ]
@@ -655,6 +655,8 @@ def _preview_text(preview: dict[str, Any]) -> str:
     if preview["unresolved"]:
         lines.append("Not yet named: " + ", ".join(preview["unresolved"][:10]))
     lines += [f"Note: {w}" for w in preview["warnings"]]
+    if preview.get("blocked"):
+        lines.append(f"This cannot be imported: {preview['blocked']}")
     return "\n".join(lines)
 
 
