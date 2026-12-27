@@ -50,9 +50,9 @@ Reported by the maintainer on 2026-12-27 after a whole look-up of over 700 artis
 
 ## Phase1QAudio-b4: A playlist whose search cannot be read leaves the Playlists page empty
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-27, Phase1QAudio
-- **Fixed by:**
+- **Fixed by:** Phase1QAudio, ticket 20261227-09-a-playlist-whose-search-cannot-be-read-leaves-the
 
 qaudio, the page. A playlist written by hand with a query that cannot be read, such as {"query": "nobody:knows"}: the Playlists page then draws no tiles at all, not even those of the other playlists, as pictureOfList (views.js) reads the query while the tiles are drawn. Expected: the others are there, and that one says what is wrong with its search.
