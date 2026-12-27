@@ -3,6 +3,9 @@ hierarchy:
 - Istanbul
 - Phase1-QaudioIntegration
 last_reviewed: 2026-12-27
+worktree: false
+feature_branch: claude/keen-mccarthy-3g8e6b
+origin_branch: working
 focus: "Music and spoken word in Caixa, through qaudio: bring vaults into the box by their name and type, play them from the box's index and come back, and find every artist, album and song from the box's find box"
 ---
 

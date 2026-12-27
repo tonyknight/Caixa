@@ -8,7 +8,7 @@ focus: "Music and spoken word in Caixa, through qaudio"
 
 # Phase1-QaudioIntegration Requirements
 
-**Draft of 2026-12-27, waiting for the maintainer's approval.** No ticket is made and nothing is built before that.
+Approved by the maintainer on 2026-12-27.
 
 ## Overview
 
@@ -226,4 +226,4 @@ Before marking a ticket or subtask done, and before any git commit:
 
 ## Open questions
 
-None, once this is approved.
+None.
