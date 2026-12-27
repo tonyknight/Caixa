@@ -2,7 +2,7 @@
 title: qaudio Schema
 created: 2026-12-25
 status: part of the Requirements approved on 2026-12-25
-schema_version: 1
+schema_version: 2
 ---
 
 # qaudio Schema
@@ -397,6 +397,15 @@ LEFT JOIN cx_name      s ON s.name_id = r.show_id
 LEFT JOIN cx_listening l USING (sound_sha256);
 ```
 
+And since version 2 (`src/qaudio/data/schema/2.sql`):
+
+```sql
+-- qaudio vault, version 2: a cover for artists of whom there is no photo and no album here.
+
+ALTER TABLE cx_name ADD COLUMN cover TEXT;                 -- of an album of their own that was looked up: a picture in covers/
+PRAGMA user_version = 2;
+```
+
 ## 5. Which tag a value comes from
 
 The tags are asked in the order they stand here, from left to right. The first that says something is used; one that says something
@@ -469,7 +478,7 @@ All are in `.qaudio/`, and a person can read them. Those marked * are the truth,
 | `data/qaudio.db` | this database |
 | `listening.json` * | the same as `cx_listening` |
 | `plays/<year>.jsonl` * | the same as `cx_play`, a line for each |
-| `found/` * | what MusicBrainz and the others answered, one file for each artist, show and album (Rules, section 14) |
+| `found/` * | what MusicBrainz and the others answered, one file for each artist, show and album (Rules, section 14); in `found/pictures/`, the album covers that stand for artists without a photo |
 | `about/` * | texts about someone who has no folder of their own |
 | `templates/` * | the vault's own templates, if any |
 | `covers/` | covers and pictures in two sizes, each named by its first 16 digits |

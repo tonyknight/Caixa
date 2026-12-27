@@ -1,15 +1,16 @@
-"""Who and what is looked up (D24): artists and shows that have a folder, their albums, and anyone else who
-is credited on ten recordings or more."""
+"""Who and what is looked up (D24): every artist and show, their albums, and anyone else who is credited on ten recordings
+or more."""
 
 from __future__ import annotations
 
 from collections import defaultdict
 
 from qaudio import answers, names
-from qaudio.lookup.matching import Here, Wanted, page
+from qaudio.lookup.matching import Here, Wanted, choice, page
 from qaudio.vault import Vault
 
 MANY = 10  # recordings
+SONGS = 3  # of an artist, by which they are told from others
 SHOWN = "missing_since IS NULL"
 
 
@@ -44,11 +45,19 @@ def _people(vault: Vault) -> list[Wanted]:
             f" WHERE role NOT IN ('show', 'station') AND {SHOWN} GROUP BY 1"
         )
     )
-    found = [
-        _one(vault, "artist", who, recordings, albums.get(who, []))
-        for who, recordings in many.items()
-        if who in albums or who in alone or recordings >= MANY
-    ]
+    titles: dict[int, list[str]] = defaultdict(list)
+    for who, title in ask(
+        "SELECT name_id, cx_title FROM cx_credit JOIN cx_recording USING (recording_id)"
+        f" WHERE role = 'artist' AND cx_title IS NOT NULL AND {SHOWN}"
+    ):
+        titles[who].append(title)
+    found = []
+    for who, recordings in many.items():
+        few = who not in albums and who not in alone and recordings < MANY
+        if not few or who in titles:
+            one = _one(vault, "artist", who, recordings, albums.get(who, []))
+            one.songs, one.few = choice(titles[who], SONGS), few
+            found.append(one)
     has = {one.key for one in found if one.albums}
     return sorted(
         _kept(vault, found), key=lambda one: (one.key not in has, -one.recordings, one.key)

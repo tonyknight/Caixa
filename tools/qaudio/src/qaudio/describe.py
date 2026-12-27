@@ -10,7 +10,7 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 
 from qaudio import about, answers, covers, facts, index, names, naming, reading
 from qaudio.errors import QaudioError
@@ -132,13 +132,11 @@ def follow(
     files that a scan came by. To `changed` go the recordings whose cover is another now."""
     report, places = Report(), _Places(vault)
     texts = _read(vault, places, seen, report)
-    known = {
-        subject: said
-        for said in found.all(vault)
-        if said["state"] == "found" and (subject := _subject_of(places, said))
-    }
+    all = [(subject, said) for said in found.all(vault) if (subject := _subject_of(places, said))]
+    known = {subject: said for subject, said in all if said["state"] == "found"}
     covered = _put_pictures(vault, places, texts, known)
     covered |= _portraits(vault, places, texts, workers)
+    _stand_ins(vault, workers, all)
     if covered:
         songs = f"SELECT recording_id FROM cx_recording WHERE release_id IN ({','.join('?' * len(covered))})"
         these = {one for (one,) in vault.database.execute(songs, sorted(covered))}
@@ -369,6 +367,29 @@ def _portraits(
                 (path, whose_name, whose_album, *now, made.get(path)),
             )
     return {album for album, _picture in were ^ set(ask(of_albums))}
+
+
+def _stand_ins(vault: Vault, workers: Workers, all: Sequence[tuple[Subject, dict[str, Any]]]) -> None:  # fmt: skip
+    """Give every artist the cover that was looked up to stand for them, in two sizes as covers are."""
+    waits, have = found.folder(vault) / WAITING, covers.in_both_sizes(vault)
+    ask = vault.database.execute
+    before: dict[int, str] = dict(ask("SELECT name_id, cover FROM cx_name WHERE cover IS NOT NULL"))
+    now = {
+        number: waits / record["file"]
+        for (kind, number), said in all
+        if kind == "artist" and (record := said.get("record"))
+    }
+    new = {path: covers.Task(str(path), None, str(vault.covers)) for path in now.values() if path.stem not in have}  # fmt: skip
+    for marks in workers.in_order(
+        lambda some: reading.one_by_one(workers, covers.make, some, lambda one: None),
+        reading.pieces(list(new.values()), covers.PIECE),
+    ):
+        have.update(filter(None, marks))
+    given = {number: path.stem for number, path in now.items() if path.stem in have}
+    with vault.database:
+        for number in before.keys() | given.keys():
+            if before.get(number) != given.get(number):
+                ask("UPDATE cx_name SET cover = ? WHERE name_id = ?", (given.get(number), number))
 
 
 def _with_files(vault: Vault, places: _Places) -> Iterable[Subject]:

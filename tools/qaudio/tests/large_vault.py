@@ -109,7 +109,15 @@ def fill(
     for number, name in enumerate(people, 1):
         sort = f"{name[4:]}, The" if name.startswith("The ") else name
         rows["cx_name"].append(
-            (number, name, words(name.removeprefix("The ")).replace(" ", ""), sort, None, None)
+            (
+                number,
+                name,
+                words(name.removeprefix("The ")).replace(" ", ""),
+                sort,
+                None,
+                None,
+                None,
+            )
         )
         rows["cx_spelling"].append((name, number, 20))
     rows["cx_genre"] = [(number, genre, words(genre)) for number, genre in enumerate(GENRES, 1)]
@@ -230,7 +238,7 @@ def fill_shows(vault: Vault, chance: random.Random, tone: Path, covers: list[str
     rows: dict[str, list[tuple[object, ...]]] = defaultdict(list)
     for number, name in enumerate([*names, *stations], 1):
         sort = f"{name[4:]}, The" if name.startswith("The ") else name
-        rows["cx_name"].append((number, name, words(name.removeprefix("The ")).replace(" ", ""), sort, None, None))  # fmt: skip
+        rows["cx_name"].append((number, name, words(name.removeprefix("The ")).replace(" ", ""), sort, None, None, None))  # fmt: skip
         rows["cx_spelling"].append((name, number, 20))
     for show in range(1, shows + 1):
         name = names[show - 1]

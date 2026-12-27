@@ -148,6 +148,14 @@ def test_wrong_values_are_refused(wrong: dict[str, object]) -> None:
         recording(new(), **wrong)
 
 
+def test_an_older_vault_keeps_what_it_has() -> None:
+    older = sqlite3.connect(":memory:")
+    assert schema.migrate(older, up_to=1) == [1]
+    add(older, "cx_name", name="Salt", name_key="salt", sort_name="Salt")
+    assert schema.migrate(older) == [2] and not schema.migrate(older)
+    assert older.execute("SELECT name, cover FROM cx_name").fetchall() == [("Salt", None)]
+
+
 def test_a_newer_vault_and_an_older_sqlite_are_refused_in_plain_words() -> None:
     newer = new()
     newer.execute("PRAGMA user_version = 99")

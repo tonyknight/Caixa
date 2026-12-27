@@ -37,6 +37,7 @@ class Report:
     found: int = 0
     to_check: int = 0
     nobody: int = 0
+    together: int = 0  # who are several people
     waiting: int = 0  # that could not be asked about, or not of everyone
     troubles: dict[str, str] = field(
         default_factory=dict
@@ -82,23 +83,33 @@ class LookingUp:
             said is None
             or said["asked_as"] != (one.number or one.entity)
             or {album.key for album in one.albums} - set(said["albums"])
+            or self._untold(one, said)
         ):
             return _Task(one)
-        return _Task(one, said) if said["state"] == "found" and self._owed(one, said) else None
+        return _Task(one, said) if self._owed(one, said) else None
+
+    def _untold(self, one: Wanted, said: dict[str, Any]) -> bool:
+        """Whether an artist's songs may tell more: an older qaudio did not ask about them, or there are others now."""
+        if one.kind != "artist" or one.entity:
+            return False
+        if said["state"] != "found":
+            return "records" not in said or bool(set(one.songs) - set(said.get("songs", ())))
+        return "records" not in said and not pictures.has_any(one)
 
     def _owed(self, one: Wanted, said: dict[str, Any]) -> bool:
         """Whether the sources beside MusicBrainz are to be asked again."""
+        if "left" in said or said["state"] != "found":
+            return "left" in said
         more = one.kind != "album" and said.get("ways", 1) < texts.WAYS
-        return (
-            "left" in said
-            or said.get("language") != self.language
-            or (more and "wikidata" in said and "picture" not in said)
+        return said.get("language") != self.language or (
+            more and "wikidata" in said and "picture" not in said
         )
 
     @property
     def seconds(self) -> int:
-        """How long it takes, at least: three questions to MusicBrainz for each who is new, and one second for the rest."""
-        return sum(3 if task.said is None else 1 for task in self.tasks)
+        """How long it takes, at least: three questions to MusicBrainz for each who is new, or two without an album here; and
+        one second for the rest."""
+        return sum(1 if task.said else 3 if task.wanted.albums else 2 for task in self.tasks)
 
     def begin(self) -> None:
         """Start asking. Threads that end with the program: one may be waiting for an answer."""
@@ -155,6 +166,7 @@ class LookingUp:
         report.found += state == "found"
         report.to_check += state == "check"
         report.nobody += state == "nobody"
+        report.together += state == "together"
         report.waiting += said is None or "left" in said
 
     # --- in the threads ---
@@ -206,7 +218,7 @@ class LookingUp:
             said = ask(self.ask, one, texts.languages(self.language)) if ask else who.artist(self.ask, one)  # fmt: skip
         if said["state"] == "found":
             texts.fill(self.ask, said, self.language)
-            pictures.fetch(self.ask, self.vault, task.wanted, said, before, self.again)
+        pictures.fetch(self.ask, self.vault, task.wanted, said, before, self.again)
         with self._keeping:  # what is in the vault may have been written meanwhile
             before = found.read(file) or {}
             return found.write(self.vault, task.wanted, said, before, self.again)

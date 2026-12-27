@@ -198,6 +198,8 @@ def looked_up(report: lookup.Report, vault: Vault) -> str:
         lines.append(f"{report.found:,} {who(vault.purpose, report.found)} found.")
     if report.nobody:
         lines.append(f"{report.nobody:,} not known to them.")
+    if report.together:
+        lines.append(f"{report.together:,} {'is' if report.together == 1 else 'are'} several artists together, who have no photo as one.")  # fmt: skip
     if report.to_check:
         lines.append(
             f"{report.to_check:,} could be several, or cannot be told by an album here. To choose: qaudio lookup --check {shlex.quote(str(vault.root))}"
@@ -235,7 +237,8 @@ def why_missing(why: str, what: str, purpose: Purpose) -> tuple[str, str]:
         "off": ("Looking up is turned off", "It is `look_up: off` in .qaudio/vault.yaml."),
         "none": ("No free photo" if what == "photo" else "No article", "They were found, but neither Wikidata nor Wikipedia has a photo that may be shown." if what == "photo" else "They were found, but there is no article about them at Wikipedia."),
         "nobody": (f"Not known to {source}", "Nobody there has this name. It may be written another way in the tags."),
-        "few": ("Not looked up", "They are only on albums of others, and on fewer than ten recordings: nothing tells which person of this name it is."),
+        "few": ("Their songs do not tell who they are", f"They are only on albums of others, and {source} has nobody of this name with these songs, or several. Another spelling in the tags may help."),
+        "together": ("Several artists together", f"{source} knows them, but not as one: there is no {what} of all of them."),
         "gone": ("You took it away", "It comes back with: qaudio lookup --again"),
         "leave": ("You said that nobody is meant", "They are under `leave` in .qaudio/names.yaml, and nothing is looked up about them."),
     }[why]  # fmt: skip

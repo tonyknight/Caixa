@@ -264,9 +264,9 @@ An episode goes on where you left it, each show says what to go on with, and wha
 After an import or a scan, qaudio looks up the artists, albums and shows that are new: at
 [MusicBrainz](https://musicbrainz.org), [Wikidata](https://www.wikidata.org), [Wikipedia](https://www.wikipedia.org),
 [Wikimedia Commons](https://commons.wikimedia.org) and the [Cover Art Archive](https://coverartarchive.org). It sends the names
-of artists, albums and shows, and nothing about you. Where a text and a picture are from, and their licences, stand beneath them.
+of artists, albums and shows, and the titles of a few songs of each artist, and nothing about you. Where a text and a picture are from, and their licences, stand beneath them.
 
-MusicBrainz allows one question a second, whatever the computer, and an artist takes three or more: several hundred artists take
+MusicBrainz allows one question a second, whatever the computer, and an artist takes two or more: several hundred artists take
 half an hour or longer. What is found comes onto the page meanwhile, about once a minute: load it again to see it. You can listen all
 the while, or stop with Ctrl-C and go on later with `qaudio lookup`.
 
@@ -283,6 +283,8 @@ qaudio lookup ~/Audio/Music --missing
 ```
 
 With `qaudio serve`, the page has the same list, *What's missing*.
+
+An artist without a photo shows the cover of an album of theirs, also of one that is not here; never that of a compilation.
 
 **To add a photo of your own,** drop a picture onto the artist or the show in the served page, there or anywhere else, or press
 *Add a photo*. It is written into their folder, and shown at once.
