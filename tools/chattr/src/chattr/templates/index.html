@@ -189,10 +189,10 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <div class="ov-spark" aria-hidden="true">{% for h in c.spark %}<span class="ov-{{ c.slug }}" style="height:{{ h }}%"></span>{% endfor %}</div>{% if c.href %}</a>{% else %}</div>{% endif %}
 {% endfor %}</div>{% endif %}
 <div class="ov-row">
-<div class="ov-box"><span class="k">Identities</span>
+{% if overview.identities or overview.kinds %}<div class="ov-box"><span class="k">Identities</span>
 <div class="ov-share" role="img" aria-label="Identities by category">{% for i in overview.identities %}<div class="ov-{{ i.key }}" style="width:{{ i.share }}%"></div>{% endfor %}</div>
 <div class="ov-ids">{% for i in overview.identities %}<span><i class="ov-{{ i.key }}"></i>{{ i.label }} <b>{{ i.count }}</b></span>{% endfor %}</div>
-{% if overview.kinds %}<span class="sub" style="margin-top:.6rem">{{ overview.kinds }}</span>{% endif %}</div>
+{% if overview.kinds %}<span class="sub" style="margin-top:.6rem">{{ overview.kinds }}</span>{% endif %}</div>{% endif %}
 {% if overview.needs %}<div class="ov-box"><span class="k">Needs you</span><div class="ov-list">{% for n in overview.needs %}<div class="row"{% if n.served %} data-served hidden{% endif %}><a class="what" href="{{ n.href }}">{{ n.label }}</a><b>{{ n.count }}</b>{% if n.act %}<a class="btn" href="{{ n.href }}" data-served hidden>{{ n.act }}</a>{% endif %}</div>
 {% endfor %}</div></div>{% endif %}
 {% if overview.recent %}<div class="ov-box"><span class="k">Recently added</span><div class="ov-list">{% for r in overview.recent %}<div class="row"><span class="ov-when">{{ r.date }}</span><span class="what">{{ r.name }} · {{ r.added }}</span></div>
@@ -206,8 +206,8 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <div class="card-stat"><b>{{ stats.groups }}</b><span>group conversations</span></div>
 <div class="card-stat"><b>{{ stats.mail }}</b><span>mail conversations</span>{% if stats.by_account %}<span class="by-account">{{ stats.by_account | length }} account{{ "" if stats.by_account | length == 1 else "s" }}</span>{% endif %}</div>
 <div class="card-stat"><b>{{ stats.files }}</b><span>files, {{ stats.size }}</span></div>
-<div class="card-stat"><b>{{ stats.years }}</b><span>{{ stats.span }}</span></div>
-</div>
+{% if stats.span %}<div class="card-stat"><b>{{ stats.years }}</b><span>{{ stats.span }}</span></div>
+{% endif %}</div>
 <table class="sources">
 <thead><tr><th>Source</th><th class="num">Items</th><th class="num">Conversations</th><th class="num">Files</th><th class="num">Size</th><th>From</th><th>To</th></tr></thead>
 <tbody>{% for s in stats.sources %}<tr><td><span class="badge s-{{ s.slug }}">{{ s.name }}</span></td><td class="num">{{ s['items'] }}</td><td class="num">{{ s.conversations }}</td><td class="num">{{ s.files }}</td><td class="num">{{ s.size }}</td><td>{{ s.first }}</td><td>{{ s.last }}</td></tr>

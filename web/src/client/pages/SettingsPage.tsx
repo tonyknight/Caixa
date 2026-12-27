@@ -285,6 +285,7 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
         <h3>{t('reset.heading')}</h3>
         <p>{t('reset.lead')}</p>
         {box.photos && <p>{t('reset.photos')}</p>}
+        {box.audio && <p>{t('reset.audio')}</p>}
         <label className={css.check}>
           <input type="checkbox" checked={forgetNames} disabled={readOnly || resetting === 'busy'} onChange={event => setForgetNames(event.target.checked)} />
           <span>{t('reset.forgetNames')}</span>

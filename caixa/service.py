@@ -430,16 +430,19 @@ class Service:
             if forget_names:
                 people_in_photos.forget(box)
             self._index_follows_photos(box, lambda step: None)
+        elif audio.there(box):  # (and so do the vaults)
+            self._index_follows_audio(box, lambda step: None)
         self._attach(box)
         self._announce("box.reset", {"removed": done.removed})
         return {"removed": done.removed, "left": done.left, "names_kept": done.names_kept}
 
     @method("box.status")
     def box_status(self) -> dict[str, Any]:
+        from caixa.audio import upkeep as vaults
         from caixa.photos import upkeep
 
         box = self._require_box()
-        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box)}
+        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), "audio": vaults.held(box)}
 
     # --- Finding out what is wrong ----------------------------------------------------------
 

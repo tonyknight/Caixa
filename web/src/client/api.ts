@@ -75,6 +75,15 @@ export interface ImportRecord {
   readonly unchanged: number
 }
 
+/** A vault of the box: its name, its type in words, and what is in it ("312 artists, 540 albums and 6,104 songs"). */
+export interface AudioVault {
+  readonly name: string
+  readonly type: string | null
+  readonly count: number | null
+  readonly holds: string | null
+  readonly missing?: number
+}
+
 export interface BoxStatus {
   readonly name: string
   readonly root: string
@@ -85,6 +94,8 @@ export interface BoxStatus {
   readonly imports: readonly ImportRecord[]
   /** Null for a box without photos; `count` is null when they cannot be counted (a broken database). */
   readonly photos?: { readonly count: number | null } | null
+  /** Null for a box without audio. A vault that cannot be read (a broken database) has no `count`. */
+  readonly audio?: { readonly vaults: readonly AudioVault[] } | null
 }
 
 /** One property of a collector's options JSON Schema (the subset the worker validates). */

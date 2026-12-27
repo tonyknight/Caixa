@@ -18,7 +18,7 @@ from typing import Any, Optional
 
 from caixa import __version__
 from caixa import owner as owner_file
-from caixa import photos
+from caixa import audio, photos
 from caixa.box import Box
 from caixa.mail import write as mail_write
 from caixa.service import Service, ServiceError
@@ -915,6 +915,7 @@ def _cmd_reset(args: argparse.Namespace) -> int:
                 f"files it filed, its people {names}. Its settings, its owner, README.md and "
                 "Inbox stay. The exports you imported from are not touched."
                 + (" The folder Photos stays, with who is in the photos." if photos.there(box) else "")
+                + (" The folder Audio stays, with its vaults." if audio.there(box) else "")
             )
             if input("Reset the box? [y/N] ").strip().lower() not in ("y", "yes"):
                 print("Nothing was changed.")
