@@ -17,6 +17,7 @@ together.
 - [qfoto: photos](#qfoto-photos-2026-12-24)
 - [Phase1-QfotoIntegration: photos in the box](#phase1-qfotointegration-photos-in-the-box-2026-12-25)
 - [Phase1QAudio: music and spoken word](#phase1qaudio-music-and-spoken-word-2026-12-25)
+- [Phase1-QaudioIntegration: audio in the box](#phase1-qaudiointegration-audio-in-the-box-2026-12-27)
 - [Issues we ran into, and what they taught us](#issues-we-ran-into-and-what-they-taught-us)
 - [Where things stand](#where-things-stand)
 - [Backlog](#backlog)
@@ -106,6 +107,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-24 | `Istanbul/Phase1.5/qfoto`: photos get a tool of their own, planned with the maintainer and built in a day, 29 tickets on `2026-Istanbul/Phase1.5-qfoto`, tested on made-up photos, 200,000 of them for speed; then used by the maintainer on a Mac with a real library, and closed on 2026-12-25. |
 | 2026-12-25 | `Istanbul/Phase1-QfotoIntegration`: qfoto's photos become part of a box, and the people in them its identities. 14 tickets on `2026-Istanbul/Phase1-QfotoIntegration` (branched from qfoto's), tested on made-up photos, 50,000 of them for speed; to be tried by the maintainer on the real library of 54,000. |
 | 2026-12-25 | `Istanbul/Phase1QAudio`: music and spoken word get a tool of their own, qaudio, as photos have qfoto. 22 tickets on `2026-Istanbul/Phase1QAudio` (branched from `working`), tested on made-up sounds, 100,000 of them for speed; to be tried by the maintainer on a real library. Its place in a box is a project of its own, later. |
+| 2026-12-27 | `Istanbul/Phase1-QaudioIntegration`: vaults of music and spoken word become part of a box. 13 tickets, planned with the maintainer and built in a day, tested on made-up sounds, 100,000 of them in five vaults for speed; to be tried by the maintainer on a real vault of 700 artists. |
 
 ---
 
@@ -738,6 +740,35 @@ that opens with nothing running. Old radio shows and other spoken word need near
 - **Walk the whole way in every size.** With the queue open, an upright tablet had no room left for the page. Each ticket had looked at the
   queue, and each at the tablet.
 
+## Phase1-QaudioIntegration: audio in the box (2026-12-27)
+
+Project files: [`docs/ai/Istanbul/Phase1-QaudioIntegration/`](docs/ai/Istanbul/Phase1-QaudioIntegration/). The code:
+`caixa/audio/`, `caixa/collectors/audio.py`.
+
+### What we set out to do
+
+What someone listened to, in the box with the rest: any number of vaults, each known by its name and its type, played from the
+box's index and found from its find box. Nobody in them becomes an identity.
+
+### What was built
+
+- **Import** of whole vaults, of several at once, and of plain folders; copied or moved; with a preview, a Stop and an undo. An
+  importer can now look at a folder first and ask what depends on it (`Collector.ask`, `import.ask`), which any other may use.
+- **Pages:** a group in the left bar, a card for each vault, and artists, albums, songs, shows and episodes in the find box, whose
+  pieces are loaded by letter: with 100,000 songs the index opens in 30 ms, as a small box does.
+- **The player**, served under a policy of its own, with what a person does in it kept by qaudio's own code.
+- **A second lane for jobs.** Looking up waits for the network for an hour or more and hardly uses the computer, so it runs beside the others.
+  A job with the audio itself has the vaults to itself: looking up steps aside for that long, and goes on after.
+- **What stays apart.** Every fact about audio is in the vaults and nowhere else; Caixa's database got no table. Caixa uses only what qaudio
+  promises ([Using qaudio from another program](tools/qaudio/docs/Using%20qaudio%20from%20another%20program.md)).
+
+### What building it taught us
+
+- **Look first, then ask.** One question depends on what the folder is. Asking all of them of everyone would have had people name a
+  vault that has a name.
+- **A second lane shows what the first one took for granted.** Undo, reset and closing had each relied on nothing else running.
+- **A list kept in a test goes stale unseen** when only a ticket's own tests are run. The list of the worker's methods lacked two for five tickets.
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -892,7 +923,10 @@ that opens with nothing running. Old radio shows and other spoken word need near
 - **qaudio** (`Istanbul/Phase1QAudio`, 2026-12-25) is built on `2026-Istanbul/Phase1QAudio` and merged into `working` (2026-12-25). How its full run
   went is in its completion report; what to try by hand is in its
   [testing guide](<docs/ai/Istanbul/Phase1QAudio/(2026-12-25) Phase1QAudio Testing guide.md>).
-- **Not yet tried on real data**: qaudio, with real music, real radio shows and the real sources; photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
+- **Audio in the box** (`Istanbul/Phase1-QaudioIntegration`, 2026-12-27) is built and merged into `working` (2026-12-27). How its full run went is in its
+  completion report; what to try by hand is in its
+  [testing guide](<docs/ai/Istanbul/Phase1-QaudioIntegration/(2026-12-27) Phase1-QaudioIntegration Testing guide.md>).
+- **Not yet tried on real data**: audio in a box; qaudio with real radio shows; photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
@@ -920,7 +954,7 @@ Items to plan into future projects. Each names where it came from.
 - Obsidian vaults (Stage 1.5).
 - For qfoto, later: writing metadata and deleting from the gallery; the other pages of a multi-page TIFF;
   the page noticing new photos by itself; sharing it on the home network.
-- For qaudio, next: music and spoken word in the box, a project of its own. Later: changing tags; playlists that
+- For qaudio, later: changing tags; playlists that
   reach over several vaults; cutting a file that holds several episodes; playing on other devices at home.
 - **Person page redesign**: the calendar at the top is a stopgap (Phase 1.5, `20261123-02`).
 - Further message sources: Slack, Telegram, Google Chat (Phase 1).

@@ -85,10 +85,10 @@ describe('the text', () => {
     })
     walk(join(import.meta.dirname, '../src/client'))
     const source = files.map(file => readFileSync(file, 'utf8')).join('\n')
-    const dynamic = ['type.', 'jobs.kind.', 'input.', 'import.step.', 'stage.', 'status.', 'nav.', 'worker.', 'form.', 'toast.', 'people.', 'browse.', 'settings.', 'mail.summaries.', 'mail.import.']
-    // `words('import.x')` says `import.x.photos` when the importer is the photos one.
-    const forPhotos = (key: string) => key.endsWith('.photos') && source.includes(`words('${key.slice(0, -'.photos'.length)}'`)
-    const unused = (Object.keys(en) as string[]).filter(key => !forPhotos(key) &&
+    const dynamic = ['type.', 'jobs.kind.', 'input.', 'import.step.', 'stage.', 'status.', 'undo.lead.', 'nav.', 'worker.', 'form.', 'toast.', 'people.', 'browse.', 'settings.', 'mail.summaries.', 'mail.import.']
+    // `words('import.x')` says `import.x.photos` when the importer is the photos one, and `import.x.audio` when it is that of audio.
+    const forOne = (key: string) => /\.(photos|audio)$/.test(key) && source.includes(`words('${key.replace(/\.\w+$/, '')}'`)
+    const unused = (Object.keys(en) as string[]).filter(key => !forOne(key) &&
       !source.includes(`'${key}'`) && !source.includes(`"${key}"`) && !dynamic.some(prefix => key.startsWith(prefix) && source.includes(`\`${prefix}`)))
     expect(unused).toEqual([])
   })
