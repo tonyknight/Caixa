@@ -68,9 +68,9 @@ In Caixa's window, a scan, a rebuild or a maps update of the photos that fails i
 
 ## Phase1-QaudioIntegration-20261227-13-b1: Chattr's own page can miss the last lines of a conversion
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-27, Phase1-QaudioIntegration, ticket 20261227-13-documentation-testing-guide-and-completion-report
-- **Fixed by:**
+- **Fixed by:** Phase1-QaudioIntegration, ticket 20261227-13-documentation-testing-guide-and-completion-report
 
 Seen once, in a full run of the tests on a busy computer: test_the_progress_panel_polls_until_the_job_ends (tools/chattr/tests/test_web_convert.py) failed, as the page said Done but lacked the last line that the conversion had printed. It passes by itself. Older than this project (Chattr's web page was not changed in it). To see it: a conversion has to end between the moment the page's log is taken and the moment its state is read; the page then asks no more, so the last lines stay unseen until it is loaded again. File: tools/chattr/src/chattr/web.py, where a job's page is drawn. Suggested fix: read the state first and the log after it.
