@@ -99,6 +99,31 @@ class AudioSteps(Steps):
         self.say(Progress(stage, done, total, f"{self.which}: {said}" if self.which else said))
 
 
+def hear(root: Path, workers: Optional[int], steps: AudioSteps) -> list[str]:
+    """How loud each is, so that all play alike. It needs FFmpeg; without it they play as they are."""
+    from qaudio import commands
+
+    try:
+        with qaudio_errors():
+            heard = when_free(
+                commands.measure,
+                root,
+                workers=workers,
+                progress=steps.of,
+                cancelled=steps.stopped,
+            )
+    except InputError as error:
+        return [
+            f"How loud each is could not be heard ({error.summary}). Scan the vault in Settings once that is put right."
+        ]
+    steps.check()
+    if heard.waiting:
+        return [
+            "How loud each is was not heard, as FFmpeg is not installed. Once it is, scan the vault in Settings."
+        ]
+    return []
+
+
 @dataclass
 class Coming:
     """A vault that is pointed at, and what is to become of it."""
@@ -390,7 +415,7 @@ class Audio:
         if into.startswith(IN) and box is not None:
             there = names.called(box, into[len(IN) :])
             if there is None:
-                raise InputError(f"The box has no vault that is called {into[len(IN):]}.")
+                raise names.gone(into[len(IN) :])
             with qaudio_errors():
                 held = commands.about(there)
             if held.in_place:
@@ -555,35 +580,11 @@ class Audio:
                 raise InputError(
                     f"There is no audio in {source} that can come in.", result.warnings
                 )
-            result.warnings += self._hear(into.root, workers, steps)
+            result.warnings += hear(into.root, workers, steps)
             steps.say(Progress("rendering", message="Writing the pages"))
         finally:
             audio.settle(box, [into.root])
         return result
-
-    def _hear(self, root: Path, workers: Optional[int], steps: AudioSteps) -> list[str]:
-        """How loud each is, so that all play alike. It needs FFmpeg; without it they play as they are."""
-        from qaudio import commands
-
-        try:
-            with qaudio_errors():
-                heard = when_free(
-                    commands.measure,
-                    root,
-                    workers=workers,
-                    progress=steps.of,
-                    cancelled=steps.stopped,
-                )
-        except InputError as error:
-            return [
-                f"How loud each is could not be heard ({error.summary}). Scan the vault in Settings once that is put right."
-            ]
-        steps.check()
-        if heard.waiting:
-            return [
-                "How loud each is was not heard, as FFmpeg is not installed. Once it is, scan the vault in Settings."
-            ]
-        return []
 
     def _may_move(self, coming: list[Coming], options: Mapping[str, Any]) -> None:
         if not options.get("move"):
@@ -675,7 +676,7 @@ class Audio:
         if came.failed:
             result.warnings.append(
                 f"{plural(len(came.failed), 'file', 'files')} of {one.name} could not be copied and stay where they are: "
-                + _named([f"{name} ({why})" for name, why in came.failed])
+                + listing([f"{name} ({why})" for name, why in came.failed])
             )
         self._note(box, one.source, many, 0)
 
@@ -751,13 +752,13 @@ def _failed(found: Any) -> list[str]:
     failed = found.of("failed")
     if not failed:
         return []
-    said = _named([f"{one.source.name} ({one.reason})" for one in failed])
+    said = listing([f"{one.source.name} ({one.reason})" for one in failed])
     return [
         f"{plural(len(failed), 'file', 'files')} could not be read and stay where they are: {said}"
     ]
 
 
-def _named(some: list[str]) -> str:
+def listing(some: list[str]) -> str:
     more = f"; and {len(some) - NAMED:,} more" if len(some) > NAMED else ""
     return f"{'; '.join(some[:NAMED])}{more}."
 

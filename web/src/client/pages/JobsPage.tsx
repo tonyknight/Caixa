@@ -17,6 +17,11 @@ interface LibraryRenamed { readonly renamed: number; readonly refused: readonly 
 const scanText = (r: LibraryScan) => ({ seen: r.seen, ready: r.ready, left: r.leftover, fresh: r.new, changed: r.changed, gone: r.gone })
 /** What looking after the photos found (see `caixa.photos.upkeep`). */
 interface PhotosFound { readonly added: number; readonly changed: number; readonly moved: number; readonly missing: number; readonly found: number }
+/** What looking after a vault of audio found (see `caixa.audio.upkeep`), in the same words. */
+const audioLine = (t: ReturnType<typeof useT>, job: Job): string => {
+  const { audio, warnings } = job.result as unknown as { audio?: PhotosFound; warnings?: readonly string[] }
+  return [audio && t('jobs.photos', { added: audio.added, changed: audio.changed, moved: audio.moved, missing: audio.missing, found: audio.found }), ...warnings ?? []].filter(Boolean).join(' ')
+}
 const photosLine = (t: ReturnType<typeof useT>, job: Job): string => {
   const found = (job.result as unknown as { photos?: PhotosFound }).photos
   return found ? t('jobs.photos', { added: found.added, changed: found.changed, moved: found.moved, missing: found.missing, found: found.found }) : t('jobs.photosMaps')
@@ -61,7 +66,8 @@ function Details({ job }: { job: Job }) {
       {job.result && job.kind === 'library-rename' && <><h3>{t('jobs.result')}</h3><p>{t('jobs.libraryRenamed', { renamed: (job.result as unknown as LibraryRenamed).renamed, refused: (job.result as unknown as LibraryRenamed).refused.length })}</p></>}
       {job.result && boxed(job) && <><h3>{t('jobs.result')}</h3><p>{boxedLine(t, job.result as unknown as TimeBoxed)}</p></>}
       {job.result && job.kind.startsWith('photos-') && <><h3>{t('jobs.result')}</h3><p>{photosLine(t, job)}</p></>}
-      {job.result && !boxed(job) && !job.kind.startsWith('photos-') && job.kind !== 'library-scan' && job.kind !== 'library-rename' && job.kind !== 'mail-read' && job.kind !== 'mail-clean' && job.kind !== 'mail-reduce' && job.kind !== 'mail-summarize' && <><h3>{t('jobs.result')}</h3><p>{t('import.report.counts', { inserted: job.result.inserted, updated: job.result.updated, unchanged: job.result.unchanged })}</p></>}
+      {job.result && job.kind.startsWith('audio-') && <><h3>{t('jobs.result')}</h3><p>{audioLine(t, job)}</p></>}
+      {job.result && !boxed(job) && !job.kind.startsWith('photos-') && !job.kind.startsWith('audio-') && job.kind !== 'library-scan' && job.kind !== 'library-rename' && job.kind !== 'mail-read' && job.kind !== 'mail-clean' && job.kind !== 'mail-reduce' && job.kind !== 'mail-summarize' && <><h3>{t('jobs.result')}</h3><p>{t('import.report.counts', { inserted: job.result.inserted, updated: job.result.updated, unchanged: job.result.unchanged })}</p></>}
       {job.result && job.kind === 'import' && (job.result as unknown as { library?: { leftover: number; ready: number } }).library && <p>{t('jobs.libraryLeft', { left: (job.result as unknown as { library: { leftover: number } }).library.leftover, ready: (job.result as unknown as { library: { ready: number } }).library.ready })}</p>}
       {job.kind === 'mail-import' && (() => {
         const said = (job.result as unknown as { summaries?: { written: number; reason?: string | null } } | null)?.summaries

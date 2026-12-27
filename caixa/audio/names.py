@@ -119,6 +119,10 @@ def same(box: "Box", number: str) -> Optional[Path]:
     return None
 
 
+def gone(name: str) -> InputError:
+    return InputError(f"The box has no vault that is called {name}.")
+
+
 def wrong(name: str) -> Optional[str]:
     """Why a vault cannot have this name; it is its folder's name, on whatever disk the box is taken to."""
     if not name.strip():
@@ -134,6 +138,6 @@ def wrong(name: str) -> Optional[str]:
 
 
 __all__ = [
-    "PATIENCE", "TYPES", "WORDS", "called", "fold", "holds", "kind", "listed", "plural", "qaudio_errors", "same", "songs", "when_free",
+    "PATIENCE", "TYPES", "WORDS", "called", "fold", "gone", "holds", "kind", "listed", "plural", "qaudio_errors", "same", "songs", "when_free",
     "wrong", "years",
 ]  # fmt: skip

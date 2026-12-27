@@ -703,6 +703,26 @@ class Service:
         status, said = audio_player.change(self._players(), self._require_box(), vault, body)
         return {"status": status, "answer": said}
 
+    @method("audio.scan", write=True)
+    def audio_scan(self, vault: str) -> dict[str, Any]:
+        """Bring a vault in step with its files, as a job: after changes made by hand in its folder, or in another
+        program (D22). What was not heard for its loudness yet is heard."""
+        return self._look_after_audio("audio-scan", vault)
+
+    @method("audio.rebuild", write=True)
+    def audio_rebuild(self, vault: str) -> dict[str, Any]:
+        """Read every file of a vault again and make its database anew, as a job. No audio is changed, and what a
+        person did in it stays."""
+        return self._look_after_audio("audio-rebuild", vault)
+
+    def _look_after_audio(self, job: str, vault: str) -> dict[str, Any]:
+        from caixa.audio import names
+
+        there = names.called(self._require_box(), vault)
+        if there is None:
+            raise ServiceError("not_found", str(names.gone(vault)))
+        return self._enqueue(job, None, None, {"vault": there.name})
+
     @method("photos.faces")
     def photos_faces(self, person: int) -> dict[str, Any]:
         """The faces of a person in the photos, the largest first, to choose the one that stands for them:
@@ -1169,7 +1189,7 @@ class Service:
             box.take_pending(waiting)
         else:
             result = self._execute_job(box, job, progress)
-        if job["kind"] not in ("photos-scan", "photos-rebuild", "photos-maps"):  # (they saw to it)
+        if not job["kind"].startswith(("photos-", "audio-")):  # (those saw to it, and these have nothing of it)
             people_in_photos.follow(box)
         return result
 
@@ -1299,6 +1319,12 @@ class Service:
             if job["kind"] != "photos-maps":
                 self._index_follows_photos(box, progress)
             return found
+        if job["kind"] in ("audio-scan", "audio-rebuild"):
+            from caixa.audio import upkeep as vaults
+
+            kept = vaults.run(box, job["kind"], job["options"]["vault"], progress)
+            self._index_follows_audio(box, progress)
+            return kept
         if job["kind"] == "mail-import":
             imported = self._mail_import(box, job, progress)
             undo.note_moves(box, imported.pop("moved", []))
