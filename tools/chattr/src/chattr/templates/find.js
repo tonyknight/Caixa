@@ -1,6 +1,6 @@
 /* The box's find box: at the top of the sidebar, on the index and the box's other pages. From disk it
    finds names, other names, titles and tags in the find index (`.data/find-<letter>-<n>.js`, see
-   find.py), loading only the pieces for the letter typed. When Caixa serves the page it also looks
+   find.py), loading only the pieces for the letters of the words typed. When Caixa serves the page it also looks
    inside messages, mail and documents and says what each result is. Without this script the box
    does not show: it only works with it. */
 (function () {
@@ -17,7 +17,7 @@
   var home = form.getAttribute("data-home") || "index.html";
   var base = home.slice(0, Math.max(0, home.length - "index.html".length));
   var FOUND = [["identity", "Identities"], ["group", "Group Texts"], ["document", "Documents"], ["tag", "Tags"],
-               ["post", "Posts"], ["album", "Albums"]];
+               ["post", "Posts"], ["artist", "Artists"], ["show", "Shows"], ["album", "Albums"], ["song", "Songs"], ["episode", "Episodes"]];
   var SHOWN = 8, PREFIX = "Caixa.piece(";
   form.hidden = false;
   document.body.appendChild(results);  // (out of the sidebar, whose own link styles are not for these)
@@ -70,10 +70,26 @@
     });
     return letters[letter];
   }
+  function rowsOf(words) {  // the pieces for the letter of each word that is typed: a song is not under each of its own
+    var seen = {}, letters = words.map(letterOf).filter(function (letter, i, all) { return all.indexOf(letter) === i; });
+    return Promise.all(letters.map(rowsFor)).then(function (lists) {
+      if (lists.length === 1) return lists[0];
+      return [].concat.apply([], lists).filter(function (row) {
+        var key = row.k + " " + row.h + " " + row.n;
+        return seen[key] ? false : (seen[key] = true);
+      });
+    });
+  }
   function matches(row, words) {
-    if (!row._have) row._have = [row.n].concat(row.a || []).join(" ").split(/\s+/).map(fold);
+    if (!row._have) row._have = [row.n].concat(row.a || [], row.w || []).join(" ").split(/\s+/).map(fold);
     var have = row._have;
     return words.every(function (word) { return have.some(function (h) { return h.indexOf(word) === 0; }); });
+  }
+  function best(rows, text) {  // what is called just that first, then what begins with it
+    text = fold(text);
+    function place(row) { var name = fold(row.n); return name === text ? 0 : name.indexOf(text) === 0 ? 1 : 2; }
+    return rows.map(function (row, i) { return [place(row), i, row]; })
+      .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (one) { return one[2]; });
   }
   function el(tag, className, text) {
     var e = document.createElement(tag);
@@ -116,7 +132,7 @@
     results.textContent = "";
     FOUND.forEach(function (kind) {
       var items = found.filter(function (row) { return row.k === kind[0]; })
-        .map(function (row) { return { label: row.n, href: base + row.h, under: row.s }; });
+        .map(function (row) { return { label: row.n, href: base + row.h, under: [row.w, row.s].filter(Boolean).join(" \u00b7 ") }; });
       if (items.length) results.appendChild(group(kind[1], items));
     });
     if (inside) {
@@ -144,7 +160,7 @@
     clearTimeout(timer);
     if (!text) { results.hidden = true; results.textContent = ""; return Promise.resolve(null); }
     var words = fold(text).split(/\s+/).filter(Boolean);
-    var local = rowsFor(letterOf(words[0])).then(function (rows) { return rows.filter(function (row) { return matches(row, words); }); });
+    var local = rowsOf(words).then(function (rows) { return best(rows.filter(function (row) { return matches(row, words); }), text); });
     return local.then(function (found) {
       if (n !== asked) return null;
       show(found, CAIXA ? { texts: [], documents: [] } : undefined);

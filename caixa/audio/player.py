@@ -27,7 +27,9 @@ def make(read_only: bool) -> Optional["Player"]:
         return None
     from qaudio import commands
 
-    return commands.Player(read_only=read_only, around=True)  # (the box is served whole: the way back leads to its index)
+    return commands.Player(
+        read_only=read_only, around=True
+    )  # (the box is served whole: the way back leads to its index)
 
 
 def asked(path: str) -> Optional[str]:

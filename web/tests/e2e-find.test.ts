@@ -58,7 +58,7 @@ run('The find box, in a browser', () => {
       await page.locator('.find-results h3', { hasText: 'Identities' }).waitFor()
       const link = page.locator('.find-results a', { hasText: 'Ana Costa' })
       expect(decodeURIComponent((await link.getAttribute('href'))!)).toBe('People/Ana Costa/Ana Costa.html')
-      expect(asked).toEqual(['find-1.js', 'find-a-1.js'])  // the manifest and the pieces of "a" only
+      expect(asked).toEqual(['find-1.js', 'find-a-1.js', 'find-c-1.js'])  // the manifest and the pieces of "a" and "c" only
       await find.press('Escape')
       expect(await find.inputValue()).toBe('')
       expect(await page.locator('.find-results').isVisible()).toBe(false)

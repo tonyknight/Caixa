@@ -226,4 +226,32 @@ describe('PerfPhaseA Ticket 10 box scripts', () => {
     expect(fetches.length).toBeGreaterThanOrEqual(2)
     expect(document.querySelector('.find-results')?.textContent).toContain('Ana Costa')
   })
+
+  it('finds a song by the letter of any word typed, says whose it is, and puts the best first', async () => {
+    vi.useFakeTimers()
+    window.history.replaceState(null, '', '/index.html')
+    const song = (n: string, w: string, mark: string) => ({ k: 'song', n, w, h: `Audio/index.html#vault=Songs&recording=${mark}`, s: '1976 · Songs', a: [] })
+    const pieces: Record<string, unknown[]> = {
+      'find-1.js': [{ l: 'h', p: ['.data/find-h-1.js'] }, { l: 'l', p: ['.data/find-l-1.js'] }],
+      'find-h-1.js': [song('My Harbour', 'Rui Prado', '1'), song('Harbour Lights', 'The Lanterns', '2'), song('The Harbour', 'The Lanterns', '3'), song('Harbour', 'Rui Prado', '4')],
+      'find-l-1.js': [song('Harbour Lights', 'The Lanterns', '2'), { k: 'artist', n: 'The Lanterns', h: 'x', s: '2 songs · Songs', a: [] }],
+    }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const name = url.split('/').pop()!
+      return pieces[name] ? new Response(`Caixa.piece(${JSON.stringify({ key: 'x', n: 1, rows: pieces[name] })});\n`) : new Response('', { status: 404 })
+    }))
+    document.body.innerHTML = '<form class="find" data-home="index.html"><label>Find <input class="find-input" /></label><div class="find-results" hidden></div></form>'
+    evalScript('tools/chattr/src/chattr/templates/find.js')
+    const input = document.querySelector('.find-input') as HTMLInputElement
+    const found = async (text: string) => {
+      input.value = text
+      input.dispatchEvent(new Event('input'))
+      await vi.advanceTimersByTimeAsync(110)
+      return [...document.querySelectorAll('.find-results li')].map(one => [one.querySelector('a')!.textContent, one.querySelector('small')?.textContent])
+    }
+    expect((await found('harbour')).map(([name]) => name)).toEqual(['Harbour', 'Harbour Lights', 'My Harbour', 'The Harbour'])
+    expect(await found('the harbour')).toEqual([['The Harbour', 'The Lanterns · 1976 · Songs'], ['Harbour Lights', 'The Lanterns · 1976 · Songs']])
+    expect(await found('lanterns harbour')).toEqual([['Harbour Lights', 'The Lanterns · 1976 · Songs'], ['The Harbour', 'The Lanterns · 1976 · Songs']])
+    expect(document.querySelector('.find-results h3')?.textContent).toBe('Songs')
+  })
 })

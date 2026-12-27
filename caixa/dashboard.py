@@ -149,9 +149,10 @@ _SAFE = "/()@"
 
 
 def find(box: Box) -> list[dict[str, Any]]:
-    """What the find box can look for that only the master knows: each document (by its title, with
-    its year and author, and its tags as other names) and each tag. A tag that is the name of an
-    identity has that identity's own row instead."""
+    """What the find box can look for that only the box knows: each document (by its title, with
+    its year and author, and its tags as other names) and each tag, the social posts and albums, and
+    the artists, albums and songs of its vaults. A tag that is the name of an identity has that
+    identity's own row instead."""
     from urllib.parse import quote
 
     from caixa.identities import fold
@@ -197,9 +198,10 @@ def find(box: Box) -> list[dict[str, Any]]:
          "s": f"{n:,} document{'' if n == 1 else 's'}", "a": []}
         for key, n in sorted(counts.items())
     ]  # fmt: skip
+    from caixa.audio.find import rows as audio_rows
     from caixa.social.find import rows as social_rows
 
-    return found + social_rows(box)
+    return found + social_rows(box) + audio_rows(box)
 
 
 def overview(box: Box) -> dict[str, Any]:

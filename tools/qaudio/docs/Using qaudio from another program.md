@@ -95,6 +95,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `history(root, file)` | what `qaudio history` does: takes over plays, stars and playlists from the file that Apple Music or iTunes exports | `songs`, `found`, `lost`, `there` |
 | `Server(root, port=None, read_only=False)` | what `qaudio serve` does, for a vault or a folder with several. Use it in a `with`, and call its `serve_forever()`; `address` is where the page is, and `shutdown()`, from another thread, ends it | |
 | `Player(read_only=False, around=False)` | the player for a program that has a server of its own. See below | |
+| `media_type(file)` | what a browser calls a file of audio, by its first bytes: the same on every computer | such as `audio/mpeg`; `None` for any other file |
 
 **In a server of your own,** at any address on it. Make one `Player` and keep it; several threads may ask it at once.
 
@@ -142,6 +143,7 @@ program's own files do not.
 | `page(root)` | where the page of a vault, or of the folder around several, is | a path, or `None` |
 | `about(root)` | what the vault holds | `About` |
 | `everyone(root)` | everyone with a part in it, those on most recordings first | a list of `Someone` |
+| `albums(root)` | its albums, by whose they are | a list of `Album` |
 | `recordings(root, name=None)` | all recordings by their dates, or those someone has a part in | a list of `Recording` |
 
 **Undoing an import:**
@@ -178,6 +180,7 @@ program's own files do not.
   `playlists`, `missing` (recordings whose files were not there at the last scan) and `page`.
 - `Someone`: `name` to show, `names` as the files have them, `roles` (what they did, such as `artist`, `composer` or `cast`), `recordings` (how many), `albums` of
   their own, `picture`, `link` to them on the page, and `pages` elsewhere, from the names file.
+- `Album`: `title`, `by` (whose it is; `None` when it is of many, or not known), `year` (when it first came out), `recordings` (how many), `cover` and `link` to it on the page.
 - `Recording`: `fingerprint`, `path`, `title`, `by` (the artists, or the show), `album`, `date` (`1976`, `1976-04` or `1976-04-02`, as much as is known), `seconds`, `added`,
   `plays`, `last_played`, `stars`, `cover` and `link`. Times are UTC. Paths and links start from the vault. Pictures have up to 1,000 pixels.
 - `Import`: `number`, `how` (`copy`, `move`, `in place`, or `scan` for what somebody put there by hand), `source`, `started`, `finished` and how many `recordings` of it are here.

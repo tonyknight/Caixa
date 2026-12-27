@@ -3,6 +3,7 @@ prints nothing. What is promised of it is written in "Using qaudio from another 
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -343,6 +344,36 @@ def everyone(root: Path | str) -> list[Someone]:
 
 
 @dataclass(frozen=True)
+class Album:
+    title: str
+    by: str | None  # whose it is; None when it is of many, or not known
+    year: int | None  # when it first came out
+    recordings: int
+    cover: str | None  # up to 1,000 pixels
+    link: str  # to it, on the page
+
+
+def albums(root: Path | str) -> list[Album]:
+    """All albums of a vault, by whose they are, then by year."""
+    with Vault.open(root, read_only=True) as vault:
+        at = _page(vault)
+        rows = vault.database.execute(
+            "SELECT cx_album, album_key, name, a.cx_year, many, a.cover FROM cx_release a LEFT JOIN cx_name USING (name_id)"
+            f" JOIN (SELECT release_id, count(*) AS many FROM cx_recording WHERE {HERE} GROUP BY release_id) USING (release_id)"
+            " ORDER BY sort_name IS NULL, sort_name, a.cx_year, cx_album"
+        ).fetchall()
+    alike = Counter(
+        (key, by) for _, key, by, *_ in rows
+    )  # (told apart by their years, as the page does it)
+    found = []
+    for title, key, by, year, many, cover in rows:
+        says = [("album", title), ("artist", by), ("year", year if alike[key, by] > 1 else None)]
+        link = "&".join(f"{name}={quote(str(value), safe='')}" for name, value in says if value)
+        found.append(Album(title, by, year, many, _cover(cover), f"{at}#{link}"))
+    return found
+
+
+@dataclass(frozen=True)
 class Recording:
     fingerprint: str  # of its sound
     path: str  # from the vault
@@ -437,7 +468,7 @@ def _cover(mark: str | None) -> str | None:
 
 __all__ = [
     "LARGEST_CHANGE", "OPEN", "Page", "Player", "media_type",
-    "About", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "QaudioError", "Recording", "Removed", "Server", "Someone", "Unsure",
-    "about", "by_person", "choose", "copy_vault", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
+    "About", "Album", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "QaudioError", "Recording", "Removed", "Server", "Someone", "Unsure",
+    "about", "albums", "by_person", "choose", "copy_vault", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
     "recordings", "remove_vault", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
 ]  # fmt: skip

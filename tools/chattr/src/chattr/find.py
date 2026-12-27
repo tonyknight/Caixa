@@ -6,7 +6,11 @@ It is written with the index into `.data/` (see `datapieces`):
 - `find-<letter>-<n>.js`: one list per first letter (`a`–`z`, `0` for a digit, `_` for anything else).
   A row goes under the first letter of every word of its name and its other names, so `Costa`
   finds Ana Costa. A row: `n` the name or title, `k` its kind (`identity`, `group`, `document`,
-  `tag`), `h` its link from the box's root, `s` a line under it, `a` its other names.
+  `tag`), `h` its link from the box's root, `s` a line under it, `a` its other names, and `w`, where
+  there is one, whose it is: shown before `s` and looked in too, but no letter to find it under.
+- A song or an episode, of which there may be a hundred thousand, is not under the letters of the
+  small words in its title (`the`, `of`), unless it has no others. The find box looks under the
+  letter of every word that is typed, so `the harbour` finds it under `h`.
 - `find-1.js`: the manifest, one row per letter, `{"l": letter, "p": [its pieces from the root]}`.
 
 Chattr's own rows are its named identities (with the names and addresses a program using Chattr
@@ -21,7 +25,10 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from chattr import datapieces
 
-KINDS = ("identity", "group", "document", "tag", "post", "album")
+KINDS = ("identity", "group", "document", "tag", "post", "artist", "show", "album", "song", "episode")
+#: Of these there may be very many.
+_MANY = ("song", "episode")
+_SMALL = frozenset(("a", "an", "and", "in", "of", "on", "the", "to"))
 
 
 def fold(text: str) -> str:
@@ -40,7 +47,10 @@ def letter(word: str) -> str:
 
 
 def _letters(row: Mapping[str, Any]) -> set[str]:
-    return {letter(w) for text in [row["n"], *row.get("a", [])] for w in str(text).split() if w}
+    words = [w for text in [row["n"], *row.get("a", [])] for w in str(text).split() if w]
+    if row["k"] in _MANY:
+        words = [w for w in words if w.lower() not in _SMALL] or words
+    return {letter(w) for w in words}
 
 
 def rows(
@@ -66,8 +76,8 @@ def rows(
                       "s": str(card.get("count") or ""), "a": []})  # fmt: skip
     for row in extra:
         if str(row.get("k")) in KINDS and row.get("n") and row.get("h"):
-            found.append({"n": str(row["n"]), "k": str(row["k"]), "h": str(row["h"]),
-                          "s": str(row.get("s") or ""), "a": [str(a) for a in row.get("a") or []]})  # fmt: skip
+            found.append({"n": str(row["n"]), "k": str(row["k"]), "h": str(row["h"]), "s": str(row.get("s") or ""),
+                          "a": [str(a) for a in row.get("a") or []], **({"w": str(row["w"])} if row.get("w") else {})})  # fmt: skip
     return found
 
 
@@ -75,10 +85,11 @@ def write(out_root: Path, found: Sequence[Mapping[str, Any]]) -> None:
     """Write the index's pieces under `out_root/.data` (those whose text changed) and take away
     those of letters nothing is found under any more."""
     folder = out_root / datapieces.FOLDER
-    by_letter: dict[str, list[Mapping[str, Any]]] = {}
+    by_letter: dict[str, list[datapieces.Written]] = {}
     for row in found:
-        for first in sorted(_letters(row)):
-            by_letter.setdefault(first, []).append(row)
+        text = datapieces.written(row)
+        for first in _letters(row):
+            by_letter.setdefault(first, []).append(text)
     manifest: list[dict[str, Any]] = []
     kept: set[str] = set()
     for first in sorted(by_letter):
