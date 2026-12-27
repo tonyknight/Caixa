@@ -278,7 +278,7 @@ test("a whole visit with the keys alone", async () => {
   // From the left side to the music, its artists, and one of them.
   await to(/^Music$/);
   await press("Enter");
-  await to(/^Artists$/);
+  await to(/^Artists/);
   await press("Enter");
   await page.waitForFunction(() => qaudio.page.state.view === "artists");
   await page.locator(".tile").first().waitFor();

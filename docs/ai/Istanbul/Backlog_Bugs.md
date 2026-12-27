@@ -47,3 +47,12 @@ Found on 2026-12-27 while looking into the maintainer's report that most artists
 - **Fixed by:** Phase1QAudio, ticket 20261227-02-after-a-look-up-nothing-says-who-is-missing
 
 Reported by the maintainer on 2026-12-27 after a whole look-up of over 700 artists: there are no details on what it missed or why, and most artists have no photo. The end of the look-up gives numbers only. Tried on a made-up vault, an artist shows two letters because: they only have songs on albums of many artists and fewer than ten, so they are never asked about; they have single songs and no album, so they wait on To check even when MusicBrainz knows one of that name only; no album here is theirs there; MusicBrainz does not know them; it has no link to Wikidata; Wikidata has no picture; or the pictures were refused. Files: tools/qaudio/src/qaudio/telling.py, lookup/__init__.py, lookup/wanted.py, lookup/who.py. Suggested fix: a list of who has no photo or text, with the reason and what to do, on the page and by the command.
+
+## Phase1QAudio-b4: A playlist whose search cannot be read leaves the Playlists page empty
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-27, Phase1QAudio
+- **Fixed by:**
+
+qaudio, the page. A playlist written by hand with a query that cannot be read, such as {"query": "nobody:knows"}: the Playlists page then draws no tiles at all, not even those of the other playlists, as pictureOfList (views.js) reads the query while the tiles are drawn. Expected: the others are there, and that one says what is wrong with its search.

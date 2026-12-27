@@ -87,6 +87,17 @@
     return [...found.values()];
   };
 
+  /** How many there are of what a view shows, by the view's name, as it stands on the left. */
+  qaudio.howMany = (store) => {
+    const { said, order } = store;
+    const many = (field) => qaudio.among(store, order, field).length;
+    const each = {
+      [`${said.centre}s`]: () => store.centred().length, albums: () => store.albums.count, [said.words.recording[1]]: () => store.count, genres: () => many("genre"),
+      decades: () => qaudio.decades(qaudio.among(store, order, "year")).length, years: () => many(said.centre === "show" ? "year" : "added"), stations: () => many("station"), playlists: () => store.lists.all.length,
+    };
+    return Object.fromEntries(said.views.filter((view) => each[view]).map((view) => [view, each[view]()]));
+  };
+
   /** Up to four covers for each of several things: `each(row, put)` as above. For a picture made of them. */
   qaudio.coversOf = (store, count, rows, each) => {
     const covers = Array.from({ length: count }, () => []);

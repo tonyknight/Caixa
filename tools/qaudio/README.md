@@ -123,7 +123,7 @@ qaudio history ~/Desktop/Library.xml --to ~/Audio/Music
 ## The player
 
 **On the left** are the ways in: artists, albums, songs, genres, decades, years, playlists; for spoken word, shows, years,
-episodes and stations. **A double click plays,** and what follows is what you were looking at. The dots beside anything, or a
+episodes and stations. Beside each stands how many there are, and beside each playlist how many songs are on it. **A double click plays,** and what follows is what you were looking at. The dots beside anything, or a
 right click, have the rest: play next, play last, go to the album, about this song.
 
 The page's address says what is shown, so you can bookmark an artist, or go back. *Show it on its album*, in the menu of a

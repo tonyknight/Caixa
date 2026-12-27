@@ -29,21 +29,21 @@ test("the vaults beside each other", async () => {
     await head.filter({ hasText: what }).waitFor();
   }
   await page.waitForFunction(() => qaudio.page.stores.every(({ whole }) => whole));
-  assert.deepEqual(await side(page).locator(".entry:visible").allTextContents(), ["All vaults", "Music", "Radio"]);
+  assert.deepEqual(await side(page).locator(".entry:visible .text").allTextContents(), ["All vaults", "Music", "Radio"]);
   await side(page).getByRole("link", { name: "Radio" }).click();
   await heading(page, "Radio").waitFor();
   assert.equal(new URL(page.url()).hash, "#vault=Radio");
-  assert.deepEqual(await side(page).locator(".entry:visible").allTextContents(), ["All vaults", "Music", "Radio", "Shows", "Years", "Episodes", "Stations", "Playlists"]);
+  assert.deepEqual(await side(page).locator(".entry:visible .text").allTextContents(), ["All vaults", "Music", "Radio", "Shows", "Years", "Episodes", "Stations", "Playlists"]);
   await side(page).getByRole("link", { name: "Shows" }).click();
   await heading(page, "Shows").waitFor();
-  assert.equal(await side(page).locator("[aria-current]").textContent(), "Shows");
+  assert.equal(await side(page).locator("[aria-current] .text").textContent(), "Shows");
   const show = await page.locator(".tile .name").first().textContent();
   await page.locator(".tile").first().click();
   await heading(page, show).waitFor();
   assert.match(page.url(), /#vault=Radio&show=/);
   await side(page).getByRole("link", { name: "Music" }).click();
   await heading(page, "Music").waitFor();
-  assert.ok((await side(page).locator(".entry:visible").allTextContents()).includes("Artists"));
+  assert.ok((await side(page).locator(".entry:visible .text").allTextContents()).includes("Artists"));
   assert.deepEqual(page.complaints, []);
 });
 
@@ -180,7 +180,7 @@ test("a vault that is taken out of the library", async () => {
   try {
     const page = await made.open();
     await page.getByText("“Radio” is not here any more.").waitFor();
-    assert.deepEqual(await side(page).locator(".entry:visible").allTextContents(), ["All vaults", "Music"]);
+    assert.deepEqual(await side(page).locator(".entry:visible .text").allTextContents(), ["All vaults", "Music"]);
     const own = await made.browser.newPage();
     await own.goto(pathToFileURL(join(away, "index.html")).href);
     await own.waitForFunction(() => window.qaudio?.page?.store?.whole);

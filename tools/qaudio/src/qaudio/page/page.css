@@ -3,7 +3,7 @@
 :root {
   --page: #eceff4; --panel: #e5e9f0; --card: #ffffff; --line: #d3dae6; --text: #2e3440;
   --quiet: #4c566a; --link: #426189; --accent: #5474a0; --on-accent: #ffffff; --blank: #d8dee9;
-  --warm: #964b25; --over: rgba(94, 129, 172, .1); --shade: rgba(46, 52, 64, .16); --much: 48%;
+  --warm: #964b25; --label: #e98d3c; --on-label: #232831; --over: rgba(94, 129, 172, .1); --shade: rgba(46, 52, 64, .16); --much: 48%;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -37,13 +37,15 @@ h1, h2, p { margin: 0; }
 .side .back::before { content: "‹ "; content: "‹ " / ""; } /* (a screen reader says the name alone) */
 .side .back:hover { color: inherit; }
 .side ul { list-style: none; margin: 0; padding: 0; }
-.side .entry { display: block; padding: .38rem .7rem; border-radius: .5rem; color: inherit; text-decoration: none; }
+.side .entry { display: flex; align-items: center; gap: .5rem; padding: .38rem .7rem; border-radius: .5rem; color: inherit; text-decoration: none; }
 .side .of { font-weight: 600; }
 .side .within { display: none; padding: .15rem 0 .6rem .8rem; }
 .side .open > .within { display: block; }
 .side .lists { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--line); }
 .side .lists:empty { display: none; }
-.side .lists .entry { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .entry .text { flex: 1; min-width: 0; }
+.side .lists .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .many { flex: none; min-width: 1.6rem; padding: .06rem .42rem; border-radius: 1rem; background: var(--label); color: var(--on-label); font-size: .74rem; font-weight: 600; line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; }
 .side .entry:hover { background: var(--over); }
 .side .entry[aria-current] { background: var(--accent); color: var(--on-accent); }
 
@@ -154,8 +156,6 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .which a.quiet { font-size: .86em; }
 .asking .wrong, .which .wrong { color: var(--warm); }
 .asking .wrong:empty { display: none; }
-.entry .many { float: right; color: var(--quiet); font-size: .86em; font-variant-numeric: tabular-nums; }
-.entry[aria-current] .many { color: inherit; }
 
 /* What is known of someone or of an album: the text, and beside it the facts. */
 .known { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); align-items: start; gap: 1rem 2.6rem; margin-bottom: 1.8rem; }

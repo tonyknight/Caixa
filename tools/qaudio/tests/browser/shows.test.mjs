@@ -23,7 +23,7 @@ const visitShow = async () => {
 
 test("the left side, and the first page with what was begun", async () => {
   const page = await made.open();
-  assert.deepEqual(await texts(page, ".side .entry"), ["Home", "Shows", "Years", "Episodes", "Stations", "Playlists"]);
+  assert.deepEqual(await texts(page, ".side .entry .text"), ["Home", "Shows", "Years", "Episodes", "Stations", "Playlists"]);
   assert.deepEqual(await texts(page, ".middle h2"), ["Go on", "Shows"]);
   const on = page.getByRole("button", { name: /^Go on with .*, 1 min left$/ });
   await on.click();
