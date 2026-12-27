@@ -268,6 +268,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - All of it is kept by the fingerprint of the sound, in `listening.json` and `plays/`: a corrected tag, a moved file or a rebuilt database loses nothing.
 - **A song counts as played** when it was heard to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 100 for the first page. The service
   writes each into `plays/`.
+- **Top artists, albums and genres** on the first page go by plays: those of all songs, but not for a guest. Where fewer than ten of them were ever played, artists and genres go by how many songs they have,
+  and no albums are named. Shows and stations are treated as artists are.
 - **Stars** are given with the service: in a list, in the menu, with the keys 0 to 5, and for what plays. None given is 0, which also hides those a file has.
 - **An episode goes on** at the second where it was left, but for its first ten seconds. When all but its last minute, or its last 3 percent if that is less, was heard, it is marked as heard, and
   begins anew the next time. The mark can be set and taken away by hand. Heard again, an episode keeps its mark. Opened from a folder, the browser remembers all of this; the service writes it into

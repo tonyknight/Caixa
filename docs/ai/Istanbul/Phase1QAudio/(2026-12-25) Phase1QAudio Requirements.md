@@ -385,7 +385,10 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
   by any column.
 - **On the right:** the queue, which can be hidden: what comes next, moved and removed by hand or keys.
 - **Below, always there:** cover, title and artist, each a link; play, back, next; the place in the song; shuffle, repeat, volume.
-- **The first page:** what you were listening to, what is new in the vault, and the artists.
+- **The first page** is a dashboard (2026-12-27): the range of years, how often anything was played and what never was, when something was
+  last added, the kinds of files; what you were listening to; a bar for each year; top artists, albums and genres (shows, stations and
+  genres for spoken word), by plays where these are known, else by how many there are; the songs played most; then what is new, and
+  everyone. All of it leads to what it speaks of.
 - Any name, year or genre is a link to what shares it.
 
 ### R11. An artist, an album, a show

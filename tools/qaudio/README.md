@@ -122,6 +122,10 @@ qaudio history ~/Desktop/Library.xml --to ~/Audio/Music
 
 ## The player
 
+**The first page** sums the vault up: the range of its years, how often it was played and what never was, a bar for each year, the
+top artists, albums and genres, and the songs you played most. Each leads to what it speaks of. What you played lately, or can
+go on with, is there too.
+
 **On the left** are the ways in: artists, albums, songs, genres, decades, years, playlists; for spoken word, shows, years,
 episodes and stations. Beside each stands how many there are, and beside each playlist how many songs are on it. **A double click plays,** and what follows is what you were looking at. The dots beside anything, or a
 right click, have the rest: play next, play last, go to the album, about this song.

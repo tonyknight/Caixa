@@ -164,11 +164,15 @@
   // --- views ---
 
   const views = {
-    /** The first page: what was played lately, what is new, and everyone. */
+    /** The first page: the dashboard, and in it what one goes on with, or played lately; what is new, and everyone. */
     home(page, store) {
       const everyone = views.centre(page, store, {});
       const top = heading(store.said.title, null, ...holds(store));
-      return { ...everyone, title: "", blocks: [top, ...shelves(page, store).flatMap(([title, many, draw]) => line(page, title, many, draw)), make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
+      const some = shelves(page, store);
+      const first = some[0] && some[0][0] !== "New" ? some.splice(0, 1) : [];
+      const drawn = (all) => all.flatMap(([title, many, draw]) => line(page, title, many, draw));
+      const [figures, rest] = qaudio.dashboard(page, store);
+      return { ...everyone, title: "", blocks: [top, ...figures, ...drawn(first), ...rest, ...drawn(some), make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
     },
 
     /** Everyone in the centre: artists, or shows. */

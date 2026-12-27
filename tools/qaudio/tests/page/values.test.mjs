@@ -71,3 +71,42 @@ test("shows: by the year on the air, played lately, and new", () => {
   assert.deepEqual(Array.from(qaudio.arrived(store), name), ["Captain Nettle's Kitchen"]);
   assert.deepEqual(Array.from(store.episodes(store.centre[0]), (row) => store.title(row)), ["a", "b", "d"]);
 });
+
+test("those with the most: by plays where enough were played, else by how many there are", () => {
+  const some = (plays) => storeOf(
+    [
+      { title: "a", artist: "Ana", album: "One", genres: ["Folk", "Jazz"] },
+      { title: "b", artist: "Ana", album: "One", genres: ["Folk"] },
+      { title: "c", artist: "Ana", guests: ["Rui"], album: "Two", genres: ["Folk"] },
+      { title: "d", artist: "Rui", album: "Six", genres: ["Jazz"] },
+      { title: "e", artist: "Bo", genres: [] },
+    ],
+    {},
+    plays && { plays },
+  );
+  const said = (store, field, most) => {
+    const { by, all, top } = qaudio.top(store, field, most);
+    return [by, all, top.map(({ value, many }) => `${value} ${many}`)];
+  };
+  assert.deepEqual(said(some(), "artist"), ["count", 3, ["Ana 3", "Bo 1", "Rui 1"]]); // (a guest is no reason)
+  assert.deepEqual(said(some([1, 0, 1, 9, 0]), "artist"), ["count", 3, ["Ana 3", "Bo 1", "Rui 1"]]); // Bo was never played
+  assert.deepEqual(said(some([1, 0, 1, 9, 0]), "artist", 2), ["plays", 3, ["Rui 9", "Ana 2"]]);
+  assert.deepEqual(said(some([1, 0, 1, 9, 4]), "artist"), ["plays", 3, ["Rui 9", "Bo 4", "Ana 2"]]);
+  assert.deepEqual(said(some([1, 0, 1, 9, 0]), "genre"), ["plays", 2, ["Jazz 10", "Folk 2"]]);
+  assert.deepEqual(said(some([1, 0, 1, 9, 0]), "album"), ["plays", 3, ["Six 9", "One 1", "Two 1"]]);
+  assert.deepEqual(said(some(), "genre"), ["count", 2, ["Folk 3", "Jazz 2"]]);
+  assert.deepEqual(said(some(), "station"), ["count", 0, []]);
+});
+
+test("the years for a chart: ten beside each other, and wider steps where there are many", () => {
+  const years = (...all) => all.map(([value, count]) => ({ value: String(value), count }));
+  assert.equal(qaudio.spread(years([1976, 4], [1981, 1])), null); // too few for one
+  const { step, most, groups } = qaudio.spread(years([1976, 4], [1981, 7], [1998, 1]));
+  assert.deepEqual([step, most, groups.map(({ name, years, count }) => [name, years, count])], [1, 7, [["1970s", [1970, 1979], 4], ["1980s", [1980, 1989], 7], ["1990s", [1990, 1999], 1]]]);
+  assert.deepEqual(groups[0].bars.map(({ count }) => count), [0, 0, 0, 0, 0, 0, 4, 0, 0, 0]);
+  assert.deepEqual(groups[1].bars[1], { name: "1981", years: [1981, 1981], count: 7 });
+  const wide = qaudio.spread(years([1685, 2], [1689, 1], [1791, 3], [1976, 4]));
+  assert.deepEqual([wide.step, wide.groups.map(({ name }) => name)], [10, ["1600s", "1700s", "1800s", "1900s"]]);
+  assert.deepEqual(wide.groups[0].bars[8], { name: "1680s", years: [1680, 1689], count: 3 });
+  assert.equal(qaudio.spread(years([2, 1], [1791, 3], [1976, 4])).step, 100);
+});
