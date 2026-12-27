@@ -42,6 +42,7 @@ class Heard:
 class Report:
     measured: int = 0
     stopped: bool = False
+    waiting: int = 0  # for FFmpeg to be installed
 
 
 def level(blocks: Blocks) -> float | None:
@@ -109,7 +110,9 @@ def keep(
 ) -> Report:
     """Measure what is not measured. Stopped, the next time goes on with the album it was at."""
     report = Report()
-    wanted = waiting(vault) if ffmpeg.tool() else []
+    wanted = waiting(vault)
+    if not ffmpeg.tool():
+        report.waiting, wanted = len(wanted), []
     if not wanted:
         return report
     left = Counter(release for _number, _path, release in wanted if release is not None)

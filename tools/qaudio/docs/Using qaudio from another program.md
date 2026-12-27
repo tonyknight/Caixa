@@ -90,7 +90,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `use_in_place(root, purpose="music", …, **settings)` | what `qaudio import --in-place` does: a folder of audio becomes a vault where it lies, and nothing in it is touched | `Report` |
 | `scan(root, …)` | what `qaudio scan` does: brings the vault in step with its files | `Report` |
 | `rebuild(root, …)` | what `qaudio rebuild` does: makes a lost or broken database again | `Report` |
-| `measure(root, …)` | hears how loud everything is that was not heard yet, so that all play at an even volume. The command does it after each import, scan and rebuild; here it is a call of its own, and needs FFmpeg | `measured`, `stopped` |
+| `measure(root, …)` | hears how loud everything is that was not heard yet, so that all play at an even volume. The command does it after each import, scan and rebuild; here it is a call of its own, and needs FFmpeg | `measured`, `stopped`, and `waiting`: how many could not be heard as FFmpeg is not installed |
 | `look_up(root, again=False, …)` | what `qaudio lookup` does, which the command also does after each import, scan and rebuild: asks MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about those who are new. Only names, titles and numbers are sent. MusicBrainz is asked once a second. What is found comes onto the page meanwhile, about once a minute, and the vault is in use for that moment. With `look_up: off` in the vault's settings nobody is asked | `found`, `to_check`, `nobody`, `together` (several artists credited as one), `waiting`, `troubles`, `stopped` |
 | `history(root, file)` | what `qaudio history` does: takes over plays, stars and playlists from the file that Apple Music or iTunes exports | `songs`, `found`, `lost`, `there` |
 | `Server(root, port=None, read_only=False)` | what `qaudio serve` does, for a vault or a folder with several. Use it in a `with`, and call its `serve_forever()`; `address` is where the page is, and `shutdown()`, from another thread, ends it | |
@@ -149,7 +149,8 @@ program's own files do not.
 **What they give back:**
 
 - `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, …)`, where `outcome` is `transferred`, `skipped` or
-  `failed`; `of("failed")` gives those of one kind. Also `log`, `stopped` and `dry_run`.
+  `failed`; `of("failed")` gives those of one kind. A dry run also says whose each file is that would come (`by`, the artist or the show), and its
+  `album` and `year`; what no tag says is empty. Also `log`, `stopped` and `dry_run`.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`, `log`. It counts as false when nothing is
   different. Paths start from the vault.
 - `Copied`: `files` and `bytes`, all that comes; `needed` and `free`, the bytes of room it still takes and there are; `renamed`, when the folder was moved as one;

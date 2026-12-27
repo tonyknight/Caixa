@@ -21,6 +21,11 @@ _T = TypeVar("_T")
 PATIENCE = 10.0
 #: The types that come with qaudio, in Caixa's words. A vault may have one that a person described.
 TYPES = {"music": "music", "spoken": "spoken word"}
+#: And what is in one of these, as qaudio's own description of them has it.
+WORDS: dict[str, dict[str, tuple[str, str]]] = {
+    "music": {"centre": ("artist", "artists"), "recording": ("song", "songs")},
+    "spoken": {"centre": ("show", "shows"), "recording": ("episode", "episodes")},
+}
 #: Signs that one disk or another cannot have in a folder's name.
 _NOT_IN_NAMES = '/\\:*?"<>|'
 _LONGEST = 100
@@ -129,6 +134,6 @@ def wrong(name: str) -> Optional[str]:
 
 
 __all__ = [
-    "PATIENCE", "TYPES", "called", "fold", "holds", "kind", "listed", "plural", "qaudio_errors", "same", "songs", "when_free",
+    "PATIENCE", "TYPES", "WORDS", "called", "fold", "holds", "kind", "listed", "plural", "qaudio_errors", "same", "songs", "when_free",
     "wrong", "years",
 ]  # fmt: skip

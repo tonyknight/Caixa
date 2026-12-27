@@ -53,10 +53,12 @@ def test_taking_in(silent: None, own_family: Family, tmp_path: Path) -> None:
     root, told = tmp_path / "Radio", []
     said = commands.take_in(root, own_family.radio, purpose="spoken", dry_run=True)
     assert said.dry_run and len(said.of("transferred")) == 9 and not root.exists()
+    seen = {(one.by, one.year) for one in said.of("transferred")}
     said = commands.take_in(
         root, own_family.radio, purpose="spoken", language="pt", progress=lambda *how: told.append(how)
     )  # fmt: skip
     assert len(said.of("transferred")) == 9 and not said.stopped and said.log and said.log.is_file()
+    assert seen == {("".join(one.by), (one.date or "")[:4]) for one in commands.recordings(root)}
     assert {what for what, *_ in told} >= {"reading", "comparing", "copying"}
     assert all(0 < done <= total and isinstance(name, str) for _, total, done, name in told)
     assert "language: pt" in (root / ".qaudio/vault.yaml").read_text("utf-8")

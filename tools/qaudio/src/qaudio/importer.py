@@ -78,6 +78,10 @@ class Outcome:
     renamed: bool = False
     reason: str = ""
     sha256: str = ""
+    # What a dry run saw of a file that would come: whose it is (the artist, or the show), its album, and its year.
+    by: str = ""
+    album: str = ""
+    year: str = ""
 
 
 @dataclass
@@ -379,7 +383,13 @@ class _Import:
             )
             self.paths.add(place.casefold())
             how = "convert" if _converts(item) else action
-            self._tell([Outcome(item.path, "transferred", how, place, place != item.place)])
+            outcome = Outcome(item.path, "transferred", how, place, place != item.place)
+            if whose := item.tags.of(self.purpose.centre):
+                outcome.by = self.everyone.of(whose[0]).shown
+            if item.album is not None:
+                outcome.album = item.album.title
+            outcome.year = str(item.tags.values.get("cx_date") or "")[:4]
+            self._tell([outcome])
         for outcome, heard in self.duplicates:
             if heard in self.here:
                 outcome.reason = self.here[heard][1]

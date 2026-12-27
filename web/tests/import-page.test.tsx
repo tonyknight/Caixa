@@ -689,4 +689,37 @@ describe('importing audio', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/That is in this box already/)
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   })
+
+  it('asks of a plain folder whether it is music or spoken word, and a name only for a new vault', async () => {
+    const view = await renderWith(<ImportPage onShowJob={() => undefined} onShowPeople={() => undefined} />, (api) => {
+      api.collectorList = [AUDIO as never]
+      api.askReply = ok({
+        about: ['Old tapes: a folder that is not a qaudio vault yet.'],
+        options_schema: {
+          type: 'object' as const, required: ['into', 'name'],
+          properties: {
+            into: {
+              type: 'string' as const, title: 'Where it goes', enum: ['new:music', 'new:spoken', 'in:Music'],
+              'x-labels': { 'new:music': 'A new vault of music', 'new:spoken': 'A new vault of spoken word', 'in:Music': 'Music, the vault of music that the box has' },
+            },
+            name: { type: 'string' as const, title: 'The vault\u2019s name in the box', default: 'Old tapes', 'x-when': { option: 'into', is: ['new:music', 'new:spoken'] } },
+          },
+        },
+      })
+    })
+    await open('/tapes')
+    await view.flush()
+    const into = screen.getByLabelText('Where it goes') as HTMLSelectElement
+    expect(into.value).toBe('') // nothing is guessed
+    expect(screen.queryByLabelText(/name in the box/)).toBeNull()
+    click('Preview')
+    expect(screen.getByRole('alert').textContent).toMatch(/needs an answer/)
+    fireEvent.change(into, { target: { value: 'new:spoken' } })
+    expect((screen.getByLabelText(/name in the box/) as HTMLInputElement).value).toBe('Old tapes')
+    fireEvent.change(into, { target: { value: 'in:Music' } })
+    expect(screen.queryByLabelText(/name in the box/)).toBeNull()
+    click('Preview')
+    await view.flush()
+    expect(view.api.calls).toContainEqual(['preview', 'audio', '/tapes', { into: 'in:Music' }])
+  })
 })

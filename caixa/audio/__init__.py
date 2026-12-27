@@ -11,6 +11,7 @@ of the box (D3).
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Sequence
 
@@ -62,6 +63,40 @@ def there(box: "Box") -> bool:
     return bool(vaults(box))
 
 
+def drop_empty(folder: Path) -> bool:
+    """Take away a vault in which there is nothing: one that was made for files of which none came."""
+    from qaudio import commands
+
+    if commands.about(folder).recordings:
+        return False
+    page = commands.page(folder)
+    if [
+        one
+        for one in folder.iterdir()
+        if one.name != OWN and one != page and one.name != ".DS_Store"
+    ]:
+        return False
+    shutil.rmtree(folder)
+    return True
+
+
+def settle(box: "Box") -> None:
+    """The page above the vaults, which is there from the first one on (D1), and the README's paragraph. With the last
+    vault both go, and so does the folder when nothing else is in it."""
+    from qaudio import commands
+
+    folder = root(box)
+    if not folder.is_dir():
+        return
+    commands.page_above(folder)
+    if there(box):
+        tell_readme(box)
+        return
+    untell_readme(box)
+    if all(one.name == ".DS_Store" for one in folder.iterdir()):
+        shutil.rmtree(folder)
+
+
 def is_private(parts: Sequence[str]) -> bool:
     """Whether a path in the box, as its parts, is qaudio's own and nobody's to see: a vault's database, its settings
     and its logs."""
@@ -83,6 +118,6 @@ def untell_readme(box: "Box") -> None:
 
 
 __all__ = [
-    "FOLDER", "OPEN", "OPEN_ABOVE", "OWN", "README", "is_private", "is_vault", "root", "tell_readme", "there",
+    "FOLDER", "OPEN", "OPEN_ABOVE", "OWN", "README", "drop_empty", "is_private", "is_vault", "root", "settle", "tell_readme", "there",
     "untell_readme", "vaults", "within",
 ]  # fmt: skip
