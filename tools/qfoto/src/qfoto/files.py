@@ -30,3 +30,12 @@ def write_bytes(path: Path, content: bytes) -> bool:
 def write_text(path: Path, text: str) -> bool:
     """The same for text, in UTF-8."""
     return write_bytes(path, text.encode("utf-8"))
+
+
+def size_in_words(size: float) -> str:
+    """Bytes as a person says them."""
+    for unit in ("bytes", "KB", "MB"):
+        if size < 1000:
+            return f"{size:.0f} {unit}"
+        size /= 1000
+    return f"{size:,.1f} GB"

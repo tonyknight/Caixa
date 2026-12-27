@@ -14,10 +14,10 @@ On a Mac whose python3 is 3.15, tools/install.sh stops at 'Building wheel for pi
 
 ## Phase1-QfotoIntegration-b2: A qfoto library that is refused for want of room is not said to be recognised
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** medium
 - **Found:** 2026-12-25, Phase1-QfotoIntegration
-- **Fixed by:**
+- **Fixed by:** Phase1-QfotoIntegration, ticket 20261227-01-a-qfoto-library-that-is-refused-for-want-of-room
 
 Reported by the maintainer on 2026-12-25 with a library of 93 GB and 70 GB free. The preview says only 'These photos cannot be imported: There is not enough room for .../Photos: 93,341,084,539 bytes are needed and 70,639,931,392 are free.' The library was recognised (that check is only made for a whole library), but the reason comes before the words that say so, and nothing says that Move, on the same disk, needs no more room because the folder itself is renamed. Files: _preview_whole in caixa/collectors/photos.py, copy_library in tools/qfoto/src/qfoto/copying.py. Suggested fix: say first that the folder is a qfoto library, give the sizes in GB, and, when the library and the box are on one disk, name the Move option as the way that takes no more room; the start of the import has the same words.
 

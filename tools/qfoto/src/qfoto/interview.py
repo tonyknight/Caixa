@@ -14,6 +14,7 @@ from typing import Any
 from qfoto import cli, config, exiftool, index, intake
 from qfoto import source as sources
 from qfoto.errors import QfotoError
+from qfoto.files import size_in_words
 from qfoto.library import Library, has_files, language_found
 from qfoto.months import MONTHS
 
@@ -290,17 +291,9 @@ def _room(root: Path, found: sources.Found) -> None:
     while not place.exists():
         place = place.parent
     free = shutil.disk_usage(place).free
-    print(f"  Room:   about {_size(needed)} needed, {_size(free)} free")
+    print(f"  Room:   about {size_in_words(needed)} needed, {size_in_words(free)} free")
     if needed > free:
         print("          That may not be enough. What does not fit is left where it is.")
-
-
-def _size(size: float) -> str:
-    for unit in ("bytes", "KB", "MB"):
-        if size < 1000:
-            return f"{size:.0f} {unit}"
-        size /= 1000
-    return f"{size:,.1f} GB"
 
 
 def _try(root: Path, source: Path, move: bool, own: dict[str, Any]) -> None:

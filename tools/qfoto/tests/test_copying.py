@@ -180,11 +180,29 @@ def test_what_cannot_be_is_said_before_anything_begins(
             commands.copy_library(source, to)
     with pytest.raises(QfotoError, match="no qfoto library"):
         commands.copy_library(taken, tmp_path / "Photos")
-    Usage = namedtuple("Usage", "total used free")
-    monkeypatch.setattr(copying.shutil, "disk_usage", lambda _: Usage(1000, 999, 1))
-    with pytest.raises(QfotoError, match="room"):
-        commands.copy_library(source, tmp_path / "Photos")
     assert os.listdir(taken) == ["mine.jpg"] and not (tmp_path / "Photos").exists()
+
+
+def test_without_room_a_dry_run_says_how_much_there_is(
+    source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "Photos"
+    Usage = namedtuple("Usage", "total used free")
+    monkeypatch.setattr(copying.shutil, "disk_usage", lambda _: Usage(100_000, 97_000, 3_000))
+    said = commands.copy_library(source, root, dry_run=True)
+    assert said.needed == said.bytes > said.free == 3_000
+    moved = commands.copy_library(source, root, move=True, dry_run=True)
+    assert moved.renamed and moved.needed == 0 and moved.bytes == said.bytes
+    with pytest.raises(QfotoError, match=r"needs [\d.]+ (KB|MB), and .* has 3 KB free\. To move") as refused:
+        commands.copy_library(source, root)
+    assert "same disk" in str(refused.value)
+    monkeypatch.setattr(copying, "_same_disk", lambda *_: False)
+    for move in (False, True):
+        assert not commands.copy_library(source, root, move=move, dry_run=True).renamed
+        with pytest.raises(QfotoError, match="not enough room") as refused:
+            commands.copy_library(source, root, move=move)
+        assert "To move" not in str(refused.value)
+    assert not root.exists() and (source / "index.html").exists()
 
 
 @pytest.mark.parametrize("stopped", [False, True])

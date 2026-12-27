@@ -951,7 +951,9 @@ caixa import photos ~/Pictures/Holidays
 **A library you already made with qfoto.** Choose its folder. It is brought in **whole**: albums, smart
 albums, faces and maps with it, each file checked. That is for a box without photos. When the box has some
 already, the library's photos come in like those of any folder, and its albums do not: the preview says so.
-**So bring in the library first, and folders after it.**
+**So bring in the library first, and folders after it.** If the box's disk has too little room for a copy, the preview says how much it
+needs and how much is free. *Move the photos into the box* needs none when both are on the same disk, as the folder itself
+moves; the box then has the only copy.
 
 **The gallery.** *Photos* in the left bar, or `Photos/index.html`. From the folder you can browse, search, look at
 the map and open any photo. With `caixa serve` you can also make and change albums and smart albums. *&lsaquo; Your box*
