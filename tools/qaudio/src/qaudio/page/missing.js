@@ -27,6 +27,7 @@
     const what = state.sort === "text" ? "text" : "photo";
     const { words } = store.said;
     store.places ??= new Map(store.names.name.map((name, place) => [name, place]));
+    if (!store.missing.seen?.isConnected) for (const group of store.missing.photo) group.names = group.names.filter((name) => !store.names.picture.has(store.places.get(name))); // (who got one while the list is open stays where they are)
     const groups = store.missing[what].map((group) => ({ ...group, places: group.names.map((name) => store.places.get(name)).filter((place) => place !== undefined) })).filter(({ places }) => places.length);
     const without = (places) => (what === "photo" ? places.filter((place) => !store.names.picture.has(place)) : places).length; // (some got one meanwhile)
     const many = groups.reduce((all, { places }) => all + without(places), 0);
@@ -34,9 +35,11 @@
     const block = ({ why, title, about, places }) => [
       make("h2.with", {}, title, make("span.quiet", {}, qaudio.number(without(places)))),
       make("p.why", {}, about, why === "check" && [" ", make("a", { href: page.address(store, { view: "check" }) }, "Choose now")]),
-      qaudio.tiles(page, places.length, title, (k) => qaudio.person(page, store, places[k])),
+      qaudio.tiles(page, places.length, title, (k) => (what === "photo" ? qaudio.withPhoto(page, store, places[k], qaudio.person(page, store, places[k]), true) : qaudio.person(page, store, places[k]))),
     ];
     const none = make("div.nothing", {}, make("p", {}, `Every ${words.centre[0]} here has a ${what}.`));
-    return { title, blocks: [qaudio.heading(title, null, `${qaudio.count(many, words.centre)} without a ${what}`), qaudio.orders(page, store, state, ways), ...(groups.length ? groups.flatMap(block) : [none])] };
+    store.missing.seen = qaudio.heading(title, null, `${qaudio.count(many, words.centre)} without a ${what}`);
+    const drop = what === "photo" && groups.length > 0 && make("p.quiet.hint", {}, "To add one, drop a picture onto the ", words.centre[0], ", or choose a file with the button on it.");
+    return { title, blocks: [store.missing.seen, ...(drop ? [drop] : []), qaudio.orders(page, store, state, ways), ...(groups.length ? groups.flatMap(block) : [none])] };
   };
 })(typeof window === "undefined" ? globalThis : window);

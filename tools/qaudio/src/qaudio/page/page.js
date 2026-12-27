@@ -69,6 +69,7 @@
       });
       this.steps = root.history.state?.steps ?? 0;
       if (!root.history.state) root.history.replaceState({ steps: 0 }, "");
+      if (qaudio.served === "changes") qaudio.photoDrops(this);
       this.setVolume(this.volume);
       setInterval(() => this.player.playing && (this.bar.update(), this.listen()), 250);
       setInterval(() => this.player.playing && this.keepPlace(), 5000);

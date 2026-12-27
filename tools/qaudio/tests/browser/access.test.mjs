@@ -98,6 +98,7 @@ const VIEWS = {
   "a query that cannot be read": [MUSIC, async (page) => (await type(page, "year:x"), await page.keyboard.press("Enter"), page.locator(".search .wrong").waitFor())],
   "nothing found": [`${MUSIC}&q=zzzz`],
   "to check": [`${MUSIC}&view=check`, (page) => page.locator(".which").first().waitFor()],
+  "what is missing": [`${MUSIC}&view=missing`, (page) => page.locator(".giving").first().waitFor()],
   "everything about a song": [`${MUSIC}&view=songs`, async (page) => {
     await page.locator(".song[id] .length").nth(2).click({ button: "right" });
     await page.getByRole("menuitem", { name: /^About this/ }).click();

@@ -124,12 +124,21 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .about { display: flex; align-items: center; gap: 1.8rem; margin-bottom: 1.6rem; }
 .about .large { width: 13rem; flex: none; border-radius: 50%; box-shadow: 0 6px 22px var(--shade); }
 .about .square { border-radius: .8rem; }
+.giving { position: relative; }
+.about > .giving { flex: none; }
+.giving .give { position: absolute; transition: opacity .15s; }
+.giving .give.button { left: 50%; bottom: .5rem; transform: translateX(-50%); white-space: nowrap; font-size: .85rem; box-shadow: 0 1px 5px var(--shade); }
+.giving .give.round { right: .2rem; top: .2rem; background: var(--card); box-shadow: 0 1px 5px var(--shade); }
+.giving .give .icon { width: 1.15rem; height: 1.15rem; }
+@media (hover: hover) { .giving.has:not(:hover, :focus-within) .give { opacity: 0; } }
+.tile.dropping .picture, .giving.dropping .picture { outline: 3px solid var(--accent); outline-offset: 3px; }
 .about > div { min-width: 0; }
 .about h1 { font-size: 2.3rem; margin: .1rem 0 .3rem; overflow-wrap: anywhere; }
 .about .by { font-size: 1.1rem; margin-bottom: .2rem; }
 
 /* Who is meant: someone here, and those it could be. */
 .why { max-width: 46rem; margin: -.4rem 0 1.1rem; color: var(--quiet); }
+.hint { margin: -.6rem 0 1.4rem; }
 .to-check { display: grid; gap: 1.1rem; max-width: 52rem; }
 .which { padding: 1.1rem 1.3rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); }
 .which header { display: flex; align-items: center; gap: 1rem; }

@@ -24,8 +24,9 @@
       make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", disabled: !rows.length && !about.length, onclick: (event) => (rows.length ? page.menuFor(store, rows, event.currentTarget, { more: about }) : qaudio.menu(about, event.currentTarget)) }, icon("more")), more);
   }
 
-  /** What the menu offers beside, with the service: notes on someone, or on an album. */
-  const notes = (page, store, part, place) => (store.service ? [["Notes …", () => qaudio.note(page, store, part, place)]] : []);
+  /** What the menu offers beside, with the service: notes on someone, or on an album; and a photo of someone. */
+  const notes = (page, store, part, place) =>
+    store.service ? [["Notes …", () => qaudio.note(page, store, part, place)], ...(part === "names" ? [["Photo …", () => qaudio.choosePhoto(page, store, place)]] : [])] : [];
 
   // --- tiles ---
 
@@ -35,7 +36,7 @@
     const { name: names, albums, songs } = store.names;
     const recordings = (many) => qaudio.count(many, store.said.words.recording);
     const said = count ? recordings(count) : albums[name] ? qaudio.count(albums[name], ALBUMS) : recordings(songs[name]);
-    return tile(store.said.centre === "show" ? "" : ".person", page.address(store, { [store.said.centre]: names[name] }), store.portrait(name), names[name], said);
+    return qaudio.takesPhoto(store, name, tile(store.said.centre === "show" ? "" : ".person", page.address(store, { [store.said.centre]: names[name] }), store.portrait(name), names[name], said));
   }
 
   /** `said`: what stands beneath it; true for its artist. */
@@ -356,7 +357,7 @@
       const genres = qaudio.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
       const parts = store.whole ? qaudio.partsOf(store, name) : [];
       const kind = rows.length || albums.length || !parts.length ? capital(store.said.words.centre[0]) : qaudio.roleOf(parts[0].role);
-      const head = make("header.about", {}, store.portrait(name, ".large"), make("div", {},
+      const head = make("header.about", {}, qaudio.withPhoto(page, store, name, store.portrait(name, ".large")), make("div", {},
         make("p.quiet", {}, kind), make("h1", {}, title),
         make("p.quiet", {}, facts(albums.length && qaudio.count(albums.length, ALBUMS), ...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link(store, "genre", value)))),
@@ -382,7 +383,7 @@
       const span = years.length && [...new Set([years.reduce((a, b) => Math.min(a, b)), years.reduce((a, b) => Math.max(a, b))])].join("–");
       const genres = qaudio.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
       const actions = rows.length ? [store.speech ? goingOn(page, store, rows, notes(page, store, "names", name)) : { element: playing(page, store, rows, { menu: notes(page, store, "names", name) }) }] : [];
-      const head = make("header.about", {}, store.portrait(name, ".large.square"), make("div", {},
+      const head = make("header.about", {}, qaudio.withPhoto(page, store, name, store.portrait(name, ".large.square")), make("div", {},
         make("p.quiet", {}, capital(words.centre[0])), make("h1", {}, title),
         make("p.quiet", {}, facts(...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link(store, "genre", value)))),

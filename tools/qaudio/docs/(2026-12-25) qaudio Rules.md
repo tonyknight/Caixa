@@ -314,6 +314,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   same, the first is read, and the log names the other. One that cannot be read is named and left as it is.
 - **Pictures:** `artist.jpg` or `show.jpg` beside `about.md`, or `.png` or `.webp`. One that you put there is never replaced, and has no credit line of another. An album without a cover, in its files or
   beside them, gets one from the Cover Art Archive as `cover.jpg`. In `.qaudio/about/` a picture has the name of the text beside it.
+- **With the service a photo can be given on the page:** a picture file is dropped onto an artist or a show, or chosen with *Add a photo* or *Photo …* in the menu. It is written beside `about.md` as above,
+  counts as put there by you, and shows at once. A JPEG, a PNG or a WebP is kept as it is; a GIF, a TIFF or a BMP becomes a JPEG; what cannot be read as a picture, or has more than 20 MB, is refused, and
+  nothing is changed. When there is a photo already, the page asks first: the file of the one before is deleted.
 - **Without a picture** the page shows, for an artist, the cover of an album of theirs; without one, the cover of any recording they are on; and only then the first letters of the name.
 - **Templates** say what is in the files and where the page shows it. qaudio's own can be replaced by a vault's: `.qaudio/templates/artist.md`, `album.md`, `show.md`, and `artist.html`, `album.html`,
   `show.html`. In the Markdown ones `{born}` stands for a value: a field or a paragraph whose value is not known is left out, and so is a heading with nothing under it. A field without a place in the HTML
