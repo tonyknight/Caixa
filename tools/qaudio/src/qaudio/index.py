@@ -310,22 +310,23 @@ def _names(database: sqlite3.Connection) -> dict[str, Any]:
         )
     )
     rows = database.execute(
-        "SELECT name_id, name, sort_name, link FROM cx_name WHERE name_id IN (SELECT name_id FROM cx_credit JOIN cx_recording"
+        "SELECT name_id, name, sort_name, link, cover FROM cx_name WHERE name_id IN (SELECT name_id FROM cx_credit JOIN cx_recording"
         f" USING (recording_id) WHERE {SHOWN}) OR name_id IN (SELECT name_id FROM cx_release) ORDER BY name_id"
     ).fetchall()
     return {
         "ids": _runs(one for one, *_ in rows),
         "name": "\n".join(name for _, name, *_ in rows),
-        "sort": "\n".join("" if sort == name else sort for _, name, sort, _ in rows),
+        "sort": "\n".join("" if sort == name else sort for _, name, sort, *_ in rows),
         "songs": [songs.get(one, 0) for one, *_ in rows],
         "albums": [albums.get(one, 0) for one, *_ in rows],
-        "rank": _ranks(sort for _, _, sort, _ in rows),
-        "links": {one: some for one, _, _, link in rows if link and (some := _elsewhere(link))},
+        "rank": _ranks(sort for _, _, sort, *_ in rows),
+        "links": {one: some for one, _, _, link, _ in rows if link and (some := _elsewhere(link))},
         "pictures": dict(
             database.execute(
                 "SELECT name_id, picture FROM cx_portrait WHERE name_id AND picture IS NOT NULL ORDER BY 1"
             ).fetchall()
         ),
+        "stands": {one: cover for one, *_, cover in rows if cover},
     }
 
 

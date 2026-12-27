@@ -49,6 +49,27 @@ def link(kind: str, address: str) -> dict[str, Any]:
     return {"type": kind, "direction": "forward", "ended": False, "target-type": "url", "url": {"id": number(9, 1), "resource": address}}  # fmt: skip
 
 
+def sung(title: str, artists: list[Artist], records: list[dict[str, Any]]) -> dict[str, Any]:
+    """A recording, as a search answers: who it is by, and what it came out on. `by` of a record: who that is by, when they are others."""
+    credit = [{"name": one.name, "joinphrase": " & " if one is not artists[-1] else "",
+               "artist": {"id": one.id, "name": one.name, "aliases": [{"name": also} for also in one.also]}} for one in artists]  # fmt: skip
+    releases = []
+    for one in records:
+        by = one.pop("by", None)
+        group = {key: one[key] for key in ("id", "title", "primary-type")}
+        if one["secondary-types"]:
+            group["secondary-types"] = one["secondary-types"]
+        releases.append({
+            "id": number(8, len(releases)), "title": one["title"], "status": "Official", "date": one["first-release-date"],
+            "release-group": group, **({"artist-credit": [{"name": name, "artist": {"id": _number_of(name, artists), "name": name}} for name in by]} if by else {}),
+        })  # fmt: skip
+    return {"id": number(7, 1), "score": 100, "title": title, "artist-credit": credit, "releases": releases}  # fmt: skip
+
+
+def _number_of(name: str, artists: list[Artist]) -> str:
+    return next((one.id for one in artists if one.name == name), number(7, len(name)))
+
+
 @dataclass
 class Asked:
     at: float
@@ -63,6 +84,7 @@ class MadeUp:
 
     def __init__(self) -> None:
         self.artists: dict[str, Artist] = {}
+        self.songs: list[dict[str, Any]] = []  # recordings, made by `sung`
         self.moved: dict[str, str] = {}  # numbers that became another
         self.entities: dict[str, dict[str, Any]] = {}  # at Wikidata
         self.articles: dict[tuple[str, str], str] = {}  # by language and title
@@ -190,8 +212,19 @@ class MadeUp:
                 "offset": offset,
                 "artists": found[offset : offset + limit],
             }
+        text = r'"(?:[^"\\]|\\.)+"'
+        if what == ["recording"]:
+            asked = re.fullmatch(rf"artist:\(({text}(?: AND {text})*)\) AND recording:\(({text}(?: OR {text})*)\) AND status:official", given.pop("query"))  # fmt: skip
+            assert asked and not given
+            people, titles = ([_heard(one) for one in re.findall(text, part)] for part in asked.groups())  # fmt: skip
+            some = []
+            for one in self.songs:
+                credit = one["artist-credit"]
+                named = _heard(" ".join(f"{it['name']} {it['joinphrase']} {' '.join(also['name'] for also in it['artist']['aliases'])}" for it in credit))  # fmt: skip
+                if all(name in named for name in people) and any(title in _heard(one["title"]) for title in titles):  # fmt: skip
+                    some.append(one)
+            return 200, {"count": len(some), "offset": offset, "recordings": some[offset : offset + limit]}  # fmt: skip
         if what == ["release-group"] and "query" in given:
-            text = r'"(?:[^"\\]|\\.)+"'
             asked = re.fullmatch(rf"arid:\(([0-9a-f-]{{36}}(?: OR [0-9a-f-]{{36}})*)\) AND releasegroup:\(({text}(?: OR {text})*)\)", given.pop("query"))  # fmt: skip
             assert asked and not given
             titles = [_heard(one) for one in re.findall(text, asked[2])]

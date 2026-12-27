@@ -6,6 +6,7 @@
   const ROLES = ["artist", "guest", "composer", "show", "station", "host"]; // (as in qaudio's `index.py`)
   const OTHERS = ["album_artist", "lyricist", "arranger", "conductor", "performer", "remixer", "producer", "engineer", "cast", "writer", "director"];
   const MARK = 16;
+  const COMPILATION = /\bcompilation\b/; // among what the tags say an album is
 
   /** Different values, each kept once, across pieces that number them in their own ways. */
   class Values {
@@ -117,6 +118,7 @@
         count: ids.length, name, sort: said.sort.split("\n").map((sort, k) => sort || name[k]), songs: said.songs, albums: said.albums,
         rank: said.rank, ids, at, links: new Map(Object.entries(said.links).map(([id, links]) => [Number(id), links])),
         picture: new Map(Object.entries(said.pictures).map(([id, picture]) => [at(id), picture])),
+        stands: new Map(Object.entries(said.stands ?? {}).map(([id, cover]) => [at(id), cover])), // the cover of an album of theirs that is not here
       };
       this.keys = null;
     }
@@ -441,8 +443,9 @@
     }
 
     /** Someone has another picture, or albums of theirs have other covers: `covers`: [[an album's id, its cover] …]. */
-    setPictures(name, { picture, covers = [] }) {
+    setPictures(name, { picture, stands, covers = [] }) {
       if (picture) this.names.picture.set(name, picture);
+      if (stands) this.names.stands.set(name, stands);
       this.stands = undefined;
       const places = new Map(covers);
       if (places.size) this.albums.ids.forEach((id, place) => places.has(id) && (this.albums.cover[place] = places.get(id)));
@@ -466,12 +469,19 @@
       return qaudio.picture(cover && this.picture(cover, more ? "l" : "s"), this.names.name[name], more);
     }
 
-    /** The cover of an album of theirs, else of the first recording with one that they are on; "" without any. */
+    /** The cover of an album of theirs, here or looked up; else of a recording that they are on. Never that of a compilation;
+     * but one of their own songs alone will do for someone who has no other album. "" without any. */
     standsFor(name) {
-      const album = this.albums.by.of(name).find((one) => this.albums.cover[one]);
-      if (album !== undefined || !this.whole) return this.albums.cover[album] ?? "";
+      const { cover, kind, of } = this.albums;
+      const own = this.albums.by.of(name).filter((one) => cover[one]);
+      const album = own.find((one) => !COMPILATION.test(kind[one])) ?? own[0];
+      if (album !== undefined) return cover[album];
+      if (this.names.stands.has(name) || !this.whole) return this.names.stands.get(name) ?? "";
       this.stands ??= new Map(); // (some are on thousands without one)
-      if (!this.stands.has(name)) this.stands.set(name, this.cover(this.of(name).find((row) => this.cover(row))) ?? "");
+      if (!this.stands.has(name)) {
+        const fine = (row) => this.cover(row) && (this.album[row] < 0 || (of[this.album[row]] >= 0 && !COMPILATION.test(kind[this.album[row]])));
+        this.stands.set(name, this.cover(this.of(name).find(fine)) ?? "");
+      }
       return this.stands.get(name);
     }
 

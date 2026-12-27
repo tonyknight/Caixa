@@ -83,7 +83,8 @@ def test_nobody_is_guessed(made: MadeUp) -> None:
     # the one with more of them is it
     assert ask(made, wanted("Rui Prado", "Salt", "Greatest Hits"))["musicbrainz"]["id"] == OTHERS
     # a name that is only like it is nobody
-    assert ask(made, wanted("Ruy Prado", "Salt")) == {"state": "nobody"}
+    said = ask(made, wanted("Ruy Prado", "Salt"))
+    assert said["state"] == "nobody" and not said["records"]
 
 
 def namesakes(made: MadeUp, many: int) -> list[str]:

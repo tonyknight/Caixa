@@ -242,13 +242,12 @@ def _waiting(one: lookup.Wanted, said: dict[str, Any]) -> dict[str, Any]:
 def _found(vault: Vault, one: lookup.Wanted) -> dict[str, Any]:
     """What became of it, and the pictures that are here now."""
     said, ask = found.read(found.path(vault, one.kind, one.key)) or {}, vault.database.execute
-    done = said.get("state") in ("found", "nobody") and "left" not in said
-    [number] = ask("SELECT name_id FROM cx_name WHERE name = ?", (one.name,)).fetchone() or [
-        None
-    ]  # (now another name, perhaps)
+    done = said.get("state") in ("found", "nobody", "together") and "left" not in said
+    whose = ask("SELECT name_id, cover FROM cx_name WHERE name = ?", (one.name,)).fetchone()
+    number, stands = whose or (None, None)  # (now another name, perhaps)
     picture = ask("SELECT picture FROM cx_portrait WHERE name_id = ?", (number,)).fetchone()
     covers = ask("SELECT release_id, cover FROM cx_release WHERE name_id = ? AND cover IS NOT NULL", (number,)).fetchall()  # fmt: skip
-    return {"state": said["state"] if done else "waiting", "picture": picture and picture[0], "covers": covers}  # fmt: skip
+    return {"state": said["state"] if done else "waiting", "picture": picture and picture[0], "stands": stands, "covers": covers}  # fmt: skip
 
 
 def _files(root: Path) -> Seen:

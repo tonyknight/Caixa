@@ -23,7 +23,7 @@ with Vault.open(large_vault.build(Path(sys.argv[1]), 400, 60, 4)) as vault:
     for at, one in enumerate([one for one in wanted(vault) if one.kind == "artist"]):
         albums = {album.key: {"title": album.title} for album in one.albums}
         said = [{"state": "nobody"}, dict(ways), {"state": "check", "candidates": [{"id": "Q1", "name": one.name}]}][min(at, 2)]
-        found.write(vault, one, {**said, "albums": albums}, {})
+        found.write(vault, one, {**said, "albums": albums, "songs": one.songs, "records": []}, {})
     index.write(vault)
     root = vault.root
 cli.main(["serve", str(root), "--port", "0"])
@@ -54,6 +54,7 @@ test("those without a photo stand there with the reason, and a click leads to th
   // As everywhere, only what is on the screen is drawn; back from an artist, one is where one was.
   assert.ok((await page.locator(".tile").count()) < all);
   await page.locator(".middle").evaluate((middle) => middle.scrollTo(0, 700));
+  await page.waitForFunction(() => qaudio.page.top === 700); // (it has noticed)
   await page.locator(".tile").nth(8).evaluate((tile) => tile.click()); // (a click of the test's own would scroll)
   await page.locator("header.about").waitFor();
   await page.goBack();

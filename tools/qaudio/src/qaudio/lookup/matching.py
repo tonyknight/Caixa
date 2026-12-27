@@ -14,6 +14,9 @@ EDITION = re.compile(
     re.IGNORECASE,
 )
 SHORT = re.compile(r"\s+-\s+(single|ep)$", re.IGNORECASE)  # as Apple Music writes them
+MORE = re.compile(r"\s*[(\[][^()\[\]]*[)\]]$|\s+-\s+[^-]*\b(?:re-?master(?:ed)?|version|mix|edit|live)\b[^-]*$|\s+-\s+from\s.*$", re.IGNORECASE)  # fmt: skip
+BETWEEN = re.compile(r"\s*[&+,/;]\s*|\s+(?:and|with|feat|ft|featuring|vs|duet with)\b\.?\s*", re.IGNORECASE)  # fmt: skip
+LIKELY = 16  # letters of a title: a shorter one says less, and a longer one is written in more ways
 PAGE = re.compile(r"https?://(?:www\.|m\.)?(?:musicbrainz\.org/artist/(?P<number>[0-9a-fA-F-]{36})|wikidata\.org/wiki/(?P<entity>Q\d+))\b")  # fmt: skip
 
 
@@ -41,6 +44,8 @@ class Wanted:
     entity: str | None = None  # at Wikidata: chosen by the owner
     chosen: bool = False  # whether the owner said so
     albums: list[Here] = field(default_factory=list)
+    songs: list[str] = field(default_factory=list)  # titles of theirs, those that tell the most
+    few: bool = False  # nothing of their own here: only their songs can tell who they are
     years: tuple[int, int] | None = None  # of a show's episodes
     picture: str | None = None  # the one that is here
 
@@ -51,6 +56,37 @@ def bare(title: str) -> str:
     while title != before:
         before, title = title, SHORT.sub("", EDITION.sub("", title)) or title
     return title
+
+
+def song(title: str) -> str:
+    """A song's title without its guests, and without what says which recording of it this is."""
+    before = None
+    title = names.guests(title, title=True)[0]
+    while title != before:
+        before, title = title, MORE.sub("", title) or title
+    return title
+
+
+def choice(titles: Iterable[str], many: int) -> list[str]:
+    """So many of these titles of songs, each once: those that are likely to find the song, and only that one."""
+    some = {names.key(one): one for one in sorted(map(song, titles), reverse=True)}
+    some.pop("", None)
+    return sorted(some.values(), key=lambda one: (abs(len(one) - LIKELY), one))[:many]
+
+
+def together(name: str) -> list[str]:
+    """The names of those who are credited together, as in `Ana Reis & Rui Prado`; a name alone is one of one."""
+    return [bare for one in BETWEEN.split(name) if (bare := one.strip())]
+
+
+def same_act(wanted: Wanted, credit: Sequence[Mapping[str, Any]], said: str) -> bool:
+    """Whether those credited with a song, as `said`, are who is meant here."""
+    if names.key(said) in wanted.keys:
+        return True
+    if len(credit) == 1:
+        return same_name(wanted.keys, credit[0])
+    here = {names.key(one) for one in together(wanted.name)}
+    return here == {names.key(one["name"]) for one in credit}
 
 
 def same_name(keys: Collection[str], said: Mapping[str, Any]) -> bool:

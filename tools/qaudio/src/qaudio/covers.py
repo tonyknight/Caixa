@@ -246,7 +246,7 @@ def _tidy(vault: Vault, have: set[str]) -> None:
     used = {
         mark for (mark,) in vault.database.execute(
             "SELECT cover FROM cx_recording UNION SELECT cover_in_file FROM cx_recording UNION SELECT cover FROM cx_release"
-            " UNION SELECT cover FROM cx_picture UNION SELECT picture FROM cx_portrait"
+            " UNION SELECT cover FROM cx_picture UNION SELECT picture FROM cx_portrait UNION SELECT cover FROM cx_name"
         )
     }  # fmt: skip
     for mark in have - used:

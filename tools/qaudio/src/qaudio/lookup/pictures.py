@@ -1,10 +1,11 @@
 """Fetching the pictures of artists and shows, and covers for the albums that have none. They wait in
-`.qaudio/found/pictures/` until they are put in their place (`describe.py`)."""
+`.qaudio/found/pictures/` until they are put in their place (`describe.py`). There, too, is the cover of an album that stands
+for an artist who has neither a photo nor an album with a cover here."""
 
 from __future__ import annotations
 
 import hashlib
-from typing import Any
+from typing import Any, Sequence
 
 from qaudio.files import write_bytes
 from qaudio.lookup import found
@@ -29,6 +30,14 @@ def wanted(there: str | None, mine: dict[str, Any], which: str | None, again: bo
     return bool(mine.get("picture") == there and mine.get("which") != which)
 
 
+def has_any(one: Wanted, said: dict[str, Any] = {}) -> bool:
+    """Whether there is something to show for someone: a picture, or the cover of an album of theirs; here, or in what was
+    just fetched."""
+    fetched = [said.get("picture"), *(it.get("cover") for it in said.get("albums", {}).values())]
+    here = one.picture or any(album.cover for album in one.albums)
+    return bool(here or any(it and "waits" in it for it in fetched))
+
+
 def fetch(ask: Asker, vault: Vault, one: Wanted, said: dict[str, Any], before: dict[str, Any], again: bool = False) -> None:  # fmt: skip
     """The picture of who was found, and the covers of their albums. Which sources did not answer goes to `left`."""
     left = said.pop("left", [])
@@ -39,7 +48,8 @@ def fetch(ask: Asker, vault: Vault, one: Wanted, said: dict[str, Any], before: d
                 picture["waits"] = _keep(vault, content)
     except NoAnswer as error:
         left.append(error.source)
-    albums = [(album.cover, said["albums"].get(album.key, {}), before.get("albums", {}).get(album.key, {})) for album in one.albums]  # fmt: skip
+    covers = said.get("albums", {})
+    albums = [(album.cover, covers.get(album.key, {}), before.get("albums", {}).get(album.key, {})) for album in one.albums]  # fmt: skip
     if one.kind == "album":
         albums = [(one.picture, said, before)]
     try:
@@ -50,16 +60,32 @@ def fetch(ask: Asker, vault: Vault, one: Wanted, said: dict[str, Any], before: d
                 it["cover"] = _cover(ask, vault, number, {} if again else cover)
             elif number and cover.get("which") == number:
                 it["cover"] = cover
+        if said.get("records") and not left and not has_any(one, said):
+            _stand_in(ask, vault, said)
     except NoAnswer as error:
         left.append(error.source)
     if left:
         said["left"] = left
 
 
-def _cover(ask: Asker, vault: Vault, number: str | None, before: dict[str, Any]) -> dict[str, Any]:
+def _stand_in(ask: Asker, vault: Vault, said: dict[str, Any]) -> None:
+    """The cover of the first of someone's records that has one goes to `record`; an empty one: none has. It is asked once."""
+    if "record" in said:
+        return
+    for one in said["records"]:
+        cover = _cover(ask, vault, one["id"], {}, SIZES[-1:])
+        if "waits" in cover:
+            said["record"] = {"title": one["title"], "which": one["id"], "file": cover["waits"], "link": cover["link"]}  # fmt: skip
+            return
+    said["record"] = {}
+
+
+def _cover(
+    ask: Asker, vault: Vault, number: str | None, before: dict[str, Any], sizes: Sequence[str] = SIZES
+) -> dict[str, Any]:  # fmt: skip
     if before.get("which") == number and "waits" not in before:
         return before  # it was asked for: there is none
-    for size in SIZES:
+    for size in sizes:
         address = f"{ask.sources[COVERS].address}release-group/{number}/front-{size}"
         if (content := ask.fetch(COVERS, address)) and (file := _keep(vault, content)):
             return {"which": number, "waits": file, "link": f"https://musicbrainz.org/release-group/{number}/cover-art"}  # fmt: skip

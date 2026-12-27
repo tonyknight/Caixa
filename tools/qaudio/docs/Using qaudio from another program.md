@@ -91,7 +91,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `scan(root, …)` | what `qaudio scan` does: brings the vault in step with its files | `Report` |
 | `rebuild(root, …)` | what `qaudio rebuild` does: makes a lost or broken database again | `Report` |
 | `measure(root, …)` | hears how loud everything is that was not heard yet, so that all play at an even volume. The command does it after each import, scan and rebuild; here it is a call of its own, and needs FFmpeg | `measured`, `stopped` |
-| `look_up(root, again=False, …)` | what `qaudio lookup` does, which the command also does after each import, scan and rebuild: asks MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about those who are new. Only names, titles and numbers are sent. MusicBrainz is asked once a second. What is found comes onto the page meanwhile, about once a minute, and the vault is in use for that moment. With `look_up: off` in the vault's settings nobody is asked | `found`, `to_check`, `nobody`, `waiting`, `troubles`, `stopped` |
+| `look_up(root, again=False, …)` | what `qaudio lookup` does, which the command also does after each import, scan and rebuild: asks MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about those who are new. Only names, titles and numbers are sent. MusicBrainz is asked once a second. What is found comes onto the page meanwhile, about once a minute, and the vault is in use for that moment. With `look_up: off` in the vault's settings nobody is asked | `found`, `to_check`, `nobody`, `together` (several artists credited as one), `waiting`, `troubles`, `stopped` |
 | `history(root, file)` | what `qaudio history` does: takes over plays, stars and playlists from the file that Apple Music or iTunes exports | `songs`, `found`, `lost`, `there` |
 | `Server(root, port=None, read_only=False)` | what `qaudio serve` does, for a vault or a folder with several. Use it in a `with`, and call its `serve_forever()`; `address` is where the page is, and `shutdown()`, from another thread, ends it | |
 
@@ -152,7 +152,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 - `Missing`: `kind` and `name`, `recordings`, how many are theirs, and why there is no `photo` and no `text`; `None` when there is one. Why is
   one word: `check` (several have the name, or none of their albums is here: only a person can say), `left` (a source did not answer),
   `waiting` (not asked about yet), `off` (looking up is turned off), `none` (found, and there is none that is free), `nobody` (the source does
-  not know them), `few` (only on albums of others, and too few to ask), `gone` (it was taken away), `leave` (a person said that nobody is meant).
+  not know them), `few` (only on albums of others, and their songs do not tell who they are), `together` (several artists, credited as one), `gone` (it was taken away), `leave` (a person said that nobody is meant).
 - `Pair`: `one`, the name used more, `other`, and `uses`, how often each is used.
 
 **Errors.** `QaudioError` says in a sentence what a person can put right: a folder that is not there, a setting that does not exist, a link

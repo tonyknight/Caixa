@@ -75,10 +75,18 @@ test("without a picture of their own, a cover stands for someone", () => {
     { title: "Rain", artist: "Rui Prado", album: "Harbour Hits", of: null, cover: "bbbb" },
     { title: "Fog", artist: "Ana Reis", guests: ["Ines Lobo"], album: "Night Ferry", cover: "aaaa" },
     { title: "Rope", artist: "Tomas Vale", album: "Tides" },
-  ]);
+    { title: "Mist", artist: "Eva Sol", album: "Best of Eva Sol", release: "album; compilation", year: 1970, cover: "dddd" },
+    { title: "Mist", artist: "Eva Sol", album: "Early", year: 1980, cover: "eeee" },
+    { title: "Dew", artist: "Olle Brandt", guests: ["Noor Aziz"], album: "Best of Olle", release: "compilation", cover: "ffff" },
+    { title: "Reed", artist: "Mia Lund", album: "Harbour Hits", of: null, cover: "bbbb" },
+  ], { stands: { 8: "9999" } });
   const cover = (name) => some.standsFor(some.named(name));
   assert.equal(cover("Ana Reis"), "aaaa"); // of an album of theirs
-  assert.equal(cover("Rui Prado"), "bbbb"); // of an album of many artists
+  assert.equal(cover("Rui Prado"), ""); // only on an album of many artists
+  assert.equal(cover("Eva Sol"), "eeee"); // an album before a collection
+  assert.equal(cover("Olle Brandt"), "ffff"); // there is only a collection, and it is theirs alone
+  assert.equal(cover("Noor Aziz"), ""); // a guest, on a collection
+  assert.equal(cover("Mia Lund"), "9999"); // of an album of theirs that was looked up
   assert.equal(cover("Ines Lobo"), "aaaa"); // of one they are a guest on
   assert.equal(cover("Tomas Vale"), "");
   some.setPictures(some.named("Tomas Vale"), { covers: [[some.albums.ids[2], "cccc"]] });

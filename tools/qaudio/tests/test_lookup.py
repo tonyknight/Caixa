@@ -60,8 +60,9 @@ def test_who_is_asked_about(tmp_path: Path) -> None:
         tmp_path / "v", *guests, SALT, many, {**many, "ALBUM": "Quay", "MUSICBRAINZ_RELEASEGROUPID": group},
     ) as vault:  # fmt: skip
         everyone = {one.name: one for one in wanted(vault)}
-        # who has an album first, then who has a folder or ten recordings; the album of many by its number alone
-        assert list(everyone) == ["The Paper Lanterns", "Ana Reis", "Rui Prado", "Quay"]
+        # every artist, and who else has ten recordings; the album of many by its number alone
+        assert list(everyone) == ["The Paper Lanterns", "Ana Reis", "Inês Lobo", "Rui Prado", "Quay"]  # fmt: skip
+        assert [one.name for one in everyone.values() if one.few] == ["Inês Lobo"]
         lanterns, quay = everyone["The Paper Lanterns"], everyone["Quay"]
         assert [one.title for one in lanterns.albums] == [
             "Night Ferry"
@@ -179,8 +180,8 @@ def test_musicbrainz_is_asked_about_several_at_once(tmp_path: Path, made: MadeUp
     with vault_of(tmp_path / "v", *({"ARTIST": f"Somebody {one}"} for one in range(8))) as vault:
         began = time.monotonic()
         assert lookup.LookingUp(vault).finish().nobody == 8
-        assert time.monotonic() - began < 4
-    assert len({one.given["query"] for one in made.asked}) == len(made.asked) == 8
+        assert time.monotonic() - began < 8  # (for 16 answers)
+    assert len({(one.path, one.given["query"]) for one in made.asked}) == len(made.asked) == 16
 
 
 def test_it_can_be_stopped(tmp_path: Path, made: MadeUp) -> None:

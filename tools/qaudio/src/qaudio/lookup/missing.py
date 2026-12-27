@@ -7,11 +7,10 @@ from typing import Any
 
 from qaudio import answers
 from qaudio.lookup import found
-from qaudio.lookup.wanted import wanted
 from qaudio.vault import Vault
 
 # Why there is none, in the order in which something can be done about it. What each means in words is in `telling.py`.
-WHY = ("check", "left", "waiting", "off", "none", "nobody", "few", "gone", "leave")
+WHY = ("check", "left", "waiting", "off", "none", "nobody", "few", "together", "gone", "leave")
 OF_TEXTS = {"Wikidata", "Wikipedia"}  # the sources that a text needs
 OF_PHOTOS = OF_TEXTS | {"Wikimedia Commons", "pictures"}
 EVERYONE = """
@@ -38,7 +37,6 @@ class Missing:
 def missing(vault: Vault, owed: dict[tuple[str, str], bool]) -> list[Missing]:
     """All of them, by the alphabet. `owed`: who would be asked about now, by kind and key, and whether they are new."""
     kind = vault.purpose.centre
-    asked = {one.key for one in wanted(vault) if one.kind == kind}
     said_so = answers.read(vault.folder / answers.FILE)
     all = []
     for _number, name, key, many, photo, text in vault.database.execute(EVERYONE, {"centre": kind}):
@@ -46,8 +44,6 @@ def missing(vault: Vault, owed: dict[tuple[str, str], bool]) -> list[Missing]:
             continue
         if said_so.leaves(key):
             why = "leave", "leave"
-        elif key not in asked:
-            why = "few", "few"
         else:
             said = found.read(found.path(vault, kind, key))
             why = _why(vault, said, owed.get((kind, key)))
@@ -58,10 +54,13 @@ def missing(vault: Vault, owed: dict[tuple[str, str], bool]) -> list[Missing]:
 def _why(vault: Vault, said: dict[str, Any] | None, owed: bool | None) -> tuple[str, str]:
     """Why there is no photo, and why no text, of one who is looked up. `owed`: True when all is to be asked, False when
     only the texts and the picture are."""
+    if owed is None and said is None and vault.config.look_up:
+        return "few", "few"  # (not even a title is known, by which to ask)
     if owed or said is None:
         return ("waiting", "waiting") if vault.config.look_up else ("off", "off")
     if said["state"] != "found":
-        return said["state"], said["state"]
+        why = "few" if said.get("by") == "songs" else str(said["state"])
+        return why, why
     left, mine = set(said.get("left", [])), said.get("written") or {}
     photo = "left" if left & OF_PHOTOS else "gone" if "picture" in mine else "waiting" if owed is False else "none"  # fmt: skip
     text = "left" if left & OF_TEXTS else "none" if "text" not in said else "gone" if "fields" in mine else "waiting"  # fmt: skip

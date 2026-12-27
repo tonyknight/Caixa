@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Collection
+from typing import Any, Collection, Sequence
 from urllib.parse import quote
 
 from qaudio.lookup.asking import Asker
@@ -58,6 +58,15 @@ def whose(ask: Asker, numbers: Collection[str], titles: Collection[str]) -> dict
     return found
 
 
+def songs(ask: Asker, who: Sequence[str], titles: Sequence[str]) -> list[dict[str, Any]]:
+    """Recordings of songs with such titles by someone, or several together: whose they are, and what they came out on."""
+    asked = f"artist:({' AND '.join(map(_words, who))}) AND recording:({' OR '.join(map(_words, titles))}) AND status:official"  # fmt: skip
+    if not who or not titles or len(quote(asked)) > LONGEST:
+        return []
+    said = ask.json(SOURCE, "recording", query=asked, limit=PAGE, fmt="json")
+    return [plain_song(one) for one in (said or {}).get("recordings", [])]
+
+
 def album(ask: Asker, number: str) -> dict[str, Any] | None:
     said = ask.json(SOURCE, f"release-group/{number}", inc="url-rels genres", fmt="json")
     return None if said is None else plain_album(said)
@@ -105,6 +114,31 @@ def plain_album(said: dict[str, Any]) -> dict[str, Any]:
         "links": _links(said),
     }
     return {key: value for key, value in kept.items() if value}
+
+
+def plain_song(said: dict[str, Any]) -> dict[str, Any]:
+    """A recording: who is credited, all of them as one name (`as`), and the records it is on."""
+    credit = said.get("artist-credit") or []
+    records = []
+    for one in said.get("releases") or []:
+        if group := one.get("release-group"):
+            records.append({
+                "id": group["id"], "title": group.get("title") or one.get("title") or "", "type": group.get("primary-type"),
+                "kinds": group.get("secondary-types") or [], "date": one.get("date") or "",
+                "by": [it["artist"]["id"] for it in one.get("artist-credit") or [] if it.get("artist")],
+            })  # fmt: skip
+    return {
+        "title": said["title"],
+        "as": "".join(f"{one.get('name', '')}{one.get('joinphrase') or ''}" for one in credit),
+        "who": [_credited(one) for one in credit if one.get("artist")],
+        "records": records,
+    }
+
+
+def _credited(said: dict[str, Any]) -> dict[str, Any]:
+    it = said["artist"]
+    also = [it["name"], *(one["name"] for one in it.get("aliases") or [])]
+    return {"id": it["id"], "name": said.get("name") or it["name"], "also": also}
 
 
 def _genres(said: dict[str, Any]) -> list[str]:

@@ -11,7 +11,7 @@ from importlib import resources
 
 from qaudio.errors import QaudioError
 
-VERSION = 1
+VERSION = 2
 OLDEST_SQLITE = (3, 37, 0)  # STRICT tables
 
 

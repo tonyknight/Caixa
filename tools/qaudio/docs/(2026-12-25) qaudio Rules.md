@@ -277,19 +277,27 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 ## 14. Looking things up
 
 - **Who is asked:** MusicBrainz for facts, albums and pages elsewhere; Wikidata for which article and which picture belong to someone, and for shows; Wikipedia for the text; Wikimedia Commons for the
-  picture, who made it, and its licence. qaudio says that it is qaudio and where its code is. It sends names of artists and shows and the numbers these sources gave, and nothing about its user.
-- **About whom:** artists with an album or a song of their own here, and their albums; anyone else credited on ten recordings or more; albums of many artists whose tags have their MusicBrainz number. In
-  a vault for spoken word, the shows. Not those under `leave` in `names.yaml`.
+  picture, who made it, and its licence; the Cover Art Archive for covers. qaudio says that it is qaudio and where its code is. It sends names of artists and shows, titles of albums, those of up to three
+  songs of an artist, and the numbers these sources gave, and nothing about its user.
+- **About whom:** every artist here, and their albums; anyone else credited on ten recordings or more; albums of many artists whose tags have their MusicBrainz number. In a vault for spoken word, the
+  shows. Not those under `leave` in `names.yaml`.
 - **An artist is found** by the MusicBrainz number in the tags. Without one, by the name, capitals, accents and signs aside (section 6), also when it is one of their other names there: and then only when
   an album here is theirs. Of several with one name, it is the one that has all the albums here that any other has, and more. Titles of albums are compared as names are, and without what only says
   which edition it is: `(Remastered)`, `[Deluxe Edition]`, ` - Single`. When three or more have the name, MusicBrainz is asked at once which of them released albums with these titles; only when that
   does not tell are the albums of each looked at.
+- **Or by their songs.** For an artist without an album here, or when no album here tells who it is, MusicBrainz is asked in one question who recorded songs with these titles: up to three, those with about
+  sixteen letters first, and without guests and endings such as `(Live)` or ` - Remastered 2009`. Of several with one name it is, again, the one with all the songs that any other has, and more. Several who
+  are credited together, such as `Ana Reis & Rui Prado`, are found when those very names are credited with the song; they get the cover below, but no photo or text of one of them. An artist who is only on albums
+  of others, and whom the songs do not tell, stays without; they are not on the list to choose from. When other songs of theirs come, they are asked about again.
+- **A cover that stands for an artist** who has neither a photo nor an album with a cover here is looked up as well: that of an album of their own which one of these songs is on; or of any album of theirs, when
+  they were found by an album or a number. It is never that of a compilation, a soundtrack, or a record of others. An album goes before an EP, that before a single, one from a studio before one from a stage, and
+  the earliest of several; the first three are tried. It is in `.qaudio/found/pictures/`, and counts as no photo.
 - **An album is found** by its number in the tags, else by its title among the artist's own. When they used a title several times, by its year; else it is the one that is a plain album; else none.
 - **A show is found** when it has the same name at Wikidata, is a radio or podcast series there, and ran when the episodes here were heard, give or take a year; and when no other is all this too.
 - **Everyone else with a candidate of the same name is for the owner to choose:** `qaudio lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under
   `leave`. With the service the page has the same list, *To check*, as long as someone is on it; the one who is chosen there is looked up at once. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
 - **A picture** is the one that Wikidata names for them; else the one of their Wikipedia article, when it is free; else a logo that Wikidata has. The first of these that Wikimedia Commons has a licence for
-  is taken. Whoever has none, and was last asked about by a qaudio that knew fewer ways, is asked about once more, without MusicBrainz.
+  is taken. Whoever has none, and was last asked about by a qaudio that knew fewer ways, is asked about once more, without MusicBrainz when that knows nothing new.
 - **How often:** MusicBrainz once a second. While it takes long to answer, up to four questions wait for it, and still only one begins each second. Wikidata, Wikipedia and Wikimedia Commons are asked one
   question at a time, all three together, and no more than 170 a minute; pictures come two at a time. That is what Wikimedia asks of programs. A source that says how long to wait is waited for, up to two
   minutes; one that only says that it was too much, for five seconds and longer. One that fails three times in a row (MusicBrainz: four questions, three times; pictures: six of them), refuses, or cannot be
@@ -298,8 +306,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
   for the texts when the language of the settings is another, and for all with `qaudio lookup --again`.
 - **Who has no photo or no text, and why,** is what `qaudio lookup --missing` lists, and with the service *What's missing* on the page. Everyone is there once, with one reason: only you can say who is meant; a
-  source did not answer; nobody was asked about them yet, or looking up is turned off; they were found, and there is no free photo, or no article; the source does not know them; they were not looked up, as
-  they are only on albums of others; you took it away; you said that nobody is meant. A look-up ends with how many there are.
+  source did not answer; nobody was asked about them yet, or looking up is turned off; they were found, and there is no free photo, or no article; the source does not know them; they are only on albums of
+  others, and their songs do not tell who they are; they are several artists together; you took it away; you said that nobody is meant. A look-up ends with how many there are.
 - **Turned off** with `look_up: off` in `vault.yaml`: then nobody is asked anything.
 
 ## 15. Texts and pictures
@@ -317,7 +325,9 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **With the service a photo can be given on the page:** a picture file is dropped onto an artist or a show, or chosen with *Add a photo* or *Photo …* in the menu. It is written beside `about.md` as above,
   counts as put there by you, and shows at once. A JPEG, a PNG or a WebP is kept as it is; a GIF, a TIFF or a BMP becomes a JPEG; what cannot be read as a picture, or has more than 20 MB, is refused, and
   nothing is changed. When there is a photo already, the page asks first: the file of the one before is deleted.
-- **Without a picture** the page shows, for an artist, the cover of an album of theirs; without one, the cover of any recording they are on; and only then the first letters of the name.
+- **Without a picture** the page shows, for an artist, the cover of an album of theirs that is here; without one, that of an album of theirs that was looked up (section 14); then the cover of an album of
+  someone else that they are on; and only then the first letters of the name. Never that of a compilation: an album of many artists, or one that its tags call a compilation. Only a collection of an artist's own
+  songs stands for them, when no other album of theirs is here.
 - **Templates** say what is in the files and where the page shows it. qaudio's own can be replaced by a vault's: `.qaudio/templates/artist.md`, `album.md`, `show.md`, and `artist.html`, `album.html`,
   `show.html`. In the Markdown ones `{born}` stands for a value: a field or a paragraph whose value is not known is left out, and so is a heading with nothing under it. A field without a place in the HTML
   one is shown among the further facts.

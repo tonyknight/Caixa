@@ -30,7 +30,7 @@ export function reader(folder) {
 
 /** A store of songs given as `{ title, artist, guests, album, of, year, track, disc, date, genres, composer, show … }`,
  * with everyone else as `credits: [["Rui Prado", "performer", "trumpet"]]`; `listening`: a piece of that. */
-export function storeOf(songs, more = {}, listening = null) {
+export function storeOf(songs, { stands = {}, ...more } = {}, listening = null) {
   const qaudio = load("core", "store");
   const names = [];
   const albums = [];
@@ -54,7 +54,7 @@ export function storeOf(songs, more = {}, listening = null) {
     if (song.album) {
       const of = song.of === undefined ? nameId(list(song.artist)[0]) : song.of === null ? 0 : nameId(song.of);
       album = albums.findIndex((one) => one.title === song.album && one.of === of) + 1;
-      if (!album) album = albums.push({ title: song.album, of, year: song.year ?? 0, cover: song.cover, discs: song.discs ?? 1, loud: song.albumLoud ?? 0 });
+      if (!album) album = albums.push({ title: song.album, of, year: song.year ?? 0, cover: song.cover, kind: song.release, discs: song.discs ?? 1, loud: song.albumLoud ?? 0 });
     }
     piece.album.push(album);
     piece.title.push(song.title);
@@ -74,13 +74,14 @@ export function storeOf(songs, more = {}, listening = null) {
   for (const name of ["title", "text", "file"]) piece[name] = piece[name].join("\n");
   const store = new qaudio.Store({ count: songs.length, centre: "artist", ...more });
   const ofName = (id, what) => songs.filter((song) => list(song[what]).some((name) => nameId(name) === id)).length;
-  store.setNames({ ids: names.length ? [1, names.length] : [], name: names.join("\n"), sort: names.map(() => "").join("\n"), rank: rank(names), links: {}, pictures: {},
+  store.setNames({ ids: names.length ? [1, names.length] : [], name: names.join("\n"), sort: names.map(() => "").join("\n"), rank: rank(names), links: {}, pictures: {}, stands,
     songs: names.map((_, k) => ofName(k + 1, "artist") + ofName(k + 1, "show")), albums: names.map((_, k) => albums.filter((one) => one.of === k + 1).length) });
   const titles = albums.map((one) => one.title);
+  const kinds = [...new Set(albums.map((one) => one.kind).filter(Boolean))];
   const covers = albums.map((one) => one.cover ?? "");
   store.setAlbums({ ids: albums.length ? [1, albums.length] : [], title: titles.join("\n"), rank: rank(titles), of: albums.map((one) => one.of), year: albums.map((one) => one.year),
     cover: covers.map((cover, k) => (cover ? k : -1)), covers, discs: albums.map((one) => one.discs), folder: titles.join("\n"), loud: albums.map((one) => 10 * one.loud),
-    kind: albums.map(() => -1), kinds: [] });
+    kind: albums.map((one) => (one.kind ? kinds.indexOf(one.kind) : -1)), kinds });
   store.add(piece);
   if (others.who.length) store.addCredits(0, others);
   if (listening) store.addListening(0, listening);

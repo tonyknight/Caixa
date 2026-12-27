@@ -145,10 +145,12 @@ Not at all:
   Archive for a cover neither the file nor its folder has. All are asked through the interfaces they offer to programs. qaudio
   names itself and its repository when it asks, as they require, and nothing about the person using it.
 - **D24. By itself, after an import or a scan, for what is new;** `look_up: off` in the settings, or the menu, ends it.
-  Looked up are artists and shows that have a folder, their albums, and anyone else credited on ten or more recordings.
+  Looked up are all artists and shows, their albums, and anyone else credited on ten or more recordings (every artist since
+  2026-12-27; before, those with a folder).
 - **D25. The right one, or none.** A MusicBrainz number in the tags decides. Without it, the name must be the same and at
-  least one album in the vault must be theirs. Everything else is put on the list *To check*, with the candidates, and is
-  written only when the owner has chosen.
+  least one album in the vault must be theirs; or, when no album tells, songs in the vault (since 2026-12-27). Everything else is
+  put on the list *To check*, with the candidates, and is written only when the owner has chosen; but not those who are only
+  on albums of others.
 - **D26. One Markdown file for each,** `about.md`: facts in fields at the top, then the text, then `Notes`. It stands in the
   artist's, show's or album's folder, with `artist.jpg` or `show.jpg`, and `cover.jpg`. For someone without a folder, and in
   a folder used where it lies (D10), it is in `.qaudio/about/`. A scan reads such a file wherever it is: what it is about is
@@ -352,7 +354,7 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 
 - The cover in the file, else `cover`, `folder` or `front` beside it, else a looked-up one; two sizes, each different picture kept once.
 - An artist's picture is `artist.jpg`: looked up, or put there by the owner, whose own is never replaced. Without one: the covers of
-  their albums.
+  their albums, here or looked up, never that of a compilation (R9).
 
 ### R8. Keeping in step
 
@@ -371,7 +373,8 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
   can be done (agreed on 2026-12-27).
 - Text comes in the language of the settings, else in English.
 - A picture comes from Wikidata, else from the Wikipedia article, when it is free and its licence is known. Without one, a cover of theirs
-  stands for an artist, else that of any recording they are on, and only then two letters (agreed on 2026-12-27).
+  stands for an artist: of an album here, else of one that was looked up by their songs, else of someone else's album that they are on; and
+  only then two letters. Never the cover of a compilation (asked for on 2026-12-27).
 
 ### R10. The page
 
