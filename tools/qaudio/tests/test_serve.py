@@ -18,7 +18,7 @@ import pytest
 from audio_family import Family
 from made_up_client import Client, serving
 
-from qaudio import cli, importer, index, scan, serve
+from qaudio import cli, commands, importer, index, scan, serve
 from qaudio.errors import QaudioError
 from qaudio.sound import media
 from qaudio.vault import Vault
@@ -395,3 +395,29 @@ def test_the_command(root: Path, tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert "Stopped" in out
     assert cli.main(["serve", str(tmp_path / "nowhere")]) == 2
     assert "There is no folder" in capsys.readouterr().err
+
+
+def test_the_player_for_a_server_of_ones_own(around: Path, root: Path) -> None:
+    """The same page and policy as here, at any address; and what is done in it is kept."""
+    at, address = quote(MUSIC, safe=""), "http://127.0.0.1:9/of/mine/"
+    player = commands.Player()
+    above, own = player.page(around, address), player.page(root, f"{address}{at}/")
+    with serving(around) as client:
+        for path, page in (("/", above), (f"/{at}/", own)):
+            _, headers, body = client.ask(path)
+            assert page and page.body == body and page.file == "index.html"
+            assert page.policy == headers["content-security-policy"].replace(
+                f"http://{client.host}/", address
+            )
+    assert player.page(around / "nothing", address) is None
+    mark = commands.recordings(root)[0].fingerprint[:16]
+    asked = b'{"stars": {"%s": ["2026-12-20T10:00:00.000Z", 3]}}' % mark.encode()
+    assert commands.Player(read_only=True).change(root, asked)[0] == 403
+    assert commands.recordings(root)[0].stars is None
+    assert player.change(root, asked)[0] == 200 and commands.recordings(root)[0].stars == 3
+    assert player.change(root, b" " * (commands.LARGEST_CHANGE + 1))[0] == 413
+    assert player.change(around, asked)[0] == 404
+    reader = commands.Player(read_only=True).page(around, address)
+    assert (
+        reader and b'content="read-only"' in reader.body and set(commands.OPEN) == set(serve.OPEN)
+    )

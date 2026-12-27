@@ -31,7 +31,7 @@ import traceback
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Sequence, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional, Sequence, TypeVar, Union
 from urllib.parse import urlparse
 
 from chattr.pages import templates_fingerprint
@@ -40,6 +40,7 @@ from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
 from caixa import apple_intelligence, audio, photos, requirements, session_log, settings, summaries, translation, undo
+from caixa.audio import player as audio_player
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Asks, Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
@@ -60,6 +61,9 @@ from caixa.mail import write as mail_write
 from caixa.identities.names import PHOTOS
 from caixa.photos import people as people_in_photos
 from caixa.state import State
+
+if TYPE_CHECKING:
+    from qaudio.commands import Page, Player
 
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
@@ -288,6 +292,7 @@ class Service:
         self._finished: dict[int, threading.Event] = {}
         self._lock = threading.Lock()
         self._albums = threading.Lock()  # one change of the photos' albums at a time
+        self._player: Optional["Player"] = None  # qaudio's side of the player, once it is asked for
         self._previews: dict[str, threading.Event] = {}  # previews being watched, by token
         if box is not None:
             self.box_open(str(box))
@@ -649,6 +654,9 @@ class Service:
             raise ServiceError("not_found", f"'{path}' is not a file.")
         info = file.stat()
         mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        inside = file.relative_to(self._require_box().root.resolve()).parts
+        if inside[0] == audio.FOLDER and len(inside) > 2:  # (computers name the types of audio each in their way)
+            mime = audio_player.media_type(file) or mime
         return {
             "path": file.relative_to(self._require_box().root.resolve()).as_posix(),
             "name": file.name,
@@ -671,6 +679,25 @@ class Service:
 
         with self._albums:  # one at a time: qfoto takes a library for itself while it changes it
             status, said = commands.change_albums(photos.root(box), json.dumps(asked).encode("utf-8"))
+        return {"status": status, "answer": said}
+
+    def player_page(self, file: Path, address: str) -> Optional["Page"]:
+        """The page of the audio player, when `file` is that, for a box that is served at `address`."""
+        return None if self.box is None else audio_player.page(self._players(), self.box, file, address)
+
+    def _players(self) -> Optional["Player"]:
+        with self._lock:
+            if self._player is None:
+                self._player = audio_player.make(self.read_only)
+            return self._player
+
+    @method("audio.change", write=True)
+    def audio_change(self, vault: str, asked: Any) -> dict[str, Any]:
+        """Keep what a person did in the player, in this vault: stars, plays, playlists, photos and notes, and who
+        is meant. qaudio does it (D21). Gives what the player is to be answered with: a status, and what it says."""
+        requirements.check("keep what you do in the player", ["qaudio"])
+        body = asked if isinstance(asked, bytes) else json.dumps(asked).encode("utf-8")
+        status, said = audio_player.change(self._players(), self._require_box(), vault, body)
         return {"status": status, "answer": said}
 
     @method("photos.faces")
