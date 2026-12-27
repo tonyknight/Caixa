@@ -29,3 +29,21 @@ Reported by the maintainer on 2026-12-25 with a library of 93 GB and 70 GB free.
 - **Fixed by:** Phase1QAudio, ticket 20261226-01-look-ups-ask-musicbrainz-less-often-than-it-allows
 
 Reported by the maintainer on 2026-12-26 with a vault of over 700 artists: the look-up is very slow and the computer idles. MusicBrainz allows one question a second for each address (https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting), so its part cannot use more processors. But qaudio waits for each answer before it asks the next, so slow answers slow it down further. Measured with made-up answers of 2 seconds: one question each 2.0 s, 6 s an artist, 70 minutes for 700; with four under way at once and still at least 1.05 s between their starts: 38 minutes. And an artist whose name others have too costs a question or more for each of them (4 of one name: 6 questions in place of 3). Files: tools/qaudio/src/qaudio/lookup/asking.py (at_once=1 for MusicBrainz), lookup/__init__.py (one thread asks it), lookup/who.py. Suggested fix: several questions to MusicBrainz under way at once, their starts still 1.05 s apart; for a name that several have, one search with the titles of the albums here in place of reading every candidate's albums; and texts and pictures put on the page while it goes on, not only at its end.
+
+## Phase1QAudio-b2: Pictures are fetched three at a time, and Wikimedia allows two
+
+- **Status:** fixed
+- **Severity:** medium
+- **Found:** 2026-12-27, Phase1QAudio
+- **Fixed by:** Phase1QAudio, ticket 20261227-01-pictures-are-fetched-three-at-a-time-and
+
+Found on 2026-12-27 while looking into the maintainer's report that most artists have no photo. Wikimedia's robot policy allows two downloads at once from upload.wikimedia.org and 25 Mbit/s in all, and one question at a time to its wikis (https://wikitech.wikimedia.org/wiki/Robot_policy, read through a search only); it answers 429 beyond that. qaudio fetches pictures three at a time and asks each wiki three questions at a time. After three failures in a row the pictures are left alone until the next run, so a short refusal can leave hundreds of artists without one. Whether this happened in the maintainer's run is not known. Files: tools/qaudio/src/qaudio/lookup/asking.py. Suggested fix: two at once for pictures, one for each wiki, and more patience before pictures are given up.
+
+## Phase1QAudio-b3: After a look-up nothing says who is missing something, and why
+
+- **Status:** fixed
+- **Severity:** medium
+- **Found:** 2026-12-27, Phase1QAudio
+- **Fixed by:** Phase1QAudio, ticket 20261227-02-after-a-look-up-nothing-says-who-is-missing
+
+Reported by the maintainer on 2026-12-27 after a whole look-up of over 700 artists: there are no details on what it missed or why, and most artists have no photo. The end of the look-up gives numbers only. Tried on a made-up vault, an artist shows two letters because: they only have songs on albums of many artists and fewer than ten, so they are never asked about; they have single songs and no album, so they wait on To check even when MusicBrainz knows one of that name only; no album here is theirs there; MusicBrainz does not know them; it has no link to Wikidata; Wikidata has no picture; or the pictures were refused. Files: tools/qaudio/src/qaudio/telling.py, lookup/__init__.py, lookup/wanted.py, lookup/who.py. Suggested fix: a list of who has no photo or text, with the reason and what to do, on the page and by the command.

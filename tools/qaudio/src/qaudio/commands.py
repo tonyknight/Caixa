@@ -26,6 +26,7 @@ from qaudio import rebuild as rebuilding
 from qaudio.answers import Back
 from qaudio.bring import Pair
 from qaudio.errors import Busy, QaudioError
+from qaudio.lookup import Missing
 from qaudio.pages import page
 from qaudio.purposes import NAMES as PURPOSES
 from qaudio.reading import Cancelled, Progress, never
@@ -182,6 +183,12 @@ def to_check(root: Path | str) -> list[Unsure]:
     """Those of whom only the owner can say who they are."""
     with Vault.open(root, read_only=True) as vault:
         return [Unsure(one.kind, one.name, tuple(said["candidates"])) for one, said in lookup.to_check(vault)]  # fmt: skip
+
+
+def missing(root: Path | str) -> list[Missing]:
+    """Those without a photo or without a text, by the alphabet, and why."""
+    with Vault.open(root, read_only=True) as vault:
+        return lookup.missing(vault)
 
 
 def choose(root: Path | str, name: str, who: str | None) -> None:
@@ -373,7 +380,7 @@ def _cover(mark: str | None) -> str | None:
 
 
 __all__ = [
-    "About", "Back", "Busy", "Import", "Pair", "QaudioError", "Recording", "Server", "Someone", "Unsure",
-    "about", "choose", "different", "everyone", "history", "imports", "look_up", "measure", "page", "probable", "rebuild",
+    "About", "Back", "Busy", "Import", "Missing", "Pair", "QaudioError", "Recording", "Server", "Someone", "Unsure",
+    "about", "choose", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "probable", "rebuild",
     "recordings", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
 ]  # fmt: skip

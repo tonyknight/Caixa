@@ -26,6 +26,7 @@ from qaudio.vault import Vault
 
 SIZES = {"s": 320, "l": 1000}  # pixels on the longer side
 PIECE = 8  # pictures a worker makes at a time
+BROWSERS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}  # what all of them show
 Pictures = Mapping[str, Path]  # by the folder, from the vault: the picture in it
 _Known = tuple[str, int, str, str | None]  # a picture's path, size and time, and its name
 
@@ -297,6 +298,24 @@ def put(picture: bytes, to: Path) -> str | None:
         image.save(out, "JPEG", quality=85, optimize=True)
         write_bytes(to / f"{name}-{size}.jpg", out.getvalue())
     return name
+
+
+def given(content: bytes) -> tuple[bytes, str] | None:
+    """A picture that a person gives, and the ending of its file: as it is when every browser shows it, else as a JPEG.
+    None: it cannot be read as one."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            image: Image.Image = Image.open(io.BytesIO(content))
+            image.load()  # (all of it: a file may be cut off)
+            if ending := BROWSERS.get(image.format or ""):
+                return content, ending
+            image = _plain(ImageOps.exif_transpose(image))
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=92)
+    return out.getvalue(), ".jpg"
 
 
 def _plain(image: Image.Image) -> Image.Image:

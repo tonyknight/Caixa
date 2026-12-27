@@ -132,6 +132,11 @@ def parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="choose who is meant, where only you can say"
     )
     which.add_argument(
+        "--missing",
+        action="store_true",
+        help="list who has no photo or no text, and why; nothing is asked",
+    )
+    which.add_argument(
         "--again", action="store_true", help="ask about everyone anew; what you wrote is kept"
     )
     _workers(finding)
@@ -386,6 +391,9 @@ def _lookup(chosen: argparse.Namespace) -> int:
 
 
 def _looked_up(vault: Vault, chosen: argparse.Namespace) -> int:
+    if chosen.missing:
+        print(telling.missing(lookup.missing(vault), vault))
+        return 0
     if not vault.config.look_up:
         raise QaudioError(
             f"Looking up is turned off for this vault: `look_up: off` in {vault.folder / 'vault.yaml'}."
@@ -444,7 +452,7 @@ def _announce(looking: lookup.LookingUp) -> None:
         )
     if many > 40:
         print(
-            f"This takes about {many * 3 // 60:,} minutes or more, as MusicBrainz allows one question a second. What is found comes onto the"
+            f"This takes about {telling.count(max(1, looking.seconds // 60), ('minute', 'minutes'))} or more, as the sources allow few questions a second. What is found comes onto the"
             " page meanwhile: load it again to see it. You can listen, or stop this with Ctrl-C: the next import or scan goes on."
         )
 

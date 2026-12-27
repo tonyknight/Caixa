@@ -24,8 +24,9 @@
       make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", disabled: !rows.length && !about.length, onclick: (event) => (rows.length ? page.menuFor(store, rows, event.currentTarget, { more: about }) : qaudio.menu(about, event.currentTarget)) }, icon("more")), more);
   }
 
-  /** What the menu offers beside, with the service: notes on someone, or on an album. */
-  const notes = (page, store, part, place) => (store.service ? [["Notes …", () => qaudio.note(page, store, part, place)]] : []);
+  /** What the menu offers beside, with the service: notes on someone, or on an album; and a photo of someone. */
+  const notes = (page, store, part, place) =>
+    store.service ? [["Notes …", () => qaudio.note(page, store, part, place)], ...(part === "names" ? [["Photo …", () => qaudio.choosePhoto(page, store, place)]] : [])] : [];
 
   // --- tiles ---
 
@@ -35,7 +36,7 @@
     const { name: names, albums, songs } = store.names;
     const recordings = (many) => qaudio.count(many, store.said.words.recording);
     const said = count ? recordings(count) : albums[name] ? qaudio.count(albums[name], ALBUMS) : recordings(songs[name]);
-    return tile(store.said.centre === "show" ? "" : ".person", page.address(store, { [store.said.centre]: names[name] }), store.portrait(name), names[name], said);
+    return qaudio.takesPhoto(store, name, tile(store.said.centre === "show" ? "" : ".person", page.address(store, { [store.said.centre]: names[name] }), store.portrait(name), names[name], said));
   }
 
   /** `said`: what stands beneath it; true for its artist. */
@@ -356,7 +357,7 @@
       const genres = qaudio.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
       const parts = store.whole ? qaudio.partsOf(store, name) : [];
       const kind = rows.length || albums.length || !parts.length ? capital(store.said.words.centre[0]) : qaudio.roleOf(parts[0].role);
-      const head = make("header.about", {}, store.portrait(name, ".large"), make("div", {},
+      const head = make("header.about", {}, qaudio.withPhoto(page, store, name, store.portrait(name, ".large")), make("div", {},
         make("p.quiet", {}, kind), make("h1", {}, title),
         make("p.quiet", {}, facts(albums.length && qaudio.count(albums.length, ALBUMS), ...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link(store, "genre", value)))),
@@ -382,7 +383,7 @@
       const span = years.length && [...new Set([years.reduce((a, b) => Math.min(a, b)), years.reduce((a, b) => Math.max(a, b))])].join("–");
       const genres = qaudio.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
       const actions = rows.length ? [store.speech ? goingOn(page, store, rows, notes(page, store, "names", name)) : { element: playing(page, store, rows, { menu: notes(page, store, "names", name) }) }] : [];
-      const head = make("header.about", {}, store.portrait(name, ".large.square"), make("div", {},
+      const head = make("header.about", {}, qaudio.withPhoto(page, store, name, store.portrait(name, ".large.square")), make("div", {},
         make("p.quiet", {}, capital(words.centre[0])), make("h1", {}, title),
         make("p.quiet", {}, facts(...(songs(store, rows) || []), span)),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.link(store, "genre", value)))),
@@ -510,7 +511,7 @@
     return make("nav.years", { "aria-label": "Years" }, link(decades[at - 1]), link(decades[at], kind === "Decade"), within.map((one) => link(one, kind === "Year" && Number(one.value) === year)), link(decades[at + 1]));
   }
 
-  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists, check: qaudio.checking });
+  const named = ({ centre, words }) => ({ home: views.home, [`${centre}s`]: views.centre, albums: views.albums, [words.recording[1]]: views.songs, genres: views.genres, decades: views.decades, stations: views.stations, years: views.years, playlists: views.playlists, check: qaudio.checking, missing: qaudio.missing });
 
   /** What stands there when a query cannot be read. */
   function misread(error) {
@@ -536,7 +537,7 @@
     return views.home(page, store);
   };
 
-  Object.assign(qaudio, { facts, heading, holds, shelves, tiles, person, album, asked, misread });
+  Object.assign(qaudio, { facts, heading, holds, orders, shelves, tiles, person, album, asked, misread });
 
   /** What stands on the left, of what the purpose offers: `[view, its name]`. */
   qaudio.offered = (said) => ["home", ...said.views].filter((view) => named(said)[view]).map((view) => [view, capital(view)]);

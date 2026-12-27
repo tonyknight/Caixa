@@ -14,7 +14,7 @@ from typing import Any, Iterable
 
 from qaudio import about, answers, covers, facts, index, names, naming, reading
 from qaudio.errors import QaudioError
-from qaudio.files import write_text
+from qaudio.files import write_bytes, write_text
 from qaudio.lookup import found
 from qaudio.lookup.pictures import FOLDER as WAITING
 from qaudio.parallel import Workers
@@ -240,11 +240,7 @@ def _put(
     """Move a picture that waits to where it belongs, unless there is one that is the owner's."""
     waits = found.folder(vault) / WAITING / str(picture.pop("waits"))
     mine = said.setdefault("written", {})
-    folder = places.of(subject)
-    stem = "cover" if subject[0] == "album" else subject[0]
-    if folder is None:
-        folder = OWN
-        stem = Path(texts[subject].path).stem if subject in texts and texts[subject].path.startswith(OWN) else _free(vault, places.called(subject))  # fmt: skip
+    folder, stem = _belongs(vault, places, texts, subject)
     to = vault.root / folder
     there = [one for one in _pictures_in(to) if one.stem.casefold() == stem.casefold()]
     try:
@@ -262,6 +258,45 @@ def _put(
         return False  # (the next look-up tries again)
     mine |= {"picture": covers.mark(content), "which": which}
     return True
+
+
+def _belongs(vault: Vault, places: _Places, texts: dict[Subject, _File], subject: Subject) -> tuple[str, str]:  # fmt: skip
+    """The folder of a picture, and the name of its file without the ending."""
+    if folder := places.of(subject):
+        return folder, "cover" if subject[0] == "album" else subject[0]
+    text = texts.get(subject)
+    if text and text.path.startswith(OWN):
+        return OWN, Path(text.path).stem
+    return OWN, _free(vault, places.called(subject))
+
+
+def photo(vault: Vault, whom: Subject, content: bytes, instead: str | None) -> str:
+    """Make a picture that the owner gives the photo of an artist or a show, and take it up; its name. `instead`: the one
+    that was seen when this one was given; when there is another now, nothing is changed. No look-up replaces it, as it is not
+    qaudio's own."""
+    fine = covers.given(content)
+    if fine is None:
+        raise QaudioError("This file cannot be read as a picture. A JPEG, a PNG or a WebP is what is wanted.")  # fmt: skip
+    content, ending = fine
+    ask, places = vault.database.execute, _Places(vault)
+    there = ask("SELECT file_path, picture FROM cx_portrait WHERE name_id = ?", (whom[1],)).fetchone()  # fmt: skip
+    if (there and there[1]) != instead:
+        raise QaudioError("There is another photo now. Load the page again to see it.")
+    if there:  # it takes the place of that one, wherever it is
+        path = PurePosixPath(there[0])
+        folder, stem = path.parent.as_posix(), path.stem
+    else:
+        folder, stem = _belongs(vault, places, _read(vault, places, (), Report()), whom)
+    to = vault.root / folder
+    write_bytes(to / f"{stem}{ending}", content)
+    for one in _pictures_in(to):
+        if one.stem.casefold() == stem.casefold() and one.suffix.casefold() != ending:
+            one.unlink()
+    written(vault, workers=1)
+    now = ask("SELECT picture FROM cx_portrait WHERE name_id = ?", (whom[1],)).fetchone()
+    if not now or now[0] != covers.mark(content):
+        raise QaudioError(f"{folder}/{stem}{ending} is written, but another picture is taken for the photo.")  # fmt: skip
+    return str(now[0])
 
 
 def _pictures_in(folder: Path) -> list[Path]:

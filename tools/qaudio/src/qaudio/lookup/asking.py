@@ -1,6 +1,6 @@
 """Asking the sources: who is asking, how often, and what happens when one is slow, refuses or is gone (R9).
 
-A source that fails three times in a row is left alone until qaudio is started again. So nothing here
+A source that fails a few times in a row is left alone until qaudio is started again. So nothing here
 ever stops an import; at worst a text is missing, and is asked for the next time.
 """
 
@@ -32,6 +32,7 @@ FAILS = 3  # in a row, and a source is left alone
 PARTS = 10  # that one answer may come in
 TRIES = 4  # for one question
 WAIT = 2.0  # seconds before the second try; then twice that, and so on
+TOO_MUCH = 2.5  # times that, at least, when a source says that it was asked too much
 NO_WAY = (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN, errno.EHOSTDOWN)
 MOST_WAIT = 120.0  # seconds: a source that asks for more is left alone
 
@@ -43,7 +44,11 @@ class Source:
     pace: float = 0.0  # seconds from one question to the next
     at_once: int = 3  # questions under way
     fails: int = FAILS  # in a row, and it is left alone
+    house: str = ""  # those of one house are asked as if they were one
+    one_by_one: bool = False  # what it refuses is one thing, and not all of them
 
+
+WIKIMEDIA: Any = {"house": "Wikimedia", "pace": 0.35, "at_once": 1}
 
 SOURCES = {
     one.name: one
@@ -54,11 +59,13 @@ SOURCES = {
         Source(
             "MusicBrainz", "https://musicbrainz.org/ws/2/", pace=1.05, at_once=4, fails=4 * FAILS
         ),
-        Source("Wikidata", "https://www.wikidata.org/w/api.php"),
-        Source("Wikipedia", "https://{language}.wikipedia.org/w/api.php"),
-        Source("Wikimedia Commons", "https://commons.wikimedia.org/w/api.php"),
+        # Wikimedia asks of programs: one question at a time, 200 a minute at most, and two files at a time.
+        Source("Wikidata", "https://www.wikidata.org/w/api.php", **WIKIMEDIA),
+        Source("Wikipedia", "https://{language}.wikipedia.org/w/api.php", **WIKIMEDIA),
+        Source("Wikimedia Commons", "https://commons.wikimedia.org/w/api.php", **WIKIMEDIA),
         Source("Cover Art Archive", "https://coverartarchive.org/"),
-        Source("pictures", ""),  # wherever one of the others says that a picture is
+        # Wherever one of the others says that a picture is, which is Wikimedia too.
+        Source("pictures", "", pace=0.2, at_once=2, fails=2 * FAILS, one_by_one=True),
     )
 }
 
@@ -75,10 +82,18 @@ class NoAnswer(Exception):
         self.source, self.why = source, why
 
 
+class _Turn:
+    """Whose turn it is to ask, in one house."""
+
+    def __init__(self, at_once: int) -> None:
+        self.room = threading.Semaphore(at_once)
+        self.lock = threading.Lock()
+        self.next = 0.0  # when it may be asked again
+
+
 @dataclass
 class _State:
-    turn: threading.Lock = field(default_factory=threading.Lock)
-    next: float = 0.0  # when it may be asked again
+    turn: _Turn
     fails: int = 0
     gone: bool = False  # whether it is left alone
     trouble: str = ""  # what was wrong the last time that it did not answer
@@ -99,8 +114,8 @@ class Asker:
         self.wait = WAIT if wait is None else wait
         self.timeout, self.longest = timeout, longest
         self.stopping = threading.Event()
-        self._states = {name: _State() for name in self.sources}
-        self._room = {name: threading.Semaphore(one.at_once) for name, one in self.sources.items()}
+        turns = {one.house or name: _Turn(one.at_once) for name, one in self.sources.items()}
+        self._states = {name: _State(turns[one.house or name]) for name, one in self.sources.items()}  # fmt: skip
         self._open = urllib.request.build_opener(
             urllib.request.HTTPSHandler(context=_certificates())
         ).open
@@ -169,7 +184,7 @@ class Asker:
         if urllib.parse.urlsplit(address).scheme not in ("https", "http"):
             return None
         state, wait = self._states[source], self.wait
-        with self._room[source]:
+        with state.turn.room:
             for left in reversed(range(TRIES)):
                 self._take_turn(source, state)
                 try:
@@ -184,7 +199,10 @@ class Asker:
                     why = f"it answers {error.code}"
                     asked = _seconds(error.headers.get("Retry-After"))
                     if error.code not in (429, 500, 502, 503, 504) or (asked or 0) > MOST_WAIT:
-                        raise self._failed(source, state, why, at_once=True) from error
+                        all = error.code == 429 or not self.sources[source].one_by_one
+                        raise self._failed(source, state, why, at_once=all) from error
+                    if asked is None and error.code == 429:
+                        asked = TOO_MUCH * self.wait
                     pause = max(wait, asked or 0)
                 except (OSError, ValueError, EOFError) as error:  # (a timeout is an OSError)
                     why, pause = _why(error), wait
@@ -192,28 +210,29 @@ class Asker:
                         raise self._failed(source, state, why, at_once=True) from error
                 if not left:
                     raise self._failed(source, state, why)
-                with state.turn:  # nobody asks it meanwhile
-                    state.next = max(state.next, time.monotonic() + pause)
+                with state.turn.lock:  # nobody asks it meanwhile
+                    state.turn.next = max(state.turn.next, time.monotonic() + pause)
                 wait *= 2
         raise AssertionError("not reached")
 
     def _take_turn(self, source: str, state: _State) -> None:
         """Wait until the source may be asked."""
+        turn = state.turn
         while True:
-            with state.turn:
+            with turn.lock:
                 if self.stopping.is_set():
                     raise Stopped
                 if state.gone:
                     raise NoAnswer(source, state.trouble)
                 now = time.monotonic()
-                if now >= state.next:
-                    state.next = now + self.sources[source].pace
+                if now >= turn.next:
+                    turn.next = now + self.sources[source].pace
                     return
-                pause = state.next - now
+                pause = turn.next - now
             self.stopping.wait(pause)
 
     def _failed(self, source: str, state: _State, why: str, at_once: bool = False) -> NoAnswer:
-        with state.turn:
+        with state.turn.lock:
             state.fails += 1
             state.trouble = why
             state.gone = state.gone or at_once or state.fails >= self.sources[source].fails

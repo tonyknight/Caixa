@@ -20,6 +20,8 @@ from typing import Any, Callable
 from qaudio.lookup import asking, found, pictures, texts, who, wikidata
 from qaudio.lookup.asking import Asker, NoAnswer, Stopped
 from qaudio.lookup.matching import Wanted, page_of
+from qaudio.lookup.missing import WHY, Missing
+from qaudio.lookup.missing import missing as _missing
 from qaudio.lookup.wanted import wanted
 from qaudio.reading import Cancelled, Progress, never
 from qaudio.vault import Vault
@@ -82,8 +84,21 @@ class LookingUp:
             or {album.key for album in one.albums} - set(said["albums"])
         ):
             return _Task(one)
-        owed = said["state"] == "found" and ("left" in said or said.get("language") != self.language)  # fmt: skip
-        return _Task(one, said) if owed else None
+        return _Task(one, said) if said["state"] == "found" and self._owed(one, said) else None
+
+    def _owed(self, one: Wanted, said: dict[str, Any]) -> bool:
+        """Whether the sources beside MusicBrainz are to be asked again."""
+        more = one.kind != "album" and said.get("ways", 1) < texts.WAYS
+        return (
+            "left" in said
+            or said.get("language") != self.language
+            or (more and "wikidata" in said and "picture" not in said)
+        )
+
+    @property
+    def seconds(self) -> int:
+        """How long it takes, at least: three questions to MusicBrainz for each who is new, and one second for the rest."""
+        return sum(3 if task.said is None else 1 for task in self.tasks)
 
     def begin(self) -> None:
         """Start asking. Threads that end with the program: one may be waiting for an answer."""
@@ -203,4 +218,21 @@ def to_check(vault: Vault) -> list[tuple[Wanted, dict[str, Any]]]:
     return [(one, said) for one, said in all if said and said["state"] == "check" and not one.chosen]  # fmt: skip
 
 
-__all__ = ["LookingUp", "Report", "Wanted", "asking", "found", "page_of", "to_check"]
+def missing(vault: Vault) -> list[Missing]:
+    """Those without a photo or without a text, by the alphabet, and why."""
+    owed = {(task.wanted.kind, task.wanted.key): task.said is None for task in LookingUp(vault).tasks}  # fmt: skip
+    return _missing(vault, owed)
+
+
+__all__ = [
+    "WHY",
+    "LookingUp",
+    "Missing",
+    "Report",
+    "Wanted",
+    "asking",
+    "found",
+    "missing",
+    "page_of",
+    "to_check",
+]

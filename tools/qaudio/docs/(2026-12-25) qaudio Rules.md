@@ -288,12 +288,18 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **A show is found** when it has the same name at Wikidata, is a radio or podcast series there, and ran when the episodes here were heard, give or take a year; and when no other is all this too.
 - **Everyone else with a candidate of the same name is for the owner to choose:** `qaudio lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under
   `leave`. With the service the page has the same list, *To check*, as long as someone is on it; the one who is chosen there is looked up at once. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
-- **How often:** MusicBrainz once a second, the others a few at a time. While MusicBrainz takes long to answer, up to four questions wait for it, and still only one begins each second. A source that says
-  how long to wait is waited for, up to two minutes. One that fails three times in a row (MusicBrainz: four questions, three times), refuses, or cannot be reached is left alone until qaudio is started again,
-  and is asked the next time.
+- **A picture** is the one that Wikidata names for them; else the one of their Wikipedia article, when it is free; else a logo that Wikidata has. The first of these that Wikimedia Commons has a licence for
+  is taken. Whoever has none, and was last asked about by a qaudio that knew fewer ways, is asked about once more, without MusicBrainz.
+- **How often:** MusicBrainz once a second. While it takes long to answer, up to four questions wait for it, and still only one begins each second. Wikidata, Wikipedia and Wikimedia Commons are asked one
+  question at a time, all three together, and no more than 170 a minute; pictures come two at a time. That is what Wikimedia asks of programs. A source that says how long to wait is waited for, up to two
+  minutes; one that only says that it was too much, for five seconds and longer. One that fails three times in a row (MusicBrainz: four questions, three times; pictures: six of them), refuses, or cannot be
+  reached is left alone until qaudio is started again, and is asked the next time.
 - **What was found is on the page** after the first artist, and then about once a minute while the rest is asked for.
 - **What was answered** is in `.qaudio/found/`, one file each, and is not asked again. It is when an album has come that was not known then, when another page was chosen, for a source that did not answer,
   for the texts when the language of the settings is another, and for all with `qaudio lookup --again`.
+- **Who has no photo or no text, and why,** is what `qaudio lookup --missing` lists, and with the service *What's missing* on the page. Everyone is there once, with one reason: only you can say who is meant; a
+  source did not answer; nobody was asked about them yet, or looking up is turned off; they were found, and there is no free photo, or no article; the source does not know them; they were not looked up, as
+  they are only on albums of others; you took it away; you said that nobody is meant. A look-up ends with how many there are.
 - **Turned off** with `look_up: off` in `vault.yaml`: then nobody is asked anything.
 
 ## 15. Texts and pictures
@@ -308,6 +314,10 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   same, the first is read, and the log names the other. One that cannot be read is named and left as it is.
 - **Pictures:** `artist.jpg` or `show.jpg` beside `about.md`, or `.png` or `.webp`. One that you put there is never replaced, and has no credit line of another. An album without a cover, in its files or
   beside them, gets one from the Cover Art Archive as `cover.jpg`. In `.qaudio/about/` a picture has the name of the text beside it.
+- **With the service a photo can be given on the page:** a picture file is dropped onto an artist or a show, or chosen with *Add a photo* or *Photo …* in the menu. It is written beside `about.md` as above,
+  counts as put there by you, and shows at once. A JPEG, a PNG or a WebP is kept as it is; a GIF, a TIFF or a BMP becomes a JPEG; what cannot be read as a picture, or has more than 20 MB, is refused, and
+  nothing is changed. When there is a photo already, the page asks first: the file of the one before is deleted.
+- **Without a picture** the page shows, for an artist, the cover of an album of theirs; without one, the cover of any recording they are on; and only then the first letters of the name.
 - **Templates** say what is in the files and where the page shows it. qaudio's own can be replaced by a vault's: `.qaudio/templates/artist.md`, `album.md`, `show.md`, and `artist.html`, `album.html`,
   `show.html`. In the Markdown ones `{born}` stands for a value: a field or a paragraph whose value is not known is left out, and so is a heading with nothing under it. A field without a place in the HTML
   one is shown among the further facts.

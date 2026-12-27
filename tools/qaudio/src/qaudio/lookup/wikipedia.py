@@ -15,14 +15,14 @@ LICENCE = {
 
 
 def texts(ask: Asker, language: str, titles: Sequence[str]) -> dict[str, dict[str, Any]]:
-    """By title; what there is not, or has no text, is left out."""
+    """By title; what there is not, or has no text, is left out. `shows` is the picture of the article, when it is a free one."""
     found = {}
     wanted = list(dict.fromkeys(titles))
     for at in range(0, len(wanted), AT_ONCE):
         some = wanted[at : at + AT_ONCE]
         pages = ask.query(
-            SOURCE, language, prop="extracts|info", exintro=1, explaintext=1, exlimit="max", inprop="url", redirects=1,
-            titles="|".join(some),
+            SOURCE, language, prop="extracts|info|pageimages", exintro=1, explaintext=1, exlimit="max", inprop="url", redirects=1,
+            piprop="name", pilicense="free", pilimit="max", titles="|".join(some),
         )  # fmt: skip
         for title, page in pages.items():
             if (page.get("extract") or "").strip():
@@ -33,5 +33,6 @@ def texts(ask: Asker, language: str, titles: Sequence[str]) -> dict[str, dict[st
                     "revision": page.get("lastrevid"),
                     "text": page["extract"].strip(),
                     **LICENCE,
-                }
+                    **({"shows": shown.replace("_", " ")} if (shown := page.get("pageimage")) else {}),
+                }  # fmt: skip
     return found

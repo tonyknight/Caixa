@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - Phase1QAudio
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-27
 focus: "qaudio on its own: from folders of music and spoken word to vaults with a fast player that opens with nothing running"
 ---
 
@@ -361,13 +361,17 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 
 ### R9. Looking things up
 
-- D23 to D29. MusicBrainz is asked once a second at most, and qaudio waits when a source asks it to. The other sources are asked
-  several at a time.
+- D23 to D29. MusicBrainz is asked once a second at most, and qaudio waits when a source asks it to. Wikimedia's wikis are asked one
+  question at a time, and pictures come two at a time, as its rules for programs say.
 - It is never in the way: a source that is slow, refuses or is gone costs a text, never an import.
 - Before the first look-up qaudio says in one line what is asked, of whom, and how to turn it off.
 - `qaudio lookup` goes on where it stopped; `--check` goes through the list *To check*; `--again` asks anew, and keeps what the owner
   wrote.
+- `qaudio lookup --missing`, and *What's missing* on the served page, say who has no photo or no text, each with one true reason and what
+  can be done (agreed on 2026-12-27).
 - Text comes in the language of the settings, else in English.
+- A picture comes from Wikidata, else from the Wikipedia article, when it is free and its licence is known. Without one, a cover of theirs
+  stands for an artist, else that of any recording they are on, and only then two letters (agreed on 2026-12-27).
 
 ### R10. The page
 
@@ -426,7 +430,7 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 - `qaudio serve` answers on this computer only, as qfoto's does, for one vault or a library, and serves nothing outside it.
   `--read-only` leaves out all writing.
 - It adds: playlists and stars, plays and places in episodes kept in the vault, writing `Notes`, answering *To check*, and exact joins
-  between songs of an album.
+  between songs of an album; and a photo of an artist or a show, dropped onto them or chosen (agreed on 2026-12-27).
 
 ### R17. Several vaults
 

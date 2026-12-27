@@ -69,6 +69,22 @@ test("what belongs to an artist and to an album", () => {
   assert.ok(store.albums.by.of(artist).includes(album));
 });
 
+test("without a picture of their own, a cover stands for someone", () => {
+  const some = storeOf([
+    { title: "Salt", artist: "Ana Reis", album: "Night Ferry", cover: "aaaa" },
+    { title: "Rain", artist: "Rui Prado", album: "Harbour Hits", of: null, cover: "bbbb" },
+    { title: "Fog", artist: "Ana Reis", guests: ["Ines Lobo"], album: "Night Ferry", cover: "aaaa" },
+    { title: "Rope", artist: "Tomas Vale", album: "Tides" },
+  ]);
+  const cover = (name) => some.standsFor(some.named(name));
+  assert.equal(cover("Ana Reis"), "aaaa"); // of an album of theirs
+  assert.equal(cover("Rui Prado"), "bbbb"); // of an album of many artists
+  assert.equal(cover("Ines Lobo"), "aaaa"); // of one they are a guest on
+  assert.equal(cover("Tomas Vale"), "");
+  some.setPictures(some.named("Tomas Vale"), { covers: [[some.albums.ids[2], "cccc"]] });
+  assert.equal(cover("Tomas Vale"), "cccc");
+});
+
 test("a name is found however it is written", () => {
   const some = storeOf([{ title: "Salt", artist: "The Paper Lanterns", album: "Night Ferry" }, { title: "Rain", artist: "Ærø & Søn" }, { title: "Fog", artist: "!!!" }]);
   for (const name of ["The Paper Lanterns", "paper lanterns", "Paper Lanterns, The", "PAPER-LANTERNS"]) assert.equal(some.names.name[some.named(name)], "The Paper Lanterns", name);

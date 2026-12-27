@@ -157,6 +157,7 @@ qaudio serve ~/Audio --open
 | Finding and playing everything | yes | yes |
 | Playlists | kept in this browser, and saved as a file | written into the vault |
 | Stars, notes, *heard* | what was heard, in this browser | written into the vault |
+| Photos of artists and shows | put into their folder by you | dropped onto them |
 | What you played, and how often | the last 100, in this browser | written into the vault |
 | Songs of an album that run into each other | joined, with a gap you hardly hear | joined to the exact sample |
 | Quiet recordings | loud ones are turned down to them | turned up as well |
@@ -275,6 +276,17 @@ It takes the right one or none. Where several artists have one name, and only yo
 qaudio lookup ~/Audio/Music --check
 ```
 
+Not everyone has a photo or a text afterwards. Who has none, and why:
+
+```bash
+qaudio lookup ~/Audio/Music --missing
+```
+
+With `qaudio serve`, the page has the same list, *What's missing*.
+
+**To add a photo of your own,** drop a picture onto the artist or the show in the served page, there or anywhere else, or press
+*Add a photo*. It is written into their folder, and shown at once.
+
 To have none of this, write `look_up: off` in the vault's `.qaudio/vault.yaml`.
 
 **What was found is a file you can change,** `about.md`, in the folder of the artist, the album or the show:
@@ -299,7 +311,7 @@ Ana Reis is a singer and guitarist who began on the ferries of a harbour town.
 - **Notes** are yours. A look-up never writes there.
 - What you change anywhere else stays as well: a look-up only renews what it wrote itself.
 - A field of your own, such as `seen_live`, is shown with the other facts.
-- A picture you put beside it, `artist.jpg`, `cover.jpg` or `show.jpg`, is never replaced.
+- A picture you put beside it, `artist.jpg`, `cover.jpg` or `show.jpg`, is never replaced. It shows after the next scan.
 - An artist nobody has heard of needs no look-up: write the file yourself, and scan.
 
 ### Templates

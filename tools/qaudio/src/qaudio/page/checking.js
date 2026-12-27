@@ -39,6 +39,7 @@
       try {
         const said = await store.service.ask({ who: { kind: one.kind, name: one.name, is: chosen } });
         one.state = said.state;
+        store.missing = undefined; // (others lack something now)
         store.setPictures(place, said);
       } catch (error) {
         Object.assign(one, { state: "", wrong: error.message });

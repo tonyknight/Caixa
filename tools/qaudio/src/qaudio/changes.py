@@ -1,5 +1,5 @@
-"""What one does in the served page, kept in the vault: plays, stars, places in episodes, playlists; notes; and who is meant, where
-the sources know several with one name.
+"""What one does in the served page, kept in the vault: plays, stars, places in episodes, playlists; notes and photos; and who is
+meant, where the sources know several with one name.
 
 The page sends all of it that the vault does not have yet, and sends it again until it is told that it has. So everything here can
 be done twice without harm. Recordings are named by their marks, the first 16 characters of their fingerprints: the numbers of the
@@ -8,6 +8,7 @@ database change when it is made again.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import sqlite3
@@ -108,9 +109,17 @@ class Keeper:
             ):
                 raise ValueError
             return partial(self._note, of[0], of[1], _text(of[2]), _text(text, NOTE), _text(before, NOTE))  # fmt: skip
+        if "photo" in it:
+            number, name, image, instead = _exactly(it["photo"], "of", "name", "image", "instead")
+            if type(number) is not int or not isinstance(image, str):
+                raise ValueError
+            content = base64.b64decode(image, validate=True)  # (its error is a ValueError)
+            return partial(self._photo, number, _text(name), content, None if instead is None else _mark(instead))  # fmt: skip
         if "who" in it:
             kind, name, chosen = _exactly(it["who"], "kind", "name", "is")
             return partial(self._choose, _text(kind), _text(name), None if chosen is None else _text(chosen))  # fmt: skip
+        if "missing" in it:
+            return self._missing
         return self._check if "check" in it else partial(self._keep, Asked(it))
 
     def _keep(self, asked: Asked) -> dict[str, Any]:
@@ -125,16 +134,19 @@ class Keeper:
     def _note(self, part: str, number: int, name: str, text: str, before: str) -> dict[str, Any]:
         """Write the notes on someone, or on an album. Whom the page means by a number is only sure with the name."""
         with self.lock, Vault.open(self.root) as vault:
-            column, table = PARTS[part]
-            ask = vault.database.execute
-            if ask(f"SELECT {column} FROM {table}", (number,)).fetchone() != (name,):
-                raise QaudioError("The vault is another than this page shows. Load it again.")
-            is_show = ask("SELECT 1 FROM cx_recording WHERE show_id = ? LIMIT 1", (number,)).fetchone()  # fmt: skip
-            kind = "album" if part == "albums" else "show" if is_show else "artist"
+            whom = _whom(vault, part, number, name)
             with index.touching(vault) as touched:
                 touched.texts = True
-                describe.note(vault, (kind, number), text, before)
+                describe.note(vault, whom, text, before)
         return {"about": index.texts(self.root)}
+
+    # --- photos ---
+
+    def _photo(self, number: int, name: str, content: bytes, instead: str | None) -> dict[str, Any]:
+        """Give an artist or a show a photo, in place of the one that the page showed."""
+        with self.lock, Vault.open(self.root) as vault:
+            mark = describe.photo(vault, _whom(vault, "names", number, name), content, instead)
+        return {"picture": mark, "about": index.texts(self.root)}
 
     # --- who is meant ---
 
@@ -142,6 +154,12 @@ class Keeper:
         """Those of whom the sources know several."""
         with Vault.open(self.root, read_only=True) as vault:
             return {"waiting": [_waiting(one, said) for one, said in lookup.to_check(vault)]}
+
+    def _missing(self) -> dict[str, Any]:
+        """Those without a photo, and those without a text, by the reason."""
+        with Vault.open(self.root, read_only=True) as vault:
+            all, purpose = lookup.missing(vault), vault.purpose
+        return {"missing": {what: telling.missing_by_reason(all, what, purpose) for what in ("photo", "text")}}  # fmt: skip
 
     def _choose(self, kind: str, name: str, chosen: str | None) -> dict[str, Any]:
         """That one is meant, or none of them. The one who is meant is looked up at once; the vault can be used meanwhile."""
@@ -200,6 +218,16 @@ class Keeper:
                         refused.append({"title": file, "why": str(error)})
             self.seen = _files(self.root)
         return refused
+
+
+def _whom(vault: Vault, part: str, number: int, name: str) -> describe.Subject:
+    """Whom, or which album, the page means by a number. That is only sure with the name."""
+    column, table = PARTS[part]
+    ask = vault.database.execute
+    if ask(f"SELECT {column} FROM {table}", (number,)).fetchone() != (name,):
+        raise QaudioError("The vault is another than this page shows. Load it again.")
+    is_show = ask("SELECT 1 FROM cx_recording WHERE show_id = ? LIMIT 1", (number,)).fetchone()
+    return ("album" if part == "albums" else "show" if is_show else "artist"), number
 
 
 def _waiting(one: lookup.Wanted, said: dict[str, Any]) -> dict[str, Any]:
