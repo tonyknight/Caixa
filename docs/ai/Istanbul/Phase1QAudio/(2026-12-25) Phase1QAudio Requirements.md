@@ -418,6 +418,7 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 - JSPF files in `Playlists/`, found by a scan and by the service. What is not in the vault is named, not dropped, and is found once it
   is there.
 - From the folder: a playlist made in the page stays in that browser, and **Save** gives the file to put in `Playlists/`.
+- Songs are dragged from any list onto a playlist on the left, one or all that are chosen, or where a new one is made (2026-12-27).
 - With the service: made, named, ordered, and removed there. A saved query is a playlist that keeps itself up to date.
 - `.m3u` and `.m3u8` lists in an imported folder become playlists.
 

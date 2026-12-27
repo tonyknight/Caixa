@@ -49,6 +49,18 @@ h1, h2, p { margin: 0; }
 .side .entry:hover { background: var(--over); }
 .side .entry[aria-current] { background: var(--accent); color: var(--on-accent); }
 
+/* Songs on their way to a playlist. */
+.carrying, .carrying * { cursor: grabbing !important; }
+.carried { position: fixed; top: 0; left: 0; z-index: 40; max-width: 17rem; padding: .3rem .85rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--card); box-shadow: 0 6px 20px var(--shade); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.carried.fits { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.side .fresh { position: sticky; bottom: 0; background: var(--panel); }
+.side .fresh .icon { width: 1.1rem; height: 1.1rem; margin-right: .2rem; }
+.side .fresh .entry { border: 1px dashed var(--quiet); padding: .32rem .7rem; }
+.side .taking:not(.open) > .within { display: block; }
+.side .taking:not(.open) > .within > ul:not(.lists) { display: none; }
+.taking > ul:not(.lists), .taking > .within > ul:not(.lists), .taking .itself { opacity: .4; }
+.side .entry.over { background: var(--over); box-shadow: inset 0 0 0 2px var(--accent); }
+
 .middle { grid-area: middle; position: relative; overflow-y: scroll; padding: .7rem 2rem 2.5rem; outline: none; overflow-anchor: none; }
 .middle h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 680; letter-spacing: -.01em; }
 .middle h2 { font-size: 1.15rem; margin: 2rem 0 .9rem; font-weight: 650; }
@@ -200,6 +212,7 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .head button:hover, .head [aria-sort] { color: var(--text); }
 .head [aria-sort]::after { content: " ↑"; }
 .head [aria-sort="descending"]::after { content: " ↓"; }
+.rows .song { -webkit-user-select: none; user-select: none; }
 .rows .song:hover { background: var(--over); }
 .song .cell { color: var(--quiet); }
 .song .title { color: var(--text); }

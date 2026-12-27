@@ -54,10 +54,10 @@
         role: "grid", tabindex: "0", "aria-label": name, "aria-rowcount": String(this.lines.length),
         onkeydown: (event) => this.key(event), onclick: (event) => this.clicked(event), ondblclick: (event) => this.twice(event),
         oncontextmenu: (event) => this.asked(event), "aria-multiselectable": "true", "data-hold": change && "list",
-        onpointerdown: change && ((event) => {
+        onpointerdown: (event) => {
           const line = this.at(event);
-          if (line >= 0 && !event.target.closest("a, button")) this.block.hold(event, line, change.move);
-        }),
+          if (typeof this.lines[line] === "number") this.block.hold(event, line, change?.move, () => this.lift(line));
+        },
       }, this.head && make("div.heads", { role: "rowgroup" }, this.head), this.block.element);
     }
 
@@ -171,6 +171,12 @@
     /** The recordings that are chosen, as they stand in the list. */
     get several() {
       return Uint32Array.from([...this.picked].sort((a, b) => a - b), (line) => this.lines[line]);
+    }
+
+    /** A line is dragged: take it along, and with it the others when it is one of several that are chosen. */
+    lift(line) {
+      if (!this.picked.has(line)) this.choose(line, false);
+      return qaudio.carry(this.page, this.store, this.several, Boolean(this.change));
     }
 
     /** Show what can be done with the chosen ones. */

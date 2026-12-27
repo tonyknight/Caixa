@@ -201,8 +201,12 @@ Capitals and accents make no difference.
 
 ## Playlists
 
-Make one in the player, from the queue or the menu of anything. Or write one: a playlist is a file in the vault's
-`Playlists` folder, in an open form called [JSPF](https://www.xspf.org/jspf), and a title and an artist are enough.
+**Drag songs onto a playlist** on the left, from any list: the one you hold, or all you have chosen (Shift and Ctrl, or ⌘, with a
+click choose several). While you drag there is a place for a new playlist too. The queue, and the menu of anything, can become
+one as well.
+
+Or write one: a playlist is a file in the vault's `Playlists` folder, in an open form called
+[JSPF](https://www.xspf.org/jspf), and a title and an artist are enough.
 
 ```json
 {

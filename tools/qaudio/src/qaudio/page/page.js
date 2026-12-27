@@ -152,9 +152,10 @@
       const { lists } = store;
       const entry = (list) => {
         const many = lists.count(list);
-        return make("a.entry", { href: this.address(store, { playlist: list.title }), title: list.title, "data-list": list.title }, make("span.text", {}, list.title), many !== undefined && make("span.many", {}, qaudio.number(many)));
+        return make(`a.entry${list.query ? ".itself" : ""}`, { href: this.address(store, { playlist: list.title }), title: list.title, "data-list": list.title }, make("span.text", {}, list.title), many !== undefined && make("span.many", {}, qaudio.number(many)));
       };
-      this.names.get(store).replaceChildren(...lists.all.map((list) => make("li", {}, entry(list))));
+      const names = this.names.get(store);
+      names.replaceChildren(...lists.all.map((list) => make("li", {}, entry(list))), ...names.querySelectorAll(".fresh")); // (songs are on their way there)
       store.lists.changed = () => this.listsChanged(store);
       this.markSide();
     }
@@ -209,6 +210,17 @@
       const those = store.lists.all.filter((list) => !list.query);
       const add = (list) => (store.lists.add(list, rows), this.tell(`Added to “${list.title}”.`));
       qaudio.menu([["New playlist …", () => this.makeList(store, { rows })], ...(those.length ? [null] : []), ...those.map((list) => [list.title, () => add(list)])], at);
+    }
+
+    /** Songs were let go on a playlist. What is on it already is not put there once more. */
+    bring(store, list, rows) {
+      const there = new Set(store.lists.rows(list));
+      const some = rows.filter((row) => !there.has(row));
+      const said = (all) => (all.length === 1 ? `“${store.title(all[0])}”` : qaudio.count(all.length, store.said.words.recording));
+      const left = rows.length - some.length;
+      if (!some.length) return this.tell(`${said(rows)} ${left === 1 ? "is" : "are"} on “${list.title}” already.`);
+      store.lists.add(list, some);
+      this.tell(`${said(some)} added to “${list.title}”.${left ? ` ${qaudio.number(left)} ${left === 1 ? "was" : "were"} on it already.` : ""}`);
     }
 
     // --- what is shown ---

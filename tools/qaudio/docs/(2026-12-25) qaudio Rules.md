@@ -248,6 +248,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   the title does too.
 - **Lists of other programs** (`.m3u`, `.m3u8`) in an imported folder, or in one that is used where it lies, become playlists; the list itself stays as it is. A list that only names the album
   it lies beside becomes none. Each is taken once: a playlist that is removed does not come back.
+- **Songs that are dragged onto a playlist** are put at its end, in the order they stand in the list; those that are on it already are not put there once more, and the page says how many. One that
+  keeps itself up to date takes none.
 - **On the page:** opened from a folder, it keeps a playlist that is made or changed there in the browser, and *Save as a file* gives the file for `Playlists/`. With the service (`qaudio serve`) it is
   written into its file at once; a new title is a new name for the file, if it was named after the old one, and *Delete* deletes the file. What else a file says stays. A file that somebody
   changed meanwhile is never written over: the page says so, and shows it as it is. A file that is put there is on the page when one comes back to it.

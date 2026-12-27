@@ -300,7 +300,7 @@
       const said = (list) => [list.query ? "Up to date by itself" : qaudio.count(lists.rows(list).length, store.said.words.recording), list.own && !store.service && "not saved"].filter(Boolean).join(" · ");
       const draw = (k) => tile("", page.address(store, { playlist: all[k].title }), qaudio.pictureOfList(store, lists, all[k]), all[k].title, said(all[k]));
       const made = make("div.actions", {}, make("button.button", { type: "button", onclick: () => page.makeList(store, {}, true) }, icon("add"), "New playlist"));
-      const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, from the menu of any song, or as a file in the folder Playlists.");
+      const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, by dragging songs from a list to the left side, from the menu of any song, or as a file in the folder Playlists.");
       const blocks = [heading("Playlists", null, all.length > 0 && qaudio.count(all.length, ["playlist", "playlists"])), made, ...(none ? [none] : [tiles(page, all.length, "Playlists", draw)])];
       return { title: "Playlists", blocks };
     },
