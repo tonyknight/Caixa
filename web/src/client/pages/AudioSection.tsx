@@ -41,9 +41,7 @@ export function AudioSection({ vaults }: { vaults: readonly AudioVault[] }) {
             {!!vault.missing && <p className={css.muted}>{t('audio.missing', { count: vault.missing.toLocaleString() })}</p>}
             <div className={css.actions}>
               {TASKS.map(({ task, name }) => (
-                <button key={task} type="button" className={css.button} disabled={busy.some(one => one.task === task) || (task === 'lookup' && vault.looks_up === false && vault.holds !== null)} aria-describedby={`caixa-audio-${task}`} onClick={() => void start(task, vault.name)}>
-                  {t(name)}<span className="sr-only"> {vault.name}</span>
-                </button>
+                <button key={task} type="button" className={css.button} disabled={busy.some(one => one.task === task) || (task === 'lookup' && vault.looks_up === false && vault.holds !== null)} aria-label={`${t(name)} ${vault.name}`} aria-describedby={`caixa-audio-${task}`} onClick={() => void start(task, vault.name)}>{t(name)}</button>
               ))}
             </div>
             {busy.length > 0 && <p className={css.muted}>{t(busy.every(one => one.task === 'lookup') ? 'audio.lookup.busy' : 'audio.busy')}</p>}
