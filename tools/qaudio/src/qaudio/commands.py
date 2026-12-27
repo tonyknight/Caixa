@@ -20,6 +20,7 @@ from qaudio import (
     pages,
     scan as scanning,
     undo,
+    whole,
 )
 from qaudio import history as past
 from qaudio import rebuild as rebuilding
@@ -33,6 +34,7 @@ from qaudio.reading import Cancelled, Progress, never
 from qaudio.serve import Server
 from qaudio.undo import Import
 from qaudio.vault import FOLDER, Vault
+from qaudio.whole import Copied
 
 HERE = "missing_since IS NULL"
 
@@ -151,6 +153,28 @@ def history(root: Path | str, file: Path | str) -> past.Result:
         return past.take(vault, Path(file).expanduser())
 
 
+# --- a whole vault ---
+
+
+def copy_vault(
+    source: Path | str,
+    root: Path | str,
+    *,
+    move: bool = False,
+    dry_run: bool = False,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = never,
+) -> Copied:
+    """Bring the vault in `source` to `root`, as it is: audio, playlists, stars, plays, texts, pictures, names and settings, each file
+    checked and none read again. `root` has nothing in it, and gives the vault its name. With `move` the folder is renamed, or, to
+    another disk, each original deleted once its copy is checked. Stopped, it is no vault yet, and the same call goes on. With
+    `dry_run`, only says what would come, and how much room it takes."""
+    return whole.copy_vault(
+        Path(source), Path(root), move=move, dry_run=dry_run, workers=workers, progress=progress, cancelled=cancelled
+    )  # fmt: skip
+
+
 # --- who is who ---
 
 
@@ -233,12 +257,23 @@ def vaults(folder: Path | str) -> list[Path]:
     return library.vaults(folder)
 
 
+def page_above(folder: Path | str) -> Path | None:
+    """Make the page above the vaults in a folder, or bring it up to date, and say where it is. qaudio makes it by itself once there are
+    two; this makes it for one too. Without any vault left the page goes."""
+    return library.write_page(Path(folder))
+
+
 @dataclass(frozen=True)
 class About:
     """What a vault holds."""
 
+    id: str  # the vault's own, and that of every copy of it
     title: str
-    purpose: str  # "music" or "spoken"
+    purpose: str  # "music", "spoken", or what a person called it
+    kind: str  # that purpose, in words
+    words: dict[
+        str, tuple[str, str]
+    ]  # what a "recording" and its "centre", such as an artist, are called: one, and several
     in_place: bool
     recordings: int
     seconds: float
@@ -247,6 +282,7 @@ class About:
     albums: int
     playlists: int
     missing: int  # recordings whose files were not there at the last scan
+    years: tuple[int, int] | None  # the first and the last
     page: Path | None
 
 
@@ -262,8 +298,11 @@ def about(root: Path | str) -> About:
             " (SELECT count(*) FROM cx_recording WHERE missing_since IS NOT NULL)",
             (vault.purpose.centre,),
         )
+        [years] = ask(f"SELECT min(substr(cx_date, 1, 4)), max(substr(cx_date, 1, 4)) FROM cx_recording WHERE {HERE} AND cx_date IS NOT NULL")  # fmt: skip
+        purpose = vault.purpose
         return About(
-            title=vault.name, purpose=vault.purpose.purpose, in_place=vault.config.in_place, recordings=many, seconds=seconds, bytes=size,
+            id=vault.config.vault_id, title=vault.name, purpose=purpose.purpose, kind=purpose.title, words=purpose.words,
+            years=(int(years[0]), int(years[1])) if years[0] else None, in_place=vault.config.in_place, recordings=many, seconds=seconds, bytes=size,
             names=names, albums=albums, playlists=lists, missing=missing, page=page(vault.root),
         )  # fmt: skip
 
@@ -380,7 +419,7 @@ def _cover(mark: str | None) -> str | None:
 
 
 __all__ = [
-    "About", "Back", "Busy", "Import", "Missing", "Pair", "QaudioError", "Recording", "Server", "Someone", "Unsure",
-    "about", "choose", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "probable", "rebuild",
+    "About", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "QaudioError", "Recording", "Server", "Someone", "Unsure",
+    "about", "choose", "copy_vault", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
     "recordings", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
 ]  # fmt: skip

@@ -95,6 +95,17 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `history(root, file)` | what `qaudio history` does: takes over plays, stars and playlists from the file that Apple Music or iTunes exports | `songs`, `found`, `lost`, `there` |
 | `Server(root, port=None, read_only=False)` | what `qaudio serve` does, for a vault or a folder with several. Use it in a `with`, and call its `serve_forever()`; `address` is where the page is, and `shutdown()`, from another thread, ends it | |
 
+**A whole vault:**
+
+| Call | What it does | Gives back |
+|---|---|---|
+| `copy_vault(source, root, move=False, dry_run=False, …)` | brings the vault in `source` to the folder `root`, as it is: audio, playlists, stars, plays, texts, pictures, names and settings. Each file is checked against its original, and nothing is read, heard or looked up again. `root` has nothing in it, and gives the vault its name. With `move=True` the folder is renamed, or, to another disk, each original is deleted once its copy is checked. `dry_run=True` only says what would come and how much room it takes, also when there is not enough | `Copied` |
+| `page_above(folder)` | makes the page above the vaults in a folder, or brings it up to date. qaudio does it by itself as soon as there are two vaults; this does it for one too, and keeps it from then on. When no vault is left, the page goes | where the page is, or `None` |
+
+A vault that was stopped on its way is no vault yet, and the same call goes on from there. One that is used where it lies, because another
+program keeps the folder, can only be copied: its recordings, what lies beside them, its playlists and `.qaudio` come, and the other
+program's own files do not.
+
 **Who is who:**
 
 | Call | What it does | Gives back |
@@ -141,7 +152,10 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
   `failed`; `of("failed")` gives those of one kind. Also `log`, `stopped` and `dry_run`.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`, `log`. It counts as false when nothing is
   different. Paths start from the vault.
-- `About`: `title`, `purpose` (`music` or `spoken`), `in_place`, `recordings`, `seconds` and `bytes` of all of them, `names` (artists, or shows), `albums`,
+- `Copied`: `files` and `bytes`, all that comes; `needed` and `free`, the bytes of room it still takes and there are; `renamed`, when the folder was moved as one;
+  `failed`, a list of `(path, why)`; `originals_removed` and `stopped`.
+- `About`: `id` (every copy of a vault has the same), `title`, `purpose` (`music`, `spoken`, or what a person called it) and `kind`, the same in words, `words` (what a
+  `recording` and its `centre`, such as an artist, are called: one, and several), `years` (the first and the last, or `None`), `in_place`, `recordings`, `seconds` and `bytes` of all of them, `names` (artists, or shows), `albums`,
   `playlists`, `missing` (recordings whose files were not there at the last scan) and `page`.
 - `Someone`: `name` to show, `names` as the files have them, `roles` (what they did, such as `artist`, `composer` or `cast`), `recordings` (how many), `albums` of
   their own, `picture`, `link` to them on the page, and `pages` elsewhere, from the names file.
