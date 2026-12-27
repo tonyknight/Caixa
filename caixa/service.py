@@ -31,7 +31,7 @@ import traceback
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Sequence, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping, Optional, Sequence, TextIO, TypeVar, Union
 from urllib.parse import urlparse
 
 from chattr.pages import templates_fingerprint
@@ -39,9 +39,11 @@ from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
-from caixa import apple_intelligence, photos, requirements, session_log, settings, summaries, translation, undo
+from caixa import apple_intelligence, audio, photos, requirements, session_log, settings, summaries, translation, undo
+from caixa.audio import player as audio_player
+from caixa.audio.upkeep import LOOK_UP
 from caixa.box import LAYOUT, Box, BoxError
-from caixa.collectors.base import Cancelled, Collector, PeopleAware, Progress
+from caixa.collectors.base import Asks, Cancelled, Collector, PeopleAware, Progress
 from caixa.collectors.inputs import InputError
 from caixa.documents.limits import Limits
 from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
@@ -61,10 +63,13 @@ from caixa.identities.names import PHOTOS
 from caixa.photos import people as people_in_photos
 from caixa.state import State
 
+if TYPE_CHECKING:
+    from qaudio.commands import Page, Player
+
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
 #: The option with which an importer deletes each original once the box holds it.
-DELETES_ORIGINALS = {"photos": "move", "pdf": "organized_only"}
+DELETES_ORIGINALS = {"photos": "move", "audio": "move", "pdf": "organized_only"}
 #: The importers whose imports change the left bar's Social section (the index is drawn after them).
 SOCIAL_COLLECTORS = frozenset({"facebook", "instagram"})
 #: How long a search waits for the embedding model before it searches by words alone.
@@ -161,8 +166,22 @@ def session_kind(job: Mapping[str, Any]) -> Optional[str]:
     return SESSION_KINDS.get(job["kind"])
 
 
+#: What runs beside the other jobs, one after another: it waits for the network and hardly uses the computer.
+ASIDE = (LOOK_UP,)
+
+
+class Interrupted(Exception):
+    """Raised inside a job of `ASIDE` when Caixa is closed: it goes on when the box is opened again."""
+
+
 class JobCancelled(Cancelled):
     """Raised inside a running import, from its progress callback, when a person cancelled it."""
+
+
+@contextlib.contextmanager
+def _printed_to(log: TextIO) -> Iterator[None]:
+    with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+        yield
 
 
 class _Pace:
@@ -284,27 +303,41 @@ class Service:
         self._listeners: list[Listener] = []
         self._queue: "queue.Queue[Optional[int]]" = queue.Queue()
         self._runner: Optional[threading.Thread] = None
+        self._queue_aside: "queue.Queue[Optional[int]]" = queue.Queue()
+        self._runner_aside: Optional[threading.Thread] = None
+        self._closing = threading.Event()
+        self._audio_alone = threading.Event()  # another job has the audio: looking up steps aside
+        self._asking = threading.Lock()  # held while the sources are asked about a vault
+        self._asked_about: Optional[str] = None  # that vault, as long as it goes on with what is new in it
         self._cancelled: set[int] = set()
         self._finished: dict[int, threading.Event] = {}
         self._lock = threading.Lock()
         self._albums = threading.Lock()  # one change of the photos' albums at a time
+        self._player: Optional["Player"] = None  # qaudio's side of the player, once it is asked for
         self._previews: dict[str, threading.Event] = {}  # previews being watched, by token
         if box is not None:
             self.box_open(str(box))
 
     def close(self, cancel: bool = False) -> None:
-        """Stop the runner. A job still running finishes its current step; with `cancel`, every
-        unfinished job is cancelled first (for when whoever asked for them has gone away)."""
+        """Stop the runners. A job still running finishes its current step; with `cancel`, every
+        unfinished job is cancelled first (for when whoever asked for them has gone away). Looking up
+        just stops: it goes on when the box is opened again."""
         if cancel and self.jobs is not None and not self.read_only:
             for job in self.jobs.list(limit=1000):
-                if job["status"] in ("queued", "running"):
+                if job["status"] in ("queued", "running") and job["kind"] not in ASIDE:
                     with self._lock:
                         self._cancelled.add(job["id"])
         with self._lock:
             runner, self._runner = self._runner, None
-        if runner is not None:
-            self._queue.put(None)
-            runner.join(timeout=30)
+            aside, self._runner_aside = self._runner_aside, None
+        self._closing.set()
+        for thread, jobs in ((runner, self._queue), (aside, self._queue_aside)):
+            if thread is not None:
+                jobs.put(None)
+        for thread in (runner, aside):
+            if thread is not None:
+                thread.join(timeout=30)
+        self._closing.clear()
 
     # --- Calling by name (what the worker and tests use) ------------------------------------
 
@@ -385,6 +418,8 @@ class Service:
             elif box.pending()["changes"] and self._people_aware():
                 # changes made last time and never drawn: draw them now
                 self._refresh_job(str(box.pending()["scope"] or "pages"))
+            if self.batch_pages:  # (in Caixa's window; a command has something else to do)
+                self._go_on_looking_up()
 
     def _redraw_older(self, box: Box) -> None:
         """Pages drawn by an older Caixa lack what this one draws (a page's script is brought up to
@@ -414,27 +449,32 @@ class Service:
         """Take out everything that was imported, keeping the box's settings, its owner and (unless
         `forget_names`) the names given by hand; see `caixa.reset`."""
         box = self._require_box()
-        busy = [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
-        if busy:
+        if self._busy():
             raise ServiceError(
                 "busy", "An import is running. Wait for it to finish (or cancel it), then reset."
             )
+        asked_about = [job["options"]["vault"] for job in self._unfinished() if job["kind"] == LOOK_UP]
         self.close()
         done = reset_box(box, forget_names=forget_names)
         if photos.there(box):  # (the library stays, and with it who is in the photos)
             if forget_names:
                 people_in_photos.forget(box)
             self._index_follows_photos(box, lambda step: None)
+        elif audio.there(box):  # (and so do the vaults)
+            self._index_follows_audio(box, lambda step: None)
         self._attach(box)
+        for vault in asked_about:  # (the vaults are there as before)
+            self._look_up_next(vault)
         self._announce("box.reset", {"removed": done.removed})
         return {"removed": done.removed, "left": done.left, "names_kept": done.names_kept}
 
     @method("box.status")
     def box_status(self) -> dict[str, Any]:
+        from caixa.audio import upkeep as vaults
         from caixa.photos import upkeep
 
         box = self._require_box()
-        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box)}
+        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), "audio": vaults.held(box)}
 
     # --- Finding out what is wrong ----------------------------------------------------------
 
@@ -621,6 +661,8 @@ class Service:
             raise ServiceError("outside_roots", "That part of the box belongs to Caixa itself.")
         if photos.is_private(parts):
             raise ServiceError("outside_roots", "That part of the photo library is qfoto's own.")
+        if audio.is_private(parts):
+            raise ServiceError("outside_roots", "That part of the vault is qaudio's own.")
         if not wanted.exists():
             raise ServiceError("not_found", f"'{relative}' is not in the box.")
         return wanted
@@ -647,6 +689,9 @@ class Service:
             raise ServiceError("not_found", f"'{path}' is not a file.")
         info = file.stat()
         mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        inside = file.relative_to(self._require_box().root.resolve()).parts
+        if inside[0] == audio.FOLDER and len(inside) > 2:  # (computers name the types of audio each in their way)
+            mime = audio_player.media_type(file) or mime
         return {
             "path": file.relative_to(self._require_box().root.resolve()).as_posix(),
             "name": file.name,
@@ -670,6 +715,63 @@ class Service:
         with self._albums:  # one at a time: qfoto takes a library for itself while it changes it
             status, said = commands.change_albums(photos.root(box), json.dumps(asked).encode("utf-8"))
         return {"status": status, "answer": said}
+
+    def player_page(self, file: Path, address: str) -> Optional["Page"]:
+        """The page of the audio player, when `file` is that, for a box that is served at `address`."""
+        return None if self.box is None else audio_player.page(self._players(), self.box, file, address)
+
+    def _players(self) -> Optional["Player"]:
+        with self._lock:
+            if self._player is None:
+                self._player = audio_player.make(self.read_only)
+            return self._player
+
+    @method("audio.change", write=True)
+    def audio_change(self, vault: str, asked: Any) -> dict[str, Any]:
+        """Keep what a person did in the player, in this vault: stars, plays, playlists, photos and notes, and who
+        is meant. qaudio does it (D21). Gives what the player is to be answered with: a status, and what it says."""
+        requirements.check("keep what you do in the player", ["qaudio"])
+        body = asked if isinstance(asked, bytes) else json.dumps(asked).encode("utf-8")
+        status, said = audio_player.change(self._players(), self._require_box(), vault, body)
+        return {"status": status, "answer": said}
+
+    @method("audio.scan", write=True)
+    def audio_scan(self, vault: str) -> dict[str, Any]:
+        """Bring a vault in step with its files, as a job: after changes made by hand in its folder, or in another
+        program (D22). What was not heard for its loudness yet is heard."""
+        return self._look_after_audio("audio-scan", vault)
+
+    @method("audio.rebuild", write=True)
+    def audio_rebuild(self, vault: str) -> dict[str, Any]:
+        """Read every file of a vault again and make its database anew, as a job. No audio is changed, and what a
+        person did in it stays."""
+        return self._look_after_audio("audio-rebuild", vault)
+
+    @method("audio.lookup", write=True)
+    def audio_lookup(self, vault: str) -> dict[str, Any]:
+        """Ask the sources about the artists and albums of a vault that were not looked up yet, as a job that runs
+        beside the others (D12). It can be stopped, and goes on from there the next time."""
+        from caixa.audio import pages
+
+        there = self._vault(vault)
+        about = pages.about(there)
+        if about is not None and not about.looks_up:
+            settings_file = there / audio.OWN / "vault.yaml"
+            raise ServiceError(
+                "conflict", f"Looking up is turned off for {there.name}: look_up: off in {settings_file}."
+            )
+        return self._look_up_next(there.name)
+
+    def _look_after_audio(self, job: str, vault: str) -> dict[str, Any]:
+        return self._enqueue(job, None, None, {"vault": self._vault(vault).name})
+
+    def _vault(self, name: str) -> Path:
+        from caixa.audio import names
+
+        there = names.called(self._require_box(), name)
+        if there is None:
+            raise ServiceError("not_found", str(names.gone(name)))
+        return there
 
     @method("photos.faces")
     def photos_faces(self, person: int) -> dict[str, Any]:
@@ -815,6 +917,21 @@ class Service:
         except OptionsError as error:
             raise ServiceError("invalid_params", str(error), {"errors": error.errors}) from None
 
+    @method("import.ask")
+    def import_ask(self, collector: str, source: str) -> dict[str, Any]:
+        """What a source is and what is asked about it, for a collector whose questions depend on that; for the others,
+        their options. Writes nothing."""
+        box = self._require_box()
+        self._whole(collector)
+        found = self._collector(collector)
+        if not isinstance(found, Asks):
+            [schema] = [one["options_schema"] for one in self.collectors_list() if one["id"] == collector]
+            return {"about": [], "options_schema": schema}
+        try:
+            return asdict(found.ask(Path(source).expanduser(), box))
+        except InputError as error:
+            raise ServiceError("input", str(error), {"details": error.details}) from None
+
     @method("import.preview")
     def import_preview(
         self,
@@ -910,6 +1027,7 @@ class Service:
             "source": latest["source"],
             "taken": latest["taken"],
             "people_changes": int(latest.get("people_changes", 0)),
+            "since": undo.since(box, latest),
             "reason": None,
         }
 
@@ -923,8 +1041,7 @@ class Service:
             raise ServiceError("conflict", "There is no import to undo.")
         if latest.get("blocked"):
             raise ServiceError("conflict", str(latest["blocked"]))
-        busy = [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
-        if busy:
+        if self._busy():
             raise ServiceError("busy", "Wait for the import that is running to finish, then undo.")
         return self._enqueue("undo", latest["collector"], latest["source"], {"job": latest["job"]})
 
@@ -959,6 +1076,13 @@ class Service:
         if self.jobs is None:
             raise ServiceError("not_found", "This box has no jobs yet.")
         return self.jobs
+
+    def _unfinished(self) -> list[dict[str, Any]]:
+        return [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
+
+    def _busy(self) -> bool:
+        """Whether a job is changing the box, or waits to. Looking up goes on beside whatever is done with the box."""
+        return any(job["kind"] not in ASIDE for job in self._unfinished())
 
     def _job(self, job: int) -> dict[str, Any]:
         try:
@@ -1029,15 +1153,22 @@ class Service:
         self._jobs().update(number, log=str(box.logs_dir / f"job-{number}.log"))
         with self._lock:
             self._finished.setdefault(number, threading.Event())
-            if self._runner is None:
-                self._runner = threading.Thread(target=self._work, name="caixa-jobs", daemon=True)
-                self._runner.start()
-        self._queue.put(number)
+            if kind in ASIDE:
+                if self._runner_aside is None:
+                    self._runner_aside = self._run(self._queue_aside, "caixa-jobs-aside")
+            elif self._runner is None:
+                self._runner = self._run(self._queue, "caixa-jobs")
+        (self._queue_aside if kind in ASIDE else self._queue).put(number)
         return self._job(number)
 
-    def _work(self) -> None:
+    def _run(self, jobs: "queue.Queue[Optional[int]]", name: str) -> threading.Thread:
+        runner = threading.Thread(target=self._work, args=(jobs,), name=name, daemon=True)
+        runner.start()
+        return runner
+
+    def _work(self, jobs: "queue.Queue[Optional[int]]") -> None:
         while True:
-            number = self._queue.get()
+            number = jobs.get()
             if number is None:
                 return
             try:
@@ -1049,6 +1180,10 @@ class Service:
         box, store = self._require_box(), self._jobs()
         job = store.get(number)
         if job["status"] != "queued":  # cancelled while waiting
+            self._signal(number)
+            return
+        aside = job["kind"] in ASIDE
+        if aside and self._closing.is_set():  # it stays queued, and is begun when the box is opened again
             self._signal(number)
             return
         if number in self._cancelled:  # cancelled by close() before it began
@@ -1078,7 +1213,7 @@ class Service:
             )
 
         pace = _Pace(save)
-        terminal = _Terminal(number)
+        terminal = _Terminal(number, 60.0 if aside else 5.0)  # (looking up can take hours)
 
         def progress(step: Progress) -> None:
             if number in self._cancelled:
@@ -1089,7 +1224,8 @@ class Service:
         outcome: dict[str, Any]
         kind = session_kind(job)
         with open(job["log"], "a", encoding="utf-8", buffering=1) as log:
-            with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+            # What is printed goes into the log. That holds for the whole program, so not for a job beside another.
+            with contextlib.nullcontext() if aside else _printed_to(log):
                 try:
                     with (
                         session_log.opened(box, number, kind) if kind else contextlib.nullcontext()
@@ -1100,10 +1236,12 @@ class Service:
                     outcome = {"status": "done", "result": result, "error": None}
                 except JobCancelled:
                     outcome = {"status": "cancelled", "message": "Cancelled.", "error": None}
+                except Interrupted:
+                    outcome = {"status": "interrupted", "error": "Caixa was closed before this was finished."}
                 except (InputError, ServiceError) as error:
                     outcome = {"status": "failed", "error": str(error)}
                 except Exception as error:
-                    traceback.print_exc()
+                    traceback.print_exc(file=log)
                     outcome = {"status": "failed", "error": f"{type(error).__name__}: {error}"}
         if outcome["status"] == "done":
             pace.flush()  # the last step that was held back, before the job is marked done
@@ -1117,13 +1255,89 @@ class Service:
         if job["kind"] in ("import", "mail-import", "undo"):
             # these draw every page: the changes waiting when they began are drawn with them
             waiting = box.pending()
-            result = self._execute_job(box, job, progress)
+            with self._audio_to_itself(job, progress):
+                result = self._execute_job(box, job, progress)
             box.take_pending(waiting)
         else:
-            result = self._execute_job(box, job, progress)
-        if job["kind"] not in ("photos-scan", "photos-rebuild", "photos-maps"):  # (they saw to it)
+            with self._audio_to_itself(job, progress):
+                result = self._execute_job(box, job, progress)
+        if not job["kind"].startswith(("photos-", "audio-")):  # (those saw to it, and these have nothing of it)
             people_in_photos.follow(box)
         return result
+
+    @contextlib.contextmanager
+    def _audio_to_itself(
+        self, job: dict[str, Any], progress: Callable[[Progress], None]
+    ) -> Iterator[None]:
+        """What brings audio in, takes it out or reads it anew has the vaults to itself: looking up writes texts and
+        pictures into them. It stops for that long, and then goes on."""
+        if job["collector"] != "audio" and job["kind"] not in ("audio-scan", "audio-rebuild"):
+            yield
+            return
+        self._audio_alone.set()
+        try:
+            while not self._asking.acquire(timeout=0.2):
+                progress(Progress("starting", message="Looking up artists and albums stops meanwhile"))
+            try:
+                yield
+            finally:
+                self._asking.release()
+        finally:
+            self._audio_alone.clear()
+
+    def _look_up_next(self, vault: str) -> dict[str, Any]:
+        """Look up who is new in a vault, beside the other jobs. One that is on it, or is to be, sees to it."""
+        for job in self._unfinished():
+            if job["kind"] == LOOK_UP and job["options"]["vault"] == vault:
+                with self._lock:
+                    if job["status"] == "queued" or self._asked_about == vault:
+                        return job
+        return self._enqueue(LOOK_UP, None, None, {"vault": vault})
+
+    def _go_on_looking_up(self) -> None:
+        """What was not finished when Caixa was closed goes on."""
+        seen: set[str] = set()
+        for job in self._jobs().list(limit=1000):  # (the newest first)
+            vault = job["options"].get("vault")
+            if job["kind"] != LOOK_UP or vault in seen:
+                continue
+            seen.add(vault)
+            if job["status"] == "interrupted" and (audio.root(self._require_box()) / vault).is_dir():
+                self._look_up_next(vault)
+
+    def _look_up(
+        self, box: Box, job: dict[str, Any], progress: Callable[[Progress], None]
+    ) -> dict[str, Any]:
+        from caixa.audio import upkeep as vaults
+
+        number, vault, asked = job["id"], job["options"]["vault"], []
+
+        def stop() -> bool:
+            return number in self._cancelled or self._closing.is_set()
+
+        with self._lock:
+            self._asked_about = vault
+        try:
+            while not stop():
+                if self._audio_alone.is_set():
+                    progress(Progress("looking-up", message="Waits for another job with the audio"))
+                    time.sleep(0.2)
+                    continue
+                with self._asking:
+                    said = vaults.look_up(
+                        box, vault, progress, lambda: stop() or self._audio_alone.is_set()
+                    )
+                    if said is None:  # (its import was undone meanwhile)
+                        raise JobCancelled()
+                    asked.append(said)
+                    if not said.stopped:
+                        with self._lock:
+                            self._asked_about = None
+                        return vaults.answered(asked)
+        finally:
+            with self._lock:
+                self._asked_about = None
+        raise JobCancelled() if number in self._cancelled else Interrupted()
 
     def _execute_job(
         self, box: Box, job: dict[str, Any], progress: Callable[[Progress], None]
@@ -1251,6 +1465,14 @@ class Service:
             if job["kind"] != "photos-maps":
                 self._index_follows_photos(box, progress)
             return found
+        if job["kind"] == LOOK_UP:
+            return self._look_up(box, job, progress)
+        if job["kind"] in ("audio-scan", "audio-rebuild"):
+            from caixa.audio import upkeep as vaults
+
+            kept = vaults.run(box, job["kind"], job["options"]["vault"], progress)
+            self._index_follows_audio(box, progress)
+            return kept
         if job["kind"] == "mail-import":
             imported = self._mail_import(box, job, progress)
             undo.note_moves(box, imported.pop("moved", []))
@@ -1299,6 +1521,8 @@ class Service:
                     self._index_follows_social(box, progress)
                 if job["collector"] == "photos":
                     self._index_follows_photos(box, progress)
+                if job["collector"] == "audio":
+                    self._index_follows_audio(box, progress)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1308,6 +1532,8 @@ class Service:
                     f"The index was not redrawn ({type(error).__name__}: {error}); "
                     "Update the pages draws it."
                 )
+            if vault := result.pop("look_up", None):
+                result["look_up_job"] = self._look_up_next(vault)["id"]
         undo.note_moves(box, result.pop("moved", []))
         return result
 
@@ -1398,6 +1624,12 @@ class Service:
             aware.refresh(box, progress, "pages")
         box.take_pending(waiting)
         photos.when_free(people_in_photos.write, box)  # (their pages are there now, to be led to)
+
+    def _index_follows_audio(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import of audio, the box's index leads to each vault and says what is in it. No identity
+        comes of it, so no other page changes."""
+        for aware in self._people_aware():
+            aware.refresh(box, progress, "index")
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
@@ -2987,8 +3219,7 @@ class Service:
         from caixa.documents.pages import draw_documents
 
         box = self._require_box()
-        busy = [j for j in self._jobs().list(limit=1000) if j["status"] in ("queued", "running")]
-        if busy:
+        if self._busy():
             raise ServiceError("busy", "An import is running. Wait for it to finish, then remove the PDFs.")
         done = clear_documents(box)
         waiting = box.pending()

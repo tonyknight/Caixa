@@ -82,6 +82,17 @@ describe('the jobs page', () => {
     expect(within(screen.getByRole('region', { name: 'Details of job 11' })).getByText('4 PDFs renamed, 1 not renamed')).toBeTruthy()
   })
 
+  it('says what looking after a vault of audio brought, and what looking up did', async () => {
+    const scan = job({ id: 13, kind: 'audio-scan', collector: null, source: null, options: { vault: 'Songs' }, result: { inserted: 2, updated: 1, unchanged: 0, audio: { added: 2, changed: 1, moved: 0, missing: 3, found: 0 }, warnings: ['1 file could not be read: x.mp3.'] } as never })
+    const lookup = job({ id: 14, kind: 'audio-lookup', collector: null, source: null, options: { vault: 'Songs' }, result: { inserted: 0, updated: 0, unchanged: 0, looked_up: { found: 12, nobody: 4, to_check: 2, together: 0, waiting: 0 }, warnings: [] } as never })
+    await renderWith(<JobsPage selected={13} onSelect={() => undefined} />, (api) => { api.jobList = [lookup, scan] })
+    expect(within(screen.getAllByRole('row')[1]!).getByText('Artists and albums looked up')).toBeTruthy()
+    expect(screen.getByText('2 new, 1 changed, 0 moved, 0 found again, 3 no longer there. 1 file could not be read: x.mp3.')).toBeTruthy()
+    cleanup()
+    await renderWith(<JobsPage selected={14} onSelect={() => undefined} />, (api) => { api.jobList = [lookup, scan] })
+    expect(screen.getByText('12 found, 4 not known to the sources. 2 could be several: say who is meant in the player, under To check.')).toBeTruthy()
+  })
+
   it('says what is left in a library folder after the organized import', async () => {
     const imported = job({ id: 12, kind: 'import', collector: 'pdf', source: '/library', options: {}, result: { inserted: 2, updated: 0, unchanged: 0, library: { folder: '/library', ready: 0, leftover: 1 } } as never })
     await renderWith(<JobsPage selected={12} onSelect={() => undefined} />, (api) => { api.jobList = [imported] })
@@ -221,6 +232,16 @@ describe('the toasts', () => {
     expect(screen.getByText('Summarizing the mail failed: refused')).toBeTruthy()
   })
 
+  it('announce failed work on the audio in its own words, and nothing when it was stopped', async () => {
+    const view = await renderWith(<ToastHost />)
+    await view.emit('job.finished', finished(15, { kind: 'audio-lookup', collector: null, status: 'cancelled', result: null }))
+    expect(screen.queryByRole('region')).toBeNull()
+    await view.emit('job.finished', finished(16, { kind: 'audio-lookup', collector: null, status: 'failed', error: 'Nobody could be looked up.', result: null }))
+    expect(screen.getByText('Looking up artists and albums: Nobody could be looked up.')).toBeTruthy()
+    await view.emit('job.finished', finished(17, { kind: 'audio-rebuild', collector: null, status: 'failed', error: 'disk full', result: null }))
+    expect(screen.getByText('Looking after the audio failed: disk full')).toBeTruthy()
+  })
+
   it('speak Chinese when asked', async () => {
     const view = await renderWith(<ToastHost />, () => undefined, 'zh')
     await view.emit('job.finished', finished(5))
@@ -254,6 +275,15 @@ describe('undoing the last import, and running one again', () => {
     expect(screen.getByText('This also undoes 2 change(s) made to people since that import.')).toBeTruthy()
   })
 
+  it('says what undoing an import of audio deletes, and what someone did in it since', async () => {
+    const did = 'Someone listened in Music since this import. That goes with it.'
+    await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'audio', source: '/songs', people_changes: 0, since: [did], reason: null }) })
+    const card = screen.getByRole('region', { name: 'Undo the last import' })
+    expect(card.textContent).toContain('DELETES from the box the audio this import brought')
+    expect(card.textContent).toContain(did)
+    expect(card.textContent).not.toContain('export')
+  })
+
   it('says what undoing an import of photos deletes', async () => {
     await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'photos', source: '/photos', people_changes: 0, reason: null }) })
     const card = screen.getByRole('region', { name: 'Undo the last import' })
@@ -282,6 +312,11 @@ describe('undoing the last import, and running one again', () => {
   it('cannot be started while an import is running', async () => {
     await page((api) => { last(api); api.jobList = [job({ id: 5, status: 'running', stage: 'importing', result: null }), ...api.jobList] })
     expect((screen.getByRole('button', { name: 'Undo this import' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('can be started while artists and albums are looked up', async () => {
+    await page((api) => { last(api); api.jobList = [job({ id: 5, kind: 'audio-lookup', collector: null, status: 'running', stage: 'looking-up', result: null, options: { vault: 'Songs' } }), ...api.jobList] })
+    expect((screen.getByRole('button', { name: 'Undo this import' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('says why when the worker refuses', async () => {

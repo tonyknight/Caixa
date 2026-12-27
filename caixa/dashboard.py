@@ -149,9 +149,10 @@ _SAFE = "/()@"
 
 
 def find(box: Box) -> list[dict[str, Any]]:
-    """What the find box can look for that only the master knows: each document (by its title, with
-    its year and author, and its tags as other names) and each tag. A tag that is the name of an
-    identity has that identity's own row instead."""
+    """What the find box can look for that only the box knows: each document (by its title, with
+    its year and author, and its tags as other names) and each tag, the social posts and albums, and
+    the artists, albums and songs of its vaults. A tag that is the name of an identity has that
+    identity's own row instead."""
     from urllib.parse import quote
 
     from caixa.identities import fold
@@ -197,13 +198,15 @@ def find(box: Box) -> list[dict[str, Any]]:
          "s": f"{n:,} document{'' if n == 1 else 's'}", "a": []}
         for key, n in sorted(counts.items())
     ]  # fmt: skip
+    from caixa.audio.find import rows as audio_rows
     from caixa.social.find import rows as social_rows
 
-    return found + social_rows(box)
+    return found + social_rows(box) + audio_rows(box)
 
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    from caixa.audio.pages import sources as audio_sources
     from caixa.photos.pages import source as photo_source
     from caixa.photos.people import faces, on_pages
     from caixa.social.dashboard import sources as social_sources
@@ -212,8 +215,9 @@ def overview(box: Box) -> dict[str, Any]:
     seen = on_pages(box)
     return {
         "documents": documents(box),
-        # Facebook, Instagram (Social, D15), and the photos (Phase1-QfotoIntegration, D13)
-        "sources": social_sources(box) + ([photos] if photos else []),
+        # Facebook, Instagram (Social, D15), the photos (Phase1-QfotoIntegration, D13), and each vault of
+        # audio (Phase1-QaudioIntegration, D16)
+        "sources": social_sources(box) + ([photos] if photos else []) + audio_sources(box),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),

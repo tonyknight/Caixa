@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CollectorDescription, Job, PreviewResult } from '../api.ts'
+import type { AskedResult, CaixaResult, CollectorDescription, Job, PreviewResult } from '../api.ts'
 import { DiagnosticsReport, Reasons } from '../components/Diagnostics.tsx'
 import { FilePicker, InboxList } from '../components/FilePicker.tsx'
 import { OptionsForm } from '../components/OptionsForm.tsx'
@@ -15,11 +15,11 @@ const STEPS: Step[] = ['source', 'export', 'input', 'options', 'preview', 'run']
 /** The steps an unfinished import can be put back at (the preview is made again from the options). */
 const RESTORABLE: Step[] = ['export', 'input', 'options']
 
-/** The words for an importer: photos come from a folder and are not an export of conversations. */
+/** The words for an importer: photos and audio come from a folder and are not an export of conversations. */
 function useWords(collector: CollectorDescription) {
   const t = useT()
   return (key: CaixaKey, values?: Record<string, string | number>) =>
-    t((collector.id === 'photos' ? `${key}.photos` : key) as CaixaKey, values)
+    t((collector.id === 'photos' || collector.id === 'audio' ? `${key}.${collector.id}` : key) as CaixaKey, values)
 }
 
 /** A list of names that may be very long: the first few, and a button for the rest. */
@@ -57,8 +57,30 @@ export function ImportPage({ onShowJob, onShowPeople }: { onShowJob: (job: numbe
     return () => { current = false }
   }, [store])
 
-  const fields = useMemo(() => collector ? formFields(collector.options_schema) : [], [collector])
-  const reset = () => { setStep('source'); setCollector(undefined); setSource(''); setJobId(undefined); setPicked(false) }
+  // What a source is and what is asked about it, for a collector that looks at it first. An answer goes with its source.
+  const [asked, setAsked] = useState<{ source: string; reply: CaixaResult<AskedResult> } | undefined>()
+  const answered = useRef('') // the source that `values` are about
+  const wanted = collector?.asks && step === 'options' && asked?.source !== source ? source : undefined
+  useEffect(() => {
+    if (!collector || wanted === undefined) return
+    let current = true
+    void store.api.ask(collector.id, wanted).then((reply) => {
+      if (!current) return
+      setAsked({ source: wanted, reply })
+      if (!reply.ok) return
+      const fresh = initialValues(formFields(reply.result.options_schema))
+      const again = answered.current === wanted
+      setValues(values => again ? { ...fresh, ...values } : fresh)
+      answered.current = wanted
+    })
+    return () => { current = false }
+  }, [store, collector, wanted])
+
+  useEffect(() => { if (step === 'input') setAsked(undefined) }, [step]) // (looked at anew, should the folder be another by then)
+
+  const schema = collector?.asks && asked?.source === source && asked.reply.ok ? asked.reply.result.options_schema : collector?.options_schema
+  const fields = useMemo(() => schema ? formFields(schema) : [], [schema])
+  const reset = () => { setStep('source'); setCollector(undefined); setSource(''); setJobId(undefined); setPicked(false); setAsked(undefined); answered.current = '' }
 
   // An import that was not finished is put back once, when its sources are known; after that, the
   // wizard keeps the store's copy up to date, so leaving this section and coming back (or stopping
@@ -77,6 +99,7 @@ export function ImportPage({ onShowJob, onShowPeople }: { onShowJob: (job: numbe
     setCollector(found)
     setSource(draft.source)
     setValues({ ...initialValues(formFields(found.options_schema)), ...draft.values })
+    answered.current = draft.source
     setStep(RESTORABLE.includes(draft.step as Step) ? (draft.step as Step) : 'options')
   }, [collectors, store])
   useEffect(() => {
@@ -118,7 +141,7 @@ export function ImportPage({ onShowJob, onShowPeople }: { onShowJob: (job: numbe
         <InputStep collector={collector} value={source} onChange={setSource} onBack={() => setStep('export')} onNext={() => setStep('options')} />
       )}
       {step === 'options' && collector && (
-        <OptionsStep fields={fields} values={values} onChange={(name, value) => setValues({ ...values, [name]: value })}
+        <OptionsStep collector={collector} source={source} asked={collector.asks ? asked?.source === source ? asked.reply : 'looking' : undefined} fields={fields} values={values} onChange={(name, value) => setValues({ ...values, [name]: value })}
                      onBack={() => setStep('input')} onNext={() => setStep('preview')} />
       )}
       {step === 'preview' && collector && (
@@ -208,16 +231,40 @@ function InputStep({ collector, value, onChange, onBack, onNext }: {
   )
 }
 
-function OptionsStep({ fields, values, onChange, onBack, onNext }: {
+/** What a source is: the first sentence says it, the others say more. */
+function About({ lines }: { lines: readonly string[] }) {
+  return <div className={css.card}>{lines.map((line, index) => <p key={line}>{index === 0 ? <strong>{line}</strong> : line}</p>)}</div>
+}
+
+function OptionsStep({ collector, source, asked, fields, values, onChange, onBack, onNext }: {
+  collector: CollectorDescription; source: string; asked: CaixaResult<AskedResult> | 'looking' | undefined
   fields: ReturnType<typeof formFields>; values: FormValues; onChange: (name: string, value: string | boolean) => void; onBack: () => void; onNext: () => void
 }) {
   const t = useT()
   const [shown, setShown] = useState(false)
   const { problems } = toOptions(fields, values)
-  const blocked = Object.keys(problems).length > 0
+  const refused = asked && asked !== 'looking' && !asked.ok ? asked.error.message : undefined
+  const blocked = asked === 'looking' || refused !== undefined || Object.keys(problems).length > 0
+  if (asked === 'looking' || refused !== undefined) {
+    return (
+      <>
+        <h3>{t('import.options.heading')}</h3>
+        {refused === undefined ? <p className={css.muted} role="status">{t('import.options.looking')}</p> : (
+          <div className={css.error} role="alert">
+            <strong>{t('import.options.refused')}</strong><br /><Reasons message={refused} />
+            <DiagnosticsReport collector={collector.id} source={source} />
+          </div>
+        )}
+        <div className={`${css.actions} ${css.pinned}`}>
+          <button type="button" className={css.button} onClick={onBack}>{t('common.back')}</button>
+        </div>
+      </>
+    )
+  }
   return (
     <>
       <h3>{t('import.options.heading')}</h3>
+      {asked && asked.ok && asked.result.about.length > 0 && <About lines={asked.result.about} />}
       {fields.length === 0 ? <p className={css.muted}>{t('import.options.none')}</p>
         : <OptionsForm fields={fields} values={values} problems={shown ? problems : {}} onChange={onChange} />}
       <div className={`${css.actions} ${css.pinned}`}>
@@ -286,8 +333,12 @@ function PreviewStep({ collector, source, values, fields, onBack, onStarted }: {
       )}
       {preview && (
         <div className={css.card}>
-          <p><strong>{words('import.preview.counts', { items: preview.items, conversations: preview.conversations })}</strong></p>
-          {preview.first && preview.last && <p>{t('import.preview.range', { first: preview.first, last: preview.last })}</p>}
+          {preview.about && preview.about.length > 0
+            ? preview.about.map((line, index) => <p key={line}>{index === 0 ? <strong>{line}</strong> : line}</p>)
+            : <>
+                <p><strong>{words('import.preview.counts', { items: preview.items, conversations: preview.conversations })}</strong></p>
+                {preview.first && preview.last && <p>{t('import.preview.range', { first: preview.first, last: preview.last })}</p>}
+              </>}
           {preview.items === 0 && <p>{words('import.preview.nothing')}</p>}
           {preview.participants.length > 0 && <><h3>{t('import.preview.people')} ({preview.participants.length})</h3><LongList items={preview.participants} /></>}
           {preview.unresolved.length > 0 && (
@@ -300,9 +351,12 @@ function PreviewStep({ collector, source, values, fields, onBack, onStarted }: {
           {preview.warnings.length > 0 && <><h3>{t('import.preview.warnings')}</h3><ul>{preview.warnings.map(w => <li key={w}>{w}</li>)}</ul></>}
         </div>
       )}
+      {preview?.blocked && (
+        <div className={css.error} role="alert"><strong>{words('import.preview.error')}</strong><br />{preview.blocked}</div>
+      )}
       <div className={`${css.actions} ${css.pinned}`}>
         <button type="button" className={css.button} onClick={onBack}>{counting ? t('import.preview.cancel') : t('common.back')}</button>
-        <button type="button" className={`${css.button} ${css.primary}`} disabled={!preview || preview.items === 0 || starting} onClick={() => void start()}>
+        <button type="button" className={`${css.button} ${css.primary}`} disabled={!preview || preview.items === 0 || !!preview.blocked || starting} onClick={() => void start()}>
           {t('import.preview.start')}
         </button>
       </div>

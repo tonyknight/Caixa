@@ -90,10 +90,38 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `use_in_place(root, purpose="music", …, **settings)` | what `qaudio import --in-place` does: a folder of audio becomes a vault where it lies, and nothing in it is touched | `Report` |
 | `scan(root, …)` | what `qaudio scan` does: brings the vault in step with its files | `Report` |
 | `rebuild(root, …)` | what `qaudio rebuild` does: makes a lost or broken database again | `Report` |
-| `measure(root, …)` | hears how loud everything is that was not heard yet, so that all play at an even volume. The command does it after each import, scan and rebuild; here it is a call of its own, and needs FFmpeg | `measured`, `stopped` |
+| `measure(root, …)` | hears how loud everything is that was not heard yet, so that all play at an even volume. The command does it after each import, scan and rebuild; here it is a call of its own, and needs FFmpeg | `measured`, `stopped`, and `waiting`: how many could not be heard as FFmpeg is not installed |
 | `look_up(root, again=False, …)` | what `qaudio lookup` does, which the command also does after each import, scan and rebuild: asks MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about those who are new. Only names, titles and numbers are sent. MusicBrainz is asked once a second. What is found comes onto the page meanwhile, about once a minute, and the vault is in use for that moment. With `look_up: off` in the vault's settings nobody is asked | `found`, `to_check`, `nobody`, `together` (several artists credited as one), `waiting`, `troubles`, `stopped` |
 | `history(root, file)` | what `qaudio history` does: takes over plays, stars and playlists from the file that Apple Music or iTunes exports | `songs`, `found`, `lost`, `there` |
 | `Server(root, port=None, read_only=False)` | what `qaudio serve` does, for a vault or a folder with several. Use it in a `with`, and call its `serve_forever()`; `address` is where the page is, and `shutdown()`, from another thread, ends it | |
+| `Player(read_only=False, around=False)` | the player for a program that has a server of its own. See below | |
+| `media_type(file)` | what a browser calls a file of audio, by its first bytes: the same on every computer | such as `audio/mpeg`; `None` for any other file |
+
+**In a server of your own,** at any address on it. Make one `Player` and keep it; several threads may ask it at once.
+
+- `player.page(folder, address)` gives the page of a vault, or the one above the vaults in a folder, as it is to be sent: `file`, its name in
+  that folder, `body`, and `policy`, the `Content-Security-Policy` to send with it. `address` is where the folder is served, with a `/` at the end, such
+  as `http://127.0.0.1:8000/music/`. `None` when there is no page.
+- The page sends what a person does to `.qaudio/changes` in the vault's folder, with `POST`, as JSON of up to `LARGEST_CHANGE` bytes.
+  `player.change(vault, body)` keeps it and gives the status and the JSON to answer with. With `read_only=True` nothing is changed, and the page
+  knows.
+- Links that lead out of the folder, such as the way back, are left out of a page that is served, as nothing may be there. `around=True` says that your
+  server gives out what the vaults are part of too, and keeps them.
+- Your server gives out the files. Of `.qaudio`, only the folders in `OPEN`, and above the vaults `page/app` and `library.js`; the database, the settings and
+  the logs are private. `media_type(file)` says what a browser calls a file of audio. Answer requests for a part of a file (`Range`), or there is no
+  going to a place in a song.
+- **Look at who asks.** Take a change only when its `Origin` is your own address, and answer no other site.
+
+**A whole vault:**
+
+| Call | What it does | Gives back |
+|---|---|---|
+| `copy_vault(source, root, move=False, dry_run=False, …)` | brings the vault in `source` to the folder `root`, as it is: audio, playlists, stars, plays, texts, pictures, names and settings. Each file is checked against its original, and nothing is read, heard or looked up again. `root` has nothing in it, and gives the vault its name. With `move=True` the folder is renamed, or, to another disk, each original is deleted once its copy is checked. `dry_run=True` only says what would come and how much room it takes, also when there is not enough | `Copied` |
+| `page_above(folder)` | makes the page above the vaults in a folder, or brings it up to date. qaudio does it by itself as soon as there are two vaults; this does it for one too, and keeps it from then on. When no vault is left, the page goes | where the page is, or `None` |
+
+A vault that was stopped on its way is no vault yet, and the same call goes on from there. One that is used where it lies, because another
+program keeps the folder, can only be copied: its recordings, what lies beside them, its playlists and `.qaudio` come, and the other
+program's own files do not.
 
 **Who is who:**
 
@@ -115,6 +143,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 | `page(root)` | where the page of a vault, or of the folder around several, is | a path, or `None` |
 | `about(root)` | what the vault holds | `About` |
 | `everyone(root)` | everyone with a part in it, those on most recordings first | a list of `Someone` |
+| `albums(root)` | its albums, by whose they are | a list of `Album` |
 | `recordings(root, name=None)` | all recordings by their dates, or those someone has a part in | a list of `Recording` |
 
 **Undoing an import:**
@@ -123,6 +152,8 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 |---|---|---|
 | `imports(root)` | every import of which something is here, the first one first | a list of `Import` |
 | `take_back(root, number, to, …)` | takes what this import brought out of the vault, into the folder `to`, in folders as they were. Nothing is deleted, so an import that moved its files can be taken back too. Everything else stays: other files, texts, pictures, stars and plays. Should a file come in again, its stars and plays are there again | `taken`, `missing`, `failed`, `stopped` |
+| `remove_vault(root, files, imports=())` | deletes a vault that your program brought in: the `files` that came with it, as paths from its folder, every recording of these `imports` wherever it lies now, and what qaudio made for it (its page, playlists, texts and the pictures it fetched). A file that somebody put there themselves stays, and so does the folder then. It also takes away what a stopped `copy_vault` left. **The files are gone for good**: do it only to what you copied there yourself, and ask first | `Removed` |
+| `by_person(root)` | what a person did in a vault, as a mark each for `plays`, `stars`, `playlists`, `names` (who is who) and `notes`. A mark changes once they do more: keep them after an import, and you can say before a vault goes that it was used since | a dict |
 
 **The long ones,** those with a `…` above, also take:
 
@@ -138,16 +169,23 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 **What they give back:**
 
 - `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, …)`, where `outcome` is `transferred`, `skipped` or
-  `failed`; `of("failed")` gives those of one kind. Also `log`, `stopped` and `dry_run`.
+  `failed`; `of("failed")` gives those of one kind. A dry run also says whose each file is that would come (`by`, the artist or the show), and its
+  `album` and `year`; what no tag says is empty. Also `log`, `stopped` and `dry_run`.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`, `log`. It counts as false when nothing is
   different. Paths start from the vault.
-- `About`: `title`, `purpose` (`music` or `spoken`), `in_place`, `recordings`, `seconds` and `bytes` of all of them, `names` (artists, or shows), `albums`,
+- `Copied`: `files` and `bytes`, all that comes; `needed` and `free`, the bytes of room it still takes and there are; `renamed`, when the folder was moved as one;
+  `failed`, a list of `(path, why)`; `originals_removed` and `stopped`.
+- `About`: `id` (every copy of a vault has the same), `title`, `purpose` (`music`, `spoken`, or what a person called it) and `kind`, the same in words, `words` (what a
+  `recording` and its `centre`, such as an artist, are called: one, and several), `years` (the first and the last, or `None`), `in_place`, `looks_up` (whether its settings let the sources be asked), `recordings`, `seconds` and `bytes` of all of them, `names` (artists, or shows), `albums`,
   `playlists`, `missing` (recordings whose files were not there at the last scan) and `page`.
 - `Someone`: `name` to show, `names` as the files have them, `roles` (what they did, such as `artist`, `composer` or `cast`), `recordings` (how many), `albums` of
   their own, `picture`, `link` to them on the page, and `pages` elsewhere, from the names file.
+- `Album`: `title`, `by` (whose it is; `None` when it is of many, or not known), `year` (when it first came out), `recordings` (how many), `cover` and `link` to it on the page.
 - `Recording`: `fingerprint`, `path`, `title`, `by` (the artists, or the show), `album`, `date` (`1976`, `1976-04` or `1976-04-02`, as much as is known), `seconds`, `added`,
   `plays`, `last_played`, `stars`, `cover` and `link`. Times are UTC. Paths and links start from the vault. Pictures have up to 1,000 pixels.
 - `Import`: `number`, `how` (`copy`, `move`, `in place`, or `scan` for what somebody put there by hand), `source`, `started`, `finished` and how many `recordings` of it are here.
+- `Removed`: `files`, how many went; `left`, the paths of those that stay, as somebody put them there; `failed`, a list of `(path, why)`. While something failed
+  it is still a vault, and the same call goes on.
 - `Unsure`: `kind`, `name` and `candidates`, each with an `id` and what else the source says of them.
 - `Missing`: `kind` and `name`, `recordings`, how many are theirs, and why there is no `photo` and no `text`; `None` when there is one. Why is
   one word: `check` (several have the name, or none of their albums is here: only a person can say), `left` (a source did not answer),

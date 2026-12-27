@@ -35,7 +35,7 @@ from chattr.transcription import TranscriptionUnavailable, make_transcriber
 from chattr.translation import TranslationError, translate_archive
 
 from caixa import owner as owner_file
-from caixa import photos
+from caixa import audio, photos
 from caixa import settings as box_settings
 from caixa import translation
 from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
@@ -746,7 +746,8 @@ class _Chattr:
                 Progress("rendering", done, total, f"Writing the pages ({_workers(workers)})")
             ),
             draw_index=False,
-            even_empty=photos.there(box),  # (photos alone make a whole box: Phase1-QfotoIntegration, D17)
+            # (photos alone make a whole box, and so does audio: Phase1-QfotoIntegration, D17; Phase1-QaudioIntegration, D19)
+            even_empty=photos.there(box) or audio.there(box),
         )
         if published and published.drawn:
             d = published.drawn
@@ -918,10 +919,10 @@ class _Chattr:
         """Re-match people from the box's aliases and redraw what changed; no new import. With
         `scope` "index" (only who is in which category or subcategory changed), the people page
         alone is drawn: no matching, no filing, no other page. A box with no messages has nothing to
-        redraw, unless it has photos."""
+        redraw, unless it has photos or audio."""
         root = box.work_dir("chattr")
         if not (root / "Database" / "chattr.sqlite").is_file():
-            if not photos.there(box):
+            if not photos.there(box) and not audio.there(box):
                 return RunResult()
             scope = "pages"
         if scope == "index":

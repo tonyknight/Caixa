@@ -3,6 +3,7 @@ that shows all of them in one player."""
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from qaudio import pages
@@ -32,6 +33,21 @@ def library_of(vault: Path | str) -> Path | None:
 def has_page(root: Path) -> bool:
     """Whether a folder is a library already."""
     return (root / FOLDER / "library.js").is_file()
+
+
+def write_page(root: Path) -> Path | None:
+    """The page above the vaults in a folder, made or brought up to date, also when there is only one; and where it is.
+    Without any vault left it goes, with what it runs."""
+    some = vaults(root)
+    if some:
+        pages.write_library(root, some)
+        return pages.page(root)
+    if has_page(root):
+        old = pages.page(root)
+        if old:
+            old.unlink()
+        shutil.rmtree(root / FOLDER)
+    return None
 
 
 def write(vault: Vault) -> int:

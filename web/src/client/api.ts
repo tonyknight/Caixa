@@ -75,6 +75,17 @@ export interface ImportRecord {
   readonly unchanged: number
 }
 
+/** A vault of the box: its name, its type in words, and what is in it ("312 artists, 540 albums and 6,104 songs"). */
+export interface AudioVault {
+  readonly name: string
+  readonly type: string | null
+  readonly count: number | null
+  readonly holds: string | null
+  readonly missing?: number
+  /** Whether the vault's own settings let the sources (MusicBrainz and others) be asked about it. */
+  readonly looks_up?: boolean
+}
+
 export interface BoxStatus {
   readonly name: string
   readonly root: string
@@ -85,6 +96,8 @@ export interface BoxStatus {
   readonly imports: readonly ImportRecord[]
   /** Null for a box without photos; `count` is null when they cannot be counted (a broken database). */
   readonly photos?: { readonly count: number | null } | null
+  /** Null for a box without audio. A vault that cannot be read (a broken database) has no `count`. */
+  readonly audio?: { readonly vaults: readonly AudioVault[] } | null
 }
 
 /** One property of a collector's options JSON Schema (the subset the worker validates). */
@@ -104,11 +117,20 @@ export interface OptionSpec {
   readonly 'x-labels'?: Readonly<Record<string, string>>
   /** Choices that cannot be picked now, and why. */
   readonly 'x-unavailable'?: Readonly<Record<string, string>>
+  /** Asked only when another option has one of these values. */
+  readonly 'x-when'?: { readonly option: string; readonly is: readonly string[] }
 }
 
 export interface OptionsSchema {
   readonly type: 'object'
   readonly properties: Readonly<Record<string, OptionSpec>>
+  readonly required?: readonly string[]
+}
+
+/** What a source is, in sentences, and what is asked about it. */
+export interface AskedResult {
+  readonly about: readonly string[]
+  readonly options_schema: OptionsSchema
 }
 
 export interface CollectorDescription {
@@ -119,6 +141,8 @@ export interface CollectorDescription {
   readonly how_to_export: string
   readonly options_schema: OptionsSchema
   readonly source: string
+  /** It looks at a source first, and has questions of its own about each (`ask`). */
+  readonly asks?: boolean
 }
 
 export interface PreviewResult {
@@ -129,6 +153,10 @@ export interface PreviewResult {
   readonly participants: readonly string[]
   readonly unresolved: readonly string[]
   readonly warnings: readonly string[]
+  /** What was found, in sentences, shown instead of the counts. */
+  readonly about?: readonly string[]
+  /** Why it cannot be imported as it is. */
+  readonly blocked?: string
 }
 
 /** How far a preview or an import is. */
@@ -167,6 +195,8 @@ export interface UndoInfo {
   readonly source?: string
   readonly taken?: string
   readonly people_changes?: number
+  /** What someone did since that goes too, in sentences. */
+  readonly since?: readonly string[]
   readonly reason: string | null
   /** The last import, when it can never be undone; `reason` says why. */
   readonly blocked?: number
@@ -353,6 +383,8 @@ export interface Api {
   boxCreate(path: string, name: string, owner: string): Promise<CaixaResult<BoxStatus>>
   boxOpen(path: string): Promise<CaixaResult<BoxStatus>>
   collectors(): Promise<CaixaResult<CollectorDescription[]>>
+  /** What a source is, and what is asked about it (for a collector that `asks`). */
+  ask(collector: string, source: string): Promise<CaixaResult<AskedResult>>
   /** With a `token`, the preview's progress is announced (`preview.progress`) and it can be cancelled. */
   preview(collector: string, source: string, options: Record<string, unknown>, token?: string): Promise<CaixaResult<PreviewResult>>
   cancelPreview(token: string): Promise<CaixaResult<{ cancelled: boolean }>>
@@ -406,6 +438,7 @@ export function makeApi(fetcher: typeof fetch = fetch, makeSource?: (url: string
     boxCreate: (path, name, owner) => run('box.create', { path, name, owner }),
     boxOpen: path => run('box.open', { path }),
     collectors: () => run('collectors.list'),
+    ask: (collector, source) => run('import.ask', { collector, source }),
     preview: (collector, source, options, token) => run('import.preview', token ? { collector, source, options, token } : { collector, source, options }),
     cancelPreview: token => run('import.preview.cancel', { token }),
     undoInfo: () => run('import.undo.info'),

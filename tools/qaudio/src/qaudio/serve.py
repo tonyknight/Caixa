@@ -15,10 +15,11 @@ import os
 import re
 import stat
 import sys
-from html import escape
+import threading
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import BinaryIO, Sequence
+from typing import Any, BinaryIO, Sequence
 from urllib.parse import quote, unquote_to_bytes
 
 from qaudio import index, library, pages
@@ -109,11 +110,9 @@ def _up_to_date(root: Path, read_only: bool) -> None:
         pass  # an import is running, and brings the page up to date itself
 
 
-def marked(page: Path, changes: bool) -> bytes:
-    """A page, told that it is served, and whether it may keep things in the vault."""
-    marks = (
-        f'<meta name="qaudio-served" content="{escape("changes" if changes else "read-only")}">\n'
-    )
+def marked(page: Path, changes: bool, around: bool = False) -> bytes:
+    """A page, told that it is served, whether it may keep things in the vault, and whether what lies around the vaults is served too."""
+    marks = f'<meta name="qaudio-served" content="{"changes" if changes else "read-only"}"{" data-around" if around else ""}>\n'
     return page.read_bytes().replace(b"</head>", marks.encode() + b"</head>", 1)
 
 
@@ -127,6 +126,65 @@ def policy(address: str, vaults: Sequence[str]) -> str:
         f"default-src 'none'; script-src {scripts}; style-src {here}/page/app/; img-src 'self'; media-src 'self';"
         " connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
+
+
+@dataclass(frozen=True)
+class Page:
+    """A page as it is to be sent."""
+
+    file: str  # its name in the folder
+    body: bytes
+    policy: str  # its Content-Security-Policy
+
+
+class Player:
+    """The player for a program that has a server of its own: it gives out the files, looks at who asks, and leaves the rest to this.
+    One object is for as long as the program serves, and may be asked by several threads at once. `around`: the program gives out
+    what the vaults are part of too, so a link to there leads somewhere."""
+
+    def __init__(self, read_only: bool = False, around: bool = False) -> None:
+        self.read_only, self.around = read_only, around
+        self.keepers: dict[Path, Keeper] = {}
+        self.sources, self.lock = Sources(), threading.Lock()
+
+    def page(self, folder: Path | str, address: str) -> Page | None:
+        """The page of a vault, or the one above the vaults in a folder, served at `address`; None when there is none."""
+        root = Path(folder).resolve()
+        if not root.is_dir():
+            return None
+        alone = Vault.exists(root)
+        some = [root] if alone else library.vaults(root)
+        for one in some if not self.read_only else ():
+            try:
+                self._keeper(one.resolve()).look()
+            except (QaudioError, OSError):
+                pass  # (the page is as it was)
+        path = pages.page(root)
+        if path is None or not some:
+            return None
+        names = [] if alone else [one.name for one in some]
+        return Page(
+            path.name, marked(path, not self.read_only, self.around), policy(address, names)
+        )
+
+    def change(self, vault: Path | str, body: bytes) -> tuple[int, dict[str, Any]]:
+        """Do what the page asked in the body of its request; the status and the JSON to answer with."""
+        if self.read_only:
+            return 403, {"wrong": "This is shown read-only."}
+        root = Path(vault).resolve()
+        if not Vault.exists(root):
+            return 404, {"wrong": f"There is no vault {root.name} any more."}
+        if len(body) > LARGEST:
+            return 413, {"wrong": "This is too much at once."}
+        return self._keeper(root).do(body)
+
+    def _keeper(self, root: Path) -> Keeper:
+        with self.lock:
+            keeper = self.keepers.get(root)
+            if keeper is None:
+                _up_to_date(root, False)
+                keeper = self.keepers[root] = Keeper(root, self.sources)
+            return keeper
 
 
 class Handler(BaseHTTPRequestHandler):

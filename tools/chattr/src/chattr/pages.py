@@ -1069,7 +1069,7 @@ def _stats(site: _Site, extras: Optional[list[dict[str, Any]]] = None) -> dict[s
         "span": (
             f"{first_year}–{last_year}"
             if first_year and last_year and first_year != last_year
-            else (str(first_year) if first_year else "empty")
+            else (str(first_year) if first_year else "" if renderer.messages or extra_items else "empty")
         ),
         "sources": rows,
     }
@@ -1219,7 +1219,8 @@ def _overview(
             {"value": stats["items"], "label": "items"},
             {"value": f"{counts.get('all', 0):,}", "label": "identities"},
             {"value": stats["size"], "label": "on disk"},
-            {"value": (stats["years"].split()[0] if stats["years"] else "0"), "label": "years", "note": stats["span"]},
+            *([{"value": (stats["years"].split()[0] if stats["years"] else "0"), "label": "years", "note": stats["span"]}]
+              if stats["span"] else []),  # (nothing in it has a date: a box of music)
         ],
         "timeline": timeline,
         "legend": legend,

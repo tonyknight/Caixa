@@ -3,6 +3,7 @@ prints nothing. What is promised of it is written in "Using qaudio from another 
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -18,8 +19,10 @@ from qaudio import (
     lookup,
     loudness,
     pages,
+    remove,
     scan as scanning,
     undo,
+    whole,
 )
 from qaudio import history as past
 from qaudio import rebuild as rebuilding
@@ -30,9 +33,13 @@ from qaudio.lookup import Missing
 from qaudio.pages import page
 from qaudio.purposes import NAMES as PURPOSES
 from qaudio.reading import Cancelled, Progress, never
-from qaudio.serve import Server
+from qaudio.remove import Removed
+from qaudio.serve import OPEN, Page, Player, Server
+from qaudio.serve import LARGEST as LARGEST_CHANGE
+from qaudio.sound import media as media_type
 from qaudio.undo import Import
 from qaudio.vault import FOLDER, Vault
+from qaudio.whole import Copied
 
 HERE = "missing_since IS NULL"
 
@@ -151,6 +158,28 @@ def history(root: Path | str, file: Path | str) -> past.Result:
         return past.take(vault, Path(file).expanduser())
 
 
+# --- a whole vault ---
+
+
+def copy_vault(
+    source: Path | str,
+    root: Path | str,
+    *,
+    move: bool = False,
+    dry_run: bool = False,
+    workers: int | None = None,
+    progress: Progress | None = None,
+    cancelled: Cancelled = never,
+) -> Copied:
+    """Bring the vault in `source` to `root`, as it is: audio, playlists, stars, plays, texts, pictures, names and settings, each file
+    checked and none read again. `root` has nothing in it, and gives the vault its name. With `move` the folder is renamed, or, to
+    another disk, each original deleted once its copy is checked. Stopped, it is no vault yet, and the same call goes on. With
+    `dry_run`, only says what would come, and how much room it takes."""
+    return whole.copy_vault(
+        Path(source), Path(root), move=move, dry_run=dry_run, workers=workers, progress=progress, cancelled=cancelled
+    )  # fmt: skip
+
+
 # --- who is who ---
 
 
@@ -233,13 +262,25 @@ def vaults(folder: Path | str) -> list[Path]:
     return library.vaults(folder)
 
 
+def page_above(folder: Path | str) -> Path | None:
+    """Make the page above the vaults in a folder, or bring it up to date, and say where it is. qaudio makes it by itself once there are
+    two; this makes it for one too. Without any vault left the page goes."""
+    return library.write_page(Path(folder))
+
+
 @dataclass(frozen=True)
 class About:
     """What a vault holds."""
 
+    id: str  # the vault's own, and that of every copy of it
     title: str
-    purpose: str  # "music" or "spoken"
+    purpose: str  # "music", "spoken", or what a person called it
+    kind: str  # that purpose, in words
+    words: dict[
+        str, tuple[str, str]
+    ]  # what a "recording" and its "centre", such as an artist, are called: one, and several
     in_place: bool
+    looks_up: bool  # whether its settings let the sources be asked
     recordings: int
     seconds: float
     bytes: int
@@ -247,6 +288,7 @@ class About:
     albums: int
     playlists: int
     missing: int  # recordings whose files were not there at the last scan
+    years: tuple[int, int] | None  # the first and the last
     page: Path | None
 
 
@@ -262,8 +304,11 @@ def about(root: Path | str) -> About:
             " (SELECT count(*) FROM cx_recording WHERE missing_since IS NOT NULL)",
             (vault.purpose.centre,),
         )
+        [years] = ask(f"SELECT min(substr(cx_date, 1, 4)), max(substr(cx_date, 1, 4)) FROM cx_recording WHERE {HERE} AND cx_date IS NOT NULL")  # fmt: skip
+        purpose = vault.purpose
         return About(
-            title=vault.name, purpose=vault.purpose.purpose, in_place=vault.config.in_place, recordings=many, seconds=seconds, bytes=size,
+            id=vault.config.vault_id, title=vault.name, purpose=purpose.purpose, kind=purpose.title, words=purpose.words,
+            years=(int(years[0]), int(years[1])) if years[0] else None, in_place=vault.config.in_place, looks_up=vault.config.look_up, recordings=many, seconds=seconds, bytes=size,
             names=names, albums=albums, playlists=lists, missing=missing, page=page(vault.root),
         )  # fmt: skip
 
@@ -297,6 +342,36 @@ def everyone(root: Path | str) -> list[Someone]:
                 " JOIN (SELECT name_id, count(DISTINCT recording_id) AS many FROM cx_credit JOIN cx_recording USING (recording_id)"
                 f" WHERE {HERE} GROUP BY name_id) USING (name_id) LEFT JOIN cx_portrait USING (name_id) ORDER BY many DESC, name")
         ]  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Album:
+    title: str
+    by: str | None  # whose it is; None when it is of many, or not known
+    year: int | None  # when it first came out
+    recordings: int
+    cover: str | None  # up to 1,000 pixels
+    link: str  # to it, on the page
+
+
+def albums(root: Path | str) -> list[Album]:
+    """All albums of a vault, by whose they are, then by year."""
+    with Vault.open(root, read_only=True) as vault:
+        at = _page(vault)
+        rows = vault.database.execute(
+            "SELECT cx_album, album_key, name, a.cx_year, many, a.cover FROM cx_release a LEFT JOIN cx_name USING (name_id)"
+            f" JOIN (SELECT release_id, count(*) AS many FROM cx_recording WHERE {HERE} GROUP BY release_id) USING (release_id)"
+            " ORDER BY sort_name IS NULL, sort_name, a.cx_year, cx_album"
+        ).fetchall()
+    alike = Counter(
+        (key, by) for _, key, by, *_ in rows
+    )  # (told apart by their years, as the page does it)
+    found = []
+    for title, key, by, year, many, cover in rows:
+        says = [("album", title), ("artist", by), ("year", year if alike[key, by] > 1 else None)]
+        link = "&".join(f"{name}={quote(str(value), safe='')}" for name, value in says if value)
+        found.append(Album(title, by, year, many, _cover(cover), f"{at}#{link}"))
+    return found
 
 
 @dataclass(frozen=True)
@@ -363,6 +438,19 @@ def take_back(
         )
 
 
+def remove_vault(root: Path | str, files: Iterable[str], imports: Iterable[str] = ()) -> Removed:
+    """Delete a vault that this program brought in: the `files` that came with it, as paths from its folder, every recording of these
+    `imports`, and what qaudio made for it. What anyone put there themselves stays, and is said."""
+    return remove.remove_vault(Path(root), files, imports)
+
+
+def by_person(root: Path | str) -> dict[str, str]:
+    """What a person did in a vault: a mark for `plays`, `stars`, `playlists`, `names` (who is who) and `notes`, each of which changes
+    once they do more. To tell someone, before a vault goes, that it was used."""
+    with Vault.open(root, read_only=True) as vault:
+        return remove.by_person(vault)
+
+
 def _lists(rows: Iterable[tuple[int, str]]) -> dict[int, list[str]]:
     found: dict[int, list[str]] = {}
     for one, value in rows:
@@ -380,7 +468,8 @@ def _cover(mark: str | None) -> str | None:
 
 
 __all__ = [
-    "About", "Back", "Busy", "Import", "Missing", "Pair", "QaudioError", "Recording", "Server", "Someone", "Unsure",
-    "about", "choose", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "probable", "rebuild",
-    "recordings", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
+    "LARGEST_CHANGE", "OPEN", "Page", "Player", "media_type",
+    "About", "Album", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "QaudioError", "Recording", "Removed", "Server", "Someone", "Unsure",
+    "about", "albums", "by_person", "choose", "copy_vault", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
+    "recordings", "remove_vault", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
 ]  # fmt: skip

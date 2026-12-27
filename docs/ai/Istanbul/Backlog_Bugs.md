@@ -56,3 +56,21 @@ Reported by the maintainer on 2026-12-27 after a whole look-up of over 700 artis
 - **Fixed by:** Phase1QAudio, ticket 20261227-09-a-playlist-whose-search-cannot-be-read-leaves-the
 
 qaudio, the page. A playlist written by hand with a query that cannot be read, such as {"query": "nobody:knows"}: the Playlists page then draws no tiles at all, not even those of the other playlists, as pictureOfList (views.js) reads the query while the tiles are drawn. Expected: the others are there, and that one says what is wrong with its search.
+
+## Phase1-QaudioIntegration-20261227-11-b1: A failed or stopped job of the photos is announced as Updating the pages failed
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-27, Phase1-QaudioIntegration, ticket 20261227-11-looking-up-beside-the-other-jobs
+- **Fixed by:**
+
+In Caixa's window, a scan, a rebuild or a maps update of the photos that fails is announced as 'Updating the pages failed: ...', and one that a person stopped as 'Updating the pages failed: ' with nothing after it. To see it: start Update the maps in Settings without a network. The Jobs page itself says it right. Files: web/src/client/Toasts.tsx (every kind that it does not name falls to toast.refreshFailed) and web/src/client/store.ts. Suggested fix: words of its own for kinds that begin with photos-, and no notice when a person stopped it, as the audio jobs have since ticket 11.
+
+## Phase1-QaudioIntegration-20261227-13-b1: Chattr's own page can miss the last lines of a conversion
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-27, Phase1-QaudioIntegration, ticket 20261227-13-documentation-testing-guide-and-completion-report
+- **Fixed by:**
+
+Seen once, in a full run of the tests on a busy computer: test_the_progress_panel_polls_until_the_job_ends (tools/chattr/tests/test_web_convert.py) failed, as the page said Done but lacked the last line that the conversion had printed. It passes by itself. Older than this project (Chattr's web page was not changed in it). To see it: a conversion has to end between the moment the page's log is taken and the moment its state is read; the page then asks no more, so the last lines stay unseen until it is loaded again. File: tools/chattr/src/chattr/web.py, where a job's page is drawn. Suggested fix: read the state first and the log after it.

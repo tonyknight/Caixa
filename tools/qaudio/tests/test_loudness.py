@@ -150,4 +150,5 @@ def test_without_ffmpeg_nothing_is_measured(
     with Vault.create(tmp_path / "v") as vault:
         importer.take_in(vault, songs)
         monkeypatch.setattr(ffmpeg, "tool", lambda name="ffmpeg": None)
-        assert loudness.keep(vault).measured == 0 and len(loudness.waiting(vault)) == 5
+        report = loudness.keep(vault)
+        assert report.measured == 0 and report.waiting == len(loudness.waiting(vault)) == 5

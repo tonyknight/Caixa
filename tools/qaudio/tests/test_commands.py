@@ -12,6 +12,7 @@ import time
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from urllib.request import urlopen
 
 import pytest
@@ -53,10 +54,12 @@ def test_taking_in(silent: None, own_family: Family, tmp_path: Path) -> None:
     root, told = tmp_path / "Radio", []
     said = commands.take_in(root, own_family.radio, purpose="spoken", dry_run=True)
     assert said.dry_run and len(said.of("transferred")) == 9 and not root.exists()
+    seen = {(one.by, one.year) for one in said.of("transferred")}
     said = commands.take_in(
         root, own_family.radio, purpose="spoken", language="pt", progress=lambda *how: told.append(how)
     )  # fmt: skip
     assert len(said.of("transferred")) == 9 and not said.stopped and said.log and said.log.is_file()
+    assert seen == {("".join(one.by), (one.date or "")[:4]) for one in commands.recordings(root)}
     assert {what for what, *_ in told} >= {"reading", "comparing", "copying"}
     assert all(0 < done <= total and isinstance(name, str) for _, total, done, name in told)
     assert "language: pt" in (root / ".qaudio/vault.yaml").read_text("utf-8")
@@ -217,6 +220,21 @@ def test_what_a_vault_holds(silent: None, radio: Path) -> None:
     assert commands.recordings(radio, "Nobody") == []
 
 
+def test_the_albums(silent: None, own_family: Family, tmp_path: Path) -> None:
+    commands.take_in(tmp_path / "Music", own_family.music)
+    root = tmp_path / "Music"
+    albums, songs = commands.albums(root), commands.recordings(root)
+    assert len(albums) == commands.about(root).albums
+    for album in albums:
+        assert (
+            album.recordings == len([one for one in songs if one.album == album.title])
+            or [one.title for one in albums].count(album.title) > 1
+        )
+        assert album.link.startswith(f"index.html#album={quote(album.title, safe='')}")
+        assert ("&artist=" in album.link) == (album.by is not None)
+    assert any(album.by is None for album in albums) and any(album.cover for album in albums)
+
+
 # --- undoing an import ---
 
 
@@ -307,9 +325,9 @@ def test_taken_back_to_another_disk(silent: None, radio: Path) -> None:
 
 def test_the_document_names_every_call_and_every_value() -> None:
     text = DOCUMENT.read_text("utf-8")
-    calls = {one for one in commands.__all__ if one[0].islower()} | {"Server"}
+    calls = {one for one in commands.__all__ if one[0].islower()} | {"Player", "Server"}
     assert set(re.findall(r"^\| `(\w+)\(", text, re.M)) == calls
-    for kind in (commands.About, commands.Someone, commands.Recording, commands.Import, commands.Unsure, commands.Missing, commands.Pair):  # fmt: skip
+    for kind in (commands.About, commands.Someone, commands.Album, commands.Recording, commands.Import, commands.Unsure, commands.Missing, commands.Pair):  # fmt: skip
         [said] = re.findall(rf"^- `{kind.__name__}`: (.*?)(?=^- `|^\*\*|^$)", text, re.M | re.S)
         assert set(re.findall(r"`(\w+)`", said)) >= {one.name for one in fields(kind)}, kind
 

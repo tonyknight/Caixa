@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { Field, FormValues, Problem } from '../options-form.ts'
+import { isAsked, type Field, type FormValues, type Problem } from '../options-form.ts'
 import { useT } from '../hooks.tsx'
 import { FilePicker } from './FilePicker.tsx'
 import css from '../caixa.module.css'
@@ -18,7 +18,7 @@ export function OptionsForm({
   const [browsing, setBrowsing] = useState<string | undefined>()
   return (
     <div>
-      {fields.map((f) => {
+      {fields.filter(f => isAsked(f, values)).map((f) => {
         const id = `${prefix}-${f.name}`
         const problem = problems[f.name]
         const message = problem ? t(problem.key, problem.values) : undefined
@@ -46,6 +46,7 @@ export function OptionsForm({
             {f.kind === 'select' ? (
               <select id={id} className={css.select} value={String(values[f.name] ?? '')} aria-describedby={described}
                       onChange={event => onChange(f.name, event.target.value)}>
+                {f.required && f.default === undefined && <option value="" disabled>{t('form.choose')}</option>}
                 {f.choices.map(choice => (
                   <option key={choice} value={choice} disabled={choice in f.unavailable} title={f.unavailable[choice]}>{f.labels[choice] ?? choice}</option>
                 ))}

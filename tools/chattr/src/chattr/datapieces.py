@@ -32,19 +32,28 @@ def _safe(body: str) -> str:
     return body.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
-def _text(key: str, n: int, of: int, rows: Sequence[Any]) -> str:
-    body = json.dumps({"key": key, "n": n, "of": of, "rows": list(rows)},
-                      ensure_ascii=False, separators=(",", ":"))  # fmt: skip
-    return PREFIX + _safe(body) + SUFFIX
+class Written(str):
+    """A row that is JSON already, safe to sit in a script: for one that goes into several lists."""
+
+
+def written(row: Any) -> Written:
+    if isinstance(row, Written):
+        return row
+    return Written(_safe(json.dumps(row, ensure_ascii=False, separators=(",", ":"))))
+
+
+def _text(key: str, n: int, of: int, rows: Sequence[Written]) -> str:
+    head = _safe(json.dumps({"key": key, "n": n, "of": of}, ensure_ascii=False, separators=(",", ":")))
+    return f'{PREFIX}{head[:-1]},"rows":[{",".join(rows)}]}}{SUFFIX}'
 
 
 def pieces(key: str, rows: Sequence[Any], limit: int = MAX_PIECE) -> list[tuple[str, str]]:
     """`[(file name, text)]`: the rows split into pieces of at most `limit` bytes."""
     overhead = len(_text(key, 999_999, 999_999, []).encode("utf-8"))
-    groups: list[list[Any]] = [[]]
+    groups: list[list[Written]] = [[]]
     size = overhead
-    for row in rows:
-        width = len(_safe(json.dumps(row, ensure_ascii=False)).encode("utf-8")) + 1
+    for row in map(written, rows):
+        width = (len(row) if row.isascii() else len(row.encode("utf-8"))) + 1
         if groups[-1] and size + width > limit:
             groups.append([])
             size = overhead
@@ -77,4 +86,4 @@ def write(folder: Path, key: str, rows: Sequence[Any], limit: int = MAX_PIECE) -
     return names
 
 
-__all__ = ["FOLDER", "MAX_PIECE", "pieces", "write"]
+__all__ = ["FOLDER", "MAX_PIECE", "Written", "pieces", "write", "written"]

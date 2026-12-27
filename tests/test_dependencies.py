@@ -21,7 +21,7 @@ from caixa.collectors.inputs import InputError
 tomllib = pytest.importorskip("tomllib")
 
 ROOT = Path(__file__).resolve().parents[1]
-FIRST_PARTY = {"caixa", "chattr", "qfoto", "__future__"}
+FIRST_PARTY = {"caixa", "chattr", "qfoto", "qaudio", "__future__"}
 
 
 def _project() -> dict:
@@ -98,7 +98,7 @@ def test_optional_packages_are_in_an_extra_and_imported_with_care() -> None:
             assert guarded, f"{path.name} never imports {module} under `except ImportError`"
 
 
-@pytest.mark.parametrize("tool", ["chattr", "qfoto"])
+@pytest.mark.parametrize("tool", ["chattr", "qfoto", "qaudio"])
 def test_the_tools_developed_here_are_installed_from_here(tool: str) -> None:
     """Both are named in Caixa's dependencies, so an install that did not take them from this
     checkout would look on PyPI, where Chattr's name is another project's."""

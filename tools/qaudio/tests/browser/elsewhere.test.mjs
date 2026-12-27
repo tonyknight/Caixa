@@ -88,6 +88,9 @@ test("served, what lies outside is left out", async () => {
     assert.deepEqual(await page.locator(".elsewhere a").evaluateAll((all) => all.map((one) => one.href)), ["https://one.example/", `${served.address}Notes.html`]);
     assert.equal(await page.getByRole("link", { name: "Caixa", exact: true }).count(), 0);
     assert.deepEqual(page.complaints, []);
+    // (a program that serves what is around the vault as well says so)
+    const leads = (around) => page.evaluate((around) => ((qaudio.around = around), qaudio.page.store.back?.link), around);
+    assert.deepEqual([await leads(false), await leads(true)], [undefined, "../../index.html"]);
   } finally {
     await served.stop();
   }

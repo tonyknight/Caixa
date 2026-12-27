@@ -21,7 +21,7 @@ refused; a change (POST) must be JSON, and come from this window when it says wh
 no sign-in: the address opens in any browser on this computer.
 Box files are sent under a Content-Security-Policy that admits no scripts but the pages' own (by
 their hashes) and `nosniff`; the photo gallery under a policy of its own, which lets in the scripts of
-its library (`Photos/.qfoto/`) and nothing else; audio and video answer `Range` requests so they can seek.
+its library (`Photos/.qfoto/`) and nothing else, and the audio player likewise (`Audio/`); audio and video answer `Range` requests so they can seek.
 
 A later presentation mode (read-only, on a port of its own) is meant to reuse this with the
 service opened read-only.
@@ -43,14 +43,16 @@ import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 from urllib.parse import quote, unquote, urlsplit
 
 from caixa import photos
+from caixa.audio import player
 from caixa.service import Service, ServiceError
 from caixa.worker import INTERNAL, INVALID_PARAMS, REFUSED, UNKNOWN_METHOD, Worker
 
 if TYPE_CHECKING:
+    from qaudio.commands import Page as PlayerPage
     from qfoto.commands import Page
 
 #: Caixa's window, as built by `web/scripts/build-app.mjs`.
@@ -482,27 +484,32 @@ class _Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or "0")
         except ValueError:
             length = -1
-        if length < 0 or length > MAX_REQUEST:
+        vault = player.asked(unquote(url.path[5:])) if url.path.startswith("/box/") else None  # the audio player's
+        if length < 0 or length > (MAX_REQUEST if vault is None else player.LARGEST):
             self.close_connection = True
             return self._fail(400, -32600, "invalid_request", "The request is too large.")
         raw = self.rfile.read(length) if length else b""
         if not self._admitted():
             return
         changes = url.path == f"/box/{photos.CHANGES}"  # the photo gallery, about its albums
-        if url.path != "/api/caixa/rpc" and not changes:
+        if url.path != "/api/caixa/rpc" and not changes and vault is None:
             return self._text(404, "Not found.")
+        if vault is not None and self.headers.get("Origin") is None:
+            return self._text(403, "Only the player itself changes anything.")
         if changes and self.headers.get("Origin") is None:
             return self._text(403, "Only the gallery itself changes albums.")
         if not self._origin_ok():
             return self._text(403, "A change must come from Caixa's own window.")
         if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
             return self._fail(400, -32600, "invalid_request", "A request must be JSON.")
+        if vault is not None:
+            return self._answer(lambda: self.server.service.audio_change(vault, raw))
         try:
             body = json.loads(raw or b"{}")
         except ValueError:
             return self._fail(400, -32700, "invalid_request", "The request was not valid JSON.")
         if changes:
-            return self._change_albums(body)
+            return self._answer(lambda: self.server.service.photos_change(body))
         method = body.get("method") if isinstance(body, dict) else None
         params = body.get("params", {}) if isinstance(body, dict) else None
         if not isinstance(method, str) or not METHOD_NAME.match(method):
@@ -514,10 +521,10 @@ class _Handler(BaseHTTPRequestHandler):
             return self._fail(400, -32602, "invalid_params", "Parameters must be an object.")
         self._json(self.server.notifications.answer(method, params))
 
-    def _change_albums(self, asked: Any) -> None:
-        """What the gallery asks (`photos.change`), answered as the gallery expects it."""
+    def _answer(self, change: Callable[[], dict[str, Any]]) -> None:
+        """What the photo gallery or the audio player asks, answered as they expect it."""
         try:
-            said = self.server.service.photos_change(asked)
+            said = change()
         except ServiceError as error:
             status = {"read_only": 403, "no_box": 404, "not_found": 404}.get(error.kind, 409)
             return self._json({"wrong": str(error)}, status)
@@ -639,19 +646,19 @@ class _Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
 
-    def _gallery(self, file: Path) -> Optional["Page"]:
-        """The page of the photo gallery, when `file` is that: with where it asks for albums to be
-        changed, unless this is read-only."""
+    def _gallery(self, file: Path) -> Optional["Page | PlayerPage"]:
+        """The page of the photo gallery or of the audio player, when `file` is that: with where it asks for
+        something to be changed, unless this is read-only."""
         service = self.server.service
         if service.box is None:
             return None
         address = f"http://{(self.headers.get('Host') or '').lower()}/box/"
         changes = None if service.read_only else f"/box/{photos.CHANGES}"
-        return photos.page(service.box, file, address, changes)
+        return photos.page(service.box, file, address, changes) or service.player_page(file, address)
 
-    def _send_gallery(self, page: "Page", kind: str, extra: dict[str, str]) -> None:
-        """The gallery is qfoto's page, with qfoto's own policy: its scripts are files of the library,
-        and no other page of the box is let in more for it."""
+    def _send_gallery(self, page: "Page | PlayerPage", kind: str, extra: dict[str, str]) -> None:
+        """The gallery is qfoto's page and the player qaudio's, each with a policy of its own: its scripts are files of
+        the library, and no other page of the box is let in more for it."""
         etag = f'"{hashlib.sha256(page.body).hexdigest()[:16]}"'
         extra = {**extra, "Content-Security-Policy": page.policy, "Accept-Ranges": "none", "ETag": etag}
         if self._etag_matches(etag):

@@ -16,6 +16,7 @@ It assumes Caixa is installed (see [Installation](../../README.md#installation))
 - [PDF documents](#pdf-documents)
 - [Facebook and Instagram posts](#facebook-and-instagram-posts)
 - [Photos and videos](#photos-and-videos)
+- [Music and spoken word](#music-and-spoken-word)
 - [Naming the people](#naming-the-people)
 - [Where the data is stored](#where-the-data-is-stored)
 - [How the input is transformed](#how-the-input-is-transformed)
@@ -986,6 +987,60 @@ only that, the map server is asked for the tiles around those places. Nothing el
 **Undo and reset.** Undoing an import of photos takes out what it brought and puts the library back as it was,
 albums included. Files you put into `Photos/` yourself stay. *Starting a box again* leaves `Photos/` alone, with who is in
 the photos; to take it out, move the folder out of the box yourself.
+
+## Music and spoken word
+
+The `audio` collector brings in music, and spoken word such as radio shows and audio books. They live in the box's folder
+`Audio/`, in **vaults**: a folder for each, with a name and a type. The work is [qaudio](../../tools/qaudio/)'s, an open
+tool of its own that comes with Caixa; what it reads and how it files is in [its own documentation](../../tools/qaudio/README.md).
+
+Choose a folder. Caixa looks at it first, and then asks only what it has to know:
+
+| The folder is | What comes in |
+| --- | --- |
+| **A qaudio vault** | The whole vault, with its own name and type: audio, playlists, stars, plays, texts, pictures and corrected names. You can give it another name. Nothing is looked up or measured again. |
+| **A folder with several vaults** | Each of them, by its own name and type. To have only one, choose that one. |
+| **Any other folder of audio** | You say whether it is music or spoken word, and into which vault: a new one, with a name, or one that the box has. Each file is filed by what its tags say. |
+
+```bash
+caixa import audio ~/Audio/Music --preview                      # the name, the type, what is in it, the room it takes
+caixa import audio ~/Audio/Music                                # a vault, whole
+caixa import audio ~/Audio/Music -o name="Our records"          # under another name
+caixa import audio ~/Downloads/Albums -o into=new:music -o name=Music   # a plain folder, as a new vault
+caixa import audio ~/Downloads/Shows -o into="in:Old Time Radio"        # or into one that the box has
+```
+
+| | |
+| --- | --- |
+| Copied | Each file is copied and its copy checked. Your folder is not touched. |
+| Moved, when you ask | *Move it into the box* (`-o move=true`) deletes each original once its copy is checked; on the same disk the folder itself moves, which needs no room. The box then has the only copy, so **such an import cannot be undone**. |
+| A vault that uses its files where they lie | can only be copied, as the files belong to another program |
+| The box has this very vault already | Its new songs are added to the one in the box. Playlists, stars and plays do not come with them; the preview says so. |
+| Its name is taken | Caixa asks for another |
+
+**The player.** *Audio* in the left bar has an entry for each vault; all of them play in one player, `Audio/index.html`. From the
+folder you can browse, search and listen. With `caixa serve` your stars, plays, playlists and changes to texts are kept in the
+vault too; with `--read-only` nothing is. *&lsaquo; Your box* at its top leads back; while something plays, that opens a tab of its own so
+the music goes on.
+
+**Finding.** The find box of the index finds artists, albums, songs, shows and episodes, and says which vault each is in. **Nobody in your
+audio becomes an identity**, and nothing of it is in *Names to match*.
+
+**Looking after them**, in Settings, under *Audio*. None of these changes or deletes audio:
+
+| Job | When |
+| --- | --- |
+| **Scan** | after you changed, added or removed files in another program, or by hand in the vault's folder |
+| **Rebuild the database** | when something is wrong with it. Every file is read again; playlists, stars, plays and notes stay |
+| **Look up artists and albums** | for photos, covers and texts from MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons. It needs the internet; only names, titles and numbers are sent |
+
+Looking up begins by itself after a plain folder came in, unless the vault's settings say otherwise (`look_up: off`), and never after a whole vault. The
+sources allow few questions a second, so hundreds of artists take an hour or more. It runs beside other jobs: you can listen, import and
+stop it meanwhile. What it found stays, and the next time goes on from there.
+
+**Undo and reset.** Undoing an import of audio takes out what it brought: the vault, or what it added to one. If you made playlists or
+gave stars since, Caixa says so first, as they go too. *Starting a box again* leaves `Audio/` alone; to take a vault out, move its
+folder out of the box yourself.
 
 ## When something does not work
 

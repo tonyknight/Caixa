@@ -27,12 +27,12 @@
     return link;
   };
 
-  /** A link that somebody wrote: a web address, or a path from the vault's folder (`base`, seen from the page). When the page is served, nothing
-   * outside its folder is: a link that leads there is left out. */
+  /** A link that somebody wrote: a web address, or a path from the vault's folder (`base`, seen from the page). When qaudio serves
+   * the page, nothing outside its folder is there: a link that leads there is left out. */
   qaudio.elsewhere = (link, base) => {
     if (WEB.test(link)) return link;
     const inside = new URL(base + link, "http://served/inside/").pathname.startsWith("/inside/");
-    return inside || !qaudio.served ? base + link : null;
+    return inside || qaudio.around ? base + link : null;
   };
 
   /** Links to the pages about someone. One that is no web address is named after what the vault is part of. */

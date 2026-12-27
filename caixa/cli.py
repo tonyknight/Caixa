@@ -18,7 +18,7 @@ from typing import Any, Optional
 
 from caixa import __version__
 from caixa import owner as owner_file
-from caixa import photos
+from caixa import audio, photos
 from caixa.box import Box
 from caixa.mail import write as mail_write
 from caixa.service import Service, ServiceError
@@ -646,7 +646,7 @@ def _cmd_collectors(args: argparse.Namespace) -> int:
 
 
 def _preview_text(preview: dict[str, Any]) -> str:
-    lines = [
+    lines = preview.get("about") or [
         f"{_plural(preview['items'], 'item')} in {_plural(preview['conversations'], 'conversation')}"
         + (f", {preview['first']} to {preview['last']}" if preview["first"] else "")
     ]
@@ -655,6 +655,8 @@ def _preview_text(preview: dict[str, Any]) -> str:
     if preview["unresolved"]:
         lines.append("Not yet named: " + ", ".join(preview["unresolved"][:10]))
     lines += [f"Note: {w}" for w in preview["warnings"]]
+    if preview.get("blocked"):
+        lines.append(f"This cannot be imported: {preview['blocked']}")
     return "\n".join(lines)
 
 
@@ -891,13 +893,30 @@ def _follow(service: Service, job: dict[str, Any], as_json: bool) -> int:
     """Wait for a job, showing its stages; print its result. The exit code says how it ended."""
     try:
         done = service.wait(job["id"])
+        if done["status"] != "done":
+            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+            return 1
+        print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
+        if done["result"].get("look_up_job"):
+            _follow_looking_up(service, int(done["result"]["look_up_job"]))
     finally:
         service.close()
+    return 0
+
+
+def _follow_looking_up(service: Service, job: int) -> None:
+    """The import is done, whatever comes of this. Said beside the result, which a program may read."""
+    print(
+        "Looking up its artists and albums. This can take long, and Ctrl-C stops it: "
+        "Look up artists and albums, in Settings, goes on with the rest.",
+        file=sys.stderr,
+    )
+    done = service.wait(job)
     if done["status"] != "done":
         print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
-        return 1
-    print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
-    return 0
+        return
+    many = done["result"]["looked_up"]
+    print(f"{many['found']:,} found, {many['nobody']:,} not known to the sources.", file=sys.stderr)
 
 
 def _cmd_reset(args: argparse.Namespace) -> int:
@@ -913,6 +932,7 @@ def _cmd_reset(args: argparse.Namespace) -> int:
                 f"files it filed, its people {names}. Its settings, its owner, README.md and "
                 "Inbox stay. The exports you imported from are not touched."
                 + (" The folder Photos stays, with who is in the photos." if photos.there(box) else "")
+                + (" The folder Audio stays, with its vaults." if audio.there(box) else "")
             )
             if input("Reset the box? [y/N] ").strip().lower() not in ("y", "yes"):
                 print("Nothing was changed.")
@@ -941,6 +961,8 @@ def _cmd_undo(args: argparse.Namespace) -> int:
         if changes
         else ""
     )
+    for line in info["since"]:
+        print(line)
     if not args.yes:
         print(f"This will undo {what}. The box goes back to how it was before it.{extra}")
         if input("Undo it? [y/N] ").strip().lower() not in ("y", "yes"):

@@ -21,7 +21,7 @@ from __future__ import annotations
 from importlib.metadata import EntryPoint, entry_points
 from typing import Any, Callable, Iterable, Optional
 
-from caixa.collectors.base import Collector
+from caixa.collectors.base import Asks, Collector
 
 GROUP = "caixa.collectors"
 #: Caixa's own collectors, as `pyproject.toml` registers them.
@@ -30,6 +30,7 @@ BUILT_IN = {
     "pdf": "caixa.collectors.pdfImport:collectors",
     "social": "caixa.collectors.social:collectors",
     "photos": "caixa.collectors.photos:collectors",
+    "audio": "caixa.collectors.audio:collectors",
 }
 
 
@@ -70,6 +71,7 @@ class Registry:
                 "inputs": list(c.info.inputs),
                 "how_to_export": c.info.how_to_export,
                 "options_schema": c.info.options_schema,
+                "asks": isinstance(c, Asks),  # it has questions of its own about each source
                 "source": self._sources[c.info.id],
             }
             for c in self.all()

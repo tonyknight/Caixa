@@ -96,6 +96,23 @@ export function buildPhotos(into: string): string {
   return into
 }
 
+/** Two qaudio vaults of made-up sounds (`tools/qaudio/tests/audio_family.py`), `Songs` and `Old Time Radio`, in a new
+ * folder. Nobody is asked about the people in them, who do not exist. */
+export function buildAudio(into: string): string {
+  const code = [
+    'import sys',
+    "sys.path.insert(0, 'tools/qaudio/tests')",
+    'from pathlib import Path',
+    'from audio_family import build',
+    'from qaudio import commands',
+    "made, vaults = build(Path(sys.argv[1]) / 'from'), Path(sys.argv[1]) / 'vaults'",
+    "commands.take_in(vaults / 'Songs', made.music, look_up=False)",
+    "commands.take_in(vaults / 'Old Time Radio', made.radio, purpose='spoken', look_up=False)",
+  ].join('\n')
+  execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' })
+  return join(into, 'vaults')
+}
+
 /** Save a picture of the page when `CAIXA_SHOTS` names a folder (for looking at a change by eye). */
 export async function shot(page: any, name: string): Promise<void> {
   const folder = process.env.CAIXA_SHOTS

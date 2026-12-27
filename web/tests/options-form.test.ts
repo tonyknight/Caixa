@@ -97,3 +97,15 @@ describe('against what is saved now (a settings page)', () => {
     expect(toOptions(imessage, values, current).options).toEqual({ spam_mode: 'aggressive', workers: 4, transcribe: false })
   })
 })
+
+describe('questions that depend on others', () => {
+  const list = fields({
+    type: 'object', required: ['into', 'name'],
+    properties: { into: { type: 'string', enum: ['new', 'Music'] }, name: { type: 'string', 'x-when': { option: 'into', is: ['new'] } } },
+  })
+  it('asks for what is needed, and only when it is', () => {
+    expect(Object.keys(toOptions(list, { into: '', name: '' }).problems)).toEqual(['into'])
+    expect(Object.keys(toOptions(list, { into: 'new', name: ' ' }).problems)).toEqual(['name'])
+    expect(toOptions(list, { into: 'Music', name: 'left from before' })).toEqual({ options: { into: 'Music' }, problems: {} })
+  })
+})

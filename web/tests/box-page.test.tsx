@@ -133,6 +133,18 @@ describe('with a box open', () => {
     expect(screen.getByText('No owner is set yet.')).toBeTruthy()
   })
 
+  it('says which vaults of audio there are, and what is in each', async () => {
+    await renderWith(<BoxPage onImport={() => undefined} />, (api) => {
+      api.box = { ok: true, result: { ...BOX, items: 0, by_type: {}, audio: { vaults: [
+        { name: 'Songs', type: 'music', count: 28, holds: '6 artists, 8 albums and 28 songs' },
+        { name: 'Old Time Radio', type: null, count: null, holds: null },
+      ] } } }
+    })
+    expect(screen.getByText('Songs: 6 artists, 8 albums and 28 songs')).toBeTruthy()
+    expect(screen.getByText(/^Old Time Radio: its database cannot be read/)).toBeTruthy()
+    expect(screen.queryByText('The box is empty. Import an export to fill it.')).toBeNull()
+  })
+
   it('goes to the import wizard, or to another box', async () => {
     const onImport = vi.fn()
     await renderWith(<BoxPage onImport={onImport} />)

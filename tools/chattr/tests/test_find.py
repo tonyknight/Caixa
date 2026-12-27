@@ -155,3 +155,26 @@ def test_a_programs_posts_and_albums_are_rows() -> None:
     assert [(r["k"], r["n"]) for r in found] == [("post", "Fourth of July at the lake"), ("album", "Mobile uploads")]
     script = (Path(find.__file__).parent / "templates" / "find.js").read_text(encoding="utf-8")
     assert '["post", "Posts"]' in script and '["album", "Albums"]' in script
+
+
+def test_songs_are_under_the_letters_of_their_large_words_only() -> None:
+    """Phase1-QaudioIntegration, D17: there may be a hundred thousand of them."""
+    from chattr.find import _letters
+
+    [artist, song, small] = find.rows([], [], {}, {}, [
+        {"n": "The Lanterns", "k": "artist", "h": "a", "s": "12 songs"},
+        {"n": "The End of the Harbour", "k": "song", "h": "b", "s": "1976", "w": "The Lanterns"},
+        {"n": "On and On", "k": "song", "h": "c", "s": ""},
+    ])  # fmt: skip
+    assert _letters(artist) == {"t", "l"} and _letters(song) == {"e", "h"} and _letters(small) == {"o", "a"}
+    assert song["w"] == "The Lanterns" and "w" not in artist  # (whose it is: looked in, and no letter of its own)
+
+
+def test_a_row_that_goes_into_several_lists_is_written_once() -> None:
+    rows = [{"n": "Águas </script> \u2028", "k": "song"}, {"n": "b"}]
+    ready = [datapieces.written(row) for row in rows]
+    assert datapieces.pieces("x", ready) == datapieces.pieces("x", rows)
+    [(name, text)] = datapieces.pieces("x", rows)
+    assert name == "x-1.js" and "</script" not in text and "\u2028" not in text
+    assert json.loads(text[len("Caixa.piece(") : -3]) == {"key": "x", "n": 1, "of": 1, "rows": rows}
+    assert len(datapieces.pieces("x", rows, limit=80)) == 2

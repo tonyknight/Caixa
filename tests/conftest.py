@@ -33,8 +33,15 @@ QFOTO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qfoto" / "tests"
 if str(QFOTO_TESTS) not in sys.path:
     sys.path.append(str(QFOTO_TESTS))  # (last: both tools have a `conftest`)
 
+# So do the made-up songs and broadcasts, with qaudio.
+QAUDIO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qaudio" / "tests"
+if str(QAUDIO_TESTS) not in sys.path:
+    sys.path.append(str(QAUDIO_TESTS))
+
 os.environ["QFOTO_MAP_SERVER"] = "http://127.0.0.1:1"  # no test downloads real maps
 
+from audio_family import Family as AudioFamily  # noqa: E402  (needs the path above)
+from audio_family import build as build_audio_family  # noqa: E402  (needs the path above)
 from pdf_family import PdfFamily, build_pdf_family  # noqa: E402  (needs the path above)
 from photo_family import Family as PhotoFamily  # noqa: E402  (needs the path above)
 from photo_family import build as build_photo_family  # noqa: E402  (needs the path above)
@@ -72,6 +79,26 @@ def photo_family(tmp_path_factory: pytest.TempPathFactory) -> PhotoFamily:
     if shutil.which("exiftool") is None:
         pytest.skip("exiftool is not installed")
     return build_photo_family(tmp_path_factory.mktemp("photo-family"))
+
+
+@pytest.fixture(scope="session")
+def audio_family(tmp_path_factory: pytest.TempPathFactory) -> AudioFamily:
+    """The made-up songs and broadcasts (`tools/qaudio/tests/audio_family.py`). Read-only: copy before changing."""
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("FFmpeg is not installed")
+    return build_audio_family(tmp_path_factory.mktemp("audio-family"))
+
+
+@pytest.fixture(autouse=True)
+def _no_source_of_qaudio_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test asks MusicBrainz and the others about people who do not exist: for all of them they are gone."""
+    from dataclasses import replace
+
+    from qaudio.lookup import asking
+
+    gone = {name: replace(one, address="http://127.0.0.1:9/", pace=0) for name, one in asking.SOURCES.items()}
+    monkeypatch.setattr(asking, "SOURCES", gone)
+    monkeypatch.setattr(asking, "WAIT", 0.0)
 
 
 @pytest.fixture(scope="session")
@@ -138,3 +165,29 @@ def noisy_mail(tmp_path_factory: pytest.TempPathFactory) -> "NoisyMail":
 
 if TYPE_CHECKING:
     from fixtures.builders.noisy_mbox import NoisyMail
+
+
+@pytest.fixture(scope="session")
+def audio_vaults(audio_family: AudioFamily, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A folder with two qaudio vaults that a person has used: `Songs`, music, and `Old Time Radio`, spoken word.
+    Read-only: copy before changing."""
+    import json
+
+    from qaudio import commands
+    from qaudio.changes import Keeper
+
+    folder = tmp_path_factory.mktemp("audio-vaults") / "My audio"
+    commands.take_in(folder / "Songs", audio_family.music)
+    commands.take_in(folder / "Old Time Radio", audio_family.radio, purpose="spoken")
+    first = commands.recordings(folder / "Songs")[0].fingerprint[:16]
+    when = "2026-12-01T10:00:00.000Z"
+    done, _ = Keeper(folder / "Songs").do(
+        json.dumps({"stars": {first: [when, 5]}, "plays": [[first, when]]}).encode()
+    )
+    assert done == 200
+    (folder / "Songs" / "Playlists").mkdir(exist_ok=True)
+    (folder / "Songs" / "Playlists" / "Evening.json").write_text(
+        json.dumps({"playlist": {"title": "Evening", "track": []}}), encoding="utf-8"
+    )
+    commands.scan(folder / "Songs")
+    return folder
