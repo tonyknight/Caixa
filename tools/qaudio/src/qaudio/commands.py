@@ -18,6 +18,7 @@ from qaudio import (
     lookup,
     loudness,
     pages,
+    remove,
     scan as scanning,
     undo,
     whole,
@@ -31,6 +32,7 @@ from qaudio.lookup import Missing
 from qaudio.pages import page
 from qaudio.purposes import NAMES as PURPOSES
 from qaudio.reading import Cancelled, Progress, never
+from qaudio.remove import Removed
 from qaudio.serve import Server
 from qaudio.undo import Import
 from qaudio.vault import FOLDER, Vault
@@ -402,6 +404,19 @@ def take_back(
         )
 
 
+def remove_vault(root: Path | str, files: Iterable[str], imports: Iterable[str] = ()) -> Removed:
+    """Delete a vault that this program brought in: the `files` that came with it, as paths from its folder, every recording of these
+    `imports`, and what qaudio made for it. What anyone put there themselves stays, and is said."""
+    return remove.remove_vault(Path(root), files, imports)
+
+
+def by_person(root: Path | str) -> dict[str, str]:
+    """What a person did in a vault: a mark for `plays`, `stars`, `playlists`, `names` (who is who) and `notes`, each of which changes
+    once they do more. To tell someone, before a vault goes, that it was used."""
+    with Vault.open(root, read_only=True) as vault:
+        return remove.by_person(vault)
+
+
 def _lists(rows: Iterable[tuple[int, str]]) -> dict[int, list[str]]:
     found: dict[int, list[str]] = {}
     for one, value in rows:
@@ -419,7 +434,7 @@ def _cover(mark: str | None) -> str | None:
 
 
 __all__ = [
-    "About", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "QaudioError", "Recording", "Server", "Someone", "Unsure",
-    "about", "choose", "copy_vault", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
-    "recordings", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
+    "About", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "QaudioError", "Recording", "Removed", "Server", "Someone", "Unsure",
+    "about", "by_person", "choose", "copy_vault", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
+    "recordings", "remove_vault", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
 ]  # fmt: skip

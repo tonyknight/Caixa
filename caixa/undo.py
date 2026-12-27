@@ -15,7 +15,7 @@ import go too (they live in the same databases); the snapshot counts them so a p
 `Photos/` is not among these files: it is a photo library with a database of its own, so qfoto keeps
 what it knows before an import of photos and puts that back (`caixa.photos`). No other import's undo
 touches it, and a photo someone put there by hand is never swept away. The same goes for `Audio/`, which holds
-qaudio's vaults (`caixa.audio`).
+qaudio's vaults (`caixa.audio.undo`).
 
 Only the newest snapshot can be undone, then the one before it, and so on. The last `KEEP` are kept.
 Nothing here touches the export a person imported from, or the `Inbox` folder.
@@ -32,11 +32,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-from caixa import audio, photos
+from caixa import audio, photos, settings
+from caixa.audio import undo as audio_undo
 from caixa.box import INBOX, Box
 
 KEEP = 3
 PHOTOS = "photos"  # the importer whose undo is qfoto's, and what it kept in a snapshot
+AUDIO = "audio"  # and the one that brings vaults, whose undo is `caixa.audio.undo`'s
 #: Parts of `.caixa/work` that are scratch space, not state: never copied, never restored.
 _SCRATCH = {"incoming", "imports", "temp", "Output"}
 _SMALL = 5 * 1024 * 1024  # working files larger than this (other than databases) are not state
@@ -125,6 +127,8 @@ def begin(box: Box, job: int, collector: str, source: str) -> None:
             shutil.copy2(source_file, target)
     if collector == PHOTOS:
         photos.keep(box, folder / PHOTOS)
+    if collector == AUDIO:
+        audio_undo.keep(box, folder / AUDIO)
     (folder / "before.txt").write_text("\n".join(sorted(visible_files(box))), encoding="utf-8")
     _write(
         folder / "meta.json",
@@ -148,9 +152,12 @@ def finish(box: Box, job: int) -> None:
     meta = _snapshot(box, job) / "meta.json"
     data = _read(meta)
     if data:
-        if data.get("collector") == PHOTOS:
+        if data.get("collector") in (PHOTOS, AUDIO):
             try:
-                photos.came_in(box, meta.parent / PHOTOS)
+                if data["collector"] == PHOTOS:
+                    photos.came_in(box, meta.parent / PHOTOS)
+                else:
+                    audio_undo.came_in(box, meta.parent / AUDIO)
             except Exception as error:  # what it brought is not known, so nothing may be taken out
                 data["blocked"] = f"What this import brought could not be noted ({error})."
         data["complete"] = True
@@ -185,6 +192,13 @@ def latest(box: Box) -> Optional[dict[str, Any]]:
         if data.get("complete"):
             return data
     return None
+
+
+def since(box: Box, data: dict[str, Any]) -> list[str]:
+    """What a person did since the import of this record that undoing it takes away, in sentences."""
+    if data.get("collector") != AUDIO:
+        return []
+    return audio_undo.since(box, _snapshot(box, int(data["job"])) / AUDIO)
 
 
 def note_moves(box: Box, moved: Iterable[Iterable[str]]) -> None:
@@ -250,6 +264,9 @@ def restore(
     back = removed = 0
     if data.get("collector") == PHOTOS:  # first: while something else uses them, nothing is undone
         removed = photos.put_back(box, folder / PHOTOS, progress)
+    if data.get("collector") == AUDIO:
+        workers = int(settings.load(box)["workers"])
+        removed = audio_undo.put_back(box, folder / AUDIO, workers, progress)
 
     for origin, place in reversed(data.get("moved", [])):
         here, there = inside(place), inside(origin)

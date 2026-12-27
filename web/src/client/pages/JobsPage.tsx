@@ -110,7 +110,8 @@ function UndoLast() {
     <div className={css.card} role="region" aria-label={t('undo.heading')}>
       <h3>{t('undo.heading')}</h3>
       <p>{t('undo.what', { job: info.job, name: (info.collector && names[info.collector]) || info.collector || '', source: info.source ?? '' })}</p>
-      <p className={css.muted}>{t(info.collector === 'photos' ? 'undo.lead.photos' : 'undo.lead')}</p>
+      <p className={css.muted}>{t(info.collector === 'photos' || info.collector === 'audio' ? `undo.lead.${info.collector}` : 'undo.lead')}</p>
+      {info.since?.map(line => <p key={line} className={css.banner}>{line}</p>)}
       {(info.people_changes ?? 0) > 0 && <p className={css.banner}>{t('undo.people', { count: info.people_changes ?? 0 })}</p>}
       {note && <p role="status">{note}</p>}
       <div className={css.actions}>

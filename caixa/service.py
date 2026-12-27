@@ -927,6 +927,7 @@ class Service:
             "source": latest["source"],
             "taken": latest["taken"],
             "people_changes": int(latest.get("people_changes", 0)),
+            "since": undo.since(box, latest),
             "reason": None,
         }
 

@@ -943,6 +943,8 @@ def _cmd_undo(args: argparse.Namespace) -> int:
         if changes
         else ""
     )
+    for line in info["since"]:
+        print(line)
     if not args.yes:
         print(f"This will undo {what}. The box goes back to how it was before it.{extra}")
         if input("Undo it? [y/N] ").strip().lower() not in ("y", "yes"):

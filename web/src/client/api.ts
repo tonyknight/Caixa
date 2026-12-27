@@ -182,6 +182,8 @@ export interface UndoInfo {
   readonly source?: string
   readonly taken?: string
   readonly people_changes?: number
+  /** What someone did since that goes too, in sentences. */
+  readonly since?: readonly string[]
   readonly reason: string | null
   /** The last import, when it can never be undone; `reason` says why. */
   readonly blocked?: number

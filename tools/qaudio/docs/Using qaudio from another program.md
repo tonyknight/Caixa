@@ -134,6 +134,8 @@ program's own files do not.
 |---|---|---|
 | `imports(root)` | every import of which something is here, the first one first | a list of `Import` |
 | `take_back(root, number, to, …)` | takes what this import brought out of the vault, into the folder `to`, in folders as they were. Nothing is deleted, so an import that moved its files can be taken back too. Everything else stays: other files, texts, pictures, stars and plays. Should a file come in again, its stars and plays are there again | `taken`, `missing`, `failed`, `stopped` |
+| `remove_vault(root, files, imports=())` | deletes a vault that your program brought in: the `files` that came with it, as paths from its folder, every recording of these `imports` wherever it lies now, and what qaudio made for it (its page, playlists, texts and the pictures it fetched). A file that somebody put there themselves stays, and so does the folder then. It also takes away what a stopped `copy_vault` left. **The files are gone for good**: do it only to what you copied there yourself, and ask first | `Removed` |
+| `by_person(root)` | what a person did in a vault, as a mark each for `plays`, `stars`, `playlists`, `names` (who is who) and `notes`. A mark changes once they do more: keep them after an import, and you can say before a vault goes that it was used since | a dict |
 
 **The long ones,** those with a `…` above, also take:
 
@@ -163,6 +165,8 @@ program's own files do not.
 - `Recording`: `fingerprint`, `path`, `title`, `by` (the artists, or the show), `album`, `date` (`1976`, `1976-04` or `1976-04-02`, as much as is known), `seconds`, `added`,
   `plays`, `last_played`, `stars`, `cover` and `link`. Times are UTC. Paths and links start from the vault. Pictures have up to 1,000 pixels.
 - `Import`: `number`, `how` (`copy`, `move`, `in place`, or `scan` for what somebody put there by hand), `source`, `started`, `finished` and how many `recordings` of it are here.
+- `Removed`: `files`, how many went; `left`, the paths of those that stay, as somebody put them there; `failed`, a list of `(path, why)`. While something failed
+  it is still a vault, and the same call goes on.
 - `Unsure`: `kind`, `name` and `candidates`, each with an `id` and what else the source says of them.
 - `Missing`: `kind` and `name`, `recordings`, how many are theirs, and why there is no `photo` and no `text`; `None` when there is one. Why is
   one word: `check` (several have the name, or none of their albums is here: only a person can say), `left` (a source did not answer),

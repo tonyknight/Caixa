@@ -82,7 +82,7 @@ def drop_empty(folder: Path) -> bool:
 
 def settle(box: "Box") -> None:
     """The page above the vaults, which is there from the first one on (D1), and the README's paragraph. With the last
-    vault both go, and so does the folder when nothing else is in it."""
+    vault the page goes, and so does the folder when nothing else is in it."""
     from qaudio import commands
 
     folder = root(box)
@@ -91,9 +91,7 @@ def settle(box: "Box") -> None:
     commands.page_above(folder)
     if there(box):
         tell_readme(box)
-        return
-    untell_readme(box)
-    if all(one.name == ".DS_Store" for one in folder.iterdir()):
+    elif all(one.name == ".DS_Store" for one in folder.iterdir()):
         shutil.rmtree(folder)
 
 

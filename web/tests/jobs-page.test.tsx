@@ -254,6 +254,15 @@ describe('undoing the last import, and running one again', () => {
     expect(screen.getByText('This also undoes 2 change(s) made to people since that import.')).toBeTruthy()
   })
 
+  it('says what undoing an import of audio deletes, and what someone did in it since', async () => {
+    const did = 'Someone listened in Music since this import. That goes with it.'
+    await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'audio', source: '/songs', people_changes: 0, since: [did], reason: null }) })
+    const card = screen.getByRole('region', { name: 'Undo the last import' })
+    expect(card.textContent).toContain('DELETES from the box the audio this import brought')
+    expect(card.textContent).toContain(did)
+    expect(card.textContent).not.toContain('export')
+  })
+
   it('says what undoing an import of photos deletes', async () => {
     await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'photos', source: '/photos', people_changes: 0, reason: null }) })
     const card = screen.getByRole('region', { name: 'Undo the last import' })
