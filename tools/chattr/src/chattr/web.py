@@ -31,7 +31,7 @@ import re
 import secrets
 import threading
 import urllib.parse
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -621,6 +621,9 @@ def _make_handler(web: WebServer) -> type[BaseHTTPRequestHandler]:
             job = web.runner.jobs.get(int(number)) if number.isdigit() else None
             if job is None or tail not in ("", "status"):
                 return self._message(404, "Not found", "There is no such job.")
+            # As it stands now, and its words after: a job that ends meanwhile is still shown as running, so its
+            # page asks again and gets the last of them.
+            job = replace(job)
             base = web.root / "Output"
             links = [
                 {"href": f"/output/{urllib.parse.quote(path)}", "label": label}

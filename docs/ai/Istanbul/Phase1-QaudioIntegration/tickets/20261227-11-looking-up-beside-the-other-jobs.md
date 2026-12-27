@@ -62,3 +62,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-27
+The bug Phase1-QaudioIntegration-20261227-11-b1 is fixed, as the user asked on 2026-12-27: a failed job of the photos has words of its own, and one that was stopped gives no notice. The box is counted again after a stopped scan too, also of audio.

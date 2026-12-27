@@ -54,3 +54,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-27
+The bug Phase1-QaudioIntegration-20261227-13-b1 is fixed, as the user asked on 2026-12-27: Chattr's page of a conversion that ends while the page is drawn asks once more, and so has its last lines. A test makes that moment happen every time.

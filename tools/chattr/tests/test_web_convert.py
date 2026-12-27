@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -13,7 +14,7 @@ from fixtures import FamilyExports, family
 from web_helpers import Browser
 
 from chattr import cli
-from chattr.web import WebServer
+from chattr.web import LogWriter, WebServer
 
 
 @pytest.fixture
@@ -266,6 +267,41 @@ def test_the_progress_panel_polls_until_the_job_ends(
     release.set()
     done = browser.run_job(reply)
     assert "hx-trigger" not in done.text and "Done" in done.text and "All done" in done.text
+
+
+def test_a_page_that_says_done_has_the_last_words(
+    browser: Browser, seen: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Also when the job ends while its page is being drawn: such a page asks once more."""
+    release, ended = threading.Event(), threading.Event()
+
+    def slow(argv: list[str]) -> int:
+        print("Reading the export…")
+        release.wait(30)
+        print("All done")
+        return 0
+
+    taken = LogWriter.lines
+
+    def lines(self: LogWriter, last: int = 40) -> list[str]:
+        said = taken(self, last)
+        if said and not ended.is_set():  # the job ends right after its words were taken
+            release.set()
+            deadline = time.time() + 30
+            while not browser.server.runner.jobs[1].finished:
+                assert time.time() < deadline
+                time.sleep(0.01)
+            ended.set()
+        return said
+
+    monkeypatch.setattr(cli, "main", slow)
+    monkeypatch.setattr(LogWriter, "lines", lines)
+    export = tmp_path / "x.txt"
+    export.write_text("x")
+    done = browser.run_job(
+        browser.post("/convert/whatsapp", {"export": str(export), "route": "central"})
+    )
+    assert ended.is_set() and "All done" in done.text
 
 
 def test_jobs_run_one_at_a_time(
