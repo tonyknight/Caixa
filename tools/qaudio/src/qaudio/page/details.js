@@ -8,7 +8,7 @@
   const TIME = /\[\d+:\d\d(?:[.:]\d+)?\]/g; // when a line is sung
 
   const size = (bytes) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
-  const kind = (one) => KINDS[one] ?? one?.toUpperCase();
+  const kind = (qaudio.kindOf = (one) => KINDS[one] ?? one?.toUpperCase());
   const day = (date) => qaudio.day(Number(date.replaceAll("-", "").padEnd(8, "0")));
   const channels = { 1: "mono", 2: "stereo" };
   const of = (number, count) => number && (count ? `${number} of ${count}` : String(number));

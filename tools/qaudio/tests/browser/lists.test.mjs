@@ -31,7 +31,7 @@ function put(name, playlist) {
   python("-c", KEEP, made.root);
 }
 const menu = (page, name) => page.getByRole("menuitem", { name, exact: true }).click();
-const side = (page) => page.locator(".side .lists .entry").allTextContents();
+const side = (page) => page.locator(".side .lists .entry .text").allTextContents();
 const names = (page) => page.locator(".rows .song .name").allTextContents();
 const song = (page, k) => page.locator(".rows .song").nth(k);
 const ask = async (page, fields, button) => {
@@ -44,7 +44,7 @@ test("a playlist of the vault: on the left, as a page, and with what is not here
   assert.deepEqual(await side(page), ["Boat"]);
   await page.locator(".side").getByText("Boat").click();
   await page.locator("h1").getByText("Boat").waitFor();
-  assert.equal(await page.locator(".side [aria-current]").textContent(), "Boat");
+  assert.equal(await page.locator(".side [aria-current] .text").textContent(), "Boat");
   assert.equal(await page.locator(".note").textContent(), "For the ferry");
   assert.equal((await names(page)).length, 2);
   assert.deepEqual(await page.locator(".lost li").allTextContents(), ["Never Heard · Nobody×"]);

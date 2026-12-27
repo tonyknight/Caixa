@@ -5,15 +5,16 @@
   const qaudio = (root.qaudio = root.qaudio || {});
   const ROLES = { artist: [0, 1], composer: [2], show: [3], station: [4], with: [0, 1, 2, 3, 4, 5] }; // (as in `qaudio.ROLES`)
 
-  /** Count things that are numbered: `each(row, put)` says which a recording has. Each is counted once for it. */
-  function counted(count, rows, each) {
+  /** Count things that are numbered: `each(row, put)` says which a recording has. Each is counted once for it, or as often as
+   * `weight` says. */
+  function counted(count, rows, each, weight) {
     const many = new Uint32Array(count);
     const last = new Uint32Array(count); // the row that was counted last for it, from 1
     let row;
     const put = (one) => {
       if (last[one] === row + 1) return;
       last[one] = row + 1;
-      many[one]++;
+      many[one] += weight ? weight[row] : 1;
     };
     for (row of rows) each(row, put);
     return many;
@@ -85,6 +86,63 @@
       one.count += count;
     }
     return [...found.values()];
+  };
+
+  /** How many there are of what a view shows, by the view's name, as it stands on the left. */
+  qaudio.howMany = (store) => {
+    const { said, order } = store;
+    const many = (field) => qaudio.among(store, order, field).length;
+    const each = {
+      [`${said.centre}s`]: () => store.centred().length, albums: () => store.albums.count, [said.words.recording[1]]: () => store.count, genres: () => many("genre"),
+      decades: () => qaudio.decades(qaudio.among(store, order, "year")).length, years: () => many(said.centre === "show" ? "year" : "added"), stations: () => many("station"), playlists: () => store.lists.all.length,
+    };
+    return Object.fromEntries(said.views.filter((view) => each[view]).map((view) => [view, each[view]()]));
+  };
+
+  /** The years for a chart: a bar for each, or for ten or a hundred of them where they are far apart; and ten bars, which have a
+   * name, after ten. Nothing for fewer than three years. `{ step, most, groups: [{ name, years, count, bars }] }`, a bar as a group. */
+  qaudio.spread = (years) => {
+    if (years.length < 3) return null;
+    const [first, last] = [Number(years[0].value), Number(years.at(-1).value)];
+    const step = last - first < 150 ? 1 : last - first < 1500 ? 10 : 100;
+    const part = (from, wide) => ({ name: wide === 1 ? String(from) : `${from}s`, years: [from, from + wide - 1], count: 0 });
+    const begin = Math.floor(first / step / 10) * step * 10;
+    const groups = Array.from({ length: Math.floor((last - begin) / step / 10) + 1 }, (_, k) => {
+      const from = begin + k * step * 10;
+      return { ...part(from, step * 10), bars: Array.from({ length: 10 }, (_, n) => part(from + n * step, step)) };
+    });
+    for (const { value, count } of years) {
+      const at = Math.floor((Number(value) - begin) / step);
+      const group = groups[Math.floor(at / 10)];
+      group.count += count;
+      group.bars[at % 10].count += count;
+    }
+    return { step, most: Math.max(...groups.flatMap(({ bars }) => bars.map(({ count }) => count))), groups };
+  };
+
+  /** Those with the most: of who made something (not of guests), of shows and stations, albums or genres. `by`: how often they were
+   * played, where enough of them were to say it, else how many recordings they have. `all`: how many there are. */
+  qaudio.top = (store, field, most = 10) => {
+    const { parts, partsOf, names, albums, album, genres, genre, plays, order, told } = store;
+    const role = ROLES[field]?.[0];
+    let [texts, each] = [names.name, (row, put) => {
+      for (let k = partsOf[row]; k < partsOf[row + 1]; k++) if ((parts[k] & 7) === role) put(parts[k] >> 3);
+    }];
+    if (field === "album") [texts, each] = [albums.title, (row, put) => album[row] >= 0 && put(album[row])];
+    if (field === "genre") {
+      texts = [...new Set(genres.list.flat())];
+      const place = new Map(texts.map((text, k) => [text, k]));
+      const sets = genres.list.map((some) => some.map((one) => place.get(one)));
+      each = (row, put) => sets[genre[row]].forEach(put);
+    }
+    const count = counted(texts.length, order, each);
+    const there = Array.from(count.keys()).filter((one) => count[one]);
+    const often = told.has("plays") && counted(texts.length, order, each, plays);
+    const by = often && there.filter((one) => often[one]).length >= Math.min(most, there.length) ? "plays" : "count";
+    const many = by === "plays" ? often : count;
+    const rank = field === "genre" ? texts.map((text) => qaudio.words(text)) : field === "album" ? albums.rank : names.rank;
+    there.sort((a, b) => many[b] - many[a] || count[b] - count[a] || (rank[a] < rank[b] ? -1 : 1));
+    return { by, all: there.length, top: there.slice(0, most).map((place) => ({ place, value: texts[place], many: many[place] })) };
   };
 
   /** Up to four covers for each of several things: `each(row, put)` as above. For a picture made of them. */

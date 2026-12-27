@@ -164,11 +164,15 @@
   // --- views ---
 
   const views = {
-    /** The first page: what was played lately, what is new, and everyone. */
+    /** The first page: the dashboard, and in it what one goes on with, or played lately; what is new, and everyone. */
     home(page, store) {
       const everyone = views.centre(page, store, {});
       const top = heading(store.said.title, null, ...holds(store));
-      return { ...everyone, title: "", blocks: [top, ...shelves(page, store).flatMap(([title, many, draw]) => line(page, title, many, draw)), make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
+      const some = shelves(page, store);
+      const first = some[0] && some[0][0] !== "New" ? some.splice(0, 1) : [];
+      const drawn = (all) => all.flatMap(([title, many, draw]) => line(page, title, many, draw));
+      const [figures, rest] = qaudio.dashboard(page, store);
+      return { ...everyone, title: "", blocks: [top, ...figures, ...drawn(first), ...rest, ...drawn(some), make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
     },
 
     /** Everyone in the centre: artists, or shows. */
@@ -300,7 +304,7 @@
       const said = (list) => [list.query ? "Up to date by itself" : qaudio.count(lists.rows(list).length, store.said.words.recording), list.own && !store.service && "not saved"].filter(Boolean).join(" · ");
       const draw = (k) => tile("", page.address(store, { playlist: all[k].title }), qaudio.pictureOfList(store, lists, all[k]), all[k].title, said(all[k]));
       const made = make("div.actions", {}, make("button.button", { type: "button", onclick: () => page.makeList(store, {}, true) }, icon("add"), "New playlist"));
-      const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, from the menu of any song, or as a file in the folder Playlists.");
+      const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, by dragging songs from a list to the left side, from the menu of any song, or as a file in the folder Playlists.");
       const blocks = [heading("Playlists", null, all.length > 0 && qaudio.count(all.length, ["playlist", "playlists"])), made, ...(none ? [none] : [tiles(page, all.length, "Playlists", draw)])];
       return { title: "Playlists", blocks };
     },

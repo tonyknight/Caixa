@@ -66,7 +66,7 @@ const cut = () => {
 /** One visit that uses all there is, and ends with a playlist called `name`. */
 async function walk(page, name) {
   const whole = async (where) => assert.deepEqual(await page.evaluate(cut), [], where);
-  const side = (text) => page.locator(".side").getByRole("link", { name: text, exact: true }).locator("visible=true").click();
+  const side = (text) => page.locator(".side .entry").filter({ has: page.getByText(text, { exact: true }) }).locator("visible=true").first().click();
   const about = (title) => page.locator("header.about h1", { hasText: title }).waitFor();
   const narrow = (await page.evaluate(() => innerWidth)) <= 760;
   // All vaults, then the music: an artist, an album, and its songs, which play.

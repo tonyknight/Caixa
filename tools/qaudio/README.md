@@ -122,8 +122,12 @@ qaudio history ~/Desktop/Library.xml --to ~/Audio/Music
 
 ## The player
 
+**The first page** sums the vault up: the range of its years, how often it was played and what never was, a bar for each year, the
+top artists, albums and genres, and the songs you played most. Each leads to what it speaks of. What you played lately, or can
+go on with, is there too.
+
 **On the left** are the ways in: artists, albums, songs, genres, decades, years, playlists; for spoken word, shows, years,
-episodes and stations. **A double click plays,** and what follows is what you were looking at. The dots beside anything, or a
+episodes and stations. Beside each stands how many there are, and beside each playlist how many songs are on it. **A double click plays,** and what follows is what you were looking at. The dots beside anything, or a
 right click, have the rest: play next, play last, go to the album, about this song.
 
 The page's address says what is shown, so you can bookmark an artist, or go back. *Show it on its album*, in the menu of a
@@ -201,8 +205,12 @@ Capitals and accents make no difference.
 
 ## Playlists
 
-Make one in the player, from the queue or the menu of anything. Or write one: a playlist is a file in the vault's
-`Playlists` folder, in an open form called [JSPF](https://www.xspf.org/jspf), and a title and an artist are enough.
+**Drag songs onto a playlist** on the left, from any list: the one you hold, or all you have chosen (Shift and Ctrl, or ⌘, with a
+click choose several). While you drag there is a place for a new playlist too. The queue, and the menu of anything, can become
+one as well.
+
+Or write one: a playlist is a file in the vault's `Playlists` folder, in an open form called
+[JSPF](https://www.xspf.org/jspf), and a title and an artist are enough.
 
 ```json
 {

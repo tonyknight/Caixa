@@ -91,15 +91,17 @@
       const lists = new Map(this.stores.map((store) => [store, make("ul.lists", { "aria-label": "Playlists" })]));
       this.names = lists;
       this.toCheck = new Map(this.stores.map((store) => [store, make("li", { hidden: true }, make("a.entry", { href: this.address(store, { view: "check" }), "data-view": "check" }))]));
-      const views = (store, all) => [...all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, name))), ...(qaudio.served === "changes" ? [this.toCheck.get(store), make("li", {}, make("a.entry", { href: this.address(store, { view: "missing" }), "data-view": "missing" }, "What's missing"))] : [])];
+      this.labels = new Map(this.stores.map((store) => [store, new Map()])); // of a vault: a view -> where it says how many there are
+      const many = (store, view) => this.labels.get(store).set(view, make("span.many", { hidden: true })).get(view);
+      const views = (store, all) => [...all.map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, make("span.text", {}, name), many(store, view)))), ...(qaudio.served === "changes" ? [this.toCheck.get(store), make("li", {}, make("a.entry", { href: this.address(store, { view: "missing" }), "data-view": "missing" }, make("span.text", {}, "What's missing")))] : [])];
       const back = this.stores.map((store) => store.back).find(Boolean); // (beside the music, when that plays)
       const away = back && make("a.back", { href: back.link, onclick: ({ currentTarget }) => (currentTarget.target = this.player.playing ? "_blank" : "") }, back.name);
       if (!this.library) {
         const [store] = this.stores;
         return make("nav.side", { "aria-label": "The vault" }, away, make("p.vault", {}, store.said.title), make("ul", {}, views(store, qaudio.offered(store.said))), lists.get(store));
       }
-      this.parts = new Map(this.stores.map((store) => [store, make("li", {}, make("a.entry.of", { href: this.address(store, {}), "data-view": "home" }, store.folder), make("div.within", {}, make("ul", {}, views(store, qaudio.offered(store.said).filter(([view]) => view !== "home"))), lists.get(store)))]));
-      this.all = make("a.entry.of", { href: this.address(null, {}) }, "All vaults");
+      this.parts = new Map(this.stores.map((store) => [store, make("li", {}, make("a.entry.of", { href: this.address(store, {}), "data-view": "home" }, make("span.text", {}, store.folder)), make("div.within", {}, make("ul", {}, views(store, qaudio.offered(store.said).filter(([view]) => view !== "home"))), lists.get(store)))]));
+      this.all = make("a.entry.of", { href: this.address(null, {}) }, make("span.text", {}, "All vaults"));
       return make("nav.side", { "aria-label": "The vaults" }, away, make("p.vault", {}, this.library), make("ul.vaults", {}, make("li", {}, this.all), [...this.parts.values()]));
     }
 
@@ -112,6 +114,7 @@
         whole: () => {
           store.suggestions.beside = this.stores.length > 1; // (there are others to look in)
           this.showLists(store);
+          this.count(store);
           this.restore(store);
           this.remind(store);
           for (const { query } of store.lists.all) if (query?.includes("lyrics:")) this.wantsLyrics(store, query);
@@ -144,24 +147,46 @@
 
     // --- playlists ---
 
-    /** Their names, on the left. */
+    /** Their names, on the left, and how many are on each. */
     showLists(store) {
-      this.names.get(store).replaceChildren(...store.lists.all.map(({ title }) => make("li", {}, make("a.entry", { href: this.address(store, { playlist: title }), title }, title))));
+      const { lists } = store;
+      const entry = (list) => {
+        const many = lists.count(list);
+        return make(`a.entry${list.query ? ".itself" : ""}`, { href: this.address(store, { playlist: list.title }), title: list.title, "data-list": list.title }, make("span.text", {}, list.title), many !== undefined && make("span.many", {}, qaudio.number(many)));
+      };
+      const names = this.names.get(store);
+      names.replaceChildren(...lists.all.map((list) => make("li", {}, entry(list))), ...names.querySelectorAll(".fresh")); // (songs are on their way there)
       store.lists.changed = () => this.listsChanged(store);
       this.markSide();
+    }
+
+    /** How many there are of what each view shows, on the left. */
+    count(store) {
+      const some = this.labels.get(store);
+      for (const [view, many] of Object.entries(qaudio.howMany(store))) {
+        const label = some.get(view);
+        if (label) [label.textContent, label.hidden] = [qaudio.number(many), false];
+      }
+    }
+
+    /** Something is known now that a playlist may ask for, which keeps itself up to date: soon, as often several things are. */
+    countLists(store) {
+      clearTimeout(this.counting);
+      if (store.lists?.all.some(({ query }) => query)) this.counting = setTimeout(() => this.showLists(store), 200);
     }
 
     /** How many wait for an answer who is meant, on the left. */
     countWho(store) {
       const [entry, many] = [this.toCheck.get(store), qaudio.waiting(store)];
       entry.hidden = !many && this.state?.view !== "check";
-      entry.firstChild.replaceChildren("To check", many ? make("span.many", {}, qaudio.number(many)) : "");
+      entry.firstChild.replaceChildren(make("span.text", {}, "To check"), many ? make("span.many", {}, qaudio.number(many)) : "");
     }
 
     listsChanged(store) {
       store.search.forget("playlist");
       store.suggestions.forget("playlist");
       this.showLists(store);
+      this.count(store);
       const { playlist, view, q } = this.state;
       if (playlist || view === "playlists" || q?.includes("playlist:")) this.follow(true);
     }
@@ -185,6 +210,17 @@
       const those = store.lists.all.filter((list) => !list.query);
       const add = (list) => (store.lists.add(list, rows), this.tell(`Added to “${list.title}”.`));
       qaudio.menu([["New playlist …", () => this.makeList(store, { rows })], ...(those.length ? [null] : []), ...those.map((list) => [list.title, () => add(list)])], at);
+    }
+
+    /** Songs were let go on a playlist. What is on it already is not put there once more. */
+    bring(store, list, rows) {
+      const there = new Set(store.lists.rows(list));
+      const some = rows.filter((row) => !there.has(row));
+      const said = (all) => (all.length === 1 ? `“${store.title(all[0])}”` : qaudio.count(all.length, store.said.words.recording));
+      const left = rows.length - some.length;
+      if (!some.length) return this.tell(`${said(rows)} ${left === 1 ? "is" : "are"} on “${list.title}” already.`);
+      store.lists.add(list, some);
+      this.tell(`${said(some)} added to “${list.title}”.${left ? ` ${qaudio.number(left)} ${left === 1 ? "was" : "were"} on it already.` : ""}`);
     }
 
     // --- what is shown ---
@@ -292,7 +328,7 @@
       for (const entry of this.side.querySelectorAll(".entry")) {
         if (entry === this.all) continue;
         const here = !this.library || this.parts.get(store)?.contains(entry);
-        mark(entry, here && (entry.dataset.view ? entry.dataset.view === now : entry.textContent === list));
+        mark(entry, here && (entry.dataset.view ? entry.dataset.view === now : entry.dataset.list === list));
       }
     }
 
@@ -466,6 +502,7 @@
     /** What was heard is something else now. */
     heard(store) {
       store.search.forget("heard");
+      this.countLists(store);
       for (const block of this.blocks) block.marked?.();
       this.player.changed();
     }
@@ -510,6 +547,7 @@
       const { service } = store;
       store.playedAt(row, undefined, Boolean(service));
       store.search.forget("played");
+      this.countLists(store);
       const mark = store.mark(row);
       if (service) {
         store.search.forget("plays");
@@ -524,6 +562,7 @@
     give(store, rows, many) {
       for (const row of rows) store.give(row, many);
       store.search.forget("stars");
+      this.countLists(store);
       store.service.stars(Array.from(rows, (row) => store.mark(row)), many);
       for (const block of this.blocks) block.told?.("stars");
       this.bar.rate();

@@ -23,13 +23,15 @@ const visitShow = async () => {
 
 test("the left side, and the first page with what was begun", async () => {
   const page = await made.open();
-  assert.deepEqual(await texts(page, ".side .entry"), ["Home", "Shows", "Years", "Episodes", "Stations", "Playlists"]);
-  assert.deepEqual(await texts(page, ".middle h2"), ["Go on", "Shows"]);
+  assert.deepEqual(await texts(page, ".side .entry .text"), ["Home", "Shows", "Years", "Episodes", "Stations", "Playlists"]);
+  assert.deepEqual(await page.locator(".middle h2").evaluateAll((all) => all.map((one) => one.firstChild.textContent)).then((all) => [all[0], all.at(-1)]), ["Go on", "Shows"]);
   const on = page.getByRole("button", { name: /^Go on with .*, 1 min left$/ });
   await on.click();
   await page.waitForFunction(() => qaudio.page.player.ready);
   assert.deepEqual([await current(page), await store(page, () => qaudio.page.player.time >= 50)], [2, true]);
-  assert.equal(await page.locator(".tile img.picture").count(), 3); // the show with a picture gives it to its episodes
+  assert.equal(await page.getByLabel("Go on", { exact: true }).locator("img.picture").count(), 1); // the show with a picture gives it to its episodes
+  await page.getByLabel("Shows", { exact: true }).evaluate((one) => one.scrollIntoView());
+  await page.waitForFunction(() => document.querySelectorAll('[aria-label="Shows"] img.picture').length === 2);
   assert.deepEqual(page.complaints, []);
 });
 

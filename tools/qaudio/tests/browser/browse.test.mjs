@@ -18,14 +18,15 @@ test("the first page has everyone, what was played lately, and what is new", asy
   const page = await made.open();
   await headed(page, "Music");
   assert.match(await facts(page), /^\d+ artists · \d+ albums · 2,000 songs · /);
-  assert.deepEqual(await page.locator(".middle h2").allTextContents(), ["Played lately", "New", "Artists"]);
+  assert.deepEqual([0, -2, -1].map(((all) => (k) => all.at(k))(await page.locator(".middle h2").allTextContents())), ["Played lately", "New", "Artists"]);
   await page.evaluate(() => {
     const { store } = qaudio.page;
     for (const row of store.inAlbum.of(7)) store.added[row] = 20991231;
     qaudio.page.follow(true);
   });
+  await page.getByLabel("New", { exact: true }).evaluate((one) => one.scrollIntoView());
   assert.equal(await page.getByLabel("New", { exact: true }).locator(".tile").first().locator(".name").textContent(), await page.evaluate(() => qaudio.page.store.albums.title[7]));
-  assert.equal(await page.locator(".entry[aria-current]").textContent(), "Home");
+  assert.equal(await page.locator(".entry[aria-current] .text").textContent(), "Home");
 });
 
 test("from the genres to one, its artists, albums and songs, and on", async () => {

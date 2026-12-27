@@ -121,6 +121,17 @@
       }
     }
 
+    /** How many recordings are on it; nothing where its query cannot be read. */
+    count(list) {
+      if (!list.query) return list.items.filter((one) => typeof one === "number").length;
+      try {
+        return this.search.find(qaudio.query.parse(list.query)).length;
+      } catch (error) {
+        if (error instanceof qaudio.QueryError) return undefined;
+        throw error;
+      }
+    }
+
     /** What is on it and not in the vault. */
     lost(list) {
       return list.items.filter((one) => typeof one !== "number");

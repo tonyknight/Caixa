@@ -379,12 +379,16 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 ### R10. The page
 
 - **On the left:** the vaults; for music, artists, albums, songs, genres, decades, playlists; for spoken word, shows, years, episodes,
-  stations, playlists. Letters to jump along a long list. Three columns side by side (genre, artist, album) as another way to browse.
+  stations, playlists. Beside each, in orange, how many there are, and beside each playlist how many songs are on it (2026-12-27).
+  Letters to jump along a long list. Three columns side by side (genre, artist, album) as another way to browse.
 - **In the middle:** what was chosen: artists as pictures, albums as covers, songs as a list that draws only what is on the screen, sorted
   by any column.
 - **On the right:** the queue, which can be hidden: what comes next, moved and removed by hand or keys.
 - **Below, always there:** cover, title and artist, each a link; play, back, next; the place in the song; shuffle, repeat, volume.
-- **The first page:** what you were listening to, what is new in the vault, and the artists.
+- **The first page** is a dashboard (2026-12-27): the range of years, how often anything was played and what never was, when something was
+  last added, the kinds of files; what you were listening to; a bar for each year; top artists, albums and genres (shows, stations and
+  genres for spoken word), by plays where these are known, else by how many there are; the songs played most; then what is new, and
+  everyone. All of it leads to what it speaks of.
 - Any name, year or genre is a link to what shares it.
 
 ### R11. An artist, an album, a show
@@ -417,6 +421,7 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 - JSPF files in `Playlists/`, found by a scan and by the service. What is not in the vault is named, not dropped, and is found once it
   is there.
 - From the folder: a playlist made in the page stays in that browser, and **Save** gives the file to put in `Playlists/`.
+- Songs are dragged from any list onto a playlist on the left, one or all that are chosen, or where a new one is made (2026-12-27).
 - With the service: made, named, ordered, and removed there. A saved query is a playlist that keeps itself up to date.
 - `.m3u` and `.m3u8` lists in an imported folder become playlists.
 

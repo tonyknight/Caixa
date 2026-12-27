@@ -248,6 +248,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   the title does too.
 - **Lists of other programs** (`.m3u`, `.m3u8`) in an imported folder, or in one that is used where it lies, become playlists; the list itself stays as it is. A list that only names the album
   it lies beside becomes none. Each is taken once: a playlist that is removed does not come back.
+- **Songs that are dragged onto a playlist** are put at its end, in the order they stand in the list; those that are on it already are not put there once more, and the page says how many. One that
+  keeps itself up to date takes none.
 - **On the page:** opened from a folder, it keeps a playlist that is made or changed there in the browser, and *Save as a file* gives the file for `Playlists/`. With the service (`qaudio serve`) it is
   written into its file at once; a new title is a new name for the file, if it was named after the old one, and *Delete* deletes the file. What else a file says stays. A file that somebody
   changed meanwhile is never written over: the page says so, and shows it as it is. A file that is put there is on the page when one comes back to it.
@@ -266,6 +268,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - All of it is kept by the fingerprint of the sound, in `listening.json` and `plays/`: a corrected tag, a moved file or a rebuilt database loses nothing.
 - **A song counts as played** when it was heard to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 100 for the first page. The service
   writes each into `plays/`.
+- **Top artists, albums and genres** on the first page go by plays: those of all songs, but not for a guest. Where fewer than ten of them were ever played, artists and genres go by how many songs they have,
+  and no albums are named. Shows and stations are treated as artists are.
 - **Stars** are given with the service: in a list, in the menu, with the keys 0 to 5, and for what plays. None given is 0, which also hides those a file has.
 - **An episode goes on** at the second where it was left, but for its first ten seconds. When all but its last minute, or its last 3 percent if that is less, was heard, it is marked as heard, and
   begins anew the next time. The mark can be set and taken away by hand. Heard again, an episode keeps its mark. Opened from a folder, the browser remembers all of this; the service writes it into
