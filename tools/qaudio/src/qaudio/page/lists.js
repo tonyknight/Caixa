@@ -109,10 +109,20 @@
       return list.own && this.there.find(({ title }) => plain(title) === plain(list.title));
     }
 
-    /** The recordings, in its order. One that keeps itself up to date asks its query. */
+    /** What is wrong with its query, which someone may have written by hand; nothing where it can be read. */
+    wrong(list) {
+      try {
+        if (list.query) qaudio.query.parse(list.query);
+      } catch (error) {
+        if (error instanceof qaudio.QueryError) return error.message;
+        throw error;
+      }
+    }
+
+    /** The recordings, in its order. One that keeps itself up to date asks its query, and has none where that cannot be read. */
     rows(list) {
       if (!list.query) return Uint32Array.from(list.items.filter((one) => typeof one === "number"));
-      if (this.asking?.has(list)) return new Uint32Array(0); // (it asks for itself)
+      if (this.asking?.has(list) || this.wrong(list)) return new Uint32Array(0); // (it asks for itself)
       this.asking = new Set([...(this.asking ?? []), list]);
       try {
         return qaudio.sort.sorted(this.store, this.search.find(qaudio.query.parse(list.query)), list.sort);
@@ -124,12 +134,7 @@
     /** How many recordings are on it; nothing where its query cannot be read. */
     count(list) {
       if (!list.query) return list.items.filter((one) => typeof one === "number").length;
-      try {
-        return this.search.find(qaudio.query.parse(list.query)).length;
-      } catch (error) {
-        if (error instanceof qaudio.QueryError) return undefined;
-        throw error;
-      }
+      return this.wrong(list) ? undefined : this.search.find(qaudio.query.parse(list.query)).length;
     }
 
     /** What is on it and not in the vault. */

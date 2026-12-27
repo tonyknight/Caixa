@@ -301,7 +301,7 @@
     playlists(page, store) {
       const { lists } = store;
       const { all } = lists;
-      const said = (list) => [list.query ? "Up to date by itself" : qaudio.count(lists.rows(list).length, store.said.words.recording), list.own && !store.service && "not saved"].filter(Boolean).join(" · ");
+      const said = (list) => [lists.wrong(list) ? "Its search cannot be read" : list.query ? "Up to date by itself" : qaudio.count(lists.rows(list).length, store.said.words.recording), list.own && !store.service && "not saved"].filter(Boolean).join(" · ");
       const draw = (k) => tile("", page.address(store, { playlist: all[k].title }), qaudio.pictureOfList(store, lists, all[k]), all[k].title, said(all[k]));
       const made = make("div.actions", {}, make("button.button", { type: "button", onclick: () => page.makeList(store, {}, true) }, icon("add"), "New playlist"));
       const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, by dragging songs from a list to the left side, from the menu of any song, or as a file in the folder Playlists.");
@@ -315,7 +315,7 @@
       if (!list) return nothing(page, store, `“${state.playlist}” is not here.`);
       const { title, note, query, own } = list;
       const { service } = store; // with it the vault has them, and there is nothing to save
-      const [rows, lost, beneath] = [lists.rows(list), lists.lost(list), !service && lists.beneath(list)];
+      const [rows, lost, beneath, wrong] = [lists.rows(list), lists.lost(list), !service && lists.beneath(list), lists.wrong(list)];
       const describe = async () => {
         const said = await qaudio.ask({ title: "About this playlist", fields: [...(beneath || (!own && !service) ? [] : [{ name: "title", label: "Name", value: title, needed: true }]), { name: "note", label: "Note", value: note, long: 3 }], button: "Save" });
         if (said) page.go(store, { playlist: lists.describe(list, said).title });
@@ -338,7 +338,8 @@
       };
       const blocks = [make("header.about", {}, qaudio.pictureOfList(store, lists, list, ".large.square"), make("div", {},
         make("p.quiet", {}, "Playlist"), make("h1", {}, title), note && make("p.note", {}, note),
-        make("p.quiet", {}, facts(...(songs(store, rows) || ["Nothing is on it"]), query && ["up to date by itself: ", make("a", { href: page.address(store, { q: query }) }, query)])),
+        make("p.quiet", {}, facts(...(songs(store, rows) || ["Nothing is on it"]), query && !wrong && ["up to date by itself: ", make("a", { href: page.address(store, { q: query }) }, query)])),
+        wrong && make("p", { role: "alert" }, "Its search, ", make("code", {}, query), `, cannot be read. ${wrong}${list.file ? ` Correct it in its file, ${list.file}, in the folder Playlists.` : ""}`),
         own && !service && make("p.quiet.unsaved", {}, beneath ? "Changed in this browser only. " : "In this browser only. ", make("button.link", { type: "button", onclick: save }, "Save it as a file"), " for the folder Playlists, to have it everywhere."),
         playing(page, store, rows, { menu })))];
       if (rows.length) blocks.push(new qaudio.List(page, store, rows, { columns: ["place", ...store.said.columns.filter((column) => column !== "track")], name: title, change }));

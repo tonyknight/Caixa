@@ -1,6 +1,6 @@
 // Playlists in the page: found, made, ordered and saved, from a folder.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, test } from "node:test";
 import { python } from "../page/load.mjs";
@@ -139,6 +139,21 @@ test("a search is a playlist that keeps itself up to date", async () => {
   await page.waitForFunction(() => location.hash === "#view=playlists");
   assert.ok(!(await side(page)).includes("Seventies"));
   assert.deepEqual(page.complaints, []);
+});
+
+test("one whose search cannot be read says so, and the others are there", async () => {
+  put("Wrong.json", { title: "Wrong", extension: { "https://github.com/tonyknight/qaudio": [{ query: "nobody:knows" }] } });
+  const page = await made.open("#view=playlists");
+  const wrong = page.locator(".tile", { hasText: "Wrong" });
+  assert.match(await wrong.textContent(), /Its search cannot be read/);
+  assert.match(await page.locator(".tile", { hasText: "Boat" }).textContent(), /2 songs/);
+  await wrong.click();
+  await page.getByRole("heading", { name: "Wrong", level: 1 }).waitFor();
+  assert.match(await page.getByRole("alert").textContent(), /cannot be read.*nobody.*Wrong\.json/);
+  assert.equal(await page.evaluate(() => qaudio.page.store.search.find(qaudio.query.parse("playlist:Wrong")).length), 0);
+  assert.deepEqual(page.complaints, []);
+  rmSync(join(made.root, "Playlists", "Wrong.json"));
+  python("-c", KEEP, made.root);
 });
 
 test("the queue is saved as one", async () => {

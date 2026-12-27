@@ -51,7 +51,7 @@ Current task:
 - **Outcome:** The first page is a dashboard: the range of years, how often anything was played and what never was, when something was last added, the kinds of files; what was played lately, or can be gone on with; a bar for each year; top artists, albums and genres (shows and stations for spoken word); the songs played most; then what is new, and everyone. All of it leads to what it speaks of.
 - **Files:** `page/dashboard.js` (new), `page/values.js` (`top`, `spread`), `page/views.js`, `page/details.js`, `page/page.css`, `pages.py`, `tests/browser/dashboard.test.mjs`, `tests/page/values.test.mjs`, README, Rules section 13, Requirements R10.
 - **Errors:** The bars took the style of the search bar at first, as they had its name; seen in a screenshot.
-- **Verify:** All of qaudio: 649 Python tests, 119 page tests in a browser and 73 without one passed; mypy and black clean. With 100,000 songs the first page is drawn in 50 ms.
+- **Verify:** All of qaudio: 649 Python tests, 124 page tests in a browser and 73 without one passed; mypy and black clean. With 100,000 songs the first page is drawn in 50 ms.
 
 ## Review
 
