@@ -7,6 +7,8 @@ from typing import Any, Sequence
 from qaudio.lookup import commons, wikidata, wikipedia
 from qaudio.lookup.asking import Asker, NoAnswer
 
+WAYS = 2  # to a picture that are tried; whoever has none, and was asked about when there were fewer, is asked about again
+
 
 def languages(wanted: str) -> list[str]:
     return list(dict.fromkeys((wanted, "en")))
@@ -31,19 +33,31 @@ def fill(ask: Asker, said: dict[str, Any], language: str) -> None:
     except NoAnswer as error:
         left.append(error.source)
     of = [(one, known[one["wikidata"]]) for one in all if one.get("wikidata") in known]
+    shown: list[str | None] = []
     try:
         _texts(ask, of, languages(language))
+        shown = [one.get("text", {}).pop("shows", None) for one, _entity in of]
     except NoAnswer as error:
         left.append(error.source)
     try:
         for one, it in of[:1]:
-            if one is said and (file := wikidata.picture(it)):
-                if found := commons.pictures(ask, [file]).get(file):
-                    said["picture"] = {"file": file, **found}
+            if one is said:
+                _picture(ask, said, [*wikidata.pictures(it), *shown[:1], *wikidata.pictures(it, wikidata.LOGO)])  # fmt: skip
     except NoAnswer as error:
         left.append(error.source)
+    said["ways"] = WAYS
     if left:
         said["left"] = left
+
+
+def _picture(ask: Asker, said: dict[str, Any], files: Sequence[str | None]) -> None:
+    """The first of these that may be shown."""
+    wanted = [file for file in files if file]
+    found = commons.pictures(ask, wanted) if wanted else {}
+    for file in wanted:
+        if file in found:
+            said["picture"] = {"file": file, **found[file]}
+            return
 
 
 def _texts(ask: Asker, of: Sequence[tuple[dict[str, Any], dict[str, Any]]], languages: Sequence[str]) -> None:  # fmt: skip
@@ -54,5 +68,5 @@ def _texts(ask: Asker, of: Sequence[tuple[dict[str, Any], dict[str, Any]]], lang
         found = wikipedia.texts(ask, language, [title for _, title in some]) if some else {}
         for one, title in some:
             if title in found:
-                one["text"] = found[title]
+                one["text"] = dict(found[title])
         waiting = [(one, titles) for one, titles in waiting if titles.get(language) not in found]

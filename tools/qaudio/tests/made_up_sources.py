@@ -66,6 +66,7 @@ class MadeUp:
         self.moved: dict[str, str] = {}  # numbers that became another
         self.entities: dict[str, dict[str, Any]] = {}  # at Wikidata
         self.articles: dict[tuple[str, str], str] = {}  # by language and title
+        self.shown: dict[tuple[str, str], str] = {}  # the picture of each, when it is free
         self.pictures: dict[str, dict[str, str]] = {}  # at Commons, what is said of each
         self.covers: set[str] = set()  # of which groups there is one
         self.asked: list[Asked] = []
@@ -327,7 +328,10 @@ class MadeUp:
         assert given.pop("action") == "query" and set(given.pop("prop").split("|")) == {
             "extracts",
             "info",
+            "pageimages",
         }
+        assert given.pop("piprop") == "name" and given.pop("pilicense") == "free"
+        assert given.pop("pilimit") == "max"
         assert (
             given.pop("exintro") == "1"
             and given.pop("explaintext") == "1"
@@ -339,7 +343,9 @@ class MadeUp:
         pages: list[dict[str, Any]] = []
         for title in titles:
             text = self.articles.get((language, title))
+            shown = self.shown.get((language, title))
             pages.append({"title": title, "missing": True} if text is None else {
+                **({"pageimage": shown.replace(" ", "_")} if shown else {}),
                 "pageid": 1, "ns": 0, "title": title, "extract": text, "lastrevid": 4711,
                 "fullurl": f"https://{language}.wikipedia.org/wiki/{title.replace(' ', '_')}",
             })  # fmt: skip

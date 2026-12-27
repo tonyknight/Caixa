@@ -129,6 +129,30 @@ def test_only_the_texts_are_asked_for_when_only_they_are_missing(
         assert said["text"]["text"] == "Uma banda." and not made.of("MusicBrainz")
 
 
+def test_whoever_was_looked_up_by_an_older_qaudio_is_asked_about_once_more_for_a_picture(
+    tmp_path: Path, made: MadeUp
+) -> None:
+    made.shown["en", "The Paper Lanterns"] = "On the quay.jpg"
+    with vault_of(tmp_path / "v", FERRY, SALT) as vault:
+        lookup.LookingUp(vault).finish()
+        file = found.path(vault, "artist", "paperlanterns")
+        said = json.loads(file.read_text())
+        assert "picture" not in said and not lookup.LookingUp(vault)
+        made.pictures["On the quay.jpg"] = {"Artist": "Inês Lobo", "LicenseShortName": "CC0"}
+        assert not lookup.LookingUp(vault)  # it was asked for: there was none
+        del said["ways"]
+        file.write_text(json.dumps(said))
+        made.asked.clear()
+        looking = lookup.LookingUp(vault)
+        assert len(looking.tasks) == 1 and looking.finish().found == 1
+        assert not made.of("MusicBrainz") and len(made.of("pictures")) == 1
+        describe.written(vault)
+        there = vault.root / ".qaudio/about/The Paper Lanterns"  # (these songs are in no folder)
+        assert there.with_suffix(".jpg").is_file()
+        assert "Inês Lobo" in there.with_suffix(".md").read_text("utf-8")
+        assert not lookup.LookingUp(vault)
+
+
 def test_with_everything_gone_nothing_is_lost(tmp_path: Path) -> None:
     with vault_of(
         tmp_path / "v", FERRY, SALT

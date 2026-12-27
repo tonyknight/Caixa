@@ -443,6 +443,7 @@
     /** Someone has another picture, or albums of theirs have other covers: `covers`: [[an album's id, its cover] …]. */
     setPictures(name, { picture, covers = [] }) {
       if (picture) this.names.picture.set(name, picture);
+      this.stands = undefined;
       const places = new Map(covers);
       if (places.size) this.albums.ids.forEach((id, place) => places.has(id) && (this.albums.cover[place] = places.get(id)));
     }
@@ -457,14 +458,21 @@
       this.said.about = about;
     }
 
-    /** Someone's picture; without one, a cover of theirs, or their letters. */
+    /** Someone's picture; without one, a cover that stands for them, or their letters. */
     portrait(name, more = "") {
       const own = this.names.picture.get(name);
       if (own) return qaudio.picture(this.picture(own, more.startsWith(".large") ? "l" : "s"), this.names.name[name], `${more}.portrait`);
-      const album = this.albums.by.of(name).find((one) => this.albums.cover[one]);
-      const row = album === undefined && this.whole && this.said.centre === "show" ? this.episodes(name).find((one) => this.covers.has(one)) : undefined;
-      const cover = album === undefined ? this.covers.get(row) : this.albums.cover[album];
+      const cover = this.standsFor(name);
       return qaudio.picture(cover && this.picture(cover, more ? "l" : "s"), this.names.name[name], more);
+    }
+
+    /** The cover of an album of theirs, else of the first recording with one that they are on; "" without any. */
+    standsFor(name) {
+      const album = this.albums.by.of(name).find((one) => this.albums.cover[one]);
+      if (album !== undefined || !this.whole) return this.albums.cover[album] ?? "";
+      this.stands ??= new Map(); // (some are on thousands without one)
+      if (!this.stands.has(name)) this.stands.set(name, this.cover(this.of(name).find((row) => this.cover(row))) ?? "");
+      return this.stands.get(name);
     }
 
     /** The episodes of a show, by date. */

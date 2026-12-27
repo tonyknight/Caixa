@@ -444,7 +444,7 @@ def _announce(looking: lookup.LookingUp) -> None:
         )
     if many > 40:
         print(
-            f"This takes about {many * 3 // 60:,} minutes or more, as MusicBrainz allows one question a second. What is found comes onto the"
+            f"This takes about {telling.count(max(1, looking.seconds // 60), ('minute', 'minutes'))} or more, as the sources allow few questions a second. What is found comes onto the"
             " page meanwhile: load it again to see it. You can listen, or stop this with Ctrl-C: the next import or scan goes on."
         )
 

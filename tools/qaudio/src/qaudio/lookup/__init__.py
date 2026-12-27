@@ -82,8 +82,21 @@ class LookingUp:
             or {album.key for album in one.albums} - set(said["albums"])
         ):
             return _Task(one)
-        owed = said["state"] == "found" and ("left" in said or said.get("language") != self.language)  # fmt: skip
-        return _Task(one, said) if owed else None
+        return _Task(one, said) if said["state"] == "found" and self._owed(one, said) else None
+
+    def _owed(self, one: Wanted, said: dict[str, Any]) -> bool:
+        """Whether the sources beside MusicBrainz are to be asked again."""
+        more = one.kind != "album" and said.get("ways", 1) < texts.WAYS
+        return (
+            "left" in said
+            or said.get("language") != self.language
+            or (more and "wikidata" in said and "picture" not in said)
+        )
+
+    @property
+    def seconds(self) -> int:
+        """How long it takes, at least: three questions to MusicBrainz for each who is new, and one second for the rest."""
+        return sum(3 if task.said is None else 1 for task in self.tasks)
 
     def begin(self) -> None:
         """Start asking. Threads that end with the program: one may be waiting for an answer."""

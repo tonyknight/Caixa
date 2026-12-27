@@ -368,6 +368,8 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 - `qaudio lookup` goes on where it stopped; `--check` goes through the list *To check*; `--again` asks anew, and keeps what the owner
   wrote.
 - Text comes in the language of the settings, else in English.
+- A picture comes from Wikidata, else from the Wikipedia article, when it is free and its licence is known. Without one, a cover of theirs
+  stands for an artist, else that of any recording they are on, and only then two letters (agreed on 2026-12-27).
 
 ### R10. The page
 

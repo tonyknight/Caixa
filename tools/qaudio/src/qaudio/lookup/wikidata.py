@@ -12,6 +12,7 @@ from qaudio.lookup.matching import Wanted
 SOURCE = "Wikidata"
 AT_ONCE = 50  # what it answers in one go
 LIKE = 20  # of one name
+SOME = 3  # pictures of someone that are asked for, as the first may have no licence
 SPOKEN = re.compile(
     r"\b(radio|podcast|audio|broadcast)", re.IGNORECASE
 )  # in what kind of thing it is
@@ -59,13 +60,9 @@ def articles(it: dict[str, Any], languages: Sequence[str]) -> list[tuple[str, st
     return [(one, pages[f"{one}wiki"]["title"]) for one in languages if f"{one}wiki" in pages]
 
 
-def picture(it: dict[str, Any]) -> str | None:
-    """The name of a picture at Wikimedia Commons."""
-    for kind in (PICTURE, LOGO):
-        for value in values(it, kind):
-            if isinstance(value, str):
-                return value
-    return None
+def pictures(it: dict[str, Any], kind: str = PICTURE) -> list[str]:
+    """The names of pictures, or logos, at Wikimedia Commons, the best first."""
+    return [value for value in values(it, kind) if isinstance(value, str)][:SOME]
 
 
 def values(it: dict[str, Any], what: str) -> list[Any]:

@@ -103,6 +103,29 @@ def test_a_picture_without_a_licence_is_not_shown(known: MadeUp) -> None:
     assert commons.pictures(ask(known), ["Lanterns 1975.jpg", "Nothing.jpg"]) == {}
 
 
+def test_without_a_picture_at_wikidata_the_one_of_the_article_is_taken(known: MadeUp) -> None:
+    said = known.pictures["Lanterns 1975.jpg"]
+    known.shown["en", "The Paper Lanterns"] = "On the quay.jpg"
+    known.pictures["On the quay.jpg"] = {**said, "Artist": "Rui Prado"}
+    known.pictures["Logo.png"] = said
+
+    def file(**claims: Any) -> Any:
+        known.entities["Q11"]["claims"] = claims
+        known.asked.clear()
+        some = found()
+        texts.fill(ask(known), some, "en")
+        assert len(known.asked) == 2 + bool(claims or known.shown)  # one question to each source
+        return some.get("picture", {}).get("file")
+
+    assert file(P18=["Lanterns 1975.jpg"], P154=["Logo.png"]) == "Lanterns 1975.jpg"
+    assert file(P154=["Logo.png"]) == "On the quay.jpg"  # rather than a logo
+    assert file() == "On the quay.jpg"
+    del known.pictures["On the quay.jpg"]["LicenseShortName"]
+    assert file() is None and file(P154=["Logo.png"]) == "Logo.png"
+    known.shown.clear()
+    assert file() is None
+
+
 def test_many_at_once(made: MadeUp) -> None:
     made.articles |= {("en", f"Album {one}"): f"About {one}." for one in range(45)}
     said = wikipedia.texts(ask(made), "en", [f"Album {one}" for one in range(50)])

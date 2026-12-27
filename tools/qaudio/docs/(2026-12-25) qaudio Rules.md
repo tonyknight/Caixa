@@ -288,6 +288,8 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **A show is found** when it has the same name at Wikidata, is a radio or podcast series there, and ran when the episodes here were heard, give or take a year; and when no other is all this too.
 - **Everyone else with a candidate of the same name is for the owner to choose:** `qaudio lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under
   `leave`. With the service the page has the same list, *To check*, as long as someone is on it; the one who is chosen there is looked up at once. Such a page can be written there by hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
+- **A picture** is the one that Wikidata names for them; else the one of their Wikipedia article, when it is free; else a logo that Wikidata has. The first of these that Wikimedia Commons has a licence for
+  is taken. Whoever has none, and was last asked about by a qaudio that knew fewer ways, is asked about once more, without MusicBrainz.
 - **How often:** MusicBrainz once a second. While it takes long to answer, up to four questions wait for it, and still only one begins each second. Wikidata, Wikipedia and Wikimedia Commons are asked one
   question at a time, all three together, and no more than 170 a minute; pictures come two at a time. That is what Wikimedia asks of programs. A source that says how long to wait is waited for, up to two
   minutes; one that only says that it was too much, for five seconds and longer. One that fails three times in a row (MusicBrainz: four questions, three times; pictures: six of them), refuses, or cannot be
@@ -309,6 +311,7 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   same, the first is read, and the log names the other. One that cannot be read is named and left as it is.
 - **Pictures:** `artist.jpg` or `show.jpg` beside `about.md`, or `.png` or `.webp`. One that you put there is never replaced, and has no credit line of another. An album without a cover, in its files or
   beside them, gets one from the Cover Art Archive as `cover.jpg`. In `.qaudio/about/` a picture has the name of the text beside it.
+- **Without a picture** the page shows, for an artist, the cover of an album of theirs; without one, the cover of any recording they are on; and only then the first letters of the name.
 - **Templates** say what is in the files and where the page shows it. qaudio's own can be replaced by a vault's: `.qaudio/templates/artist.md`, `album.md`, `show.md`, and `artist.html`, `album.html`,
   `show.html`. In the Markdown ones `{born}` stands for a value: a field or a paragraph whose value is not known is left out, and so is a heading with nothing under it. A field without a place in the HTML
   one is shown among the further facts.
