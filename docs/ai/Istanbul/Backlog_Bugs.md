@@ -83,3 +83,12 @@ Seen once, in a full run of the tests on a busy computer: test_the_progress_pane
 - **Fixed by:**
 
 qaudio, pages.py. A look-up can run for hours. When qaudio is updated meanwhile (git pull in an editable install), the program in memory goes on writing the page: the list of scripts in index.html is the old one, from memory, while the scripts beside it are copied from the disk and are the new ones. A new script that the others need is then not in the page. Seen: 'qaudio.dashboard is not a function' on the first page, where everyone's pictures are; with an older one still running, 'qaudio.takesPhoto is not a function' on Artists too. To see it: start a look-up with 0861716, put the src of f7e1bd2 in its place while it runs, let it end, open index.html. Nothing in the vault is lost; a scan with the new qaudio makes the page whole again. Expected: a running qaudio writes a page whose parts belong together, whatever happens to its files on the disk.
+
+## Phase1-QaudioIntegration-b1: Changes to people cannot be put on the pages, and nothing says why
+
+- **Status:** fixed
+- **Severity:** high
+- **Found:** 2026-12-28, Phase1-QaudioIntegration
+- **Fixed by:** Phase1-QaudioIntegration, ticket 20261228-02-changes-to-people-cannot-be-put-on-the-pages-and
+
+Reported by the maintainer on 2026-12-28, after bringing a music vault into a box with messages: Update the pages shows the bar for a second, and then the changes wait as before. The changes themselves are saved. Two faults. (1) A drawing that fails says nothing on the box's page: the bar goes back to 'changes not yet on the pages' (tools/chattr/src/chattr/templates/index.js, learnPending; pages.pending in caixa/service.py). (2) The first thing a drawing does is to ask what the vaults hold, and whatever goes wrong there ends it. Replayed with a box of messages and a vault: it draws with odd or missing titles, artists and dates, with a vault that is broken, gone, in use or of the earlier version; it fails, just as reported, when the Python that runs Caixa finds a qaudio older than Caixa's own, such as that of a checkout of its own: 'About' object has no attribute 'months' (since 20261228-01). Whether that is the cause on the maintainer's computer is not known. Suggested fix: the audio never stops a drawing; the bar says why the last update did not work; caixa doctor names a tool that is not the one of this checkout.

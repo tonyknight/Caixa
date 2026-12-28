@@ -7,6 +7,7 @@ they are found from the folder too.
 
 from __future__ import annotations
 
+import traceback
 from typing import TYPE_CHECKING, Any, Iterable
 
 from caixa import audio, requirements
@@ -46,6 +47,9 @@ def _of(vault: "Path", held: "About") -> Iterable[dict[str, Any]]:
         everyone, albums = commands.everyone(vault), commands.albums(vault)
         recordings = commands.recordings(vault)
     except (commands.QaudioError, OSError):
+        return
+    except Exception:  # whatever it is, the pages are drawn without these rows (the job's log has it)
+        traceback.print_exc()
         return
     shows = any("show" in someone.roles for someone in everyone)
     for someone in everyone:

@@ -113,3 +113,16 @@ def test_a_tool_that_is_missing_is_installed_from_the_checkout(monkeypatch: pyte
         requirements.check("import photos", ["qfoto"])
     assert "Caixa cannot import photos: qfoto is missing" in str(said.value)
     assert f"-e {ROOT / 'tools' / 'qfoto'}" in str(said.value) and "pip install qfoto" not in str(said.value)
+
+
+def test_a_tool_that_is_not_the_one_of_this_checkout_is_named(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Such as that of a checkout of its own, installed for the same Python: it may be older than this Caixa needs."""
+    assert not [line for line in requirements.report() if "not the one" in line]
+    other = tmp_path / "qaudio" / "src" / "qaudio" / "__init__.py"
+    other.parent.mkdir(parents=True)
+    other.write_text("")
+    where = requirements.place
+    monkeypatch.setattr(requirements, "place", lambda module: other.parent if module == "qaudio" else where(module))
+    (line,) = [line for line in requirements.report() if "not the one" in line]
+    assert line.startswith("qaudio ") and str(other.parent) in line
+    assert requirements.install_command(["qaudio"]) in line

@@ -3629,8 +3629,16 @@ class Service:
 
     @method("pages.pending")
     def pages_pending(self) -> dict[str, Any]:
-        """The changes to people not yet drawn on the pages: `{"changes", "scope"}`."""
-        return self._require_box().pending()
+        """The changes to people not yet drawn on the pages: `{"changes", "scope"}`, and `failed`, why, when the last
+        drawing did not work."""
+        waiting = self._require_box().pending()
+        if waiting["changes"]:
+            drawn = (j for j in self._jobs().list(limit=50) if j["kind"] == "refresh"
+                     and j["status"] not in ("queued", "running"))
+            last = next(drawn, None)
+            if last is not None and last["status"] == "failed":
+                waiting["failed"] = str(last["error"] or "")
+        return waiting
 
     @method("people.update", write=True)
     def people_update(self) -> dict[str, Any]:

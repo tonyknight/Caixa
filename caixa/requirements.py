@@ -41,6 +41,18 @@ def _found(module: str) -> bool:
         return False
 
 
+def place(module: str) -> Optional[Path]:
+    """The folder a module is imported from."""
+    found = importlib.util.find_spec(module) if _found(module) else None
+    return Path(found.origin).resolve().parent if found and found.origin else None
+
+
+def _elsewhere(module: str) -> Optional[Path]:
+    """Where one of our own tools is, when it is not the one of this checkout: it may be older than this Caixa needs."""
+    ours, at = CHECKOUT / OWN[module], place(module)
+    return at if at is not None and ours.is_dir() and ours not in at.parents else None
+
+
 def version(module: str) -> Optional[str]:
     """The installed version of the package bringing `module`, or None when it is missing."""
     if not _found(module):
@@ -85,6 +97,8 @@ def report() -> list[str]:
     for module in OWN:
         found = version(module)
         lines.append(f"{module} {found}" if found else f"{module}: missing ({install_command([module])})")
+        if found and (at := _elsewhere(module)):
+            lines[-1] += f": not the one of this Caixa, but {at} (put it right with: {install_command([module])})"
     for module in REQUIRED:
         found = version(module)
         lines.append(

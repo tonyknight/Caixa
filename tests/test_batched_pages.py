@@ -103,3 +103,19 @@ def test_without_the_window_a_change_is_drawn_at_once(root: Path) -> None:
     assert service.wait(done["job"]["id"], 120)["status"] == "done"
     assert 'data-category="family"' in (root / "index.html").read_text(encoding="utf-8")
     service.close()
+
+
+def test_an_update_that_fails_says_why_until_one_works(
+    window: Service, root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window.people_categorize([ANA], "family")
+    assert window.pages_pending() == {"changes": 1, "scope": "index"}
+    with monkeypatch.context() as broken:
+        broken.setattr("caixa.collectors.chattr.overview", lambda box: 1 / 0)
+        assert window.wait(window.people_update()["job"]["id"], 120)["status"] == "failed"
+    waiting = window.pages_pending()  # (nothing is lost: it is drawn with the next)
+    assert waiting["changes"] == 1 and "division by zero" in waiting["failed"]
+    assert window.wait(window.people_update()["job"]["id"], 120)["status"] == "done"
+    assert window.pages_pending() == {"changes": 0, "scope": None}
+    window.people_categorize([ANA], "friends")
+    assert "failed" not in window.pages_pending()
