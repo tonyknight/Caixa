@@ -442,7 +442,7 @@ def _songs(database: sqlite3.Connection, number: int) -> dict[str, Any]:
     rows = database.execute(
         "SELECT recording_id, file_path, file_name, sound_sha256, sound_kind, length_seconds, r.loudness_lufs, loudest_peak_dbfs,"
         " cx_title, r.release_id, cx_disc_number, cx_track_number, cx_date, min(r.added_at, coalesce(l.added_at, r.added_at)), r.cover,"
-        " playable_path, a.folder, a.cover FROM cx_recording r LEFT JOIN cx_release a USING (release_id)"
+        " playable_path, a.folder, a.cover, show_id FROM cx_recording r LEFT JOIN cx_release a USING (release_id)"
         f" LEFT JOIN cx_listening l USING (sound_sha256) WHERE {SHOWN} AND recording_id BETWEEN ? AND ?"
         " ORDER BY recording_id",
         (first, last),
@@ -464,7 +464,7 @@ def _songs(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         added,
         *said,
     ) in enumerate(rows):
-        cover, copy, album_folder, album_cover = said
+        cover, copy, album_folder, album_cover, show = said
         shown = _line(title or os.path.splitext(name)[0])
         ids.append(one)
         lines["title"].append(shown)
@@ -474,8 +474,8 @@ def _songs(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         folder = path[: -len(name) - 1]
         if folder != (album_folder or ""):
             folder_of += [row, folders.of(folder)]
-        if cover and cover != album_cover:
-            cover_of += [row, cover]
+        if cover != album_cover and (cover or show):  # (an episode without one has its show's, not the album's)
+            cover_of += [row, cover or ""]
         if copy:
             playable += [row, copy]
         piece["album"].append(album or 0)

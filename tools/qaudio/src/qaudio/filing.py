@@ -371,9 +371,11 @@ class Filing:
             found["artist"] = self.shown(artists[0])
         if shows := tags.of("show"):
             found["show"] = self.shown(shows[0])
+            found["year"] = None  # (its own, not that of the album it came in)
         if date := said.get("cx_date"):
             found["date"] = date
-            found.setdefault("year", date[:4])
+            if album is None or shows:
+                found["year"] = date[:4]
         return {name: naming.inside(str(value)) for name, value in found.items() if value}
 
     def shown(self, spelling: str) -> str:

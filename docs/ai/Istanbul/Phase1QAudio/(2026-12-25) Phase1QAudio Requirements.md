@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - Phase1QAudio
-last_reviewed: 2026-12-27
+last_reviewed: 2026-12-28
 focus: "qaudio on its own: from folders of music and spoken word to vaults with a fast player that opens with nothing running"
 ---
 
@@ -121,9 +121,11 @@ Not at all:
 - **D16. Filing music:** `Artist/Year Album/01 Title`. The artist is the album's artist, else the song's without its
   guests. `1-01` when an album has several discs. No year: no year. An album of many artists is in `Various Artists/`, with
   `01 Artist - Title`. What has neither artist nor album is in `Unsorted/`, under its own name.
-- **D17. Filing spoken word:** `Show/Year/1942-06-17 Title`, and `Show/Undated/Title` without a date. The show is the album's
-  name, else the artist's. The date is the tag's, else the one at the start of the title or in the file's name; two digits for
-  the year mean 1920 to 2019.
+- **D17. Filing spoken word:** `Show/Year/1942-06-17 Title`, and `Show/Undated/Title` without a date. The show is the
+  artist's name, else the album's artist's, else the show's own tag or the album, else what the file's name or its folder says.
+  Episodes stand by show, date and title. A show's picture is the one most of its files have. The date is the tag's, else the
+  one at the start of the title or in the file's name; two digits for the year mean 1920 to 2019. (The artist first, and the
+  picture from the files: changed by the maintainer on 2026-12-28; before, the album came first.)
 - **D18. A scan moves nothing,** but for what is in `Unsorted/` or `Undated/` and has gained what it lacked, as in qfoto. A
   file moved or renamed by hand is followed by its fingerprint.
 - **D19. Bought files name their buyer.** Songs from the iTunes Store carry the buyer's name and account. qaudio does not

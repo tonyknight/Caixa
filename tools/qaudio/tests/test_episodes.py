@@ -46,6 +46,42 @@ TAGS: list[tuple[dict[str, str], str, tuple[Any, ...]]] = [
 ]  # fmt: skip
 
 
+BY_ARTIST: list[tuple[dict[str, str], str]] = (
+    [  # who it is by comes before all else that could name the show
+        ({"ARTIST": "Harbour Watch", "ALBUM": "Mystery Hour", "SHOW": "Another"}, "Harbour Watch"),
+        ({"ARTIST": "Harbour Watch feat. Edna Marsh", "ALBUM": "Mystery Hour"}, "Harbour Watch"),
+        (
+            {"ARTIST": "Old Time Radio", "ALBUMARTIST": "Harbour Watch", "ALBUM": "Mystery Hour"},
+            "Harbour Watch",
+        ),
+        (
+            {"ARTIST": "Various Artists", "SHOW": "Harbour Watch", "ALBUM": "Mystery Hour"},
+            "Harbour Watch",
+        ),
+        ({"ARTIST": "Unknown Artist", "ALBUM": "Harbour Watch"}, "Harbour Watch"),
+    ]
+)
+FOLDERS: list[tuple[str, str, str | None]] = (
+    [  # the folders a file without a tag lies in, its name, and its show
+        ("Harbour Watch", "The Last Boat", "Harbour Watch"),
+        ("OTR/Harbour_Watch/Season 2", "The Last Boat", "Harbour Watch"),
+        ("Harbour Watch/1942", "HW 42-06-17 The Last Boat", "Harbour Watch"),
+        ("Harbour Watch/1942-43", "The Last Boat", "Harbour Watch"),
+        ("Harbour Watch 1942", "The Last Boat", "Harbour Watch"),
+        ("Harbour Watch/Undated", "The Last Boat", "Harbour Watch"),
+        (
+            "Detective",
+            "Harbour Watch 42-06-17 The Last Boat",
+            "Harbour Watch",
+        ),  # its own name says more
+        ("Old Time Radio", "The Last Boat", None),
+        ("Unsorted", "The Last Boat", None),
+        ("Downloads", "The Last Boat", None),
+        ("", "The Last Boat", None),
+    ]
+)
+
+
 def read(stem: str, said: dict[str, str]) -> tuple[Any, ...]:
     raw = Raw("named")
     for name, value in said.items():
@@ -64,3 +100,29 @@ def test_names_of_files(stem: str, wanted: tuple[Any, ...]) -> None:
 @pytest.mark.parametrize("said, stem, wanted", TAGS)
 def test_tags(said: dict[str, str], stem: str, wanted: tuple[Any, ...]) -> None:
     assert read(stem, said) == wanted
+
+
+@pytest.mark.parametrize("said, wanted", BY_ARTIST)
+def test_a_show_is_who_it_is_by(said: dict[str, str], wanted: str) -> None:
+    assert read("x", {**said, "TITLE": "The Last Boat"})[0] == wanted
+
+
+def test_the_year_of_an_album_that_is_the_show() -> None:
+    said = {"ARTIST": "Harbour Watch", "ALBUM": "Harbour Watch 1942", "TITLE": "The Last Boat"}
+    assert read("x", said) == ("Harbour Watch", "1942", None, "The Last Boat")
+    assert read("x", said | {"DATE": "1943-01-05"})[1] == "1943-01-05"
+
+
+@pytest.mark.parametrize("folders, stem, wanted", FOLDERS)
+def test_the_folder_says_whose_it_is_when_nothing_else_does(folders: str, stem: str, wanted: str | None) -> None:  # fmt: skip
+    made = tags.make(Raw("named"), stem, True, [one for one in folders.split("/") if one])
+    assert made.of("show") == ([wanted] if wanted else [])
+    by_name = "Harbour Watch" in stem
+    assert made.sources.get("show") == (("file name" if by_name else "folder") if wanted else None)
+
+
+def test_a_tag_comes_before_the_folder_and_music_has_no_such_thing() -> None:
+    raw = Raw("named")
+    raw.add("ARTIST", "Harbour Watch")
+    assert tags.make(raw, "x", True, ["Detective"]).of("show") == ["Harbour Watch"]
+    assert tags.make(Raw("named"), "x", False, ["Harbour Watch"]).credits == []

@@ -7,7 +7,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, NamedTuple
+from typing import Any, Callable, Iterable, NamedTuple, Sequence
 
 from qaudio import dates, episodes, names
 from qaudio.raw import Raw, clean, plain, read as read_raw
@@ -15,6 +15,7 @@ from qaudio.sound import Sound
 from qaudio.words import fold
 
 FILE_NAME = "file name"
+FOLDER = "folder"
 OLDEST = "ID3v1"
 
 Names = tuple[str, ...]
@@ -140,19 +141,21 @@ class Tags:
         return [one.name for one in self.credits if one.role == role]
 
 
-def read(path: Path, sound: Sound, shows: bool = False) -> Tags:
-    """The tags of a file; `shows`: in a vault for spoken word, where they are read as an episode's."""
-    return make(read_raw(path, sound), path.stem, shows)
+def read(path: Path, sound: Sound, shows: bool = False, folders: Sequence[str] = ()) -> Tags:
+    """The tags of a file; `shows`: in a vault for spoken word, where they are read as an episode's. `folders`: those it lies
+    in, which may be called after its show."""
+    return make(read_raw(path, sound), path.stem, shows, folders)
 
 
-def make(raw: Raw, stem: str, shows: bool = False) -> Tags:
-    return _Reader(raw, stem, shows).tags
+def make(raw: Raw, stem: str, shows: bool = False, folders: Sequence[str] = ()) -> Tags:
+    return _Reader(raw, stem, shows, folders).tags
 
 
 class _Reader:
-    def __init__(self, raw: Raw, stem: str, shows: bool) -> None:
-        self.raw, self.stem, self.shows = raw, stem, shows
-        self.year: str | None = None  # of an album that is a show in one year
+    def __init__(self, raw: Raw, stem: str, shows: bool, folders: Sequence[str]) -> None:
+        self.raw, self.stem, self.shows, self.folders = raw, stem, shows, folders
+        self.year: tuple[str, str] | None = None  # of an album that is the show in one year, and the tag
+        self.show_is_album = False
         self.tags = Tags(cover=raw.cover)
         if raw.cover:
             self.tags.picture = hashlib.sha256(raw.cover).hexdigest()[:16]
@@ -286,23 +289,29 @@ class _Reader:
                 break
 
     def show(self) -> None:
-        """An episode's show: its own tag, else the album, else the artist."""
-        for asked in (SHOW, ALBUM, ARTIST):
+        """An episode's show: its artist, else whose the album is, else a tag of its own, else the album."""
+        for asked in (ARTIST, ROLES["album_artist"], SHOW, ALBUM):
             for name, said in self.said(asked):
-                if names.nobody(said[0]) or not episodes.is_show(said[0]):
-                    continue
-                show, self.year = episodes.show_and_year(said[0]) if asked is ALBUM else (said[0], None)  # fmt: skip
-                self.credit("show", [show], name)
-                return
+                if self.tags.of("show"):
+                    break
+                show, _guests = names.guests(said[0])
+                show = episodes.show_and_year(show)[0] if asked is ALBUM else show
+                if episodes.is_show(show):
+                    self.credit("show", [show], name)
+        here = {names.key(one) for one in self.tags.of("show")}
+        for name, said in self.said(ALBUM):
+            show, year = episodes.show_and_year(" ".join(said[0].split()))
+            if names.key(show) in here:
+                self.show_is_album, self.year = True, (year, name) if year else None
+            break
 
     def album(self) -> None:
-        source = self.tags.sources.get("show")
         found = self.ask(
             "cx_album",
             ALBUM,
             lambda said: None if names.nobody(said[0]) else " ".join(said[0].split()),
         )
-        if found is None or (self.shows and self.tags.sources["cx_album"] == source):
+        if found is None or self.show_is_album:
             self.tags.sources.pop("cx_album", None)
             return
         if mark := DISC_IN_NAME.fullmatch(found):
@@ -382,8 +391,7 @@ class _Reader:
         if self.shows:
             self.written_out()
             if self.year and "cx_date_broadcast" not in values:
-                values["cx_date_broadcast"] = self.year
-                tags.sources["cx_date_broadcast"] = tags.sources["show"]
+                values["cx_date_broadcast"], tags.sources["cx_date_broadcast"] = self.year
             order.insert(0, "cx_date_broadcast")
         for column in order:
             if column in values:
@@ -391,9 +399,17 @@ class _Reader:
                 break
 
     def written_out(self) -> None:
-        """An episode's date, number and title, as the title or the file's name has them; and its show, when no tag says it."""
+        """An episode's date, number and title, as the title or the file's name has them; and its show, when no tag says it, as
+        the file's name has it, or else its folder."""
         values, sources = self.tags.values, self.tags.sources
-        for place, text in (("cx_title", values.get("cx_title", "")), (FILE_NAME, clean(self.stem.replace("_", " ")))):  # fmt: skip
+        stem = clean(self.stem.replace("_", " "))
+        if not self.tags.of("show"):
+            said = episodes.read(stem, (), True)
+            if said.show and said.title:
+                self.credit("show", [said.show], FILE_NAME)
+            elif show := episodes.of_folders(self.folders):
+                self.credit("show", [show], FOLDER)
+        for place, text in (("cx_title", values.get("cx_title", "")), (FILE_NAME, stem)):
             if not text:
                 continue
             by_file = place == FILE_NAME
@@ -410,11 +426,8 @@ class _Reader:
             if not by_file:
                 show = f"{said.show} " if said.show else ""
                 values["cx_title"] = f"{show}{title}".strip() or text
-            elif said.date or said.title != text:
-                if said.show and said.title and not self.tags.of("show"):
-                    self.credit("show", [said.show], FILE_NAME)
-                if "cx_title" not in values and title:
-                    values["cx_title"], sources["cx_title"] = title, FILE_NAME
+            elif (said.date or said.title != text) and "cx_title" not in values and title:
+                values["cx_title"], sources["cx_title"] = title, FILE_NAME
 
     # --- genres ---
 

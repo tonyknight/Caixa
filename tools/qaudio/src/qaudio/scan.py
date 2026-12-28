@@ -36,7 +36,6 @@ from qaudio.log import Log
 from qaudio.parallel import Workers
 from qaudio.reading import Cancelled, Progress, never
 from qaudio.rows import File, Rows
-from qaudio.sound import READER
 from qaudio.tags import FILE_NAME
 from qaudio.vault import Vault
 
@@ -154,7 +153,7 @@ class _Scan:
         )
         self.report = Report()
         self.everyone = Everyone(self.database, answers.read(vault.folder / answers.FILE))
-        self.rows = Rows(self.database, self.everyone)
+        self.rows = Rows(self.database, self.everyone, vault.purpose.centre)
         self.known = {
             path: _Row(
                 number,
@@ -164,7 +163,7 @@ class _Scan:
                 sha256,
                 heard,
                 bool(missing),
-                reader == READER and error is None,
+                reader == self.rows.reader and error is None,
             )
             for number, path, size, modified, sha256, heard, missing, reader, error in self.database.execute(
                 "SELECT recording_id, file_path, file_size_bytes, file_modified_at, file_sha256, sound_sha256, missing_since IS NOT"
@@ -282,7 +281,7 @@ class _Scan:
         items: list[Item] = []
         seen = 0
         for one in reading.read(
-            self.workers, paths, self.vault.purpose.centre == "show", progress, cancelled
+            self.workers, paths, self.root if self.vault.purpose.centre == "show" else None, progress, cancelled
         ):
             seen += 1
             stored = self._stored(one.path)

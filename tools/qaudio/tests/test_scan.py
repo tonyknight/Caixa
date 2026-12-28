@@ -139,3 +139,70 @@ def test_every_album_has_its_folder(tmp_path: Path, song) -> None:  # type: igno
         (lies / "Ana").rename(lies / "Reis")
         scan.scan(vault)
         assert folders(vault)["Fog"] == "Reis/Fog"
+
+
+# --- Spoken word ---
+
+
+def shows(vault: Vault) -> dict[str, str]:
+    """Whose each episode is, by its place."""
+    return dict(
+        vault.database.execute(
+            "SELECT file_path, name FROM cx_recording JOIN cx_name ON name_id = show_id"
+        )
+    )
+
+
+def test_an_episode_without_a_tag_is_its_folders_and_stays_so(tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]
+    song(tmp_path / "from/OTR/Harbour Watch/1942/HW 42-06-17 The Last Boat.mp3", "a")
+    song(tmp_path / "from/OTR/Harbour Watch/The Lamp.mp3", "b")
+    song(tmp_path / "from/OTR/lost.mp3", "c", TPE1="Old Time Radio")
+    with Vault.create(tmp_path / "v", "spoken") as vault:
+        importer.take_in(vault, tmp_path / "from/OTR")
+        there = {
+            "Harbour Watch/1942/1942-06-17 The Last Boat.mp3": "Harbour Watch",
+            "Harbour Watch/Undated/The Lamp.mp3": "Harbour Watch",
+        }
+        assert shows(vault) == there
+        assert (vault.root / "Unsorted/lost.mp3").is_file()
+        vault.database.execute("UPDATE cx_recording SET reader_version = 1")
+        assert len(scan.scan(vault).again) == 3 and shows(vault) == there
+
+
+def test_a_show_that_is_brought_by_itself(tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]
+    song(tmp_path / "from/Harbour Watch/The Lamp.mp3", "a")
+    with Vault.create(tmp_path / "v", "spoken") as vault:
+        importer.take_in(vault, tmp_path / "from/Harbour Watch")
+        assert list(shows(vault)) == ["Harbour Watch/Undated/The Lamp.mp3"]
+
+
+def test_only_a_vault_for_spoken_word_is_read_again(tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]
+    """One made before a show was who it is by: the page has it by its artist, and no file is moved."""
+    for purpose, again in (("spoken", 1), ("music", 0)):
+        song(
+            tmp_path / purpose / "a.mp3",
+            purpose,
+            TPE1="Harbour Watch",
+            TALB="Mystery Hour",
+            TIT2="The Lamp",
+        )
+        with Vault.create(tmp_path / f"of {purpose}", purpose) as vault:
+            importer.take_in(vault, tmp_path / purpose)
+            before = paths(vault)
+            vault.database.execute("UPDATE cx_recording SET reader_version = 1")
+            assert len(scan.scan(vault).again) == again
+            assert paths(vault) == before and not scan.scan(vault).again
+
+
+def test_an_episode_is_in_the_folder_of_its_own_year(tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]
+    for name, date in (("a", "1950-01-10"), ("b", "1951-02-03"), ("c", "1951-04-13"), ("d", None)):
+        when = {"TDRC": date} if date else {}
+        song(tmp_path / f"from/{name}.mp3", name, TPE1="Harbour Watch", TALB="Box 3", TIT2=name.upper(), **when)  # fmt: skip
+    with Vault.create(tmp_path / "v", "spoken") as vault:
+        importer.take_in(vault, tmp_path / "from")
+        assert sorted(shows(vault)) == [
+            "Harbour Watch/1950/1950-01-10 A.mp3",
+            "Harbour Watch/1951/1951-02-03 B.mp3",
+            "Harbour Watch/1951/1951-04-13 C.mp3",
+            "Harbour Watch/Undated/D.mp3",
+        ]

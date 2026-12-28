@@ -373,7 +373,10 @@ def _stand_ins(vault: Vault, workers: Workers, all: Sequence[tuple[Subject, dict
     """Give every artist the cover that was looked up to stand for them, in two sizes as covers are."""
     waits, have = found.folder(vault) / WAITING, covers.in_both_sizes(vault)
     ask = vault.database.execute
-    before: dict[int, str] = dict(ask("SELECT name_id, cover FROM cx_name WHERE cover IS NOT NULL"))
+    before: dict[int, str] = dict(  # (a show has one of its files': `covers.py`)
+        ask("SELECT name_id, cover FROM cx_name WHERE cover IS NOT NULL AND name_id NOT IN"
+            " (SELECT show_id FROM cx_recording WHERE show_id IS NOT NULL)")
+    )  # fmt: skip
     now = {
         number: waits / record["file"]
         for (kind, number), said in all

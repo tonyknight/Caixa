@@ -37,8 +37,14 @@ class Look:
     why: str = ""
 
 
-def look(paths: Sequence[Path], shows: bool) -> list[Look]:
-    """What is inside a few files, and what their tags say."""
+def folders(path: Path, above: Path | None) -> Sequence[str]:
+    """The folders beneath `above` in which a file lies, the one it is in last."""
+    return path.parent.relative_to(above).parts if above and above in path.parents else ()
+
+
+def look(paths: Sequence[Path], above: Path | None) -> list[Look]:
+    """What is inside a few files, and what their tags say. `above`: for spoken word, the folder beneath which folders may
+    be called after a show."""
     done = []
     for path in paths:
         try:
@@ -48,7 +54,7 @@ def look(paths: Sequence[Path], shows: bool) -> list[Look]:
                 named = said is None and path.suffix[1:].lower() in sound.AUDIO
                 done.append(Look(path, why=NO_SOUND if named else ""))
                 continue
-            read = tags.read(path, said, shows)
+            read = tags.read(path, said, above is not None, folders(path, above))
             said.tags, read.cover = [], None  # (large, and read again when they are needed)
             done.append(Look(path, Item(path, stat.st_size, stat.st_mtime_ns, said, read)))
         except OSError as error:
@@ -126,7 +132,7 @@ TOO_MUCH = "reading it ended the program that did"
 def read(
     workers: Workers,
     paths: Sequence[Path],
-    shows: bool,
+    above: Path | None,
     progress: Progress | None = None,
     cancelled: Cancelled = never,
 ) -> Iterable[Look]:
@@ -134,7 +140,7 @@ def read(
     done = 0
     for looked in workers.in_order(
         lambda piece: one_by_one(
-            workers, look, piece, lambda path: Look(path, why=TOO_MUCH), shows
+            workers, look, piece, lambda path: Look(path, why=TOO_MUCH), above
         ),
         pieces(paths, READ),
         cancelled,

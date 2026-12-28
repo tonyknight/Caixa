@@ -187,10 +187,10 @@ def test_episodes() -> None:
     said = of(
         True,
         "x",
-        SHOW="Harbour Watch",
         ALBUM="Best of 1942",
         TITLE="Harbour Watch 42-06-17 The Last Boat",
-        ARTIST="Edna Marsh",
+        ARTIST="Harbour Watch",
+        HOST="Edna Marsh",
         DATE="2003",
     )
     assert (said.values["cx_title"], said.values["cx_album"], said.values["cx_date"]) == (
@@ -198,7 +198,7 @@ def test_episodes() -> None:
         "Best of 1942",
         "2003",
     )
-    assert who(said) == [("show", "Harbour Watch"), ("artist", "Edna Marsh")]
+    assert who(said) == [("show", "Harbour Watch"), ("host", "Edna Marsh")]
     said = of(
         True,
         "Harbour_Watch_42-06-17",

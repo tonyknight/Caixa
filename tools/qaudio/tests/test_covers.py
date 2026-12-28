@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import pytest
 from PIL import Image
 
 from audio_family import BLUE, Family, F, MOSS, SAND, by_id3, cover, picture
-from qaudio import covers, importer, scan
+from qaudio import commands, covers, importer, scan
 from qaudio.vault import Vault
 
 RED, GREEN = picture((160, 40, 40), 1400), picture((40, 160, 60), 500, "PNG")
@@ -162,3 +163,51 @@ def test_two_sizes(tmp_path: Path) -> None:
     turned.save(out, "JPEG", exif=exif)
     assert sizes(covers.put(out.getvalue(), tmp_path))[0] == (10, 30)
     assert covers.put(b"", tmp_path) is None and covers.put(RED[:900], tmp_path) is None
+
+
+# --- Shows ---
+
+
+def icons(vault: Vault) -> dict[str, str | None]:
+    """The picture that stands for each show."""
+    return dict(
+        vault.database.execute(
+            "SELECT name, cover FROM cx_name WHERE name_id IN (SELECT show_id FROM cx_recording)"
+        )
+    )
+
+
+@pytest.fixture
+def episodes(tmp_path: Path, song):  # type: ignore[no-untyped-def]
+    """Five of a show, whose files have three pictures, and one of a show without any."""
+    for place, own in (("a", BLUE), ("b", MOSS), ("c", None), ("d", SAND), ("e", MOSS)):
+        song(f"from/Harbour Watch/{place}.mp3", "Mystery Hour", own, "Harbour Watch")
+    song("from/A Kitchen/bread.mp3", artist="A Kitchen")
+    return tmp_path / "from"
+
+
+def test_a_show_has_the_picture_that_most_of_its_files_have(tmp_path: Path, episodes: Path) -> None:
+    with Vault.create(tmp_path / "v", "spoken") as vault:
+        importer.take_in(vault, episodes)
+        assert icons(vault) == {"Harbour Watch": covers.mark(MOSS), "A Kitchen": None}
+        for size in covers.SIZES:
+            assert (vault.covers / f"{covers.mark(MOSS)}-{size}.jpg").is_file()
+        for (
+            name
+        ) in "be":  # two that had it are gone: of those that are left, the first by date and title
+            next(vault.root.rglob(f"{name}.mp3")).unlink()
+        scan.scan(vault)
+        assert icons(vault)["Harbour Watch"] == covers.mark(BLUE)
+
+
+def test_the_picture_of_a_show_is_on_the_page(tmp_path: Path, episodes: Path) -> None:
+    root = tmp_path / "v"
+    commands.take_in(root, episodes, purpose="spoken")
+    with Vault.open(root) as vault:
+        [(show,)] = vault.database.execute("SELECT name_id FROM cx_name WHERE name = 'Harbour Watch'")  # fmt: skip
+    data = root / ".qaudio/page/data"
+    assert f'"stands":{{"{show}":"{covers.mark(MOSS)}"}}' in (data / "names.js").read_text("utf-8")
+    # The one without a picture has its show's, whatever the album has that it came in.
+    said = json.loads((data / "songs/0.js").read_text("utf-8").partition("(")[2].rpartition(")")[0])
+    row = said["title"].split("\n").index("c")
+    assert said["coverOf"][said["coverOf"].index(row) + 1] == ""

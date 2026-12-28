@@ -11,7 +11,7 @@ import warnings
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Iterable, Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 from PIL import Image, ImageOps
 
@@ -239,6 +239,24 @@ def _give(
         )  # (of several, the first)
         if cover != before:
             ask("UPDATE cx_release SET cover = ? WHERE release_id = ?", (cover, release))
+    _stand_for_shows(ask)
+
+
+def _stand_for_shows(ask: Callable[..., sqlite3.Cursor]) -> None:
+    """Every show the picture that most of its episodes have; of several, that of the first by date and title."""
+    now: dict[int, str] = {}
+    for show, cover in ask(
+        "SELECT show_id, cover FROM (SELECT show_id, cover, count(*) AS many, min(coalesce(cx_date, '~') || ' ' || coalesce(cx_title, file_name))"
+        " AS first FROM cx_recording WHERE show_id IS NOT NULL AND cover IS NOT NULL AND missing_since IS NULL GROUP BY 1, 2)"
+        " ORDER BY show_id, many DESC, first"
+    ).fetchall():
+        now.setdefault(show, cover)
+    before = ask(
+        "SELECT DISTINCT name_id, n.cover FROM cx_name n JOIN cx_recording ON show_id = name_id"
+    ).fetchall()
+    for show, cover in before:
+        if cover != now.get(show):
+            ask("UPDATE cx_name SET cover = ? WHERE name_id = ?", (now.get(show), show))
 
 
 def _tidy(vault: Vault, have: set[str]) -> None:

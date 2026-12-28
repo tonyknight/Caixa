@@ -241,9 +241,23 @@
       }
       this.centre = new Int32Array(count).map((_, row) => this.centreOf(row));
       this.order = by(rows, this.centre.map((name) => this.rankOf(name)), names.count + 1);
+      if (this.said.centre === "show") this.orderByTitle();
       this.inAlbum = new Groups(albums.count, this.order, (row, put) => this.album[row] >= 0 && put(this.album[row]));
       this.whole = true;
       return this;
+    }
+
+    /** The episodes of a show that have one date, or none, in the order of their titles. */
+    orderByTitle() {
+      const { order, centre, date } = this;
+      for (let from = 0, to = 1; to <= order.length; to++) {
+        if (to < order.length && centre[order[to]] === centre[order[from]] && date[order[to]] === date[order[from]]) continue;
+        if (to - from > 1) {
+          const texts = Array.from(order.subarray(from, to), (row) => [this.text(row), row]);
+          texts.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).forEach(([, row], k) => (order[from + k] = row));
+        }
+        from = to;
+      }
     }
 
     /** Whose place a recording has in the order of all: its album's artist, its own, or its show. */
@@ -318,12 +332,14 @@
     }
 
     cover(row) {
-      return this.covers.get(row) ?? (this.albums.cover[this.album[row]] || this.ofShow(row));
+      return (this.covers.get(row) ?? this.albums.cover[this.album[row]]) || this.ofShow(row);
     }
 
     /** The picture of an episode's show. */
     ofShow(row) {
-      return (this.said.centre === "show" && this.names.picture.get(this.who(row, "show")[0])) || "";
+      if (this.said.centre !== "show") return "";
+      const [show] = this.who(row, "show");
+      return this.names.picture.get(show) ?? this.names.stands.get(show) ?? "";
     }
 
     /** The address of a picture: `s` for small, `l` for large; nothing without one. */
@@ -470,8 +486,10 @@
     }
 
     /** The cover of an album of theirs, here or looked up; else of a recording that they are on. Never that of a compilation;
-     * but one of their own songs alone will do for someone who has no other album. "" without any. */
+     * but one of their own songs alone will do for someone who has no other album. For a show, the picture that most of its
+     * files have. "" without any. */
     standsFor(name) {
+      if (this.said.centre === "show" && this.names.stands.has(name)) return this.names.stands.get(name);
       const { cover, kind, of } = this.albums;
       const own = this.albums.by.of(name).filter((one) => cover[one]);
       const album = own.find((one) => !COMPILATION.test(kind[one])) ?? own[0];

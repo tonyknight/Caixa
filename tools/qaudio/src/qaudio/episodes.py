@@ -13,6 +13,9 @@ FIRST = re.compile(rf"(?:[(\[]\s*{IN}?(\d{{1,4}})\s*[)\]]|{IN}(\d{{1,4}})|(0\d{{
 LAST = re.compile(rf"\s*[-,]?\s*(?:[(\[]\s*{IN}(\d{{1,4}})\s*[)\]]|\bep(?:isode)?[. ]*(\d{{1,4}}))$", re.IGNORECASE)  # fmt: skip
 RATE = re.compile(r"\s+\d{2,3}[- ](?:16|22|24|32|44|48)$")  # `32-22`: how well it was made
 YEARS = re.compile(r"[\s,\-–(\[]+((?:19|20)\d\d)(?:\s*[-–/]\s*(?:19|20)?\d\d)?[)\]]?$")
+# A folder inside a show's: `1942`, `1942-43`, `Season 2`, `CD 1`
+WITHIN = re.compile(r"(?:19|20)\d\d(?:s|\s*[-–/]\s*(?:19|20)?\d\d)?|(?:season|series|volume|vol|part|disc|disk|cd|year)[ .]*\d+", re.IGNORECASE)  # fmt: skip
+NO_FOLDER = {"unsorted", "undated", "downloads", "desktop", "documents", "music", "audio", "mp3", "mp3s", "spokenword", "newfolder", "untitledfolder"}  # fmt: skip
 SHORT = 4  # letters: anything shorter stands for a show's name, and is none
 NO_SHOW = {"otr", "otrr", "oldtimeradio", "oldtimeradioshow", "oldtimeradioshows", "radio", "radioshow", "radioshows", "podcast"}  # fmt: skip
 
@@ -63,8 +66,18 @@ def _number(text: str) -> tuple[int | None, str]:
 
 
 def is_show(name: str) -> bool:
-    """Not one that only says that it is old radio."""
-    return names.key(name) not in NO_SHOW
+    """Not one that only says that it is old radio, that there are many, or that nobody knows."""
+    return not names.nobody(name) and names.key(name) not in NO_SHOW | names.MANY
+
+
+def of_folders(folders: Sequence[str]) -> str | None:
+    """The show by the folders a file lies in, the one it is in last: the nearest that can be the name of one."""
+    for folder in reversed(folders):
+        name = " ".join(folder.replace("_", " ").split())
+        show, _year = show_and_year(name)
+        if not WITHIN.fullmatch(name) and names.key(name) not in NO_FOLDER and names.key(show) and is_show(show):
+            return show
+    return None
 
 
 def show_and_year(name: str) -> tuple[str, str | None]:

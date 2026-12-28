@@ -455,7 +455,7 @@ their own that say the same.
 | `conductor` | `TPE3` | `©con`, `----:CONDUCTOR` | `CONDUCTOR` |
 | `performer`, with the instrument | `TMCL`, `IPLS` | `----:PERFORMER` | `PERFORMER`, as `Name (instrument)` |
 | `host`, `cast`, `director` | `TXXX:HOST`, `TXXX:CAST`, `TXXX:DIRECTOR` | `----` of that name, `©dir` | the tag of that name |
-| `show` | `TXXX:SHOW`; in a vault for spoken word also `TALB`, then `TPE1` | `tvsh`; also `©alb`, then `©ART` | `SHOW`; also `ALBUM`, then `ARTIST` |
+| `show`, in a vault for spoken word | `TPE1`, then `TPE2`, `TXXX:SHOW`, `TALB` | `©ART`, then `aART`, `tvsh`, `©alb` | `ARTIST`, then `ALBUMARTIST`, `SHOW`, `ALBUM` |
 | `station` | `TRSN`, `TXXX:STATION` | `tvnn`, `----:STATION` | `STATION`, `NETWORK` |
 
 `cx_genre` comes from `TCON`, `©gen` or `gnre`, `GENRE`; a tag that holds several with `;` or `/` between them gives several.

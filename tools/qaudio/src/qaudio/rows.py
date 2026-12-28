@@ -14,7 +14,7 @@ from typing import Any, Callable
 from qaudio import names
 from qaudio.everyone import Everyone, One, best
 from qaudio.filing import Album, Item, together, year_of
-from qaudio.sound import READER, Sound
+from qaudio.sound import READERS, Sound
 from qaudio.tags import Tags
 
 OF_THE_ALBUM = {
@@ -54,13 +54,13 @@ def new_import(database: sqlite3.Connection, how: str, source: str | None, now: 
     return added.lastrowid
 
 
-def _of_the_file(file: File, sound: Sound, now: str) -> dict[str, Any]:
+def _of_the_file(file: File, sound: Sound, now: str, reader: int) -> dict[str, Any]:
     return {
         "file_path": file.path, "file_name": PurePosixPath(file.path).name,
         "file_type": os.path.splitext(file.path)[1].lower().lstrip("."), "file_size_bytes": file.size,
         "file_modified_at": modified_at(file.modified), "file_sha256": file.sha256, "sound_sha256": file.sound_sha256,
         "sound_bytes": sum(size for _start, size in sound.parts), "source_sound_sha256": file.source_sound_sha256,
-        "converted_from": file.converted_from, "last_seen_at": now, "missing_since": None, "reader_version": READER,
+        "converted_from": file.converted_from, "last_seen_at": now, "missing_since": None, "reader_version": reader,
         "read_error": None, "plays_as_it_is": int(sound.plays_where_it_lies), "sound_kind": sound.kind, "length_seconds": round(sound.seconds, 3), "bit_rate": sound.bit_rate,
         "sample_rate": sound.sample_rate, "bit_depth": sound.bit_depth, "channels": sound.channels,
     }  # fmt: skip
@@ -69,8 +69,10 @@ def _of_the_file(file: File, sound: Sound, now: str) -> dict[str, Any]:
 class Rows:
     """Writes recordings, everyone on them, and their albums."""
 
-    def __init__(self, database: sqlite3.Connection, everyone: Everyone) -> None:
-        self.database, self.everyone = database, everyone
+    def __init__(
+        self, database: sqlite3.Connection, everyone: Everyone, centre: str = "artist"
+    ) -> None:
+        self.database, self.everyone, self.reader = database, everyone, READERS.get(centre, 1)
         self.tagged = [
             name for (name,) in database.execute("SELECT name FROM pragma_table_info('cx_recording')")
             if name.startswith("cx_") and name != "cx_year"
@@ -85,7 +87,7 @@ class Rows:
         self, item: Item, file: File, import_id: int | None, now: str, added: str | None = None
     ) -> int:
         """A recording that is new; `added`: when it was, if that was before."""
-        values = _of_the_file(file, item.sound, now) | {
+        values = _of_the_file(file, item.sound, now, self.reader) | {
             "import_id": import_id,
             "added_at": added or now,
         }
@@ -99,7 +101,7 @@ class Rows:
 
     def replace(self, recording_id: int, item: Item, file: File, now: str) -> None:
         """A recording whose file is another now: moved, tagged, or there again."""
-        values = _of_the_file(file, item.sound, now)
+        values = _of_the_file(file, item.sound, now, self.reader)
         ask = self.database.execute
         [(heard, release)] = ask(
             "SELECT sound_sha256, release_id FROM cx_recording WHERE recording_id = ?",
