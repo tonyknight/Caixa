@@ -52,6 +52,21 @@ test("every way in says how many there are, as its page does", async () => {
   assert.deepEqual(page.complaints, []);
 });
 
+test("the numbers are orange and bold, with nothing behind them, by day and by night", async () => {
+  for (const colorScheme of ["light", "dark"]) {
+    const page = await made.open("#vault=Music&view=albums", { colorScheme });
+    const looks = await page.locator(".side .many:visible").evaluateAll((all) => all.map((one) => {
+      const { color, backgroundColor, fontWeight } = getComputedStyle(one);
+      return { chosen: Boolean(one.closest("[aria-current]")), color, name: getComputedStyle(one.previousElementSibling).color, backgroundColor, bold: fontWeight >= 700 };
+    }));
+    assert.ok(looks.length > 5 && looks.filter(({ chosen }) => chosen).length === 1);
+    for (const one of looks) {
+      assert.deepEqual([one.backgroundColor, one.bold], ["rgba(0, 0, 0, 0)", true]);
+      assert.equal(one.color, one.chosen ? one.name : "rgb(250, 146, 55)"); // (orange cannot be read on the blue of what is chosen)
+    }
+  }
+});
+
 test("so for spoken word, in a library", async () => {
   const page = await made.open("#vault=Radio");
   const all = await side(page);

@@ -74,3 +74,12 @@ In Caixa's window, a scan, a rebuild or a maps update of the photos that fails i
 - **Fixed by:** Phase1-QaudioIntegration, ticket 20261227-13-documentation-testing-guide-and-completion-report
 
 Seen once, in a full run of the tests on a busy computer: test_the_progress_panel_polls_until_the_job_ends (tools/chattr/tests/test_web_convert.py) failed, as the page said Done but lacked the last line that the conversion had printed. It passes by itself. Older than this project (Chattr's web page was not changed in it). To see it: a conversion has to end between the moment the page's log is taken and the moment its state is read; the page then asks no more, so the last lines stay unseen until it is loaded again. File: tools/chattr/src/chattr/web.py, where a job's page is drawn. Suggested fix: read the state first and the log after it.
+
+## Phase1QAudio-b5: The page breaks when qaudio is updated while it is running
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-27, Phase1QAudio
+- **Fixed by:**
+
+qaudio, pages.py. A look-up can run for hours. When qaudio is updated meanwhile (git pull in an editable install), the program in memory goes on writing the page: the list of scripts in index.html is the old one, from memory, while the scripts beside it are copied from the disk and are the new ones. A new script that the others need is then not in the page. Seen: 'qaudio.dashboard is not a function' on the first page, where everyone's pictures are; with an older one still running, 'qaudio.takesPhoto is not a function' on Artists too. To see it: start a look-up with 0861716, put the src of f7e1bd2 in its place while it runs, let it end, open index.html. Nothing in the vault is lost; a scan with the new qaudio makes the page whole again. Expected: a running qaudio writes a page whose parts belong together, whatever happens to its files on the disk.
