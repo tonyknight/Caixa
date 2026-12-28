@@ -181,7 +181,7 @@ class _Task:
     size: int
     modified: int
     sound: Sound
-    shows: bool
+    above: Path | None  # as `reading.look` takes it
 
 
 @dataclass(frozen=True)
@@ -208,6 +208,7 @@ class _Import:
         pretend: bool = False,
     ) -> None:
         self.root, self.config, self.purpose, self.database = root, settings, purpose, database
+        self.above: Path | None = None  # for spoken word: where the folders begin that may be called after a show
         self.move = settings.handling == "move" if move is None else move
         self.pretend = pretend
         self.incoming = root / FOLDER / INCOMING
@@ -242,7 +243,7 @@ class _Import:
         self.beside: dict[Album | None, Path] = {}  # the pictures that come with an album
         self.duplicates: list[tuple[Outcome, str]] = []  # and the fingerprint of the sound
         if database is not None:
-            self.rows = Rows(database, self.everyone)
+            self.rows = Rows(database, self.everyone, purpose.centre)
 
     def run(
         self,
@@ -259,6 +260,8 @@ class _Import:
                 f"{asked} is in the vault itself. What was put there by hand is found with: qaudio scan"
             )
         found = sources.look(asked, but=self.root)
+        if self.purpose.centre == "show":  # (the folder that is brought may be called after its show itself)
+            self.above = (asked if asked.is_dir() else asked.parent).parent
         self.lists = found.lists
         self.result = Result(
             found.folder, others=found.others, move=self.move, dry_run=self.pretend
@@ -302,7 +305,7 @@ class _Import:
         items: list[Item] = []
         seen = 0
         for one in reading.read(
-            self.workers, paths, self.purpose.centre == "show", progress, cancelled
+            self.workers, paths, self.above, progress, cancelled
         ):
             seen += 1
             if one.why:
@@ -529,7 +532,7 @@ class _Import:
                 one.size,
                 one.modified,
                 one.sound,
-                self.purpose.centre == "show",
+                self.above,
             )
             for one in batch
         ]
@@ -843,7 +846,9 @@ def _convert(task: _Task) -> _Brought:
     made = convert.convert(task.source, said, task.target)
     _unchanged(task, task.source.stat().st_size)
     before = sound.fingerprint(task.source, said)
-    found = tags.make(raw.read(task.target, made), task.source.stem, task.shows)
+    found = tags.make(
+        raw.read(task.target, made), task.source.stem, task.above is not None, reading.folders(task.source, task.above)
+    )  # fmt: skip
     found.cover, made.tags = None, []
     whole, heard = reading.prints(task.target, made.parts)
     with open(task.target, "rb") as file:

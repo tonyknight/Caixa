@@ -261,9 +261,12 @@ Lists of other programs (`.m3u`, `.m3u8`) in a folder you import become playlist
 ![The page of a radio show, by night: what to go on with, who was on it, and its episodes by date](docs/show.jpg)
 
 In a vault for spoken word the show stands in the centre, and its episodes lie by their dates:
-`The Harbour Watch/1942/1942-06-17 The Last Boat.mp3`. Where the tags say little, qaudio reads the date, the number and the title
-from the file's name, as collectors write them: `The Harbour Watch 42-06-17 (031) The Last Boat.mp3`. Titles, hosts, cast and
-stations can be searched like anything else.
+`The Harbour Watch/1942/1942-06-17 The Last Boat.mp3`. The show is what the tags have as the artist. Where they say little, qaudio
+reads the date, the number and the title from the file's name, as collectors write them:
+`The Harbour Watch 42-06-17 (031) The Last Boat.mp3`; and a file without any tag belongs to the show its folder is called after.
+Titles, hosts, cast and stations can be searched like anything else.
+
+Each show has the picture that most of its files have. To choose another, drop it onto the show, or put a `show.jpg` into its folder.
 
 An episode goes on where you left it, each show says what to go on with, and what you have heard to the end is marked.
 

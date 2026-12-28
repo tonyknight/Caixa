@@ -16,7 +16,8 @@ OF_PHOTOS = OF_TEXTS | {"Wikimedia Commons", "pictures"}
 EVERYONE = """
     SELECT name_id, name, name_key, (SELECT count(DISTINCT recording_id) FROM cx_credit c JOIN cx_recording USING (recording_id)
         WHERE c.name_id = n.name_id AND role = :centre AND missing_since IS NULL) AS many,
-        EXISTS (SELECT 1 FROM cx_portrait p WHERE p.name_id = n.name_id AND picture IS NOT NULL),
+        EXISTS (SELECT 1 FROM cx_portrait p WHERE p.name_id = n.name_id AND picture IS NOT NULL)
+            OR (:centre = 'show' AND cover IS NOT NULL),
         EXISTS (SELECT 1 FROM cx_about a WHERE a.name_id = n.name_id AND trim(body) != '')
     FROM cx_name n WHERE many OR EXISTS (SELECT 1 FROM cx_release a JOIN cx_recording USING (release_id)
         WHERE a.name_id = n.name_id AND missing_since IS NULL)

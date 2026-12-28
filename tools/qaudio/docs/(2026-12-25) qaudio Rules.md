@@ -49,7 +49,7 @@ known. What stands in `[ ]` is left out when a value in it is not known. The las
 | `{artist}` | in a place with `{various}`: the song's artists with their guests. Elsewhere: whose the album is, or without an album the first of the song's artists |
 | `{album}` | the album, without `(Disc 1)` and the like |
 | `{show}` | the show |
-| `{year}`, `{date}` | of the album or the episode, as far as it is known: `1942-06-17`, `1942-06`, `1942` |
+| `{year}`, `{date}` | of the album, or the episode's own, as far as it is known: `1942-06-17`, `1942-06`, `1942` |
 | `{disc}` | known only when the album has several discs |
 | `{track}` | in two digits, or as many as the album's largest number has |
 | `{title}` | the title; without one, the file's own name, without the number and the date it begins with |
@@ -122,8 +122,12 @@ A file that was converted keeps the fingerprint of the sound it came from beside
   joined it to the rest, is left out of the title that is shown and filed: `42-06-17 The Last Boat` is *The Last Boat*. `42-06-xx`, `42xxxx` and `42-00-00` say only a part of it.
 - **An episode's number** is the one in its tags, else the one in front of its title or, with `ep`, behind it: `(012)`, `[ep 12]`, `ep012`, `#12`, `012` or `123`. It is left out of the title too. What has
   a number and no title is called *Episode 12*. A number that stood only in the name a file came with is kept, though the file is named by its date.
-- **An episode's show** is the one in its tags, else the album, else the artist, else what stands in front of the date in the file's name, when it is no abbreviation. An album that is only called
-  *Old Time Radio*, *OTR* or the like is no show. `Harbour Watch 1942` as an album is the show *Harbour Watch*, and 1942 the date of what has none.
+- **An episode's show** is its artist, without guests; else the album's artist, else the show in its tags, else the album, else what stands in front of the date in the file's name, when it is no
+  abbreviation; else the folder it lies in. What is only called *Old Time Radio*, *OTR*, *Various Artists* or the like is no show. `Harbour Watch 1942` as an album is the show *Harbour Watch*, and 1942
+  the date of what has none.
+- **A folder says whose an episode is** only when nothing else does: the nearest one that can be the name of a show, up to the folder that is brought. `1942`, `1942-43`, `Season 2` and `CD 1` are parts
+  of a show, so the folder above them counts. `Downloads`, `Music`, `Unsorted` and the like say nothing.
+- **Episodes stand in the order** of their show, their date, and their title. Those without a date come last.
 
 ## 6. Names of people, bands and shows
 
@@ -217,6 +221,7 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **An import brings the picture along** that lies beside the songs of one album, when one of them has none of its own: as `cover.jpg` or `.png` in the album's folder, unless that has one. The original stays.
 - **When files are taken in,** the picture beside the songs of one album comes with them as `cover.jpg`. `artist.jpg` and `show.jpg` come along when everything beneath them is theirs, and so does any
   picture beside the episodes of one show, as `show.jpg`. An episode without a cover shows its show's picture.
+- **A show has the picture that is in its files:** the one most of its episodes have; of several, that of the first by date and title. A `show.jpg` in its folder comes before it, and none is looked up.
 - **A picture of an artist, album or show** that was looked up is `artist.jpg`, `cover.jpg` or `show.jpg` in their folder. One that is there already is never replaced.
 - Each different picture is kept once in `.qaudio/covers/`, named by the first 16 digits of its SHA-256, as JPEG in two sizes: `-s` with 320 pixels on its longer side, and `-l` with 1,000. A smaller picture
   is not made larger. They can be made again from the files at any time, and one that nothing needs any more goes.

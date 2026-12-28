@@ -84,6 +84,8 @@ def _shows(vault: Vault) -> list[Wanted]:
     ):
         one = _one(vault, "show", who, recordings, [])
         one.years = (first, last) if first else None
+        if one.picture is None:  # that of its files is its picture: none is fetched
+            [(one.picture,)] = vault.database.execute("SELECT cover FROM cx_name WHERE name_id = ?", (who,))  # fmt: skip
         found.append(one)
     return sorted(_kept(vault, found), key=lambda one: (-one.recordings, one.key))
 

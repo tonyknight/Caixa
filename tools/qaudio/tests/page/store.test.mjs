@@ -124,6 +124,24 @@ test("episodes by show and date", () => {
   assert.deepEqual([...some.order].map((row) => some.title(row)), ["other", "second", "third", "undated"]);
 });
 
+test("episodes of one date, and those without one, by their titles", () => {
+  const some = storeOf(
+    [{ title: "The Lamp", show: "The Watch", track: 1 }, { title: "Fog", show: "The Watch", date: 19420000, track: 9 }, { title: "A Bell", show: "The Watch", track: 7 }, { title: "Élan", show: "The Watch", date: 19420000, track: 2 }, { title: "Zero", show: "The Watch", date: 19410000 }],
+    { centre: "show" },
+  );
+  assert.deepEqual([...some.order].map((row) => some.title(row)), ["Zero", "Élan", "Fog", "A Bell", "The Lamp"]);
+});
+
+test("the picture that its files have stands for a show, and for its episodes without one", () => {
+  const some = storeOf(
+    [{ title: "One", show: "The Watch", album: "A Box", of: null, cover: "1111" }, { title: "Two", show: "The Watch" }, { title: "Three", show: "A Kitchen" }],
+    { centre: "show", stands: { 1: "2222" } },
+  );
+  const [watch, kitchen] = ["The Watch", "A Kitchen"].map((name) => some.named(name));
+  assert.deepEqual([some.names.ids[watch], some.standsFor(watch), some.standsFor(kitchen)], [1, "2222", ""]);
+  assert.deepEqual([0, 1, 2].map((row) => some.cover(row)), ["1111", "2222", ""]);
+});
+
 test("everything as loud as the vault's setting, and an album's quiet songs quiet", () => {
   const some = storeOf(
     [{ title: "loud", album: "A", artist: "Ana", loud: -10, albumLoud: -12, peak: -0.1 }, { title: "quiet", album: "A", artist: "Ana", loud: -30, peak: -9 }, { title: "not heard yet", artist: "Ana" }],

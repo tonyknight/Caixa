@@ -15,6 +15,7 @@ from test_rows import song, write
 
 from qaudio import cli, commands, describe, index, lookup
 from qaudio.lookup import asking, found
+from qaudio.lookup.missing import missing
 from qaudio.lookup.wanted import wanted
 from qaudio.vault import Vault
 
@@ -85,6 +86,21 @@ def test_shows_are_asked_about_with_their_years(tmp_path: Path, made: MadeUp) ->
         assert lookup.LookingUp(vault).finish().found == 1 and not made.of("MusicBrainz")
         [kept] = found.all(vault)
         assert kept["facts"] == {"began": 1941} and kept["wikidata"] == "Q2"
+
+
+@pytest.mark.parametrize("own", [None, "aaaa"])
+def test_no_picture_is_fetched_for_a_show_whose_files_have_one(tmp_path: Path, made: MadeUp, own: str | None) -> None:  # fmt: skip
+    with vault_of(tmp_path / "v", {"ARTIST": "Harbour Watch"}, purpose="spoken") as vault:
+        vault.database.execute("UPDATE cx_name SET cover = ?", (own,))
+        made.entities |= {
+            "Q1": {"labels": {"en": "radio series"}},
+            "Q2": {"labels": {"en": "Harbour Watch"}, "claims": {"P31": ["Q1"], "P18": ["Watch.png"]}},
+        }  # fmt: skip
+        made.pictures["Watch.png"] = {"LicenseShortName": "Public domain"}
+        assert lookup.LookingUp(vault).finish().found == 1
+        assert bool(made.of("pictures")) == (own is None)
+        [who] = missing(vault, {})
+        assert who.text and bool(who.photo) == (own is None)
 
 
 def test_it_goes_on_where_it_was(tmp_path: Path, made: MadeUp) -> None:
