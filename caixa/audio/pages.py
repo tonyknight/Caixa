@@ -7,6 +7,7 @@ read, the entry stays, as the player opens all the same, and says no numbers.
 
 from __future__ import annotations
 
+import traceback
 from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Optional
@@ -25,7 +26,8 @@ INDEX = "../../index.html"
 
 
 def about(vault: Path) -> Optional["About"]:
-    """What a vault holds; None when it cannot be asked."""
+    """What a vault holds; None when it cannot be asked. Whatever is wrong with it, the box's pages are drawn: changes to
+    people wait for them."""
     if requirements.missing(["qaudio"]):
         return None
     from qaudio import commands
@@ -33,6 +35,9 @@ def about(vault: Path) -> Optional["About"]:
     try:
         return commands.about(vault)
     except (commands.QaudioError, OSError):
+        return None
+    except Exception:  # (the job's log has it)
+        traceback.print_exc()
         return None
 
 
@@ -96,10 +101,11 @@ def sources(box: Box) -> list[dict[str, Any]]:
         return []
     vaults = [held for _, held in shown]
     many, size_of_all = sum(one.recordings for one in vaults), sum(one.bytes for one in vaults)
-    days = [day for one in vaults for day in one.months]
+    told = [getattr(one, "months", {}) for one in vaults]  # (a qaudio older than this Caixa tells of none)
+    days = [day for one in told for day in one]
     months: Counter[str] = Counter()
-    for one in vaults:
-        for day, count in one.months.items():  # (where only the year is known, its first)
+    for one in told:
+        for day, count in one.items():  # (where only the year is known, its first)
             months[_day(day, False)[:7]] += count
     line = [_holds(vaults), long(sum(one.seconds for one in vaults)), size(size_of_all)]
     return [

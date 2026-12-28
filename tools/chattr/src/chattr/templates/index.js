@@ -470,8 +470,10 @@
           var data;
           try { data = JSON.parse(event.data || "{}"); } catch (e) { return; }
           var id = data.id !== undefined ? data.id : data.job;
+          work.changed += 1;  // (a look at the queue begun before this has it running yet)
           work.jobs = work.jobs.filter(function (j) { return j.id !== id; });
           if (id !== undefined) delete work.awaiting[id];
+          if (data.kind === "refresh" && data.status === "failed") say("Not updated: " + (data.error || "the bar at the top says more."));
           if (!busy()) learnPending();
           refresh();
         });
@@ -521,7 +523,8 @@
       if (!on && work.pending.changes > 0) {  // changes saved, not yet on the pages: Update draws them
         var n = work.pending.changes;
         bar.querySelector("strong").textContent = n.toLocaleString() + " change" + (n === 1 ? "" : "s") + " not yet on the pages";
-        bar.querySelector(".step").textContent = work.pending.scope === "index" ? "Only the people page needs drawing." : "";
+        bar.querySelector(".step").textContent = work.pending.failed ? "The last update did not work: " + work.pending.failed
+          : work.pending.scope === "index" ? "Only the people page needs drawing." : "";
         bar.setAttribute("aria-label", "Changes not yet on the pages");
         bar.hidden = false; work.since = 0;
         return;

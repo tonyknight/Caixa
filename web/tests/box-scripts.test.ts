@@ -147,6 +147,56 @@ describe('PerfPhaseA Ticket 10 box scripts', () => {
     expect(tiles.filter(t => t.classList.contains('selected'))).toHaveLength(2)
   })
 
+  it('says in the bar why the last update did not work', async () => {
+    document.cookie = 'caixa-mode=writable'
+    window.history.replaceState(null, '', '/box/index.html')
+    const answers: Record<string, unknown> = {
+      'jobs.list': [], 'people.list': { people: [] }, 'pages.pending': { changes: 2, scope: 'pages', failed: 'OSError: <no> room' },
+    }
+    const asked: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const { method } = JSON.parse(String(init?.body ?? '{}'))
+      asked.push(method)
+      return new Response(JSON.stringify({ ok: true, result: await answers[method] ?? {} }))
+    }))
+    const listeners: Record<string, (event: { data: string }) => void> = {}
+    vi.stubGlobal('EventSource', class { addEventListener(name: string, heard: (event: { data: string }) => void) { listeners[name] = heard } })
+    document.body.innerHTML = `
+      <div class="app"><aside class="sidebar"><a data-view="all"><span class="n"></span></a></aside>
+        <main class="content"><h1 id="view-title"></h1><div id="toolbar"></div><div id="rail"></div><input id="filter" />
+          <section id="people" class="gallery"></section><section id="groups"><div class="gallery"></div></section>
+          <section id="mail"><ul></ul></section>
+          <footer><span id="count"></span><span id="picked"></span><span id="said"></span><span id="actions"></span></footer>
+        </main></div>`
+    evalScript('tools/chattr/src/chattr/templates/index.js')
+    const bar = document.querySelector('.workbar') as HTMLElement
+    await vi.waitFor(() => expect(bar.querySelector('.step')?.textContent).toBe('The last update did not work: OSError: <no> room'))
+    expect(bar.querySelector('strong')?.textContent).toBe('2 changes not yet on the pages')
+    expect(bar.hidden).toBe(false)
+    listeners['open']!({ data: '' })  // (from here on Caixa tells of its jobs, and nothing is asked over and over)
+    await vi.waitFor(() => expect(asked.filter(method => method === 'jobs.list').length).toBeGreaterThan(1))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    // a list of jobs asked for before one ended, and answered after, does not bring it back
+    let answer: (jobs: unknown[]) => void = () => {}
+    answers['jobs.list'] = new Promise(resolve => { answer = resolve })
+    answers['people.update'] = { job: { id: 7, kind: 'refresh' }, pending: { changes: 2, scope: 'pages' } }
+    ;(bar.querySelector('.update') as HTMLElement).click()
+    const looks = () => asked.lastIndexOf('jobs.list')
+    await vi.waitFor(() => expect(looks()).toBeGreaterThan(asked.indexOf('people.update')))
+    listeners['job.progress']!({ data: JSON.stringify({ job: 7, message: 'Writing' }) })
+    listeners['job.finished']!({ data: JSON.stringify({ job: 7, id: 7, kind: 'refresh', status: 'failed', error: 'OSError: <no> room' }) })
+    answers['jobs.list'] = []
+    answer([{ id: 7, kind: 'refresh', status: 'running' }])
+    await vi.waitFor(() => expect(bar.querySelector('.step')?.textContent).toBe('The last update did not work: OSError: <no> room'))
+    expect(document.getElementById('said')?.textContent).toBe('Not updated: OSError: <no> room')
+    // a new change says nothing of it, and an update that works takes the bar away
+    listeners['pages.pending']!({ data: JSON.stringify({ changes: 3, scope: 'pages' }) })
+    expect(bar.querySelector('.step')?.textContent).toBe('')
+    answers['pages.pending'] = { changes: 0, scope: null }
+    listeners['job.finished']!({ data: JSON.stringify({ job: 1, kind: 'refresh', status: 'done' }) })
+    await vi.waitFor(() => expect(bar.hidden).toBe(true))
+  })
+
   it('debounces documents-index.js filter and runs single-pass matching + recast cache invalidation', () => {
     vi.useFakeTimers()
     window.history.replaceState(null, '', '/index.html')

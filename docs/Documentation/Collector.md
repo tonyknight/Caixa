@@ -605,7 +605,8 @@ caixa documents enrich --box ~/Our\ Box          # those not read yet (or name t
   **Date** and **Apply** files it.
 - What you set is marked as verified, and reading again never overrides it.
 - In the window the pages are redrawn together with **Update the pages**; from the command line
-  at once.
+  at once. When an update does not work, the bar says why, and the changes, which are saved, wait for
+  the next one.
 
 ```bash
 caixa documents review --box ~/Our\ Box                       # what waits, and why
@@ -1078,7 +1079,8 @@ caixa doctor --box ~/Our\ Box                             # and the box, its rec
 caixa doctor --collector voicemail --source ~/Desktop/"iPhone Voicemail.zip"   # and why a source will not import
 ```
 
-The report lists Caixa's version, Python and your system, whether `ffmpeg`, `whisper-cli` and
+The report lists Caixa's version, Python and your system, whether Chattr, qfoto and qaudio are the ones
+that came with this Caixa (and how to put it right when they are not), whether `ffmpeg`, `whisper-cli` and
 `exiftool` are found, whether Caixa's window is running and was installed with it, the open
 box's size, whether a speech model is set and its file is there, the last few imports with their
 errors, and, for a source, what Caixa sees in it. It never contains a name, a number or message text,

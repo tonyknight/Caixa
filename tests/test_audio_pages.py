@@ -7,7 +7,9 @@ import html
 import json
 import re
 import shutil
+import sqlite3
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterator
 
 import pytest
@@ -155,3 +157,33 @@ def test_how_long_and_how_much() -> None:
         "3.0 TB",
     ]
     assert pages.address("A & B #1") == "Audio/index.html#vault=A%20%26%20B%20%231"
+
+
+@pytest.mark.parametrize("ask", ["about", "everyone", "recordings"])
+def test_trouble_with_the_audio_does_not_hold_back_the_pages(
+    service: Service, audio_vaults: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ask: str
+) -> None:
+    take(service, "audio", audio_vaults)
+
+    def trouble(*_: Any, **__: Any) -> Any:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(commands, ask, trouble)
+    changed = service.people_categorize(["Ana Costa"], "family")
+    done = service.wait(changed["job"]["id"], 60)
+    assert done["status"] == "done", done["error"]
+    page = (tmp_path / "Box" / "index.html").read_text(encoding="utf-8")
+    assert 'data-category="family"' in page and "Old Time Radio" in bar(page)
+
+
+def test_with_a_qaudio_older_than_caixa_there_is_a_card_without_a_graph(
+    service: Service, audio_vaults: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = commands.about
+
+    def about(vault: Path) -> Any:  # as it was before it told of the months
+        return SimpleNamespace(**{k: v for k, v in vars(now(vault)).items() if k != "months"})
+
+    monkeypatch.setattr(commands, "about", about)
+    take(service, "audio", audio_vaults)
+    assert "Audio" in cards((tmp_path / "Box" / "index.html").read_text(encoding="utf-8"))
