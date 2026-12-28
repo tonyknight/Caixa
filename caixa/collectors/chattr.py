@@ -35,7 +35,7 @@ from chattr.transcription import TranscriptionUnavailable, make_transcriber
 from chattr.translation import TranslationError, translate_archive
 
 from caixa import owner as owner_file
-from caixa import audio, photos
+from caixa import audio, contacts, photos
 from caixa import settings as box_settings
 from caixa import translation
 from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
@@ -354,6 +354,17 @@ class _Chattr:
         return merged
 
     @staticmethod
+    def _use_kept_contacts(box: Optional[Box], options: dict[str, Any], target: Path) -> list[str]:
+        """The contacts file of Settings was read into the box: `options` names what the box kept of it, written to
+        `target`, in place of the file, which may be gone. A file given for one import stays as it is. Returns what a
+        person should know."""
+        if box is None or str(options.get("contacts") or "").strip() != contacts.chosen(box):
+            return []
+        options["contacts"] = str(contacts.write(box, target) or "")
+        why = contacts.trouble(box)
+        return [f"No contacts file was used. {why}"] if why else []
+
+    @staticmethod
     def _name_people(
         settings: Settings,
         options: Mapping[str, Any],
@@ -372,10 +383,7 @@ class _Chattr:
                 mac_contacts=bool(options.get("mac_contacts")),
             )
         except commands.CommandError as error:
-            raise InputError(
-                f"{error} (The contacts file is set in Settings, under Contacts, or in this "
-                "import's options.)"
-            ) from error
+            raise InputError(f"{error} (The contacts file is given in this import's options.)") from error
         # Group conversations: only those the owner wrote in (but every mail conversation, which
         # the owner chose in Sort mail), and of their members only those who wrote (see
         # DatabaseManager.tidy_groups). Then what is left unnamed on WhatsApp,
@@ -522,6 +530,7 @@ class _Chattr:
         opts = self._options(options, box)
         with tempfile.TemporaryDirectory(prefix="caixa-preview-") as scratch_name:
             scratch = Path(scratch_name)
+            unused = self._use_kept_contacts(box, opts, scratch / "contacts.vcf")
             items = self.locate(Path(source), scratch / "inputs")
             settings = self._settings(scratch / "chattr")
             aliases = self._aliases(box, scratch / "aliases.json")
@@ -529,7 +538,7 @@ class _Chattr:
             notes = self._import_all(settings, items, opts, owner, aliases, None, False, report)
             report(Progress("linking", message="Matching people"))
             described = self._describe(settings, opts, owner, aliases)
-            described.warnings[:0] = notes
+            described.warnings[:0] = [*unused, *notes]
             return described
 
     def _describe(
@@ -586,6 +595,8 @@ class _Chattr:
         root = box.work_dir("chattr")
         items = self.locate(Path(source), box.work_dir("imports"))
         settings = self._settings(root)
+        contacts.follow(box)
+        unused = self._use_kept_contacts(box, opts, root / "contacts.vcf")
         aliases = self._aliases(box, root / "aliases.json")
         owner = self._owner(opts, box)
         attachments = box.caixa_dir / INCOMING / self.attachments if self.attachments else None
@@ -602,7 +613,7 @@ class _Chattr:
         else:
             result = self._sync_only(box, settings)
         result.translated = translated
-        result.warnings[:0] = [*notes, *said]
+        result.warnings[:0] = [*unused, *notes, *said]
         return result
 
     @staticmethod
@@ -940,7 +951,9 @@ class _Chattr:
         aliases = self._aliases(box, root / "aliases.json")
         progress(Progress("linking", message="Matching people"))
         started = time.monotonic()
-        self._name_people(settings, self._options({}, box), self._owner({}, box), aliases)
+        options = self._options({}, box)
+        self._use_kept_contacts(box, options, root / "contacts.vcf")
+        self._name_people(settings, options, self._owner({}, box), aliases)
         progress(Progress("linking", message=f"People matched · {_took(started)}", summary=True))
         return self._publish(box, settings, progress)
 

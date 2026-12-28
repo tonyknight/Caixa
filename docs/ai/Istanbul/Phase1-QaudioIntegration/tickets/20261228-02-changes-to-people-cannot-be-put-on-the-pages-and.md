@@ -59,3 +59,6 @@ Current task:
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-28
+The cause on the maintainer's computer was neither of the two replayed here: the contacts file chosen in Settings had been moved (Phase1-QaudioIntegration-b2, ticket 20261228-03). The bar, which now says why, showed it.

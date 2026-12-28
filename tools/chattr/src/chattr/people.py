@@ -176,10 +176,21 @@ class Contacts(_Index):
 
     @classmethod
     def from_vcf(cls, path: PathLike, region: str = "US") -> "Contacts":
+        contacts = cls(region)
+        for name, handles in cls.cards(path):
+            contacts.add(name, name)  # a name seen as a handle (WhatsApp, Messenger)
+            for handle in handles:
+                contacts.add(handle, name)
+        return contacts
+
+    @classmethod
+    def cards(cls, path: PathLike) -> list[tuple[str, list[str]]]:
+        """What a vCard file says, card by card: the name, and the phone numbers and email addresses as
+        they are written there. A card without a name says nothing here."""
         text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
         if "BEGIN:VCARD" not in text.upper():
             raise ValueError(f"The contacts file {path} holds no vCards.")
-        contacts = cls(region)
+        found: list[tuple[str, list[str]]] = []
         try:
             cards = list(vobject.readComponents(text))
         except Exception as error:  # vobject raises its own ParseError for damaged cards
@@ -191,12 +202,9 @@ class Contacts(_Index):
                 for key in ("tel", "email")
                 for entry in getattr(card, f"{key}_list", [])
             ]
-            if not name:
-                continue
-            contacts.add(name, name)  # a name seen as a handle (WhatsApp, Messenger)
-            for handle in handles:
-                contacts.add(handle, name)
-        return contacts
+            if name:
+                found.append((name, handles))
+        return found
 
     @staticmethod
     def _name(card: Any) -> str:

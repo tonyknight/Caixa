@@ -39,7 +39,7 @@ from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
-from caixa import apple_intelligence, audio, photos, requirements, session_log, settings, summaries, translation, undo
+from caixa import apple_intelligence, audio, contacts, photos, requirements, session_log, settings, summaries, translation, undo
 from caixa.audio import player as audio_player
 from caixa.audio.upkeep import LOOK_UP
 from caixa.box import LAYOUT, Box, BoxError
@@ -403,6 +403,8 @@ class Service:
         if not self.read_only and box.master_path.exists():
             with box.master() as master:  # what was typed into the owner's file while closed
                 owner_file.apply(box, master, force=True)
+        if not self.read_only:
+            contacts.follow(box)  # (a box made before Caixa kept what the contacts file says)
         if self.state is not None:
             self.state.remember_box(str(box.root), box.name)
         path = box.caixa_dir / "jobs.sqlite"
@@ -585,7 +587,8 @@ class Service:
     def contacts_check(self) -> dict[str, Any]:
         """How many people each source of contacts in the settings can name, so a person can
         see that it works: `mac` and `file` are each `{on, people, problem}`."""
-        values = settings.load(self._require_box())
+        box = self._require_box()
+        values = settings.load(box)
         region = str(values.get("contacts.region") or "US")
         folder = mac_contacts_folder()
         mac: dict[str, Any] = {"on": bool(values.get("contacts.mac")), "people": 0, "problem": ""}
@@ -596,13 +599,9 @@ class Service:
                 mac["people"] = len(Contacts.from_macos(folder, region))
                 if not mac["people"]:
                     mac["problem"] = "no_access" if not _readable(folder) else "empty"
-        path = str(values.get("contacts.file") or "").strip()
-        file: dict[str, Any] = {"on": bool(path), "people": 0, "problem": ""}
-        if path:
-            try:
-                file["people"] = len(Contacts.from_vcf(Path(path).expanduser(), region))
-            except Exception as error:  # a file that is not a vCard, or cannot be read
-                file["problem"] = str(error) or type(error).__name__
+        file: dict[str, Any] = {
+            "on": bool(contacts.chosen(box)), "people": contacts.count(box), "problem": contacts.trouble(box) or "",
+        }  # fmt: skip
         return {"mac": mac, "file": file}
 
     def _keys(self) -> translation.Keys:

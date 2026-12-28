@@ -271,8 +271,8 @@ describe('contacts', () => {
     })
     const status = await screen.findByTestId('contacts-check')
     expect(status.textContent).toContain('Full Disk Access')
-    expect(status.textContent).toContain('The contacts file can be read: 87 people')
-    expect(status.textContent).toContain('you will not be asked again')
+    expect(status.textContent).toContain('Kept in the box from the contacts file: 87 people')
+    expect(status.textContent).toContain('the file itself is not needed again')
   })
 
   it('offers to browse for the contacts file and checks again after saving', async () => {

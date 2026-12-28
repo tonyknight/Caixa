@@ -3,15 +3,16 @@ uses them without asking again."""
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 from pathlib import Path
 
 import pytest
+from chattr.people import Contacts
 from fixtures import family
 
-from caixa import settings
+from caixa import contacts, settings
 from caixa.box import Box
-from caixa.collectors.inputs import InputError
 from caixa.collectors.options import OptionsError, validate
 from caixa.collectors.registry import discover
 from caixa.service import Service
@@ -104,15 +105,134 @@ def test_a_contacts_file_that_is_not_there_is_refused_when_saved(box: Box, tmp_p
         settings.save(box, {"contacts.file": str(tmp_path / "missing.vcf")})
 
 
-def test_a_contacts_file_that_went_missing_later_is_explained(
-    box: Box, fixture_family, tmp_path: Path
+@pytest.fixture
+def file(fixture_family, tmp_path: Path) -> Path:
+    """A contacts file of the person's own, somewhere outside the box."""
+    made = tmp_path / "Somewhere" / "contacts.vcf"
+    made.parent.mkdir()
+    made.write_bytes(fixture_family.paths["contacts"].read_bytes())
+    return made
+
+
+def _named_before(box: Box, file: Path) -> None:
+    """A contacts file chosen in a Caixa that kept no more of it than where it is."""
+    box.update_state(lambda document: document.update(settings={"contacts.file": str(file)}, settings_version=2))
+
+
+def _opened(box: Box) -> Service:
+    service = Service(roots=[box.root.parent])
+    service.box_open(str(box.root))
+    return service
+
+
+def test_the_file_is_read_once_and_never_needed_again(box: Box, fixture_family, file: Path) -> None:
+    settings.save(box, {"contacts.file": str(file), "contacts.mac": False})
+    shutil.rmtree(file.parent)
+    result = _voicemail(box, fixture_family)
+    assert not any(family.ANA.phones[0] in handle for handle in result.unresolved)
+    assert result.warnings == []
+    service = _opened(box)
+    ana = next(p["id"] for p in service.people_list()["people"] if p["name"] == family.ANA.name)
+    drawn = service.wait(service.people_rename(ana, "Ana (daughter)")["job"]["id"], 60)
+    assert drawn["status"] == "done", drawn["error"]
+    assert (box.root / "People" / "Ana (daughter)" / "Voicemail").is_dir()
+    assert service.settings_set({"speech.language": "pt"})["values"]["speech.language"] == "pt"
+    service.close()
+
+
+def test_a_file_that_was_gone_before_the_box_kept_it_stops_nothing(
+    box: Box, fixture_family, file: Path
 ) -> None:
-    copy = tmp_path / "contacts.vcf"
-    copy.write_bytes(fixture_family.paths["contacts"].read_bytes())
-    settings.save(box, {"contacts.file": str(copy)})
-    copy.unlink()
-    with pytest.raises(InputError, match="Settings, under Contacts"):
-        _voicemail(box, fixture_family)
+    settings.save(box, {"contacts.file": str(file), "contacts.mac": False})
+    _voicemail(box, fixture_family)
+    contacts.forget(box)  # as in a box of an earlier Caixa: it named people, and was not kept
+    file.unlink()
+    service = _opened(box)
+    people = {person["name"]: person["id"] for person in service.people_list()["people"]}
+    drawn = service.wait(service.people_rename(people[family.JOAO.name], "Dad")["job"]["id"], 60)
+    assert drawn["status"] == "done", drawn["error"]
+    assert (box.root / "People" / "Dad").is_dir()
+    assert (box.root / "People" / family.ANA.name / "Voicemail").is_dir()  # she keeps her name
+    assert service.settings_set({"speech.language": "pt"})["values"]["speech.language"] == "pt"
+    checked = service.call("contacts.check")["file"]
+    assert checked["on"] and checked["people"] == 0 and "Choose it again" in checked["problem"]
+    service.close()
+    said = _voicemail(box, fixture_family).warnings
+    assert len(said) == 1 and str(file) in said[0] and "Choose it again" in said[0]
+
+
+def test_a_box_of_an_earlier_caixa_keeps_its_file_once_it_is_opened(
+    box: Box, fixture_family, file: Path
+) -> None:
+    _named_before(box, file)
+    assert contacts.count(box) == 0
+    _opened(box).close()
+    file.unlink()
+    assert contacts.count(box) >= 3
+    result = _voicemail(box, fixture_family)
+    assert not any(family.ANA.phones[0] in handle for handle in result.unresolved)
+
+
+def test_a_newer_version_of_the_file_is_read_by_the_next_import(
+    box: Box, fixture_family, file: Path
+) -> None:
+    settings.save(box, {"contacts.file": str(file), "contacts.mac": False})
+    before = contacts.count(box)
+    file.write_text(
+        file.read_text(encoding="utf-8")
+        + "BEGIN:VCARD\nVERSION:3.0\nFN:Someone New\nTEL:+15550199\nEND:VCARD\n",
+        encoding="utf-8",
+    )
+    _voicemail(box, fixture_family)
+    assert contacts.count(box) == before + 1
+    file.write_text("not a vCard any more", encoding="utf-8")
+    assert _voicemail(box, fixture_family).warnings == []  # (what was read stays)
+    assert contacts.count(box) == before + 1
+
+
+def test_only_names_numbers_and_addresses_are_kept(box: Box, tmp_path: Path) -> None:
+    card = tmp_path / "one.vcf"
+    card.write_text(
+        "BEGIN:VCARD\nVERSION:3.0\nN:Costa;Ana;;;\nFN:Costa\\, Ana \\; \\\\ Ça va 🙂\n"
+        "TEL;TYPE=CELL:(555) 010-0001\nEMAIL:ana@example.com\nBDAY:1990-01-01\nNOTE:a secret\n"
+        "END:VCARD\n",
+        encoding="utf-8",
+    )
+    settings.save(box, {"contacts.file": str(card)})
+    kept = (box.caixa_dir / "contacts.sqlite").read_bytes()
+    assert b"ana@example.com" in kept and b"secret" not in kept and b"1990" not in kept
+    given = contacts.write(box, tmp_path / "given.vcf")
+    assert given is not None
+    known = Contacts.from_vcf(given)  # as Chattr reads it: the same as from the file itself
+    assert known._people == Contacts.from_vcf(card)._people
+    assert known.lookup("+15550100001") == "Costa, Ana ; \\ Ça va 🙂"
+
+
+def test_an_undo_and_a_reset_leave_the_contacts_as_they_leave_the_settings(
+    box: Box, fixture_family, file: Path
+) -> None:
+    service = _opened(box)
+    voicemail = str(fixture_family.paths["iphone_voicemail"])
+    assert service.wait(service.import_start("voicemail", voicemail, {})["id"], 120)["status"] == "done"
+    service.settings_set({"contacts.file": str(file)})
+    file.unlink()
+    many = contacts.count(box)
+    assert service.wait(service.import_undo()["id"], 120)["status"] == "done"
+    assert contacts.count(box) == many >= 3
+    service.box_reset()
+    assert contacts.count(box) == many
+    service.settings_set({"contacts.file": ""})  # taken out of Settings, and so out of the box
+    assert contacts.count(box) == 0
+    service.close()
+
+
+def test_a_file_without_contacts_is_refused_when_chosen(box: Box, file: Path, tmp_path: Path) -> None:
+    settings.save(box, {"contacts.file": str(file)})
+    many, other = contacts.count(box), tmp_path / "notes.txt"
+    other.write_text("not a vCard", encoding="utf-8")
+    with pytest.raises(OptionsError, match="holds no vCards"):
+        settings.save(box, {"contacts.file": str(other)})
+    assert contacts.count(box) == many and settings.load(box)["contacts.file"] == str(file)
 
 
 def test_settings_can_show_that_contacts_work(
