@@ -66,7 +66,8 @@ def test_a_hundred_thousand_songs_in_five_vaults(tmp_path: Path) -> None:
         timed("What the audio says", lambda: overview(box))
         timed("What the find box is told", lambda: find.rows(box))
         index = (home / "Box" / "index.html").read_text(encoding="utf-8")
-        assert index.count('class="ov-box ov-source"') == VAULTS and "20,000 songs" in index
+        assert index.count('class="ov-box ov-source"') == 1  # (one card for all of them)
+        assert f"{VAULTS * SONGS:,} songs in {VAULTS} vaults" in index
         # The page itself is as small as with one song: what the find box knows is beside it, and is asked for when
         # someone types, one letter's at a time.
         assert len(index) < 200_000 and "Audio/index.html#vault=Music%201&amp;album" not in index

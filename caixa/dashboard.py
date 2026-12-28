@@ -215,8 +215,8 @@ def overview(box: Box) -> dict[str, Any]:
     seen = on_pages(box)
     return {
         "documents": documents(box),
-        # Facebook, Instagram (Social, D15), the photos (Phase1-QfotoIntegration, D13), and each vault of
-        # audio (Phase1-QaudioIntegration, D16)
+        # Facebook, Instagram (Social, D15), the photos (Phase1-QfotoIntegration, D13), and the audio
+        # (Phase1-QaudioIntegration, D16)
         "sources": social_sources(box) + ([photos] if photos else []) + audio_sources(box),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},

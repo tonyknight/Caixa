@@ -1025,6 +1025,10 @@ folder you can browse, search and listen. With `caixa serve` your stars, plays, 
 vault too; with `--read-only` nothing is. *&lsaquo; Your box* at its top leads back; while something plays, that opens a tab of its own so
 the music goes on.
 
+**On the dashboard** all your audio is one card, *Audio*, whatever the vaults hold: how much there is, how long it plays, the room it takes,
+and a small graph of its years. *Across the years* has it as well. A song is in the year it first came out, an episode in the
+year it was on the air; what has no date in its tags is counted, but is in no year.
+
 **Finding.** The find box of the index finds artists, albums, songs, shows and episodes, and says which vault each is in. **Nobody in your
 audio becomes an identity**, and nothing of it is in *Names to match*.
 
@@ -1229,7 +1233,7 @@ colours (light or dark, following your computer), with Caixa's orange for dates 
 - **The index opens on the Dashboard.** Cards of fixed size, whatever the box holds: items,
   identities, size on disk and years; one chart of items across the years (a year with ten items or
   fewer is left out, and the card says how many); a card for each source the box holds (Messages,
-  Group Texts, Mail, Documents) with its own months; how the
+  Group Texts, Mail, Documents, Photos, Audio) with its own months; how the
   identities divide among the categories; **Needs you**; and **Recently added** (the last five
   imports that added something). Each card links to its view. Documents are a source like the others.
 - **All** shows every identity as a tile, under the box's numbers (items, identities, groups, mail,

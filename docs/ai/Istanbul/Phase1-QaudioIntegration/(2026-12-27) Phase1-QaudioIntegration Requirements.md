@@ -45,7 +45,7 @@ qaudio does the audio work and Caixa calls it, as it calls qfoto.
   of them, and is there from the first vault on, so that a link into it goes on working when a second one comes.
 - **D2. A vault has a name and a type** (the maintainer, 2026-12-27). The name is its folder's, as in qaudio. The type is what the vault
   itself says in `.qaudio/purpose.yaml`: **music**, **spoken word**, or one that a person described. Caixa shows both wherever it names a
-  vault: in the preview, on the dashboard and in Settings. No two vaults of a box have one name, in capitals or not.
+  vault: in the preview and in Settings (on the dashboard all vaults are one card since 2026-12-28, D16). No two vaults of a box have one name, in capitals or not.
 - **D3. Nobody becomes an identity** (the maintainer, 2026-12-27). Artists, hosts and casts are neither made into identities nor matched
   to them, and Names to match does not list them. An artist who has the name of someone in the box stays apart from them.
 - **D4. The facts are kept once,** in each vault's own database, as with photos. Caixa keeps track of artists, albums and songs by
@@ -92,9 +92,10 @@ qaudio does the audio work and Caixa calls it, as it calls qfoto.
 
 - **D15. The left bar** gets a group **Audio** with an entry for each vault and how many songs or episodes it has. Each leads to that
   vault in the player (`Audio/index.html#vault=Music`).
-- **D16. The dashboard** gets a card for each vault: its name and type, how many artists, albums and songs (or shows and episodes), how
-  long all of it plays, and how much room it takes. Audio is not in the box's timeline by month: a song's year is when it
-  came out, not a day of this person's life.
+- **D16. The dashboard** gets one card for all audio, whatever the vaults hold: how much there is of it, how long it plays, how much
+  room it takes, and a graph of its years. *Across the years* has it too, as one source with a colour of its own. Its dates are those
+  that qaudio files by: when a song first came out, when an episode was on the air. (Changed by the maintainer on 2026-12-28; before,
+  each vault had a card without a graph, and audio was not in the timeline.)
 - **D17. The find box finds artists, albums and songs,** and shows and episodes, from the folder too. Its index is already in pieces by
   letter, of which the page loads only the one that was typed, so a large vault does not make the first page slower. A
   result says which vault it is in and opens the player there.

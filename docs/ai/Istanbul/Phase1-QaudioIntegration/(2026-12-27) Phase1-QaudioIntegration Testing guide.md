@@ -38,7 +38,8 @@ caixa serve --box ~/Desktop/"Audio test"
 
 ## 4. Listening
 
-- [ ] *Audio* in the left bar and the card on the dashboard name the vault, its type and what is in it.
+- [ ] *Audio* in the left bar names the vault. The card *Audio* on the dashboard says what is in it and draws its years, and *Across the
+      years* has them too.
 - [ ] In the player: playlists, stars, plays, artist photos and covers, corrected names. All came along.
 - [ ] The find box finds an artist, an album and a song that you know, and each result opens the right one.
 - [ ] *‹ Audio test* at the top of the player leads back, and while a song plays the music goes on.
