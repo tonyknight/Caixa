@@ -59,15 +59,18 @@ def test_audio_alone_has_the_whole_index(
         and 'class="find-input"' in page
     )
     assert (box / ".data" / "find-1.js").is_file()
-    assert len(re.findall(r'<a class="ov-box ov-source"', page)) == 2
+    assert len(re.findall(r'<a class="ov-box ov-source"', page)) == 1  # (one card for both vaults)
     assert not re.findall(r'<a class="tile"', page)
-    # It is not said to be empty, nor over how many years it goes.
+    # It is not said to be empty, and it says over how many years it goes.
     dashboard = page.split('<div class="ov-totals">', 1)[1].split("<h2", 1)[0]
     assert "empty" not in page.split('<div class="brand">', 1)[1].split("</div>", 1)[0] + dashboard
-    assert re.findall(r'<span class="k">([^<]*)</span>', dashboard)[:3] == [
+    assert re.findall(r'<span class="k">([^<]*)</span>', dashboard)[:6] == [
         "items",
         "identities",
         "on disk",
+        "years",
+        "Across the years",
+        "Audio",
     ]
     said = service.box_status()["audio"]["vaults"]
     songs = commands.about(box / "Audio" / "Songs")

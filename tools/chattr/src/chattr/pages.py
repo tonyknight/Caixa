@@ -1220,7 +1220,7 @@ def _overview(
             {"value": f"{counts.get('all', 0):,}", "label": "identities"},
             {"value": stats["size"], "label": "on disk"},
             *([{"value": (stats["years"].split()[0] if stats["years"] else "0"), "label": "years", "note": stats["span"]}]
-              if stats["span"] else []),  # (nothing in it has a date: a box of music)
+              if stats["span"] else []),  # (nothing in it has a date)
         ],
         "timeline": timeline,
         "legend": legend,

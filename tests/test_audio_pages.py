@@ -70,25 +70,28 @@ def test_the_vaults_come_and_go_with_their_import(
     take(service, "audio", audio_vaults)
     after = index.read_text(encoding="utf-8")
     songs, radio = (commands.about(box / "Audio" / name) for name in ("Songs", "Old Time Radio"))
+    drawn = re.compile(r'<div class="ov-bars".*?<div class="ov-axis', re.S)
+    audio_part = re.compile(r'<div class="ov-audio" style="height:[\d.]+%"></div>')
     for name, held in (("Old Time Radio", radio), ("Songs", songs)):
         link = f"Audio/index.html#vault={name.replace(' ', '%20')}"
         assert (
             f'href="{link}"><span class="dot c-out"></span>{name} <span class="n">{held.recordings}</span>'
             in bar(after)
         )
-        assert cards(after)[name][:2] == (link, str(held.recordings))
-    assert re.fullmatch(
-        rf"Music: {songs.names} artists, {songs.albums} albums and {songs.recordings} songs · \d+ min · [\d.]+ [KM]B",
-        cards(after)["Songs"][2],
-    )
-    assert re.match(
-        rf"Spoken word: {radio.names} shows(.*, )?.*{radio.recordings} episodes · ",
-        cards(after)["Old Time Radio"][2],
-    )
-    # Its group is a section of its own, and none of it is in the timeline.
+    # Its group is a section of its own in the left bar; the dashboard has one card for all of it, with its years.
     assert 'data-section="group-audio"' in bar(after)
-    timeline = re.compile(r'<div class="ov-bars".*?<div class="ov-axis', re.S)
-    assert timeline.findall(after) == timeline.findall(before) != []
+    assert not cards(after).keys() & {"Songs", "Old Time Radio"}
+    link, count, line = cards(after)["Audio"]
+    assert (link, count) == ("Audio/index.html", str(songs.recordings + radio.recordings))
+    assert re.fullmatch(
+        rf"{radio.recordings} episodes and {songs.recordings} songs in 2 vaults · \d+ min · [\d.]+ [KM]B", line
+    )
+    card = after.split('<span class="k">Audio</span>', 1)[1].split("</a>", 1)[0]
+    assert card.count('<span class="ov-audio" style="height:') == 16
+    # And it is in the timeline, in its own colour, beside the messages.
+    assert audio_part.search(drawn.findall(after)[0]) and not audio_part.search(before)
+    assert '<i class="ov-audio"></i>Audio' in after and '<i class="ov-messages"></i>Messages' in after
+    assert re.search(r"\.ov-audio \{ background:#[0-9a-f]{6}; \}", after)
     # No identity came of it.
     assert re.findall(r'<a class="tile"[^>]* data-name="([^"]*)"', after) == re.findall(
         r'<a class="tile"[^>]* data-name="([^"]*)"', before
@@ -102,7 +105,7 @@ def test_the_vaults_come_and_go_with_their_import(
     done = service.wait(service.import_undo()["id"], 300)
     assert done["status"] == "done", done["error"]
     assert audio.FOLDER not in bar(index.read_text(encoding="utf-8"))
-    assert not cards(index.read_text(encoding="utf-8")).keys() & {"Songs", "Old Time Radio"}
+    assert "Audio" not in cards(index.read_text(encoding="utf-8"))
 
 
 def test_what_cannot_be_read_is_led_to_all_the_same(
@@ -120,6 +123,25 @@ def test_what_cannot_be_read_is_led_to_all_the_same(
     assert pages.sources(box) == []
     shutil.rmtree(tmp_path / "Box" / "Audio")
     assert pages.links(box) == [] == pages.sources(box)
+
+
+def test_one_vault_says_what_is_in_it(
+    service: Service, audio_vaults: Path, tmp_path: Path
+) -> None:
+    take(service, "audio", audio_vaults / "Songs")
+    songs = commands.about(tmp_path / "Box" / "Audio" / "Songs")
+    link, count, line = cards((tmp_path / "Box" / "index.html").read_text(encoding="utf-8"))["Audio"]
+    assert (link, count) == ("Audio/index.html#vault=Songs", str(songs.recordings))
+    assert line.startswith(
+        f"{songs.names} artists, {songs.albums} albums and {songs.recordings} songs · "
+    )
+    [source] = pages.sources(service._require_box())
+    assert (source["name"], source["slug"], source["items"]) == ("Audio", "audio", songs.recordings)
+    # Where only the year is known, the year's first month has it, as with documents and photos.
+    assert all(re.fullmatch(r"\d{4}-\d\d", month) for month in source["months"])
+    assert sum(source["months"].values()) == sum(songs.months.values())
+    assert (source["first"][:4], source["last"][:4]) == tuple(str(year) for year in songs.years or ())
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d", source["first"])
 
 
 def test_how_long_and_how_much() -> None:

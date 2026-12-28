@@ -1,5 +1,5 @@
-"""The box's audio on the box's own pages (Phase1-QaudioIntegration, D15, D16, D18): the group Audio in the left bar, a card
-for each vault on the dashboard, and the way back from the player to the box.
+"""The box's audio on the box's own pages (Phase1-QaudioIntegration, D15, D16, D18): the group Audio in the left bar, one card
+for all of it on the dashboard with its part of the years, and the way back from the player to the box.
 
 The player is qaudio's. What is said here comes from `qaudio.commands.about`; without qaudio, or with a vault it cannot
 read, the entry stays, as the player opens all the same, and says no numbers.
@@ -7,6 +7,7 @@ read, the entry stays, as the player opens all the same, and says no numbers.
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Optional
 from urllib.parse import quote
@@ -14,6 +15,7 @@ from urllib.parse import quote
 from caixa import audio, requirements
 from caixa.audio import names
 from caixa.box import Box
+from caixa.dashboard import _day
 
 if TYPE_CHECKING:
     from qaudio.commands import About
@@ -76,23 +78,37 @@ def size(count: int) -> str:
     return f"{value:,.1f} TB"
 
 
+def _holds(held: list["About"]) -> str:
+    """What is in the vaults: of one, its artists, albums and songs; of several, how many songs and how many episodes."""
+    if len(held) == 1:
+        return names.holds(held[0], playlists=False)
+    kinds: Counter[tuple[str, str]] = Counter()
+    for one in held:
+        kinds[one.words["recording"]] += one.recordings
+    return f"{names.listed(names.plural(many, *words) for words, many in kinds.items())} in {len(held)} vaults"
+
+
 def sources(box: Box) -> list[dict[str, Any]]:
-    """The vaults as sources of the box, for its dashboard. They have no months, so they are not in its timeline: a song's
-    year is when it came out, not a day of this person's life."""
-    found = []
-    for number, (vault, held) in enumerate(_shown(box), 1):
-        if held is None:
-            continue
-        kind = names.kind(held)
-        what = names.holds(held, playlists=False)
-        found.append(
-            {
-                "name": vault.name, "slug": f"{audio.SLUG}-{number}", "items": held.recordings, "files": held.recordings,
-                "bytes": held.bytes, "months": {}, "first": "", "last": "", "href": address(vault.name),
-                "line": f"{kind[:1].upper()}{kind[1:]}: {what} · {long(held.seconds)} · {size(held.bytes)}",
-            }
-        )  # fmt: skip
-    return found
+    """All the box's audio as one source of it, for its dashboard, whatever the vaults hold: a card, and a part of the years.
+    The day of a song or an episode is the one qaudio files it by: when it first came out, or was on the air."""
+    shown = [(vault, held) for vault, held in _shown(box) if held is not None]
+    if not shown:
+        return []
+    vaults = [held for _, held in shown]
+    many, size_of_all = sum(one.recordings for one in vaults), sum(one.bytes for one in vaults)
+    days = [day for one in vaults for day in one.months]
+    months: Counter[str] = Counter()
+    for one in vaults:
+        for day, count in one.months.items():  # (where only the year is known, its first)
+            months[_day(day, False)[:7]] += count
+    line = [_holds(vaults), long(sum(one.seconds for one in vaults)), size(size_of_all)]
+    return [
+        {
+            "name": audio.FOLDER, "slug": audio.SLUG, "items": many, "files": many, "bytes": size_of_all, "months": dict(months),
+            "first": min((_day(day, False) for day in days), default=""), "last": max((_day(day, True) for day in days), default=""),
+            "href": address(shown[0][0].name) if len(shown) == 1 else f"{audio.FOLDER}/index.html", "line": " · ".join(line),
+        }
+    ]  # fmt: skip
 
 
 def lead_back(box: Box, vaults: Iterable[Path]) -> None:

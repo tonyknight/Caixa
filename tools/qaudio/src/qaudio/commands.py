@@ -289,6 +289,7 @@ class About:
     playlists: int
     missing: int  # recordings whose files were not there at the last scan
     years: tuple[int, int] | None  # the first and the last
+    months: dict[str, int]  # how many are of each: 1942-06, or 1976 where no more is known
     page: Path | None
 
 
@@ -305,11 +306,12 @@ def about(root: Path | str) -> About:
             (vault.purpose.centre,),
         )
         [years] = ask(f"SELECT min(substr(cx_date, 1, 4)), max(substr(cx_date, 1, 4)) FROM cx_recording WHERE {HERE} AND cx_date IS NOT NULL")  # fmt: skip
+        months = ask(f"SELECT substr(cx_date, 1, 7) AS month, count(*) FROM cx_recording WHERE {HERE} AND cx_date IS NOT NULL GROUP BY month ORDER BY month")  # fmt: skip
         purpose = vault.purpose
         return About(
             id=vault.config.vault_id, title=vault.name, purpose=purpose.purpose, kind=purpose.title, words=purpose.words,
             years=(int(years[0]), int(years[1])) if years[0] else None, in_place=vault.config.in_place, looks_up=vault.config.look_up, recordings=many, seconds=seconds, bytes=size,
-            names=names, albums=albums, playlists=lists, missing=missing, page=page(vault.root),
+            names=names, albums=albums, playlists=lists, missing=missing, months=dict(months), page=page(vault.root),
         )  # fmt: skip
 
 

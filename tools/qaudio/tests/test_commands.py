@@ -9,6 +9,7 @@ import plistlib
 import re
 import shutil
 import time
+from collections import Counter
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
@@ -205,6 +206,10 @@ def test_what_a_vault_holds(silent: None, radio: Path) -> None:
     assert said.page == radio / "index.html" == commands.page(radio) and not said.missing
     shows = [one for one in commands.everyone(radio) if "show" in one.roles]
     assert said.names == len(shows)
+    # How many are of when, as much of each date as is known.
+    dates = [one.date for one in commands.recordings(radio) if one.date]
+    assert said.months == dict(sorted(Counter(date[:7] for date in dates).items()))
+    assert said.months["1942-06"] >= 1 and said.years == (int(min(dates)[:4]), int(max(dates)[:4]))
     watch = next(one for one in shows if one.name == "The Harbour Watch")
     assert watch.link == "index.html#show=The%20Harbour%20Watch"
     episodes = commands.recordings(radio, "harbour watch")  # as names are compared

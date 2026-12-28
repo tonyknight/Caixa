@@ -176,7 +176,7 @@ program's own files do not.
 - `Copied`: `files` and `bytes`, all that comes; `needed` and `free`, the bytes of room it still takes and there are; `renamed`, when the folder was moved as one;
   `failed`, a list of `(path, why)`; `originals_removed` and `stopped`.
 - `About`: `id` (every copy of a vault has the same), `title`, `purpose` (`music`, `spoken`, or what a person called it) and `kind`, the same in words, `words` (what a
-  `recording` and its `centre`, such as an artist, are called: one, and several), `years` (the first and the last, or `None`), `in_place`, `looks_up` (whether its settings let the sources be asked), `recordings`, `seconds` and `bytes` of all of them, `names` (artists, or shows), `albums`,
+  `recording` and its `centre`, such as an artist, are called: one, and several), `years` (the first and the last, or `None`), `months` (how many are of each: `1942-06`, or `1976` where no more is known), `in_place`, `looks_up` (whether its settings let the sources be asked), `recordings`, `seconds` and `bytes` of all of them, `names` (artists, or shows), `albums`,
   `playlists`, `missing` (recordings whose files were not there at the last scan) and `page`.
 - `Someone`: `name` to show, `names` as the files have them, `roles` (what they did, such as `artist`, `composer` or `cast`), `recordings` (how many), `albums` of
   their own, `picture`, `link` to them on the page, and `pages` elsewhere, from the names file.
