@@ -154,8 +154,8 @@ test("every control has a name", async () => {
   assert.deepEqual(found, {});
 });
 
-/** Every text that stands out too little from what is behind it: `text: contrast`. */
-function faint() {
+/** Every text that stands out too little from what is behind it: `text: contrast`. `chosen`: what is left out. */
+function faint(chosen) {
   const canvas = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
   const numbers = (color) => {
     canvas.clearRect(0, 0, 1, 1);
@@ -190,7 +190,7 @@ function faint() {
     const contrast = apart(over([r, g, b, a * through(element)], back), back);
     if (contrast < least) found.push(`${what}: ${contrast.toFixed(2)}`);
   };
-  const seen = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !element.closest("script, style, option, :disabled, [inert]");
+  const seen = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !element.closest("script, style, option, :disabled, [inert]") && !(chosen && element.matches(chosen));
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
     const { parentElement: element, textContent } = texts.currentNode;
@@ -208,9 +208,11 @@ function faint() {
   return [...new Set(found)];
 }
 
+// By day, the numbers on the left are fainter than all else: their orange is the maintainer's choice (2026-12-28).
+const CHOSEN = { light: ".side .entry:not([aria-current]) .many", dark: "" };
 for (const colorScheme of ["light", "dark"]) {
   test(`all text stands out, ${colorScheme}`, async () => {
-    assert.deepEqual(await each(Object.keys(VIEWS), (page) => page.evaluate(faint), { colorScheme }), {});
+    assert.deepEqual(await each(Object.keys(VIEWS), (page) => page.evaluate(faint, CHOSEN[colorScheme]), { colorScheme }), {});
   });
 }
 

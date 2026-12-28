@@ -379,7 +379,8 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 ### R10. The page
 
 - **On the left:** the vaults; for music, artists, albums, songs, genres, decades, playlists; for spoken word, shows, years, episodes,
-  stations, playlists. Beside each, in orange, how many there are, and beside each playlist how many songs are on it (2026-12-27).
+  stations, playlists. Beside each, in bold orange figures (#fa9237) with nothing
+  behind them, how many there are, and beside each playlist how many songs are on it (2026-12-28).
   Letters to jump along a long list. Three columns side by side (genre, artist, album) as another way to browse.
 - **In the middle:** what was chosen: artists as pictures, albums as covers, songs as a list that draws only what is on the screen, sorted
   by any column.
