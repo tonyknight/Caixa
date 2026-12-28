@@ -92,3 +92,21 @@ qaudio, pages.py. A look-up can run for hours. When qaudio is updated meanwhile 
 - **Fixed by:** Phase1-QaudioIntegration, ticket 20261228-02-changes-to-people-cannot-be-put-on-the-pages-and
 
 Reported by the maintainer on 2026-12-28, after bringing a music vault into a box with messages: Update the pages shows the bar for a second, and then the changes wait as before. The changes themselves are saved. Two faults. (1) A drawing that fails says nothing on the box's page: the bar goes back to 'changes not yet on the pages' (tools/chattr/src/chattr/templates/index.js, learnPending; pages.pending in caixa/service.py). (2) The first thing a drawing does is to ask what the vaults hold, and whatever goes wrong there ends it. Replayed with a box of messages and a vault: it draws with odd or missing titles, artists and dates, with a vault that is broken, gone, in use or of the earlier version; it fails, just as reported, when the Python that runs Caixa finds a qaudio older than Caixa's own, such as that of a checkout of its own: 'About' object has no attribute 'months' (since 20261228-01). Whether that is the cause on the maintainer's computer is not known. Suggested fix: the audio never stops a drawing; the bar says why the last update did not work; caixa doctor names a tool that is not the one of this checkout.
+
+## Phase1-QaudioIntegration-b2: The contacts file outside the box is needed for every drawing of the pages
+
+- **Status:** fixed
+- **Severity:** high
+- **Found:** 2026-12-28, Phase1-QaudioIntegration
+- **Fixed by:** Phase1-QaudioIntegration, ticket 20261228-03-the-contacts-file-outside-the-box-is-needed-for
+
+Reported by the maintainer on 2026-12-28, and the cause of Phase1-QaudioIntegration-b1 on their computer: the contacts file (.vcf) chosen in Settings had been moved, and Update the pages failed with 'No such file or directory'. Caixa keeps only the file's path and reads the file anew for every import and every drawing (_name_people in caixa/collectors/chattr.py, through commands.people of Chattr). Without the file: no page is drawn, no import of messages runs, and Settings saves nothing at all, whatever was changed (save in caixa/settings.py checks the path each time). The names that the file gave before are in the box's database and are not lost. Expected: a contacts file is read once, when it is chosen, and what it says is kept in the box. Suggested fix: a small database in .caixa with the names, numbers and addresses, which an undo and a reset leave, as they do the settings; a box made before reads its file when it is opened, if the file is there.
+
+## Phase1-QaudioIntegration-b3: qfoto's files.py and qaudio's are no longer the same
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-28, Phase1-QaudioIntegration
+- **Fixed by:**
+
+tests/test_shared_with_qfoto.py fails for files.py since d36abc4: size_in_words was added to qfoto's copy only. Nothing in either tool works wrongly; the test keeps the two copies alike. Suggested fix: the same function in qaudio's files.py, or files.py taken out of SAME. Found in the whole suite run for 20261228-03.

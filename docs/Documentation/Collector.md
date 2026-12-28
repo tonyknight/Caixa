@@ -1194,8 +1194,12 @@ There are three ways to name people, and they combine:
      macOS allows that once the program you start Caixa from (Terminal) has **Full Disk Access** in
      System Settings → Privacy & Security; the web browser needs no permission. Settings shows how many
      people could be read, or what to do when none could.
-   - **A contacts file** (`.vcf`, a vCard export of your address book). Give its path once; every
-     import then uses it and none asks again. Where both know a number, the file wins.
+   - **A contacts file** (`.vcf`, a vCard export of your address book). Choose it once: Caixa reads it
+     then and keeps the names, numbers and addresses in the box (`.caixa/contacts.sqlite`; nothing else
+     of a card). Every import uses those, and you can move or delete the file. To use a newer export,
+     save it in the same place, and the next import reads it, or choose the new file. An undo and a
+     reset leave what is kept, like the other settings; emptying the setting takes it out. Where both
+     know a number, the file wins.
 
    Every import of every source uses these. From the command line a file can still be given for one
    import with `--option contacts=$HOME/contacts.vcf`.
@@ -1663,6 +1667,7 @@ read by a program as well as a person.
 | `logs/job-N.log` | What each import printed, and the full error if it failed. |
 | `logs/sessions/` | The documents' session logs: what was decided about each PDF, and why (see *Reading a session log*). |
 | `box.yaml` | The box's name and settings (written as JSON, which is valid YAML). |
+| `contacts.sqlite` | The names, phone numbers and email addresses read from the contacts file chosen in Settings, so that the file is not needed again. |
 
 **What is safe to delete.** Your original exports are yours to keep or delete; the box does not need them
 once imported. Do not edit `.caixa/` by hand.
@@ -1680,7 +1685,7 @@ Every collector follows the same steps:
 3. **Store** the messages in Chattr's archive under a **stable identity**: an ID built from the service's
    own message ID where the export has one, and otherwise from the conversation, the time, the sender and
    the text, so the same message always gets the same ID.
-4. **Match people**: handles are matched against the box's names and the contacts file; your own messages
+4. **Match people**: handles are matched against the box's names and the contacts; your own messages
    are marked as yours.
 5. **Draw the pages**: `People/<Person>/<Person>.html`, `Groups/…`, `Mail/<year>/…`, plus the box's
    `index.html`.

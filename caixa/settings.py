@@ -10,11 +10,10 @@ kept in the box: see `caixa.translation.Keys`.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any, Mapping
 
 from caixa.box import Box
-from caixa import summaries, translation
+from caixa import contacts, summaries, translation
 from caixa.collectors.options import OptionsError, defaults, validate
 from caixa.parallel import MOST_WORKERS, USUAL_WORKERS
 
@@ -45,7 +44,8 @@ SCHEMA: dict[str, Any] = {
             "title": "Contacts file (.vcf)",
             "description": (
                 "A vCard export of your address book, for when this Mac's Contacts cannot be "
-                "used or do not have everyone. Set it once here and every import uses it. "
+                "used or do not have everyone. Caixa reads it once and keeps the names, numbers "
+                "and addresses in the box for every import, so the file is not needed again. "
                 "Where both know a number, the file wins."
             ),
             "x-picker": "file",
@@ -298,15 +298,27 @@ def load(box: Box) -> dict[str, Any]:
 
 
 def save(box: Box, values: Mapping[str, Any]) -> dict[str, Any]:
-    """Change settings (raises `OptionsError` listing every problem, saving nothing)."""
-    merged = validate(SCHEMA, {**load(box), **values}, subject="the settings")
+    """Change settings (raises `OptionsError` listing every problem, saving nothing). A contacts file
+    is read when it is chosen, and what it says is kept in the box (`caixa.contacts`)."""
+    before = load(box)
+    merged = validate(SCHEMA, {**before, **values}, subject="the settings")
     wrong = translation.problems(merged) + summaries.problems(merged)
     contacts_file = str(merged.get("contacts.file") or "").strip()
-    if contacts_file and not Path(contacts_file).expanduser().is_file():
-        wrong.append(f"Contacts file: there is no file at {contacts_file}.")
+    another = contacts_file != str(before.get("contacts.file") or "").strip()
+    cards: list[contacts.Card] = []
+    if contacts_file and another:
+        try:
+            cards = contacts.read(contacts_file)
+        except ValueError as error:
+            wrong.append(f"Contacts file: {error}")
     if wrong:
         raise OptionsError(wrong)
+    if another and contacts_file:
+        contacts.keep(box, contacts_file, cards)
+    elif another:
+        contacts.forget(box)
     box.update_state(lambda document: document.update(settings=merged, settings_version=VERSION))
+    contacts.follow(box)  # (the same file, which may be a newer one, or back where it was)
     return merged
 
 
