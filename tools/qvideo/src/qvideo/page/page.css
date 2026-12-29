@@ -170,6 +170,29 @@ a.when:hover { color: var(--link); text-decoration: underline; }
 /* Pictures. */
 .picture { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .6rem; background: var(--blank); }
 .portrait { object-position: 50% 25%; }
+
+/* What is known of an artist: the text, and beside it the facts. */
+.known { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); align-items: start; gap: 1rem 2.6rem; margin-bottom: 1.8rem; }
+.known.alone { grid-template-columns: minmax(0, 1fr); }
+.known > .said { max-width: 46rem; }
+.known .text, .known .own { line-height: 1.6; overflow-wrap: anywhere; }
+.known .text > :first-child, .known .own > div > :first-child { margin-top: 0; }
+.known p, .known ul, .known ol { margin: 0 0 .7rem; }
+.known h2 { margin: 1.2rem 0 .5rem; }
+.known h3, .known h4 { margin: 1rem 0 .4rem; font-size: 1rem; }
+.known .folded { max-height: 12.4rem; overflow: hidden; mask-image: linear-gradient(#000 70%, transparent); }
+.known .link { margin-bottom: .6rem; }
+.known .credit { margin: 0; color: var(--quiet); font-size: .86em; }
+.known .credit a { color: inherit; }
+.known .facts { display: grid; gap: .8rem; }
+.known dl { margin: 0; display: grid; gap: .45rem; }
+.known.alone dl { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.known dl > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .8rem; }
+.known dt { color: var(--quiet); }
+.known dd { margin: 0; overflow-wrap: anywhere; }
+.known dd a, .known .links a { text-decoration: none; }
+.known dd a:hover, .known .links a:hover { text-decoration: underline; }
+.known .links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: 0; }
 .letters { display: grid; place-content: center; container-type: size; color: var(--text); font-weight: 600; }
 .letters span { font-size: 34cqh; line-height: 1; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
@@ -394,6 +417,7 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
   .lines .nth, .lines .entry-line .gone { display: none; }
   .lines .asks { opacity: 1; }
   .screen.large { min-height: 0; }
+  .known { grid-template-columns: minmax(0, 1fr); }
   .slider.volume, .large .shuffle, .large .repeat { display: none; }
   .jumps { padding: .2rem 0; }
   .figures, .tops { gap: .6rem; }

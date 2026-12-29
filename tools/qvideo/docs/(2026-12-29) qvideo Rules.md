@@ -25,6 +25,8 @@ with its files. Its companion, `(2026-12-29) qvideo Schema.md` ("the Schema"), d
 12. [Keeping in step](#12-keeping-in-step)
 13. [Playlists](#13-playlists)
 14. [What you did with it](#14-what-you-did-with-it)
+15. [Looking things up](#15-looking-things-up)
+16. [Texts and pictures of artists](#16-texts-and-pictures-of-artists)
 
 ---
 
@@ -251,3 +253,37 @@ in whatever browser it is opened with).
 - **A video counts as watched** when it ran to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 500 for the first page.
 - **Stars** are given with the service: beneath the video, in the menu, and with the keys 0 to 5 for what plays. 0 takes them away.
 - **A long video goes on** at the second where it was left. The browser remembers it for the last 300; the service writes it into `listening.json`.
+
+## 15. Looking things up
+
+- **Only for entertainment, and only about its artists.** Nothing is ever asked for a vault of home videos, whatever its settings say.
+- **Who is asked:** MusicBrainz for facts and pages elsewhere; Wikidata for which article and which picture belong to someone; Wikipedia for the text; Wikimedia Commons for the picture, who made it, and its licence.
+  qvideo says that it is qvideo and where its code is. It sends names of artists, up to three titles of each, and the numbers these sources gave, and nothing about its user.
+- **About whom:** every artist here, and a guest who is on ten videos or more. Not those under `leave` in `names.yaml`.
+- **An artist is found by their songs.** MusicBrainz is asked in one question who recorded songs with these titles: up to three, those with about sixteen letters first, and without guests and remarks such as `(Live)`.
+  They have to have the artist's name as well, capitals, accents and signs aside, also when it is one of their other names there. Of several with one name it is the one with all the songs that any other has, and more.
+  When that does not tell, it is nobody: no text and no picture rather than those of someone else. When another video of theirs comes, they are asked about again.
+- **Several who are credited together**, such as `Ana Reis & Rui Prado`, get no picture or text of one of them.
+- **Who has a namesake there is for the owner to choose:** `qvideo lookup --check`. The answer is kept in `names.yaml`, as the page about them under `links`, or as a name under `leave`. Such a page can be written there by
+  hand as well: `https://musicbrainz.org/artist/...` or `https://www.wikidata.org/wiki/Q...`.
+- **A picture** is the one that Wikidata names for them; else the one of their Wikipedia article, when it is free; else a logo that Wikidata has. The first of these that Wikimedia Commons has a licence for is taken.
+- **How often:** MusicBrainz once a second. While it takes long to answer, up to four questions wait for it, and still only one begins each second. Wikidata, Wikipedia and Wikimedia Commons are asked one question at a
+  time, all three together, and no more than 170 a minute; pictures come two at a time. That is what these sources ask of programs. One that says how long to wait is waited for, up to two minutes. One that fails three
+  times in a row, refuses, or cannot be reached is left alone, and is asked the next time.
+- **What was answered** is in `.qvideo/found/`, one file each, and is not asked again. It is when another video of someone unknown has come, when another page was chosen, for a source that did not answer, for the texts
+  when the language of the settings is another, and for all with `qvideo lookup --again`.
+- **Who has no photo or no text, and why,** is what `qvideo lookup --missing` lists. Everyone is there once, with one reason.
+- **Turned off** with `look_up: off` in `vault.yaml`: then nobody is asked anything.
+
+## 16. Texts and pictures of artists
+
+- **`about.md`** is one file for each artist that something was found of, in their folder. Between two lines of `---` stand its fields, as `name: value`; then a title, the text, and `## Notes`, which are yours: a look-up
+  never writes there. It can be changed with any editor, and the page shows it after the next scan. In a folder that is used where it lies, and for one without a folder, it is in `.qvideo/about/`, named after them.
+- **What you changed stays.** qvideo knows what it wrote. A field or a text that is still the same follows a new answer; one that is different is yours for good; one that you took out stays out, and so does a whole file
+  that you removed, until `qvideo lookup --again`. In a file that was there before qvideo wrote anything, only what is missing is added.
+- **A file of your own** needs no look-up: write an `about.md` in the folder of an artist, or anywhere with the field `artist`. Of two about the same artist, the one in their folder is read. One that cannot be read is named
+  and left as it is.
+- **The picture** is `artist.jpg` beside it, or `.png` or `.webp`. One that you put there is never replaced, and has no credit line of another.
+- **Without a picture** the page shows a still of a video of theirs. Without that, the first letters of the name.
+- **Templates** say what is in the file and where the page shows it. qvideo's own can be replaced by a vault's: `.qvideo/templates/artist.md` and `artist.html`. In the Markdown one `{born}` stands for a value: a field or a
+  paragraph whose value is not known is left out, and so is a heading with nothing under it. A field without a place in the HTML one is shown among the further facts.

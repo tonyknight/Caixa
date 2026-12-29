@@ -19,8 +19,7 @@ from large_library import Moment, Song, home, music
 from video_family import film, picture
 
 from qvideo.database import now
-from qvideo.index import MARK
-from qvideo.vault import Vault
+from qvideo.vault import MARK, Vault
 from qvideo.words import words
 
 Rows = dict[str, list[tuple[object, ...]]]

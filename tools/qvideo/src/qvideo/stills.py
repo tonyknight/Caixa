@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -16,11 +17,10 @@ from qvideo import ffmpeg
 from qvideo.afterwards import Report, go_through
 from qvideo.database import now
 from qvideo.files import write_bytes
-from qvideo.index import MARK
 from qvideo.parallel import Gone, Workers
 from qvideo.reading import Cancelled, Progress, never
 from qvideo.source import PICTURES, ending
-from qvideo.vault import Vault
+from qvideo.vault import MARK, Vault
 
 SMALL, LARGE, TINY = 480, 1280, 160  # pixels on the longer side
 QUALITY = {"s": 78, "l": 82, "strip": 70}
@@ -108,6 +108,17 @@ def _picture(path: Path) -> Image.Image | None:
             return ImageOps.exif_transpose(image).convert("RGB")
     except (OSError, ValueError, Image.DecompressionBombError, SyntaxError):
         return None
+
+
+def of_file(path: Path, folder: Path) -> str | None:
+    """Make both sizes of a picture that is a file of its own; its name among the pictures, or None when it cannot be read."""
+    mark = hashlib.sha256(path.read_bytes()).hexdigest()[:MARK]
+    picture = _picture(path)
+    if picture is None:
+        return None
+    _keep(picture, LARGE, folder / f"{mark}-l.jpg", "l")
+    _keep(picture, SMALL, folder / f"{mark}-s.jpg", "s")
+    return mark
 
 
 def _keep(picture: Image.Image, longest: int, path: Path, kind: str) -> None:

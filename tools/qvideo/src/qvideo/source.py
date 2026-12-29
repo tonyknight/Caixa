@@ -31,6 +31,8 @@ PICTURES = ("jpg", "jpeg", "png", "webp")
 SUBTITLES = ("srt", "vtt", "ass", "sub", "idx")
 BESIDE = frozenset((*PICTURES, "xmp", *SUBTITLES))
 PHOTOS = ("heic", "heif", "jpg", "jpeg")  # which a phone may have taken with a clip
+ABOUT = "about.md"  # what is known of an artist
+PORTRAIT = re.compile(r"artist\.(jpe?g|png|webp)", re.IGNORECASE)  # their picture
 LANGUAGE = re.compile(r"\.[a-z]{2,3}(?:[-_][a-z]{2,4})?(?:\.(?:forced|sdh|cc))?|\.(?:forced|sdh|cc)", re.IGNORECASE)  # fmt: skip
 
 
@@ -50,6 +52,7 @@ class Found:
     folder: Path
     files: list[Candidate] = field(default_factory=list)  # those that may be videos
     failed: list[tuple[Path, str]] = field(default_factory=list)  # folders that cannot be opened
+    abouts: list[Path] = field(default_factory=list)  # texts about someone
     others: int = 0  # files that are no video and belong to none
 
 
@@ -120,6 +123,7 @@ def look(source: Path, but: Path | None = None) -> Found:
         for name, (belong, photos) in there.items():
             if alone is None or here / name == alone:
                 found.files.append(Candidate(here / name, tuple(belong), tuple(photos)))
+        found.abouts += [here / one for one in shown if one.casefold() == ABOUT]
         belongs = {one for some, _photos in there.values() for one in some}
         found.others += sum(one not in there and here / one not in belongs for one in names)
     if alone and not found.files:  # (its ending says that it is something else)

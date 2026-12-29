@@ -165,11 +165,12 @@
         make("p.quiet", {}, capital(store.said.words.centre[0])), make("h1", {}, title),
         make("p.quiet", {}, facts(...videos(store, rows), years.length && [...new Set([years[0], years.at(-1)])].join("–"))),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.genreLink(store, value)))),
+        qvideo.elsewheres(store, store.names.links.get(name), title),
         playing(page, store, rows)));
       const some = (name, these, from, within) => these.length > 0 && new qvideo.Grid(page, store, these, { name, all: rows, from, within, headings: byYears(store, these) });
       return {
         title,
-        blocks: [head, some("Videos", own, 0, "artist"), ...(guest.length ? [make("h2", {}, own.length ? "As a guest" : "Guest on"), some("As a guest", guest, own.length)] : [])].filter(Boolean),
+        blocks: [head, qvideo.about(page, store, name), some("Videos", own, 0, "artist"), ...(guest.length ? [make("h2", {}, own.length ? "As a guest" : "Guest on"), some("As a guest", guest, own.length)] : [])].filter(Boolean),
       };
     },
 

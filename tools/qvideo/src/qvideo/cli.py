@@ -11,7 +11,20 @@ from pathlib import Path
 from types import FrameType
 from typing import Iterator, Sequence
 
-from qvideo import __version__, importer, loudness, pages, purposes, scan, stills, telling
+from qvideo import (
+    __version__,
+    answers,
+    describe,
+    follow,
+    importer,
+    lookup,
+    loudness,
+    pages,
+    purposes,
+    scan,
+    stills,
+    telling,
+)
 from qvideo.errors import QvideoError
 from qvideo.files import size_in_words
 from qvideo.parallel import usual
@@ -76,6 +89,29 @@ def parser() -> argparse.ArgumentParser:
     making.add_argument("vault", type=Path, help="the vault")
     _workers(making)
     making.set_defaults(run=_rebuild)
+
+    finding = commands.add_parser(
+        "lookup",
+        help="look up the artists of a vault for entertainment",
+        description="Ask MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about the artists who are new, as an import and a scan do"
+        " by themselves, and go on where that was stopped. Only names, titles and numbers are sent. Nothing is ever asked about home"
+        " videos.",
+    )
+    finding.add_argument("vault", type=Path, help="the vault")
+    which = finding.add_mutually_exclusive_group()
+    which.add_argument(
+        "--check", action="store_true", help="choose who is meant, where only you can say"
+    )
+    which.add_argument(
+        "--missing",
+        action="store_true",
+        help="list who has no photo or no text, and why; nothing is asked",
+    )
+    which.add_argument(
+        "--again", action="store_true", help="ask about everyone anew; what you wrote is kept"
+    )
+    _workers(finding)
+    finding.set_defaults(run=_lookup)
     return made
 
 
@@ -176,6 +212,90 @@ def _rebuild(chosen: argparse.Namespace) -> int:
     return 1 if stopped or report.failed else 0
 
 
+def _lookup(chosen: argparse.Namespace) -> int:
+    with Vault.open(chosen.vault.expanduser()) as vault:
+        if "artist" not in vault.purpose.look_up:
+            raise QvideoError(f"{vault.root} is a vault for {vault.purpose.title.lower()}: nothing is ever looked up there.")  # fmt: skip
+        if chosen.missing:
+            print(telling.missing(lookup.missing(vault), vault))
+            return 0
+        if not vault.config.look_up:
+            raise QvideoError(f"Looking up is turned off for this vault: `look_up: off` in {vault.folder / 'vault.yaml'}.")  # fmt: skip
+        if chosen.check and not _check(vault, chosen.workers):
+            return 0
+        looking = lookup.LookingUp(vault, again=chosen.again)
+        if not looking:
+            print("Everyone here is looked up.")
+            return 0
+        _announce(looking)
+        return 1 if _look_up(looking) else 0
+
+
+def _check(vault: Vault, workers: int | None) -> bool:
+    """Go through those of whom only the owner can say who they are; whether anything was answered."""
+    waiting = lookup.to_check(vault)
+    if not waiting:
+        print("There is nobody to choose here.")
+        return False
+    if not sys.stdin.isatty():
+        for one, said in waiting:
+            print(telling.candidates(one, said))
+        return False
+    path = vault.folder / answers.FILE
+    said_so = answers.read(path)
+    print("Who is it? A number: that one; n: none of them; Enter: later; q: enough.")
+    changed = False
+    for number, (one, said) in enumerate(waiting, start=1):
+        print(f"\n{number} of {len(waiting)}:  {telling.candidates(one, said)}")
+        answer = input(f"[1-{len(said['candidates'])}/n/Enter/q] ").strip().lower()
+        if answer == "q":
+            break
+        if answer == "n":
+            said_so.say_leave(one.name)
+        elif answer.isdecimal() and 0 < int(answer) <= len(said["candidates"]):
+            chosen = said["candidates"][int(answer) - 1]["id"]
+            said_so.say_link(one.name, lookup.page_of(chosen))
+        else:
+            continue
+        changed = True
+        answers.write(path, said_so)
+    if changed and follow.follow(vault):
+        scan.again(vault, workers=workers)
+    if changed:
+        print("\nThe answers are in", path)
+    return changed
+
+
+def _announce(looking: lookup.LookingUp) -> None:
+    vault, many = looking.vault, len(looking.tasks)
+    if not lookup.found.folder(vault).exists():
+        artists = telling.count(many, vault.purpose.words["centre"])
+        print(f"Now asking MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons about {artists}. Only names, titles and numbers are"
+              f" sent. To turn it off: `look_up: off` in {vault.folder / 'vault.yaml'}")  # fmt: skip
+    if many > MANY:
+        took = telling.count(max(1, looking.seconds // 60), ("minute", "minutes"))
+        print(f"This takes about {took} or more, as the sources allow few questions a second. What is found comes onto the page"
+              " meanwhile: load it again to see it. You can watch, or stop this with Ctrl-C: the next import or scan goes on.",
+              flush=True)  # fmt: skip
+
+
+def _look_up(looking: lookup.LookingUp) -> bool:
+    """Wait for it; whether it was stopped."""
+    with progress() as (tell, cancelled):
+        report = looking.finish(
+            progress=tell, cancelled=cancelled, meanwhile=lambda: _bring(looking)
+        )
+    written = describe.written(looking.vault)
+    written.written += looking.written
+    print("\n".join([telling.looked_up(report, looking.vault), *telling.described(written)]))
+    return report.stopped
+
+
+def _bring(looking: lookup.LookingUp) -> None:
+    """Put what was found so far into the vault, and on its page."""
+    looking.written += describe.written(looking.vault).written
+
+
 def _purpose(root: Path, asked: str | None) -> purposes.Purpose:
     """What the vault is for, or is to be for."""
     if Vault.exists(root):
@@ -197,7 +317,20 @@ def open_or_make(root: Path, purpose: str | None, in_place: bool = False) -> Vau
 
 
 def _afterwards(vault: Vault, workers: int | None, next_time: str) -> bool:
-    """What takes long, and nobody has to wait for: the pictures, and how loud everything is. Whether it was stopped."""
+    """What takes long, and nobody has to wait for: the pictures, how loud everything is, and beside them who the artists are.
+    Whether it was stopped."""
+    looking = lookup.LookingUp(vault)
+    if looking:
+        _announce(looking)
+        looking.begin()
+    stopped = _worked(vault, workers, next_time, looking)
+    if stopped:
+        looking.stop()
+    return (_look_up(looking) if looking else False) or stopped
+
+
+def _worked(vault: Vault, workers: int | None, next_time: str, looking: lookup.LookingUp) -> bool:
+    """Make the pictures, and hear how loud everything is; whether it was stopped."""
     for part, one, many in (
         (stills, "Now making the pictures of", "The page has them bit by bit: load it again now and then."),
         (loudness, "Now hearing how loud these are, so that all play at an even volume:", ""),
@@ -215,6 +348,8 @@ def _afterwards(vault: Vault, workers: int | None, next_time: str) -> bool:
                 f"{report.done:,} of {wanted:,} are done. The next {next_time} goes on with the rest."
             )
             return True
+        if looking:
+            looking.show(lambda: _bring(looking))
         if report.failed:
             what = "1 video has" if report.failed == 1 else f"{report.failed:,} videos have"
             print(f"{what} no picture that FFmpeg can show; its name stands there instead." if report.failed == 1

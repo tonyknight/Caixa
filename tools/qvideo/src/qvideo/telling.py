@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Sequence
+import shlex
+import textwrap
+from typing import Any, Iterable, Sequence
 
-from qvideo import playlists
+from qvideo import describe, lookup, playlists
 from qvideo.files import size_in_words
 from qvideo.importer import SAME, THERE, Result
+from qvideo.lookup import Wanted
 from qvideo.purposes import Purpose
 from qvideo.reading import CLIP, PROTECTED
 from qvideo.scan import Report
+from qvideo.vault import Vault
 
 PLAYLISTS = ("playlist", "playlists")
 SOME = 10  # lines of a long list that are shown
@@ -92,7 +96,7 @@ def imported(result: Result, purpose: Purpose) -> str:
         )
     for reason, others in reasons.items():
         lines.append(f"{count(len(others))} left where they are: {reason}")
-    lines += _playlists(result.playlists, purpose)
+    lines += _playlists(result.playlists, purpose) + described(result.texts)
     lines += _failed(
         [(str(one.source), one.reason) for one in result.of("failed")] + result.playlists.failed
     )
@@ -118,7 +122,7 @@ def scanned(report: Report, purpose: Purpose) -> str:
             (report.missing, "missing. They are kept in mind, in case they are only elsewhere for now."),
         ) if paths
     ]  # fmt: skip
-    lines += _playlists(report.playlists, purpose)
+    lines += _playlists(report.playlists, purpose) + described(report.texts)
     if not lines and not report.stopped:
         lines.append("Nothing has changed.")
     if protected := sum(why == PROTECTED for _path, why in report.left):
@@ -138,7 +142,7 @@ def rebuilt(report: Report, purpose: Purpose) -> str:
     if report.stopped:
         return "Stopped. The database there was is as it was."
     lines = [f"The database is made again: {count(len(report.added), purpose.words['video'])}."]
-    lines += _failed(report.failed + report.playlists.failed)
+    lines += described(report.texts) + _failed(report.failed + report.playlists.failed)
     if report.log:
         lines.append(f"The log: {report.log}")
     return "\n".join(lines)
@@ -166,3 +170,97 @@ def _failed(files: Sequence[tuple[str, str]]) -> list[str]:
         f"{count(len(files))} could not be read:",
         *_some(f"{path}: {why}" for path, why in files),
     ]
+
+
+# --- Looking up ------------------------------------------------------------------------------------------
+
+
+def looked_up(report: lookup.Report, vault: Vault) -> str:
+    """How asking about the artists ended."""
+    lines, here = [], shlex.quote(str(vault.root))
+    if report.found:
+        lines.append(f"{count(report.found, vault.purpose.words['centre'])} found.")
+    if report.nobody:
+        lines.append(f"{report.nobody:,} not known to them.")
+    if report.together:
+        lines.append(f"{report.together:,} {'is' if report.together == 1 else 'are'} several artists together, who have no photo as one.")  # fmt: skip
+    if report.to_check:
+        lines.append(f"{report.to_check:,} could be several, or cannot be told by a song here. To choose: qvideo lookup --check {here}")  # fmt: skip
+    lines += [f"{source} did not answer: {why}." for source, why in report.troubles.items()]
+    lines += [f"What was answered about {name} made no sense ({why})." for name, why in list(report.odd.items())[:3]]  # fmt: skip
+    if report.stopped:
+        lines.append("Stopped. The next import or scan goes on with the rest.")
+    elif report.waiting:
+        lines.append(f"The next import or scan asks again about {report.waiting:,}.")
+    all = lookup.missing(vault)
+    if some := [_have_none(many, what, vault.purpose) for what in ("photo", "text") if (many := sum(getattr(one, what) is not None for one in all))]:  # fmt: skip
+        lines.append(f"{', and '.join(some)}. Who, and why: qvideo lookup --missing {here}")
+    return "\n".join(lines) or "Nobody was found."
+
+
+def _have_none(many: int, what: str, purpose: Purpose) -> str:
+    return f"{count(many, purpose.words['centre'])} {'has' if many == 1 else 'have'} no {what}"
+
+
+def why_missing(why: str, what: str) -> tuple[str, str]:
+    """Why some have no `photo`, or no `text`: in a few words, and in a sentence, with what can be done."""
+    return {
+        "check": ("Only you can say who is meant", "MusicBrainz knows someone of this name, and no song here tells whether it is the artist you have. To choose: qvideo lookup --check"),
+        "left": ("A source did not answer", "The next look-up asks it again: qvideo lookup"),
+        "waiting": ("Not asked about yet", "The next look-up does: qvideo lookup"),
+        "off": ("Looking up is turned off", "It is `look_up: off` in .qvideo/vault.yaml."),
+        "none": ("No free photo" if what == "photo" else "No article", "They were found, but neither Wikidata nor Wikipedia has a photo that may be shown." if what == "photo" else "They were found, but there is no article about them at Wikipedia."),
+        "nobody": ("Not known to MusicBrainz", "Nobody there has this name. It may be written another way in the names of the files."),
+        "together": ("Several artists together", f"MusicBrainz knows them, but not as one: there is no {what} of all of them."),
+        "gone": ("You took it away", "It comes back with: qvideo lookup --again"),
+        "leave": ("You said that nobody is meant", "They are under `leave` in .qvideo/names.yaml, and nothing is looked up about them."),
+    }[why]  # fmt: skip
+
+
+def missing_by_reason(all: Iterable[lookup.Missing], what: str) -> list[dict[str, Any]]:
+    """Those without a `photo`, or without a `text`, in groups: `why`, `title`, `about`, and their `names`."""
+    groups: dict[str, list[str]] = {}
+    for one in all:
+        if why := getattr(one, what):
+            groups.setdefault(why, []).append(one.name)
+    said = []
+    for why in sorted(groups, key=lookup.WHY.index):
+        title, about = why_missing(why, what)
+        said.append({"why": why, "title": title, "about": about, "names": groups[why]})
+    return said
+
+
+def missing(all: Sequence[lookup.Missing], vault: Vault) -> str:
+    """The whole list, for the command."""
+    lines = []
+    for what in ("photo", "text"):
+        groups = missing_by_reason(all, what)
+        lines += ["", f"{_have_none(sum(len(one['names']) for one in groups), what, vault.purpose)}:"] if groups else []  # fmt: skip
+        for one in groups:
+            lines += ["", f"  {one['title']}: {len(one['names']):,}", f"  {one['about']}", ""]
+            lines += textwrap.wrap(" · ".join(one["names"]), 100, initial_indent="    ", subsequent_indent="    ", break_long_words=False, break_on_hyphens=False)  # fmt: skip
+    return "\n".join(lines[1:]) or "Every artist here has a photo and a text."
+
+
+def described(report: describe.Report) -> list[str]:
+    """What was written about the artists, and which of these files cannot be read."""
+    lines = [f"{count(report.written, ('about.md file', 'about.md files'))} written."] if report.written else []  # fmt: skip
+    return lines + [f"{path} was left as it is: {why}." for path, why in report.failed]
+
+
+def candidates(one: Wanted, said: dict[str, Any]) -> str:
+    """Someone here, and who it could be."""
+    lines = [f"{one.name} ({', '.join(one.songs)})" if one.songs else one.name]
+    for number, it in enumerate(said["candidates"], start=1):
+        lines.append(f"  {number}  {' · '.join([it['name'], *_candidate(it)])}")
+        lines.append(f"     {lookup.page_of(it['id'])}")
+    return "\n".join(lines)
+
+
+def _candidate(it: dict[str, Any]) -> list[str]:
+    """What is known of someone it could be."""
+    where = ", ".join(dict.fromkeys(one for one in (it.get("from"), it.get("area")) if one))
+    years = f"{it.get('began', '')}–{it.get('ended', '')}".strip("–")
+    albums = it.get("albums", [])
+    some = ", ".join(albums[:4]) + (" ..." if len(albums) > 4 else "")
+    return [one for one in (it.get("about"), it.get("type"), where, years, some) if one]

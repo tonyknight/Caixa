@@ -24,6 +24,7 @@ from qvideo import (
     answers,
     arrivals,
     config,
+    describe,
     follow,
     index,
     naming,
@@ -89,6 +90,7 @@ class Result:
     needed: int = 0  # bytes of room that this takes
     free: int = 0
     playlists: playlists.Report = field(default_factory=playlists.Report)
+    texts: describe.Report = field(default_factory=describe.Report)
 
     def of(self, outcome: str) -> list[Outcome]:
         return [one for one in self.outcomes if one.outcome == outcome]
@@ -130,6 +132,8 @@ def take_in(
             Path(source), workers, progress, cancelled, changes.videos, changes.whole, before
         )
         result.playlists = playlists.keep(vault)  # (what one lacked may be there now)
+        with Workers(workers) as pool:
+            result.texts = describe.follow(vault, pool)
         return result
 
 

@@ -18,6 +18,7 @@ from qvideo.lock import Lock
 
 FOLDER = ".qvideo"
 PLAYLISTS = "Playlists"
+MARK = 16  # characters of a fingerprint: enough to name a video, and its still
 
 # What another program leaves in a folder that it keeps, and what the program is called.
 KEPT_BY = {

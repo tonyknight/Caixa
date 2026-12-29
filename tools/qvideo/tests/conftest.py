@@ -4,15 +4,26 @@ from __future__ import annotations
 
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+
+from qvideo.lookup import asking
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from video_family import Family, available, build  # noqa: E402  (needs the path above)
+
+
+@pytest.fixture(autouse=True)
+def nobody_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test asks the real sources: for all but those that have made-up ones, they are gone."""
+    gone = {name: replace(one, address="http://127.0.0.1:9/", pace=0) for name, one in asking.SOURCES.items()}  # fmt: skip
+    monkeypatch.setattr(asking, "SOURCES", gone)
+    monkeypatch.setattr(asking, "WAIT", 0.0)
 
 
 @pytest.fixture(scope="session")

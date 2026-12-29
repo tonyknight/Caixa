@@ -21,20 +21,21 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from qvideo import pages
+from qvideo import about, pages
 from qvideo.files import write_text
+from qvideo.lookup.matching import page
 from qvideo.pages import VERSION, call
-from qvideo.vault import Vault
+from qvideo.vault import MARK, Vault
 from qvideo.words import words
 
 VIDEOS = 5000  # videos in a piece of the index
 DETAILS = 100  # in a piece of everything else
-MARK = 16  # characters of the fingerprint: enough to name a video, and its still
 SHOWN = "missing_since IS NULL"
 ROLES = ("artist", "guest")  # in the index as id * 2 + role
 KINDS = (None, "person", "subject")
 PLAYS = ("no", "some", "yes")
 STILLS = 4  # of a year
+TOGETHER = 25  # artists in a piece of what about.md files say
 
 
 def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
@@ -50,8 +51,9 @@ def write(vault: Vault, changed: Iterable[int] | None = None) -> int:
 def _write(vault: Vault, ids: set[int] | None) -> int:
     data, database = vault.page / "data", vault.database
     before, marks = _marks(vault)
+    known, written = _known(vault)
     names, tags = call(_names(database)), call(_tags(database))
-    written = write_text(data / "names.js", names) + write_text(data / "tags.js", tags)
+    written += write_text(data / "names.js", names) + write_text(data / "tags.js", tags)
     pieces: list[tuple[int, str]] = []
     beside: list[tuple[int, str]] = []
     count, seconds = 0, 0.0
@@ -77,6 +79,7 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds), "years": _years(database),
         "names": _mark(names), "tags": _mark(tags), "videos": pieces, "listening": beside, "playlists": _mark(lists), "details": DETAILS,
+        "about": known, "together": TOGETHER, "template": about.shown(vault.folder),
     }  # fmt: skip
     written += write_text(data / "manifest.js", call(manifest))
     written += pages.write_vault(vault, count)
@@ -179,6 +182,32 @@ def _each(
     return sum(_put(folder / f"{number}.js", make(vault.database, number)) for number in numbers)
 
 
+# --- what is known of the artists ----------------------------------------------------------------------
+
+
+def _known(vault: Vault) -> tuple[list[tuple[int, str]], int]:
+    """What the `about.md` files say, in pieces of 25 artists: which there are, with their marks; and how many files were
+    written. A piece is made anew only when one of its files is another than the last time."""
+    folder, before = vault.page / "data" / "about", dict(_manifest(vault).get("about", ()))
+    rows = vault.database.execute("SELECT name_id, file_sha256, fields, body, notes FROM cx_about ORDER BY 1").fetchall()  # fmt: skip
+    pieces, written = [], 0
+    for number, some in groupby(rows, key=lambda row: row[0] // TOGETHER):
+        of = list(some)
+        mark, path = (
+            _mark(repr([(about.RENDERED, *row[:2]) for row in of])),
+            folder / f"{number}.js",
+        )
+        pieces.append((number, mark))
+        if before.get(number) != mark or not path.exists():
+            said = {
+                one: {"fields": json.loads(fields), "text": about.as_html(body), "notes": about.as_html(notes)}
+                for one, _, fields, body, notes in of
+            }  # fmt: skip
+            written += write_text(path, call(said))
+    _tidy(folder, {number for number, _ in pieces})
+    return pieces, written
+
+
 # --- everyone, the tags, the years -------------------------------------------------------------------
 
 
@@ -200,7 +229,7 @@ def _names(database: sqlite3.Connection) -> dict[str, Any]:
         "sort": "\n".join("" if sort == name else sort for _, name, sort, _ in rows),
         "videos": [videos.get(one, 0) for one, *_ in rows],
         "rank": _ranks(sort for _, _, sort, _ in rows),
-        "links": {one: link.splitlines() for one, *_, link in rows if link},
+        "links": {one: some for one, *_, link in rows if (some := _elsewhere(link))},
         "pictures": dict(
             database.execute(
                 "SELECT name_id, picture FROM cx_portrait WHERE picture IS NOT NULL ORDER BY 1"
@@ -208,6 +237,11 @@ def _names(database: sqlite3.Connection) -> dict[str, Any]:
         ),
         "stands": _stands(database, "cx_credit", "name_id", "role"),
     }
+
+
+def _elsewhere(link: str | None) -> list[str]:
+    """The pages about an artist that the owner named, but for those that only say who is meant."""
+    return [one for one in (link or "").splitlines() if not any(page(one))]
 
 
 def _tags(database: sqlite3.Connection) -> dict[str, Any]:

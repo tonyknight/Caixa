@@ -411,6 +411,18 @@
       return by(Uint32Array.from({ length: count }, (_, place) => place).filter((place) => kinds[place] === kind), rank, count);
     }
 
+    /** What `about.md` says of an artist, or a promise of it; nothing without one. */
+    known(name) {
+      const id = this.names.ids[name];
+      const piece = Math.floor(id / this.said.together);
+      this.read ??= new Map(this.said.about);
+      const mark = this.read.get(piece);
+      if (typeof mark !== "string") return mark instanceof Promise ? mark.then((all) => all[id]) : mark?.[id];
+      const coming = qvideo.load(`${this.base}.qvideo/page/data/about/${piece}.js?${mark}`);
+      this.read.set(piece, coming);
+      return coming.then((all) => (this.read.set(piece, all), all[id]));
+    }
+
     /** An artist's picture; without one, a still of theirs, or their letters. */
     portrait(name, more = "") {
       const own = this.names.pictures.get(name);

@@ -15,6 +15,7 @@ from qvideo import (
     answers,
     arrivals,
     called,
+    describe,
     follow,
     index,
     metadata,
@@ -57,6 +58,7 @@ class Report:
     left: list[tuple[str, str]] = field(default_factory=list)  # and why
     failed: list[tuple[str, str]] = field(default_factory=list)
     playlists: playlists.Report = field(default_factory=playlists.Report)
+    texts: describe.Report = field(default_factory=describe.Report)
     stopped: bool = False
     log: Path | None = None
 
@@ -71,6 +73,7 @@ class Report:
             or self.missing
             or self.found_again
             or self.playlists
+            or self.texts.written
         )
 
 
@@ -107,10 +110,12 @@ def scan(
     """Find what is new, changed, moved, gone or back again in a vault's folder."""
     followed = follow.follow(vault)
     with index.keeping(vault) as changes:
-        report = _Scan(vault, changes.videos).run(
-            workers, progress, cancelled, settle=changes.whole or followed
-        )
+        scanning = _Scan(vault, changes.videos)
+        report = scanning.run(workers, progress, cancelled, settle=changes.whole or followed)
         report.playlists = playlists.keep(vault)
+        if not report.stopped:
+            with Workers(workers) as pool:
+                report.texts = describe.follow(vault, pool, scanning.abouts)
         return report
 
 
@@ -140,6 +145,7 @@ class _Scan:
         before: Arrivals | None = None,
     ) -> None:
         self.only_marked, self.before = only_marked, before
+        self.abouts: list[Path] = []  # the texts about someone that it came by
         self.imports: dict[str, int] = {}  # those of the database there was, by their number
         self.vault, self.root, self.database, self.changed = (
             vault,
@@ -189,6 +195,7 @@ class _Scan:
         self.log = Log(self.vault.logs, "scan" if self.before is None else "rebuild")
         found = sources.look(self.root)
         self._be_sure(found)
+        self.abouts = found.abouts
         if self.only_marked:
             marked = set(follow.marked(self.vault))
             found.files = [one for one in found.files if self._stored(one.path) in marked]
