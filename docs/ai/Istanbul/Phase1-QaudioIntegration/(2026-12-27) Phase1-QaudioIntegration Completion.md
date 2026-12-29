@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - Phase1-QaudioIntegration
-last_reviewed: 2026-12-27
+last_reviewed: 2026-12-29
 status: complete
 origin_branch: working
 execute_branch: claude/keen-mccarthy-3g8e6b
@@ -30,6 +30,30 @@ moment it is drawn. It passed when run again by itself, is older than this proje
 
 **Not tried:** anything on a Mac, in Safari or Firefox, with a real vault, or with the real sources from within a box. The
 testing guide leads through that.
+
+---
+
+## Since then
+
+Closed on 2026-12-29. The maintainer brought a real vault into a box. What came of it:
+
+- The dashboard has one card for all audio, with a graph of its years, and audio is part of *Across the years* and of the years at the top.
+- A drawing of the pages that fails says why, and what waits is kept.
+- The contacts file is kept in the box, so the pages can be drawn when the one outside is gone.
+- Both faults that were left in the backlog are fixed.
+
+**Not yet tried by the maintainer, as far as this report knows:** Safari and Firefox.
+
+The checks on 2026-12-29, in the development container:
+
+| | Passed | Failed |
+| --- | --- | --- |
+| Caixa's whole Python suite | 4,309 (75 skipped) | 4 |
+| The window and the pages, in Chromium | 467 | 1, which ran out of time beside other work, and passed three times by itself |
+| qaudio, Python | 710 | 0 |
+| qaudio's page, in Node and Chromium | 202 | 0 |
+
+The four are the same as before: they need text recognition that the container does not have, or compare two builds of a PDF byte for byte.
 
 ---
 
@@ -126,6 +150,41 @@ testing guide leads through that.
 - **Errors:** A test of the window did not know that texts may end in .audio, or that the lead of an undo depends on the importer: put right. Found and left in the backlog: the page of Chattr can miss the last lines of a conversion (a race of a moment, older than this project).
 - **Verify:** The project verify command, 2026-12-27: Python 4,247 passed and 5 failed, of which four fail without this project too, and one is the race above, which passed when run again by itself. The window and the pages: 464 passed. The pages of qaudio: none failed. Types: no new errors.
 
+### 20261228-01-audio-across-the-years-in-one-card — Audio across the years, in one card
+
+- **Outcome:** The dashboard has one card, Audio, for all vaults, with a graph of its years, and Across the years has audio as one source in a red of its own (Nord 11; the colour before could not be told from that of Facebook). The card leads to the vault, or to all of them when there are several. The years of the whole box now begin with its oldest song.
+- **Files:** `qaudio.commands.About.months`, `caixa/audio/pages.py` (`sources`), Chattr's `index.html`, their tests, Collector.md, the guide for other programs, D2 and D16 of the Requirements, the testing guide.
+- **Errors:** None.
+- **Verify:** `test_audio_*.py`, the dashboard, social, photo and people tests (96), Chattr's page tests (248), qaudio's `test_commands.py` and `test_documents.py` (28) and `e2e-audio.test.ts` (10) passed; 100,000 songs in five vaults: the first drawing takes 4.0 s; mypy as before; looked at by day and by night, with one vault and with two.
+
+### 20261228-02-changes-to-people-cannot-be-put-on-the-pages-and — Changes to people cannot be put on the pages, and nothing says why
+
+- **Outcome:** Whatever is wrong with the audio, the changes to people are drawn; with a qaudio older than Caixa's the card Audio has no graph. When an update does not work, the bar on the box's page and the line at the foot say why. `caixa doctor` names a tool that is not the one of this Caixa, and the command that puts it right.
+- **Files:** `caixa/audio/pages.py`, `caixa/audio/find.py`, `caixa/service.py` (`pages.pending` has `failed`), `caixa/requirements.py`, Chattr's `index.js`, their tests, Collector.md.
+- **Errors:** Found on the way, and older than this project: when a job ended while the page was asking for the list of jobs, the late answer brought it back, and the bar stayed at Redrawing the pages until the page was loaded again. Put right here, as the bar could not say why an update had failed.
+- **Verify:** The maintainer's steps replayed with the qaudio of the day before: failed as reported before, drawn now. The audio, dashboard, people, doctor, photo and social tests (178), Chattr's page tests (248), and `box-scripts`, `e2e-categories`, `e2e-people`, `e2e-audio` and `e2e-big` (33) passed; mypy as before; a failed update looked at in the browser. Which cause it was on the maintainer's computer is still to be heard.
+
+### 20261228-03-the-contacts-file-outside-the-box-is-needed-for — The contacts file outside the box is needed for every drawing of the pages
+
+- **Outcome:** The contacts file chosen in Settings is read once, when it is chosen, and the names, phone numbers and email addresses are kept in the box (`.caixa/contacts.sqlite`). Imports, drawings and Settings use those: the file can be moved or deleted. While it is still where it was, an import reads a newer version of it. A box made before keeps what its file says when it is opened; if the file is gone by then, everything goes on with the names the box has, and Settings and the next import say to choose the file again. An undo and a reset leave what is kept; emptying the setting takes it out.
+- **Files:** `caixa/contacts.py` (new), `caixa/settings.py`, `caixa/collectors/chattr.py`, `caixa/service.py`, Chattr's `people.py` (`Contacts.cards`), the texts of Settings in English and Chinese, their tests, Collector.md.
+- **Errors:** None. Found by the whole suite and not of this ticket: qfoto's and qaudio's files.py differ since d36abc4 (in the backlog).
+- **Verify:** The report replayed with a made-up family: a contacts file chosen, an import, the file deleted, a rename, an update. Before: the very message reported, and Settings refused to save; now it is drawn and saved. `tests/test_contacts_setting.py` 14 passed, the Settings page and browser tests 45, mypy as before (41). Whole suite: 4,260 passed, 8 failed: four older scan and PDF tests that fail in this container without the change, three tests of the serve commands that ran out of time under load and pass alone, and the one now in the backlog.
+
+### 20261229-01-qfoto-s-files-py-and-qaudio-s-are-no-longer-the — qfoto's files.py and qaudio's are no longer the same
+
+- **Outcome:** The files that qfoto and qaudio share are the same again: sizes are put into words in files.py in both.
+- **Files:** tools/qaudio: files.py, interview.py
+- **Errors:** None.
+- **Verify:** test_shared_with_qfoto passes, and so do the 693 tests of qaudio. Caixa's whole suite: 4,292 pass; 4 fail that need OCR tools and failed before.
+
+### 20261229-02-the-years-total-counts-audio-kept-so-by-a-test — The Years total counts audio: kept so by a test
+
+- **Outcome:** The years at the top of the dashboard count audio already, since 20261228-01. A test holds that now, and D16 says so.
+- **Files:** `tests/test_audio_pages.py`, Requirements D16
+- **Errors:** None.
+- **Verify:** `tests/test_audio*.py`: 70 passed. A made-up box: 1 year (2024) with messages only, 49 years (1976 to 2024) with a vault of songs.
+
 ---
 
 ## Errors and deviations
@@ -143,13 +202,21 @@ testing guide leads through that.
 - **20261227-11-looking-up-beside-the-other-jobs**: The list of methods in test_worker_protocol.py lacked those of tickets 3 and 6: put right. Found and left in the backlog: a failed job of the photos is announced in the words of another.
 - **20261227-12-every-mode-end-to-end**: The buttons in Settings showed the name of the vault twice over: now it is only read aloud.
 - **20261227-13-documentation-testing-guide-and-completion-report**: A test of the window did not know that texts may end in .audio, or that the lead of an undo depends on the importer: put right. Found and left in the backlog: the page of Chattr can miss the last lines of a conversion (a race of a moment, older than this project).
+- **20261228-01-audio-across-the-years-in-one-card**: None.
+- **20261228-02-changes-to-people-cannot-be-put-on-the-pages-and**: Found on the way, and older than this project: when a job ended while the page was asking for the list of jobs, the late answer brought it back, and the bar stayed at Redrawing the pages until the page was loaded again. Put right here, as the bar could not say why an update had failed.
+- **20261228-03-the-contacts-file-outside-the-box-is-needed-for**: None. Found by the whole suite and not of this ticket: qfoto's and qaudio's files.py differ since d36abc4 (in the backlog).
+- **20261229-01-qfoto-s-files-py-and-qaudio-s-are-no-longer-the**: None.
+- **20261229-02-the-years-total-counts-audio-kept-so-by-a-test**: None.
 
 ---
 
 ## Bugs found
 
-- **Phase1-QaudioIntegration-20261227-11-b1** (open, low): A failed or stopped job of the photos is announced as Updating the pages failed
-- **Phase1-QaudioIntegration-20261227-13-b1** (open, low): Chattr's own page can miss the last lines of a conversion
+- **Phase1-QaudioIntegration-20261227-11-b1** (fixed, low): A failed or stopped job of the photos is announced as Updating the pages failed — ticket 20261227-11-looking-up-beside-the-other-jobs
+- **Phase1-QaudioIntegration-20261227-13-b1** (fixed, low): Chattr's own page can miss the last lines of a conversion — ticket 20261227-13-documentation-testing-guide-and-completion-report
+- **Phase1-QaudioIntegration-b1** (fixed, high): Changes to people cannot be put on the pages, and nothing says why — ticket 20261228-02-changes-to-people-cannot-be-put-on-the-pages-and
+- **Phase1-QaudioIntegration-b2** (fixed, high): The contacts file outside the box is needed for every drawing of the pages — ticket 20261228-03-the-contacts-file-outside-the-box-is-needed-for
+- **Phase1-QaudioIntegration-b3** (fixed, low): qfoto's files.py and qaudio's are no longer the same — ticket 20261229-01-qfoto-s-files-py-and-qaudio-s-are-no-longer-the
 
 ---
 
@@ -254,6 +321,36 @@ ticket below by hand.
 - Try: The completion report
 - Try: The project's verify command passes
 
+### 20261228-01-audio-across-the-years-in-one-card — Audio across the years, in one card
+
+- Try: *Across the years* has audio as one source, with a colour that can be told from the others
+- Try: The dashboard has one card, *Audio*, with a graph of its years, for all vaults of whatever type
+- Try: The card leads to the player: to the vault when there is one, to all of them when there are several
+- Try: A song or an episode without a date is counted, and is in no year
+
+### 20261228-02-changes-to-people-cannot-be-put-on-the-pages-and — Changes to people cannot be put on the pages, and nothing says why
+
+- Try: Changes to people are drawn whatever is wrong with the audio, and with a qaudio older than Caixa's
+- Try: When an update does not work, the bar on the box's page says why, until one works or something else is changed
+- Try: `caixa doctor` names a tool that is not the one that came with this Caixa, and the command that puts it right
+
+### 20261228-03-the-contacts-file-outside-the-box-is-needed-for — The contacts file outside the box is needed for every drawing of the pages
+
+- Try: A contacts file is read when it is chosen; with the file deleted, imports still name people from it, changes to people are drawn, and Settings saves
+- Try: In a box whose file was gone before anything was kept, changes are drawn, imports run, everyone keeps their name, and Settings and the import say what to do
+- Try: A box made before keeps what its file says when it is opened, if the file is there
+- Try: Only names, phone numbers and email addresses are kept; an undo and a reset leave them, and emptying the setting takes them out
+
+### 20261229-01-qfoto-s-files-py-and-qaudio-s-are-no-longer-the — qfoto's files.py and qaudio's are no longer the same
+
+- Try: `tests/test_shared_with_qfoto.py` passes for every file.
+- Try: qaudio's questions say sizes as before.
+
+### 20261229-02-the-years-total-counts-audio-kept-so-by-a-test — The Years total counts audio: kept so by a test
+
+- Try: With audio in the box, the years at the top of the dashboard begin with its oldest recording.
+- Try: A test fails if that ever changes.
+
 ---
 
 ## Backlog
@@ -263,5 +360,3 @@ ticket below by hand.
 - Joining vaults, or merging the playlists, stars and plays of two copies of one vault.
 - Taking over plays from Apple Music in Caixa's window. `qaudio history` does it, on a vault in a box too.
 - Use from other devices, or by other people.
-
-
