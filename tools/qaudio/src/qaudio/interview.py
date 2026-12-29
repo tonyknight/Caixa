@@ -13,6 +13,7 @@ from typing import Sequence
 from qaudio import cli, importer, library, pages, purposes, reading, telling
 from qaudio import source as sources
 from qaudio.errors import QaudioError
+from qaudio.files import size_in_words
 from qaudio.parallel import Workers
 from qaudio.vault import FOLDER, Vault, vaults_in
 
@@ -275,7 +276,7 @@ def _about(root: Path) -> tuple[Vault, int]:
 
 
 def _counted(audio: _Audio) -> str:
-    said = f"{telling.count(audio.files)}, {_size(audio.size)}"
+    said = f"{telling.count(audio.files)}, {size_in_words(audio.size)}"
     if audio.failed:
         said += f"\n          {telling.count(audio.failed, ('folder', 'folders'))} in it cannot be opened, and is left out"
     return said
@@ -300,17 +301,9 @@ def _room(root: Path, audio: _Audio) -> None:
     while not place.exists():
         place = place.parent
     free = shutil.disk_usage(place).free
-    print(f"  Room:   {_size(audio.size)} needed, {_size(free)} free")
+    print(f"  Room:   {size_in_words(audio.size)} needed, {size_in_words(free)} free")
     if audio.size > free:
         print("          That may not be enough.")
-
-
-def _size(size: float) -> str:
-    for unit in ("bytes", "KB", "MB"):
-        if size < 1000:
-            return f"{size:.0f} {unit}"
-        size /= 1000
-    return f"{size:,.1f} GB"
 
 
 def _try(root: Path, source: Path, purpose: str, move: bool) -> None:

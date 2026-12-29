@@ -104,7 +104,7 @@ Reported by the maintainer on 2026-12-28, and the cause of Phase1-QaudioIntegrat
 
 ## Phase1-QaudioIntegration-b3: qfoto's files.py and qaudio's are no longer the same
 
-- **Status:** scheduled
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-28, Phase1-QaudioIntegration
 - **Fixed by:** Phase1-QaudioIntegration, ticket 20261229-01-qfoto-s-files-py-and-qaudio-s-are-no-longer-the
