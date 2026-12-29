@@ -76,11 +76,11 @@ const BUILD = `
 import sys
 from pathlib import Path
 sys.path.insert(0, "tests")
-import large_vault
+import large_video_vault
 from qvideo import index
 from qvideo.vault import Vault
 for purpose in ("music", "home"):
-    with Vault.open(large_vault.build(Path(sys.argv[1]), purpose, 400, 1)) as vault:
+    with Vault.open(large_video_vault.build(Path(sys.argv[1]), purpose, 400, 1)) as vault:
         index.VIDEOS = 150  # (several pieces)
         index.write(vault)
 `;

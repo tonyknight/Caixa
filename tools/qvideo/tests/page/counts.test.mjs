@@ -39,10 +39,10 @@ const MAKE = `
 import json, sys
 from pathlib import Path
 sys.path.insert(0, "tests")
-import large_vault
+import large_video_vault
 from qvideo import index
 from qvideo.vault import Vault
-with Vault.open(large_vault.build(Path(sys.argv[1]), sys.argv[2], 900)) as vault:
+with Vault.open(large_video_vault.build(Path(sys.argv[1]), sys.argv[2], 900)) as vault:
     index.write(vault)
     ask = vault.database.execute
     one = lambda sql: (ask(sql).fetchone() or [None])[0]

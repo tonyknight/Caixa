@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from made_up_sources import MadeUp, picture
-from test_index import read as piece
-from test_lookup import LANTERNS, NEW, SALT, made, run  # noqa: F401  (a fixture)
+from made_up_video_sources import MadeUp, picture
+from inside_vaults import read as piece
+from looked_up import LANTERN, NEW, SALT, SHOT, known, made, mark, root, run, source  # noqa: F401  (fixtures)
 from video_family import film
 from video_family import picture as coloured
 
@@ -20,36 +19,15 @@ from qvideo.importer import take_in
 from qvideo.lookup import LookingUp, found, missing
 from qvideo.vault import Vault
 
-SHOT = "Lanterns 1975.jpg"
-LANTERN = "The Paper Lanterns"
 SAND, MOSS = coloured((200, 180, 140)), coloured((90, 120, 80))
 
 
-def mark(content: bytes) -> str:
-    return hashlib.sha256(content).hexdigest()[:16]
 
 
-@pytest.fixture
-def known(made: MadeUp) -> MadeUp:  # noqa: F811
-    """The Paper Lanterns with a text and a picture."""
-    made.entities["Q11"]["claims"] = {"P18": [SHOT]}
-    made.pictures[SHOT] = {"Artist": "Inês Lobo", "LicenseShortName": "CC BY-SA 3.0"}
-    made.artists[LANTERNS].more |= {"type": "Group", "area": {"name": "Portugal"}}
-    return made
 
 
-@pytest.fixture
-def source(tmp_path: Path) -> Path:
-    """Two artists: one is found, one is not."""
-    for look, name in enumerate(("[The Paper Lanterns] [Night Ferry] [1981]", "[Olle Brandt] [Rope]")):  # fmt: skip
-        film(tmp_path / "from" / f"{name}.mp4", "avc", look, 1)
-    return tmp_path / "from"
 
 
-@pytest.fixture
-def root(tmp_path: Path, known: MadeUp, source: Path) -> Path:
-    assert run("import", source, "--to", tmp_path / "v", *NEW) == 0
-    return tmp_path / "v"
 
 
 def rows(root: Path) -> list[tuple[Any, ...]]:

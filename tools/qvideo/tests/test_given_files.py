@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import video_family
-from test_importer import contents
+from inside_vaults import contents
 
 from qvideo import commands
 from qvideo.errors import QvideoError

@@ -9,7 +9,7 @@ import pytest
 
 from qvideo import about, facts
 from qvideo.errors import QvideoError
-from made_up_sources import number
+from made_up_video_sources import number
 
 LANTERNS = number(1, 1)
 SAID: dict[str, Any] = {

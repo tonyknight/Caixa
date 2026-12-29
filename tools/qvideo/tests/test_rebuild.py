@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_importer import contents, rows
+from inside_vaults import contents, rows
 from video_family import Family
 
 from qvideo import answers, cli, importer, listening, loudness, scan, stills

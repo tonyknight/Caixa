@@ -17,6 +17,7 @@ It assumes Caixa is installed (see [Installation](../../README.md#installation))
 - [Facebook and Instagram posts](#facebook-and-instagram-posts)
 - [Photos and videos](#photos-and-videos)
 - [Music and spoken word](#music-and-spoken-word)
+- [Music videos and home videos](#music-videos-and-home-videos)
 - [Naming the people](#naming-the-people)
 - [Where the data is stored](#where-the-data-is-stored)
 - [How the input is transformed](#how-the-input-is-transformed)
@@ -924,9 +925,10 @@ Caixa running (and not read-only).
 
 ## Photos and videos
 
-The `photos` collector brings in the photos and videos you took or keep. They live in the box's folder
+The `photos` collector brings in a folder of photos and videos, as a phone or a camera fills it. The photos live in the box's folder
 `Photos/`, filed by the date they were taken, with a gallery that opens from the folder with nothing
-running. The work is [qfoto](../../tools/qfoto/)'s, an open tool of its own that comes with Caixa; what it
+running. **The videos go to the [home videos](#music-videos-and-home-videos),** in `Video/`; the preview and the summary name both, and one
+undo takes both out. The short clip of a Live Photo is no video: it stays with its photo. The work is [qfoto](../../tools/qfoto/)'s, an open tool of its own that comes with Caixa; what it
 reads and how it files is in [its own documentation](../../tools/qfoto/README.md).
 
 Photos need **exiftool** (`brew install exiftool`, `apt install libimage-exiftool-perl`). Without it the
@@ -939,11 +941,12 @@ tags are). Every folder inside it is looked through.
 ```bash
 caixa import photos ~/Pictures/Holidays --preview   # what would come in; nothing is written
 caixa import photos ~/Pictures/Holidays
+caixa import photos ~/Pictures/Holidays -o videos_into="Home Videos"   # which of the home videos, when the box has several
 ```
 
 | | |
 | --- | --- |
-| Copied | Each photo is copied and its copy checked byte for byte. Your folder is not touched. |
+| Copied | Each photo and video is copied and its copy checked byte for byte. Your folder is not touched. |
 | Moved, when you ask | *Move the photos into the box* (`-o move=true`) deletes each original once its copy is checked. The box then has the only copy, so **such an import cannot be undone**. HEIC, RAW and TIFF originals always stay. |
 | HEIC, RAW and TIFF | come in as JPEG, which everything opens |
 | Without a date | `Photos/Undated/`, under their own names |
@@ -954,7 +957,13 @@ albums, faces and maps with it, each file checked. That is for a box without pho
 already, the library's photos come in like those of any folder, and its albums do not: the preview says so.
 **So bring in the library first, and folders after it.** If the box's disk has too little room for a copy, the preview says how much it
 needs and how much is free. *Move the photos into the box* needs none when both are on the same disk, as the folder itself
-moves; the box then has the only copy.
+moves; the box then has the only copy. Its videos then go on to the home videos, and an album that has some gets a playlist of its name there.
+
+**Videos that are among the photos from before.** A box that is older than its place for videos has them in `Photos/`. In Settings, under
+*Photos*, **Move the videos to Video** says first what would happen: how many and how much, which albums have some, and how many clips of
+Live Photos stay. Then each video moves to the home videos, checked by its fingerprint, with its date, people, keywords, caption and place; each album
+keeps its photos, and its videos become a playlist of its name. On one disk this needs no room. It can be stopped at any
+moment and goes on from there; at every moment each video is in one of the two places. **It cannot be undone.** From then on new videos go to `Video/` by themselves.
 
 **The gallery.** *Photos* in the left bar, or `Photos/index.html`. From the folder you can browse, search, look at
 the map and open any photo. With `caixa serve` you can also make and change albums and smart albums. *&lsaquo; Your box*
@@ -1049,6 +1058,52 @@ stop it meanwhile. What it found stays, and the next time goes on from there.
 gave stars since, Caixa says so first, as they go too. *Starting a box again* leaves `Audio/` alone; to take a vault out, move its
 folder out of the box yourself.
 
+## Music videos and home videos
+
+The `video` collector brings in videos. They live in the box's folder `Video/`, in **vaults**: a folder for each, with a name and a
+purpose. The work is [qvideo](../../tools/qvideo/)'s, an open tool of its own that comes with Caixa; how it reads names and files videos is in
+[its own documentation](../../tools/qvideo/README.md). Every file stays as it is, and keeps its name.
+
+| Purpose | How they are ordered | Who is in them |
+| --- | --- | --- |
+| **Music videos** (`entertainment`) | by artist: `[Artist] [Title] [Year].mp4` | Artists, which are grouped as songs are. **Nobody becomes an identity.** |
+| **Home videos** (`home`) | by year and day: `(2023-07-04) 18-30-05 [Ana Silva].mp4` | The names in the brackets, round or square, and those written in the file: they are identities of the box |
+
+Choose a folder. As with audio, Caixa looks at it first, and then asks only what it has to know: a qvideo vault comes in whole, with its playlists, stars,
+tags and pictures; a folder with several vaults brings each of them; of any other folder you say whether they are music videos or home
+videos, and into which vault they go.
+
+```bash
+caixa import video ~/Video/"Music Videos" --preview                          # what is in it, and the room it takes
+caixa import video ~/Video/"Music Videos"                                    # a vault, whole
+caixa import video ~/Movies/Clips -o into=new:entertainment -o name="Music Videos"   # a plain folder, as a new vault
+caixa import video ~/Movies/Home -o into=new:home -o name="Home Videos"
+caixa import video ~/Movies/2024 -o into="in:Home Videos"                    # or into one that the box has
+```
+
+Copying, moving, a vault that the box has already and a name that is taken go as with [audio](#music-and-spoken-word).
+
+**The page.** *Video* in the left bar has an entry for each vault; one page plays them all, `Video/index.html`. From the folder you can browse,
+search and watch. With `caixa serve` your stars, playlists, answers and the place where you stopped are kept in the vault too; with `--read-only`
+nothing is. A kind that browsers do not play, such as an old `.avi`, opens in the computer's own player when served.
+
+**Who is in the home videos.** As with photos:
+
+- A name the box knows is that identity's, with one page for messages, documents, photos and videos.
+- A name that only stands in brackets may be a person, or a place or a subject. It is asked about once, in **Names to match**: this person, a new
+  person, or a subject. What you say there or on the page of the videos holds in both. A name that the file itself has as a person needs no question.
+- Renaming, merging and removing work as for anyone. **Nothing is written into a video, and no file gets another name.**
+
+**On an identity's page** are the latest videos of them, and one entry for each day with videos, which leads to that day. An artist of music videos who is in your audio too
+has a link from one to the other.
+
+**On the dashboard** all your videos are one card, *Video*, with a graph of their years. The find box finds artists, videos, people, subjects and days.
+
+**Looking after them**, in Settings, under *Video*: **Scan**, **Rebuild the database** and, for music videos, **Look up artists**, as with audio. Nothing is ever
+looked up about home videos.
+
+**Undo and reset** go as with audio: undoing takes out what the import brought, and *Starting a box again* leaves `Video/` alone.
+
 ## When something does not work
 
 **Read the message first.** When Caixa cannot find anything to import, it says what it opened and
@@ -1079,7 +1134,7 @@ caixa doctor --box ~/Our\ Box                             # and the box, its rec
 caixa doctor --collector voicemail --source ~/Desktop/"iPhone Voicemail.zip"   # and why a source will not import
 ```
 
-The report lists Caixa's version, Python and your system, whether Chattr, qfoto and qaudio are the ones
+The report lists Caixa's version, Python and your system, whether Chattr, qfoto, qaudio and qvideo are the ones
 that came with this Caixa (and how to put it right when they are not), whether `ffmpeg`, `whisper-cli` and
 `exiftool` are found, whether Caixa's window is running and was installed with it, the open
 box's size, whether a speech model is set and its file is there, the last few imports with their

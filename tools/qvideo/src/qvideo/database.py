@@ -31,7 +31,9 @@ def open_to_work(path: Path) -> sqlite3.Connection:
 
 
 def open_to_look(path: Path) -> sqlite3.Connection:
-    """Open the database to read it, wherever it is, a read-only disk too."""
+    """Open the database to read it, wherever it is, a read-only disk too. An older one is read as what
+    it will be once it is worked on: a copy in memory is brought up to date, and the file stays as it is.
+    """
     address = f"file:{quote(str(path))}?mode=ro"
     database = sqlite3.connect(address, uri=True, check_same_thread=False)
     try:
@@ -39,6 +41,11 @@ def open_to_look(path: Path) -> sqlite3.Connection:
     except sqlite3.OperationalError:  # left in write-ahead mode by a crash, on a read-only disk
         database.close()
         database = sqlite3.connect(address + "&immutable=1", uri=True, check_same_thread=False)
+    if 0 < schema.version_of(database) < schema.VERSION:
+        older, database = database, sqlite3.connect(":memory:", check_same_thread=False)
+        older.backup(database)
+        older.close()
+        schema.migrate(database)
     return database
 
 

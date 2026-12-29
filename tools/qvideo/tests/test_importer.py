@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
 import os
 import shutil
@@ -14,6 +13,7 @@ from typing import Any
 
 import pytest
 import video_family as made
+from inside_vaults import contents, rows
 from video_family import Family
 
 from qvideo import importer, purposes, telling
@@ -28,32 +28,8 @@ PURPOSE = {"music": "entertainment", "home": "home"}
 WHAT = {"music": made.MUSIC, "home": made.HOME}
 
 
-def contents(folder: Path) -> dict[str, str]:
-    """Every file below a folder with its fingerprint and its date, but qvideo's own."""
-    return {
-        path.relative_to(
-            folder
-        ).as_posix(): f"{hashlib.sha256(path.read_bytes()).hexdigest()} {path.stat().st_mtime_ns}"
-        for path in sorted(folder.rglob("*"))
-        if path.is_file() and path.relative_to(folder).parts[0] not in (".qvideo", "index.html")
-    }
 
 
-def rows(vault: Vault) -> list[Any]:
-    """Everything the database says that does not depend on when it was written."""
-    ask = vault.database.execute
-    columns = [name for (name,) in ask("SELECT name FROM pragma_table_info('cx_video')")
-               if name not in ("video_id", "import_id", "added_at", "last_seen_at")]  # fmt: skip
-    return [
-        ask(f"SELECT {', '.join(columns)} FROM cx_video ORDER BY file_path").fetchall(),
-        ask("SELECT file_path, role, position, spelling, name FROM cx_credit JOIN cx_name USING (name_id) JOIN cx_video USING (video_id) ORDER BY 1, 2, 3").fetchall(),
-        ask("SELECT name, sort_name FROM cx_name ORDER BY name_key").fetchall(),
-        ask("SELECT spelling, uses FROM cx_spelling ORDER BY 1").fetchall(),
-        ask("SELECT tag, kind, said_by FROM cx_tag ORDER BY tag_key").fetchall(),
-        ask("SELECT file_path, position, tag, spelling, said_as, category FROM cx_video_tag JOIN cx_tag USING (tag_id) JOIN cx_video USING (video_id) ORDER BY 1, 2").fetchall(),
-        ask("SELECT file_path, field, source_tag FROM cx_value_source JOIN cx_video USING (video_id) ORDER BY 1, 2").fetchall(),
-        ask("SELECT genre FROM cx_genre ORDER BY 1").fetchall(),
-    ]  # fmt: skip
 
 
 def went(result: importer.Result, source: Path) -> dict[str, importer.Outcome]:

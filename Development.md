@@ -108,6 +108,7 @@ sources (mail, PDFs, photos, home videos, Obsidian vaults), **Stage 2** the pers
 | 2026-12-25 | `Istanbul/Phase1-QfotoIntegration`: qfoto's photos become part of a box, and the people in them its identities. 14 tickets on `2026-Istanbul/Phase1-QfotoIntegration` (branched from qfoto's), tested on made-up photos, 50,000 of them for speed; to be tried by the maintainer on the real library of 54,000. |
 | 2026-12-25 | `Istanbul/Phase1QAudio`: music and spoken word get a tool of their own, qaudio, as photos have qfoto. 22 tickets on `2026-Istanbul/Phase1QAudio` (branched from `working`), tested on made-up sounds, 100,000 of them for speed; to be tried by the maintainer on a real library. Its place in a box is a project of its own, later. |
 | 2026-12-27 | `Istanbul/Phase1-QaudioIntegration`: vaults of music and spoken word become part of a box. 13 tickets, planned with the maintainer and built in a day, tested on made-up sounds, 100,000 of them in five vaults for speed; to be tried by the maintainer on a real vault of 700 artists. |
+| 2026-12-29 | `Istanbul/QVideo`: music videos and home videos get a tool of their own, qvideo, and a place in the box, in one project. 34 tickets on `2026-Istanbul/QVideo` (branched from `working`), planned with the maintainer, tested on made-up videos, 100,000 of them in two vaults for speed; to be tried by the maintainer on real videos. |
 
 ---
 
@@ -769,6 +770,41 @@ box's index and found from its find box. Nobody in them becomes an identity.
 - **A second lane shows what the first one took for granted.** Undo, reset and closing had each relied on nothing else running.
 - **A list kept in a test goes stale unseen** when only a ticket's own tests are run. The list of the worker's methods lacked two for five tickets.
 
+## QVideo: music videos and home videos (2026-12-29)
+
+Project files: [`docs/ai/Istanbul/QVideo/`](docs/ai/Istanbul/QVideo/). The tool: [`tools/qvideo/`](tools/qvideo/). In Caixa:
+`caixa/video/`, `caixa/vaults/`, `caixa/photos/videos.py`.
+
+### What we set out to do
+
+Videos are of two kinds that have little in common. A music video belongs to its artist, as a song does. A home video belongs to a day and to
+whoever is in it. One tool holds both, each in vaults of its purpose, and the box takes the second kind as it takes photos: the people in
+them are its identities. Tool and integration were one project this time.
+
+### What was built
+
+- **qvideo**, in the way of qfoto and qaudio: a tool of its own, MIT, with a page that opens from the folder. It reads a file's name as people
+  write it, by brackets, and never renames or converts a file. A tag that nobody has explained is asked about once.
+- **Stills and strips** made when a video comes in, so that a page of 50,000 opens without touching a film.
+- **`caixa/vaults/`**: what audio and video have in common in a box (import, undo, pages, find box, player, Settings) is one piece, and each
+  of them says only what is its own.
+- **The people in home videos as identities,** beside those in photos: one name, asked about once, whichever it was found in first.
+- **Photos and videos part.** An import of a folder sends each to its place, and one undo takes both out. The videos among the photos of an older box move
+  when its owner says so, with all that was known of them. qfoto learned to leave videos, to tell the clip of a Live Photo from a video, and to give videos away.
+
+### What building it taught us
+
+- **Kill it at every step.** Moving the videos of a photo library was ended at 13 points and started again. One of them left the sidecar of a video in
+  both places, which no other test had shown.
+- **What the browser says it plays, it may not.** qvideo's own film of each kind, played in a browser, corrected the table that was written from
+  documentation.
+- **The third of a kind shows what is common.** With photos and audio alone it was not clear which parts of the integration were the same; with
+  video it was plain, and audio now shares most of its code with it.
+- **A rule that nobody checks is broken again.** The tests of all tools run together, and a helper of a name that another tool has too is then the
+  other's. That was known since qaudio, and qvideo did it again, unseen until the whole suite ran at the end. A test says it now.
+- **A name in a bracket is not a person yet.** "Lake House" stands where "Ana Silva" does. Asking once, and keeping the answer for both the videos and the
+  box, was less work for people than any guess.
+
 ## Issues we ran into, and what they taught us
 
 ### InterfaceUpdates
@@ -926,7 +962,9 @@ box's index and found from its find box. Nobody in them becomes an identity.
 - **Audio in the box** (`Istanbul/Phase1-QaudioIntegration`, 2026-12-27) is built and merged into `working` (2026-12-27). How its full run went is in its
   completion report; what to try by hand is in its
   [testing guide](<docs/ai/Istanbul/Phase1-QaudioIntegration/(2026-12-27) Phase1-QaudioIntegration Testing guide.md>).
-- **Not yet tried on real data**: audio in a box; qaudio with real radio shows; photos in a box, and its gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
+- **QVideo** (`Istanbul/QVideo`, 2026-12-29): qvideo and videos in the box are built on `2026-Istanbul/QVideo`. How its full run went is in its
+  completion report; what to try by hand is in its [testing guide](<docs/ai/Istanbul/QVideo/(2026-12-29) QVideo Testing guide.md>).
+- **Not yet tried on real data**: real videos, and artists looked up with the real sources; moving the videos out of a real photo library; qaudio with real radio shows; the photo gallery in Safari and Firefox; Facebook and Instagram posts (the maintainer has the archives); the new pages on the maintainer's real box and in Safari from
   disk; WhatsApp, Instagram, a vCard file, the faster-whisper backend,
   Windows, the Chattr mirror workflow, and parts of PDF documents (Safari's overlay, search by
   meaning, Ask, documents on person pages, with real data).
@@ -949,11 +987,12 @@ Items to plan into future projects. Each names where it came from.
   instructions, using the dry run's preview to compare.
 - Financial transactions from statements and bills, cheques linked to bills (the PDF draft's phase
   7); other document formats, each with its own collector (Phase 1.5 - PDF).
-- For photos in the box, later: Live Photos as one; finding the same picture in both the messages and the photos; days
+- For photos in the box, later: finding the same picture in both the messages and the photos; days
   that show messages and photos together.
 - Obsidian vaults (Stage 1.5).
 - For qfoto, later: writing metadata and deleting from the gallery; the other pages of a multi-page TIFF;
   the page noticing new photos by itself; sharing it on the home network.
+- For qvideo, later: sharing it on the home network; playlists that reach over several vaults; films and series, which it leaves out on purpose.
 - For qaudio, later: changing tags; playlists that
   reach over several vaults; cutting a file that holds several episodes; playing on other devices at home.
 - **Person page redesign**: the calendar at the top is a stopgap (Phase 1.5, `20261123-02`).

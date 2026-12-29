@@ -18,7 +18,7 @@ commands = pytest.importorskip("qvideo.commands")
 
 from qvideo.lookup import asking  # noqa: E402
 
-from video_sources import made_up  # noqa: E402
+import made_up_video_sources as made_up  # noqa: E402
 
 FOLDER = {"into": "new:entertainment", "name": "Music Videos"}
 CLIPS = (
@@ -28,7 +28,7 @@ CLIPS = (
 )
 
 
-class Sources(made_up.MadeUp):  # type: ignore[misc, name-defined]
+class Sources(made_up.MadeUp):
     """MusicBrainz answers only so many questions, and then waits."""
 
     def __init__(self) -> None:

@@ -6,6 +6,7 @@ tests of its other tools, which have a `test_serve.py` too, and another one migh
 
 from __future__ import annotations
 
+import json
 import http.client
 import threading
 from contextlib import contextmanager
@@ -52,3 +53,9 @@ def serving(root: Path, **options: Any) -> Iterator[Client]:
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+def change(client: Client, asked: Any, at: str = "", **headers: str) -> int:
+    said = {"Origin": f"http://{client.host}", "Content_Type": "application/json", "Sec_Fetch_Site": "same-origin"} | headers  # fmt: skip
+    body = asked if isinstance(asked, bytes) else json.dumps(asked).encode()
+    return client.status(f"/{at}.qvideo/changes", method="POST", body=body, **{name: value for name, value in said.items() if value})  # fmt: skip

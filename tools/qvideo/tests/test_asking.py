@@ -9,7 +9,7 @@ from dataclasses import replace
 from typing import Iterator
 
 import pytest
-from made_up_sources import Artist, MadeUp, number
+from made_up_video_sources import Artist, MadeUp, number
 
 from qvideo.lookup.asking import SOURCES, Asker, NoAnswer, Stopped
 

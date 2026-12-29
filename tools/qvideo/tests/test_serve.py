@@ -15,7 +15,7 @@ from typing import Iterator
 from urllib.parse import quote
 
 import pytest
-from made_up_client import Client, serving
+from made_up_video_client import Client, serving
 from video_family import Family, film
 
 from qvideo import cli, importer, index, listening, opening, scan, serve, stills

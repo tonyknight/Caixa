@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from made_up_client import Client, serving
-from test_playlists import made  # noqa: F401  (a fixture)
+from made_up_video_client import change, serving
+from video_lists import made  # noqa: F401  (a fixture)
 
 from qvideo import index, listening, playlists, tags
 from qvideo.changes import Keeper
@@ -334,10 +334,6 @@ def test_a_change_that_is_cut_off_is_made_good(root: Path, keeper: Keeper, monke
 # --- asked by the page ---
 
 
-def change(client: Client, asked: Any, at: str = "", **headers: str) -> int:
-    said = {"Origin": f"http://{client.host}", "Content_Type": "application/json", "Sec_Fetch_Site": "same-origin"} | headers  # fmt: skip
-    body = asked if isinstance(asked, bytes) else json.dumps(asked).encode()
-    return client.status(f"/{at}.qvideo/changes", method="POST", body=body, **{name: value for name, value in said.items() if value})  # fmt: skip
 
 
 def test_only_the_player_itself_changes_anything(root: Path) -> None:

@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from made_up_client import serving
-from made_up_sources import MadeUp
+from made_up_video_client import serving
+from made_up_video_sources import MadeUp
 from PIL import Image
-from test_describe import LANTERN, known, mark, root, source  # noqa: F401  (fixtures)
-from test_lookup import made, run  # noqa: F401  (a fixture)
+from looked_up import LANTERN, known, mark, root, source  # noqa: F401  (fixtures)
+from looked_up import made, run  # noqa: F401  (a fixture)
 from video_family import film
 
 from qvideo import importer

@@ -442,7 +442,7 @@ python -m pytest -q -n auto tests && python -m mypy
 ```
 
 The page's tests use Node's own test runner and Playwright's Chromium:
-`node --test 'tests/page/*.test.mjs' 'tests/browser/*.test.mjs'`. `python tests/large_vault.py <folder>` makes two vaults of 50,000
+`node --test 'tests/page/*.test.mjs' 'tests/browser/*.test.mjs'`. `python tests/large_video_vault.py <folder>` makes two vaults of 50,000
 made-up videos to try the speed on, and `python tests/kinds_page.py <folder>` a page that says which kinds of video a browser plays. Tests use made-up videos and names
 only: never commit real ones.
 

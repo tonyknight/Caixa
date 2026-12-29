@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_changes import change
-from made_up_client import serving
-from test_playlists import made  # noqa: F401  (a fixture)
+from made_up_video_client import change
+from made_up_video_client import serving
+from video_lists import made  # noqa: F401  (a fixture)
 from video_family import Family
 
 from qvideo import film, opening

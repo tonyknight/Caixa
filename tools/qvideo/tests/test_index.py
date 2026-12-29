@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Iterator
 
-import large_vault
+import large_video_vault
 import pytest
+from inside_vaults import read
 
 from qvideo import index, pages
 from qvideo.vault import Vault
 
 
-def read(vault: Vault, name: str) -> Any:
-    text = (vault.page / "data" / f"{name}.js").read_text("utf-8")
-    assert text.startswith("qvideo.take(") and text.endswith(");\n")
-    return json.loads(text[len("qvideo.take(") : -3])
 
 
 def unrun(runs: list[int]) -> list[int]:
@@ -25,13 +21,13 @@ def unrun(runs: list[int]) -> list[int]:
 
 @pytest.fixture
 def music(tmp_path: Path) -> Iterator[Vault]:
-    with Vault.open(large_vault.build(tmp_path, "music", 300, 1)) as opened:
+    with Vault.open(large_video_vault.build(tmp_path, "music", 300, 1)) as opened:
         yield opened
 
 
 @pytest.fixture
 def home(tmp_path: Path) -> Iterator[Vault]:
-    with Vault.open(large_vault.build(tmp_path, "home", 200, 1)) as opened:
+    with Vault.open(large_video_vault.build(tmp_path, "home", 200, 1)) as opened:
         yield opened
 
 

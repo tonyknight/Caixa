@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Iterator
 
 import pytest
-from made_up_sources import MadeUp, number
+from made_up_video_sources import MadeUp, number
 
 from qvideo.lookup import commons, texts
 from qvideo.lookup.asking import Asker

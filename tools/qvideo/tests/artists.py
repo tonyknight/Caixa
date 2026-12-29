@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from large_vault import Rows, put
+from large_video_vault import Rows, put
 
 from qvideo import names, naming
 from qvideo.database import now

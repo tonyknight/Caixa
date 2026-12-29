@@ -1,4 +1,4 @@
-"""A very large vault of made-up videos, to measure with: `python tests/large_vault.py <folder> [music|home] [how many]`.
+"""A very large vault of made-up videos, to measure with: `python tests/large_video_vault.py <folder> [music|home] [how many]`.
 
 The videos of `large_library.py` are written straight into the database. The files are a few short films, linked under
 every name, and the stills a few hundred plain pictures, so the vault can be opened, scanned and watched, and takes little room.

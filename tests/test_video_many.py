@@ -7,7 +7,6 @@ The box can be kept, to look at in a browser: `CAIXA_KEEP=<an empty folder>`. `B
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import re
 import shutil
@@ -16,6 +15,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
+import large_video_vault
 import pytest
 
 from caixa import video
@@ -24,16 +24,11 @@ from caixa.service import Service
 from caixa.video import find
 
 VIDEOS = 50_000
-MADE = Path(__file__).resolve().parents[1] / "tools" / "qvideo" / "tests" / "large_vault.py"
 
 
 def _vault(home: Path, purpose: str) -> Path:
-    """One of the vaults, made in a folder of its own. (qaudio's tests have a module of this name, too.)"""
-    spec = importlib.util.spec_from_file_location("large_vault_of_videos", MADE)
-    assert spec and spec.loader
-    made = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(made)
-    return Path(made.build(home / purpose, purpose, VIDEOS))
+    """One of the vaults, made in a folder of its own."""
+    return Path(large_video_vault.build(home / purpose, purpose, VIDEOS))
 
 
 @pytest.mark.slow

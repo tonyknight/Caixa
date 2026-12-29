@@ -144,6 +144,8 @@ ALL_METHODS = {
     "photos.maps",
     "photos.rebuild",
     "photos.scan",
+    "photos.videos",
+    "photos.videos.move",
     "session.get",
     "session.set",
     "session.forget",
@@ -513,6 +515,7 @@ def test_read_only_reads_everything(viewer: Client) -> None:
         ("photos.change", {"asked": {"do": "make", "kind": "album", "name": "New"}}),
         ("photos.face.choose", {"person": 1, "initials": True}),
         ("photos.rebuild", {}),
+        ("photos.videos.move", {}),
         ("settings.set", {"values": {"privacy.default": "public"}}),
         ("import.start", {}),  # refused even before its parameters are looked at
     ],
@@ -594,6 +597,7 @@ def test_the_write_methods_are_exactly_the_ones_read_only_refuses() -> None:
         "photos.maps",
         "photos.rebuild",
         "photos.scan",
+        "photos.videos.move",
         "settings.set",
     }
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Iterator
 
 import pytest
-from made_up_sources import Artist, MadeUp, album, link, number, sung
+from made_up_video_sources import Artist, MadeUp, album, link, number, sung
 
 from qvideo import names
 from qvideo.lookup import musicbrainz, who

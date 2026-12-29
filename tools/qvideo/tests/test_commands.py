@@ -17,8 +17,8 @@ from urllib.parse import quote, unquote
 from urllib.request import urlopen
 
 import pytest
-from made_up_sources import MadeUp
-from test_lookup import OTHER, RUI, made  # noqa: F401  (a fixture)
+from made_up_video_sources import MadeUp
+from looked_up import OTHER, RUI, made  # noqa: F401  (a fixture)
 from video_family import Family, film
 
 from qvideo import commands

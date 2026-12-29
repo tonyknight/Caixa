@@ -2,7 +2,7 @@
 //
 //   node tests/speed/measure.mjs <vault> [<vault> …] [--json] [--once]
 //
-// Make the vaults first: python tests/large_vault.py <folder>
+// Make the vaults first: python tests/large_video_vault.py <folder>
 // It fails when a target of the Requirements (R3) is missed. The numbers are the middle of three tries,
 // or, with --once, those of one.
 import { join } from "node:path";

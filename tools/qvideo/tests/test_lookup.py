@@ -5,35 +5,20 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 from artists import add, vault_of
-from made_up_sources import Artist, MadeUp, album, link, number, sung
+from looked_up import FERRY, LANTERNS, NEW, OTHER, SALT, WIKIDATA, made, run  # noqa: F401  (a fixture)
+from made_up_video_sources import Artist, MadeUp, link, number, sung
 from video_family import film
 
-from qvideo import cli, describe, lookup
-from qvideo.lookup import asking, found
+from qvideo import describe, lookup
+from qvideo.lookup import found
 from qvideo.lookup.wanted import wanted
 from qvideo.vault import Vault
 
-LANTERNS, RUI, ANA, OTHER = (number(1, one) for one in range(1, 5))
-WIKIDATA = "https://www.wikidata.org/wiki/"
-FERRY = ("The Paper Lanterns", "Night Ferry")
-SALT = ("Rui Prado", "Nowhere")  # (two have this name, and neither has this song)
 
 
-@pytest.fixture
-def made(monkeypatch: pytest.MonkeyPatch) -> Iterator[MadeUp]:
-    with MadeUp() as sources:
-        band = Artist(LANTERNS, "The Paper Lanterns", relations=[link("wikidata", f"{WIKIDATA}Q11")])  # fmt: skip
-        painter = Artist(OTHER, "Rui Prado", [album(3, "Rope")], more={"disambiguation": "a painter", "area": {"name": "Portugal"}})  # fmt: skip
-        sources.add(band, Artist(RUI, "Rui Prado", [album(2, "Salt")]), painter)
-        sources.songs.append(sung("Night Ferry", band))
-        sources.entities["Q11"] = {"labels": {}, "pages": {"enwiki": "The Paper Lanterns"}}
-        sources.articles["en", "The Paper Lanterns"] = "They were a band."
-        monkeypatch.setattr(asking, "SOURCES", sources.sources)
-        yield sources
 
 
 def test_who_is_asked_about(tmp_path: Path) -> None:
@@ -166,8 +151,6 @@ def test_what_is_found_is_shown_meanwhile(tmp_path: Path, made: MadeUp, monkeypa
 # --- By the command --------------------------------------------------------------------------------------
 
 
-def run(*given: str | Path) -> int:
-    return cli.main([str(one) for one in given])
 
 
 @pytest.fixture
@@ -177,7 +160,6 @@ def source(tmp_path: Path) -> Path:
     return tmp_path / "from"
 
 
-NEW = ("--purpose", "entertainment")
 
 
 def test_by_itself_after_an_import(tmp_path: Path, made: MadeUp, source: Path, capsys: pytest.CaptureFixture[str]) -> None:  # fmt: skip

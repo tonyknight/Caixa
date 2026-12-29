@@ -43,10 +43,10 @@ const MAKE = `
 import sys
 from pathlib import Path
 sys.path.insert(0, "tests")
-import large_vault
+import large_video_vault
 from qvideo import index
 from qvideo.vault import Vault
-with Vault.open(large_vault.build(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), float(sys.argv[4]))) as vault:
+with Vault.open(large_video_vault.build(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), float(sys.argv[4]))) as vault:
     index.write(vault)
     print(vault.root)
 `;

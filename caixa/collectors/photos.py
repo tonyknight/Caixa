@@ -535,7 +535,7 @@ def _both(many: int, videos_: int, vault: str, how: str) -> str:
 
 
 def _of_videos(notes: Sequence[str]) -> list[str]:
-    begins = ("The ", "They ", "From ", "Of ")
+    begins = ("The ", "They ", "From ", "Of ", "With ")
     return [f"Videos: {one[0].lower() if one.startswith(begins) else one[0]}{one[1:]}" for one in notes]
 
 

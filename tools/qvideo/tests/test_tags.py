@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_index import read as piece
+from inside_vaults import read as piece
 from video_family import film
 
 from qvideo import cli, tags

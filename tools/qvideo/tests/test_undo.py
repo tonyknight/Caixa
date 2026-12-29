@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from test_importer import contents, rows
+from inside_vaults import contents, rows
 from video_family import Family
 
 from qvideo import arrivals, importer, undo

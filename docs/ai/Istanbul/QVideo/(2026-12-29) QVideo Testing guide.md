@@ -147,3 +147,48 @@ qvideo serve ~/Video --open
 - [ ] Scan again with nothing changed: a moment, and it says so.
 - [ ] Delete one, add one by hand, and scan.
 - [ ] Copy a whole vault to a USB stick and open it on another computer.
+
+## 10. In Caixa
+
+Pull `working`, run the install script again (it installs qvideo, too), and start Caixa. **Begin with a new, empty box,** and turn to the
+real one when that is as you want it.
+
+```bash
+./tools/install.sh && source .venv/bin/activate
+```
+
+```bash
+caixa serve
+```
+
+**Vaults into a box.** *Import*, *Video*, and the folder with both vaults from the steps above.
+
+- [ ] The preview names each by its name and purpose, and what comes with it. Playlists and stars are there afterwards.
+- [ ] *Video* is in the left bar with an entry for each, and has a card on the dashboard. The page plays, and *&lsaquo; Your box* leads back.
+- [ ] *Jobs*, *Undo the last import*: both are gone from the box, and your folder is as it was.
+
+**Who is in them.** With a box that has messages or photos of the same people:
+
+- [ ] A name that the box knows is with that person at once, without a question.
+- [ ] *Names to match* asks once about each other tag of a home video. A place, kept as a subject, does not come back.
+- [ ] Someone's page has a row of videos, and an entry for each day. A click plays the right one, and from there their name leads back.
+- [ ] No artist of a music video is among the identities.
+
+**A folder from a phone,** with photos, videos and Live Photos together. *Import*, *Photos*.
+
+- [ ] The preview says how many photos go to `Photos/` and how many videos to `Video/`.
+- [ ] **Live Photos:** the clip is with its photo, and is not among the videos. Until now this has only been tried on made-up ones. Which was not recognized?
+- [ ] One undo takes both out.
+
+**The videos of your photo library.** This cannot be undone. Try it on a copy of a small box first, and have a backup of the real one.
+*Settings*, *Photos*, *See what would move*.
+
+- [ ] The number of videos and of clips is what you expect, and the albums are the ones that have videos.
+- [ ] *Move them*, and cancel it in *Jobs* half-way: Settings says so, and *Go on moving them* finishes it.
+- [ ] Afterwards: as many videos in *Video* as had left *Photos*; dates and people as before; a playlist for each of those albums, in its order.
+- [ ] The box's disk has as much room as before.
+
+**Looking after them.** *Settings*, *Video*.
+
+- [ ] *Scan* after adding a file by hand to the vault's folder.
+- [ ] *Look up artists* for the music videos, and import something else meanwhile. There is no such button for home videos.

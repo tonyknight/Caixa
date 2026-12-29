@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 import video_family as made
-from test_importer import contents, rows
-from test_index import read
+from inside_vaults import contents, rows
+from inside_vaults import read
 from video_family import Family
 
 from qvideo import answers, arrivals, importer, reading, scan, stills, telling
