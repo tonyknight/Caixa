@@ -185,10 +185,16 @@ In this order:
 | `plays` | Inside |
 |---|---|
 | `yes`: in every current browser | H.264 with 8 bits a colour and 4:2:0, in MP4, M4V or MOV, with AAC, MP3 or no sound; VP8, VP9 or AV1 in WebM, with Vorbis, Opus or no sound; AV1 or VP9 in MP4 with those sounds |
-| `some`: in those that can | H.265 in MP4 or MOV; the above with a sound that only some play (AC-3, E-AC-3, uncompressed) |
-| `no`: in none, or not to be relied on | everything else: Matroska, AVI, MPEG-1 and MPEG-2, DV, WMV, Flash, ProRes, Motion JPEG |
+| `some`: in those that can | H.265 in MP4 or MOV; H.264 with more than 8 bits a colour or other than 4:2:0; H.264, H.265, VP8, VP9 or AV1 in Matroska; any of the above with a sound that only some play (AC-3, E-AC-3, uncompressed) |
+| `no`: in none, or not to be relied on | everything else: AVI, MPEG-1 and MPEG-2, DV, WMV, Flash, ProRes, Motion JPEG |
 
 The page tries every one of them, whatever this says, and only then says that it cannot. What this says is used to tell beforehand, and for `browser:no`.
+
+A browser that does not know the picture of a file may still play its sound alone, and says nothing of it. The page notices, and treats such a
+video as one it cannot play.
+
+Found by trying in Chromium 159, with a film of each kind (`python tests/kinds_page.py <folder>` makes them, and a page that tries them all
+in whatever browser it is opened with).
 
 ## 11. Stills and strips
 

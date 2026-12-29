@@ -41,7 +41,7 @@ export function storeOf(videos, more = {}, listening = null) {
     pictures: [], loud: [], peak: [], parts: [], tags: [], who: [], tagged: [], notes: [], types: [], genres: [], days: [], folders: [""] };
   videos.forEach((video, row) => {
     const parts = [...list(video.artist).map((name) => id(names, name) * 2), ...list(video.guests).map((name) => id(names, name) * 2 + 1)];
-    const of = [["tags", 0], ["people", 1], ["subjects", 2]].flatMap(([field, kind]) => list(video[field]).map((tag) => ((kinds[id(tags, tag) - 1] = kind), id(tags, tag))));
+    const of = [["people", 1], ["subjects", 2], ["tags", 0]].flatMap(([field, kind]) => list(video[field]).map((tag) => ((kinds[id(tags, tag) - 1] = kind), id(tags, tag))));
     piece.who.push(...parts);
     piece.parts.push(parts.length);
     piece.tagged.push(...of);

@@ -15,7 +15,7 @@ from qvideo.vault import FOLDER, Vault
 
 VERSION = 1  # of the form of what the pages read
 SCRIPTS = (
-    "address store rows tiles grid queue player screen views reading".split()
+    "address store query search rows tiles grid queue player screen views reading".split()
 )  # core before them, page after
 # The page's own files, read as qvideo starts: it may be updated while a long look-up runs, and what a running qvideo
 # writes has to be of one version.

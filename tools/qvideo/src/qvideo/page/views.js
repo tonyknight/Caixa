@@ -95,6 +95,12 @@
       return { title: "Without a date", blocks: [heading("Without a date", null, ...(videos(store, rows) || [])), new qvideo.Grid(page, store, rows, { name: "Without a date" })] };
     },
 
+    /** Everything a query finds. */
+    found(page, store, state) {
+      const rows = store.search.find(qvideo.query.parse(state.q));
+      return { title: state.q, blocks: [heading(state.q, "Search", ...(videos(store, rows) || ["Nothing was found."])), new qvideo.Grid(page, store, rows, { name: "What was found" })] };
+    },
+
     /** One video, beneath the screen on which it is watched: what it is, and what goes with it. */
     video(page, store, state) {
       const row = store.find(state.video);
@@ -123,8 +129,13 @@
 
   /** What an address shows of a vault. */
   qvideo.view = (page, store, state) => {
-    const kind = ["video", "artist", "day", "year"].find((one) => state[one]) ?? (views[state.view] ? state.view : "home");
+    const kind = ["video", "artist", "day", "year"].find((one) => state[one]) ?? (state.q ? "found" : views[state.view] ? state.view : "home");
     if (!store.whole && !["home", "artists", "years"].includes(kind)) return page.waiting();
-    return views[kind](page, store, state);
+    try {
+      return views[kind](page, store, state);
+    } catch (error) {
+      if (!(error instanceof qvideo.QueryError)) throw error;
+      return { title: "Search", blocks: [heading("Search"), make("div.nothing", { role: "alert" }, make("p", {}, error.message))] };
+    }
   };
 })(typeof window === "undefined" ? globalThis : window);

@@ -107,9 +107,10 @@ Not at all:
 
   | Inside | Plays |
   |---|---|
-  | H.264 with AAC or MP3, in `.mp4`, `.m4v`, `.mov`; VP9 and AV1 in `.webm` | in every current browser, to be confirmed in ticket 5 |
+  | H.264 with AAC or MP3, in `.mp4`, `.m4v`, `.mov`; VP9 and AV1 in `.webm` | in every current browser: found so in Chromium in ticket 5, in Safari and Firefox still to be tried |
   | H.265, which phones record | in Safari; elsewhere where the computer has what it needs |
-  | DV, MPEG-2, old AVI, WMV and the like; most `.mkv` | in none, or not to be relied on |
+  | the same in `.mkv`; H.264 with 10 bits or 4:2:2, as some cameras write it | in some (ticket 5: in Chromium) |
+  | DV, MPEG-2, old AVI, WMV and the like | in none, or not to be relied on |
 
   All of them have their still, their day and their names, and are found like any other. The page tries; when it cannot, it says so in one
   sentence. With the service, **Open in this computer's player** opens the file there. In a queue such a video is passed over, with a note.

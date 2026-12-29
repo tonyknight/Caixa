@@ -19,6 +19,8 @@
     const place = new Map(said.videos.map(([number], k) => [number, k]));
     for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
     store.finish();
+    store.search = new qvideo.Search(store);
+    store.search.prepare();
     whole();
   };
 
