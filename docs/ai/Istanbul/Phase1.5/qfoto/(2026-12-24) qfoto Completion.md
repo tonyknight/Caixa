@@ -3,7 +3,7 @@ hierarchy:
 - Istanbul
 - Phase1.5
 - qfoto
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-29
 status: complete
 origin_branch: working
 execute_branch: 2026-Istanbul/Phase1.5-qfoto
@@ -25,6 +25,22 @@ Verify command (Requirements, *Testing requirements*):
   node --test 'tools/qfoto/tests/gallery/*.test.mjs' 'tools/qfoto/tests/browser/*.test.mjs' && \
   PYTHONUNBUFFERED=1 python -m pytest -q -p no:randomly
 ```
+
+---
+
+## Since then
+
+Closed on 2026-12-29. What came after this report was written is told where it was done, in
+[Phase1-QfotoIntegration](<../../Phase1-QfotoIntegration/(2026-12-25) Phase1-QfotoIntegration Completion.md>): the installer refuses a
+Python for which qfoto cannot be installed, a library that is refused for want of room is said to be recognised, and an update while qfoto runs no longer
+breaks its page.
+
+The checks on 2026-12-29, in the development container:
+
+| | Passed | Failed |
+| --- | --- | --- |
+| qfoto, Python | 639 | 0 |
+| qfoto's gallery, in Node and Chromium | 124 | 0 |
 
 ---
 
@@ -437,5 +453,3 @@ Not at all:
 - Reading other programs' private databases or export files.
 - Recognizing faces. qfoto uses only the faces already marked and named in the photos.
 - Linking to photos kept outside the Master Folder, or sharing one library with another program.
-
-

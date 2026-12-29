@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - Phase1-QfotoIntegration
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-29
 status: complete
 origin_branch: working
 execute_branch: 2026-Istanbul/Phase1-QfotoIntegration
@@ -30,6 +30,27 @@ After the four were put right, their tests and those beside them ran again (93 p
 of 2026-12-25, the whole Python suite ran again, qfoto's with it: 3,487 passed, and only the four older ones failed.
 
 **Not tried:** anything on a Mac, in Safari or Firefox, with real photos, or with the real map server.
+
+---
+
+## Since then
+
+Closed on 2026-12-29. After the maintainer had tried it with a real library, three faults were found and put right: the installer accepted
+a Python for which qfoto cannot be installed, a library that did not fit on the disk was refused without saying that it had been recognised, and an
+update while qfoto was running could break its page.
+
+**Not yet tried by the maintainer:** bringing in the whole real library, of 93 GB, for which there was not enough room; Safari and Firefox.
+
+The checks on 2026-12-29, in the development container:
+
+| | Passed | Failed |
+| --- | --- | --- |
+| Caixa's whole Python suite | 4,309 (75 skipped) | 4 |
+| The window and the pages, in Chromium | 467 | 1, which ran out of time beside other work, and passed three times by itself |
+| qfoto, Python | 639 | 0 |
+| qfoto's gallery, in Node and Chromium | 124 | 0 |
+
+The four are the same as before: they need text recognition that the container does not have, or compare two builds of a PDF byte for byte.
 
 ---
 
@@ -133,6 +154,27 @@ of 2026-12-25, the whole Python suite ran again, qfoto's with it: 3,487 passed, 
 - **Errors:** The full run found four things of this project that the tickets' own tests had not. Three were tests that list what Caixa has (its calls, its database version), not brought up to date. The fourth was real: an import, scan or rebuild that began in the moment a rename or a change to an album had the library gave up at once; it now waits up to ten seconds.
 - **Verify:** Python 3,478 passed, 8 failed, 75 skipped; the four of this project pass since, with 93 beside them. The other four fail without this project too (OCR is not installed here, and a PDF that is not byte for byte the same). Window 439 passed; qfoto 637, and its gallery 124; types: the same 41 older errors, none new.
 
+### 20261225-15-tools-install-sh-accepts-python-3-15-which-qfoto — tools/install.sh accepts Python 3.15, which qfoto cannot be installed with
+
+- **Outcome:** `tools/install.sh` chooses a Python from 3.10 to 3.14 by itself, has Homebrew install 3.14 when there is none, and otherwise says what is wrong before it installs anything. A `.venv` made with another Python is left alone, with the command that removes it.
+- **Files:** `tools/install.sh`, `README.md`, `tests/test_install_script.py` (new)
+- **Errors:** A `python3` that does not run (a Mac without Apple's command-line tools) stopped the script without a word; found on reading it through, now covered by a test.
+- **Verify:** 21 tests passed (11 of the first 13 failed before the change); the script ran for real in a fresh copy on Linux with Python 3.13. Not tried on a Mac.
+
+### 20261227-01-a-qfoto-library-that-is-refused-for-want-of-room — A qfoto library that is refused for want of room is not said to be recognised
+
+- **Outcome:** Without room for a copy, the preview still says that the folder is a qfoto library, how many photos it has and what comes with it, and then why it cannot come: how much it needs and how much is free, in GB. When library and box are on the same disk it adds that to move it into the box needs no room. An import started all the same is refused in the same way, and nothing is written.
+- **Files:** In qfoto: copying.py (a dry run tells `needed` and `free`, and no longer fails for want of room), files.py and interview.py (sizes in words, in one place), the guide for other programs, test_copying.py. In Caixa: caixa/collectors/photos.py, docs/Documentation/Collector.md, tests/test_photos_library.py.
+- **Errors:** None.
+- **Verify:** Both new tests failed before the change with the message that was reported, and pass after it. All tests of qfoto and of photos in the box: 733 passed. Types: no new errors. Looked at in the window, with a made-up library, 93.3 GB pretended and 70.6 GB free.
+
+### 20261229-01-qfoto-s-page-can-break-when-qfoto-is-updated — qfoto's page can break when qfoto is updated while it is running
+
+- **Outcome:** qfoto reads the files of its page once, as it starts, so what it writes is of one version even when it is updated meanwhile.
+- **Files:** tools/qfoto: index.py, tests/test_index.py
+- **Errors:** None. The new test failed before the change: the fault was real, not only read in the code.
+- **Verify:** qfoto: 639 tests and 124 page and browser tests pass, and mypy finds nothing. Caixa's whole suite: 4,292 pass; 4 fail that need OCR tools and failed before.
+
 ---
 
 ## Errors and deviations
@@ -151,6 +193,9 @@ of 2026-12-25, the whole Python suite ran again, qfoto's with it: 3,487 passed, 
 - **20261225-12-choose-another-face**: None that outlived their task.
 - **20261225-13-every-mode-end-to-end**: Four older ones, on pages photos are now on, all fixed. In a narrow window the index was more than three times as wide as the window, and a person's page kept its two columns, with a sliver left for what is on it. On a person's page the initials took the grey of the text beside them. A month without anything was a button without a name.
 - **20261225-14-documentation-testing-guide-and-completion-report**: The full run found four things of this project that the tickets' own tests had not. Three were tests that list what Caixa has (its calls, its database version), not brought up to date. The fourth was real: an import, scan or rebuild that began in the moment a rename or a change to an album had the library gave up at once; it now waits up to ten seconds.
+- **20261225-15-tools-install-sh-accepts-python-3-15-which-qfoto**: A `python3` that does not run (a Mac without Apple's command-line tools) stopped the script without a word; found on reading it through, now covered by a test.
+- **20261227-01-a-qfoto-library-that-is-refused-for-want-of-room**: None.
+- **20261229-01-qfoto-s-page-can-break-when-qfoto-is-updated**: None. The new test failed before the change: the fault was real, not only read in the code.
 
 ---
 
@@ -166,6 +211,12 @@ Older than this project, and put right in it:
 
 Seen and left as they are: `pnpm check-types` fails in the window's test files (42 errors); white on Nord's blue and the
 orange counts in the dark are a little under the usual contrast.
+
+From the bug backlog, all fixed:
+
+- **Phase1-QfotoIntegration-b1** (fixed, high): tools/install.sh accepts Python 3.15, which qfoto cannot be installed with — ticket 20261225-15-tools-install-sh-accepts-python-3-15-which-qfoto
+- **Phase1-QfotoIntegration-b2** (fixed, medium): A qfoto library that is refused for want of room is not said to be recognised — ticket 20261227-01-a-qfoto-library-that-is-refused-for-want-of-room
+- **Phase1-QfotoIntegration-b3** (fixed, medium): qfoto's page can break when qfoto is updated while it is running — ticket 20261229-01-qfoto-s-page-can-break-when-qfoto-is-updated
 
 ---
 
@@ -302,6 +353,25 @@ What each ticket was to do, to look at by hand.
 - Try: A testing guide for the maintainer's own photos.
 - Try: The project verify command has run once, and the completion report is written.
 
+### 20261225-15-tools-install-sh-accepts-python-3-15-which-qfoto — tools/install.sh accepts Python 3.15, which qfoto cannot be installed with
+
+- Try: With no `--python`, a Python from 3.10 to 3.14 is chosen by itself, and Homebrew installs 3.14 when there is none
+- Try: Where none will do, the script says so before it installs anything
+- Try: A `.venv` made with another Python is left alone, and the script says how to remove it
+- Try: The newest Python is the same in Caixa's script, qfoto's script and the README
+
+### 20261227-01-a-qfoto-library-that-is-refused-for-want-of-room — A qfoto library that is refused for want of room is not said to be recognised
+
+- Try: Without room the preview still says first that the folder is a qfoto library and what comes with it, and then why it cannot come
+- Try: Sizes are in GB (or MB), for the library and for what is free
+- Try: When both are on one disk, it says that to move the library into the box needs no room; when they are not, or Move is chosen, it does not
+- Try: An import that is started all the same says it in the same way, and nothing is written
+
+### 20261229-01-qfoto-s-page-can-break-when-qfoto-is-updated — qfoto's page can break when qfoto is updated while it is running
+
+- Try: When qfoto's files are replaced while it runs, all of the page it writes is of the version that runs.
+- Try: The page is otherwise the same, byte for byte.
+
 ---
 
 ## Backlog
@@ -312,5 +382,3 @@ What each ticket was to do, to look at by hand.
 - Finding the same picture in both messages and the library.
 - Searching the photos' captions from Caixa's find box. The gallery searches them.
 - A page for each day of the whole box: a project of its own.
-
-
