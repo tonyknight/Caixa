@@ -130,6 +130,19 @@ export function buildVideo(into: string): string {
   return join(into, 'vaults')
 }
 
+/** A folder as a phone fills it, with photos and videos of the same people in it (`tests/fixtures/photos_and_videos.py`). */
+export function buildMixed(into: string): string {
+  const code = [
+    'import sys',
+    "sys.path[:0] = ['tests/fixtures', 'tools/qfoto/tests']",
+    'from pathlib import Path',
+    'from photos_and_videos import build',
+    'build(Path(sys.argv[1]))',
+  ].join('\n')
+  execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' })
+  return into
+}
+
 /** A photo library in `into` from before there was a place for videos, with four among its photos
  * (`tests/fixtures/photos_and_videos.py`). */
 export function buildOlderLibrary(into: string): string {
