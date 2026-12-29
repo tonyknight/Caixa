@@ -14,7 +14,8 @@ from tinytag import TinyTag, TinyTagException
 from qaudio import ffmpeg, mpeg
 
 # What reads the tags, by what stands in the centre of the vault; raised when its files should be read again.
-READERS = {"artist": 1, "show": 2}  # 2: a show is who it is by, before the album
+# 2: a show is who it is by, before the album; 3: and its folder is called so
+READERS = {"artist": 1, "show": 3}
 CHUNK = 1024 * 1024
 MOST = 512 * 1024 * 1024  # a table or tag larger than this is none
 # What reading a broken file ends in.

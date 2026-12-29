@@ -166,7 +166,13 @@ qaudio serve ~/Audio --open
 | Songs of an album that run into each other | joined, with a gap you hardly hear | joined to the exact sample |
 | Quiet recordings | loud ones are turned down to them | turned up as well |
 
-Stop it with Ctrl-C.
+Stop it with Ctrl-C, or from any other window:
+
+```bash
+qaudio serve --stop
+```
+
+That stops every player you have running, and says which. With a folder, `qaudio serve --stop ~/Audio`, it stops only that one.
 
 > **Who can use it.** The served page answers on your own computer only, never to the network. There is no password, so
 > anyone who is signed in to that same computer can open it while it runs. `--read-only` serves it without anything that
@@ -352,7 +358,9 @@ qaudio scan ~/Audio
 ```
 
 It finds what changed in every vault there, and brings the player up to date. Songs keep their playlists, their stars and
-their plays. What lay in `Unsorted` for want of tags is filed once it has them: the only files a scan ever moves.
+their plays. A scan moves only two kinds of files: what lay in `Unsorted` or `Undated` for want of tags, once it has them, and
+episodes in the folder of what was their show, once that is another. So a spoken word vault that was filed by albums is filed by
+artists after one scan. A folder that you gave a name of your own stays as it is. `file_unsorted: false` in `.qaudio/config.yaml` turns both off.
 
 Names that are only probably one, such as `Ana Reis` and `Anna Reis`, wait for you:
 

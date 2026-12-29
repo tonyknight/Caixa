@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import stat
 import sys
 import threading
@@ -39,6 +40,8 @@ TYPES = {
 }
 PAGES = ("", "index.html", "qaudio.html")
 CHANGES = "changes"  # in a vault's .qaudio: where its page sends what is to be kept
+STOP = "stop"  # in the .qaudio of what is served: where `qaudio serve --stop` asks for the end (`running.py`)
+KEY = "Qaudio-Key"
 LARGEST = 1 << 25  # bytes of such a request: a playlist of hundreds of thousands
 
 
@@ -53,6 +56,7 @@ class Server(ThreadingHTTPServer):
         if port is not None and port != 0 and not 1024 <= port <= 65535:
             raise QaudioError("Choose a port from 1024 to 65535, or 0 for any that is free.")
         self.read_only = read_only
+        self.key: str | None = None  # whoever has it may end the service (`running.py`)
         self.troubles: list[str] = []  # vaults of a library that are left out, and why
         self.root, self.vaults = self._made_ready(Path(root))
         try:
@@ -213,6 +217,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parts = _parts(self.path) or []
+        if parts == [FOLDER, STOP]:
+            return self._stop()
         vault = "/".join(parts[:-2])
         if parts[-2:] != [FOLDER, CHANGES] or vault not in self.server.vaults:
             return self._refuse(404, "Nothing here can be changed.")
@@ -232,6 +238,14 @@ class Handler(BaseHTTPRequestHandler):
         status, said = keeper.do(self.rfile.read(int(length)))
         body = json.dumps(said, ensure_ascii=False, separators=(",", ":")).encode()
         self._send(status, body, Content_Type="application/json", Cache_Control="no-store")
+
+    def _stop(self) -> None:
+        said, key = self.headers.get(KEY, "").encode("latin-1", "replace"), self.server.key
+        if not self._for_us(False) or not key or not secrets.compare_digest(said, key.encode()):
+            return self._refuse(403, "Only qaudio itself stops this.")
+        self.close_connection = True
+        self._send(200, b"Stopped.", Content_Type="text/plain; charset=utf-8")
+        threading.Thread(target=self.server.shutdown, daemon=True).start()  # (it waits for its end)
 
     # --- who is asking, and for what ---
 

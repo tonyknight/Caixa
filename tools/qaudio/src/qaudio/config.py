@@ -26,7 +26,7 @@ EXPLAINED = {
     "app": "the program that keeps this vault",
     "in_place": "true: another program keeps this folder, and nothing in it is moved, renamed or converted",
     "handling": "copy: leave audio where it came from too; move: do not",
-    "file_unsorted": "true: a scan files what is in Unsorted or Undated once its tags say where it belongs",
+    "file_unsorted": "true: a scan files what is in Unsorted or Undated once its tags say where it belongs, and an episode under its artist",
     "look_up": "on: ask MusicBrainz, Wikipedia and others about artists, albums and shows; off: ask no one",
     "language": "the language of the texts that are looked up, else English",
     "loudness": "how loud everything is played, in LUFS",

@@ -19,7 +19,6 @@ from qaudio.errors import QaudioError
 from qaudio.lock import Lock
 from qaudio.lookup import found
 from qaudio.vault import FOLDER, PLAYLISTS, Vault
-from qaudio.whole import tidy
 
 
 @dataclass
@@ -62,8 +61,8 @@ def remove_vault(root: Path, files: Iterable[str], imports: Iterable[str] = ()) 
         lock.release()
     shutil.rmtree(root / FOLDER)
     for folder in sorted(folders, key=lambda one: len(one.parts), reverse=True):
-        tidy(folder, root.parent)
-    tidy(root, root.parent)
+        naming.tidy(folder, root.parent)
+    naming.tidy(root, root.parent)
     done.left = list(_seen(root))
     return done
 

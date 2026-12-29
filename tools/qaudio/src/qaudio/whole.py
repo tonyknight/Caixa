@@ -23,7 +23,7 @@ from itertools import count
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from qaudio import config, database, library, pages, scan
+from qaudio import config, database, library, naming, pages, scan
 from qaudio.errors import QaudioError
 from qaudio.files import write_text
 from qaudio.lock import Lock
@@ -325,15 +325,7 @@ def _remove(
     if not failed:
         shutil.rmtree(source / FOLDER, ignore_errors=True)
     for folder in sorted(folders, key=lambda one: len(one.parts), reverse=True):
-        tidy(folder, source.parent)
-
-
-def tidy(folder: Path, stop: Path) -> None:
-    """Remove a folder that has nothing left in it, and those above it, up to `stop`."""
-    while folder != stop and folder.is_dir() and set(os.listdir(folder)) <= {".DS_Store"}:
-        (folder / ".DS_Store").unlink(missing_ok=True)
-        folder.rmdir()
-        folder = folder.parent
+        naming.tidy(folder, source.parent)
 
 
 def _above(root: Path) -> Path:

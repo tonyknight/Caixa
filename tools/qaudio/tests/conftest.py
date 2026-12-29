@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from qaudio import running
 from qaudio.lookup import asking
 
 HERE = Path(__file__).resolve().parent
@@ -34,6 +35,12 @@ def nobody_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     }
     monkeypatch.setattr(asking, "SOURCES", here)
     monkeypatch.setattr(asking, "WAIT", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def nobody_is_stopped(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    """No test sees, or stops, a qaudio that serves on this computer."""
+    monkeypatch.setattr(running, "NOTES", tmp_path_factory.mktemp("running"))
 
 
 @pytest.fixture(scope="session")

@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import shutil
+from dataclasses import replace
 from pathlib import Path
+from typing import Iterator
 
-from qaudio import config, importer, scan, telling
+import pytest
+from audio_family import SAND
+
+from qaudio import about, config, covers, importer, names, scan, telling
+from qaudio.lookup import found
 from qaudio.vault import Vault
 
 
@@ -177,21 +184,117 @@ def test_a_show_that_is_brought_by_itself(tmp_path: Path, song) -> None:  # type
 
 
 def test_only_a_vault_for_spoken_word_is_read_again(tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]
-    """One made before a show was who it is by: the page has it by its artist, and no file is moved."""
+    """One made before a show was who it is by."""
     for purpose, again in (("spoken", 1), ("music", 0)):
-        song(
-            tmp_path / purpose / "a.mp3",
-            purpose,
-            TPE1="Harbour Watch",
-            TALB="Mystery Hour",
-            TIT2="The Lamp",
-        )
+        song(tmp_path / purpose / "a.mp3", purpose, TPE1="Harbour Watch", TALB="Mystery Hour", TIT2="The Lamp")  # fmt: skip
         with Vault.create(tmp_path / f"of {purpose}", purpose) as vault:
             importer.take_in(vault, tmp_path / purpose)
             before = paths(vault)
             vault.database.execute("UPDATE cx_recording SET reader_version = 1")
             assert len(scan.scan(vault).again) == again
             assert paths(vault) == before and not scan.scan(vault).again
+
+
+OLD = "Mystery Hour"  # the album, and so the show of an episode before it was its artist
+
+
+@pytest.fixture
+def before(tmp_path: Path, song) -> Iterator[Vault]:  # type: ignore[no-untyped-def]
+    """A vault as qaudio made it when the album came first: three episodes of two artists in the folder of one album."""
+    for name, artist, date in (("The Lamp", "Harbour Watch", "1942-06-17"), ("Fog", "Harbour Watch", "1943"), ("Salt", "Night Post", "1947")):  # fmt: skip
+        song(tmp_path / f"from/{name}.mp3", name, TPE1=artist, TALB=OLD, TIT2=name, TDRC=date)
+    with Vault.create(tmp_path / "v", "spoken") as vault:
+        importer.take_in(vault, tmp_path / "from")
+        for sound, path in paths(vault).items():
+            old = Path(OLD, *Path(path).parts[1:]).as_posix()
+            (vault.root / old).parent.mkdir(parents=True, exist_ok=True)
+            (vault.root / path).rename(vault.root / old)
+            (vault.root / path).parent.rmdir()
+            vault.database.execute("UPDATE cx_recording SET file_path = ?, reader_version = 2 WHERE sound_sha256 = ?", (old, sound))  # fmt: skip
+        for name in ("Harbour Watch", "Night Post"):
+            (vault.root / name).rmdir()
+        vault.database.commit()
+        yield vault
+
+
+def test_what_was_filed_by_its_album_goes_to_its_artist(before: Vault) -> None:
+    (before.root / OLD / "1942" / ".DS_Store").write_bytes(b"")
+    (before.root / OLD / ".DS_Store").write_bytes(b"")
+    report = scan.scan(before)
+    assert set(paths(before).values()) == {
+        "Harbour Watch/1942/1942-06-17 The Lamp.mp3",
+        "Harbour Watch/1943/1943 Fog.mp3",
+        "Night Post/1947/1947 Salt.mp3",
+    }
+    assert len(report.filed) == len(report.regrouped) == 3
+    told = telling.scanned(report, before.purpose)
+    assert "3 episodes moved into the folder of their show." in told and "Unsorted" not in told
+    assert not (before.root / OLD).exists()  # (nothing was left in it)
+    assert not scan.scan(before)
+
+
+def test_an_episode_whose_artist_was_corrected(before: Vault, song) -> None:  # type: ignore[no-untyped-def]
+    scan.scan(before)
+    song(before.root / "Night Post/1947/1947 Salt.mp3", "Salt", TPE1="Doctor Quill", TIT2="Salt", TDRC="1947")  # fmt: skip
+    scan.scan(before)
+    assert "Doctor Quill/1947/1947 Salt.mp3" in paths(before).values()
+    assert not (before.root / "Night Post").exists()
+
+
+def test_what_a_person_put_elsewhere_stays_there(before: Vault, song) -> None:  # type: ignore[no-untyped-def]
+    """Only a folder that has the name of what was its show is left for another."""
+    (before.root / OLD).rename(before.root / "For the car")
+    scan.scan(before)
+    mine = {path for path in paths(before).values() if path.startswith("For the car/")}
+    assert len(mine) == 3
+    before.database.execute("UPDATE cx_recording SET reader_version = 2")
+    song(before.root / OLD / "New.mp3", "New", TPE1="Harbour Watch", TALB=OLD, TIT2="New")
+    scan.scan(before)
+    assert set(paths(before).values()) == mine | {f"{OLD}/New.mp3"}  # (put there by hand just now)
+
+
+@pytest.mark.parametrize("setting", ["file_unsorted", "in_place"])
+def test_none_is_moved_where_none_is_to_be(before: Vault, setting: str) -> None:
+    was = paths(before)
+    before.config = replace(before.config, **{setting: setting == "in_place"})
+    assert len(scan.scan(before).again) == 3 and paths(before) == was
+
+
+def test_the_picture_goes_with_them(before: Vault, tmp_path: Path) -> None:
+    shutil.rmtree(before.root / OLD / "1947")
+    (before.root / OLD / "show.jpg").write_bytes(SAND)
+    (before.root / OLD / "Read me.txt").write_text("Mine.")
+    scan.scan(before)
+    assert (before.root / "Harbour Watch/show.jpg").read_bytes() == SAND
+    shown = "SELECT name, picture FROM cx_portrait JOIN cx_name USING (name_id)"
+    assert before.database.execute(shown).fetchall() == [("Harbour Watch", covers.mark(SAND))]
+    # What else a person put there stays.
+    assert [one.name for one in (before.root / OLD).iterdir()] == ["Read me.txt"]
+
+
+def test_a_picture_stays_when_they_go_to_several(before: Vault) -> None:
+    (before.root / OLD / "show.jpg").write_bytes(SAND)
+    scan.scan(before)
+    assert [one.name for one in (before.root / OLD).iterdir()] == ["show.jpg"]
+
+
+@pytest.mark.parametrize("notes", ["", "Heard with Ana."])
+def test_what_was_looked_up_about_the_old_name(before: Vault, notes: str) -> None:
+    """qaudio's own text and picture of someone else go, as it asks about the show anew. What a person wrote stays."""
+    fields = {"show": OLD, "began": 1941}
+    text = "A radio series."
+    show = before.root / OLD / "show.jpg"
+    show.write_bytes(SAND)
+    file = before.root / OLD / about.FILE
+    file.write_text(
+        f"---\nshow: {OLD}\nbegan: 1941\n---\n\n# {OLD}\n\n{text}\n\n## Notes\n\n{notes}\n"
+    )
+    written = {"fields": fields, "text": text, "stamp": "x", "picture": covers.mark(SAND)}
+    found.save(before, {"version": found.VERSION, "kind": "show", "key": names.key(OLD), "name": OLD, "state": "found", "asked_at": "2026-12-28", "written": written})  # fmt: skip
+    report = scan.scan(before)
+    assert not show.exists() and file.exists() == bool(notes)
+    assert [path for path, _why in report.failed] == ([f"{OLD}/about.md"] if notes else [])
+    assert len(paths(before)) == 3 and not list((before.root / "about").glob("*"))
 
 
 def test_an_episode_is_in_the_folder_of_its_own_year(tmp_path: Path, song) -> None:  # type: ignore[no-untyped-def]

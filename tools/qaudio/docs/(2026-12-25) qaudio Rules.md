@@ -205,8 +205,13 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - A file that is new and has the sound of one that is missing is that one: moved, renamed or tagged elsewhere.
 - What is not found is marked as missing. It is not forgotten: when it is there again, everything is as before. When a whole folder at the top cannot be read, or nothing at all is found,
   the scan stops and marks nothing: a disk is probably not there.
-- **It moves one kind of file:** what is in `Unsorted` or `Undated`, is new or was changed, and now has a better place, unless `file_unsorted` is false, or the folder is used where it lies. So what a
+- **It moves two kinds of files.** The first is what is in `Unsorted` or `Undated`, is new or was changed, and now has a better place, unless `file_unsorted` is false, or the folder is used where it lies. So what a
   person puts into `Unsorted` by hand is filed too, when its tags say enough.
+- **The second is an episode in the folder of what was its show:** its tags were corrected, or qaudio reads them otherwise than before. It goes to the folder of its show (section 8), when the
+  folder at the top that it lies in has the name of the show it had, or of another that its tags name (album artist, show or album). A folder with any other name is a person's own, and
+  so is the place of a file that was put there since the last scan. The same setting turns it off, and a folder that is used where it lies is left alone. Songs are never moved so.
+- **What is left in that folder:** the show's picture goes with the episodes, when all went to one show that has none. The text and the picture that qaudio itself put there go. Whatever else a
+  person put there stays. Folders with nothing in them are removed.
 - **An album's folder** is the one its first songs were filed in. When they lie elsewhere now, it is the one that all of them share, if nothing else is in it.
 - Then come the texts, the playlists, the names, the covers and the page. A scan that finds nothing new writes nothing.
 - **`qaudio rebuild` makes the database again** when it is lost or broken: from the files themselves, from `imports.jsonl`, which says when each came in and what it was converted from, and from `names.yaml`. It

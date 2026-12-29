@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - Phase1QAudio
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-29
 focus: "qaudio on its own: from folders of music and spoken word to vaults with a fast player that opens with nothing running"
 ---
 
@@ -127,7 +127,8 @@ Not at all:
   one at the start of the title or in the file's name; two digits for the year mean 1920 to 2019. (The artist first, and the
   picture from the files: changed by the maintainer on 2026-12-28; before, the album came first.)
 - **D18. A scan moves nothing,** but for what is in `Unsorted/` or `Undated/` and has gained what it lacked, as in qfoto. A
-  file moved or renamed by hand is followed by its fingerprint.
+  file moved or renamed by hand is followed by its fingerprint. An episode in the folder of what was its show is moved to
+  that of its artist (agreed with the maintainer on 2026-12-29); one in a folder that a person named otherwise stays.
 - **D19. Bought files name their buyer.** Songs from the iTunes Store carry the buyer's name and account. qaudio does not
   put them into the database, the page or the log.
 
@@ -381,8 +382,9 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 ### R10. The page
 
 - **On the left:** the vaults; for music, artists, albums, songs, genres, decades, playlists; for spoken word, shows, years, episodes,
-  stations, playlists. Beside each, in bold orange figures (#fa9237) with nothing
-  behind them, how many there are, and beside each playlist how many songs are on it (2026-12-28).
+  stations, playlists. Beside each, in bold orange figures (#fa9237; by day #a34c00, which
+  can be read on the light panel) with nothing behind them, how many there are, and beside each playlist how many songs are on it
+  (2026-12-28; the darker orange 2026-12-29).
   Letters to jump along a long list. Three columns side by side (genre, artist, album) as another way to browse.
 - **In the middle:** what was chosen: artists as pictures, albums as covers, songs as a list that draws only what is on the screen, sorted
   by any column.
@@ -439,7 +441,7 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 ### R16. The service
 
 - `qaudio serve` answers on this computer only, as qfoto's does, for one vault or a library, and serves nothing outside it.
-  `--read-only` leaves out all writing.
+  `--read-only` leaves out all writing. `qaudio serve --stop` ends it from any window (2026-12-29).
 - It adds: playlists and stars, plays and places in episodes kept in the vault, writing `Notes`, answering *To check*, and exact joins
   between songs of an album; and a photo of an artist or a show, dropped onto them or chosen (agreed on 2026-12-27).
 
