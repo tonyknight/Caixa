@@ -39,6 +39,8 @@ class _Audio(Vaults):
         "names": "said who is who",
         "notes": "wrote notes",
     }
+    asked_about = "artists and albums"
+    play_on = "The audio plays as it is."
     open = ("page", "covers", "playable")
     readme = """\
 - `Audio/` holds music and spoken word, in vaults: `Audio/Music/`, say, with an artist, an album and a song in each

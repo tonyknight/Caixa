@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import TYPE_CHECKING
 
 from caixa.audio import AUDIO
@@ -10,6 +11,7 @@ from caixa.video import VIDEO
 
 if TYPE_CHECKING:
     from caixa.box import Box
+    from caixa.vaults.importer import VaultImporter
 
 KINDS: dict[str, Vaults] = {one.key: one for one in (AUDIO, VIDEO)}
 #: Their folders in the box.
@@ -21,4 +23,11 @@ def there(box: "Box") -> bool:
     return any(one.there(box) for one in KINDS.values())
 
 
-__all__ = ["FOLDERS", "KINDS", "there"]
+def importer(kind: Vaults) -> "VaultImporter":
+    """What brings these vaults into a box."""
+    [found] = importlib.import_module(f"caixa.collectors.{kind.key}").collectors()
+    one: "VaultImporter" = found
+    return one
+
+
+__all__ = ["FOLDERS", "KINDS", "importer", "there"]

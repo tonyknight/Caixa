@@ -217,4 +217,28 @@ run('videos, in a browser', () => {
       await page.waitForFunction(() => location.hash.includes('video=') && document.querySelector('video'))
     })
   }, 60_000)
+
+  it('lists the vaults in Settings, and scans one', async () => {
+    const browser = await playwright()!.chromium.launch()
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } })
+      page.setDefaultTimeout(8_000)
+      await page.goto(running.link)
+      await page.getByRole('button', { name: 'Settings', exact: true }).or(page.getByRole('link', { name: 'Settings', exact: true })).first().click()
+      const card = page.getByRole('region', { name: 'Video', exact: true })
+      const home = card.getByRole('group', { name: 'Home Videos' })
+      await home.getByText(/^Home videos: \d+ videos, .*\. [\d.,]+ (KB|MB)$/).waitFor()
+      await card.getByRole('group', { name: 'Music Videos' }).getByRole('button', { name: 'Look up artists Music Videos' }).waitFor()
+      expect(await home.getByRole('button').allTextContents()).toEqual(['Scan', 'Rebuild the database'])
+      await card.scrollIntoViewIfNeeded()
+      await shot(page, 'video-settings')
+      await home.getByRole('button', { name: 'Scan Home Videos' }).click()
+      await page.getByRole('link', { name: 'Jobs', exact: true }).or(page.getByRole('button', { name: 'Jobs', exact: true })).first().click()
+      await page.getByText('Videos scanned').first().waitFor()
+      await page.waitForFunction(() => /Videos scanned/.test(document.body.innerText) && !/Running/.test(document.body.innerText))
+      await shot(page, 'video-jobs')
+    } finally {
+      await browser.close()
+    }
+  }, 60_000)
 })

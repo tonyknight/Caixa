@@ -60,8 +60,9 @@ class Vaults:
     words: dict[str, dict[str, tuple[str, str]]]
     #: What a person does in one, by the tool's name for it, as in "Someone gave stars".
     did: dict[str, str]
-    #: Whether Caixa has the tool ask its sources about who is new.
-    looks_up = True
+    #: Whom the tool asks its sources about, and how a box is without their answers.
+    asked_about: str
+    play_on: str
     #: What the page needs of a vault's own folder, and of the one beside them; the rest is private.
     open: tuple[str, ...]
     open_above = ("page", "library.js")
@@ -209,6 +210,10 @@ class Vaults:
     def counted(self, about: Any, count: Optional[int] = None) -> str:
         """So many of what the vault has: "6,104 songs", "1 episode"."""
         return plural(self.count(about) if count is None else count, *about.words[self.item])
+
+    def asks(self, about: Any) -> bool:
+        """Whether there is anybody in a vault to ask about, by what `commands.about` says of it."""
+        return True
 
     def kind(self, about: Any) -> str:
         """The type of a vault, as in "a vault of music"."""

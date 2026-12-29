@@ -137,3 +137,12 @@ Found while the same panel was made for qvideo. Below 760 pixels qaudio's queue 
 - **Fixed by:**
 
 For an artist called One/Two that has no folder of its own (a guest, or a vault used in place), qaudio writes .qaudio/about/Two.jpg and Two.md. It is found again, but another artist called Two would take the same names. Cause: describe.py uses naming.file(name) without naming.inside(name).
+
+## QVideo-b3: The import command says nothing of looking up, and running an import again waits for it
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-29, QVideo
+- **Fixed by:**
+
+caixa import audio (and video) with a plain folder starts looking up artists and ends at once. The look-up is then marked as interrupted, and goes on when the box is opened in Caixa's window, but the command does not say so. Running the same import again (caixa jobs, again) waits until everyone is looked up, which can take hours, and says so. Both should do the same: say that it goes on in the window, or wait. Found in 20261229-28.

@@ -10,6 +10,7 @@ import pytest
 from qaudio import commands
 
 from caixa import audio
+from caixa.audio import pages
 from caixa.documents.view import chattrs_index
 from caixa.service import Service
 from fixtures import family
@@ -77,7 +78,7 @@ def test_audio_alone_has_the_whole_index(
     assert [one["name"] for one in said] == ["Old Time Radio", "Songs"]
     assert said[1] == {
         "name": "Songs", "type": "music", "count": songs.recordings, "missing": 0,
-        "looks_up": True,
+        "looks_up": True, "size": pages.size(songs.bytes),
         "holds": f"{songs.names} artists, {songs.albums} albums, {songs.recordings} songs and {songs.playlists} playlists",
     }  # fmt: skip
     # And nothing of it is left once the import is undone.
@@ -134,5 +135,14 @@ def test_a_vault_with_a_broken_database_is_said_to_be_there(
         b"no database" * 100
     )
     assert service.box_status()["audio"] == {
-        "vaults": [{"name": "Songs", "type": None, "count": None, "holds": None, "looks_up": False}]
+        "vaults": [
+            {
+                "name": "Songs",
+                "type": None,
+                "count": None,
+                "holds": None,
+                "size": None,
+                "looks_up": False,
+            }
+        ]
     }

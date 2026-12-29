@@ -37,7 +37,7 @@ class VideoSteps(VaultSteps):
         "moving": ("copying", "{done} of {total}"),
         "making pictures": ("stills", "Pictures: {done} of {total} videos"),
         "measuring": ("measuring", "How loud each is: {done} of {total}"),
-        "looking up": ("looking-up", "{done} of {total}"),
+        "looking up": ("asking", "{done} of {total}"),
     }
 
 

@@ -568,7 +568,7 @@ class VaultImporter:
             if into.new and not new and self.vaults.drop_empty(into.root):
                 raise InputError(self.none_in.format(source=source), result.warnings)
             result.warnings += self.prepare(into.root, workers, steps)
-            if new and self.vaults.looks_up and self.vaults.commands.about(into.root).looks_up:
+            if new and self.vaults.commands.about(into.root).looks_up:
                 result.look_up = into.name
             steps.say(Progress("rendering", message="Writing the pages"))
         finally:

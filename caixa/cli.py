@@ -22,6 +22,7 @@ from caixa import audio, photos, video
 from caixa.box import Box
 from caixa.mail import write as mail_write
 from caixa.service import Service, ServiceError
+from caixa.vaults.kinds import KINDS
 
 ENVIRONMENT = "CAIXA_BOX"
 
@@ -898,17 +899,17 @@ def _follow(service: Service, job: dict[str, Any], as_json: bool) -> int:
             return 1
         print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
         if done["result"].get("look_up_job"):
-            _follow_looking_up(service, int(done["result"]["look_up_job"]))
+            _follow_looking_up(service, int(done["result"]["look_up_job"]), KINDS[str(done["collector"])].asked_about)
     finally:
         service.close()
     return 0
 
 
-def _follow_looking_up(service: Service, job: int) -> None:
+def _follow_looking_up(service: Service, job: int, whom: str) -> None:
     """The import is done, whatever comes of this. Said beside the result, which a program may read."""
     print(
-        "Looking up its artists and albums. This can take long, and Ctrl-C stops it: "
-        "Look up artists and albums, in Settings, goes on with the rest.",
+        f"Looking up its {whom}. This can take long, and Ctrl-C stops it: "
+        f"Look up {whom}, in Settings, goes on with the rest.",
         file=sys.stderr,
     )
     done = service.wait(job)

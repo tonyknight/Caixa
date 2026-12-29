@@ -90,7 +90,19 @@ describe('the jobs page', () => {
     expect(screen.getByText('2 new, 1 changed, 0 moved, 0 found again, 3 no longer there. 1 file could not be read: x.mp3.')).toBeTruthy()
     cleanup()
     await renderWith(<JobsPage selected={14} onSelect={() => undefined} />, (api) => { api.jobList = [lookup, scan] })
-    expect(screen.getByText('12 found, 4 not known to the sources. 2 could be several: say who is meant in the player, under To check.')).toBeTruthy()
+    expect(screen.getByText('12 found, 4 not known to the sources. 2 could be several: say who is meant on their page, under To check.')).toBeTruthy()
+  })
+
+  it('says the same of a vault of videos', async () => {
+    const scan = job({ id: 13, kind: 'video-scan', collector: null, source: null, options: { vault: 'Home Videos' }, result: { inserted: 2, updated: 1, unchanged: 0, video: { added: 2, changed: 1, moved: 0, missing: 3, found: 0 }, warnings: [] } as never })
+    const lookup = job({ id: 14, kind: 'video-lookup', collector: null, source: null, options: { vault: 'Music Videos' }, result: { inserted: 0, updated: 0, unchanged: 0, looked_up: { found: 12, nobody: 4, to_check: 0, together: 0, waiting: 0 }, warnings: [] } as never })
+    await renderWith(<JobsPage selected={13} onSelect={() => undefined} />, (api) => { api.jobList = [lookup, scan] })
+    expect(screen.getAllByText('Videos scanned').length).toBeGreaterThan(0)
+    expect(screen.getByText('2 new, 1 changed, 0 moved, 0 found again, 3 no longer there.')).toBeTruthy()
+    cleanup()
+    await renderWith(<JobsPage selected={14} onSelect={() => undefined} />, (api) => { api.jobList = [lookup, scan] })
+    expect(screen.getAllByText('Artists of videos looked up').length).toBeGreaterThan(0)
+    expect(screen.getByText('12 found, 4 not known to the sources.')).toBeTruthy()
   })
 
   it('says what is left in a library folder after the organized import', async () => {
@@ -242,6 +254,16 @@ describe('the toasts', () => {
     expect(screen.getByText('Looking after the audio failed: disk full')).toBeTruthy()
   })
 
+  it('announce failed work on the videos in its own words, and nothing when it was stopped', async () => {
+    const view = await renderWith(<ToastHost />)
+    await view.emit('job.finished', finished(15, { kind: 'video-lookup', collector: null, status: 'cancelled', result: null }))
+    expect(screen.queryByRole('region')).toBeNull()
+    await view.emit('job.finished', finished(16, { kind: 'video-lookup', collector: null, status: 'failed', error: 'Nobody could be looked up.', result: null }))
+    expect(screen.getByText('Looking up artists: Nobody could be looked up.')).toBeTruthy()
+    await view.emit('job.finished', finished(17, { kind: 'video-scan', collector: null, status: 'failed', error: 'disk full', result: null }))
+    expect(screen.getByText('Looking after the videos failed: disk full')).toBeTruthy()
+  })
+
   it('announce failed work on the photos in its own words, and nothing when it was stopped', async () => {
     const view = await renderWith(<ToastHost />)
     for (const [number, status] of ['cancelled', 'interrupted'].entries()) {
@@ -332,8 +354,8 @@ describe('undoing the last import, and running one again', () => {
     expect((screen.getByRole('button', { name: 'Undo this import' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('can be started while artists and albums are looked up', async () => {
-    await page((api) => { last(api); api.jobList = [job({ id: 5, kind: 'audio-lookup', collector: null, status: 'running', stage: 'looking-up', result: null, options: { vault: 'Songs' } }), ...api.jobList] })
+  it.each(['audio-lookup', 'video-lookup'])('can be started while artists are looked up: %s', async (kind) => {
+    await page((api) => { last(api); api.jobList = [job({ id: 5, kind, collector: null, status: 'running', stage: 'looking-up', result: null, options: { vault: 'Songs' } }), ...api.jobList] })
     expect((screen.getByRole('button', { name: 'Undo this import' }) as HTMLButtonElement).disabled).toBe(false)
   })
 

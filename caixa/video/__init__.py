@@ -40,14 +40,14 @@ class _Video(Vaults):
         "tags": "said who and what is in the videos",
         "notes": "wrote notes",
     }
+    asked_about = "artists"
+    play_on = "The videos play as they are."
     open = ("page", "stills")
     readme = """\
 - `Video/` holds music videos and home videos, in vaults: `Video/Music Videos/`, say, with a folder for each artist, or
   `Video/Home Videos/` with one for each year. Every file has the name it came with. Open `Video/index.html` to search all of
   it and to watch it. What is known about it is in each vault's `.qvideo/` (hidden), with a README of its own.
 """
-
-    looks_up = False  # (until its jobs are there)
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         """What a vault that comes says of its people stays: `caixa.video.people` hears it, and writes it anew."""
@@ -58,6 +58,9 @@ class _Video(Vaults):
 
     def write_links(self, box: "Box", vault: Path, links: Mapping[str, Sequence[str]]) -> None:
         self.commands.write_links(vault, links)
+
+    def asks(self, about: Any) -> bool:
+        return bool(about.centre == "artist")  # (nobody is ever asked about home videos)
 
     def parts(self, about: Any) -> list[str]:
         if about.centre == "artist":
