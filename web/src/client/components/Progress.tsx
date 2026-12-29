@@ -8,19 +8,23 @@ import css from '../caixa.module.css'
 export const IMPORT_STAGES = ['preparing', 'importing', 'linking', 'filing', 'rendering', 'syncing'] as const
 /** Stages an import has only when asked for, and the stage each one follows. */
 const OPTIONAL_STAGES: Readonly<Record<string, string>> = {
-  transcribing: 'preparing', translating: 'linking', reading: 'opening', comparing: 'reading', converting: 'importing', covers: 'importing', measuring: 'importing',
+  transcribing: 'preparing', translating: 'linking', reading: 'opening', comparing: 'reading', converting: 'importing', covers: 'importing', stills: 'copying', measuring: 'importing',
 }
 export const PREVIEW_STAGES = ['preparing', 'importing', 'linking'] as const
 /** Photos come from a folder, not an export, and go through steps of their own. */
 export const PHOTO_STAGES = ['looking', 'importing', 'faces', 'maps', 'linking', 'rendering'] as const
-/** Audio too: a whole vault is only copied, so the other steps join the list when they are seen. */
+/** Audio and video too: a whole vault is only copied, so the other steps join the list when they are seen. */
 export const AUDIO_STAGES = ['opening', 'importing', 'rendering'] as const
-const AUDIO_PREVIEW = ['opening'] as const
+export const VIDEO_STAGES = ['opening', 'copying', 'rendering'] as const
+const VAULT_PREVIEW = ['opening'] as const
+/** The stages that are counted in bytes: their message says how many, in words (see `caixa.vaults.importer`). */
+const IN_BYTES = new Set(['copying'])
 
 /** The stages of an importer's import, or of its preview. */
 export function stagesOf(collector: string | null | undefined, preview = false): readonly string[] {
   if (collector === 'photos') return preview ? PHOTO_STAGES.slice(0, 2) : PHOTO_STAGES
-  if (collector === 'audio') return preview ? AUDIO_PREVIEW : AUDIO_STAGES
+  if (collector === 'audio') return preview ? VAULT_PREVIEW : AUDIO_STAGES
+  if (collector === 'video') return preview ? VAULT_PREVIEW : VIDEO_STAGES
   return preview ? PREVIEW_STAGES : IMPORT_STAGES
 }
 
@@ -84,7 +88,7 @@ export function ProgressView({ step, stages, startedAt, now = Date.now }: {
       </ol>
       <p className={css.progressLine}>
         <strong>{t(`stage.${stage}` as CaixaKey)}</strong>
-        {counted && <> · {t('progress.count', { current: step!.current.toLocaleString(), total: step!.total!.toLocaleString() })}</>}
+        {counted && !IN_BYTES.has(stage) && <> · {t('progress.count', { current: step!.current.toLocaleString(), total: step!.total!.toLocaleString() })}</>}
         {step?.message ? <> · <span className={css.muted}>{step.message}</span></> : null}
       </p>
       {counted ? <progress className={css.progress} max={step!.total!} value={step!.current} /> : <progress className={css.progress} />}

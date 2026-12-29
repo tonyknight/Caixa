@@ -71,6 +71,10 @@ class Outcome:
     tags: list[str] = field(
         default_factory=list
     )  # in the name of one that was there already, and not in that of the other
+    # What a dry run saw of a file that would come: the first artist, the year, and the tags of a home video.
+    by: str = ""
+    year: str = ""
+    tagged: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -384,7 +388,12 @@ class _Import:
             self.paths.add(place.casefold())
             item.place = place
             action = "move" if self.move else "copy"
-            self._tell([Outcome(item.path, "transferred", action, place, os.path.basename(place) != name, plays=item.film.plays)])  # fmt: skip
+            known = item.known
+            self._tell([Outcome(
+                item.path, "transferred", action, place, os.path.basename(place) != name, plays=item.film.plays,
+                by=self.everyone.of(artists[0]).shown if (artists := known.of("artist")) else "",
+                year=str(known.values.get("cx_date") or "")[:4], tagged=[tag.name for tag in known.tags],
+            )])  # fmt: skip
         for twin in self.twins:
             self._say_twin(twin)
         self._tell([twin.outcome for twin in self.twins])

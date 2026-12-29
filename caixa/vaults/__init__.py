@@ -13,10 +13,13 @@ from __future__ import annotations
 import importlib
 import shutil
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Optional, Sequence, TypeVar
 
 from caixa import readme, requirements
+from caixa.collectors.inputs import InputError
+from caixa.vaults.names import fold, listed, plural
 
 if TYPE_CHECKING:
     from caixa.box import Box
@@ -41,6 +44,14 @@ class Vaults:
     things: str
     #: What one of them is called in the tool's calls: `commands.recordings(vault)`, `about.recordings`, `about.words["recording"]`.
     item: str
+    #: The types that a new vault can have, in Caixa's words, as in "a vault of music". One may have a type that a person described.
+    types: dict[str, str]
+    #: And what is in one of these, as the tool's own description of them has it: one, and several.
+    words: dict[str, dict[str, tuple[str, str]]]
+    #: What a person does in one, by the tool's name for it, as in "Someone gave stars".
+    did: dict[str, str]
+    #: Whether Caixa has the tool ask its sources about who is new.
+    looks_up = True
     #: What the page needs of a vault's own folder, and of the one beside them; the rest is private.
     open: tuple[str, ...]
     open_above = ("page", "library.js")
@@ -62,6 +73,15 @@ class Vaults:
         """What the tool raises when it says something that a person can put right."""
         found: type[Exception] = getattr(self.commands, f"{self.tool.capitalize()}Error")
         return found
+
+    @contextmanager
+    def errors(self) -> Iterator[None]:
+        """What the tool says a person can put right, as Caixa's importers say it."""
+        try:
+            yield
+        except self.error as error:
+            first, *rest = str(error).splitlines()
+            raise InputError(first, rest) from error
 
     @property
     def installed(self) -> bool:
@@ -96,6 +116,20 @@ class Vaults:
     def there(self, box: "Box") -> bool:
         """Whether the box has any."""
         return bool(self.vaults(box))
+
+    def called(self, box: "Box", name: str) -> Optional[Path]:
+        """The vault of the box with this name, in capitals or not."""
+        return next((one for one in self.vaults(box) if fold(one.name) == fold(name)), None)
+
+    def same(self, box: "Box", number: str) -> Optional[Path]:
+        """The vault of the box that is this very one, by its lasting mark."""
+        for one in self.vaults(box):
+            try:
+                if self.commands.about(one).id == number:
+                    return one
+            except (self.error, OSError):
+                continue  # (its database is broken: Settings says so, and can rebuild it)
+        return None
 
     def drop_empty(self, folder: Path) -> bool:
         """Take away a vault in which there is nothing: one that was made for files of which none came."""
@@ -153,6 +187,25 @@ class Vaults:
     def count(self, about: Any) -> int:
         """How many songs, episodes or videos a vault has, by what `commands.about` says of it."""
         return int(getattr(about, f"{self.item}s"))
+
+    def counted(self, about: Any, count: Optional[int] = None) -> str:
+        """So many of what the vault has: "6,104 songs", "1 episode"."""
+        return plural(self.count(about) if count is None else count, *about.words[self.item])
+
+    def kind(self, about: Any) -> str:
+        """The type of a vault, as in "a vault of music"."""
+        return self.types.get(about.purpose, about.kind)
+
+    def holds(self, about: Any, playlists: bool = True) -> str:
+        """What is in a vault: "312 artists, 540 albums, 6,104 songs and 12 playlists"."""
+        parts = [*self.parts(about)]
+        if about.playlists and playlists:
+            parts.append(plural(about.playlists, "playlist", "playlists"))
+        return listed(parts)
+
+    def parts(self, about: Any) -> list[str]:
+        """What is in it but playlists, each with how many."""
+        raise NotImplementedError
 
     def when_free(self, work: Callable[..., _T], *of: Any, **how: Any) -> _T:
         """Do a job's work with a vault. A tool lets one at a time change it, and says so to the next: what has it is mostly

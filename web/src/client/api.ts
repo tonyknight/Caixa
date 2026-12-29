@@ -117,6 +117,8 @@ export interface OptionSpec {
   readonly 'x-labels'?: Readonly<Record<string, string>>
   /** Choices that cannot be picked now, and why. */
   readonly 'x-unavailable'?: Readonly<Record<string, string>>
+  /** What a text option may well be, by the answer to another option: filled in until something else is typed. */
+  readonly 'x-suggested'?: { readonly option: string; readonly names: Readonly<Record<string, string>> }
   /** Asked only when another option has one of these values. */
   readonly 'x-when'?: { readonly option: string; readonly is: readonly string[] }
 }

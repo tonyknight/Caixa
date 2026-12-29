@@ -723,3 +723,44 @@ describe('importing audio', () => {
     expect(view.api.calls).toContainEqual(['preview', 'audio', '/tapes', { into: 'in:Music' }])
   })
 })
+
+describe('importing videos', () => {
+  const VIDEO = { ...AUDIO, id: 'video', name: 'Video', platform: 'video', source: 'video' } as const
+
+  it('suggests a name by what the videos are, until one is typed, and speaks of videos', async () => {
+    const view = await renderWith(<ImportPage onShowJob={() => undefined} onShowPeople={() => undefined} />, (api) => {
+      api.collectorList = [VIDEO as never]
+      api.askReply = ok({
+        about: ['Tapes: a folder that is not a qvideo vault yet.'],
+        options_schema: {
+          type: 'object' as const, required: ['into', 'name'],
+          properties: {
+            into: { type: 'string' as const, title: 'Where it goes', enum: ['new:entertainment', 'new:home', 'in:Films'] },
+            name: {
+              type: 'string' as const, title: 'The vault\u2019s name in the box', 'x-when': { option: 'into', is: ['new:entertainment', 'new:home'] },
+              'x-suggested': { option: 'into', names: { 'new:entertainment': 'Music Videos', 'new:home': 'Home Videos' } },
+            },
+          },
+        },
+      })
+    })
+    click(/Video/); click('I know where they are'); type(/Path to the folder/, '/tapes'); click('Continue')
+    await view.flush()
+    const choose = (value: string) => fireEvent.change(screen.getByLabelText('Where it goes'), { target: { value } })
+    const name = () => (screen.getByLabelText(/name in the box/) as HTMLInputElement).value
+    choose('new:entertainment')
+    expect(name()).toBe('Music Videos')
+    choose('in:Films')
+    choose('new:home')
+    expect(name()).toBe('Home Videos')
+    type(/name in the box/, 'Our films')
+    choose('new:entertainment')
+    expect(name()).toBe('Our films') // what a person typed stays
+    type(/name in the box/, 'Music Videos')
+    choose('new:home')
+    click('Preview')
+    await view.flush()
+    expect(view.api.calls).toContainEqual(['preview', 'video', '/tapes', { into: 'new:home', name: 'Home Videos' }])
+    expect(document.body.textContent).not.toMatch(/conversation|\bexport\b/i)
+  })
+})

@@ -5,7 +5,8 @@
  * Supported (what the worker validates): string, integer, number, boolean, `enum`, `minimum`,
  * `maximum`, `default`, `title`, `description`; and `x-labels` (words for a choice) and
  * `x-unavailable` (choices that cannot be picked now, and why); `x-hidden` (an option for other tools: not shown);
- * `required` (an answer is needed) and `x-when` (asked only when another option has one of some values).
+ * `required` (an answer is needed), `x-when` (asked only when another option has one of some values) and
+ * `x-suggested` (a text that is filled in by the answer to another option).
  */
 
 import type { OptionSpec, OptionsSchema } from './api.ts'
@@ -31,6 +32,8 @@ export interface Field {
   readonly default: string | number | boolean | undefined
   /** It has no default, and an answer is needed. */
   readonly required: boolean
+  /** What it may well be, by the answer to another field. */
+  readonly suggested?: { readonly option: string; readonly names: Readonly<Record<string, string>> }
   /** Asked only when another field has one of these values. */
   readonly when?: { readonly option: string; readonly is: readonly string[] }
 }
@@ -53,8 +56,19 @@ function field(name: string, spec: OptionSpec, required: boolean): Field {
     name, kind, label: spec.title ?? name, help: spec.description ?? '',
     integer: spec.type === 'integer', picker: kind === 'text' && spec['x-picker'] === 'file', min: spec.minimum, max: spec.maximum,
     choices: (spec.enum ?? []).map(String), labels: spec['x-labels'] ?? {}, unavailable: spec['x-unavailable'] ?? {},
-    default: spec.default, required, when: spec['x-when'],
+    default: spec.default, required, when: spec['x-when'], suggested: spec['x-suggested'],
   }
+}
+
+/** The form after an answer: a name that was only suggested follows it, and one that a person typed stays. */
+export function answer(list: readonly Field[], values: FormValues, name: string, value: string | boolean): FormValues {
+  const after: FormValues = { ...values, [name]: value }
+  for (const { name: other, suggested } of list) {
+    if (suggested?.option !== name) continue
+    const before = suggested.names[String(values[name] ?? '')] ?? ''
+    if (String(values[other] ?? '') === before) after[other] = suggested.names[String(value)] ?? ''
+  }
+  return after
 }
 
 /** What each field shows before anyone touches it: the schema's default. */

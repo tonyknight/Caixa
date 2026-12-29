@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from caixa.vaults import Vaults
+from caixa.vaults.names import plural
 
 if TYPE_CHECKING:
     from caixa.box import Box
@@ -26,6 +27,19 @@ class _Video(Vaults):
     key = "video"
     things = "videos"
     item = "video"
+    types = {"entertainment": "entertainment", "home": "home videos"}
+    words = {
+        "entertainment": {"centre": ("artist", "artists"), "video": ("video", "videos")},
+        "home": {"centre": ("day", "days"), "video": ("video", "videos")},
+    }
+    did = {
+        "plays": "watched",
+        "stars": "gave stars",
+        "playlists": "changed playlists",
+        "names": "said who is who",
+        "tags": "said who and what is in the videos",
+        "notes": "wrote notes",
+    }
     open = ("page", "stills")
     readme = """\
 - `Video/` holds music videos and home videos, in vaults: `Video/Music Videos/`, say, with a folder for each artist, or
@@ -33,8 +47,21 @@ class _Video(Vaults):
   it and to watch it. What is known about it is in each vault's `.qvideo/` (hidden), with a README of its own.
 """
 
+    looks_up = False  # (until its jobs are there)
+
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         self.commands.write_people(vault, [], back)
+
+    def parts(self, about: Any) -> list[str]:
+        if about.centre == "artist":
+            by = [plural(about.artists, *about.words["centre"])] if about.artists else []
+            return [*by, self.counted(about)]
+        found = [self.counted(about)]
+        if about.people:
+            found.append(plural(about.people, "person", "people"))
+        if about.subjects:
+            found.append(plural(about.subjects, "subject", "subjects"))
+        return found
 
 
 VIDEO = _Video()

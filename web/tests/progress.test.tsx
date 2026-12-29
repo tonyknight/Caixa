@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { duration, IMPORT_STAGES, ProgressView } from '../src/client/components/Progress.tsx'
+import { duration, IMPORT_STAGES, ProgressView, stagesOf } from '../src/client/components/Progress.tsx'
 import { Providers } from '../src/client/hooks.tsx'
 import { renderWith, t } from './render.tsx'
 
@@ -39,6 +39,14 @@ describe('how long is left', () => {
     expect(now.textContent).toBe('Translating messages')
     expect(now.previousElementSibling!.textContent).toBe('Matching people')
     expect(screen.getByText(/3 of 40/)).toBeTruthy()
+  })
+  it('says how far a copy of videos is in bytes, and never as a count of files', async () => {
+    const step = { stage: 'copying', current: 1_200_000_000, total: 45_000_000_000, message: '1.2 GB of 45.0 GB' }
+    await renderWith(<ProgressView step={step} stages={stagesOf('video')} startedAt={Date.now()} />)
+    const line = document.querySelector('[aria-current="step"]')!.closest('div')!.textContent!
+    expect(line).toContain('1.2 GB of 45.0 GB')
+    expect(line).not.toContain('1,200,000,000')
+    expect([...document.querySelectorAll('li')].map(li => li.textContent)).toEqual(['Looking at the folder', 'Copying', 'Writing the pages'])
   })
   it('shows speech-to-text as a stage of its own, with the recording and its timing', async () => {
     const message = '1.amr: 2.0 s for 30 s of audio (15.0x real time); average 2.0 s each'

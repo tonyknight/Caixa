@@ -184,7 +184,8 @@ program's own files do not.
 **What they give back:**
 
 - `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, …)`, where `outcome` is `transferred`, `skipped` or
-  `failed`; `of("failed")` gives those of one kind. Also `videos` and `bytes` that were to come, `needed` and `free`, the bytes of room, `log`, `stopped` and `dry_run`.
+  `failed`; `of("failed")` gives those of one kind. After a dry run each also has `by`, the first artist, `year`, and `tagged`, the tags of a home
+  video. Also `videos` and `bytes` that were to come, `needed` and `free`, the bytes of room, `log`, `stopped` and `dry_run`.
 - `Report`: `added`, `changed`, `moved`, `filed`, `missing`, `found_again`, `left`, `failed`, `stopped`, `log`. It counts as false when nothing is
   different. Paths start from the vault.
 - `Prepared`: `pictures`, how many videos have theirs now; `measured`, how many were heard; `failed`, how many show no picture; and `stopped`.

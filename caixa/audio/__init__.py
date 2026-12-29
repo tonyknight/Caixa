@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from caixa.vaults import Vaults
+from caixa.vaults.names import plural
 
 if TYPE_CHECKING:
     from caixa.box import Box
@@ -26,6 +27,18 @@ class _Audio(Vaults):
     key = "audio"
     things = "audio"
     item = "recording"
+    types = {"music": "music", "spoken": "spoken word"}
+    words = {
+        "music": {"centre": ("artist", "artists"), "recording": ("song", "songs")},
+        "spoken": {"centre": ("show", "shows"), "recording": ("episode", "episodes")},
+    }
+    did = {
+        "plays": "listened",
+        "stars": "gave stars",
+        "playlists": "changed playlists",
+        "names": "said who is who",
+        "notes": "wrote notes",
+    }
     open = ("page", "covers", "playable")
     readme = """\
 - `Audio/` holds music and spoken word, in vaults: `Audio/Music/`, say, with an artist, an album and a song in each
@@ -36,6 +49,12 @@ class _Audio(Vaults):
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         self.commands.write_links(vault, {}, back)
+
+    def parts(self, about: Any) -> list[str]:
+        found = [plural(about.names, *about.words["centre"])] if about.names else []
+        if about.albums:
+            found.append(plural(about.albums, "album", "albums"))
+        return [*found, self.counted(about)]
 
 
 AUDIO = _Audio()

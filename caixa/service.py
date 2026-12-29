@@ -62,6 +62,7 @@ from caixa.mail import write as mail_write
 from caixa.identities.names import PHOTOS
 from caixa.photos import people as people_in_photos
 from caixa.state import State
+from caixa.vaults.kinds import KINDS
 
 if TYPE_CHECKING:
     from qaudio.commands import Page, Player
@@ -69,7 +70,7 @@ if TYPE_CHECKING:
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
 #: The option with which an importer deletes each original once the box holds it.
-DELETES_ORIGINALS = {"photos": "move", "audio": "move", "pdf": "organized_only"}
+DELETES_ORIGINALS = {"photos": "move", "audio": "move", "video": "move", "pdf": "organized_only"}
 #: The importers whose imports change the left bar's Social section (the index is drawn after them).
 SOCIAL_COLLECTORS = frozenset({"facebook", "instagram"})
 #: How long a search waits for the embedding model before it searches by words alone.
@@ -463,7 +464,7 @@ class Service:
                 people_in_photos.forget(box)
             self._index_follows_photos(box, lambda step: None)
         elif audio.there(box):  # (and so do the vaults)
-            self._index_follows_audio(box, lambda step: None)
+            self._index_follows_vaults(box, lambda step: None)
         self._attach(box)
         for vault in asked_about:  # (the vaults are there as before)
             self._look_up_next(vault)
@@ -1472,7 +1473,7 @@ class Service:
             from caixa.audio import upkeep as vaults
 
             kept = vaults.run(box, job["kind"], job["options"]["vault"], progress)
-            self._index_follows_audio(box, progress)
+            self._index_follows_vaults(box, progress)
             return kept
         if job["kind"] == "mail-import":
             imported = self._mail_import(box, job, progress)
@@ -1522,8 +1523,8 @@ class Service:
                     self._index_follows_social(box, progress)
                 if job["collector"] == "photos":
                     self._index_follows_photos(box, progress)
-                if job["collector"] == "audio":
-                    self._index_follows_audio(box, progress)
+                if job["collector"] in KINDS:
+                    self._index_follows_vaults(box, progress)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1626,8 +1627,8 @@ class Service:
         box.take_pending(waiting)
         photos.when_free(people_in_photos.write, box)  # (their pages are there now, to be led to)
 
-    def _index_follows_audio(self, box: Box, progress: Callable[[Progress], None]) -> None:
-        """After an import of audio, the box's index leads to each vault and says what is in it. No identity
+    def _index_follows_vaults(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import of audio or video, the box's index leads to each vault and says what is in it. No identity
         comes of it, so no other page changes."""
         for aware in self._people_aware():
             aware.refresh(box, progress, "index")

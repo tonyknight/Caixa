@@ -288,6 +288,11 @@ describe('undoing the last import, and running one again', () => {
     expect(screen.getByText('This also undoes 2 change(s) made to people since that import.')).toBeTruthy()
   })
 
+  it('says what undoing an import of videos deletes', async () => {
+    await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'video', source: '/films', people_changes: 0, since: [], reason: null }) })
+    expect(screen.getByText(/DELETES from the box the videos this import brought/)).toBeTruthy()
+  })
+
   it('says what undoing an import of audio deletes, and what someone did in it since', async () => {
     const did = 'Someone listened in Music since this import. That goes with it.'
     await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'audio', source: '/songs', people_changes: 0, since: [did], reason: null }) })

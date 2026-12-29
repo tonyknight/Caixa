@@ -50,7 +50,7 @@ def run(box: Box, job: str, name: str, progress: Callable[[Progress], None]) -> 
     requirements.check("look after the audio", ["qaudio"])
     from qaudio import commands
 
-    from caixa.collectors.audio import AudioSteps, hear
+    from caixa.collectors.audio import Audio, AudioSteps
 
     vault = names.called(box, name)
     if vault is None:
@@ -66,7 +66,7 @@ def run(box: Box, job: str, name: str, progress: Callable[[Progress], None]) -> 
                 work, vault, workers=workers, progress=steps.of, cancelled=steps.stopped
             )
         steps.check()
-        unheard = hear(vault, workers, steps)  # (what is new, or was not heard yet)
+        unheard = Audio().prepare(vault, workers, steps)  # (what is new, or was not heard yet)
     finally:
         audio.settle(box, [vault])
     said = _said(report)
@@ -124,7 +124,7 @@ def answered(asked: Sequence["Asked"]) -> dict[str, Any]:
 
 
 def _said(report: "Report") -> dict[str, Any]:
-    from caixa.collectors.audio import listing
+    from caixa.vaults.importer import listing
 
     warnings = []
     if report.failed:

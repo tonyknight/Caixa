@@ -208,3 +208,24 @@ def audio_vaults(audio_family: AudioFamily, tmp_path_factory: pytest.TempPathFac
     )
     commands.scan(folder / "Songs")
     return folder
+
+
+@pytest.fixture(scope="session")
+def video_vaults(video_family: VideoFamily, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A folder with two qvideo vaults that a person has used: `Music Videos`, entertainment, and `Home Videos`.
+    Read-only: copy before changing."""
+    import json
+
+    from qvideo import commands
+    from qvideo.changes import Keeper
+
+    folder = tmp_path_factory.mktemp("video-vaults") / "My videos"
+    commands.take_in(folder / "Music Videos", video_family.music, purpose="entertainment")
+    commands.take_in(folder / "Home Videos", video_family.home, purpose="home")
+    first = commands.videos(folder / "Home Videos")[0].fingerprint[:16]
+    when = "2026-12-01T10:00:00.000Z"
+    done, _ = Keeper(folder / "Home Videos").do(json.dumps({"stars": {first: [when, 5]}, "plays": [[first, when]]}).encode())
+    assert done == 200
+    for one in commands.vaults(folder):
+        commands.prepare(one)
+    return folder

@@ -1,4 +1,4 @@
-"""Undo of an import of audio (Istanbul/Phase1-QaudioIntegration, D13): what `Audio/` had before, what came, and taking
+"""Undo of an import of vaults (Istanbul/Phase1-QaudioIntegration, D13): what the folder had before, what came, and taking
 exactly that out again.
 
 A vault that came goes as a whole, but for a file that somebody put into it since. From a vault that was there before, only
@@ -14,38 +14,28 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
-from caixa import audio, requirements
-from caixa.audio.names import listed, when_free
+from caixa.vaults import Vaults
+from caixa.vaults.names import listed
 
 if TYPE_CHECKING:
     from caixa.box import Box
 
 BEFORE, CAME, OUT = "before.json", "came.json", "out"
-#: What a person did, by qaudio's name for it.
-DID = {
-    "plays": "listened",
-    "stars": "gave stars",
-    "playlists": "changed playlists",
-    "names": "said who is who",
-    "notes": "wrote notes",
-}
 
 
-def keep(box: "Box", folder: Path) -> None:
-    """Before an import of audio: note what is there."""
-    if requirements.missing(["qaudio"]):
+def keep(kind: Vaults, box: "Box", folder: Path) -> None:
+    """Before an import: note what is there."""
+    if not kind.installed:
         return  # (the import says so, and stops there)
     readme = box.root / "README.md"
-    spoken = readme.is_file() and audio.README in readme.read_text(encoding="utf-8")
+    spoken = readme.is_file() and kind.readme in readme.read_text(encoding="utf-8")
     folder.mkdir(parents=True, exist_ok=True)
-    vaults = {one["id"]: one for one in map(_note, audio.vaults(box))}
-    _write(folder / BEFORE, {"readme": spoken, "vaults": vaults, "begun": _begun(box)})
+    vaults = {one["id"]: one for one in (_note(kind, one) for one in kind.vaults(box))}
+    _write(folder / BEFORE, {"readme": spoken, "vaults": vaults, "begun": _begun(kind, box)})
 
 
-def came_in(box: "Box", folder: Path) -> None:
+def came_in(kind: Vaults, box: "Box", folder: Path) -> None:
     """After it, however it ended: note which vaults and which files it brought."""
-    from qaudio import commands
-
     before = _read(folder / BEFORE).get("vaults")
     if before is None:
         return
@@ -53,10 +43,10 @@ def came_in(box: "Box", folder: Path) -> None:
     begun = _read(folder / BEFORE).get(
         "begun", []
     )  # (what an earlier import left goes with that one)
-    for one in _ours(box):
-        if one.name in begun and not audio.is_vault(one):
+    for one in _ours(kind, box):
+        if one.name in begun and not kind.is_vault(one):
             continue
-        now = _note(one)
+        now = _note(kind, one)
         there = before.get(now["id"]) if now["id"] else None
         if there is None:
             new.append(now)
@@ -64,96 +54,95 @@ def came_in(box: "Box", folder: Path) -> None:
             imports = [number for number in now["imports"] if number not in there["imports"]]
             added.append({**now, "files": files, "imports": imports})
     for note in (*new, *added):
-        note["did"] = commands.by_person(audio.root(box) / note["name"]) if note["id"] else {}
+        note["did"] = kind.commands.by_person(kind.root(box) / note["name"]) if note["id"] else {}
     _write(folder / CAME, {"new": new, "added": added})
 
 
-def since(box: "Box", folder: Path) -> list[str]:
+def since(kind: Vaults, box: "Box", folder: Path) -> list[str]:
     """What a person did in those vaults since the import, and what becomes of it, in sentences."""
-    from qaudio import commands
-
     came, said = _read(folder / CAME), []
     for goes, notes in ((True, came.get("new", [])), (False, came.get("added", []))):
         for note in notes:
-            vault = _find(box, note)
+            vault = _find(kind, box, note)
             if vault is None or not note["did"]:
                 continue
-            now = commands.by_person(vault)
-            did = [words for what, words in DID.items() if now.get(what) != note["did"].get(what)]
+            now = kind.commands.by_person(vault)
+            did = [
+                words for what, words in kind.did.items() if now.get(what) != note["did"].get(what)
+            ]
             if did:
                 said.append(
                     f"Someone {listed(did)} in {vault.name} since this import. "
                     + (
                         "That goes with it."
                         if goes
-                        else "What concerns the other recordings stays."
+                        else f"What concerns the other {kind.item}s stays."
                     )
                 )
     return said
 
 
 def put_back(
+    kind: Vaults,
     box: "Box",
     folder: Path,
     workers: int,
     progress: Optional[Callable[[int, int, str], None]] = None,
 ) -> int:
-    """`Audio/` as it was before the import. Says how many files were taken out."""
-    from qaudio import commands
-
+    """The folder as it was before the import. Says how many files were taken out."""
     came, removed = _read(folder / CAME), 0
     if not came:
         return 0
     for note in came["new"]:
-        vault = _find(box, note)
+        vault = _find(kind, box, note)
         if vault is not None:
-            done = when_free(commands.remove_vault, vault, note["files"], note["imports"])
+            done = kind.when_free(kind.commands.remove_vault, vault, note["files"], note["imports"])
             _refuse(done.failed)
             removed += done.files
     for note in came["added"]:
-        vault = _find(box, note)
+        vault = _find(kind, box, note)
         if vault is not None:
-            removed += _take_out(vault, note, folder / OUT, workers, progress)
-    audio.settle(box)
-    if not audio.there(box) and not _read(folder / BEFORE).get("readme"):
-        audio.untell_readme(box)
+            removed += _take_out(kind, vault, note, folder / OUT, workers, progress)
+    kind.settle(box)
+    if not kind.there(box) and not _read(folder / BEFORE).get("readme"):
+        kind.untell_readme(box)
     return removed
 
 
 def _take_out(
+    kind: Vaults,
     vault: Path,
     note: dict[str, Any],
     out: Path,
     workers: int,
     progress: Optional[Callable[[int, int, str], None]],
 ) -> int:
-    """What an import added to a vault: its recordings, and the pictures and playlists that came beside them."""
-    from qaudio import commands
+    """What an import added to a vault: what it says it brought, and the pictures and playlists that came beside."""
 
     def tell(_what: str, total: int, done: int, name: str) -> None:
         if progress is not None:
             progress(done, total, name)
 
-    removed, held = 0, {one.number for one in when_free(commands.imports, vault)}
+    removed, held = 0, {one.number for one in kind.when_free(kind.commands.imports, vault)}
     try:
         for number in note["imports"]:
             if number in held:
-                report = when_free(
-                    commands.take_back, vault, number, out, workers=workers, progress=tell
+                report = kind.when_free(
+                    kind.commands.take_back, vault, number, out, workers=workers, progress=tell
                 )
                 _refuse(report.failed)
                 removed += len(report.taken)
     finally:
         shutil.rmtree(out, ignore_errors=True)
     known = {
-        one.path for one in commands.recordings(vault)
+        one.path for one in getattr(kind.commands, f"{kind.item}s")(vault)
     }  # (one that is here by another import by now)
     beside = [one for one in note["files"] if one not in known and (vault / one).is_file()]
     for one in beside:
         (vault / one).unlink()
         _tidy((vault / one).parent, vault)
     if beside:
-        when_free(commands.scan, vault, workers=workers)
+        kind.when_free(kind.commands.scan, vault, workers=workers)
     return removed + len(beside)
 
 
@@ -166,44 +155,44 @@ def _refuse(failed: list[tuple[str, str]]) -> None:
         )
 
 
-def _ours(box: "Box") -> list[Path]:
+def _ours(kind: Vaults, box: "Box") -> list[Path]:
     """The vaults, and the beginnings of one whose import was stopped."""
     try:
-        there = sorted(audio.root(box).iterdir())
+        there = sorted(kind.root(box).iterdir())
     except OSError:
         return []
-    return [one for one in there if not one.name.startswith(".") and (one / audio.OWN).is_dir()]
+    return [one for one in there if not one.name.startswith(".") and (one / kind.own).is_dir()]
 
 
-def _begun(box: "Box") -> list[str]:
-    return [one.name for one in _ours(box) if not audio.is_vault(one)]
+def _begun(kind: Vaults, box: "Box") -> list[str]:
+    return [one.name for one in _ours(kind, box) if not kind.is_vault(one)]
 
 
-def _note(vault: Path) -> dict[str, Any]:
-    from qaudio import commands
-
+def _note(kind: Vaults, vault: Path) -> dict[str, Any]:
     number, imports = "", []
-    if audio.is_vault(vault):
-        number, imports = commands.about(vault).id, [one.number for one in commands.imports(vault)]
-    return {"id": number, "name": vault.name, "imports": imports, "files": _files(vault)}
+    if kind.is_vault(vault):
+        number, imports = kind.commands.about(vault).id, [
+            one.number for one in kind.commands.imports(vault)
+        ]
+    return {"id": number, "name": vault.name, "imports": imports, "files": _files(kind, vault)}
 
 
-def _find(box: "Box", note: dict[str, Any]) -> Optional[Path]:
+def _find(kind: Vaults, box: "Box", note: dict[str, Any]) -> Optional[Path]:
     """The vault of a note, also when its folder has another name by now."""
-    from qaudio import commands
-
     if not note["id"]:
-        place = audio.root(box) / note["name"]
-        return place if (place / audio.OWN).is_dir() and not audio.is_vault(place) else None
-    return next((one for one in audio.vaults(box) if commands.about(one).id == note["id"]), None)
+        place = kind.root(box) / note["name"]
+        return place if (place / kind.own).is_dir() and not kind.is_vault(place) else None
+    return next(
+        (one for one in kind.vaults(box) if kind.commands.about(one).id == note["id"]), None
+    )
 
 
-def _files(vault: Path) -> list[str]:
+def _files(kind: Vaults, vault: Path) -> list[str]:
     """The files that a person sees in a vault."""
     found = []
     for folder, names, files in os.walk(vault):
         if Path(folder) == vault:
-            names[:] = [one for one in names if one != audio.OWN]
+            names[:] = [one for one in names if one != kind.own]
         found += [
             (Path(folder) / one).relative_to(vault).as_posix()
             for one in files
