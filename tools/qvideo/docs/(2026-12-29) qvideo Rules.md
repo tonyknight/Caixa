@@ -226,7 +226,8 @@ In this order:
 The page tries every one of them, whatever this says, and only then says that it cannot. What this says is used to tell beforehand, and for `browser:no`.
 
 A browser that does not know the picture of a file may still play its sound alone, and says nothing of it. The page notices, and treats such a
-video as one it cannot play. With the service there is a button beside it that opens the file in this computer's own player.
+video as one it cannot play. One that plays the picture and leaves the sound out says nothing either; the page notices that too, and says so.
+With the service there is a button beside each that opens the file in this computer's own player.
 
 Found by trying in Chromium 159, with a film of each kind (`python tests/kinds_page.py <folder>` makes them, and a page that tries them all
 in whatever browser it is opened with).

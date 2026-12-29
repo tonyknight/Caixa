@@ -89,6 +89,44 @@ test("a link shows a video, and plays it when it is asked to", async () => {
   assert.deepEqual([...page.complaints, ...none.complaints], []);
 });
 
+test("many videos are one stop for Tab, and the arrow keys go through them", async () => {
+  const page = await home.open("#view=years");
+  await page.locator(".middle .tile").first().click();
+  await page.locator(".grid h2").first().waitFor();
+  const at = () => page.evaluate(() => {
+    const one = document.activeElement;
+    return one.closest(".clip")?.dataset.at ?? (one.closest("h2") ? "a day" : one.className || one.tagName);
+  });
+  const press = async (key, times = 1) => {
+    for (let k = 0; k < times; k++) await page.keyboard.press(key);
+    return at();
+  };
+  await page.locator(".middle .button.play").first().focus();
+  let stops = 0;
+  while ((await press("Tab")) !== "a day" && stops < 20) stops++;
+  assert.ok(stops < 20);
+  assert.equal(await press("ArrowDown"), "0");
+  assert.equal(await press("ArrowUp"), "a day");
+  assert.equal(await press("ArrowRight"), await press("ArrowRight").then(() => press("ArrowLeft")));
+  const last = await page.evaluate(() => String(qvideo.page.blocks.find((one) => one instanceof qvideo.Grid).rows.length - 1));
+  assert.equal(await press("End"), last);
+  const { bottom, top } = await page.evaluate(() => document.activeElement.getBoundingClientRect().toJSON());
+  assert.ok(top >= 0 && bottom <= 800);
+  // Out of it with one Tab, and back to where one was.
+  assert.equal(await page.locator(".grid [tabindex='0']").count(), 1);
+  await press("Tab");
+  assert.equal(await press("Shift+Tab"), last);
+  assert.equal(await press("Home"), "a day");
+  assert.equal(await page.evaluate(() => document.querySelector(".middle").scrollTop < 300), true);
+  // It goes on past what is in the page now.
+  await page.goto(`${home.address}#view=videos`);
+  await shows(page, "Videos");
+  await page.locator(".clip a").first().focus();
+  const across = await page.evaluate(() => qvideo.page.blocks.find((one) => one instanceof qvideo.Grid).across);
+  assert.equal(await press("ArrowDown", 30), String(30 * across));
+  assert.deepEqual(page.complaints, []);
+});
+
 test("only what is near the screen is in the page, wherever one is", async () => {
   const page = await music.open("#view=videos");
   assert.ok((await page.locator(".clip").count()) < 60);

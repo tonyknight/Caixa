@@ -2,11 +2,13 @@
 (function (root) {
   "use strict";
   const qvideo = (root.qvideo = root.qvideo || {});
+  const LISTENS = 0.5; // seconds that something is played until it is known whether it can be heard
 
   class Player {
-    /** What is played is `{ src, length, gain, from, still }`, `from` the second it begins at. Told are: `ask.ended()`, that it came to its end;
+    /** What is played is `{ src, length, gain, from, still, rare }`, `from` the second it begins at, `rare`: its sound is of a kind that
+     * some browsers leave out. Told are: `ask.ended()`, that it came to its end;
      * `ask.failed(one, wanted)`, that this browser cannot play it, `wanted`: whether it should have been playing;
-     * `ask.changed()`, that something plays, has stopped, or is at another place. */
+     * `ask.silent()`, that this one does leave it out; `ask.changed()`, that something plays, has stopped, or is at another place. */
     constructor(ask) {
       this.ask = ask;
       this.volume = 1;
@@ -23,7 +25,16 @@
         this.ask.ended();
       });
       film.addEventListener("error", () => film.getAttribute("src") && this.fail()); // (else it was emptied)
+      film.addEventListener("timeupdate", () => this.listen());
       film.addEventListener("loadedmetadata", () => !film.videoWidth && this.fail()); // (some play the sound alone, of a picture they do not know)
+    }
+
+    /** Whether its sound is left out: the browser says nothing of it. */
+    listen() {
+      const { film, item } = this;
+      if (!item?.rare || film.currentTime < (item.from || 0) + LISTENS) return;
+      item.rare = false; // (once is enough)
+      if (!(film.webkitAudioDecodedByteCount ?? film.mozHasAudio ?? true)) this.ask.silent();
     }
 
     get playing() {

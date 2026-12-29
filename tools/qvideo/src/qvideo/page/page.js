@@ -32,6 +32,7 @@
       this.player = new qvideo.Player({
         ended: () => this.over(),
         failed: (one, wanted) => this.failed(wanted),
+        silent: () => this.silent(),
         changed: () => this.update(),
       });
       this.screen = new qvideo.Screen(this);
@@ -404,7 +405,7 @@
 
     /** What the player needs to know of it. */
     item({ store, row }) {
-      return { src: store.film(row), length: store.length[row], gain: store.gain(row), from: store.place[row], still: store.still(row, "l") };
+      return { src: store.film(row), length: store.length[row], gain: store.gain(row), from: store.place[row], still: store.still(row, "l"), rare: store.rare.has(row) };
     }
 
     /** Play these, from one of them, and look at it; `shuffled`, in an order of chance. */
@@ -587,6 +588,12 @@
       const path = `“${store.path(row)}”`;
       if (store.browser[row] === 2) return this.screen.fails(`${path} is not there any more, or it is damaged.`);
       return this.screen.fails(`This browser cannot play this video, but another player on this computer can: ${path}.`, qvideo.served && make("button.button", { type: "button", onclick: () => this.openHere(store, row) }, ELSEWHERE));
+    }
+
+    /** It plays, but this browser does not know its sound, and says nothing of it. */
+    silent() {
+      const { store, row } = this.current;
+      this.tell(`This browser plays “${store.title(row)}” without its sound. Another player on this computer can.`, qvideo.served && [ELSEWHERE, () => this.openHere(store, row)]);
     }
 
     /** Open a video in the player that this computer has for its kind. */

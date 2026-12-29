@@ -36,6 +36,10 @@ SHOWN = "missing_since IS NULL"
 ROLES = ("artist", "guest")  # in the index as id * 2 + role
 KINDS = (None, "person", "subject")
 PLAYS = ("no", "some", "yes")
+HEARD = {"aac", "mp3", "opus", "vorbis", None}  # sounds that every browser plays, or none
+SOME_WITHOUT_SOUND = (
+    "3"  # of those that some play: others may leave out its sound, and say nothing of it
+)
 STILLS = 4  # of a year
 TOGETHER = 25  # artists in a piece of what about.md files say
 
@@ -460,10 +464,10 @@ def _videos(database: sqlite3.Connection, number: int) -> dict[str, Any]:
     who: list[int] = []
     tagged: list[int] = []
     notes: list[Any] = []  # flat: the row, and what else its name says
-    for row, (one, path, name, kind, mark, plays, length, title, note, caption, date, time, added, still, strip, loud, peak) in enumerate(
+    for row, (one, path, name, kind, mark, plays, length, title, note, caption, date, time, added, still, strip, loud, peak, sound) in enumerate(
         database.execute(
             f"SELECT video_id, file_path, file_name, file_type, substr(film_sha256, 1, {MARK}), v.plays, length_seconds, cx_title, cx_note, cx_caption,"
-            " cx_date, cx_time, min(v.added_at, coalesce(l.added_at, v.added_at)), still, strip_pictures, loudness_lufs, loudest_peak_dbfs"
+            " cx_date, cx_time, min(v.added_at, coalesce(l.added_at, v.added_at)), still, strip_pictures, loudness_lufs, loudest_peak_dbfs, sound_kind"
             f" FROM cx_video v LEFT JOIN cx_listening l USING (film_sha256) WHERE {SHOWN} AND video_id BETWEEN ? AND ? ORDER BY video_id",
             (first, last),
         )
@@ -475,7 +479,7 @@ def _videos(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         lines["text"].append("".join(f"{words(said)} " for said in (title or os.path.splitext(name)[0], note, caption) if said).rstrip())  # fmt: skip
         lines["file"].append(_line(name).replace(shown, "\t", 1) if shown else _line(name))
         lines["mark"].append(mark)
-        lines["plays"].append(str(PLAYS.index(plays)))
+        lines["plays"].append(SOME_WITHOUT_SOUND if plays == "some" and sound not in HEARD else str(PLAYS.index(plays)))  # fmt: skip
         if note:
             notes += [row, note]
         piece["folder"].append(folders.of(path[: -len(name) - 1]))

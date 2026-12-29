@@ -40,16 +40,29 @@ const instead = (page, film, rows) => page.evaluate(([film, rows]) => {
 }, [pathToFileURL(join(folder, film)).href, rows]);
 
 test("one that is asked for and cannot be played says so; so does one whose sound alone could be", async () => {
-  for (const film of ["DV and uncompressed sound.dv", "H.265 and AAC.mp4", "nothing.mp4"]) {
+  for (const [film, plays, said] of [["DV and uncompressed sound.dv", 0, /cannot play this video/], ["H.265 and AAC.mp4", 1, /cannot play this video/], ["nothing.mp4", 2, /is not there any more, or it is damaged/]]) {
     const page = await music.open("#view=videos");
     await instead(page, film, [0]);
+    await page.evaluate((plays) => (qvideo.page.store.browser[qvideo.page.store.order[0]] = plays), plays);
     await page.locator(".clip").first().click();
     await page.locator(".why-not").waitFor();
-    assert.match(await sentence(page), /cannot play this video/, film);
+    assert.match(await sentence(page), said, film);
     assert.equal(await page.evaluate(() => qvideo.page.player.playing || !qvideo.page.player.film.paused), false);
     await page.locator(".clip").nth(1).click(); // (another one is played as ever)
     await page.waitForFunction(() => qvideo.page.player.film.currentTime > 0.05);
     assert.equal(await page.locator(".why-not").isVisible(), false);
+  }
+});
+
+test("one whose sound this browser leaves out says so, and no other does", async () => {
+  for (const [film, rare, said] of [["H.264 and AC-3.mp4", true, 1], ["H.264 and AAC.mp4", true, 0], ["H.264 without sound.mp4", false, 0]]) {
+    const page = await music.open("#view=videos");
+    await instead(page, film, [0]);
+    await page.evaluate((rare) => rare && qvideo.page.store.rare.add(qvideo.page.store.order[0]), rare);
+    const name = await page.locator(".clip .name").first().textContent();
+    await page.locator(".clip").first().click();
+    await page.waitForFunction(() => qvideo.page.player.film.currentTime > 0.8 || qvideo.page.queue.at > 0);
+    assert.deepEqual((await page.locator(".notes p").allTextContents()).filter((one) => one.includes("without its sound")), Array(said).fill(`This browser plays “${name}” without its sound. Another player on this computer can.`), film);
   }
 });
 

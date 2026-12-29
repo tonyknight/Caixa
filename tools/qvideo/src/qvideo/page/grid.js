@@ -18,6 +18,11 @@
       Object.assign(this, { page, store, rows, headings, within, least, all, from, most: lines });
       this.drawn = new Map(); // a line -> its element, without a gap between them
       this.element = make("div.grid", { role: "group", "aria-label": name, onclick: (event) => this.clicked(event), oncontextmenu: (event) => this.asked(event, { x: event.clientX, y: event.clientY }), onpointermove: (event) => this.pointed(event), onpointerleave: () => this.away(), onpointerdown: (event) => this.held(event) });
+      this.steps = new qvideo.Steps(this, ".clip > a, h2 a");
+    }
+
+    get many() {
+      return this.rows.length;
     }
 
     /** How many stand in a line, and where each line begins: anew when the page has another width. */
@@ -73,6 +78,7 @@
     place() {
       const { drawn, element } = this;
       const [from, to] = this.lines.length ? this.range : [0, 0];
+      let other = false;
       for (const [line, one] of drawn) {
         if (line >= from && line < to) continue;
         one.remove();
@@ -83,10 +89,12 @@
         one.style.top = `${this.tops[line]}px`;
         drawn.set(line, one);
         element[how](one);
+        other = true;
       };
       const first = drawn.size ? Math.min(...drawn.keys()) : to;
       for (let line = first - 1; line >= from; line--) put(line, "prepend");
       for (let line = first; line < to; line++) if (!drawn.has(line)) put(line, "append");
+      if (other) this.steps.settle(!from);
     }
 
     line(line) {

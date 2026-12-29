@@ -68,6 +68,17 @@ def test_what_the_page_gets_of_music_videos(music: Vault) -> None:
     assert set(map(int, names["stands"])) == set(name_of)
 
 
+def test_a_sound_that_some_browsers_leave_out_is_marked(music: Vault) -> None:
+    kinds = [("some", "ac3", "3"), ("some", "aac", "1"), ("some", None, "1"), ("yes", "mp3", "2"), ("no", "ac3", "0")]  # fmt: skip
+    with music.database as database:
+        for one, (plays, sound, _) in enumerate(kinds, 1):
+            database.execute("UPDATE cx_video SET plays = ?, sound_kind = ? WHERE video_id = ?", (plays, sound, one))  # fmt: skip
+    index.write(music)
+    videos = read(music, "videos/0")
+    said = dict(zip(unrun(videos["ids"]), videos["plays"]))
+    assert [said[one] for one in range(1, 6)] == [mark for *_, mark in kinds]
+
+
 def test_what_the_page_gets_of_home_videos(home: Vault) -> None:
     with home.database as database:
         database.execute("UPDATE cx_video SET cx_note = 'copy', cx_caption = 'By the quay', still = NULL, cx_time = '18:30' WHERE video_id = 5")  # fmt: skip

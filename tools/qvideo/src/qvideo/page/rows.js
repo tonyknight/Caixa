@@ -22,8 +22,9 @@
       this.range = [within(Math.floor((above - BEYOND * height) / this.height)), within(Math.ceil((above + (1 + BEYOND) * height) / this.height))];
     }
 
-    /** Put in the page what is near the screen, and take out what is not. */
+    /** Put in the page what is near the screen, and take out what is not; whether something else is there now. */
     place() {
+      let other = false;
       const { drawn, element } = this;
       const [from, to] = this.range;
       for (const [line, one] of drawn) {
@@ -36,10 +37,12 @@
         one.style.top = `${line * this.height}px`;
         drawn.set(line, one);
         element[how](one);
+        other = true;
       };
       const first = drawn.size ? Math.min(...drawn.keys()) : to;
       for (let line = first - 1; line >= from; line--) put(line, "prepend");
       for (let line = first; line < to; line++) if (!drawn.has(line)) put(line, "append");
+      return other;
     }
 
     /** Draw the lines anew, as they are now. */
@@ -114,5 +117,64 @@
     }
   }
 
+  const APART = 8; // pixels that two of one line may stand higher and lower
+
+  /** A block of many links is one stop for Tab: from there the arrow keys go on, up and down to what stands nearest, and Home and End
+   * to its ends (`block.jump(k)` scrolls there). Which one it is, is kept while others are drawn. */
+  class Steps {
+    constructor(block, which) {
+      const { element } = block;
+      Object.assign(this, { block, element, which });
+      element.addEventListener("focusin", ({ target }) => target.matches(which) && this.stop(target));
+      element.addEventListener("keydown", (event) => this.key(event));
+    }
+
+    get all() {
+      return [...this.element.querySelectorAll(this.which)];
+    }
+
+    stop(one, all = this.all) {
+      this.at = one.getAttribute("href");
+      for (const other of all) other.tabIndex = other === one ? 0 : -1;
+    }
+
+    /** Others are drawn now. `top`: whether these are the first ones. */
+    settle(top) {
+      const { all } = this;
+      if (!all.length) return;
+      const held = document.activeElement;
+      this.stop(all.find((one) => one === held) ?? all.find((one) => one.getAttribute("href") === this.at) ?? all[top ? 0 : all.length >> 1], all);
+    }
+
+    key(event) {
+      const { key, target } = event;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !target.matches(this.which) || !target.matches(":focus-visible")) return;
+      const { block } = this;
+      if (key === "Home" || key === "End") block.jump(key === "End" ? block.many - 1 : 0);
+      else if (key.startsWith("Arrow")) {
+        block.measure(); // (the keys can be faster than the page)
+        block.place();
+      }
+      const { all } = this;
+      const to = { ArrowRight: () => all[all.indexOf(target) + 1], ArrowLeft: () => all[all.indexOf(target) - 1], ArrowDown: () => this.nearest(target, all, 1), ArrowUp: () => this.nearest(target, all, -1), Home: () => all[0], End: () => all.at(-1) }[key];
+      if (!to) return;
+      const one = to();
+      if (!one && (key === "ArrowDown" || key === "ArrowUp")) return; // (at an end the page scrolls on)
+      event.preventDefault();
+      one?.focus();
+    }
+
+    /** The one in the next line below (1) or above (-1) that is nearest. */
+    nearest(from, all, way) {
+      const own = from.getBoundingClientRect();
+      const boxes = all.map((one) => [one, one.getBoundingClientRect()]).filter(([, box]) => (way > 0 ? box.top >= own.bottom - 1 : box.bottom <= own.top + 1));
+      if (!boxes.length) return undefined;
+      const line = way > 0 ? Math.min(...boxes.map(([, box]) => box.top)) : Math.max(...boxes.map(([, box]) => box.bottom));
+      const off = ([, box]) => Math.abs(box.left + box.width / 2 - own.left - own.width / 2);
+      return boxes.filter(([, box]) => Math.abs((way > 0 ? box.top : box.bottom) - line) < APART).reduce((best, one) => (off(one) < off(best) ? one : best))[0];
+    }
+  }
+
   qvideo.Rows = Rows;
+  qvideo.Steps = Steps;
 })(typeof window === "undefined" ? globalThis : window);

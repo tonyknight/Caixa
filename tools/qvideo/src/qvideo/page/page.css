@@ -258,10 +258,11 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .clip.playing .picture { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* What a video is watched on: large, or in the corner. What lies on it is white, whatever the page is. */
-.screen { position: relative; overflow: hidden; background: #000; color: #fff; }
+.screen { position: relative; overflow: hidden; background: #000; color: #fff; container: film / inline-size; }
 .screen video { display: block; width: 100%; height: 100%; object-fit: contain; outline: none; }
 .screen.large { aspect-ratio: 16 / 9; max-height: calc(100vh - 13rem); min-height: 14rem; margin-bottom: 1.1rem; border-radius: .7rem; }
 .screen.small { position: fixed; right: 1.6rem; bottom: 1.3rem; z-index: 15; width: 21rem; aspect-ratio: 16 / 9; border-radius: .7rem; box-shadow: 0 10px 34px rgb(0 0 0 / .45); }
+.middle:has(> .screen.small:not([hidden])) { padding-bottom: 15rem; } /* (so that the end of a page can be scrolled free of it) */
 .screen.small video { cursor: pointer; }
 .above, .beneath { position: absolute; left: 0; right: 0; padding: .6rem .8rem; }
 .above { top: 0; display: flex; align-items: center; gap: .6rem; background: linear-gradient(rgb(0 0 0 / .65), transparent); }
@@ -277,6 +278,10 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .buttons > div:last-child { justify-content: flex-end; }
 .small .buttons > div:first-child, .small .shuffle, .small .repeat, .small .speed, .small .window, .small .full { display: none; }
 .small .buttons > div:last-child { position: absolute; right: .6rem; bottom: .6rem; }
+.slider.volume { flex: 0 1 6rem; }
+/* What it has no room for goes: the volume, and then what can be found elsewhere as well. */
+@container film (max-width: 36rem) { .slider.volume { display: none; } }
+@container film (max-width: 28rem) { .large .shuffle, .large .repeat { display: none; } }
 .screen:fullscreen { width: 100%; height: 100%; max-height: none; border-radius: 0; }
 .screen:fullscreen .beneath { padding: 2.5rem 1.6rem 1.1rem; }
 .track { position: relative; flex: 1; display: flex; }
@@ -298,13 +303,14 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .along { display: flex; align-items: center; gap: .6rem; }
 .time { font-size: .85em; font-variant-numeric: tabular-nums; min-width: 2.6rem; }
 .time:first-child { text-align: right; }
-.slider.volume { flex: 0 1 6rem; }
+
 .slider { appearance: none; flex: 1; min-width: 0; height: 1.2rem; margin: 0; background: none; cursor: pointer; --at: 0; }
 .slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(#88c0d0, #88c0d0) no-repeat 0 / calc(var(--at) * 100%) 100%, rgb(255 255 255 / .35); }
 .slider::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(255 255 255 / .35); }
 .slider::-moz-range-progress { height: 4px; border-radius: 2px; background: #88c0d0; }
 .slider::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #88c0d0; }
 .slider::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #88c0d0; }
+.broken .along, .broken .speed { visibility: hidden; } /* (there is no place to go to in what does not play) */
 .why-not { position: absolute; inset: 0; display: grid; place-content: center; gap: .8rem; justify-items: center; padding: 1rem 1rem 3rem; background: rgb(0 0 0 / .72); text-align: center; }
 
 /* What comes next, a menu, and a window. */
@@ -333,6 +339,7 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .entry-line.past { color: var(--quiet); }
 .entry-line.past .picture { opacity: .55; }
 .lines { outline: none; }
+.lines:focus-visible:not(:has(.at)) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: .4rem; }
 .lines .entry-line { height: 74px; padding: 0 .8rem; gap: .9rem; }
 .lines .entry-line .picture { width: 6.8rem; border-radius: .4rem; }
 .lines .nth { flex: none; min-width: 1.6rem; color: var(--quiet); text-align: right; font-variant-numeric: tabular-nums; }
@@ -426,7 +433,6 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
   .lines .asks { opacity: 1; }
   .screen.large { min-height: 0; }
   .known { grid-template-columns: minmax(0, 1fr); }
-  .slider.volume, .large .shuffle, .large .repeat { display: none; }
   .jumps { padding: .2rem 0; }
   .figures, .tops { gap: .6rem; }
   .figure { padding: .6rem .85rem .7rem; }
@@ -442,5 +448,6 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
   .side .within { order: 1; width: 100%; padding: .2rem 0 0; }
   .side .entry { white-space: nowrap; }
   .middle { padding: 1rem 1rem 2rem; }
-  .screen.small { width: min(21rem, calc(100vw - 2rem)); right: 1rem; }
+  .screen.small { width: 15rem; right: 1rem; bottom: 1rem; }
+  .middle:has(> .screen.small:not([hidden])) { padding-bottom: 11rem; }
 }

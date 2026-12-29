@@ -114,6 +114,7 @@
       this.genre = many(Int32Array);
       this.type = many(Uint8Array);
       this.browser = many(Uint8Array); // which play it: 0 none, 1 some, 2 every one
+      this.rare = new Set(); // whose sound some leave out
       this.pictures = many(Uint8Array); // its still, and those in its strip; 0 for none
       this.loud = many(Float32Array); // LUFS; 0 for not known
       this.peak = many(Float32Array); // dBFS
@@ -173,7 +174,9 @@
         this.length[row] = piece.length[k] / 10;
         this.genre[row] = genres[piece.genre[k]];
         this.type[row] = types[piece.type[k]];
-        this.browser[row] = piece.plays.charCodeAt(k) - 48;
+        const plays = piece.plays.charCodeAt(k) - 48;
+        this.browser[row] = plays === 3 ? 1 : plays;
+        if (plays === 3) this.rare.add(row);
         this.loud[row] = piece.loud[k] / 10;
         this.peak[row] = piece.peak[k] / 10;
         this.added[row] = piece.days[piece.added[k]];

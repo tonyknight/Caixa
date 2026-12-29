@@ -14,6 +14,12 @@
     constructor(scroller, { count, draw, least = 150, lines = Infinity, all, about, wide = false, beneath = 0 }) {
       Object.assign(this, { scroller, every: count, tile: draw, least, lines, all, beneath, high: wide ? WIDE : 1 });
       this.element = make("div.tiles", { role: "list", ...about });
+      // (what has buttons beneath it is gone through with Tab, one by one)
+      if (!beneath) this.steps = new qvideo.Steps(this, "a.tile");
+    }
+
+    get many() {
+      return this.count;
     }
 
     measure() {
@@ -33,7 +39,7 @@
     }
 
     place() {
-      this.rows.place();
+      if (this.rows.place()) this.steps?.settle(!this.rows.range[0]);
     }
 
     /** Scroll to a tile. */
