@@ -63,8 +63,10 @@ Undated/clip.mp4
 - **When a folder has another video of the same name already,** ` 2` is put before the ending, then ` 3` and so on. This is the only way in which a
   file's name ever changes, and the summary says so. Names are compared as the disk compares them, and claimed in one step.
 - **Signs that some disks refuse** are replaced in a folder's name only: `/`, `\` and `|` by `-`, `: ` by ` - ` and `:` by `-`, `"` by `'`; `?`, `*`, `<`, `>` are left out.
-- **Several vaults** side by side in a folder are a library. `index.html` in that folder shows all of them. Nothing about the vaults is kept there: each
-  is whole in itself. A vault cannot be inside another one.
+- **Several vaults** side by side in a folder are a library. `index.html` in that folder shows all of them in one player; what it needs is in a `.qvideo` folder of its own beside it. It is made
+  when the second vault is there, and brought up to date whenever one of them is. Nothing about the vaults is kept there: each is whole in itself, and one that is taken elsewhere opens there by
+  itself. A search looks in one vault or in all, but each has its own playlists and its own queue, so entertainment and home videos never mix. No such page is made in a home folder, nor where
+  another program keeps its library. A vault cannot be inside another one.
 
 ## 3. Knowing a video by its film
 

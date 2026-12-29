@@ -29,6 +29,23 @@
     whole();
   };
 
-  /** The vaults a page shows. */
-  qvideo.vaults = async () => ({ stores: [new qvideo.Store(await qvideo.load(".qvideo/page/data/manifest.js"))], title: "", gone: [] });
+  /** The vaults a page shows: `{ stores, title, gone }`. That of one vault is in its folder; above several stands the page of a
+   * library, which names them. `gone`: those that are not there any more, or were written by another qvideo, and why. */
+  qvideo.vaults = async (above) => {
+    const manifest = ".qvideo/page/data/manifest.js";
+    if (!above) return { stores: [new qvideo.Store(await qvideo.load(manifest))], title: "", gone: [] };
+    const { title, vaults, version } = await qvideo.load(".qvideo/library.js");
+    const found = await Promise.all(
+      vaults.map(async (folder) => {
+        try {
+          const said = await qvideo.load(`${qvideo.address(folder)}/${manifest}`);
+          return said.version === version ? new qvideo.Store(said, folder) : `“${folder}” was written by another version of qvideo. This brings it up to date: qvideo scan`;
+        } catch (error) {
+          return `“${folder}” is not here any more.`;
+        }
+      }),
+    );
+    const isText = (one) => typeof one === "string";
+    return { stores: found.filter((one) => !isText(one)), title, gone: found.filter(isText) };
+  };
 })(typeof window === "undefined" ? globalThis : window);

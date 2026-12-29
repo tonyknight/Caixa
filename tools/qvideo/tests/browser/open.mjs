@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PYTHON, python, QVIDEO } from "../page/load.mjs";
 
@@ -55,6 +55,20 @@ with Vault.open(large_vault.build(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3
 export async function vault({ purpose = "music", videos = 600, long = 4 } = {}) {
   const folder = mkdtempSync(join(tmpdir(), "qvideo #1 "));
   const visits = await opened(python("-c", MAKE, folder, purpose, String(videos), String(long)).trim());
+  return {
+    ...visits,
+    async close() {
+      await visits.close();
+      rmSync(folder, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Two made-up vaults beside each other, `Music Videos` and `Home Videos`: the library is the folder around them. */
+export async function library({ videos = 600, long = 4 } = {}) {
+  const folder = mkdtempSync(join(tmpdir(), "qvideo #2 "));
+  const [root] = ["music", "home"].map((purpose) => dirname(python("-c", MAKE, folder, purpose, String(videos), String(long)).trim()));
+  const visits = await opened(root);
   return {
     ...visits,
     async close() {

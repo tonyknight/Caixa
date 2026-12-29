@@ -131,13 +131,20 @@
 
   const nothing = (page, store, text) => ({ title: text, blocks: [make("div.nothing", {}, make("p", {}, text), make("a.button", { href: page.address(store, {}) }, "Show everything"))] });
 
+  /** What there is in a vault: `12 artists · 600 videos · 2 h` */
+  const holds = (store) => {
+    const { count, seconds, words } = store.said;
+    return [!store.byDay && store.names && qvideo.count(store.artists().length, words.centre), qvideo.count(count, words.video), qvideo.long(seconds)];
+  };
+  /** The artists of some videos, those of the most first; none at home. */
+  const artistsIn = (store, rows) => (store.byDay ? [] : qvideo.among(store, rows, "artist").sort((one, other) => other.count - one.count));
+
   const views = {
     /** The first page: what there is, what one goes on with or watched lately, what is new, and everyone. At home the last
      * years come before the rest, as a line. */
     home(page, store) {
       const everyone = store.byDay ? views.years(page, store, {}) : views.artists(page, store, {});
-      const { count, seconds, words } = store.said;
-      const top = heading(store.said.title, null, !store.byDay && store.names && qvideo.count(store.artists().length, words.centre), qvideo.count(count, words.video), qvideo.long(seconds));
+      const top = heading(store.said.title, null, ...holds(store));
       const [figures, rest] = qvideo.dashboard(page, store);
       const [begun, lately, most, fresh] = store.whole ? [qvideo.begun(store), qvideo.lately(store), qvideo.most(store, 20), qvideo.arrived(store)] : [[], [], [], []];
       const [before, after] = [[...shelf(page, store, "Go on", begun), ...shelf(page, store, "Watched lately", lately)], [...rest, ...(most.length >= 5 ? shelf(page, store, "Watched most", most) : []), ...shelf(page, store, "New", fresh)]];
@@ -349,11 +356,11 @@
       const rows = asksFor(store, state);
       const [title, kind] = asked(store, qvideo.query.parse(state.q));
       const top = heading(title, kind, ...(videos(store, rows) || ["Nothing was found."]));
-      if (!rows.length) return { title, blocks: [top] };
+      const elsewhere = page.stores.length > 1 && make("a.button", { href: page.address(null, { q: state.q }) }, "In all vaults");
+      if (!rows.length) return { title, blocks: [top, make("div.actions", {}, elsewhere)] };
       const save = make("button.button", { type: "button", title: "Save this search as a playlist", onclick: () => page.makeList(store, { query: state.q, sort: state.sort, title: title === "Search" ? "New playlist" : title.replace(/^“(.*)”$/, "$1") }, true) }, icon("add"), "Playlist");
-      const actions = playing(page, store, qvideo.sort.sorted(store, rows, state.sort), { more: save });
-      const most = (field) => qvideo.among(store, rows, field).sort((one, other) => other.count - one.count);
-      const who = store.byDay ? [] : most("artist");
+      const actions = playing(page, store, qvideo.sort.sorted(store, rows, state.sort), { more: [save, elsewhere] });
+      const who = artistsIn(store, rows);
       const everyone = who.length > 1 ? line(page, "Artists", who.length, page.address(store, { view: "artists", q: state.q }), (k) => artist(page, store, who[k].place, who[k].count)) : [];
       const { blocks, letters } = sorted(page, store, rows, state, "What was found");
       return { title, blocks: [top, actions, ...everyone, ...(everyone.length ? [make("h2", {}, capital(store.said.words.video[1]))] : []), ...blocks], letters };
@@ -433,6 +440,35 @@
     return [year, month, date].filter(Boolean).map((part) => String(part).padStart(2, "0")).join("-");
   };
 
+  Object.assign(qvideo, { heading, asked });
+  qvideo.holds = (store) => facts(...holds(store));
+
+  /** One line that says the most of a vault, as `[title, block]`: what one goes on with, watched lately, or is new; else everyone, or
+   * the years. `named(title)`: what a screen reader calls it. */
+  qvideo.first = (page, store, named) => {
+    const [title, rows] = [["Go on", qvideo.begun(store)], ["Watched lately", qvideo.lately(store)], ["New", qvideo.arrived(store)]].find(([, rows]) => rows.length) ?? [];
+    if (title) return [title, new qvideo.Grid(page, store, rows, { name: named(title), lines: 1 })];
+    if (!store.byDay) return ["Artists", tiles(page, store.artists().length, named("Artists"), (k) => artist(page, store, store.artists()[k]), { lines: 1 })];
+    const all = store.said.years.toReversed();
+    return ["Years", tiles(page, all.length, named("Years"), (k) => year(page, store, all[k]), { lines: 1, ...WIDE })];
+  };
+
+  /** A line of the artists some videos are by, when there are several. */
+  qvideo.whoIn = (page, store, rows, named) => {
+    const who = artistsIn(store, rows);
+    return who.length > 1 ? [tiles(page, who.length, named("Artists"), (k) => artist(page, store, who[k].place, who[k].count), { lines: 1 })] : [];
+  };
+
+  /** Do what makes a view of a query; one that cannot be read is told of. */
+  qvideo.reading = (view) => {
+    try {
+      return view();
+    } catch (error) {
+      if (!(error instanceof qvideo.QueryError)) throw error;
+      return { title: "Search", blocks: [heading("Search"), make("div.nothing", { role: "alert" }, make("p", {}, error.message))] };
+    }
+  };
+
   /** The views a vault offers on the left, by the names in its `purpose.yaml`, as far as this page has them. */
   qvideo.offered = (said) => [["home", "Home"], ...said.views.filter((view) => views[view]).map((view) => [view, capital(view)])];
 
@@ -441,11 +477,6 @@
     const one = ["video", "artist", "person", "subject", "tag", "day", "year", "playlist"].find((one) => state[one]);
     const kind = one ? (["person", "subject"].includes(one) ? "tag" : one) : views[state.view] ? state.view : state.q ? "found" : "home";
     if (!store.whole && (state.q || !["home", "artists", "years"].includes(kind))) return page.waiting();
-    try {
-      return views[kind](page, store, state);
-    } catch (error) {
-      if (!(error instanceof qvideo.QueryError)) throw error;
-      return { title: "Search", blocks: [heading("Search"), make("div.nothing", { role: "alert" }, make("p", {}, error.message))] };
-    }
+    return qvideo.reading(() => views[kind](page, store, state));
   };
 })(typeof window === "undefined" ? globalThis : window);

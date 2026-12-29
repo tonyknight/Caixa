@@ -20,7 +20,8 @@
       Object.assign(this, { stores, library: title, gone });
       for (const store of stores) store.queue = new qvideo.Queue();
       this.store = title ? null : stores[0]; // the vault that is in view; none when it is all of them
-      [this.now] = stores; // the one whose queue plays
+      const last = (store) => qvideo.remember(`watched ${store.said.vault}`) ?? 0;
+      this.now = stores.reduce((one, other) => (last(other) > last(one) ? other : one)); // the one whose queue plays, or did: it goes on
       this.state = {};
       this.places = new Map(); // an address -> how far it was scrolled
       this.blocks = [];
@@ -40,7 +41,7 @@
       this.everywhere = new qvideo.Everywhere(stores);
       this.jumps = new qvideo.Letters();
       this.box = new qvideo.Box({
-        search: (q, everywhere) => this.go(everywhere ? null : this.store, { ...(this.state.view && { view: this.state.view, sort: this.state.sort }), q }),
+        search: (q, everywhere) => (everywhere || !this.store ? this.go(null, { q }) : this.go(this.store, { ...(this.state.view && { view: this.state.view, sort: this.state.sort }), q })),
         take: (one) => this.take(one),
         picture: (one) => this.pictureOf(one),
       });
@@ -66,22 +67,29 @@
       this.update();
     }
 
-    /** What stands on the left: the views of the vault. */
+    /** What stands on the left: the views of the vault and its playlists; in a library so of each vault, beneath its name. */
     sideOf() {
-      const [store] = this.stores;
-      this.labels = new Map(); // a view -> where it says how many there are
-      const many = (view) => this.labels.set(view, make("span.many", { hidden: true })).get(view);
-      const views = qvideo.offered(store.said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, make("span.text", {}, name), many(view))));
-      this.names = new Map([[store, make("ul.lists", { "aria-label": "Playlists" })]]); // of each vault its playlists
-      this.toAnswer = store.byDay && make("li", { hidden: true }, make("a.entry", { href: this.address(store, { view: "questions" }), "data-view": "questions" }, make("span.text", {}, "To answer"), many("questions")));
-      return make("nav.side", { "aria-label": "The vault" }, this.wayBack(store), make("p.vault", {}, store.said.title), make("ul", {}, views, this.toAnswer), this.names.get(store));
+      this.names = new Map(this.stores.map((store) => [store, make("ul.lists", { "aria-label": "Playlists" })]));
+      this.labels = new Map(this.stores.map((store) => [store, new Map()])); // of a vault: a view -> where it says how many there are
+      const many = (store, view) => this.labels.get(store).set(view, make("span.many", { hidden: true })).get(view);
+      const entry = (store, view, name) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, make("span.text", {}, name), many(store, view)));
+      const views = (store, all = qvideo.offered(store.said)) => [...all.map(([view, name]) => entry(store, view, name)), ...(store.byDay ? [this.toAnswer.get(store)] : [])];
+      this.toAnswer = new Map(this.stores.map((store) => [store, entry(store, "questions", "To answer")]));
+      for (const one of this.toAnswer.values()) one.hidden = true; // (until it is known that there is something)
+      if (!this.library) {
+        const [store] = this.stores;
+        return make("nav.side", { "aria-label": "The vault" }, this.wayBack(), make("p.vault", {}, store.said.title), make("ul", {}, views(store)), this.names.get(store));
+      }
+      this.parts = new Map(this.stores.map((store) => [store, make("li", {}, make("a.entry.of", { href: this.address(store, {}), "data-view": "home" }, make("span.text", {}, store.folder)), make("div.within", {}, make("ul", {}, views(store, qvideo.offered(store.said).filter(([view]) => view !== "home"))), this.names.get(store)))]));
+      this.all = make("a.entry.of", { href: this.address(null, {}) }, make("span.text", {}, "All vaults"));
+      return make("nav.side", { "aria-label": "The vaults" }, this.wayBack(), make("p.vault", {}, this.library), make("ul.vaults", {}, make("li", {}, this.all), [...this.parts.values()]));
     }
 
-    /** The way back to what this vault is part of. Beside what plays, in a new tab. */
-    wayBack(store) {
-      const { back } = store.said;
-      const address = back && qvideo.elsewhere(back.link, store.base);
-      return address && make("a.back", { href: address, onclick: ({ currentTarget }) => (currentTarget.target = this.player.playing ? "_blank" : "") }, back.name);
+    /** The way back to what this is part of. Beside what plays, in a new tab. */
+    wayBack() {
+      const store = this.stores.find(({ said }) => said.back);
+      const address = store && qvideo.elsewhere(store.said.back.link, store.base);
+      return address && make("a.back", { href: address, onclick: ({ currentTarget }) => (currentTarget.target = this.player.playing ? "_blank" : "") }, store.said.back.name);
     }
 
     // --- playlists ---
@@ -147,34 +155,43 @@
 
     /** Read a vault, once, when it is first looked at. */
     open(store) {
+      const shown = () => !this.store || this.store === store;
       return (store.opening ??= qvideo.read(store, {
-        first: () => this.follow(true),
+        first: () => shown() && this.follow(true),
         whole: () => {
+          store.suggestions.beside = this.stores.length > 1; // (there are others to look in)
           this.remind(store);
           this.restore(store);
           this.showLists(store);
           this.count(store);
-          this.follow(true);
+          if (shown()) this.follow(true);
           root.dispatchEvent(new Event("qvideo ready"));
         },
       }).catch((error) => {
         store.broken = error.message;
-        this.follow(true);
+        if (shown()) this.follow(true);
         throw error;
       }));
     }
 
+    /** One after the other, so that the first is there soon. */
+    async openAll(stores) {
+      for (const store of stores) await this.open(store).catch((error) => console.error(error));
+    }
+
+    /** Begin: with what is asked for; then with the vault that was watched last, whose queue is there again. */
     async begin() {
-      await this.open(this.store);
+      if (this.library) this.follow();
+      await this.openAll([this.store ?? this.now, ...(qvideo.remember(`watched ${this.now.said.vault}`) ? [this.now] : [])]);
     }
 
     /** How many there are of what each view shows, on the left. */
     count(store) {
       for (const [view, many] of Object.entries(qvideo.howMany(store))) {
-        const label = this.labels.get(view);
+        const label = this.labels.get(store).get(view);
         if (label) [label.textContent, label.hidden] = [qvideo.number(many), false];
       }
-      if (this.toAnswer) this.toAnswer.hidden = !qvideo.questions(store).many;
+      this.toAnswer.get(store).hidden = !qvideo.questions(store).many;
     }
 
     // --- what is shown ---
@@ -241,6 +258,8 @@
     /** What an address shows. */
     view(state) {
       const { store } = this;
+      if (!store && state.vault) return { title: "", blocks: [make("div.nothing", {}, make("p", {}, `There is no vault “${state.vault}” here.`), make("a.button", { href: this.address(null, {}) }, "All vaults"))] };
+      if (!store) return qvideo.viewAll(this, state);
       if (store.broken) return { title: "", blocks: [make("div.nothing", { role: "alert" }, make("p", {}, store.broken), make("p", {}, REMEDY))] };
       return store.names ? qvideo.view(this, store, state) : this.waiting();
     }
@@ -259,7 +278,10 @@
       if (!state.video) this.browsed = state; // where one is back to, when a video becomes small
       this.shows = address;
       this.state = state;
+      this.store = this.library ? (this.stores.find(({ folder }) => folder === state.vault) ?? null) : this.stores[0];
+      if (!again) this.openAll(this.store ? [this.store] : this.stores);
       this.box.show(state.q);
+      if (this.library) this.box.looks(this.store?.folder ?? "all vaults");
       this.box.suggestions = this.store ? this.store.suggestions : this.everywhere;
       const held = this.shown.contains(document.activeElement) && document.activeElement.dataset.hold;
       const view = this.view(state);
@@ -279,11 +301,14 @@
 
     /** Mark on the left what is shown. */
     markSide() {
+      const { store } = this;
       const { view, vault, playlist, ...asked } = this.state;
       const now = view ?? (playlist || Object.keys(asked).length ? "" : "home");
-      const list = playlist && this.store?.lists?.named(playlist)?.title;
+      const list = playlist && store?.lists?.named(playlist)?.title;
+      for (const [one, part] of this.parts ?? []) part.classList.toggle("open", one === store);
       for (const entry of this.side.querySelectorAll(".entry")) {
-        if (list ? entry.dataset.list === list : entry.dataset.view === now) entry.setAttribute("aria-current", "page");
+        const here = entry === this.all ? !store && now === "home" && !vault : (!this.library || this.parts.get(store)?.contains(entry)) && (list ? entry.dataset.list === list : entry.dataset.view === now);
+        if (here) entry.setAttribute("aria-current", "page");
         else entry.removeAttribute("aria-current");
       }
     }
@@ -326,8 +351,8 @@
 
     /** Look at something else while the video goes on in the corner. */
     shrink() {
-      const { vault, ...state } = this.browsed ?? {};
-      this.go(this.stores.find((store) => store.folder === vault) ?? this.store, state);
+      const { vault, ...state } = this.browsed ?? { vault: this.store?.folder };
+      this.go(this.stores.find((store) => store.folder === vault) ?? null, state);
     }
 
     /** The picture on the whole screen, or no longer. */
@@ -383,8 +408,7 @@
 
     /** Another one is on: say so everywhere. */
     another() {
-      this.on = this.current; // what the player has, when the queue is further already
-      Object.assign(this, { watched: 0, counted: false });
+      this.begins();
       this.screen.show(this.current);
       this.screen.put(this.screen.large);
       for (const block of this.blocks) block.marked?.();
@@ -392,6 +416,12 @@
       this.coming.show(true);
       this.keepQueue(this.now);
       this.update();
+    }
+
+    begins() {
+      this.on = this.current; // what the player has, when the queue is further already
+      Object.assign(this, { watched: 0, counted: false });
+      qvideo.remember(`watched ${this.now.said.vault}`, Date.now());
     }
 
     /** The video of the address is looked at: it is large, and what plays when something else did. Without one, what plays is small. */
@@ -405,8 +435,7 @@
         else this.queue.set(rows, rows.indexOf(row));
         this.keepPlace();
         this.player.show(this.item(this.current));
-        this.on = this.current;
-        Object.assign(this, { watched: 0, counted: false });
+        this.begins();
         this.screen.show(this.current);
         this.media.said();
         this.coming.show(true);
@@ -567,7 +596,7 @@
       this.countLists(store);
       store.service.stars(Array.from(rows, (row) => store.mark(row)), many);
       const { current } = this;
-      if (current && rows.includes(current.row)) this.shown.querySelector(".rating")?.replaceWith(qvideo.rating(this, store, current.row));
+      if (current?.store === store && rows.includes(current.row)) this.shown.querySelector(".rating")?.replaceWith(qvideo.rating(this, store, current.row));
     }
 
     /** What plays gets so many stars, where they are kept. */

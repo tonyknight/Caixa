@@ -16,6 +16,7 @@ from qvideo import (
     answers,
     describe,
     importer,
+    library,
     lookup,
     loudness,
     metadata,
@@ -180,8 +181,7 @@ def _import(chosen: argparse.Namespace) -> int:
                 before=lambda result: _say(telling.coming(result, vault.purpose)),
             )  # fmt: skip
         print(telling.imported(result, vault.purpose))
-        if page := pages.page(vault.root):
-            print(f"The page: {page}")
+        _where(vault)
         _say("\n".join(telling.unanswered(vault)))
         stopped = result.stopped or _afterwards(vault, chosen.workers, "import")
         return 1 if stopped or result.of("failed") else 0
@@ -207,8 +207,7 @@ def scanned(vault: Vault, workers: int | None) -> int:
     with progress() as (tell, cancelled):
         report = scan.scan(vault, workers=workers, progress=tell, cancelled=cancelled)
     print(telling.scanned(report, vault.purpose))
-    if page := pages.page(vault.root):
-        print(f"The page: {page}")
+    _where(vault)
     _say("\n".join(telling.unanswered(vault)))
     stopped = report.stopped or _afterwards(vault, workers, "scan")
     return 1 if stopped or report.failed else 0
@@ -275,6 +274,14 @@ def _check(vault: Vault, workers: int | None) -> bool:
         scan.heed(vault, workers=workers)
         print("\nThe answers are in", path)
     return changed
+
+
+def _where(vault: Vault) -> None:
+    """Where the page is, and that of all vaults beside it."""
+    if page := pages.page(vault.root):
+        print(f"The page: {page}")
+    if (around := library.library_of(vault.root)) and (above := pages.page(around)):
+        print(f"All vaults together: {above}")
 
 
 def _tags(chosen: argparse.Namespace) -> int:

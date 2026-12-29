@@ -14,7 +14,7 @@ from qvideo.files import write_bytes, write_text
 from qvideo.vault import FOLDER, Vault
 
 VERSION = 1  # of the form of what the pages read
-SCRIPTS = "address store query search values sort suggest lists rows tiles grid lines carry letters queue menu asking stars player screen keys coming details about box dashboard views reading".split()  # core before them, page after
+SCRIPTS = "address store query search values sort suggest lists rows tiles grid lines carry letters queue menu asking stars player screen keys coming details about box dashboard views library reading".split()  # core before them, page after
 # The page's own files, read as qvideo starts: it may be updated while a long look-up runs, and what a running qvideo
 # writes has to be of one version.
 FILES = {

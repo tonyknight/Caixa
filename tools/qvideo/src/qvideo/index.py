@@ -21,7 +21,7 @@ from itertools import chain, groupby
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from qvideo import about, names, pages
+from qvideo import about, library, names, pages
 from qvideo.files import write_text
 from qvideo.lookup.matching import page
 from qvideo.metadata import key as tag_key
@@ -84,7 +84,7 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
         "about": known, "together": TOGETHER, "template": about.shown(vault.folder), "back": said.back and asdict(said.back),
     }  # fmt: skip
     written += write_text(data / "manifest.js", call(manifest))
-    written += pages.write_vault(vault, count)
+    written += pages.write_vault(vault, count) + library.write(vault)
     _unfinished(vault).unlink(missing_ok=True)
     return written
 

@@ -431,6 +431,11 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; font: inheri
   .side { border-right: 0; border-bottom: 1px solid var(--line); padding: .4rem .6rem; }
   .side .vault { display: none; }
   .side ul { display: flex; gap: .2rem; overflow-x: auto; }
+  .middle h2.whole { flex-wrap: wrap; row-gap: .1rem; }
+  .middle h2.whole > a:first-child { width: 100%; }
+  .side .vaults { flex-wrap: wrap; }
+  .side .vaults > li { display: contents; }
+  .side .within { order: 1; width: 100%; padding: .2rem 0 0; }
   .side .entry { white-space: nowrap; }
   .middle { padding: 1rem 1rem 2rem; }
   .screen.small { width: min(21rem, calc(100vw - 2rem)); right: 1rem; }
