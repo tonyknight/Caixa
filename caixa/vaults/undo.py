@@ -82,6 +82,22 @@ def since(kind: Vaults, box: "Box", folder: Path) -> list[str]:
     return said
 
 
+def not_by_a_person(
+    kind: Vaults, folder: Path, vault: Path, before: dict[str, str], after: dict[str, str]
+) -> None:
+    """Caixa wrote something into a vault: its marks, which were `before`, are `after` now. What was noted of it follows."""
+    came = _read(folder / CAME)
+    notes = [note for some in came.values() for note in some if note["id"] and note["did"]]
+    number = kind.commands.about(vault).id if notes else None
+    changed = False
+    for note in notes:
+        for what, mark in after.items() if note["id"] == number else ():
+            if before.get(what) != mark and note["did"].get(what) == before.get(what):
+                note["did"][what], changed = mark, True
+    if changed:
+        _write(folder / CAME, came)
+
+
 def put_back(
     kind: Vaults,
     box: "Box",
@@ -219,4 +235,4 @@ def _write(file: Path, said: dict[str, Any]) -> None:
     file.write_text(json.dumps(said, ensure_ascii=False), encoding="utf-8")
 
 
-__all__ = ["came_in", "keep", "put_back", "since"]
+__all__ = ["came_in", "keep", "not_by_a_person", "put_back", "since"]

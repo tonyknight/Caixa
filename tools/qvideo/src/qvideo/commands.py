@@ -29,7 +29,7 @@ from qvideo import tags as tagging
 from qvideo.alike import Pair
 from qvideo.errors import Busy, QvideoError
 from qvideo.film import media as media_type
-from qvideo.lookup import Missing
+from qvideo.lookup import Missing, given
 from qvideo.pages import page
 from qvideo.purposes import NAMES as PURPOSES
 from qvideo.reading import Cancelled, Progress, never
@@ -176,6 +176,20 @@ def look_up(
     if looking:
         show()
     return report
+
+
+def learn(root: Path | str, found_out: Iterable[Any], *, workers: int | None = None) -> int:
+    """Take over what another program found out about artists, each as `qaudio.commands.found_out` gives it: a `key`, what was `said`, and the
+    file of the `picture`. Only of those of whom nothing is known here yet, and who are not said to be somebody else. The sources are not
+    asked about them again. Gives back how many it was."""
+    some = list(found_out)
+    with Vault.open(root, read_only=True) as vault:  # (mostly there is nothing new, and then nobody has to wait)
+        if not given.new(vault, some):
+            return 0
+    with Vault.open(root) as vault:
+        many = given.take(vault, some)
+        describe.written(vault, workers)
+    return many
 
 
 # --- a whole vault ---
@@ -417,6 +431,7 @@ class Artist:
     picture: str | None  # up to 1,280 pixels
     link: str  # to them, on the page
     pages: tuple[str, ...]  # elsewhere, as `names.yaml` names them
+    key: str = ""  # how the name is compared: who has the same one in another vault, or in qaudio, is called the same
 
 
 def artists(root: Path | str) -> list[Artist]:
@@ -425,9 +440,9 @@ def artists(root: Path | str) -> list[Artist]:
         ask, at = vault.database.execute, _page(vault)
         written = _lists(ask("SELECT name_id, spelling FROM cx_spelling ORDER BY uses DESC, spelling"))  # fmt: skip
         return [
-            Artist(name, tuple(written.get(one, (name,))), many, many - own, _still(picture), f"{at}#artist={quote(name, safe='')}", tuple((link or "").splitlines()))
-            for one, name, link, picture, many, own in ask(
-                "SELECT name_id, name, link, picture, count(DISTINCT video_id) AS many, count(DISTINCT CASE role WHEN 'artist' THEN video_id END)"
+            Artist(name, tuple(written.get(one, (name,))), many, many - own, _still(picture), f"{at}#artist={quote(name, safe='')}", tuple((link or "").splitlines()), key)
+            for one, name, key, link, picture, many, own in ask(
+                "SELECT name_id, name, name_key, link, picture, count(DISTINCT video_id) AS many, count(DISTINCT CASE role WHEN 'artist' THEN video_id END)"
                 f" FROM cx_name JOIN cx_credit USING (name_id) JOIN cx_video USING (video_id) LEFT JOIN cx_portrait USING (name_id) WHERE {HERE}"
                 " GROUP BY name_id ORDER BY many DESC, name")
         ]  # fmt: skip
@@ -564,6 +579,6 @@ def _still(film: str | None) -> str | None:
 __all__ = [
     "LARGEST_CHANGE", "OPEN", "PURPOSES", "Page", "Player", "media_type",
     "About", "Artist", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "Person", "Prepared", "QvideoError", "Removed", "Server", "Tag", "Unsure", "Video",
-    "about", "artists", "by_person", "choose", "copy_vault", "different", "imports", "look_up", "missing", "page", "page_above", "prepare", "probable", "rebuild",
+    "about", "artists", "by_person", "choose", "copy_vault", "different", "imports", "learn", "look_up", "missing", "page", "page_above", "prepare", "probable", "rebuild",
     "remove_vault", "same", "say", "scan", "tags", "take_back", "take_in", "to_check", "use_in_place", "vaults", "videos", "write_links", "write_people",
 ]  # fmt: skip

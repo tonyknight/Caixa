@@ -198,26 +198,26 @@ def find(box: Box) -> list[dict[str, Any]]:
          "s": f"{n:,} document{'' if n == 1 else 's'}", "a": []}
         for key, n in sorted(counts.items())
     ]  # fmt: skip
-    from caixa.audio.find import rows as audio_rows
     from caixa.social.find import rows as social_rows
+    from caixa.vaults.find import rows as vault_rows
 
-    return found + social_rows(box) + audio_rows(box)
+    return found + social_rows(box) + vault_rows(box)
 
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
-    from caixa.audio.pages import sources as audio_sources
     from caixa.photos.pages import source as photo_source
     from caixa.photos.people import faces, on_pages
     from caixa.social.dashboard import sources as social_sources
+    from caixa.vaults.pages import sources as vault_sources
 
     photos = photo_source(box)
     seen = on_pages(box)
     return {
         "documents": documents(box),
-        # Facebook, Instagram (Social, D15), the photos (Phase1-QfotoIntegration, D13), and the audio
-        # (Phase1-QaudioIntegration, D16)
-        "sources": social_sources(box) + ([photos] if photos else []) + audio_sources(box),
+        # Facebook, Instagram (Social, D15), the photos (Phase1-QfotoIntegration, D13), the audio
+        # (Phase1-QaudioIntegration, D16), and the videos (QVideo, D36)
+        "sources": social_sources(box) + ([photos] if photos else []) + vault_sources(box),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),

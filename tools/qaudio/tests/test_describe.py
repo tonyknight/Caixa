@@ -12,7 +12,7 @@ from made_up_sources import MadeUp, picture
 from test_bring import source  # noqa: F401  (a fixture)
 from test_lookup import LANTERNS, made, run  # noqa: F401  (a fixture)
 
-from qaudio import about, covers
+from qaudio import about, commands, covers
 from qaudio.lookup import found
 from qaudio.vault import Vault
 
@@ -220,3 +220,19 @@ def test_the_page_gets_them_in_pieces(root: Path) -> None:
     path.unlink()
     assert run("scan", root) == 0 and read("manifest")["about"]["names"] == []
     assert not (data / f"about/names-{number}.js").exists()
+
+
+def test_what_was_found_can_be_handed_over(root: Path, known: MadeUp) -> None:
+    [one] = commands.found_out(root)
+    assert one.key == next(
+        someone.key for someone in commands.everyone(root) if someone.name == LANTERN
+    )
+    assert one.said["text"]["text"] == "They were a band." and one.said["state"] == "found"
+    assert (
+        not {"albums", "written", "name", "key", "kind"} & one.said.keys()
+    )  # (what is this vault's own)
+    assert one.picture == root / LANTERN / "artist.jpg"
+    # a photo that the owner put there is theirs, and not what was found
+    one.picture.write_bytes(SAND)
+    assert run("scan", root) == 0
+    assert commands.found_out(root)[0].picture is None

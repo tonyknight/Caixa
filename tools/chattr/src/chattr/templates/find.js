@@ -17,7 +17,8 @@
   var home = form.getAttribute("data-home") || "index.html";
   var base = home.slice(0, Math.max(0, home.length - "index.html".length));
   var FOUND = [["identity", "Identities"], ["group", "Group Texts"], ["document", "Documents"], ["tag", "Tags"],
-               ["post", "Posts"], ["artist", "Artists"], ["show", "Shows"], ["album", "Albums"], ["song", "Songs"], ["episode", "Episodes"]];
+               ["post", "Posts"], ["artist", "Artists"], ["show", "Shows"], ["album", "Albums"], ["song", "Songs"], ["episode", "Episodes"],
+               ["video", "Videos"], ["person", "People in videos"], ["subject", "In videos"], ["day", "Days with videos"]];
   var SHOWN = 8, PREFIX = "Caixa.piece(";
   form.hidden = false;
   document.body.appendChild(results);  // (out of the sidebar, whose own link styles are not for these)

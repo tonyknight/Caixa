@@ -12,7 +12,7 @@ videos are (D8, D33).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from caixa.vaults import Vaults
 from caixa.vaults.names import plural
@@ -51,6 +51,12 @@ class _Video(Vaults):
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         self.commands.write_people(vault, [], back)
+
+    def artists(self, vault: Path) -> list[Any]:
+        return list(self.commands.artists(vault))
+
+    def write_links(self, box: "Box", vault: Path, links: Mapping[str, Sequence[str]]) -> None:
+        self.commands.write_links(vault, links)
 
     def parts(self, about: Any) -> list[str]:
         if about.centre == "artist":

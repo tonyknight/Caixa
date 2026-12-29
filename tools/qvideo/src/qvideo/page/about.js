@@ -34,10 +34,16 @@
     return inside || qvideo.around ? base + link : null;
   };
 
+  /** What a path to a page about someone is called: after the vault it leads into, when it says one, or after what this one is part of. */
+  const called = (store, link, name) => {
+    const vault = new URLSearchParams(link.split("#")[1]).get("vault") ?? store.said.back?.name;
+    return vault ? `${name} in ${vault}` : `${name}: another page`;
+  };
+
   /** Links to the pages about someone (`links`), whose name is `name`. One that is no web address is named after them. */
   qvideo.elsewheres = (store, links, name) => {
     const all = (links ?? []).map((link) => [link, qvideo.elsewhere(link, store.base)]).filter(([, address]) => address);
-    return all.length > 0 && make("p.quiet.elsewhere", {}, commas(all.map(([link, address]) => out(make("a", {}, WEB.test(link) ? "" : store.said.back ? `${name} in ${store.said.back.name}` : `${name}: another page`), address))));
+    return all.length > 0 && make("p.quiet.elsewhere", {}, commas(all.map(([link, address]) => out(make("a", {}, WEB.test(link) ? "" : called(store, link, name)), address))));
   };
 
   const shown = (value) => (WEB.test(value) ? out(make("a"), value) : plain(value));

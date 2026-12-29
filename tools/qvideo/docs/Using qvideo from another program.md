@@ -62,7 +62,8 @@ right in either case.
 - In home videos, everyone in it is a person: a tag with one of their names is theirs, and is shown as `name`. What the owner of the vault said in
   `tags.yaml` comes first, so a name that they call a subject stays one.
 - In entertainment the people mean nothing, as an artist is no person of home videos. Give an empty list there, and the way back.
-- `back` is the way back from the page to what the vault is part of: its name, and a link. It stands above the vault's name.
+- `back` is the way back from the page to what the vault is part of: its name, and a link. It stands above the vault's name. A path to a page about someone is called after the vault
+  it leads into when it says one (`#vault=…`), and else after the way back.
 - A link is a web address, or a path from the vault's folder, written as in a web page (`%23` for a `#`). Anything else is refused.
 - `qvideo serve` serves only the vault, or the folder with several. A link that leads out of it is left out there.
 
@@ -142,6 +143,7 @@ program's own files do not.
 | `missing(root)` | those without a photo or without a text, by the alphabet, and why | a list of `Missing` |
 | `choose(root, name, who)` | the candidate with this `id` is meant, or with `None` nobody. The next `look_up` asks about that one | |
 | `write_links(root, links)` | the pages elsewhere of each artist in `links`, a list for each. Names that are not given keep theirs; an empty list takes them away. A page at MusicBrainz or Wikidata, which says who is meant, always stays | |
+| `learn(root, found_out)` | takes over what another program found out about artists: what `qaudio.commands.found_out(…)` gives of a vault of music. Only of artists of whom nothing is known here yet, and who are not said to be somebody else. The sources are not asked about them again | how many it was |
 
 **Home videos: who and what is in them:**
 
@@ -194,7 +196,7 @@ program's own files do not.
 - `About`: `id` (every copy of a vault has the same), `title`, `purpose` (`entertainment`, `home`, or what a person called it) and `kind`, the same in words, `centre` (what everything goes by: `artist` or `day`), `words` (what a
   `video` and its `centre` are called: one, and several), `years` (the first and the last, or `None`), `months` (how many are of each: `2004-07`, or `1994` where no more is known), `in_place`, `looks_up` (whether the sources are asked about its artists), `videos`, `seconds` and `bytes` of all of them, `artists` (with a video of their own), `people`, `subjects`, `unanswered` (tags of
   which nobody has said what they are), `undated` (videos without a year), `playlists`, `missing` (videos whose files were not there at the last scan) and `page`.
-- `Artist`: `name` to show, `names` as the files have them, `videos` (how many), `guest` (in how many of those they are only a guest), `picture`, `link` to them on the page, and `pages` elsewhere.
+- `Artist`: `name` to show, `names` as the files have them, `videos` (how many), `guest` (in how many of those they are only a guest), `picture`, `link` to them on the page, `pages` elsewhere, and `key`, how the name is compared: an artist with the same one in another vault, or in one of qaudio, is called the same.
 - `Tag`: `name` to show, `names` as the files have them, `kind` (`person`, `subject`, or `None` while nobody has said it), `said_by` (`owner`, `file` for a field for people or for keywords in a file, or `program` for the people file), `videos` (how many), `still` of the
   latest of them, `link` to it on the page, and `page`, theirs from the people file.
 - `Video`: `fingerprint`, `path`, `title`, `note` (what else its name says, such as `Live`), `caption`, `by` (the artists) and `guests`, `people`, `subjects` and `tags` (those that wait for an answer), `date` (`1994`, `1994-07` or `1994-07-04`, as much as is known) and `time`, where it was taken; `place` in words, `seconds`, `added`,

@@ -148,6 +148,15 @@ def test_a_dry_run_says_the_same_and_writes_nothing(tmp_path: Path, family: Fami
     }
     said = telling.imported(told, purposes.known("home"))
     assert "would come in" in said and "free." in said and "Nothing was written." in said
+    # and of each what a preview tells: its year, which is its folder, and who and what is in it
+    for one in told.of("transferred"):
+        assert (one.year or "Undated") == str(one.destination).split("/")[0] and not one.by
+    with_names = {str(one.destination): one.tagged for one in told.of("transferred") if "[" in str(one.destination)}  # fmt: skip
+    assert with_names and all(names for names in with_names.values())
+    songs = importer.dry_run(tmp_path / "w", family.music, purpose="entertainment", workers=2)
+    assert {one.by for one in songs.of("transferred")} == {
+        one.place.split("/")[0] for one in made.MUSIC if one.place
+    }
     with Vault.create(tmp_path / "v") as vault:
         importer.take_in(vault, family.home)
     held = {p: p.stat().st_mtime_ns for p in (tmp_path / "v").rglob("*")}

@@ -124,7 +124,7 @@ class Answers:
             for one in [one for one in self.links if self.key(one) == self.key(name)]
             for link in self.links.pop(one)
         ]
-        links = [*(one for one in there if WHO.match(one)), *pages]
+        links = list(dict.fromkeys((*(one for one in there if WHO.match(one)), *pages)))
         if links:
             self.links[name] = links
         self._work_out()

@@ -32,12 +32,12 @@ def fetch(ask: Asker, vault: Vault, one: Wanted, said: dict[str, Any], before: d
     if wanted(one.picture, before.get("written") or {}, picture.get("file"), again):
         try:
             if content := ask.fetch("pictures", picture["address"]):
-                picture["waits"] = _keep(vault, content)
+                picture["waits"] = keep(vault, content)
         except NoAnswer as error:
             said["left"] = [*said.get("left", []), error.source]
 
 
-def _keep(vault: Vault, content: bytes) -> str | None:
+def keep(vault: Vault, content: bytes) -> str | None:
     """Write it down; the name of the file, or None when it is no picture that browsers show."""
     ending = next((ending for begin, ending in KINDS if content.startswith(begin)), None)
     if ending is None:

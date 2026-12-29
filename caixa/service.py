@@ -61,6 +61,7 @@ from caixa.mail import write as mail_write
 from caixa.identities.names import PHOTOS
 from caixa.photos import people as people_in_photos
 from caixa.state import State
+from caixa.vaults import artists
 from caixa.vaults import player as vault_player
 from caixa.vaults.kinds import FOLDERS, KINDS
 
@@ -1639,8 +1640,9 @@ class Service:
         photos.when_free(people_in_photos.write, box)  # (their pages are there now, to be led to)
 
     def _index_follows_vaults(self, box: Box, progress: Callable[[Progress], None]) -> None:
-        """After an import of audio or video, the box's index leads to each vault and says what is in it. No identity
-        comes of it, so no other page changes."""
+        """After an import of audio or video, the box's index leads to each vault and says what is in it, and artists who are
+        in both lead from one to the other. No identity comes of it, so no other page changes."""
+        artists.meet(box)
         for aware in self._people_aware():
             aware.refresh(box, progress, "index")
 
@@ -1664,6 +1666,9 @@ class Service:
         done = undo.restore(
             box, target, lambda current, total, _: progress(Progress("undoing", current, total))
         )
+        undone = self._jobs().get(target)["collector"]
+        if undone in KINDS:
+            artists.meet(box)
         with box.master() as master:
             (last,) = master.connection.execute(
                 "SELECT COALESCE(MAX(id), 0) FROM imports"

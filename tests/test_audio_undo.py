@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -60,7 +61,10 @@ def seen(box: Path) -> dict[str, bytes]:
 
 
 def do(vault: Path, **what: Any) -> None:
-    assert Keeper(vault).do(json.dumps(what).encode())[0] == 200
+    until = time.monotonic() + 20  # (after an import, artists are looked up beside: the page is told to try again)
+    while (said := Keeper(vault).do(json.dumps(what).encode()))[0] == 503 and time.monotonic() < until:
+        time.sleep(0.05)
+    assert said[0] == 200, said
 
 
 def test_a_vault_that_came_goes_again_and_the_folder_with_the_last(

@@ -12,9 +12,9 @@ of the box (D3).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
-from caixa.vaults import Vaults
+from caixa.vaults import INDEX, Vaults
 from caixa.vaults.names import plural
 
 if TYPE_CHECKING:
@@ -49,6 +49,12 @@ class _Audio(Vaults):
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         self.commands.write_links(vault, {}, back)
+
+    def artists(self, vault: Path) -> list[Any]:
+        return [one for one in self.commands.everyone(vault) if "artist" in one.roles]
+
+    def write_links(self, box: "Box", vault: Path, links: Mapping[str, Sequence[str]]) -> None:
+        self.commands.write_links(vault, links, self.commands.Back(box.name, INDEX))
 
     def parts(self, about: Any) -> list[str]:
         found = [plural(about.names, *about.words["centre"])] if about.names else []

@@ -34,6 +34,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from caixa import photos, settings
 from caixa.box import INBOX, Box
+from caixa.vaults import Vaults
 from caixa.vaults import undo as vaults_undo
 from caixa.vaults.kinds import FOLDERS, KINDS
 
@@ -201,6 +202,15 @@ def since(box: Box, data: dict[str, Any]) -> list[str]:
     if collector not in KINDS:
         return []
     return vaults_undo.since(KINDS[collector], box, _snapshot(box, int(data["job"])) / collector)
+
+
+def not_by_a_person(
+    box: Box, kind: Vaults, vault: Path, before: dict[str, str], after: dict[str, str]
+) -> None:
+    """Caixa itself wrote something into a vault, whose marks were `before` and are `after`: no undo is to take that for
+    what a person did since."""
+    for folder in _home(box).glob(f"*/{kind.key}"):
+        vaults_undo.not_by_a_person(kind, folder, vault, before, after)
 
 
 def note_moves(box: Box, moved: Iterable[Iterable[str]]) -> None:

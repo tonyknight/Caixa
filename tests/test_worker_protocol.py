@@ -131,6 +131,7 @@ ALL_METHODS = {
     "mail.reduce",
     "inbox.list",
     "audio.change",
+    "video.change",
     "audio.lookup",
     "audio.rebuild",
     "audio.scan",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -14,9 +15,9 @@ from test_lookup import LANTERNS, NEW, SALT, made, run  # noqa: F401  (a fixture
 from video_family import film
 from video_family import picture as coloured
 
-from qvideo import about, telling
+from qvideo import about, commands, telling
 from qvideo.importer import take_in
-from qvideo.lookup import found, missing
+from qvideo.lookup import LookingUp, found, missing
 from qvideo.vault import Vault
 
 SHOT = "Lanterns 1975.jpg"
@@ -272,3 +273,28 @@ def test_a_look_up_ends_with_how_many_and_where_to_read_why(root: Path, capsys: 
     assert "1 artist has no photo, and 1 artist has no text." in said
     assert f"Who, and why: qvideo lookup --missing {root}" in said
     assert telling.missing([], None) == "Every artist here has a photo and a text."  # type: ignore[arg-type]
+
+
+def test_what_another_program_found_is_not_asked_again(root: Path, known: MadeUp, source: Path) -> None:
+    """`root` stands for the other program: what it found is given to a vault that knows nothing yet."""
+    other = root.parent / "other"
+    commands.take_in(other, source, purpose="entertainment", look_up=False)
+    asked, before = len(known.asked), files(other)
+    key = next(one.key for one in commands.artists(other) if one.name == LANTERN)
+    said = found.read(next((root / ".qvideo/found").glob("*lantern*.json"))) or {}
+    shared = {name: value for name, value in said.items() if name not in ("written", "name", "key", "asked_as")}  # fmt: skip
+    given = SimpleNamespace(key=key, said=shared, picture=root / LANTERN / "artist.jpg")
+    nobody = SimpleNamespace(key="nobodyhere", said=shared, picture=None)
+    assert commands.learn(other, [nobody]) == 0 and files(other) == before
+    assert commands.learn(other, [nobody, given, given]) == 1
+    assert files(other) == files(root) and rows(other) == rows(root)
+    assert commands.learn(other, [given]) == 0  # (it is known now)
+    with Vault.open(other, read_only=True) as vault:
+        vault.config.look_up = True
+        assert [task.wanted.name for task in LookingUp(vault).tasks] == ["Olle Brandt"]
+    assert len(known.asked) == asked
+    # who is said to be somebody else, is
+    third = root.parent / "third"
+    commands.take_in(third, source, purpose="entertainment", look_up=False)
+    commands.choose(third, LANTERN, "Q42")
+    assert commands.learn(third, [given]) == 0

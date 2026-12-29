@@ -106,7 +106,7 @@ export function buildAudio(into: string): string {
     'from audio_family import build',
     'from qaudio import commands',
     "made, vaults = build(Path(sys.argv[1]) / 'from'), Path(sys.argv[1]) / 'vaults'",
-    "commands.take_in(vaults / 'Songs', made.music, purpose='entertainment', look_up=False)",
+    "commands.take_in(vaults / 'Songs', made.music, purpose='music', look_up=False)",
     "commands.take_in(vaults / 'Old Time Radio', made.radio, purpose='spoken', look_up=False)",
   ].join('\n')
   execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' })

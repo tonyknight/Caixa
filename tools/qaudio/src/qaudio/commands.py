@@ -29,7 +29,7 @@ from qaudio import rebuild as rebuilding
 from qaudio.answers import Back
 from qaudio.bring import Pair
 from qaudio.errors import Busy, QaudioError
-from qaudio.lookup import Missing
+from qaudio.lookup import Missing, found
 from qaudio.pages import page
 from qaudio.purposes import NAMES as PURPOSES
 from qaudio.reading import Cancelled, Progress, never
@@ -254,6 +254,35 @@ def _say(root: Path | str, change: Any) -> None:
         scanning.again(vault)
 
 
+@dataclass(frozen=True)
+class FoundOut:
+    """What the sources said about an artist, for another program that would ask them the same."""
+
+    key: str  # how the name is compared (as in `Someone`)
+    said: dict[str, Any]  # as qaudio keeps it: who they are, a text, whose picture it is, and when that was
+    picture: Path | None  # the picture that was fetched, while it is the one that is shown
+
+
+def found_out(root: Path | str) -> list[FoundOut]:
+    """Every artist whom a look-up found. Nobody is asked anything."""
+    with Vault.open(root, read_only=True) as vault:
+        shown = {
+            key: (vault.root / path, mark)
+            for key, path, mark in vault.database.execute("SELECT name_key, file_path, picture FROM cx_portrait JOIN cx_name USING (name_id)")
+        }  # fmt: skip
+        some = []
+        for one in found.all(vault):
+            if one["kind"] == "artist" and one["state"] == "found":
+                path, mark = shown.get(one["key"], (None, None))
+                mine = mark is not None and mark == one.get("written", {}).get("picture")
+                some.append(FoundOut(one["key"], {name: value for name, value in one.items() if name in _SHARED}, path if mine else None))  # fmt: skip
+        return some
+
+
+#: Of what is kept of a look-up, what is as good elsewhere.
+_SHARED = ("version", "asked_at", "state", "by", "musicbrainz", "wikidata", "language", "text", "picture")
+
+
 # --- what is in a vault ---
 
 
@@ -327,6 +356,7 @@ class Someone:
     picture: str | None  # up to 1,000 pixels
     link: str  # to them, on the page
     pages: tuple[str, ...]  # elsewhere, as `names.yaml` names them
+    key: str = ""  # how the name is compared: who has the same one in another vault, or in qvideo, is called the same
 
 
 def everyone(root: Path | str) -> list[Someone]:
@@ -337,10 +367,10 @@ def everyone(root: Path | str) -> list[Someone]:
         return [
             Someone(
                 name, tuple(written.get(one, (name,))), tuple(parts.get(one, ())), many, albums, _cover(picture),
-                f"{at}#{'show' if 'show' in parts.get(one, ()) else 'artist'}={quote(name, safe='')}", tuple((link or "").splitlines()),
+                f"{at}#{'show' if 'show' in parts.get(one, ()) else 'artist'}={quote(name, safe='')}", tuple((link or "").splitlines()), key,
             )
-            for one, name, link, picture, many, albums in ask(
-                "SELECT n.name_id, name, link, picture, many, (SELECT count(*) FROM cx_release r WHERE r.name_id = n.name_id) FROM cx_name n"
+            for one, name, key, link, picture, many, albums in ask(
+                "SELECT n.name_id, name, name_key, link, picture, many, (SELECT count(*) FROM cx_release r WHERE r.name_id = n.name_id) FROM cx_name n"
                 " JOIN (SELECT name_id, count(DISTINCT recording_id) AS many FROM cx_credit JOIN cx_recording USING (recording_id)"
                 f" WHERE {HERE} GROUP BY name_id) USING (name_id) LEFT JOIN cx_portrait USING (name_id) ORDER BY many DESC, name")
         ]  # fmt: skip
@@ -471,7 +501,7 @@ def _cover(mark: str | None) -> str | None:
 
 __all__ = [
     "LARGEST_CHANGE", "OPEN", "Page", "Player", "media_type",
-    "About", "Album", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "QaudioError", "Recording", "Removed", "Server", "Someone", "Unsure",
-    "about", "albums", "by_person", "choose", "copy_vault", "different", "everyone", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
+    "About", "Album", "Back", "Busy", "Copied", "FoundOut", "Import", "Missing", "Pair", "QaudioError", "Recording", "Removed", "Server", "Someone", "Unsure",
+    "about", "albums", "by_person", "choose", "copy_vault", "different", "everyone", "found_out", "history", "imports", "look_up", "measure", "missing", "page", "page_above", "probable", "rebuild",
     "recordings", "remove_vault", "same", "scan", "take_back", "take_in", "to_check", "use_in_place", "vaults", "write_links",
 ]  # fmt: skip

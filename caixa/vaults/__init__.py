@@ -15,7 +15,17 @@ import shutil
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Optional, Sequence, TypeVar
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+    Optional,
+    Sequence,
+    TypeVar,
+)
 
 from caixa import readme, requirements
 from caixa.collectors.inputs import InputError
@@ -170,6 +180,14 @@ class Vaults:
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         """Write the way back into the file that is for it."""
+        raise NotImplementedError
+
+    def artists(self, vault: Path) -> list[Any]:
+        """The artists of a vault: each with a `name`, the `key` it is compared by, a `link` and the `pages` elsewhere."""
+        raise NotImplementedError
+
+    def write_links(self, box: "Box", vault: Path, links: Mapping[str, Sequence[str]]) -> None:
+        """Say which pages elsewhere are about these artists."""
         raise NotImplementedError
 
     def is_private(self, parts: Sequence[str]) -> bool:

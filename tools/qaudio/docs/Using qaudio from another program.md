@@ -57,7 +57,8 @@ back:
 ```
 
 - A link is a web address, or a path from the vault's folder, written as in a web page (`%23` for a `#`). Anything else is refused.
-- The links stand beneath a name on the page, and the way back above the vault's name.
+- The links stand beneath a name on the page, and the way back above the vault's name. A path is called after the vault it leads into when it says one
+  (`#vault=…`), and else after the way back.
 - `qaudio serve` serves only the vault, or the folder with several. A link that leads out of it is left out there.
 - qaudio reads the file at each import and scan. The call `write_links` changes these two parts, and shows them at once.
 
@@ -143,6 +144,7 @@ program's own files do not.
 | `page(root)` | where the page of a vault, or of the folder around several, is | a path, or `None` |
 | `about(root)` | what the vault holds | `About` |
 | `everyone(root)` | everyone with a part in it, those on most recordings first | a list of `Someone` |
+| `found_out(root)` | every artist whom a look-up found, for a program that would ask the sources the same, such as qvideo. Nobody is asked anything | a list of `FoundOut`: `key`, what was `said`, and the file of the `picture`, or `None` |
 | `albums(root)` | its albums, by whose they are | a list of `Album` |
 | `recordings(root, name=None)` | all recordings by their dates, or those someone has a part in | a list of `Recording` |
 
@@ -179,7 +181,8 @@ program's own files do not.
   `recording` and its `centre`, such as an artist, are called: one, and several), `years` (the first and the last, or `None`), `months` (how many are of each: `1942-06`, or `1976` where no more is known), `in_place`, `looks_up` (whether its settings let the sources be asked), `recordings`, `seconds` and `bytes` of all of them, `names` (artists, or shows), `albums`,
   `playlists`, `missing` (recordings whose files were not there at the last scan) and `page`.
 - `Someone`: `name` to show, `names` as the files have them, `roles` (what they did, such as `artist`, `composer` or `cast`), `recordings` (how many), `albums` of
-  their own, `picture`, `link` to them on the page, and `pages` elsewhere, from the names file.
+  their own, `picture`, `link` to them on the page, `pages` elsewhere, from the names file, and `key`, how the name is compared: someone with the
+  same one in another vault, or in one of qvideo, is called the same.
 - `Album`: `title`, `by` (whose it is; `None` when it is of many, or not known), `year` (when it first came out), `recordings` (how many), `cover` and `link` to it on the page.
 - `Recording`: `fingerprint`, `path`, `title`, `by` (the artists, or the show), `album`, `date` (`1976`, `1976-04` or `1976-04-02`, as much as is known), `seconds`, `added`,
   `plays`, `last_played`, `stars`, `cover` and `link`. Times are UTC. Paths and links start from the vault. Pictures have up to 1,000 pixels.

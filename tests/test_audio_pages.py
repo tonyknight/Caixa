@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Iterator
 
 import pytest
+from index_page import bar, cards
 from qaudio import commands
 
 from caixa import audio
@@ -39,22 +40,6 @@ def service(tmp_path: Path, fixture_family: Any) -> Iterator[Service]:
     )
     yield made
     made.close()
-
-
-def bar(page: str) -> str:
-    return page.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
-
-
-def cards(page: str) -> dict[str, tuple[str, str, str]]:
-    """The dashboard's cards that lead somewhere: a name, and its address, its number and its line."""
-    found = re.findall(
-        r'<a class="ov-box ov-source" href="([^"]*)"><span class="k">([^<]*)</span><b>([^<]*)</b>'
-        r'<span class="line">([^<]*)</span>',
-        page,
-    )
-    return {
-        html.unescape(name): (link, count, html.unescape(line)) for link, name, count, line in found
-    }
 
 
 def back(vault: Path) -> Any:

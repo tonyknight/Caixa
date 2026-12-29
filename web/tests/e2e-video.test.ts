@@ -1,10 +1,11 @@
-// Videos in a box, in a real browser against the real worker: their page from the folder, served and read-only.
+// Videos in a box, in a real browser against the real worker: from the box to their page, to the audio of an artist and back,
+// from the folder, served and read-only.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { buildVideo, canRun, playwright, shot, startCaixa, type Running } from './e2e-support.ts'
+import { buildAudio, buildVideo, canRun, playwright, shot, startCaixa, type Running } from './e2e-support.ts'
 
 const run = canRun && playwright() ? describe : describe.skip
 
@@ -17,6 +18,7 @@ run('videos, in a browser', () => {
     running = await startCaixa({ work })
     const vaults = buildVideo(join(work, 'made'))
     expect((await running.rpc('box.create', { path: box, name: 'Video box', owner: 'Maria Costa' })).ok).toBe(true)
+    await finished(await running.rpc('import.start', { collector: 'audio', source: join(buildAudio(join(work, 'heard')), 'Songs') }))
     await finished(await running.rpc('import.start', { collector: 'video', source: vaults }))
     reading = await startCaixa({ work, args: ['--read-only', '--box', box] })
   }, 180_000)
@@ -76,4 +78,61 @@ run('videos, in a browser', () => {
       expect(stars.filter((one: number) => one === 4)).toHaveLength(1)
     })
   }, 60_000)
+
+  const LOOKS = [
+    { mode: 'folder', look: { colorScheme: 'light', viewport: WIDE } },
+    { mode: 'folder', look: { colorScheme: 'dark', viewport: { width: 420, height: 860 } } },
+    { mode: 'served', look: { colorScheme: 'dark', viewport: WIDE } },
+    { mode: 'read-only', look: { colorScheme: 'light', viewport: WIDE } },
+  ] as const
+  it.each(LOOKS)('goes from the box to an artist, to their music, back to their videos and to the box: $mode, $look.colorScheme, $look.viewport.width', async ({ mode, look }) => {
+    await open(mode, 'index.html', look, async (page) => {
+      const see = async (what: string) => {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} is wider than the window`).toBeLessThanOrEqual(0)
+        await shot(page, `video-${what}-${mode}-${look.colorScheme}`)
+      }
+      const heading = (on: any) => on.locator('h1', { hasText: 'The Paper Lanterns' }).first().waitFor()
+      // (another page opens beside this one, so that what plays goes on)
+      const beside = async (from: any, name: string) =>
+        (await Promise.all([from.waitForEvent('popup'), from.getByRole('link', { name }).first().click()]))[0]
+      await page.locator('.ov-source').first().waitFor()
+      await see('index')
+      await page.locator('.find-input').first().fill('paper lanterns')
+      await page.locator('.find-results a[href*="Video/index.html"]').first().waitFor()
+      await see('found')
+      await page.locator('.find-results a[href*="Video/index.html"][href*="artist="]').first().click()
+      await heading(page)
+      await see('artist')
+      const heard = await beside(page, 'The Paper Lanterns in Songs')
+      await heading(heard)
+      expect(heard.url()).toMatch(/Audio\/index\.html/)
+      await shot(heard, `video-their-music-${mode}-${look.colorScheme}`)
+      const seen = await beside(heard, 'The Paper Lanterns in Music Videos')
+      await heading(seen)
+      expect(seen.url()).toMatch(/Video\/index\.html/)
+      await seen.getByRole('link', { name: /Video box$/ }).first().click()
+      await seen.locator('.ov-source').first().waitFor()
+    })
+  }, 60_000)
+
+  it.each(['folder', 'served', 'read-only'] as const)('finds artists, videos, people, subjects and days from the box, and every result leads to its own: %s', async (mode) => {
+    await open(mode, 'index.html', { viewport: WIDE }, async (page) => {
+      const found: string[] = []
+      for (const word of ['a', 'e', 'i', 'o', 'n', 't', 's', 'b', 'r', 'h', 'm', 'l', 'j', '2']) {
+        await page.locator('.find-input').first().fill(word)
+        await page.waitForTimeout(250)
+        found.push(...await page.locator('.find-results a[href*="Video/index.html"]').evaluateAll((all: HTMLAnchorElement[]) => all.map(one => one.href)))
+      }
+      const each = [...new Set(found)]
+      for (const kind of ['artist=', 'video=', 'person=', 'tag=', 'day=']) expect(each.some(href => href.includes(kind)), kind).toBe(true)
+      await page.goto(each[0]!)
+      for (const href of each) {
+        await page.evaluate((to: string) => { location.hash = new URL(to).hash }, href)
+        // It is in its own vault, and says nowhere that it is not there.
+        const vault = decodeURIComponent(/vault=([^&]*)/.exec(href)![1]!)
+        await page.waitForFunction((name: string) => (window as any).qvideo?.page?.store?.whole && (window as any).qvideo.page.store.folder === name, vault)
+        expect(await page.locator('main, body').first().innerText(), href).not.toMatch(/is not here|There is no vault/i)
+      }
+    })
+  }, 90_000)
 })
