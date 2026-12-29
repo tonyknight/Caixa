@@ -195,7 +195,8 @@ In this order:
 - **Guests** follow `feat.`, `ft.`, `featuring` or `with` in brackets, in the artist or the title, and `feat.`, `ft.` or `featuring` without. Several guests are divided at `,` and `&`
   only here, where they are a list. The words are left out of the title that is shown.
 - **A name with `&`, `,`, `/` or `and` in it is never cut,** unless `names.yaml` says who they are.
-- **What is only probably one** is listed for the owner and changes nothing.
+- **What is only probably one** is listed for the owner and changes nothing: `Prado, Rui` and `Rui Prado`, and names of eight letters or more that differ in one, or of sixteen in two.
+  Names that differ in a number are not. `qvideo lookup --check` asks about each pair, once; it asks no source for that, so it does so where looking up is turned off as well.
 - **An artist is no person of home videos,** and nobody in home videos is an artist, whatever they are called.
 
 ## 9. Taking files in
@@ -252,6 +253,9 @@ in whatever browser it is opened with).
 - Then come the texts, the playlists, the names and tags, the stills and the page. A scan that finds nothing new writes nothing.
 - **`qvideo rebuild` makes the database again** when it is lost or broken: from the files themselves, from `imports.jsonl`, and from the answers. It moves and changes no file, and the database there was stays until
   the new one is complete.
+
+- **A vault can be copied or moved whole,** as any folder: it holds everything about itself, and only paths from its own folder. It goes on where it lies then, and
+  nothing is read or made again.
 
 ## 13. Playlists
 

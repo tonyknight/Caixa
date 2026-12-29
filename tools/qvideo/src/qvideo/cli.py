@@ -10,10 +10,11 @@ import webbrowser
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
-from typing import Iterator, Sequence
+from typing import Callable, Iterator, Sequence
 
 from qvideo import (
     __version__,
+    alike,
     answers,
     describe,
     importer,
@@ -37,7 +38,11 @@ from qvideo.reading import Cancelled, Progress
 from qvideo.rebuild import rebuild
 from qvideo.vault import FOLDER, Vault
 
-ABOUT = "Keep music videos and home videos in vaults: ordinary folders with pages to find and watch them."
+STOPPED = 130  # what a command gives back that was ended with Ctrl-C
+
+Then = Callable[[Vault], None]  # what comes before all that takes long and nobody has to wait for
+
+ABOUT = "Keep music videos and home videos in vaults: ordinary folders with pages to find and watch them. Without a command, it asks what to do."
 MANY = 50  # videos: of more it is said that they take a while
 IN_BYTES = ("comparing", "copying", "moving")  # work whose steps are bytes
 
@@ -82,7 +87,7 @@ def parser() -> argparse.ArgumentParser:
         help="find what was changed, moved or added by hand",
         description="Bring a vault in step with its files: new names, moved files, new and missing ones.",
     )
-    looking.add_argument("vault", type=Path, help="the vault")
+    looking.add_argument("vault", type=Path, help="the vault, or a folder with several")
     _workers(looking)
     looking.set_defaults(run=_scan)
 
@@ -105,7 +110,9 @@ def parser() -> argparse.ArgumentParser:
     finding.add_argument("vault", type=Path, help="the vault")
     which = finding.add_mutually_exclusive_group()
     which.add_argument(
-        "--check", action="store_true", help="choose who is meant, where only you can say"
+        "--check",
+        action="store_true",
+        help="choose which names are one and who is meant, where only you can say",
     )
     which.add_argument(
         "--missing",
@@ -165,10 +172,14 @@ def main(given: Sequence[str] | None = None) -> int:
     """Run the command; the number it returns is the exit status."""
     asked = parser()
     chosen = asked.parse_args(given)
-    if chosen.command is None:
-        asked.print_help(sys.stderr)
-        return 2
     try:
+        if chosen.command is None:
+            if not sys.stdin.isatty():  # nobody is there to be asked
+                asked.print_help(sys.stderr)
+                return 2
+            from qvideo import interview
+
+            return interview.run()
         status: int = chosen.run(chosen)
         return status
     except QvideoError as error:
@@ -176,7 +187,7 @@ def main(given: Sequence[str] | None = None) -> int:
         return 2
     except KeyboardInterrupt:
         print("\nStopped.", file=sys.stderr)
-        return 130
+        return STOPPED
 
 
 def _import(chosen: argparse.Namespace) -> int:
@@ -201,16 +212,23 @@ def _import(chosen: argparse.Namespace) -> int:
         moves = vault.config.handling == "move" if chosen.move is None else chosen.move
         if moves and not chosen.yes and not _agreed():
             return 1
-        with progress() as (tell, cancelled):
-            result = importer.take_in(
-                vault, source, move=moves, workers=chosen.workers, progress=tell, cancelled=cancelled,
-                before=lambda result: _say(telling.coming(result, vault.purpose)),
-            )  # fmt: skip
-        print(telling.imported(result, vault.purpose))
-        _where(vault)
-        _say("\n".join(telling.unanswered(vault)))
-        stopped = result.stopped or _afterwards(vault, chosen.workers, "import")
-        return 1 if stopped or result.of("failed") else 0
+        return taken_in(vault, source, moves, chosen.workers)
+
+
+def taken_in(vault: Vault, source: Path, move: bool, workers: int | None = None, then: Then | None = None) -> int:  # fmt: skip
+    """Take a folder in, and say what came; the exit status."""
+    with progress() as (tell, cancelled):
+        result = importer.take_in(
+            vault, source, move=move, workers=workers, progress=tell, cancelled=cancelled,
+            before=lambda result: _say(telling.coming(result, vault.purpose)),
+        )  # fmt: skip
+    print(telling.imported(result, vault.purpose))
+    _where(vault)
+    _say("\n".join(telling.unanswered(vault)))
+    if then and not result.stopped:
+        then(vault)
+    stopped = result.stopped or _afterwards(vault, workers, "import")
+    return 1 if stopped or result.of("failed") else 0
 
 
 def _in_place(root: Path, chosen: argparse.Namespace) -> int:
@@ -225,18 +243,35 @@ def _in_place(root: Path, chosen: argparse.Namespace) -> int:
 
 
 def _scan(chosen: argparse.Namespace) -> int:
-    with Vault.open(chosen.vault.expanduser()) as vault:
-        return scanned(vault, chosen.workers)
+    roots, worst = each(chosen.vault.expanduser()), 0
+    for root in roots:
+        with Vault.open(root) as vault:
+            if len(roots) > 1:
+                print(f"\n{vault.name}")
+            worst = max(worst, scanned(vault, chosen.workers))
+        if worst == STOPPED:
+            break
+    return worst
 
 
-def scanned(vault: Vault, workers: int | None) -> int:
+def each(folder: Path) -> list[Path]:
+    """The vault that is meant, or all that are in the folder."""
+    if Vault.exists(folder) or not folder.is_dir():
+        return [folder]
+    return library.vaults(folder) or [folder]
+
+
+def scanned(vault: Vault, workers: int | None = None, then: Then | None = None) -> int:
+    """Bring a vault in step with its files, and say what was found; the exit status."""
     with progress() as (tell, cancelled):
         report = scan.scan(vault, workers=workers, progress=tell, cancelled=cancelled)
     print(telling.scanned(report, vault.purpose))
     _where(vault)
     _say("\n".join(telling.unanswered(vault)))
+    if then and not report.stopped:
+        then(vault)
     stopped = report.stopped or _afterwards(vault, workers, "scan")
-    return 1 if stopped or report.failed else 0
+    return STOPPED if stopped else 1 if report.failed else 0
 
 
 def _rebuild(chosen: argparse.Namespace) -> int:
@@ -256,9 +291,14 @@ def _lookup(chosen: argparse.Namespace) -> int:
         if chosen.missing:
             print(telling.missing(lookup.missing(vault), vault))
             return 0
+        paired = chosen.check and _pairs(vault, chosen.workers)
         if not vault.config.look_up:
+            if chosen.check:
+                if paired is None:
+                    print("There is nobody to choose here.")
+                return 0
             raise QvideoError(f"Looking up is turned off for this vault: `look_up: off` in {vault.folder / 'vault.yaml'}.")  # fmt: skip
-        if chosen.check and not _check(vault, chosen.workers):
+        if chosen.check and not _check(vault, chosen.workers, bool(paired)):
             return 0
         looking = lookup.LookingUp(vault, again=chosen.again)
         if not looking:
@@ -268,16 +308,52 @@ def _lookup(chosen: argparse.Namespace) -> int:
         return 1 if _look_up(looking) else 0
 
 
-def _check(vault: Vault, workers: int | None) -> bool:
-    """Go through those of whom only the owner can say who they are; whether anything was answered."""
+def _pairs(vault: Vault, workers: int | None) -> bool | None:
+    """Go through the names that are perhaps one; whether anything was answered, and None when there are none."""
+    pairs = alike.probable(vault)
+    if not pairs:
+        return None
+    if not sys.stdin.isatty():
+        print("These are perhaps one:")
+        for pair in pairs:
+            print(f"  {pair.one}  ({pair.uses[0]:,})    {pair.other}  ({pair.uses[1]:,})")
+        return False
+    path = vault.folder / answers.FILE
+    said, changed = answers.read(path), False
+    print("Are these one? y: yes, shown as the first; 2: yes, shown as the second; n: no; Enter: later; q: enough.")  # fmt: skip
+    for number, pair in enumerate(pairs, start=1):
+        begins = f"{number} of {len(pairs)}:"
+        print(f"\n{begins}  1  {pair.one}  ({pair.uses[0]:,})\n{' ' * len(begins)}  2  {pair.other}  ({pair.uses[1]:,})")  # fmt: skip
+        answer = input("[y/2/n/Enter/q] ").strip().lower()
+        if answer == "q":
+            break
+        if answer in ("y", "yes", "1"):
+            said.say_same(pair.one, pair.other)
+        elif answer == "2":
+            said.say_same(pair.other, pair.one)
+        elif answer in ("n", "no"):
+            said.say_different(pair.one, pair.other)
+        else:
+            continue
+        answers.write(path, said)
+        changed = True
+    if changed:
+        scan.heed(vault, workers=workers)
+        print("\nThe answers are in", path)
+    return changed
+
+
+def _check(vault: Vault, workers: int | None, answered: bool = False) -> bool:
+    """Go through those of whom only the owner can say who they are; whether anything was answered, also before."""
     waiting = lookup.to_check(vault)
     if not waiting:
-        print("There is nobody to choose here.")
-        return False
+        if not answered:
+            print("There is nobody to choose here.")
+        return answered
     if not sys.stdin.isatty():
         for one, said in waiting:
             print(telling.candidates(one, said))
-        return False
+        return answered
     path = vault.folder / answers.FILE
     said_so = answers.read(path)
     print("Who is it? A number: that one; n: none of them; Enter: later; q: enough.")
@@ -299,7 +375,7 @@ def _check(vault: Vault, workers: int | None) -> bool:
     if changed:
         scan.heed(vault, workers=workers)
         print("\nThe answers are in", path)
-    return changed
+    return changed or answered
 
 
 def _where(vault: Vault) -> None:
@@ -358,29 +434,33 @@ def _tags(chosen: argparse.Namespace) -> int:
     with Vault.open(chosen.vault.expanduser()) as vault:
         if vault.purpose.centre != "day":
             raise QvideoError(f"{vault.root} is a vault for {vault.purpose.title.lower()}: its videos have no tags.")  # fmt: skip
-        waiting = tags.waiting(vault.database)
-        if not waiting:
-            print("Every tag here has its answer.")
-            return 0
-        if not sys.stdin.isatty():
-            print("\n".join(telling.question(*one) for one in waiting))
-            return 0
-        path = vault.folder / tags.FILE
-        said, changed = tags.read_answers(path), False
-        print("Who or what is it? p: a person; s: a subject, such as a place or an event; n: no tag, only a remark;"
-              " the name of another: the same as that one; Enter: later; q: enough.")  # fmt: skip
-        for number, one in enumerate(waiting, start=1):
-            print(f"\n{number} of {len(waiting)}:  {telling.question(*one)}")
-            answer = _answer(vault, said, one[0])
-            if answer is None:
-                break
-            if answer:
-                tags.write(path, said)
-                changed = True
-        if changed:
-            scan.heed(vault)
-            print("\nThe answers are in", path)
-        return 0
+        ask_tags(vault)
+    return 0
+
+
+def ask_tags(vault: Vault) -> None:
+    waiting = tags.waiting(vault.database)
+    if not waiting:
+        print("Every tag here has its answer.")
+        return
+    if not sys.stdin.isatty():
+        print("\n".join(telling.question(*one) for one in waiting))
+        return
+    path = vault.folder / tags.FILE
+    said, changed = tags.read_answers(path), False
+    print("Who or what is it? p: a person; s: a subject, such as a place or an event; n: no tag, only a remark;"
+          " the name of another: the same as that one; Enter: later; q: enough.")  # fmt: skip
+    for number, one in enumerate(waiting, start=1):
+        print(f"\n{number} of {len(waiting)}:  {telling.question(*one)}")
+        answer = _answer(vault, said, one[0])
+        if answer is None:
+            break
+        if answer:
+            tags.write(path, said)
+            changed = True
+    if changed:
+        scan.heed(vault)
+        print("\nThe answers are in", path)
 
 
 def _answer(vault: Vault, said: tags.Answers, tag: str) -> bool | None:
