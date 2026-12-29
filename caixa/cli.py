@@ -1096,10 +1096,13 @@ def _cmd_identities(args: argparse.Namespace) -> int:
         done = service.identities_tag(args.found)
     else:
         done = service.identities_undo(args.found)
+    _finish_people_change(service, done)
+    name = done["name"]
     if args.json:
         _print_json(done)
+    elif name is None:
+        print("That name is in no photo and no video any more.")
     else:
-        name = done["name"]
         where = f" → {name['person']}" if name["person"] else ""
         moved = f" ({_plural(done['moved'], 'file')} moved)" if done["moved"] else ""
         print(f"{name['name']}: {name['status']}{where}{moved}.")

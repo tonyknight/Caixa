@@ -3,6 +3,8 @@ prints nothing. What is promised of it is written in "Using qvideo from another 
 
 from __future__ import annotations
 
+import json
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -490,35 +492,87 @@ class Video:
     link: str  # to it, on the page
 
 
+@dataclass(frozen=True)
+class Day:
+    """Someone's videos of one day."""
+
+    date: str  # "2004-07-04"; "2004-07" or "2004" where no more is known, and "" where nothing is
+    videos: int
+    link: str  # to them, on the page
+
+
+@dataclass(frozen=True)
+class Appearances:
+    """When someone is in the videos."""
+
+    name: str  # as it is shown
+    names: tuple[str, ...]  # as the files have it, the usual one first
+    days: tuple[Day, ...]  # the first one first, and what has no date last
+    latest: tuple[Video, ...]  # their latest videos, the latest first
+    link: str  # to all of them, on the page
+
+
+def appearances(root: Path | str, latest: int = 12) -> list[Appearances]:
+    """For every person in the videos of a vault: the days they are on, and their `latest` videos."""
+    with Vault.open(root, read_only=True) as vault:
+        ask, at = vault.database.execute, _page(vault)
+        written = _lists(ask("SELECT tag_id, spelling FROM cx_tag_spelling ORDER BY uses DESC, spelling"))  # fmt: skip
+        theirs: dict[tuple[int, str], dict[int, str]] = {}
+        for tag, name, one, date in ask(
+            "SELECT tag_id, tag, video_id, coalesce(cx_date, '') FROM cx_video_tag JOIN cx_tag USING (tag_id) JOIN cx_video USING (video_id)"
+            f" WHERE kind = 'person' AND {HERE} ORDER BY cx_date IS NULL, cx_date, cx_time, file_path"):  # fmt: skip
+            theirs.setdefault((tag, name), {})[one] = date
+        last = {tag: [one for one, date in all.items() if date][::-1][: max(latest, 0)] for (tag, _), all in theirs.items()}  # fmt: skip
+        wanted = sorted({one for some in last.values() for one in some})
+        shown = _videos(vault, "video_id IN (SELECT value FROM json_each(?))", [json.dumps(wanted)])
+        found = []
+        for (tag, name), all in theirs.items():
+            them = name.replace("\\", "\\\\").replace('"', '\\"')  # (as the page reads a search)
+            days = []
+            for day, many in Counter(all.values()).items():
+                asked = f'with:"{them}" ' + (f"date:{day}" if day else "missing:date")
+                days.append(Day(day, many, f"{at}#q={quote(asked, safe='')}"))
+            names, link = tuple(written.get(tag, (name,))), f"{at}#person={quote(name, safe='')}"
+            found.append(
+                Appearances(name, names, tuple(days), tuple(shown[one] for one in last[tag]), link)
+            )
+        return sorted(found, key=lambda one: one.name.casefold())
+
+
 def videos(root: Path | str, *, by: str | None = None, tag: str | None = None) -> list[Video]:
     """All videos of a vault, by their dates; with `by`, those that an artist has a part in, and with `tag`, those of a person or a
     subject. Both are found as names are compared."""
     with Vault.open(root, read_only=True) as vault:
-        ask, at = vault.database.execute, _page(vault)
-        some, given = HERE, list[str]()
+        some, given = HERE, list[object]()
         if by is not None:
             some += " AND video_id IN (SELECT video_id FROM cx_credit JOIN cx_name USING (name_id) WHERE name_key = ?)"
             given.append(answers.read(vault.folder / answers.FILE).key(by))
         if tag is not None:
             some += " AND video_id IN (SELECT video_id FROM cx_video_tag JOIN cx_tag USING (tag_id) WHERE tag_key = ? AND kind IS NOT 'none')"
             given.append(tagging.followed(vault.database).key(tag))
-        parts = _Parts()
-        for role, one, name in ask("SELECT role, video_id, name FROM cx_credit JOIN cx_name USING (name_id) ORDER BY video_id, position"):  # fmt: skip
-            parts.add(role, one, name)
-        for kind, one, name in ask("SELECT kind, video_id, tag FROM cx_video_tag JOIN cx_tag USING (tag_id) WHERE kind IS NOT 'none' ORDER BY video_id, position"):  # fmt: skip
-            parts.add(kind or "tag", one, name)
-        played, found = listening.counted(vault), []
-        for one, film, path, title, note, caption, date, time, place, seconds, added, browser, still in ask(
-            "SELECT video_id, film_sha256, file_path, cx_title, cx_note, cx_caption, cx_date, cx_time, cx_place, length_seconds, added_at, plays,"
-            f" still FROM cx_video WHERE {some} ORDER BY cx_date IS NULL, cx_date, cx_time, file_path", given):  # fmt: skip
-            plays, last, stars = played.get(film, (0, None, None))
-            found.append(Video(
-                fingerprint=film, path=path, title=title, note=note, caption=caption,
-                by=parts.of("artist", one), guests=parts.of("guest", one), people=parts.of("person", one), subjects=parts.of("subject", one), tags=parts.of("tag", one),
-                date=date, time=time, place=place, seconds=seconds, added=added, plays=plays, last_played=last, stars=stars, browser=browser,
-                still=_still(film if still else None), link=f"{at}#video={film[:MARK]}",
-            ))  # fmt: skip
-        return found
+        return list(_videos(vault, some, given).values())
+
+
+def _videos(vault: Vault, some: str, given: Sequence[object] = ()) -> dict[int, Video]:
+    """The videos of which `some` is true, by their dates, each with its number."""
+    ask, at, parts = vault.database.execute, _page(vault), _Parts()
+    who = f"video_id IN (SELECT video_id FROM cx_video WHERE {some})"
+    for role, one, name in ask(f"SELECT role, video_id, name FROM cx_credit JOIN cx_name USING (name_id) WHERE {who} ORDER BY video_id, position", given):  # fmt: skip
+        parts.add(role, one, name)
+    for kind, one, name in ask(f"SELECT kind, video_id, tag FROM cx_video_tag JOIN cx_tag USING (tag_id) WHERE kind IS NOT 'none' AND {who} ORDER BY video_id, position", given):  # fmt: skip
+        parts.add(kind or "tag", one, name)
+    played, found = listening.counted(vault), dict[int, Video]()
+    for one, film, path, title, note, caption, date, time, place, seconds, added, browser, still in ask(
+        "SELECT video_id, film_sha256, file_path, cx_title, cx_note, cx_caption, cx_date, cx_time, cx_place, length_seconds, added_at, plays,"
+        f" still FROM cx_video WHERE {some} ORDER BY cx_date IS NULL, cx_date, cx_time, file_path", given):  # fmt: skip
+        plays, last, stars = played.get(film, (0, None, None))
+        found[one] = Video(
+            fingerprint=film, path=path, title=title, note=note, caption=caption,
+            by=parts.of("artist", one), guests=parts.of("guest", one), people=parts.of("person", one), subjects=parts.of("subject", one), tags=parts.of("tag", one),
+            date=date, time=time, place=place, seconds=seconds, added=added, plays=plays, last_played=last, stars=stars, browser=browser,
+            still=_still(film if still else None), link=f"{at}#video={film[:MARK]}",
+        )  # fmt: skip
+    return found
 
 
 @dataclass
@@ -593,7 +647,7 @@ def _still(film: str | None) -> str | None:
 
 __all__ = [
     "LARGEST_CHANGE", "OPEN", "PURPOSES", "Page", "Player", "media_type",
-    "About", "Artist", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "People", "Person", "Prepared", "QvideoError", "Removed", "Server", "Tag", "Unsure", "Video",
-    "about", "artists", "by_person", "choose", "copy_vault", "different", "imports", "learn", "look_up", "missing", "page", "page_above", "prepare", "probable", "read_people", "rebuild",
+    "About", "Appearances", "Artist", "Back", "Busy", "Copied", "Day", "Import", "Missing", "Pair", "People", "Person", "Prepared", "QvideoError", "Removed", "Server", "Tag", "Unsure", "Video",
+    "about", "appearances", "artists", "by_person", "choose", "copy_vault", "different", "imports", "learn", "look_up", "missing", "page", "page_above", "prepare", "probable", "read_people", "rebuild",
     "remove_vault", "same", "say", "scan", "tag_key", "tags", "take_back", "take_in", "to_check", "use_in_place", "vaults", "videos", "write_links", "write_people",
 ]  # fmt: skip

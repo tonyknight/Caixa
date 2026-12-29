@@ -513,7 +513,11 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
     linked = [("Wrote or sent", sent_by_them), ("Received", sent_to_them),
               ("Documents by or naming them", sum(g["items"] for g in links if g["source"] == "PDF")),
               ("Posts they are tagged in", sum(g["items"] for g in links if g["source"] != "PDF" and not g["linked"]))]  # fmt: skip
-    linked += [(g["linked"], g["items"]) for g in links if g["linked"]]
+    said: dict[str, int] = {}  # (several groups may say it in the same words)
+    for g in links:
+        if g["linked"]:
+            said[g["linked"]] = said.get(g["linked"], 0) + g["items"]
+    linked += said.items()
     related = relations.related(spec, up)
     return site.draw(
         "page.html",

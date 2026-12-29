@@ -176,4 +176,45 @@ run('videos, in a browser', () => {
       await page.locator('h1', { hasText: 'José Árbol' }).first().waitFor()
     })
   }, 60_000)
+
+  const PAGES = [
+    { mode: 'folder', look: { colorScheme: 'light', viewport: WIDE } },
+    { mode: 'folder', look: { colorScheme: 'dark', viewport: { width: 420, height: 860 } } },
+    { mode: 'served', look: { colorScheme: 'dark', viewport: WIDE } },
+    { mode: 'read-only', look: { colorScheme: 'light', viewport: { width: 420, height: 860 } } },
+  ] as const
+  it.each(PAGES)('goes from the page of a person to their videos, to those of one day, and back: $mode, $look.colorScheme, $look.viewport.width', async ({ mode, look }) => {
+    await open(mode, 'People/Ana%20Cruz/Ana%20Cruz.html', look, async (page) => {
+      const row = page.locator('.pictures[data-source="video"]')
+      await row.waitFor()
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.pictures img')].filter(image => image.naturalWidth > 0).length > 3)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+      await shot(page, `video-person-${mode}-${look.colorScheme}-${look.viewport.width}`)
+      const own = page.url()
+      /** How many videos the page says that it shows. */
+      const videos = async () => { await ready(page); return Number(/(\d+) videos?/.exec(await page.locator('main').innerText())![1]) }
+
+      // all of them, on the page that plays them, and from there to their own page again
+      await row.getByRole('link', { name: /See all \d+ videos/ }).click()
+      await page.locator('h1', { hasText: 'Ana Cruz' }).first().waitFor()
+      expect(page.url()).toMatch(/Video\/index\.html#vault=Home%20Videos&person=Ana%20Cruz/)
+      const all = await videos()
+      const [again] = await Promise.all([page.waitForEvent('popup'), page.locator('.elsewhere a').first().click()])
+      await again.locator('.pictures[data-source="video"]').waitFor()
+      expect(again.url()).toBe(own)
+      await again.close()
+
+      // the videos of one day
+      await page.goto(own)
+      const day = page.locator('article[data-source="video"][data-date="2004-07-04"]').first().locator('a.out')
+      const said = Number(/^\d+/.exec((await day.textContent())!)![0])
+      await day.click()
+      expect(await videos()).toBe(said)
+      expect(said).toBeLessThan(all)
+      // one video, which plays
+      await page.goto(own)
+      await row.locator('.row a').first().click()
+      await page.waitForFunction(() => location.hash.includes('video=') && document.querySelector('video'))
+    })
+  }, 60_000)
 })

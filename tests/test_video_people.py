@@ -433,3 +433,11 @@ def test_the_command_line(
     assert "Lake House  video_tag, 1 video  no match yet" in said
     assert main(["identities", "tag", said.split()[0], "--box", str(box.root)]) == 0
     assert _tags(box) == {"Lake House": ("subject", "owner")}
+    # What a command changes is on the pages when it ends.
+    assert (
+        main(
+            ["identities", "new", said.split()[0], "--kind", "organization", "--box", str(box.root)]
+        )
+        == 0
+    )
+    assert (box.root / "People" / "Lake House" / "Lake House.html").is_file()

@@ -13,7 +13,7 @@ from collections import Counter
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from urllib.request import urlopen
 
 import pytest
@@ -258,6 +258,26 @@ def test_the_people_that_another_program_knows(silent: None, home: Path) -> None
     with pytest.raises(QvideoError):
         commands.write_people(home, [Person("Ana", (), "javascript:alert(1)")])
     assert commands.write_people(home, []) and tag(home, "Ana Cruz").page is None
+
+
+def test_when_everyone_is_in_the_videos(silent: None, home: Path) -> None:
+    commands.write_people(home, [Person('Ana "Aninhas" Cruz', ("Ana Cruz",))], None)
+    seen = {one.name: one for one in commands.appearances(home, latest=3)}
+    assert set(seen) == {one.name for one in commands.tags(home) if one.kind == "person"}
+    ana, hers = seen['Ana "Aninhas" Cruz'], commands.videos(home, tag="Ana Cruz")
+    assert ana.names[0] == "Ana Cruz" and sum(day.videos for day in ana.days) == len(hers)
+    dates = [day.date for day in ana.days]
+    assert [date for date in dates if date] == sorted({one.date for one in hers if one.date})
+    [day] = [day for day in ana.days if day.date == "2004-07-04"]
+    assert day.videos == sum(one.date == "2004-07-04" for one in hers) > 1
+    page, _, asked = day.link.partition("#q=")
+    assert (page, unquote(asked)) == ("index.html", 'with:"Ana \\"Aninhas\\" Cruz" date:2004-07-04')
+    assert ana.link == "index.html#person=Ana%20%22Aninhas%22%20Cruz"
+    # the latest first, and they are as `videos` has them
+    dated = [one for one in hers if one.date]
+    assert list(ana.latest) == dated[:-4:-1]
+    assert not any(one.latest for one in commands.appearances(home, latest=0))
+    commands.write_people(home, [], None)
 
 
 # --- what is in a vault ---

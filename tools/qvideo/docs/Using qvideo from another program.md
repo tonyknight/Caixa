@@ -152,6 +152,7 @@ program's own files do not.
 | `tags(root)` | every person, every subject, and every tag that waits for an answer, those of the most videos first | a list of `Tag` |
 | `say(root, people=(), subjects=(), none=(), same=None, unanswered=())` | answers for as many tags as you like: these are people, these are something else, such as a place, and these are no tags at all. `same`, such as `{"Aninhas": "Ana Cruz"}`, says that the first is the second. `unanswered` takes back what was said of these. No file is renamed or read again | |
 | `read_people(root)` | what `write_people` wrote last | `people`, a tuple of `Person`, and `back`, a `Back` or `None` |
+| `appearances(root, latest=12)` | for every person: the days they are on, with how many videos, and their latest videos | a list of `Appearances` |
 | `tag_key(name)` | how names are compared: two that give the same are one tag | a text |
 | `write_people(root, people, back)` | writes the people file: a list of `Person(name, names, link)`, all that you know, and the way back, a `Back(name, link)` or `None` | whether that is something else than before |
 
@@ -201,6 +202,8 @@ program's own files do not.
 - `Artist`: `name` to show, `names` as the files have them, `videos` (how many), `guest` (in how many of those they are only a guest), `picture`, `link` to them on the page, `pages` elsewhere, and `key`, how the name is compared: an artist with the same one in another vault, or in one of qaudio, is called the same.
 - `Tag`: `name` to show, `names` as the files have them, `kind` (`person`, `subject`, or `None` while nobody has said it), `said_by` (`owner`, `file` for a field for people or for keywords in a file, or `program` for the people file), `videos` (how many), `still` of the
   latest of them, `link` to it on the page, and `page`, theirs from the people file.
+- `Appearances`: `name` and `names` as in `Tag`, `days`, `latest` (each a `Video`, the latest first) and `link`, to all of theirs on the page. A `Day` has its `date`, as much as is known of it, or `""` for those without one,
+  which come last; `videos`, how many; and `link`, to theirs of that day.
 - `Video`: `fingerprint`, `path`, `title`, `note` (what else its name says, such as `Live`), `caption`, `by` (the artists) and `guests`, `people`, `subjects` and `tags` (those that wait for an answer), `date` (`1994`, `1994-07` or `1994-07-04`, as much as is known) and `time`, where it was taken; `place` in words, `seconds`, `added`,
   `plays`, `last_played`, `stars`, `browser` (whether browsers play it: `yes`, `some` or `no`), `still` and `link`. `added` and `last_played` are UTC. Paths and links start from the vault. Pictures have up to 1,280 pixels.
 - `Import`: `number`, `how` (`copy`, `move`, `in place`, or `scan` for what somebody put there by hand), `source`, `started`, `finished` and how many `videos` of it are here.

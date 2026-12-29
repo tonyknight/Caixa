@@ -469,7 +469,7 @@ class Service:
         if vaults_there(box):  # (and so do the vaults)
             if forget_names:
                 people_in_videos.forget(box)
-            self._index_follows_vaults(box, lambda step: None)
+            self._index_follows_vaults(box, lambda step: None, people=True)
         self._attach(box)
         for vault in asked_about:  # (the vaults are there as before)
             self._look_up_next(vault)
@@ -1549,7 +1549,7 @@ class Service:
                 if job["collector"] == "photos":
                     self._index_follows_photos(box, progress)
                 if job["collector"] in KINDS:
-                    self._index_follows_vaults(box, progress)
+                    self._index_follows_vaults(box, progress, people=job["collector"] == "video")
                 if job["collector"] == "video" and result.get("inserted"):
                     result["warnings"] = [*result.get("warnings", []), *people_in_videos.waiting(box)]
                 self._index_follows_documents(box, progress)
@@ -1654,13 +1654,13 @@ class Service:
         box.take_pending(waiting)
         photos.when_free(people_in_photos.write, box)  # (their pages are there now, to be led to)
 
-    def _index_follows_vaults(self, box: Box, progress: Callable[[Progress], None]) -> None:
+    def _index_follows_vaults(self, box: Box, progress: Callable[[Progress], None], people: bool = False) -> None:
         """After an import of audio or video, the box's index leads to each vault and says what is in it, and artists who are
         in both lead from one to the other. No identity comes of an artist, so no other page changes; but whoever is in home
-        videos is an identity, as one in photos is."""
+        videos is an identity, as one in photos is, and those have a page that shows them (`people`: there are other videos)."""
         artists.meet(box)
         waiting = box.pending()  # (changes to people that wait to be drawn are drawn with them)
-        changed = people_in_videos.follow(box, patient=True)
+        changed = people_in_videos.follow(box, patient=True) or people and bool(people_in_videos.whose(box))
         for aware in self._people_aware():
             aware.refresh(box, progress, "pages" if changed else "index")
         if changed:
@@ -3321,8 +3321,10 @@ class Service:
                 owner_file.save(box, master)
                 undo.note_people_change(box)
         undo.note_moves(box, moves)
+        job = None
         if source in MEDIA:  # an identity merged, or kept: as such a change is
-            pending = self._redrawn("pages")["pending"]
+            drawn = self._redrawn("pages")
+            job, pending = drawn["job"], drawn["pending"]
         elif self.batch_pages:
             pending = box.add_pending("pages")
             self._announce("pages.pending", pending)
@@ -3333,7 +3335,7 @@ class Service:
             names = list_names(master, source=source, status=None, found_id=found)
         people_in_videos.tell(box, people_in_photos.tell(box, names))
         # (one that is in no photo and no video any more, and that nobody decides about now, is gone)
-        return {"name": names[0] if names else None, "moved": len(moves), "pending": pending}
+        return {"name": names[0] if names else None, "moved": len(moves), "job": job, "pending": pending}
 
     @method("identities.automatic")
     def identities_automatic(self) -> dict[str, Any]:

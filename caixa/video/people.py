@@ -259,6 +259,56 @@ def tell(box: Box, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return found
 
 
+def on_pages(box: Box) -> dict[str, list[dict[str, Any]]]:
+    """`{an identity's name: their videos}`, as groups of links of their page (`chattr.pages._page_links`), one for each vault
+    they are in: addresses are from the box, and nothing is copied."""
+    if not VIDEO.there(box) or not VIDEO.installed:
+        return {}
+    found: dict[str, list[dict[str, Any]]] = {}
+    try:
+        names = whose(box)
+    except sqlite3.Error:  # an older database
+        return {}
+    for vault in VIDEO.vaults(box) if names else ():
+        try:
+            seen = VIDEO.commands.appearances(vault)
+        except (VIDEO.error, OSError):
+            continue
+        page, inside = pages.address(VIDEO, vault.name), vault.relative_to(box.root).as_posix()
+        for one in seen:
+            name = next((names[fold(name)] for name in one.names if fold(name) in names), None)
+            if name is None or any(group["vault"] == vault.name for group in found.get(name, ())):
+                continue  # (kept as a tag; or the vault is yet to be told who is who)
+            found.setdefault(name, []).append({
+                "group": "Videos",
+                "vault": vault.name,
+                "source": "Video",
+                "linked": "Videos they are in",
+                "links": [
+                    {"label": plural(day.videos, "video", "videos"), "items": day.videos, "date": day.date,
+                     "href": f"{page}&{day.link.partition('#')[2]}"}
+                    for day in one.days
+                ],
+                "pictures": [
+                    {"src": f"{inside}/{video.still}", "href": f"{page}&{video.link.partition('#')[2]}",
+                     "label": video.title or video.caption or "", "date": video.date or "", "video": True}
+                    for video in one.latest if video.still
+                ],
+                "all": {
+                    "label": f"See all {plural(sum(day.videos for day in one.days), 'video', 'videos')}",
+                    "href": f"{page}&{one.link.partition('#')[2]}",
+                },
+            })  # fmt: skip
+    for groups in found.values():
+        for group in (
+            groups if len(groups) > 1 else ()
+        ):  # (each vault has a page of its own, so it is said which it is)
+            group["group"] = f"Videos in {group['vault']}"
+            for link in group["links"]:
+                link["note"] = group["vault"]
+    return found
+
+
 def whose(box: Box) -> dict[str, str]:
     """`{a name in the videos, folded: the name of the identity it is}`."""
     return media.whose(box, MEDIUM)
@@ -272,4 +322,4 @@ def _page(box: Box, name: str) -> Optional[str]:
     return quote(f"../../{page}", safe="/()") if (box.root / page).is_file() else None
 
 
-__all__ = ["answer", "follow", "forget", "take", "tell", "waiting", "whose", "write"]
+__all__ = ["answer", "follow", "forget", "on_pages", "take", "tell", "waiting", "whose", "write"]
