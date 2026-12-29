@@ -52,7 +52,9 @@ class Report:
     changed: list[str] = field(default_factory=list)
     again: list[str] = field(default_factory=list)  # as they were, but read otherwise now
     moved: list[tuple[str, str]] = field(default_factory=list)  # from, and to
-    filed: list[tuple[str, str]] = field(default_factory=list)  # out of `Unsorted` and `Undated`
+    # Out of `Unsorted` and `Undated`, or of the folder of what was their show; and only the latter.
+    filed: list[tuple[str, str]] = field(default_factory=list)
+    regrouped: list[tuple[str, str]] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     found_again: list[str] = field(default_factory=list)
     left: list[tuple[str, str]] = field(default_factory=list)  # and why
@@ -201,6 +203,10 @@ class _Scan:
                     self._sort(items)
                     self._write(items)
                     self._mark_missing()
+                    if self.report.regrouped:
+                        describe.left_behind(self.vault, self.report.regrouped)
+                        found.pictures = [one for one in found.pictures if one.exists()]
+                        found.abouts = [one for one in found.abouts if one.exists()]
                     complete = covers.keep(
                         self.vault,
                         self.workers,
@@ -281,7 +287,11 @@ class _Scan:
         items: list[Item] = []
         seen = 0
         for one in reading.read(
-            self.workers, paths, self.root if self.vault.purpose.centre == "show" else None, progress, cancelled
+            self.workers,
+            paths,
+            self.root if self.vault.purpose.centre == "show" else None,
+            progress,
+            cancelled,
         ):
             seen += 1
             stored = self._stored(one.path)
@@ -354,8 +364,11 @@ class _Scan:
         return {here: next(iter(owners)) for here, owners in said.items() if len(owners) == 1}
 
     def _sort(self, items: Sequence[Item]) -> None:
-        """What was put aside because too little was known of it, and now has a better place."""
+        """What was put aside because too little was known of it, and now has a better place; and episodes in the folder of
+        what was their show."""
         self.better: dict[int, str] = {}
+        self.astray: set[int] = set()
+        self.taken = {path.casefold() for path in self.known}
         if self.vault.config.in_place or not self.vault.config.file_unsorted or self.keep_all:
             return
         folders = self.database.execute(
@@ -368,30 +381,51 @@ class _Scan:
             [(one.casefold(), key) for one, key in folders],
         )
         for item in items:
-            if filing.waits(item.place):
+            waits = filing.waits(item.place)
+            if waits or self._is_astray(item):
                 known, place = filing.choose(item)
                 if known and names.key(PurePosixPath(place).parent.as_posix()) != names.key(
                     PurePosixPath(item.place).parent.as_posix()
                 ):
                     self.better[id(item)] = place
+                    if not waits:
+                        self.astray.add(id(item))
+
+    def _is_astray(self, item: Item) -> bool:
+        """Whether an episode lies in the folder of what was its show, before its tags were corrected or qaudio read them
+        otherwise. A folder with any other name is a person's own choice."""
+        row, shows = self.known.get(item.place), item.tags.of("show")
+        folder, inside, _ = item.place.partition("/")
+        if row is None or not shows or not inside:
+            return False
+        was = self.database.execute(
+            "SELECT name FROM cx_recording JOIN cx_name ON name_id = show_id WHERE recording_id = ?",
+            (row.recording_id,),
+        )
+
+        def called(show: str) -> str:
+            return names.key(naming.folder(naming.inside(show)))
+
+        here = names.key(folder)
+        return here != called(self.everyone.of(shows[0]).shown) and here in {
+            called(one) for one in (*item.tags.also, *(name for (name,) in was))
+        }
 
     def _file(self, item: Item, place: str) -> None:
         """Move it there. If qaudio is stopped before its row is written, the next scan knows it by its sound."""
         old, there = self.root / item.place, self.root / place
-        taken = {path.casefold() for path in self.known}
         put = naming.place(
             old,
             there.parent,
             there.name,
-            lambda path: naming.as_stored(path, self.root).casefold() in taken,
+            lambda path: naming.as_stored(path, self.root).casefold() in self.taken,
         )
         self.report.filed.append((item.place, naming.as_stored(put, self.root)))
+        if id(item) in self.astray:
+            self.report.regrouped.append(self.report.filed[-1])
         self.log.add(source=item.place, action="filed", destination=self.report.filed[-1][1])
         item.place = self.report.filed[-1][1]
-        try:
-            old.parent.rmdir()  # when nothing is left in it
-        except OSError:
-            pass
+        naming.tidy(old.parent, self.root)
 
     # --- writing ---
 

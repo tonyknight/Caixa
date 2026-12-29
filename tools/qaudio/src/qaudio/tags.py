@@ -133,6 +133,7 @@ class Tags:
     conflicts: dict[tuple[str, str], str] = field(
         default_factory=dict
     )  # (what, the tag): what it said instead
+    also: list[str] = field(default_factory=list)  # what else could be an episode's show
     of_many: bool = False  # the album's artist is `Various Artists`
     cover: bytes | None = None
     picture: str | None = None  # the same, by the start of its SHA-256
@@ -154,7 +155,9 @@ def make(raw: Raw, stem: str, shows: bool = False, folders: Sequence[str] = ()) 
 class _Reader:
     def __init__(self, raw: Raw, stem: str, shows: bool, folders: Sequence[str]) -> None:
         self.raw, self.stem, self.shows, self.folders = raw, stem, shows, folders
-        self.year: tuple[str, str] | None = None  # of an album that is the show in one year, and the tag
+        self.year: tuple[str, str] | None = (
+            None  # of an album that is the show in one year, and the tag
+        )
         self.show_is_album = False
         self.tags = Tags(cover=raw.cover)
         if raw.cover:
@@ -292,11 +295,13 @@ class _Reader:
         """An episode's show: its artist, else whose the album is, else a tag of its own, else the album."""
         for asked in (ARTIST, ROLES["album_artist"], SHOW, ALBUM):
             for name, said in self.said(asked):
-                if self.tags.of("show"):
-                    break
                 show, _guests = names.guests(said[0])
                 show = episodes.show_and_year(show)[0] if asked is ALBUM else show
-                if episodes.is_show(show):
+                if not episodes.is_show(show):
+                    continue
+                if self.tags.of("show"):
+                    self.tags.also.append(show)
+                else:
                     self.credit("show", [show], name)
         here = {names.key(one) for one in self.tags.of("show")}
         for name, said in self.said(ALBUM):

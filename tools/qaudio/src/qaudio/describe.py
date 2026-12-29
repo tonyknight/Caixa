@@ -148,6 +148,37 @@ def follow(
     return report
 
 
+def left_behind(vault: Vault, moved: Iterable[tuple[str, str]]) -> None:
+    """What lies in the folder of a show from which a scan took every episode (`moved`: from, and to). A person's picture goes
+    with them, when all went to one show that has none. qaudio's own text and picture go: they are about what this show was
+    taken for. All else stays, and so does the folder then."""
+    to: dict[str, set[str]] = defaultdict(set)
+    for before, after in moved:
+        to[before.partition("/")[0]].add(after.partition("/")[0])
+    there = {path.partition("/")[0] for (path,) in vault.database.execute("SELECT file_path FROM cx_recording WHERE missing_since IS NULL")}  # fmt: skip
+    known = {
+        said["key"]: said.get("written", {})
+        for said in found.all(vault)
+        if said["kind"] == vault.purpose.centre
+    }
+    for folder in set(to) - there:
+        old, mine = vault.root / folder, known.get(names.key(folder), {})
+        for picture in [one for one in _pictures_in(old) if PORTRAIT.fullmatch(one.name)]:
+            if covers.mark(picture.read_bytes()) == mine.get("picture"):
+                picture.unlink()
+            elif len(to[folder]) == 1:
+                new = vault.root / next(iter(to[folder]))
+                if not any(PORTRAIT.fullmatch(one.name) for one in _pictures_in(new)):
+                    naming.place(picture, new, picture.name)
+        try:
+            text = about.read((old / about.FILE).read_text("utf-8"))
+            if not text.notes and text.text.strip() == str(mine.get("text", "")).strip() and text.fields == mine.get("fields"):  # fmt: skip
+                (old / about.FILE).unlink()
+        except (OSError, QaudioError, UnicodeDecodeError):
+            pass  # (there is none, or it is a person's)
+        naming.tidy(old, vault.root)
+
+
 def written(vault: Vault, workers: int | None = None) -> Report:
     """After looking up: put what was found into the vault, and on its page."""
     with index.keeping(vault) as changes, Workers(workers) as pool:

@@ -128,6 +128,17 @@ def _move_without_replacing(ours: Path, target: Path) -> None:
         ours.unlink()
 
 
+def tidy(folder: Path, stop: Path) -> None:
+    """Remove a folder that has nothing left in it, and those above it, up to `stop`."""
+    try:
+        while folder != stop and folder.is_dir() and set(os.listdir(folder)) <= {".DS_Store"}:
+            (folder / ".DS_Store").unlink(missing_ok=True)
+            folder.rmdir()
+            folder = folder.parent
+    except OSError:
+        pass  # (it is in use, or someone put something there just now)
+
+
 def as_stored(path: Path, root: Path) -> str:
     """A file's path as the database writes it: from the vault, with `/`, composed (NFC)."""
     try:

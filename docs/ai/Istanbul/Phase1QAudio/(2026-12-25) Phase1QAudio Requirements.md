@@ -127,7 +127,8 @@ Not at all:
   one at the start of the title or in the file's name; two digits for the year mean 1920 to 2019. (The artist first, and the
   picture from the files: changed by the maintainer on 2026-12-28; before, the album came first.)
 - **D18. A scan moves nothing,** but for what is in `Unsorted/` or `Undated/` and has gained what it lacked, as in qfoto. A
-  file moved or renamed by hand is followed by its fingerprint.
+  file moved or renamed by hand is followed by its fingerprint. An episode in the folder of what was its show is moved to
+  that of its artist (agreed with the maintainer on 2026-12-29); one in a folder that a person named otherwise stays.
 - **D19. Bought files name their buyer.** Songs from the iTunes Store carry the buyer's name and account. qaudio does not
   put them into the database, the page or the log.
 

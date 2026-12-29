@@ -358,7 +358,9 @@ qaudio scan ~/Audio
 ```
 
 It finds what changed in every vault there, and brings the player up to date. Songs keep their playlists, their stars and
-their plays. What lay in `Unsorted` for want of tags is filed once it has them: the only files a scan ever moves.
+their plays. A scan moves only two kinds of files: what lay in `Unsorted` or `Undated` for want of tags, once it has them, and
+episodes in the folder of what was their show, once that is another. So a spoken word vault that was filed by albums is filed by
+artists after one scan. A folder that you gave a name of your own stays as it is. `file_unsorted: false` in `.qaudio/config.yaml` turns both off.
 
 Names that are only probably one, such as `Ana Reis` and `Anna Reis`, wait for you:
 
