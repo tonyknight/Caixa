@@ -9,7 +9,8 @@ focus: "qvideo: from folders of music videos and home videos to vaults with page
 
 # QVideo Requirements
 
-**A draft for the maintainer's approval (2026-12-29).** Decisions marked **(M)** are the maintainer's. The others are proposed.
+**Approved by the maintainer on 2026-12-29.** Decisions marked **(M)** are the maintainer's own words; the others were proposed and
+approved with this file.
 
 ## Overview
 
