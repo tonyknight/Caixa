@@ -66,7 +66,7 @@ export function storeOf(videos, more = {}, listening = null) {
   for (const name of ["title", "text", "file"]) piece[name] = piece[name].join("\n");
   const store = new qvideo.Store({ count: videos.length, centre: "artist", play: { even_volume: true }, loudness: -18, ...more });
   const has = (all, name, fields) => videos.filter((video) => fields.some((field) => list(video[field]).includes(name))).length;
-  const of = (all) => ({ ids: all.length ? [1, all.length] : [], rank: rank(all), links: {}, stands: {} });
+  const of = (all) => ({ ids: all.length ? [1, all.length] : [], rank: rank(all), links: {}, others: {}, stands: {} });
   store.setNames({ ...of(names), name: names.join("\n"), sort: names.map(() => "").join("\n"), pictures: {}, videos: names.map((name) => has(names, name, ["artist"])) });
   store.setTags({ ...of(tags), tag: tags.join("\n"), kind: kinds.join(""), videos: tags.map((tag) => has(tags, tag, ["tags", "people", "subjects"])) });
   store.add(piece);

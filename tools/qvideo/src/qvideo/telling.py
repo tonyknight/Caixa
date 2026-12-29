@@ -6,7 +6,7 @@ import shlex
 import textwrap
 from typing import Any, Iterable, Sequence
 
-from qvideo import describe, lookup, playlists
+from qvideo import describe, lookup, playlists, tags
 from qvideo.files import size_in_words
 from qvideo.importer import SAME, THERE, Result
 from qvideo.lookup import Wanted
@@ -122,6 +122,8 @@ def scanned(report: Report, purpose: Purpose) -> str:
             (report.missing, "missing. They are kept in mind, in case they are only elsewhere for now."),
         ) if paths
     ]  # fmt: skip
+    if report.answered:
+        lines.append("What is said of names and tags has changed, and was followed.")
     lines += _playlists(report.playlists, purpose) + described(report.texts)
     if not lines and not report.stopped:
         lines.append("Nothing has changed.")
@@ -170,6 +172,26 @@ def _failed(files: Sequence[tuple[str, str]]) -> list[str]:
         f"{count(len(files))} could not be read:",
         *_some(f"{path}: {why}" for path, why in files),
     ]
+
+
+# --- Tags ------------------------------------------------------------------------------------------------
+
+
+def unanswered(vault: Vault) -> list[str]:
+    """That some tags could be a person or something else, and how to say which."""
+    if not (waiting := tags.waiting(vault.database)):
+        return []
+    named = ", ".join(tag for tag, *_ in waiting[:SOME]) + (" …" if len(waiting) > SOME else "")
+    one = len(waiting) == 1
+    return [
+        f"{count(len(waiting), ('tag', 'tags'))} could be a person or something else: {named}.",
+        f"To say which {'it is' if one else 'each is'}: qvideo tags {shlex.quote(str(vault.root))}",
+    ]
+
+
+def question(tag: str, videos: int, path: str) -> str:
+    """One tag, and where it is."""
+    return f"{tag}  ({count(videos, ('video', 'videos'))}: {path}{', …' if videos > 1 else ''})"
 
 
 # --- Looking up ------------------------------------------------------------------------------------------

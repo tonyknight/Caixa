@@ -221,7 +221,7 @@ CREATE TABLE cx_tag (
     tag_id            INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     tag               TEXT    NOT NULL,                    -- as shown
     tag_key           TEXT    NOT NULL UNIQUE,             -- how tags are compared (Rules, section 7)
-    kind              TEXT    CHECK (kind IN ('person', 'subject')),   -- NULL: nobody has said yet
+    kind              TEXT    CHECK (kind IN ('person', 'subject', 'none')),   -- 'none': no tag at all, the owner says; NULL: nobody has said yet
     said_by           TEXT    CHECK (said_by IN ('owner', 'file', 'program')),   -- who said so: tags.yaml, a field in a file, or people.json
     link              TEXT                                 -- a page elsewhere about them, a line for each
 ) STRICT;
@@ -351,7 +351,7 @@ SELECT
     (SELECT group_concat(t.tag, '; ') FROM cx_video_tag vt JOIN cx_tag t USING (tag_id)
       WHERE vt.video_id = v.video_id AND t.kind = 'person')                                                      AS people,
     (SELECT group_concat(t.tag, '; ') FROM cx_video_tag vt JOIN cx_tag t USING (tag_id)
-      WHERE vt.video_id = v.video_id AND t.kind IS NOT 'person')                                                 AS other_tags,
+      WHERE vt.video_id = v.video_id AND t.kind IS NOT 'person' AND t.kind IS NOT 'none')                                                AS other_tags,
     v.cx_date,
     v.cx_time,
     v.cx_place,

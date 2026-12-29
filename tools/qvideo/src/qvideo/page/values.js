@@ -98,6 +98,14 @@
     return [...found.values()];
   };
 
+  /** What needs an answer: the tags nobody has said yet what they are, and the videos without a date; and how many it is together. */
+  qvideo.questions = (store) => {
+    if (!store.byDay) return { tags: [], undated: [], many: 0 }; // (entertainment has neither tags nor days)
+    const { date, start } = store.days;
+    const [tags, undated] = [store.unanswered(), store.order.subarray(date.at(-1) ? store.order.length : start.at(-2))];
+    return { tags, undated, many: tags.length + undated.length };
+  };
+
   /** How many there are of what a view shows, by the view's name, as it stands on the left. */
   qvideo.howMany = (store) => {
     const { said, order } = store;
@@ -107,7 +115,7 @@
       years: () => many("year"), people: () => store.tagsThatAre(qvideo.PERSON).length, subjects: () => store.tagsThatAre(qvideo.SUBJECT).length,
       ...(store.lists && { playlists: () => store.lists.all.length }),
     };
-    return Object.fromEntries(said.views.filter((view) => each[view]).map((view) => [view, each[view]()]));
+    return { ...Object.fromEntries(said.views.filter((view) => each[view]).map((view) => [view, each[view]()])), ...(store.byDay && { questions: qvideo.questions(store).many }) };
   };
 
   /** The years for a chart: a bar for each, or for ten or a hundred of them where they are far apart; and ten bars, which have a

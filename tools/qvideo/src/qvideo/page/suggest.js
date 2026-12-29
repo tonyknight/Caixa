@@ -120,12 +120,12 @@
       const best = (all) => all.sort((a, b) => b.rank - a.rank || b.count - a.count).slice(0, MATCHES);
       const found = { artist: [], person: [], subject: [], tag: [] };
       this.search.said("names").forEach((one, name) => {
-        if (!has(one.words)) return;
+        if (!has(one.all)) return;
         const count = store.byName.of(name).length;
         if (count) found.artist.push({ name, text: names.name[name], kind: "artist", rank: Math.max(rank(one.words), rank(one.words.replace(/^ the /, " "))), count });
       });
       this.search.said("tags").forEach((one, tag) => {
-        if (!has(one.words)) return;
+        if (!has(one.all)) return;
         const kind = ["tag", "person", "subject"][tags.kind[tag]];
         const count = store.withTag.of(tag).length;
         if (count) found[kind].push({ tag, text: tags.name[tag], kind, rank: rank(one.words), count });

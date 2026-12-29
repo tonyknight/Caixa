@@ -73,7 +73,15 @@
       const many = (view) => this.labels.set(view, make("span.many", { hidden: true })).get(view);
       const views = qvideo.offered(store.said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, make("span.text", {}, name), many(view))));
       this.names = new Map([[store, make("ul.lists", { "aria-label": "Playlists" })]]); // of each vault its playlists
-      return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views), this.names.get(store));
+      this.toAnswer = store.byDay && make("li", { hidden: true }, make("a.entry", { href: this.address(store, { view: "questions" }), "data-view": "questions" }, make("span.text", {}, "To answer"), many("questions")));
+      return make("nav.side", { "aria-label": "The vault" }, this.wayBack(store), make("p.vault", {}, store.said.title), make("ul", {}, views, this.toAnswer), this.names.get(store));
+    }
+
+    /** The way back to what this vault is part of. Beside what plays, in a new tab. */
+    wayBack(store) {
+      const { back } = store.said;
+      const address = back && qvideo.elsewhere(back.link, store.base);
+      return address && make("a.back", { href: address, onclick: ({ currentTarget }) => (currentTarget.target = this.player.playing ? "_blank" : "") }, back.name);
     }
 
     // --- playlists ---
@@ -166,6 +174,7 @@
         const label = this.labels.get(view);
         if (label) [label.textContent, label.hidden] = [qvideo.number(many), false];
       }
+      if (this.toAnswer) this.toAnswer.hidden = !qvideo.questions(store).many;
     }
 
     // --- what is shown ---
@@ -192,7 +201,7 @@
     take({ store = this.store, name, tag, list, row }) {
       if (list !== undefined) return this.go(store, { playlist: list });
       if (name !== undefined) return this.go(store, { artist: store.names.name[name] });
-      if (tag !== undefined) return this.go(store, { q: qvideo.query.write([qvideo.query.pair("tag", store.tags.name[tag])]) });
+      if (tag !== undefined) return this.go(store, this.ofTag(store, tag));
       const rows = qvideo.company(store, row);
       return this.play(store, rows, rows.indexOf(row));
     }
@@ -205,8 +214,13 @@
       return this.link(store, { artist: store.names.name[name] }, store.names.name[name]);
     }
 
+    /** What shows a tag, by what it is: a person, a subject, or not said yet. */
+    ofTag(store, tag) {
+      return { [["tag", "person", "subject"][store.tags.kind[tag]]]: store.tags.name[tag] };
+    }
+
     tagLink(store, tag) {
-      return this.link(store, { q: qvideo.query.write([qvideo.query.pair("tag", store.tags.name[tag])]) }, store.tags.name[tag]);
+      return this.link(store, this.ofTag(store, tag), store.tags.name[tag]);
     }
 
     genreLink(store, genre) {

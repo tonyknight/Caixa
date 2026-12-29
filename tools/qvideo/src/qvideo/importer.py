@@ -124,8 +124,7 @@ def take_in(
         raise QvideoError(
             f"{vault.root} is used where it lies: qvideo puts nothing there. Add the files yourself, then: qvideo scan"
         )
-    if follow.follow(vault):  # (names.yaml was changed since the last time)
-        scan.again(vault, workers=workers)
+    scan.heed(vault, workers=workers)  # (names.yaml may have been changed since the last time)
     taking = _Import(vault.root, vault.config, vault.purpose, vault.database, move)
     with index.keeping(vault) as changes:
         result = taking.run(
@@ -653,7 +652,7 @@ class _Import:
         self._twins_gone()
         with self.database:
             if self.changed or settle:
-                self.rows.settle()
+                self.changed |= self.rows.settle()
             if self.result.import_id is not None:
                 self.database.execute(
                     "UPDATE cx_import SET finished_at = ? WHERE import_id = ?",

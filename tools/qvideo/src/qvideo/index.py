@@ -15,16 +15,18 @@ import os
 import re
 import sqlite3
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from itertools import groupby
+from itertools import chain, groupby
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from qvideo import about, pages
+from qvideo import about, names, pages
 from qvideo.files import write_text
 from qvideo.lookup.matching import page
+from qvideo.metadata import key as tag_key
 from qvideo.pages import VERSION, call
+from qvideo.tags import followed
 from qvideo.vault import MARK, Vault
 from qvideo.words import words
 
@@ -52,8 +54,8 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
     data, database = vault.page / "data", vault.database
     before, marks = _marks(vault)
     known, written = _known(vault)
-    names, tags = call(_names(database)), call(_tags(database))
-    written += write_text(data / "names.js", names) + write_text(data / "tags.js", tags)
+    artists, tags = call(_names(database)), call(_tags(database))
+    written += write_text(data / "names.js", artists) + write_text(data / "tags.js", tags)
     pieces: list[tuple[int, str]] = []
     beside: list[tuple[int, str]] = []
     count, seconds = 0, 0.0
@@ -72,14 +74,14 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
     for name in ("videos", "listening"):
         _tidy(data / name, {number for number, _ in pieces})
     written += _each(vault, "details", DETAILS, ids, _details)
-    purpose, lists = vault.purpose, call({"lists": _playlists(database)})
+    purpose, said, lists = vault.purpose, followed(database), call({"lists": _playlists(database)})
     written += write_text(data / "playlists.js", lists)
     manifest = {
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds), "years": _years(database),
-        "names": _mark(names), "tags": _mark(tags), "videos": pieces, "listening": beside, "playlists": _mark(lists), "details": DETAILS,
-        "about": known, "together": TOGETHER, "template": about.shown(vault.folder),
+        "names": _mark(artists), "tags": _mark(tags), "videos": pieces, "listening": beside, "playlists": _mark(lists), "details": DETAILS,
+        "about": known, "together": TOGETHER, "template": about.shown(vault.folder), "back": said.back and asdict(said.back),
     }  # fmt: skip
     written += write_text(data / "manifest.js", call(manifest))
     written += pages.write_vault(vault, count)
@@ -230,6 +232,11 @@ def _names(database: sqlite3.Connection) -> dict[str, Any]:
         "videos": [videos.get(one, 0) for one, *_ in rows],
         "rank": _ranks(sort for _, _, sort, _ in rows),
         "links": {one: some for one, *_, link in rows if (some := _elsewhere(link))},
+        "others": _others(
+            names.key,
+            {one: [name] for one, name, *_ in rows},
+            database.execute("SELECT name_id, spelling FROM cx_spelling ORDER BY 1, uses DESC, 2"),
+        ),
         "pictures": dict(
             database.execute(
                 "SELECT name_id, picture FROM cx_portrait WHERE picture IS NOT NULL ORDER BY 1"
@@ -237,6 +244,16 @@ def _names(database: sqlite3.Connection) -> dict[str, Any]:
         ),
         "stands": _stands(database, "cx_credit", "name_id", "role"),
     }
+
+
+def _others(
+    key: Callable[[str], str], known: dict[int, list[str]], spellings: Iterable[tuple[int, str]]
+) -> dict[int, list[str]]:
+    """The other names each is found by: those that are not the same but for capitals, accents and signs."""
+    for one, spelling in spellings:
+        if one in known and key(spelling) not in map(key, known[one]):
+            known[one].append(spelling)
+    return {one: some[1:] for one, some in known.items() if some[1:]}
 
 
 def _elsewhere(link: str | None) -> list[str]:
@@ -251,14 +268,26 @@ def _tags(database: sqlite3.Connection) -> dict[str, Any]:
             f"SELECT tag_id, count(DISTINCT video_id) FROM cx_video_tag JOIN cx_video USING (video_id) WHERE {SHOWN} GROUP BY 1"
         )
     )
-    rows = [row for row in database.execute("SELECT tag_id, tag, kind, link FROM cx_tag ORDER BY tag_id") if row[0] in videos]  # fmt: skip
+    rows = [row for row in database.execute("SELECT tag_id, tag, kind, link, tag_key FROM cx_tag WHERE kind IS NOT 'none' ORDER BY tag_id") if row[0] in videos]  # fmt: skip
+    who = followed(database)
+    said = ((one, name) for one, *_, key in rows if (known := who.of(key)) for name in known.names)
     return {
         "ids": _runs(one for one, *_ in rows),
         "tag": "\n".join(tag for _, tag, *_ in rows),
-        "kind": "".join(str(KINDS.index(kind)) for _, _, kind, _ in rows),
+        "kind": "".join(str(KINDS.index(kind)) for _, _, kind, *_ in rows),
         "videos": [videos[one] for one, *_ in rows],
         "rank": _ranks(tag for _, tag, *_ in rows),
-        "links": {one: link.splitlines() for one, *_, link in rows if link},
+        "links": {one: link.splitlines() for one, _, _, link, _ in rows if link},
+        "others": _others(
+            tag_key,
+            {one: [tag] for one, tag, *_ in rows},
+            chain(
+                database.execute(
+                    "SELECT tag_id, spelling FROM cx_tag_spelling ORDER BY 1, uses DESC, 2"
+                ),
+                said,
+            ),
+        ),
         "stands": _stands(database, "cx_video_tag", "tag_id", "position"),
     }
 
@@ -356,7 +385,7 @@ def _many(database: sqlite3.Connection, sql: str, first: int, last: int) -> dict
 
 
 CREDITS = "SELECT video_id, role, position, name_id FROM cx_credit WHERE"
-TAGS = "SELECT video_id, position, tag_id FROM cx_video_tag WHERE"
+TAGS = "SELECT video_id, position, tag_id FROM cx_video_tag JOIN cx_tag USING (tag_id) WHERE kind IS NOT 'none' AND"
 GENRES = (
     "SELECT video_id, genre_key, genre FROM cx_video_genre JOIN cx_genre USING (genre_id) WHERE"
 )
@@ -404,7 +433,7 @@ def _videos(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         piece["loud"].append(_tenths(loud))
         piece["peak"].append(_tenths(peak))
         parts = [name_id * 2 + ROLES.index(role) for role, _, name_id in credits.get(one, ())]
-        of = [tag for _, tag in tags.get(one, ())]
+        of = list(dict.fromkeys(tag for _, tag in tags.get(one, ())))
         piece["parts"].append(len(parts))
         piece["tags"].append(len(of))
         who += parts

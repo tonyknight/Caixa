@@ -37,7 +37,7 @@
   /** Links to the pages about someone (`links`), whose name is `name`. One that is no web address is named after them. */
   qvideo.elsewheres = (store, links, name) => {
     const all = (links ?? []).map((link) => [link, qvideo.elsewhere(link, store.base)]).filter(([, address]) => address);
-    return all.length > 0 && make("p.quiet.elsewhere", {}, commas(all.map(([link, address]) => out(make("a", {}, WEB.test(link) ? "" : `${name}: another page`), address))));
+    return all.length > 0 && make("p.quiet.elsewhere", {}, commas(all.map(([link, address]) => out(make("a", {}, WEB.test(link) ? "" : store.said.back ? `${name} in ${store.said.back.name}` : `${name}: another page`), address))));
   };
 
   const shown = (value) => (WEB.test(value) ? out(make("a"), value) : plain(value));

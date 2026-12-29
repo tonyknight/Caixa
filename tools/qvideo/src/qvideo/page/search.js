@@ -61,7 +61,7 @@
 
     word(value, exact, bytes) {
       const words = qvideo.words(value);
-      const has = (said) => holds(said.words, words, exact);
+      const has = (said) => holds(said.all ?? said.words, words, exact);
       this.title(value, bytes, exact);
       this.several("credits", this.wanted("names", has), (part) => part >> 1, bytes);
       this.several("tagged", this.wanted("tags", has), (tag) => tag, bytes);
@@ -199,12 +199,19 @@
 
     // --- how it works ---
 
-    /** Each name, tag or set of genres, as words and as it is compared. */
+    /** Each name, tag or set of genres, as words and as it is compared; a name with the others it is found by. */
     said(what) {
       if (!this.values.has(what)) {
         const one = (key) => (text) => ({ key: key(text), words: qvideo.words(text) });
         if (what === "genres") this.values.set(what, this.store.genres.list.map((some) => some.map(one(qvideo.key))));
-        else this.values.set(what, this.store[what].name.map(one(KEYS[what])));
+        else {
+          const { name, others } = this.store[what];
+          const more = (said, place) => {
+            const some = (others.get(place) ?? []).map(one(KEYS[what]));
+            return { ...said, keys: some.map(({ key }) => key), all: [said, ...some].map(({ words }) => words).join(" ") }; // (two spaces between them: no words are found across)
+          };
+          this.values.set(what, name.map(one(KEYS[what])).map(more));
+        }
       }
       return this.values.get(what);
     }
@@ -217,8 +224,8 @@
     /** Those of this very name; when there is none, those whose name has these words. */
     called(what, value) {
       const [key, words] = [KEYS[what](value), qvideo.words(value)];
-      const is = this.wanted(what, (said) => said.key === key);
-      return is.includes(1) ? is : this.wanted(what, (said) => holds(said.words, words, false));
+      const is = this.wanted(what, (said) => said.key === key || said.keys.includes(key));
+      return is.includes(1) ? is : this.wanted(what, (said) => holds(said.all, words, false));
     }
 
     one(wanted, column, bytes) {

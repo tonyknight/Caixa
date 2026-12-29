@@ -1,26 +1,42 @@
-"""Following what the owner says of names, in `.qvideo/names.yaml` (Rules, section 8). It may be changed by hand at any time; the
-next import or scan does what it says."""
+"""Following what the owner says of artists, in `.qvideo/names.yaml` (Rules, section 8), and of tags, in `tags.yaml`; and what
+another program says of people, in `people.json` (section 7). They may be changed at any time; the next import or scan does what
+they say."""
 
 from __future__ import annotations
 
 import json
 from typing import Iterator
 
-from qvideo import answers, names
+from qvideo import answers, names, tags
 from qvideo.answers import Answers
 from qvideo.vault import Vault
 
 
 def follow(vault: Vault) -> bool:
-    """Do what the answers say, when that is not what they said the last time; whether it is. The videos that this concerns are
-    marked, to be read again."""
-    ask = vault.database.execute
-    [(before,)] = ask("SELECT answers_said FROM cx_vault")
+    """Do what they say, when that is not what they said the last time; whether it is. The videos that a name concerns are marked,
+    to be read again; those of a tag are found when everything is settled (`Rows.settle`)."""
     said = answers.read(vault.folder / answers.FILE)
+    who = tags.read(vault.folder).text()  # (both are read first: a fault in one stops both)
+    [(before,)] = vault.database.execute("SELECT answers_said FROM cx_vault")
     was = json.loads(before) if before else {}
+    others: bool = was.get("tags", tags.Said().text()) != who
+    if others:
+        was["tags"] = who
+        _note(vault, was)
     if was.get("names", Answers().text()) == said.text():
-        return False
-    old = answers.of(was.get("names", ""))
+        return others
+    _names(vault, answers.of(was.get("names", "")), said)
+    _note(vault, {**was, "names": said.text()})
+    return True
+
+
+def _note(vault: Vault, said: dict[str, str]) -> None:
+    with vault.database as database:
+        database.execute("UPDATE cx_vault SET answers_said = ?", (json.dumps(said, ensure_ascii=False),))  # fmt: skip
+
+
+def _names(vault: Vault, old: Answers, said: Answers) -> None:
+    ask = vault.database.execute
     keys = {names.key(one) for one in _concerned(old, said)}
     with vault.database:
         who = {
@@ -37,9 +53,6 @@ def follow(vault: Vault) -> bool:
         for name_id, key, link in ask("SELECT name_id, name_key, link FROM cx_name").fetchall():
             if said.link(key) != link:
                 ask("UPDATE cx_name SET link = ? WHERE name_id = ?", (said.link(key), name_id))
-        now = json.dumps({**was, "names": said.text()}, ensure_ascii=False)
-        ask("UPDATE cx_vault SET answers_said = ?", (now,))
-    return True
 
 
 def _concerned(old: Answers, new: Answers) -> Iterator[str]:

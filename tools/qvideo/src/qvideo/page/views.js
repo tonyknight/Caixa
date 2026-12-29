@@ -22,6 +22,25 @@
     return tile(".person", page.address(store, { artist: names[name] }), store.portrait(name), names[name], qvideo.count(count ?? many[name], store.said.words.video));
   }
 
+  /** A person, a subject, or a tag nobody has said it of yet. */
+  function tagged(page, store, tag, count) {
+    const { name, videos: many, stands, kind } = store.tags;
+    const person = kind[tag] === qvideo.PERSON;
+    return tile(person ? ".person" : "", page.address(store, page.ofTag(store, tag)), qvideo.picture(store.picture(stands.get(tag)), name[tag], person ? "" : ".wide"), name[tag], qvideo.count(count ?? many[tag], store.said.words.video));
+  }
+
+  /** Every person or every subject; those a query finds. */
+  function everyone(page, store, state, kind, words, looks) {
+    const found = state.q ? qvideo.among(store, asksFor(store, state), kind === qvideo.PERSON ? "person" : "subject") : Array.from(store.tagsThatAre(kind), (place) => ({ place }));
+    const title = capital(words[1]);
+    const all = tiles(page, found.length, title, (k) => tagged(page, store, found[k].place, found[k].count), looks);
+    const none = make("p.nothing", {}, kind === qvideo.PERSON ? "No tag here is known to be a person yet." : "No tag here is known to be a subject, such as an event or a place, yet.");
+    return {
+      title, blocks: [heading(title, null, found.length > 0 && qvideo.count(found.length, words)), found.length ? all : none],
+      letters: { count: found.length, of: (k) => qvideo.sort.letter(store.tags.name[found[k].place]), go: (k) => all.jump(k) },
+    };
+  }
+
   /** A year, with a picture made of up to four stills. */
   function year(page, store, [one, count, stills], q) {
     const address = q ? { q: `${q} ${one ? `year:${one}` : "missing:year"}` } : one ? { year: one } : { view: "undated" };
@@ -151,6 +170,50 @@
       const title = capital(store.said.words.video[1]);
       const { blocks, letters } = sorted(page, store, rows, state, title);
       return { title, blocks: [heading(title, null, ...(videos(store, rows) || ["Nothing was found."])), ...blocks], letters };
+    },
+
+    people: (page, store, state) => everyone(page, store, state, qvideo.PERSON, ["person", "people"]),
+    subjects: (page, store, state) => everyone(page, store, state, qvideo.SUBJECT, ["subject", "subjects"], WIDE),
+
+    /** A person, a subject, or a tag nobody has said it of yet: their videos by year. */
+    tag(page, store, state) {
+      const name = state.person ?? state.subject ?? state.tag;
+      const tag = store.byDay ? store.tagNamed(name) : -1;
+      if (tag < 0) return nothing(page, store, `“${name}” is not here.`);
+      const { name: names, kind, links, stands, others } = store.tags;
+      const [title, person] = [names[tag], kind[tag] === qvideo.PERSON];
+      const rows = store.withTag.of(tag);
+      const years = headings(rows, (row) => yearOf(store, row), (year, many) => ({ year, title: String(year || "Without a date"), address: page.address(store, year ? { year } : { view: "undated" }), said: qvideo.count(many, store.said.words.video) }));
+      const known = years.filter(({ year }) => year);
+      const grid = new qvideo.Grid(page, store, rows, { name: "Videos", headings: years, within: tag });
+      return {
+        title,
+        blocks: [make("header.about", {}, qvideo.picture(store.picture(stands.get(tag), "l"), title, person ? ".large" : ".wide.still-of"), make("div", {},
+          make("p.quiet", {}, ["Tag", "Person", "Subject"][kind[tag]]), make("h1", {}, title),
+          others.has(tag) && make("p.quiet", {}, `Also ${others.get(tag).join(", ")}`),
+          make("p.quiet", {}, facts(...videos(store, rows), known.length && [...new Set([known[0].year, known.at(-1).year])].join("–"))),
+          kind[tag] === qvideo.NOT_SAID && make("p.quiet", {}, "Is it a person, or something else? Nobody has said it yet. ", page.link(store, { view: "questions" }, "What needs an answer")),
+          qvideo.elsewheres(store, links.get(tag), title),
+          playing(page, store, rows))), grid],
+        letters: rows.length > 20 && { kind: "year", all: known.map(({ year, at }) => [String(year), at]), go: (at) => grid.jump(at) },
+      };
+    },
+
+    /** What only the owner can say: who or what a tag is, and when something was. */
+    questions(page, store) {
+      const { tags, undated, many } = qvideo.questions(store);
+      const title = "What needs an answer";
+      if (!many) return { title, blocks: [heading(title), make("p.nothing", {}, "Nothing now: every tag has its answer, and every video a date.")] };
+      const blocks = [heading(title, null, tags.length > 0 && qvideo.count(tags.length, ["tag", "tags"]), undated.length > 0 && `${qvideo.count(undated.length, store.said.words.video)} without a date`)];
+      if (tags.length) {
+        blocks.push(make("h2", {}, "Who or what is it?"), make("p.note", {}, "A person, or something else, such as a place or an event? To say it: ", make("code", {}, qvideo.command(store, "tags"))));
+        blocks.push(tiles(page, tags.length, "Who or what is it?", (k) => tagged(page, store, tags[k]), WIDE));
+      }
+      if (undated.length) {
+        blocks.push(make("h2", {}, "Without a date"), make("p.note", {}, "Put the date in front of the name of the file, as far as you know it: ", make("code", {}, "(2004-07-04)"), ", ", make("code", {}, "(2004-07)"), " or ", make("code", {}, "(2004)"), ". Then: ", make("code", {}, qvideo.command(store, "scan"))));
+        blocks.push(new qvideo.Grid(page, store, undated, { name: "Without a date" }));
+      }
+      return { title, blocks };
     },
 
     genres(page, store, state) {
@@ -375,7 +438,8 @@
 
   /** What an address shows of a vault. */
   qvideo.view = (page, store, state) => {
-    const kind = ["video", "artist", "day", "year", "playlist"].find((one) => state[one]) ?? (views[state.view] ? state.view : state.q ? "found" : "home");
+    const one = ["video", "artist", "person", "subject", "tag", "day", "year", "playlist"].find((one) => state[one]);
+    const kind = one ? (["person", "subject"].includes(one) ? "tag" : one) : views[state.view] ? state.view : state.q ? "found" : "home";
     if (!store.whole && (state.q || !["home", "artists", "years"].includes(kind))) return page.waiting();
     try {
       return views[kind](page, store, state);

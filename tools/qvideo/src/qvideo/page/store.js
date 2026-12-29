@@ -405,6 +405,11 @@
       return by(Uint32Array.from({ length: count }, (_, place) => place).filter((place) => videos[place]), rank, count);
     }
 
+    /** The tags nobody has said yet what they are, those of the most videos first. */
+    unanswered() {
+      return this.byDay ? this.tagsThatAre(NOT_SAID).sort((one, other) => this.tags.videos[other] - this.tags.videos[one]) : new Uint32Array(0);
+    }
+
     /** Every person, or every subject, in the order of the alphabet. */
     tagsThatAre(kind) {
       const { count, rank, kind: kinds } = this.tags;
@@ -439,12 +444,13 @@
       count: ids.length, ids, at, name: ids.length ? lines.split("\n") : [], videos: said.videos, rank: said.rank,
       links: new Map(Object.entries(said.links).map(([id, links]) => [at(id), links])),
       stands: new Map(Object.entries(said.stands).map(([id, still]) => [at(id), still])), // the still of a video of theirs
+      others: new Map(Object.entries(said.others).map(([id, names]) => [at(id), names])), // their other names
     };
   }
 
   function lookedUp(all, name, key) {
     all.exact ??= new Map(all.name.map((one, place) => [one, place]));
-    all.keys ??= new Map(all.name.map((one, place) => [key(one), place]));
+    all.keys ??= new Map([...Array.from(all.others, ([place, names]) => names.map((one) => [key(one), place])).flat(), ...all.name.map((one, place) => [key(one), place])]);
     return all.exact.get(name) ?? all.keys.get(key(name)) ?? -1;
   }
 

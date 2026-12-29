@@ -40,6 +40,8 @@
       const many = order.filter((row) => Math.floor(added[row] / 10000) === year).length;
       all.push(figure("Last added", short(day), asks("added", String(year), `${qvideo.count(many, video)} in ${year}`)));
     }
+    const { tags } = qvideo.questions(store);
+    if (tags.length) all.push(figure("To answer", qvideo.count(tags.length, ["tag", "tags"]), make("a", { href: page.address(store, { view: "questions" }) }, "who or what is it?")));
     const kinds = qvideo.among(store, order, "format").filter(({ value }) => value);
     if (kinds.length) {
       const [first, ...others] = kinds;
@@ -115,7 +117,7 @@
     if (!store.whole || !store.count) return [[], []];
     const years = qvideo.among(store, store.order, "year");
     const who = store.byDay
-      ? [["Most often in them", "person", "with"], ["Subjects", "subject", "tag"]].map(([title, field, asked]) => ranks(page, store, title, field, ({ value }) => page.asks(store, asked, value)))
+      ? [["Most often in them", "person"], ["Subjects", "subject"]].map(([title, field]) => ranks(page, store, title, field, ({ place }) => page.address(store, page.ofTag(store, place))))
       : [ranks(page, store, "Top artists", "artist", ({ value }) => page.address(store, { artist: value }), ({ place }) => store.portrait(place)), ranks(page, store, "Top genres", "genre", ({ value }) => page.asks(store, "genre", value))];
     if (who[0] && !store.byDay) who[0].element.classList.add("people");
     const tops = who.filter(Boolean).map(({ element }) => element);

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Sequence
 
-from qvideo import metadata, names
+from qvideo import metadata, names, tags
 from qvideo.everyone import Everyone, One, best
 from qvideo.filing import Item, film_bytes
 from qvideo.film import Film
@@ -80,6 +80,7 @@ class Rows:
 
     def __init__(self, database: sqlite3.Connection, everyone: Everyone, root: Path) -> None:
         self.database, self.everyone, self.root = database, everyone, root
+        self.who = tags.followed(database)
         self.said = [
             name for (name,) in database.execute("SELECT name FROM pragma_table_info('cx_video')")
             if name.startswith("cx_") and name != "cx_year"
@@ -185,7 +186,7 @@ class Rows:
         return one.name_id
 
     def tag(self, tag: str) -> int:
-        return self._one("cx_tag", "tag", self.tags, metadata.key(tag), tag)
+        return self._one("cx_tag", "tag", self.tags, self.who.key(tag), tag)
 
     def genre(self, genre: str) -> int:
         key = names.key(genre)
@@ -211,10 +212,12 @@ class Rows:
         for undo in reversed(self._back):
             undo()
 
-    def settle(self) -> None:
+    def settle(self) -> set[int]:
         """What follows from all videos together: how often each spelling is used and so which is shown, what each tag is; and
-        what belongs to no video any more goes."""
+        what belongs to no video any more goes. The videos that have other tags now, as somebody said that some are one, or none.
+        """
         ask = self.database.execute
+        others = self._regroup()
         for spellings, uses, one in (("cx_spelling", "cx_credit", "name_id"), ("cx_tag_spelling", "cx_video_tag", "tag_id")):  # fmt: skip
             ask(f"UPDATE {spellings} SET uses = 0")
             ask(
@@ -225,12 +228,22 @@ class Rows:
         ask("DELETE FROM cx_genre WHERE genre_id NOT IN (SELECT genre_id FROM cx_video_genre)")
         ask("DELETE FROM cx_tag WHERE tag_id NOT IN (SELECT tag_id FROM cx_video_tag)")
         self._names()
-        self._tags()
+        others |= self._tags()
         for key, spellings_of in self.genre_spellings.items():
             ask(
                 "UPDATE cx_genre SET genre = ? WHERE genre_key = ? AND genre <> ?",
                 (best(spellings_of), key, best(spellings_of)),
             )
+        return others
+
+    def _regroup(self) -> set[int]:
+        """Each spelling belongs to the tag that it is by now. (Every spelling is there, so no file has to be read for it.)"""
+        ask, videos = self.database.execute, set[int]()
+        for spelling, tag_id, key in ask("SELECT spelling, tag_id, tag_key FROM cx_tag_spelling JOIN cx_tag USING (tag_id)").fetchall():  # fmt: skip
+            if self.who.key(spelling) != key:
+                videos.update(one for (one,) in ask("SELECT video_id FROM cx_video_tag WHERE tag_id = ? AND spelling = ?", (tag_id, spelling)))  # fmt: skip
+                ask("UPDATE cx_video_tag SET tag_id = ? WHERE tag_id = ? AND spelling = ?", (self.tag(spelling), tag_id, spelling))  # fmt: skip
+        return videos
 
     def _names(self) -> None:
         uses = self._uses("cx_spelling", "name_id")
@@ -247,26 +260,35 @@ class Rows:
                     (*after, name_id),
                 )
 
-    def _tags(self) -> None:
-        """A tag that a field for people names in one video is a person in all of them; else one among keywords is a subject.
-        What the owner or another program said of it stays."""
+    def _tags(self) -> set[int]:
+        """What the owner says of a tag comes first, then what another program says. Else a tag that a field for people names in one
+        video is a person in all of them, and one among keywords a subject. The videos of those that are, or were, no tag at all.
+        """
         uses = self._uses("cx_tag_spelling", "tag_id")
         said: dict[int, str] = {}
         for tag_id, as_what in self.database.execute(
             "SELECT DISTINCT tag_id, said_as FROM cx_video_tag WHERE said_as IS NOT NULL"
         ):
             said[tag_id] = min(as_what, said.get(tag_id, as_what))  # ("person" before "subject")
-        for tag_id, tag, kind, by in self.database.execute(
-            "SELECT tag_id, tag, kind, said_by FROM cx_tag"
+        videos: set[int] = set()
+        for tag_id, key, *before in self.database.execute(
+            "SELECT tag_id, tag_key, tag, kind, said_by, link FROM cx_tag"
         ).fetchall():
-            if by in ("owner", "program"):
+            if one := self.who.of(key):
+                after = [one.name, one.kind, one.said_by, one.link]
+            else:
+                kind = said.get(tag_id)
+                shown = best(uses[tag_id] or Counter({before[0]: 0}))
+                after = [shown, kind, "file" if kind else None, None]
+            if after == before:
                 continue
-            shown, as_what = best(uses[tag_id] or Counter({tag: 0})), said.get(tag_id)
-            if (shown, as_what) != (tag, kind):
-                self.database.execute(
-                    "UPDATE cx_tag SET tag = ?, kind = ?, said_by = ? WHERE tag_id = ?",
-                    (shown, as_what, "file" if as_what else None, tag_id),
-                )
+            self.database.execute(
+                "UPDATE cx_tag SET tag = ?, kind = ?, said_by = ?, link = ? WHERE tag_id = ?",
+                (*after, tag_id),
+            )
+            if "none" in (after[1], before[1]):
+                videos.update(one for (one,) in self.database.execute("SELECT video_id FROM cx_video_tag WHERE tag_id = ?", (tag_id,)))  # fmt: skip
+        return videos
 
     def _uses(self, table: str, one: str) -> dict[int, Counter[str]]:
         uses: dict[int, Counter[str]] = defaultdict(Counter)

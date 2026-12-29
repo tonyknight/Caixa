@@ -12,7 +12,7 @@
 
   class Grid {
     /** `rows`: the videos of `store`. `headings`: `[{ at, title, address, said }]`, `at` the place in `rows` each stands above, in order.
-     * `within`: what they have in common, which is not said beneath each: "artist", "day". `all`: more than is shown, of which
+     * `within`: what they have in common, which is not said beneath each: "artist", "day", or a tag. `all`: more than is shown, of which
      * `rows` begin at the place `from`: these are played. `lines`: how many lines there may be. */
     constructor(page, store, rows, { name, headings = [], within, least = 220, all = rows, from = 0, lines = Infinity } = {}) {
       Object.assign(this, { page, store, rows, headings, within, least, all, from, most: lines });
@@ -200,7 +200,7 @@
       return [store.title(row) + (guests.length ? ` with ${guests.join(", ")}` : ""), [within !== "artist" && store.who(row, "artist").map((name) => names.name[name]).join(", "), year, store.notes.get(row)].filter(Boolean).join(" · ")];
     }
     const [own, clock] = [store.own(row), qvideo.clock(store.time[row])];
-    const who = store.tagsOf(row).map((tag) => tags.name[tag]).join(", ");
+    const who = store.tagsOf(row).filter((tag) => tag !== within).map((tag) => tags.name[tag]).join(", ");
     const said = [own, who, within !== "day" && qvideo.day(store.date[row]), clock].filter(Boolean);
     return said.length ? [said[0], said.slice(1).join(" · ")] : [store.stem(row), ""];
   };

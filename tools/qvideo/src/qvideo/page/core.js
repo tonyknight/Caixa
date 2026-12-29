@@ -101,6 +101,14 @@
     return now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
   };
 
+  /** What to type for this vault: `qvideo scan '/Users/ana/Home Videos'`. Without its folder, where the page does not know it. */
+  qvideo.command = (store, what) => {
+    const { protocol, href } = root.location;
+    if (protocol !== "file:") return `qvideo ${what}`;
+    const folder = decodeURIComponent(new URL(store.base || ".", href).pathname).replace(/(.)\/$/, "$1").replace(/^\/(?=[A-Za-z]:)/, "");
+    return `qvideo ${what} ${/^[\w@%+=:,./-]+$/.test(folder) ? folder : `'${folder.replaceAll("'", `'\\''`)}'`}`;
+  };
+
   // --- the page ---
 
   /** Make an element: `make("a.tile", { href }, "text", child)`. */

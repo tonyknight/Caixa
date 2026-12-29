@@ -44,7 +44,7 @@ test("the tags of home videos: people, subjects, and what nobody has said yet", 
   assert.deepEqual(qvideo.top(home, "person").top.map(({ value, many }) => [value, many]), [["Ana Cruz", 3], ["Rui Prado", 1]]);
   const said = { ...home, said: { ...home.said, views: ["years", "videos", "people", "subjects", "playlists"] } };
   Object.setPrototypeOf(said, qvideo.Store.prototype);
-  assert.deepEqual(qvideo.howMany(said), { years: 2, videos: 4, people: 2, subjects: 1 });
+  assert.deepEqual(qvideo.howMany(said), { years: 2, videos: 4, people: 2, subjects: 1, questions: 2 }); // (what Harbour is, and when the last one was)
 });
 
 test("stills of several things, and what is new", () => {

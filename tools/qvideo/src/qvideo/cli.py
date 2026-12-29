@@ -15,14 +15,15 @@ from qvideo import (
     __version__,
     answers,
     describe,
-    follow,
     importer,
     lookup,
     loudness,
+    metadata,
     pages,
     purposes,
     scan,
     stills,
+    tags,
     telling,
 )
 from qvideo.errors import QvideoError
@@ -112,6 +113,15 @@ def parser() -> argparse.ArgumentParser:
     )
     _workers(finding)
     finding.set_defaults(run=_lookup)
+
+    asking = commands.add_parser(
+        "tags",
+        help="say who or what the tags of home videos are",
+        description="Go through the tags of which nobody has said yet whether they are a person or something else. Each is asked about"
+        " once. The answers are in .qvideo/tags.yaml, which can be written by hand as well.",
+    )
+    asking.add_argument("vault", type=Path, help="the vault")
+    asking.set_defaults(run=_tags)
     return made
 
 
@@ -172,6 +182,7 @@ def _import(chosen: argparse.Namespace) -> int:
         print(telling.imported(result, vault.purpose))
         if page := pages.page(vault.root):
             print(f"The page: {page}")
+        _say("\n".join(telling.unanswered(vault)))
         stopped = result.stopped or _afterwards(vault, chosen.workers, "import")
         return 1 if stopped or result.of("failed") else 0
 
@@ -198,6 +209,7 @@ def scanned(vault: Vault, workers: int | None) -> int:
     print(telling.scanned(report, vault.purpose))
     if page := pages.page(vault.root):
         print(f"The page: {page}")
+    _say("\n".join(telling.unanswered(vault)))
     stopped = report.stopped or _afterwards(vault, workers, "scan")
     return 1 if stopped or report.failed else 0
 
@@ -259,11 +271,59 @@ def _check(vault: Vault, workers: int | None) -> bool:
             continue
         changed = True
         answers.write(path, said_so)
-    if changed and follow.follow(vault):
-        scan.again(vault, workers=workers)
     if changed:
+        scan.heed(vault, workers=workers)
         print("\nThe answers are in", path)
     return changed
+
+
+def _tags(chosen: argparse.Namespace) -> int:
+    """Go through the tags of which only the owner can say what they are."""
+    with Vault.open(chosen.vault.expanduser()) as vault:
+        if vault.purpose.centre != "day":
+            raise QvideoError(f"{vault.root} is a vault for {vault.purpose.title.lower()}: its videos have no tags.")  # fmt: skip
+        waiting = tags.waiting(vault.database)
+        if not waiting:
+            print("Every tag here has its answer.")
+            return 0
+        if not sys.stdin.isatty():
+            print("\n".join(telling.question(*one) for one in waiting))
+            return 0
+        path = vault.folder / tags.FILE
+        said, changed = tags.read_answers(path), False
+        print("Who or what is it? p: a person; s: a subject, such as a place or an event; n: no tag, only a remark;"
+              " the name of another: the same as that one; Enter: later; q: enough.")  # fmt: skip
+        for number, one in enumerate(waiting, start=1):
+            print(f"\n{number} of {len(waiting)}:  {telling.question(*one)}")
+            answer = _answer(vault, said, one[0])
+            if answer is None:
+                break
+            if answer:
+                tags.write(path, said)
+                changed = True
+        if changed:
+            scan.heed(vault)
+            print("\nThe answers are in", path)
+        return 0
+
+
+def _answer(vault: Vault, said: tags.Answers, tag: str) -> bool | None:
+    """Ask about one; whether something was said, and None for enough."""
+    while True:
+        answer = input("[p/s/n/a name/Enter/q] ").strip()
+        if answer.lower() in ("", "q"):
+            return None if answer else False
+        if part := {"p": "people", "s": "subjects", "n": "none"}.get(answer.lower()):
+            said.say(tag, part)
+            return True
+        there = tags.called(vault.database, answer)
+        if there and metadata.key(there[0]) != metadata.key(tag):
+            what = there[1]
+            while what not in ("person", "subject"):  # (nobody has said it of that one either)
+                what = {"p": "person", "s": "subject"}.get(input(f"And {there[0]}? [p/s] ").strip().lower())  # fmt: skip
+            said.say_same(tag, there[0], "people" if what == "person" else "subjects")
+            return True
+        print(f"Nobody and nothing here is called {answer}.")
 
 
 def _announce(looking: lookup.LookingUp) -> None:

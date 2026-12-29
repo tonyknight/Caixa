@@ -59,6 +59,7 @@ class Report:
     failed: list[tuple[str, str]] = field(default_factory=list)
     playlists: playlists.Report = field(default_factory=playlists.Report)
     texts: describe.Report = field(default_factory=describe.Report)
+    answered: bool = False  # other answers about names and tags were followed
     stopped: bool = False
     log: Path | None = None
 
@@ -74,6 +75,7 @@ class Report:
             or self.found_again
             or self.playlists
             or self.texts.written
+            or self.answered
         )
 
 
@@ -112,6 +114,7 @@ def scan(
     with index.keeping(vault) as changes:
         scanning = _Scan(vault, changes.videos)
         report = scanning.run(workers, progress, cancelled, settle=changes.whole or followed)
+        report.answered = followed
         report.playlists = playlists.keep(vault)
         if not report.stopped:
             with Workers(workers) as pool:
@@ -123,6 +126,14 @@ def again(vault: Vault, *, workers: int | None = None) -> Report:
     """Read only those files again that are marked: something else is said of them now."""
     with index.keeping(vault) as changes:
         return _Scan(vault, changes.videos, only_marked=True).run(workers, None, never, settle=True)
+
+
+def heed(vault: Vault, *, workers: int | None = None) -> bool:
+    """Follow what was answered about names and tags, when it is something else than the last time; nothing else is looked at."""
+    changed = follow.follow(vault)
+    if changed:
+        again(vault, workers=workers)
+    return changed
 
 
 def anew(
@@ -567,7 +578,7 @@ class _Scan:
         said, ended = self.report, now()
         with self.database:
             if self.changed or settle:
-                self.rows.settle()
+                self.changed |= self.rows.settle()
             if self.import_id is not None:
                 self.database.execute(
                     "UPDATE cx_import SET finished_at = ?, videos_added = ? WHERE import_id = ?",

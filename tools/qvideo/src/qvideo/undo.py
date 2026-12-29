@@ -101,7 +101,7 @@ def take_back(
         report.stopped = done < len(rows)
         everyone = Everyone(vault.database, answers.read(vault.folder / answers.FILE))
         with vault.database:
-            Rows(vault.database, everyone, vault.root).settle()
+            changes.videos |= Rows(vault.database, everyone, vault.root).settle()
             if len(report.taken) + len(report.missing) == len(rows):
                 ask("DELETE FROM cx_import WHERE import_uuid = ?", (number,))
                 arrivals.taken_back(vault.folder, number)

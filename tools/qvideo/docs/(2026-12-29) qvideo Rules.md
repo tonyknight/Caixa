@@ -163,7 +163,25 @@ In this order:
   none: [copy, final]
   ```
 
-- **`people.json`** is written by another program that knows people. It says who is one, their other names, and a page for each. What `tags.yaml` says comes first.
+- **Asking.** `qvideo tags <vault>` goes through the tags that wait for an answer, those of the most videos first, and writes `tags.yaml`. After an import or a scan qvideo says how many wait;
+  the page lists them under *What needs an answer*, with the videos that have no date. Until it is answered, a tag is shown and found as a tag.
+- **No file's name is ever changed for an answer,** and no file is read again: every spelling is kept with its video, so what was made one can be two again.
+- **`people.json`** is written by another program that knows people, such as Caixa:
+
+  ```json
+  {
+    "people_version": 1,
+    "back": {"name": "My box", "link": "../../index.html"},
+    "people": [
+      {"name": "Ana Cruz Prado", "names": ["Ana Cruz", "Aninhas"], "link": "../../people/ana.html"}
+    ]
+  }
+  ```
+
+  `name` is needed; `names`, their other names, and `link`, a page about them, are not. A name belongs to one person only. `back` is the way back from the page to what the vault is part of.
+  A link is a web address, or a path from the folder of the vault.
+- **When both speak:** `tags.yaml` decides what something is, so a name that the owner calls a subject or no tag stays that. `people.json` decides how a person is called and which page is theirs. Their
+  other names are those of both.
 
 ## 8. Artists
 
