@@ -38,6 +38,13 @@ SCRIPTS = (
     "query address store search tree people suggest albums layout grid box panel about info detail"
     " marks chart map changes".split()
 )  # core comes before them, gallery after
+# The page's own files, read as qfoto starts: it may be updated while a long import runs, and what
+# a running qfoto writes has to be of one version. (The map, 260 files, is whole in itself.)
+FILES = {
+    one.name: one.read_bytes()
+    for one in (resources.files("qfoto") / "gallery").iterdir()
+    if one.is_file() and not one.name.startswith(".")
+}
 
 
 def write(library: Library, changed: Iterable[int] | None = None) -> int:
@@ -409,13 +416,16 @@ def _albums(database: sqlite3.Connection) -> list[dict[str, Any]]:
 def _write_page(library: Library, count: int) -> int:
     """`index.html` and the scripts it runs, which are copied into the library whole; and the note
     that says what the folder is."""
-    source = resources.files("qfoto") / "gallery"
-    written = _copy(library, source, "app")
+    app = library.gallery / "app"
+    written = _copy_world(app / "world", resources.files("qfoto") / "gallery" / "world")
+    for name, content in FILES.items():
+        if name != "index.html":
+            written += write_bytes(app / name, content)
     month = MONTHS[library.config.month_language][6]
     example = f"2023/{month}" if library.config.tree_style == "simple" else f"2023/7 - {month}"
     title = library.root.name or "Photos"
     scripts = "\n".join(f'<script src=".qfoto/gallery/app/{s}.js"></script>' for s in SCRIPTS)
-    page = (source / "index.html").read_text("utf-8")
+    page = FILES["index.html"].decode("utf-8")
     for name, text in {
         "title": html.escape(title),
         "count": "one photo" if count == 1 else f"{count:,} photos and videos",
@@ -447,21 +457,8 @@ def page(root: Path) -> Path | None:
     return None
 
 
-def _copy(library: Library, source: Any, to: str) -> int:
-    written = 0
-    for item in source.iterdir():
-        if item.name == "world":
-            written += _copy_world(library, item)
-        elif item.is_dir():
-            written += _copy(library, item, f"{to}/{item.name}")
-        elif item.name != "index.html" and not item.name.startswith("."):
-            written += write_bytes(library.gallery / to / item.name, item.read_bytes())
-    return written
-
-
-def _copy_world(library: Library, source: Any) -> int:
+def _copy_world(to: Path, source: Any) -> int:
     """The map: some 260 files, which `world.js`, the last to be copied, tells apart from others."""
-    to = library.gallery / "app" / "world"
     last = (source / "world.js").read_bytes()
     if (to / "world.js").is_file() and (to / "world.js").read_bytes() == last:
         return 0

@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -208,3 +212,36 @@ def test_where_an_episode_was_left(tmp_path: Path) -> None:
     assert second - first == 1440 and third == 0 and not any(others)
     assert said["place"][:4] == [0, 0, 2, 0] and said["left"][2] - second == 1440
     assert songs["n"] == 20 and "plays" not in said
+
+
+UPDATED = """
+import sys
+from pathlib import Path
+from qaudio.vault import Vault
+from qaudio import index
+
+package, root = Path(sys.argv[1]), Path(sys.argv[2])
+page = package / "page"  # an update: a script changed, one is new, one is gone, and so is the page itself
+(page / "core.js").write_text("the new one")
+(page / "new.js").write_text("new")
+(page / "query.js").unlink()
+(page / "index.html").write_text("the new page{{scripts}}")
+(package / "data" / "templates" / "artist.html").write_text("the new template")
+with Vault.create(root) as made:
+    index.write(made)
+"""
+
+
+def test_updated_while_it_runs_it_writes_its_own_page(tmp_path: Path) -> None:
+    """A look-up runs for hours, and qaudio may be updated meanwhile: all of the page is still of one version."""
+    package = Path(index.__file__).parent
+    copy = shutil.copytree(package, tmp_path / "src" / "qaudio", ignore=shutil.ignore_patterns("__pycache__"))  # fmt: skip
+    root = tmp_path / "Music"
+    environment = os.environ | {"PYTHONPATH": str(copy.parent)}
+    subprocess.run([sys.executable, "-c", UPDATED, copy, root], check=True, env=environment)
+    app = root / ".qaudio" / "page" / "app"
+    mine = {one.name: one.read_bytes() for one in (package / "page").iterdir() if one.suffix != ".html"}  # fmt: skip
+    assert {one.name: one.read_bytes() for one in app.iterdir()} == mine
+    page = (root / "index.html").read_text("utf-8")
+    assert "the new page" not in page and "app/query.js" in page
+    assert "the new template" not in (root / ".qaudio/page/data/manifest.js").read_text("utf-8")
