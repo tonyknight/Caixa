@@ -11,11 +11,12 @@ from pathlib import Path
 from types import FrameType
 from typing import Iterator, Sequence
 
-from qvideo import __version__, importer, loudness, pages, purposes, stills, telling
+from qvideo import __version__, importer, loudness, pages, purposes, scan, stills, telling
 from qvideo.errors import QvideoError
 from qvideo.files import size_in_words
 from qvideo.parallel import usual
 from qvideo.reading import Cancelled, Progress
+from qvideo.rebuild import rebuild
 from qvideo.vault import FOLDER, Vault
 
 ABOUT = "Keep music videos and home videos in vaults: ordinary folders with pages to find and watch them."
@@ -35,7 +36,13 @@ def parser() -> argparse.ArgumentParser:
         " Running the same import again adds only what is not there yet.",
     )
     taking.add_argument("source", type=Path, help="the folder of videos, or one file")
-    taking.add_argument("--to", type=Path, metavar="FOLDER", required=True, help="the vault")
+    where = taking.add_mutually_exclusive_group(required=True)
+    where.add_argument("--to", type=Path, metavar="FOLDER", help="the vault")
+    where.add_argument(
+        "--in-place",
+        action="store_true",
+        help="use the folder where it lies: nothing in it is moved, renamed or changed",
+    )
     taking.add_argument("--purpose", choices=purposes.NAMES, help="what a new vault is for")
     handling = taking.add_mutually_exclusive_group()
     handling.add_argument(
@@ -51,6 +58,24 @@ def parser() -> argparse.ArgumentParser:
     taking.add_argument("--yes", action="store_true", help="move without asking first")
     _workers(taking)
     taking.set_defaults(run=_import)
+
+    looking = commands.add_parser(
+        "scan",
+        help="find what was changed, moved or added by hand",
+        description="Bring a vault in step with its files: new names, moved files, new and missing ones.",
+    )
+    looking.add_argument("vault", type=Path, help="the vault")
+    _workers(looking)
+    looking.set_defaults(run=_scan)
+
+    making = commands.add_parser(
+        "rebuild",
+        help="make the database again from the files",
+        description="Read every file again and make the database anew. No file is moved or changed; what you wrote and chose is kept.",
+    )
+    making.add_argument("vault", type=Path, help="the vault")
+    _workers(making)
+    making.set_defaults(run=_rebuild)
     return made
 
 
@@ -82,9 +107,12 @@ def main(given: Sequence[str] | None = None) -> int:
 
 
 def _import(chosen: argparse.Namespace) -> int:
-    source, root = chosen.source.expanduser(), chosen.to.expanduser()
+    source = chosen.source.expanduser()
     if not source.exists():
         raise QvideoError(f"There is no {source}.")
+    if chosen.in_place:
+        return _in_place(source, chosen)
+    root = chosen.to.expanduser()
     if chosen.dry_run:
         purpose = _purpose(root, chosen.purpose)
         with progress() as (tell, cancelled):
@@ -108,8 +136,44 @@ def _import(chosen: argparse.Namespace) -> int:
         print(telling.imported(result, vault.purpose))
         if page := pages.page(vault.root):
             print(f"The page: {page}")
-        stopped = result.stopped or _afterwards(vault, chosen.workers)
+        stopped = result.stopped or _afterwards(vault, chosen.workers, "import")
         return 1 if stopped or result.of("failed") else 0
+
+
+def _in_place(root: Path, chosen: argparse.Namespace) -> int:
+    if chosen.move is not None or chosen.dry_run:
+        raise QvideoError(
+            "With --in-place nothing is moved or copied, so --move, --copy and --dry-run mean nothing."
+        )
+    if not root.is_dir():
+        raise QvideoError(f"{root} is no folder.")
+    with open_or_make(root, chosen.purpose, in_place=True) as vault:
+        return scanned(vault, chosen.workers)
+
+
+def _scan(chosen: argparse.Namespace) -> int:
+    with Vault.open(chosen.vault.expanduser()) as vault:
+        return scanned(vault, chosen.workers)
+
+
+def scanned(vault: Vault, workers: int | None) -> int:
+    with progress() as (tell, cancelled):
+        report = scan.scan(vault, workers=workers, progress=tell, cancelled=cancelled)
+    print(telling.scanned(report, vault.purpose))
+    if page := pages.page(vault.root):
+        print(f"The page: {page}")
+    stopped = report.stopped or _afterwards(vault, workers, "scan")
+    return 1 if stopped or report.failed else 0
+
+
+def _rebuild(chosen: argparse.Namespace) -> int:
+    root = chosen.vault.expanduser()
+    with progress() as (tell, cancelled):
+        report = rebuild(root, workers=chosen.workers, progress=tell, cancelled=cancelled)
+    with Vault.open(root) as vault:
+        print(telling.rebuilt(report, vault.purpose))
+        stopped = report.stopped or _afterwards(vault, chosen.workers, "scan")
+    return 1 if stopped or report.failed else 0
 
 
 def _purpose(root: Path, asked: str | None) -> purposes.Purpose:
@@ -123,16 +187,16 @@ def _purpose(root: Path, asked: str | None) -> purposes.Purpose:
     return purposes.known(asked)
 
 
-def open_or_make(root: Path, purpose: str | None) -> Vault:
+def open_or_make(root: Path, purpose: str | None, in_place: bool = False) -> Vault:
     said = _purpose(root, purpose)
     if Vault.exists(root):
         return Vault.open(root)
-    Vault.check_free(root)
+    Vault.check_free(root, in_place)
     print(f"Making a new vault for {said.title.lower()} in {root}.")
-    return Vault.create(root, said.purpose)
+    return Vault.create(root, said.purpose, in_place=in_place)
 
 
-def _afterwards(vault: Vault, workers: int | None) -> bool:
+def _afterwards(vault: Vault, workers: int | None, next_time: str) -> bool:
     """What takes long, and nobody has to wait for: the pictures, and how loud everything is. Whether it was stopped."""
     for part, one, many in (
         (stills, "Now making the pictures of", "The page has them bit by bit: load it again now and then."),
@@ -148,7 +212,7 @@ def _afterwards(vault: Vault, workers: int | None) -> bool:
             report = part.keep(vault, workers=workers, progress=tell, cancelled=cancelled)
         if report.stopped:
             print(
-                f"{report.done:,} of {wanted:,} are done. The same import again goes on with the rest."
+                f"{report.done:,} of {wanted:,} are done. The next {next_time} goes on with the rest."
             )
             return True
         if report.failed:

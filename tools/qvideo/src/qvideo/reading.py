@@ -8,13 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterator, Sequence, TypeVar
 
+from qvideo import ffmpeg, metadata
 from qvideo import exiftool as tools
 from qvideo import film as films
-from qvideo import metadata
 from qvideo.answers import Answers
 from qvideo.errors import QvideoError
 from qvideo.exiftool import Exiftool
-from qvideo import ffmpeg
 from qvideo.film import Film
 from qvideo.filing import Item
 from qvideo.known import know
@@ -50,6 +49,7 @@ class How:
     zone: str
     above: Path  # the folder that holds the one that is read
     answers: Answers
+    scan: bool = False  # what is written in each is asked for too
 
 
 @dataclass
@@ -126,6 +126,7 @@ def look(candidates: Sequence[Candidate], how: How) -> list[Look]:
         known = know(how.centre, one.path.stem, wrote, parts[-2::-1], how.answers)
         film.tags = {}
         said.item = Item(one.path, size, modified, film, known, "/".join(parts), list(one.beside))
+        said.item.written = wrote if how.scan else None
     return found
 
 

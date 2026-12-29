@@ -56,3 +56,14 @@ def test_import(tmp_path: Path, family: Family, capsys: pytest.CaptureFixture[st
     assert cli.main([*given, "--move"]) == 2  # nobody is there to be asked
     assert "Add --yes" in capsys.readouterr().err
     assert cli.main([*given]) == 0 and "Nothing new came in." in capsys.readouterr().out
+
+
+def test_in_place_and_scan(tmp_path: Path, own_family: Family, capsys: pytest.CaptureFixture[str]) -> None:  # fmt: skip
+    folder = own_family.home / "2004"
+    assert cli.main(["import", str(folder), "--in-place", "--purpose", "home", "--move"]) == 2
+    assert "--move" in capsys.readouterr().err
+    assert cli.main(["import", str(folder), "--in-place", "--purpose", "home"]) == 0
+    assert "4 videos new." in capsys.readouterr().out
+    assert cli.main(["scan", str(folder)]) == 0
+    assert "Nothing has changed." in capsys.readouterr().out
+    assert cli.main(["scan", str(tmp_path / "nothing")]) == 2

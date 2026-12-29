@@ -218,6 +218,8 @@ in whatever browser it is opened with).
 
 - A scan compares each file's size and time with what the database has, and reads again what differs, is new, or was read by an older reader. The same for what lies beside it.
 - **A file that is new and has the film of one that is missing is that one:** moved or renamed. It keeps its stars, plays and place in playlists. Its name is read again.
+- **The folder in which its owner put a file counts** before those it came from: `Rui Prado/loose.avi` is one of Rui Prado, and `1987/clip.mp4` is from 1987. The folder in which qvideo filed it says nothing new.
+- What was looked into and left, such as the clip of a Live Photo, is not opened again until it is changed.
 - What is not found is marked as missing. It is not forgotten: when it is there again, everything is as before. When a whole folder at the top cannot be read, or nothing at all is found, the scan stops and marks
   nothing: a disk is probably not there.
 - **It moves one kind of file:** what is in `Unsorted` or `Undated`, is new or was changed, and now has a better place; unless `file_unsorted` is false, or the folder is used where it lies.

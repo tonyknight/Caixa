@@ -146,3 +146,14 @@ def as_stored(path: Path, root: Path) -> str:
     except ValueError as error:
         raise QvideoError(f"{path} is not in {root}.") from error
     return unicodedata.normalize("NFC", within.as_posix())
+
+
+def behind(video: Path, other: Path) -> str:
+    """What stands behind a video's name in that of a file beside it: `.jpg`, `.en.srt`, `.mpg.xmp`."""
+    stem, name = (unicodedata.normalize("NFC", one) for one in (video.stem, other.name))
+    return name[len(stem) :]
+
+
+def beside(video: Path, behind: str) -> Path:
+    """The file beside a video that has its name, and this behind it."""
+    return video.with_name(video.stem + behind)

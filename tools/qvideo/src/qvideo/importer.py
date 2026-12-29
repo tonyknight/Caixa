@@ -14,14 +14,13 @@ import hashlib
 import os
 import shutil
 import sqlite3
-import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from itertools import count
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from qvideo import answers, arrivals, config, index, naming, purposes, reading, rows
+from qvideo import answers, arrivals, config, follow, index, naming, purposes, reading, rows, scan
 from qvideo import film as films
 from qvideo import source as sources
 from qvideo.database import now
@@ -110,6 +109,8 @@ def take_in(
         raise QvideoError(
             f"{vault.root} is used where it lies: qvideo puts nothing there. Add the files yourself, then: qvideo scan"
         )
+    if follow.follow(vault):  # (names.yaml was changed since the last time)
+        scan.again(vault, workers=workers)
     taking = _Import(vault.root, vault.config, vault.purpose, vault.database, move)
     with index.keeping(vault) as changes:
         return taking.run(
@@ -471,10 +472,10 @@ class _Import:
             if place is not None:
                 outcome.reason = "it was there already, and is now in the vault"
             else:
-                behind = [_behind(item.path, path) for _ours, path in one.beside]
+                behind = [naming.behind(item.path, path) for _ours, path in one.beside]
                 place = naming.place(
                     one.file, self.root / folder, name,
-                    taken=lambda at: self._in_database(at) or any(os.path.lexists(_with(at, end)) for end in behind),
+                    taken=lambda at: self._in_database(at) or any(os.path.lexists(naming.beside(at, end)) for end in behind),
                 )  # fmt: skip
                 made.append(place)
             beside = self._put_beside(item, one, place, made)
@@ -504,7 +505,7 @@ class _Import:
         """Put what comes along beside its video, under its name. What is there already with other bytes stays."""
         found = []
         for ours, original in one.beside:
-            target = _with(place, _behind(item.path, original))
+            target = naming.beside(place, naming.behind(item.path, original))
             if not os.path.lexists(target):
                 naming.put(ours, target)
                 made.append(target)
@@ -577,7 +578,9 @@ class _Import:
                 return
             item.path.unlink()
             for _ours, original in one.beside:
-                there = _with(self.root / outcome.destination, _behind(item.path, original))
+                there = naming.beside(
+                    self.root / outcome.destination, naming.behind(item.path, original)
+                )
                 if there.is_file() and filecmp.cmp(there, original, shallow=False):
                     original.unlink()
         except OSError as error:
@@ -661,16 +664,6 @@ def _says(item: Item) -> int:
     """How much the name of a file says."""
     known = item.known
     return sum(source == NAME for source in known.sources.values()) + len(known.tags)
-
-
-def _behind(video: Path, beside: Path) -> str:
-    """What stands behind the video's name in that of a file beside it: `.jpg`, `.en.srt`, `.mpg.xmp`."""
-    stem, name = (unicodedata.normalize("NFC", one) for one in (video.stem, beside.name))
-    return name[len(stem) :]
-
-
-def _with(video: Path, behind: str) -> Path:
-    return video.with_name(video.stem + behind)
 
 
 def _size(path: Path) -> int:

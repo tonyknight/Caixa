@@ -13,6 +13,7 @@ from qvideo import names, naming
 from qvideo.everyone import Everyone
 from qvideo.film import Film
 from qvideo.known import Known
+from qvideo.metadata import Written
 from qvideo.purposes import FIELD, Purpose
 
 
@@ -29,6 +30,10 @@ class Item:
     beside: list[Path] = field(default_factory=list)  # what lies beside it and belongs to it
     place: str = ""  # in the vault
     prints: tuple[str, str] | None = None  # of the file, and of its film
+    written: Written | None = None  # in a scan: what is written in it
+    here: Known | None = (
+        None  # in a scan: what is known when the folder it lies in counts too, if that is another
+    )
 
     @property
     def film_bytes(self) -> int:

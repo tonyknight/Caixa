@@ -92,6 +92,15 @@ CREATE INDEX cx_video_by_date    ON cx_video (cx_date, cx_time);
 CREATE INDEX cx_video_by_import  ON cx_video (import_id);
 CREATE INDEX cx_video_missing    ON cx_video (missing_since) WHERE missing_since IS NOT NULL;
 
+-- Files a scan looked into and left, so that the next one need not open them again.
+CREATE TABLE cx_left (
+    file_path         TEXT    NOT NULL PRIMARY KEY,        -- relative to the vault
+    file_size_bytes   INTEGER NOT NULL,
+    file_modified_at  TEXT    NOT NULL,
+    reader_version    INTEGER NOT NULL,
+    reason            TEXT    NOT NULL                     -- 'no video', 'copy-protected', 'part of the photo IMG_2001.JPG'
+) STRICT;
+
 -- Artists, of a vault for entertainment.
 CREATE TABLE cx_name (
     name_id           INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,

@@ -8,6 +8,7 @@ from qvideo.files import size_in_words
 from qvideo.importer import SAME, THERE, Result
 from qvideo.purposes import Purpose
 from qvideo.reading import CLIP, PROTECTED
+from qvideo.scan import Report
 
 SOME = 10  # lines of a long list that are shown
 
@@ -98,6 +99,42 @@ def imported(result: Result, purpose: Purpose) -> str:
         lines.append("Nothing was written.")
     elif result.log:
         lines.append(f"The log: {result.log}")
+    return "\n".join(lines)
+
+
+def scanned(report: Report, purpose: Purpose) -> str:
+    """What a scan found."""
+    words = purpose.words["video"]
+    lines = [
+        f"{count(len(paths), words)} {what}"
+        for paths, what in (
+            (report.added, "new."), (report.changed, "changed, and read again."), (report.again, "read again."), (report.moved, "moved or renamed."),
+            (report.filed, "out of Unsorted or Undated: now they have a place."), (report.found_again, "there again."),
+            (report.missing, "missing. They are kept in mind, in case they are only elsewhere for now."),
+        ) if paths
+    ]  # fmt: skip
+    if not lines and not report.stopped:
+        lines.append("Nothing has changed.")
+    if protected := sum(why == PROTECTED for _path, why in report.left):
+        lines.append(
+            f"{count(protected, words)} copy-protected, so not in the list: no browser can play {'it' if protected == 1 else 'them'}."
+        )
+    lines += _failed(report.failed)
+    if report.stopped:
+        lines.append("Stopped before the end. Run it again to go on.")
+    if report.log:
+        lines.append(f"The log: {report.log}")
+    return "\n".join(lines)
+
+
+def rebuilt(report: Report, purpose: Purpose) -> str:
+    """What came of making the database again."""
+    if report.stopped:
+        return "Stopped. The database there was is as it was."
+    lines = [f"The database is made again: {count(len(report.added), purpose.words['video'])}."]
+    lines += _failed(report.failed)
+    if report.log:
+        lines.append(f"The log: {report.log}")
     return "\n".join(lines)
 
 
