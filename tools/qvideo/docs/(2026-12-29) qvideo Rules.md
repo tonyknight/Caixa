@@ -207,7 +207,7 @@ in whatever browser it is opened with).
 ## 11. Stills and strips
 
 - **The still** is the picture beside the video, when there is one. Else it is one from the video: a tenth of the way in, but no later than a minute; and when that one is black, white or of one colour,
-  the first of nine others, spread over the whole length, that is not. When all are, the last of them.
+  the first in the strip that is not. When all are, it stays.
 - **The strip** is ten small pictures side by side, spread over the whole length, from five hundredths to ninety-five. A video shorter than two seconds has none.
 - They are in `.qvideo/stills/`, named by the first 16 digits of the film's fingerprint: `-s.jpg` with 480 pixels on its longer side, `-l.jpg` with 1,280, for the player, and `-strip.jpg`, each picture 160 wide or high. They
   can be made again from the videos at any time.

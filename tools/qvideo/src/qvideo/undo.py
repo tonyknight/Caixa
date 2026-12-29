@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-from qvideo import answers, arrivals, index, naming, reading
+from qvideo import answers, arrivals, index, naming, reading, stills
 from qvideo.errors import QvideoError
 from qvideo.everyone import Everyone
 from qvideo.parallel import Workers
@@ -105,6 +105,7 @@ def take_back(
             if len(report.taken) + len(report.missing) == len(rows):
                 ask("DELETE FROM cx_import WHERE import_uuid = ?", (number,))
                 arrivals.taken_back(vault.folder, number)
+    stills.tidy(vault)
     _tidy(vault.root, [path for path, _where in report.taken])
     return report
 

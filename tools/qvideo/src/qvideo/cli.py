@@ -11,7 +11,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Iterator, Sequence
 
-from qvideo import __version__, importer, pages, purposes, telling
+from qvideo import __version__, importer, loudness, pages, purposes, stills, telling
 from qvideo.errors import QvideoError
 from qvideo.files import size_in_words
 from qvideo.parallel import usual
@@ -19,6 +19,7 @@ from qvideo.reading import Cancelled, Progress
 from qvideo.vault import FOLDER, Vault
 
 ABOUT = "Keep music videos and home videos in vaults: ordinary folders with pages to find and watch them."
+MANY = 50  # videos: of more it is said that they take a while
 IN_BYTES = ("comparing", "copying", "moving")  # work whose steps are bytes
 
 
@@ -107,7 +108,8 @@ def _import(chosen: argparse.Namespace) -> int:
         print(telling.imported(result, vault.purpose))
         if page := pages.page(vault.root):
             print(f"The page: {page}")
-        return 1 if result.stopped or result.of("failed") else 0
+        stopped = result.stopped or _afterwards(vault, chosen.workers)
+        return 1 if stopped or result.of("failed") else 0
 
 
 def _purpose(root: Path, asked: str | None) -> purposes.Purpose:
@@ -128,6 +130,32 @@ def open_or_make(root: Path, purpose: str | None) -> Vault:
     Vault.check_free(root)
     print(f"Making a new vault for {said.title.lower()} in {root}.")
     return Vault.create(root, said.purpose)
+
+
+def _afterwards(vault: Vault, workers: int | None) -> bool:
+    """What takes long, and nobody has to wait for: the pictures, and how loud everything is. Whether it was stopped."""
+    for part, one, many in (
+        (stills, "Now making the pictures of", "The page has them bit by bit: load it again now and then."),
+        (loudness, "Now hearing how loud these are, so that all play at an even volume:", ""),
+    ):  # fmt: skip
+        wanted = len(part.waiting(vault))
+        if not wanted:
+            continue
+        if wanted > MANY:
+            videos = telling.count(wanted, vault.purpose.words["video"])
+            print(f"{one} {videos}. You can watch meanwhile. {many}".rstrip(), flush=True)
+        with progress() as (tell, cancelled):
+            report = part.keep(vault, workers=workers, progress=tell, cancelled=cancelled)
+        if report.stopped:
+            print(
+                f"{report.done:,} of {wanted:,} are done. The same import again goes on with the rest."
+            )
+            return True
+        if report.failed:
+            what = "1 video has" if report.failed == 1 else f"{report.failed:,} videos have"
+            print(f"{what} no picture that FFmpeg can show; its name stands there instead." if report.failed == 1
+                  else f"{what} no picture that FFmpeg can show; their names stand there instead.")  # fmt: skip
+    return False
 
 
 def _agreed() -> bool:
