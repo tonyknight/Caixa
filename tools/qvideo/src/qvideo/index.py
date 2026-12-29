@@ -70,12 +70,13 @@ def _write(vault: Vault, ids: set[int] | None) -> int:
     for name in ("videos", "listening"):
         _tidy(data / name, {number for number, _ in pieces})
     written += _each(vault, "details", DETAILS, ids, _details)
-    purpose = vault.purpose
+    purpose, lists = vault.purpose, call({"lists": _playlists(database)})
+    written += write_text(data / "playlists.js", lists)
     manifest = {
         "version": VERSION, "vault": vault.config.vault_id, "title": vault.name, "purpose": purpose.purpose, "centre": purpose.centre,
         "words": purpose.words, "views": purpose.views, "columns": purpose.columns, "play": purpose.play,
         "loudness": vault.config.loudness, "count": count, "seconds": round(seconds), "years": _years(database),
-        "names": _mark(names), "tags": _mark(tags), "videos": pieces, "listening": beside, "details": DETAILS,
+        "names": _mark(names), "tags": _mark(tags), "videos": pieces, "listening": beside, "playlists": _mark(lists), "details": DETAILS,
     }  # fmt: skip
     written += write_text(data / "manifest.js", call(manifest))
     written += pages.write_vault(vault, count)
@@ -252,6 +253,26 @@ def _years(database: sqlite3.Connection) -> list[tuple[int, int, list[str]]]:
         some = stills if len(stills) <= STILLS else [stills[k * len(stills) // STILLS] for k in range(STILLS)]  # fmt: skip
         years.append((year, len(all_of_it), some))
     return years
+
+
+def _playlists(database: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Each with its videos in `of`, by id; one that is not here is -1 for the first of `lost`, -2 for the second."""
+    made: dict[int, dict[str, Any]] = {}
+    for number, path, mark, *said in database.execute(
+        f"SELECT playlist_id, file_path, substr(file_sha256, 1, {MARK}), title, creator, annotation, query, sort FROM cx_playlist"
+        " ORDER BY title, file_path"
+    ):
+        head = dict(zip(("title", "creator", "note", "query", "sort"), said))
+        made[number] = {"file": path, "mark": mark, **{key: value for key, value in head.items() if value}, "of": [], "lost": []}  # fmt: skip
+    for number, one, *said in database.execute(
+        f"SELECT playlist_id, CASE WHEN {SHOWN} THEN video_id END, title, creator FROM cx_playlist_entry"
+        " LEFT JOIN (SELECT video_id, missing_since FROM cx_video) USING (video_id) ORDER BY playlist_id, position"
+    ):
+        held = made[number]
+        if one is None:
+            held["lost"].append([value or "" for value in said])
+        held["of"].append(-len(held["lost"]) if one is None else one)
+    return list(made.values())
 
 
 # --- the videos --------------------------------------------------------------------------------------

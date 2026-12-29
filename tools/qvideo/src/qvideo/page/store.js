@@ -183,6 +183,26 @@
       }
     }
 
+    /** One was watched just now, or at that minute. `counts`: the vault has it as one play more. */
+    playedAt(row, minute = qvideo.minutes(), counts = false) {
+      if (counts) {
+        this.plays[row] += 1;
+        this.told.add("plays");
+        this.sorts?.delete("plays");
+      }
+      if (minute <= this.last[row]) return;
+      this.last[row] = minute;
+      this.told.add("last");
+      this.sorts?.delete("played");
+    }
+
+    /** It has so many stars now. */
+    give(row, many) {
+      this.stars[row] = many;
+      this.told.add("stars");
+      this.sorts?.delete("stars");
+    }
+
     /** It is to go on at this second, the next time; 0: from its beginning. `minute`: when that was, minutes since 2000. */
     stay(row, second, minute) {
       this.place[row] = second;

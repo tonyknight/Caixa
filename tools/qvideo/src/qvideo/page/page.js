@@ -12,6 +12,7 @@
   const LONG = 600; // seconds: a longer video goes on where it was left
   const [BEGUN, OVER] = [15, 30]; // unless that was so near its beginning, or its end
   const PLACES = 300; // videos whose place this browser remembers
+  const PLAYED = 500; // and which it remembers as watched
 
   class Page {
     /** `stores`: the vaults; `title`: of the library, when there may be several; `gone`: what is to be said of those that are not there. */
@@ -59,7 +60,7 @@
       this.steps = root.history.state?.steps ?? 0;
       if (!root.history.state) root.history.replaceState({ steps: 0 }, "");
       this.setVolume(this.volume);
-      setInterval(() => this.player.playing && this.screen.update(), 250);
+      setInterval(() => this.player.playing && (this.screen.update(), this.listen()), 250);
       setInterval(() => this.player.playing && this.keepPlace(), 5000);
       root.addEventListener("pagehide", () => (this.keepPlace(), this.changed && this.writeQueue()));
       this.update();
@@ -71,7 +72,69 @@
       this.labels = new Map(); // a view -> where it says how many there are
       const many = (view) => this.labels.set(view, make("span.many", { hidden: true })).get(view);
       const views = qvideo.offered(store.said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, make("span.text", {}, name), many(view))));
-      return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views));
+      this.names = new Map([[store, make("ul.lists", { "aria-label": "Playlists" })]]); // of each vault its playlists
+      return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views), this.names.get(store));
+    }
+
+    // --- playlists ---
+
+    /** Their names, on the left, and how many are on each. */
+    showLists(store) {
+      const { lists } = store;
+      const entry = (list) => {
+        const many = lists.count(list);
+        return make(`a.entry${list.query ? ".itself" : ""}`, { href: this.address(store, { playlist: list.title }), title: list.title, "data-list": list.title }, make("span.text", {}, list.title), many !== undefined && make("span.many", {}, qvideo.number(many)));
+      };
+      const names = this.names.get(store);
+      names.replaceChildren(...lists.all.map((list) => make("li", {}, entry(list))), ...names.querySelectorAll(".fresh")); // (videos are on their way there)
+      lists.changed = () => this.listsChanged(store);
+      this.markSide();
+    }
+
+    /** Something is known now that a playlist may ask for, which keeps itself up to date: soon, as often several things are. */
+    countLists(store) {
+      clearTimeout(this.counting);
+      if (store.lists.all.some(({ query }) => query)) this.counting = setTimeout(() => this.showLists(store), 200);
+    }
+
+    listsChanged(store) {
+      store.search.forget("playlist");
+      store.suggestions.forget("playlist");
+      this.showLists(store);
+      this.count(store);
+      const { playlist, view, q } = this.state;
+      if (playlist || view === "playlists" || q?.includes("playlist:")) this.follow(true);
+    }
+
+    /** After a change of the playlist that is shown: the keys are at the same line again, or at another. */
+    chooseAgain(line) {
+      this.blocks.find((block) => block instanceof qvideo.Lines)?.choose(line);
+    }
+
+    /** Ask for a title, and make one: of videos, or of a query. */
+    async makeList(store, { title = "New playlist", ...of }, show = false) {
+      const said = await qvideo.ask({ title: of.query ? "Save as a playlist" : "New playlist", text: of.query && "It keeps itself up to date: whatever matches the search is on it.", fields: [{ name: "title", label: "Name", value: store.lists.free(title), needed: true }], button: "Save" });
+      if (!said?.title) return;
+      const list = store.lists.make(said.title, of);
+      if (show) this.go(store, { playlist: list.title });
+      else this.tell(`“${list.title}” is a playlist now.`);
+    }
+
+    /** Which one to add videos to. */
+    addToList(store, rows, at) {
+      const those = store.lists.all.filter((list) => !list.query);
+      qvideo.menu([["New playlist …", () => this.makeList(store, { rows })], ...(those.length ? [null] : []), ...those.map((list) => [list.title, () => this.bring(store, list, rows)])], at);
+    }
+
+    /** Put videos on a playlist. What is on it already is not put there once more. */
+    bring(store, list, rows) {
+      const there = new Set(store.lists.rows(list));
+      const some = Array.from(rows).filter((row) => !there.has(row));
+      const said = (all) => (all.length === 1 ? `“${store.title(all[0])}”` : qvideo.count(all.length, store.said.words.video));
+      const left = rows.length - some.length;
+      if (!some.length) return this.tell(`${said(rows)} ${left === 1 ? "is" : "are"} on “${list.title}” already.`);
+      store.lists.add(list, some);
+      return this.tell(`${said(some)} added to “${list.title}”.${left ? ` ${qvideo.number(left)} ${left === 1 ? "was" : "were"} on it already.` : ""}`);
     }
 
     /** Read a vault, once, when it is first looked at. */
@@ -81,6 +144,7 @@
         whole: () => {
           this.remind(store);
           this.restore(store);
+          this.showLists(store);
           this.count(store);
           this.follow(true);
           root.dispatchEvent(new Event("qvideo ready"));
@@ -201,10 +265,11 @@
 
     /** Mark on the left what is shown. */
     markSide() {
-      const { view, vault, ...asked } = this.state;
-      const now = view ?? (Object.keys(asked).length ? "" : "home");
+      const { view, vault, playlist, ...asked } = this.state;
+      const now = view ?? (playlist || Object.keys(asked).length ? "" : "home");
+      const list = playlist && this.store?.lists?.named(playlist)?.title;
       for (const entry of this.side.querySelectorAll(".entry")) {
-        if (entry.dataset.view === now) entry.setAttribute("aria-current", "page");
+        if (list ? entry.dataset.list === list : entry.dataset.view === now) entry.setAttribute("aria-current", "page");
         else entry.removeAttribute("aria-current");
       }
     }
@@ -305,6 +370,7 @@
     /** Another one is on: say so everywhere. */
     another() {
       this.on = this.current; // what the player has, when the queue is further already
+      Object.assign(this, { watched: 0, counted: false });
       this.screen.show(this.current);
       this.screen.put(this.screen.large);
       for (const block of this.blocks) block.marked?.();
@@ -326,6 +392,7 @@
         this.keepPlace();
         this.player.show(this.item(this.current));
         this.on = this.current;
+        Object.assign(this, { watched: 0, counted: false });
         this.screen.show(this.current);
         this.media.said();
         this.coming.show(true);
@@ -457,6 +524,46 @@
       return this.screen.fails(store.browser[row] === 2 ? `${path} is not there any more, or it is damaged.` : `This browser cannot play this video, but another player on this computer can: ${path}.`);
     }
 
+    // --- what was watched, and the stars ---
+
+    /** What was watched to its half, or for four minutes, was played. From a folder a page can write nothing down: this browser
+     * remembers it, for the first page. */
+    listen() {
+      const { on, player } = this;
+      const now = performance.now() / 1000;
+      this.watched += Math.min(now - (this.looked ?? now), 1); // (a page that is not seen looks more seldom)
+      this.looked = now;
+      if (this.counted || !on || !(player.length > 0) || this.watched * player.speed < Math.min(player.length / 2, 240)) return;
+      this.counted = true;
+      const { store, row } = on;
+      const { service } = store;
+      store.playedAt(row, undefined, Boolean(service));
+      for (const field of ["played", "plays"]) store.search.forget(field);
+      this.countLists(store);
+      const mark = store.mark(row);
+      if (service) return service.played(mark);
+      const name = `played ${store.said.vault}`;
+      return qvideo.remember(name, [[mark, store.last[row]], ...(qvideo.remember(name) ?? []).filter(([one]) => one !== mark)].slice(0, PLAYED));
+    }
+
+    /** Give some videos so many stars; none, for 0. */
+    give(store, rows, many) {
+      for (const row of rows) store.give(row, many);
+      store.search.forget("stars");
+      this.countLists(store);
+      store.service.stars(Array.from(rows, (row) => store.mark(row)), many);
+      const { current } = this;
+      if (current && rows.includes(current.row)) this.shown.querySelector(".rating")?.replaceWith(qvideo.rating(this, store, current.row));
+    }
+
+    /** What plays gets so many stars, where they are kept. */
+    rate(many) {
+      const { current } = this;
+      if (!current?.store.service || !this.player.item) return false;
+      this.give(current.store, [current.row], many);
+      return this.tell(many ? qvideo.count(many, ["star", "stars"]) : "No stars");
+    }
+
     // --- the place in a long video ---
 
     /** Remember where it is, when it is long; near its beginning or its end there is nothing to remember. */
@@ -477,6 +584,9 @@
       const kept = qvideo.remember(`places ${store.said.vault}`) ?? [];
       const rows = store.findAll(kept.map(([mark]) => mark));
       kept.forEach(([, second, minute], k) => rows[k] !== undefined && minute >= store.left[rows[k]] && store.stay(rows[k], second, minute));
+      const played = qvideo.remember(`played ${store.said.vault}`) ?? [];
+      const those = store.findAll(played.map(([mark]) => mark));
+      played.forEach(([, minute], k) => those[k] !== undefined && store.playedAt(those[k], minute));
     }
 
     // --- the queue ---
@@ -545,7 +655,10 @@
         ...(one && store.place[row] ? [["From the beginning", () => (store.stay(row, 0, 0), play())]] : []),
         ["Play next", () => this.addToQueue(store, rows, true)],
         ["Play last", () => this.addToQueue(store, rows, false)],
-        ...(more.length ? [null, ...more] : []),
+        null,
+        ["Add to a playlist …", () => this.addToList(store, rows, at)],
+        ...(store.service ? [["Stars …", () => qvideo.askStars(this, store, rows, at)]] : []),
+        ...more,
         ...(one ? [null, [`About this ${store.said.words.video[0]} …`, () => qvideo.details(this, store, row)]] : []),
         ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address(store, { artist: store.names.name[name] })]]),
         ...(day ? [[`Go to ${qvideo.day(day)}`, this.address(store, { day: qvideo.dayAsText(day) })]] : []),

@@ -12,7 +12,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from qvideo import arrivals, follow, index, listening, scan, stills
+from qvideo import arrivals, follow, index, listening, playlists, scan, stills
 from qvideo.database import now, open_to_look
 from qvideo.index import MARK
 from qvideo.reading import Cancelled, Progress, never
@@ -36,6 +36,7 @@ def rebuild(
         _still_as_loud(vault)
         _still_there(vault)
         listening.restore(vault)
+        report.playlists = playlists.keep(vault)
         vault.put_in_place()
         with index.keeping(vault) as changes:
             changes.whole = True  # every video has a new number, so everything is written again

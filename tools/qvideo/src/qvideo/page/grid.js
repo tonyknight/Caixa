@@ -15,7 +15,7 @@
     constructor(page, store, rows, { name, headings = [], within, least = 220, all = rows, from = 0, lines = Infinity } = {}) {
       Object.assign(this, { page, store, rows, headings, within, least, all, from, most: lines });
       this.drawn = new Map(); // a line -> its element, without a gap between them
-      this.element = make("div.grid", { role: "group", "aria-label": name, onclick: (event) => this.clicked(event), oncontextmenu: (event) => this.asked(event, { x: event.clientX, y: event.clientY }), onpointermove: (event) => this.pointed(event), onpointerleave: () => this.away() });
+      this.element = make("div.grid", { role: "group", "aria-label": name, onclick: (event) => this.clicked(event), oncontextmenu: (event) => this.asked(event, { x: event.clientX, y: event.clientY }), onpointermove: (event) => this.pointed(event), onpointerleave: () => this.away(), onpointerdown: (event) => this.held(event) });
     }
 
     /** How many stand in a line, and where each line begins: anew when the page has another width. */
@@ -128,6 +128,14 @@
       if (!clip || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // (the browser opens it in a new tab, or window)
       event.preventDefault();
       this.page.play(this.store, this.all, this.from + Number(clip.dataset.at));
+    }
+
+    /** A still is held with the mouse: it can be taken to a playlist. */
+    held(event) {
+      const clip = event.target.closest(".clip");
+      if (!clip || event.target.closest("button")) return;
+      const row = this.rows[Number(clip.dataset.at)];
+      qvideo.Rows.prototype.hold.call(this, event, 0, null, () => (this.away(), qvideo.carry(this.page, this.store, [row])));
     }
 
     /** What can be done with a video, beside it. */

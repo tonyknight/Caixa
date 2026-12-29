@@ -9,8 +9,9 @@
     const at = (name, mark) => `${store.base}.qvideo/page/data/${name}.js?${mark}`;
     const early = [qvideo.load(at("names", said.names)), qvideo.load(at("tags", said.tags))];
     const listening = said.listening.map(([number, mark]) => [number, qvideo.load(at(`listening/${number}`, mark))]);
+    const lists = qvideo.load(at("playlists", said.playlists));
     const pieces = said.videos.map(([number, mark]) => qvideo.load(at(`videos/${number}`, mark)));
-    for (const one of [...pieces, ...listening.map(([, piece]) => piece)]) one.catch(() => {}); // (told of when it is its turn)
+    for (const one of [lists, ...pieces, ...listening.map(([, piece]) => piece)]) one.catch(() => {}); // (told of when it is its turn)
     const [names, tags] = await Promise.all(early);
     store.setNames(names);
     store.setTags(tags);
@@ -20,6 +21,9 @@
     for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
     store.finish();
     store.search = new qvideo.Search(store);
+    const own = `lists ${said.vault}`; // those that are only in this browser
+    store.lists = store.search.lists = new qvideo.Lists(store, (await lists).lists, qvideo.remember(own), (kept) => qvideo.remember(own, kept));
+    store.lists.search = store.search;
     store.suggestions = new qvideo.Suggestions(store.search);
     store.search.prepare(store.suggestions.work);
     whole();

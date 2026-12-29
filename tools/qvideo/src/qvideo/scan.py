@@ -11,7 +11,19 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-from qvideo import answers, arrivals, called, follow, index, metadata, names, naming, reading, rows
+from qvideo import (
+    answers,
+    arrivals,
+    called,
+    follow,
+    index,
+    metadata,
+    names,
+    naming,
+    playlists,
+    reading,
+    rows,
+)
 from qvideo import source as sources
 from qvideo.arrivals import Arrivals
 from qvideo.database import now
@@ -44,6 +56,7 @@ class Report:
     found_again: list[str] = field(default_factory=list)
     left: list[tuple[str, str]] = field(default_factory=list)  # and why
     failed: list[tuple[str, str]] = field(default_factory=list)
+    playlists: playlists.Report = field(default_factory=playlists.Report)
     stopped: bool = False
     log: Path | None = None
 
@@ -57,6 +70,7 @@ class Report:
             or self.filed
             or self.missing
             or self.found_again
+            or self.playlists
         )
 
 
@@ -93,9 +107,11 @@ def scan(
     """Find what is new, changed, moved, gone or back again in a vault's folder."""
     followed = follow.follow(vault)
     with index.keeping(vault) as changes:
-        return _Scan(vault, changes.videos).run(
+        report = _Scan(vault, changes.videos).run(
             workers, progress, cancelled, settle=changes.whole or followed
         )
+        report.playlists = playlists.keep(vault)
+        return report
 
 
 def again(vault: Vault, *, workers: int | None = None) -> Report:

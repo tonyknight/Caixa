@@ -20,7 +20,19 @@ from itertools import count
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from qvideo import answers, arrivals, config, follow, index, naming, purposes, reading, rows, scan
+from qvideo import (
+    answers,
+    arrivals,
+    config,
+    follow,
+    index,
+    naming,
+    playlists,
+    purposes,
+    reading,
+    rows,
+    scan,
+)
 from qvideo import film as films
 from qvideo import source as sources
 from qvideo.database import now
@@ -76,6 +88,7 @@ class Result:
     bytes: int = 0  # of those, with what lies beside them
     needed: int = 0  # bytes of room that this takes
     free: int = 0
+    playlists: playlists.Report = field(default_factory=playlists.Report)
 
     def of(self, outcome: str) -> list[Outcome]:
         return [one for one in self.outcomes if one.outcome == outcome]
@@ -113,9 +126,11 @@ def take_in(
         scan.again(vault, workers=workers)
     taking = _Import(vault.root, vault.config, vault.purpose, vault.database, move)
     with index.keeping(vault) as changes:
-        return taking.run(
+        result = taking.run(
             Path(source), workers, progress, cancelled, changes.videos, changes.whole, before
         )
+        result.playlists = playlists.keep(vault)  # (what one lacked may be there now)
+        return result
 
 
 def dry_run(

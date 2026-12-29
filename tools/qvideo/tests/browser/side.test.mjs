@@ -46,7 +46,7 @@ test("the numbers are orange and bold, with nothing behind them, by day and by n
       const { color, backgroundColor, fontWeight } = getComputedStyle(one);
       return { chosen: Boolean(one.closest("[aria-current]")), color, name: getComputedStyle(one.previousElementSibling).color, backgroundColor, bold: fontWeight >= 700 };
     }));
-    assert.ok(looks.length === 5 && looks.filter(({ chosen }) => chosen).length === 1);
+    assert.ok(looks.length === 6 && looks.filter(({ chosen }) => chosen).length === 1);
     for (const one of looks) {
       assert.deepEqual([one.backgroundColor, one.bold], ["rgba(0, 0, 0, 0)", true]);
       assert.equal(one.color, one.chosen ? one.name : `rgb(${orange.join(", ")})`); // (orange cannot be read on the blue of what is chosen)

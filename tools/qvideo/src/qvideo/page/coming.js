@@ -13,6 +13,7 @@
       this.at = -1; // the line the keys are at
       this.said = make("p.quiet");
       this.clear = make("button.button", { type: "button", onclick: () => page.clearQueue(this.store) }, "Clear");
+      this.save = make("button.button", { type: "button", title: "Save the queue as a playlist", onclick: () => page.makeList(this.store, { rows: this.queue.entries.map(({ item }) => item) }) }, "Save");
       this.scroller = make("div.entries", {
         role: "listbox", tabindex: "0", "aria-label": "Queue", onkeydown: (event) => this.key(event), onclick: (event) => this.clicked(event),
         onpointerdown: (event) => {
@@ -22,7 +23,7 @@
       });
       this.scroller.addEventListener("scroll", () => (this.rows.measure(), this.rows.place()), { passive: true });
       this.element = make("aside.coming", { "aria-label": "What comes next", hidden: true },
-        make("header", {}, make("div", {}, make("h2", {}, "Queue"), this.said), this.clear, make("button.round", { type: "button", "aria-label": "Hide the queue", title: "Hide", onclick: () => page.toggleQueue(false) }, "×")),
+        make("header", {}, make("div", {}, make("h2", {}, "Queue"), this.said), this.save, this.clear, make("button.round", { type: "button", "aria-label": "Hide the queue", title: "Hide", onclick: () => page.toggleQueue(false) }, "×")),
         (this.whose = make("div.whose", { role: "group", "aria-label": "Whose queue", hidden: true })), this.scroller);
       new ResizeObserver(() => this.rows && !this.element.hidden && (this.rows.measure(), this.rows.place())).observe(this.scroller);
     }
@@ -49,6 +50,7 @@
       const { entries } = queue;
       const left = entries.length - queue.at - 1;
       this.said.textContent = !entries.length ? "Nothing is in it" : left > 0 ? `${qvideo.number(left)} to come` : "This is the last";
+      this.save.disabled = !entries.length;
       this.clear.disabled = left < 1 && queue.at < 1;
       const top = this.scroller.scrollTop;
       this.at = Math.min(this.at, entries.length - 1);
@@ -62,13 +64,11 @@
     line(line) {
       const { queue, store } = this;
       const row = queue.entries[line].item;
-      const place = line === queue.at ? ".playing" : line < queue.at ? ".past" : "";
-      const [name, by] = qvideo.said(store, row);
-      return make(`div.entry-line${place}${line === this.at ? ".at" : ""}`, { role: "option", id: `coming-${line}`, "aria-selected": String(line === queue.at) },
-        qvideo.picture(store.still(row), name, ".wide"),
-        make("span.words", {}, make("span.name", {}, name), make("span.by", {}, by)),
-        make("span.time", {}, qvideo.time(store.length[row])),
-        line !== queue.at && make("button.gone", { type: "button", tabindex: "-1", "aria-label": `Remove ${name}`, title: "Remove" }, "×"));
+      const place = line === queue.at ? "playing" : line < queue.at ? "past" : "";
+      const one = qvideo.line(store, row, { id: `coming-${line}`, gone: line !== queue.at && "Remove", about: { "aria-selected": String(line === queue.at) } });
+      if (place) one.classList.add(place);
+      one.classList.toggle("at", line === this.at);
+      return one;
     }
 
     lineOf(event) {
@@ -92,21 +92,8 @@
 
     key(event) {
       const { page, at, queue, store } = this;
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-      if (!queue.size || event.ctrlKey || event.metaKey) return;
-      if (step && event.altKey) {
-        const to = at + step;
-        if (at < 0 || to < 0 || to >= queue.size) return;
-        page.moveQueued(store, at, to);
-        this.go(to);
-      } else if (event.altKey) return;
-      else if (step) this.go(at < 0 ? queue.at : at + step);
-      else if (event.key === "Home" || event.key === "End") this.go(event.key === "Home" ? 0 : Infinity);
-      else if (event.key === "Enter" && at >= 0) page.playQueued(store, at);
-      else if ((event.key === "Delete" || event.key === "Backspace") && at >= 0) page.unqueue(store, at);
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
+      const move = (from, to) => (page.moveQueued(store, from, to), this.go(to));
+      qvideo.lineKeys(event, { at, count: queue.size, first: queue.at, go: (line) => this.go(line), move, take: (line) => page.unqueue(store, line), play: (line) => page.playQueued(store, line) });
     }
   }
 

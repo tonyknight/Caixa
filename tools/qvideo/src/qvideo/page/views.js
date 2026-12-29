@@ -59,6 +59,13 @@
   const mosaic = (store, stills, name) =>
     stills.length < 4 ? qvideo.picture(store.picture(stills[0]), name, ".wide") : make("span.picture.wide.mosaic", {}, stills.map((still) => make("img", { src: store.picture(still), alt: "", loading: "lazy", decoding: "async" })));
 
+  /** A playlist's picture: the first stills on it. */
+  const pictureOfList = (store, list, more) => {
+    const picture = mosaic(store, qvideo.stillsOf(store, 1, store.lists.rows(list), (row, put) => put(0))[0], list.title);
+    if (more) picture.classList.add(more);
+    return picture;
+  };
+
   /** Links that say how a view is sorted. */
   const orders = (page, store, state) => {
     const [plays, stars] = [store.told.has("plays"), store.told.has("stars")];
@@ -67,10 +74,10 @@
     return make("nav.orders", { "aria-label": "Order" }, ways.map(([sort, name]) => make("a", { href: page.address(store, { ...state, vault: undefined, sort }), "aria-current": (state.sort ?? "") === sort && "true", "data-hold": `by ${sort}` }, name)));
   };
 
-  /** Buttons that play all of something. */
-  const playing = (page, store, rows) => {
-    const button = (name, label, act) => make(`button.button.${name}`, { type: "button", onclick: act }, icon(name), label);
-    return make("div.actions", {}, button("play", "Play", () => page.play(store, rows, undefined, false)), button("shuffle", "Shuffle", () => page.play(store, rows, undefined, true)), others(page, store, rows));
+  /** Buttons that play all of something. `more`: other buttons; `menu`: what else can be done, for the menu. */
+  const playing = (page, store, rows, { more, menu } = {}) => {
+    const button = (name, label, act) => make(`button.button.${name}`, { type: "button", onclick: act, disabled: !rows.length }, icon(name), label);
+    return make("div.actions", {}, button("play", "Play", () => page.play(store, rows, undefined, false)), button("shuffle", "Shuffle", () => page.play(store, rows, undefined, true)), more, others(page, store, rows, { more: menu }));
   };
   const others = (page, store, rows, more) => make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", onclick: (event) => page.menuFor(store, rows, event.currentTarget, more) }, icon("more"));
 
@@ -183,6 +190,57 @@
       return { title, blocks: [heading(title, null, ...videos(store, rows)), new qvideo.Grid(page, store, rows, { name: title, within: "day" })] };
     },
 
+    playlists(page, store) {
+      const { lists } = store;
+      const { all } = lists;
+      const said = (list) => [lists.wrong(list) ? "Its search cannot be read" : list.query ? "Up to date by itself" : qvideo.count(lists.rows(list).length, store.said.words.video), list.own && !store.service && "not saved"].filter(Boolean).join(" · ");
+      const draw = (k) => tile("", page.address(store, { playlist: all[k].title }), pictureOfList(store, all[k]), all[k].title, said(all[k]));
+      const made = make("div.actions", {}, make("button.button", { type: "button", onclick: () => page.makeList(store, {}, true) }, icon("add"), "New playlist"));
+      const none = !all.length && make("p.nothing", {}, "There is none yet. One is made here, by dragging videos to the left side, from the menu of any video, or as a file in the folder Playlists.");
+      return { title: "Playlists", blocks: [heading("Playlists", null, all.length > 0 && qvideo.count(all.length, ["playlist", "playlists"])), made, none || tiles(page, all.length, "Playlists", draw, WIDE)] };
+    },
+
+    /** A playlist: its videos in their order, and what is on it and not in the vault. */
+    playlist(page, store, state) {
+      const { lists } = store;
+      const list = lists.named(state.playlist);
+      if (!list) return nothing(page, store, `“${state.playlist}” is not here.`);
+      const { title, note, query, own } = list;
+      const { service } = store; // with it the vault has them, and there is nothing to save
+      const [rows, lost, beneath, wrong] = [lists.rows(list), lists.lost(list), !service && lists.beneath(list), lists.wrong(list)];
+      const describe = async () => {
+        const said = await qvideo.ask({ title: "About this playlist", fields: [...(beneath || (!own && !service) ? [] : [{ name: "title", label: "Name", value: title, needed: true }]), { name: "note", label: "Note", value: note, long: 3 }], button: "Save" });
+        if (said) page.go(store, { playlist: lists.describe(list, said).title });
+      };
+      const drop = async () => {
+        const said = await qvideo.ask({ title: beneath ? `Undo what you changed in “${title}”?` : `Delete “${title}”?`, text: beneath ? "It is then as its file in Playlists says." : service ? "Its file in the folder Playlists is deleted; the videos stay." : "It is only in this browser.", button: beneath ? "Undo" : "Delete" });
+        if (!said) return;
+        lists.drop(list);
+        if (!beneath) page.go(store, { view: "playlists" });
+      };
+      const save = () => {
+        const { name, text } = lists.file(list);
+        qvideo.download(name, text);
+        page.tell(`Put ${name} into the folder Playlists of this vault, then run: qvideo scan`);
+      };
+      const menu = [["Name and note …", describe], ...(service ? [] : [[own ? "Save as a file" : "Save a copy as a file", save]]), ...(own || service ? [[beneath ? "Undo the changes …" : "Delete …", drop]] : [])];
+      const change = !query && {
+        move: (from, to) => (lists.move(list, from, to), page.chooseAgain(to)),
+        take: (at) => (lists.remove(list, [at]), page.chooseAgain(at)),
+      };
+      const blocks = [make("header.about", {}, pictureOfList(store, list, "still-of"), make("div", {},
+        make("p.quiet", {}, "Playlist"), make("h1", {}, title), note && make("p.note", {}, note),
+        make("p.quiet", {}, facts(...(videos(store, rows) || ["Nothing is on it"]), query && !wrong && ["up to date by itself: ", make("a", { href: page.address(store, { q: query }) }, query)])),
+        wrong && make("p", { role: "alert" }, "Its search, ", make("code", {}, query), `, cannot be read. ${wrong}${list.file ? ` Correct it in its file, ${list.file}, in the folder Playlists.` : ""}`),
+        own && !service && make("p.quiet.unsaved", {}, beneath ? "Changed in this browser only. " : "In this browser only. ", make("button.link", { type: "button", onclick: save }, "Save it as a file"), " for the folder Playlists, to have it everywhere."),
+        playing(page, store, rows, { menu })))];
+      if (rows.length) blocks.push(new qvideo.Lines(page, store, rows, { name: title, change }));
+      const by = ({ title, creator, mark }) => (mark ? "A video that was here before" : [title, creator].filter(Boolean).join(" · "));
+      const line = (one) => make("li", {}, by(one), make("button.gone", { type: "button", "aria-label": `Take off ${by(one)}`, title: "Take off", onclick: () => lists.removeLost(list, one) }, "×"));
+      if (lost.length) blocks.push(make("h2", {}, "Not in this vault"), make("ul.lost", {}, lost.map(line)));
+      return { title, blocks };
+    },
+
     undated(page, store) {
       const rows = store.order.filter((row) => !store.date[row]);
       return { title: "Without a date", blocks: [heading("Without a date", null, ...(videos(store, rows) || [])), new qvideo.Grid(page, store, rows, { name: "Without a date" })] };
@@ -194,11 +252,13 @@
       const [title, kind] = asked(store, qvideo.query.parse(state.q));
       const top = heading(title, kind, ...(videos(store, rows) || ["Nothing was found."]));
       if (!rows.length) return { title, blocks: [top] };
+      const save = make("button.button", { type: "button", title: "Save this search as a playlist", onclick: () => page.makeList(store, { query: state.q, sort: state.sort, title: title === "Search" ? "New playlist" : title.replace(/^“(.*)”$/, "$1") }, true) }, icon("add"), "Playlist");
+      const actions = playing(page, store, qvideo.sort.sorted(store, rows, state.sort), { more: save });
       const most = (field) => qvideo.among(store, rows, field).sort((one, other) => other.count - one.count);
       const who = store.byDay ? [] : most("artist");
       const everyone = who.length > 1 ? line(page, "Artists", who.length, page.address(store, { view: "artists", q: state.q }), (k) => artist(page, store, who[k].place, who[k].count)) : [];
       const { blocks, letters } = sorted(page, store, rows, state, "What was found");
-      return { title, blocks: [top, ...everyone, ...(everyone.length ? [make("h2", {}, capital(store.said.words.video[1]))] : []), ...blocks], letters };
+      return { title, blocks: [top, actions, ...everyone, ...(everyone.length ? [make("h2", {}, capital(store.said.words.video[1]))] : []), ...blocks], letters };
     },
 
     /** One video, beneath the screen on which it is watched: what it is, and what goes with it. */
@@ -211,6 +271,7 @@
       const [artist] = store.byDay ? [] : store.who(row, "artist");
       const beside = store.byDay ? (day ? `More of ${qvideo.day(day)}` : "More without a date") : `More by ${store.names.name[artist]}`;
       const top = make("header.top.watched", {}, make("div", {}, make("h1", {}, name), make("p.quiet", {}, facts(...known(page, store, row)))), others(page, store, [row]));
+      top.firstChild.append(...[qvideo.rating(page, store, row)].filter(Boolean));
       return { title: name, watched: row, blocks: [top, ...(rows.length > 1 ? [make("h2", {}, beside), new qvideo.Grid(page, store, rows, { name: beside, within: store.byDay ? "day" : "artist" })] : [])] };
     },
   };
@@ -279,7 +340,7 @@
 
   /** What an address shows of a vault. */
   qvideo.view = (page, store, state) => {
-    const kind = ["video", "artist", "day", "year"].find((one) => state[one]) ?? (views[state.view] ? state.view : state.q ? "found" : "home");
+    const kind = ["video", "artist", "day", "year", "playlist"].find((one) => state[one]) ?? (views[state.view] ? state.view : state.q ? "found" : "home");
     if (!store.whole && (state.q || !["home", "artists", "years"].includes(kind))) return page.waiting();
     try {
       return views[kind](page, store, state);

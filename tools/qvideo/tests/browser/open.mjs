@@ -1,6 +1,6 @@
 // A vault in a real browser, opened from its folder. Used by every test here.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,6 +62,25 @@ export async function vault({ purpose = "music", videos = 600, long = 4 } = {}) 
       rmSync(folder, { recursive: true, force: true });
     },
   };
+}
+
+const KEEP = `
+import sys
+from pathlib import Path
+from qvideo import index, playlists
+from qvideo.vault import Vault
+with Vault.open(Path(sys.argv[1])) as vault:
+    report = playlists.keep(vault)
+    assert not report.failed, report.failed
+    index.write(vault)
+`;
+/** Put a playlist into a vault's folder, `{ title, track, … }` or the text of its file; without one, what is there is looked at again. */
+export function put(root, name, playlist) {
+  if (name) {
+    mkdirSync(join(root, "Playlists"), { recursive: true });
+    writeFileSync(join(root, "Playlists", name), typeof playlist === "string" ? playlist : JSON.stringify({ playlist }));
+  }
+  python("-c", KEEP, root);
 }
 
 /** Wait until the page shows this. */

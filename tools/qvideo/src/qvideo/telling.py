@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from typing import Iterable, Sequence
 
+from qvideo import playlists
 from qvideo.files import size_in_words
 from qvideo.importer import SAME, THERE, Result
 from qvideo.purposes import Purpose
 from qvideo.reading import CLIP, PROTECTED
 from qvideo.scan import Report
 
+PLAYLISTS = ("playlist", "playlists")
 SOME = 10  # lines of a long list that are shown
 
 
@@ -90,7 +92,10 @@ def imported(result: Result, purpose: Purpose) -> str:
         )
     for reason, others in reasons.items():
         lines.append(f"{count(len(others))} left where they are: {reason}")
-    lines += _failed([(str(one.source), one.reason) for one in result.of("failed")])
+    lines += _playlists(result.playlists, purpose)
+    lines += _failed(
+        [(str(one.source), one.reason) for one in result.of("failed")] + result.playlists.failed
+    )
     if result.stopped:
         lines.append(
             "Stopped before the end. What came in is safe; the same import again goes on from there."
@@ -113,13 +118,14 @@ def scanned(report: Report, purpose: Purpose) -> str:
             (report.missing, "missing. They are kept in mind, in case they are only elsewhere for now."),
         ) if paths
     ]  # fmt: skip
+    lines += _playlists(report.playlists, purpose)
     if not lines and not report.stopped:
         lines.append("Nothing has changed.")
     if protected := sum(why == PROTECTED for _path, why in report.left):
         lines.append(
             f"{count(protected, words)} copy-protected, so not in the list: no browser can play {'it' if protected == 1 else 'them'}."
         )
-    lines += _failed(report.failed)
+    lines += _failed(report.failed + report.playlists.failed)
     if report.stopped:
         lines.append("Stopped before the end. Run it again to go on.")
     if report.log:
@@ -132,10 +138,25 @@ def rebuilt(report: Report, purpose: Purpose) -> str:
     if report.stopped:
         return "Stopped. The database there was is as it was."
     lines = [f"The database is made again: {count(len(report.added), purpose.words['video'])}."]
-    lines += _failed(report.failed)
+    lines += _failed(report.failed + report.playlists.failed)
     if report.log:
         lines.append(f"The log: {report.log}")
     return "\n".join(lines)
+
+
+def _playlists(report: playlists.Report, purpose: Purpose) -> list[str]:
+    lines = []
+    if report.changed:
+        them = "it" if len(report.changed) == 1 else "them"
+        lost = (
+            f"; {count(report.lost, purpose.words['video'])} in {them} not here"
+            if report.lost
+            else ""
+        )
+        lines.append(f"{count(len(report.changed), PLAYLISTS)} new or changed{lost}.")
+    if report.gone:
+        lines.append(f"{count(len(report.gone), PLAYLISTS)} removed.")
+    return lines
 
 
 def _failed(files: Sequence[tuple[str, str]]) -> list[str]:

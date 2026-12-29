@@ -19,6 +19,7 @@
       "/": () => page.box.input.focus(),
       Escape: () => page.leave(),
     };
+    for (const many of [0, 1, 2, 3, 4, 5]) does[many] = () => page.rate(many);
     document.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const at = event.target;

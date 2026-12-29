@@ -23,6 +23,8 @@ with its files. Its companion, `(2026-12-29) qvideo Schema.md` ("the Schema"), d
 10. [What plays where](#10-what-plays-where)
 11. [Stills and strips](#11-stills-and-strips)
 12. [Keeping in step](#12-keeping-in-step)
+13. [Playlists](#13-playlists)
+14. [What you did with it](#14-what-you-did-with-it)
 
 ---
 
@@ -226,3 +228,26 @@ in whatever browser it is opened with).
 - Then come the texts, the playlists, the names and tags, the stills and the page. A scan that finds nothing new writes nothing.
 - **`qvideo rebuild` makes the database again** when it is lost or broken: from the files themselves, from `imports.jsonl`, and from the answers. It moves and changes no file, and the database there was stays until
   the new one is complete.
+
+## 13. Playlists
+
+- **A playlist is a JSPF file in `Playlists/`**, ending in `.json` or `.jspf`: `{"playlist": {"title": "…", "track": [{"title": "…", "creator": "…"}]}}`. More than titles and artists is not needed; `duration` in
+  thousandths of a second, `annotation`, and what else JSPF has may be there.
+- **A home video is called by the name of its file** there, with or without its ending: `{"title": "(2004-07-04) 18-30-05 [Ana Cruz]"}`. Its title will do as well, if there is one and nothing else is called so.
+- **An entry is found** by the fingerprint in its `identifier` (`qvideo:` and the fingerprint, or its first 16 digits or more); else by its `location`, seen from the playlist or from the vault; else by title and
+  artist, without regard to capitals, accents and signs. A guest counts as an artist, and so does one of several. An entry without an artist is found only when there is no doubt.
+- **What stands behind a title** and says nothing of the film, such as *(Official Video)*, *[HD]*, *(feat. …)* or *(Remastered)*, is not needed. Anything else, such as *(Live)* or *(Acoustic)*, is another
+  video: it is found only if there is one with that remark. Of several, the one of the year that is said comes first, then the one without a remark, then the one of the same length, then the earliest.
+- **What is found without a fingerprint gets it written into the file**, and nothing else is changed in it but its line breaks: a line for each video. So a renamed or a moved file loses no entry.
+- What is not found stays in the file, is named on the page, and is looked for again at every import and scan.
+- **A query is a playlist** that keeps itself up to date: `"extension": {"https://github.com/tonyknight/qvideo": [{"query": "genre:soul year:1970..1979", "sort": "-year"}]}`. Written by hand, a `"query"` beside the
+  title does too.
+- **Videos that are dragged onto a playlist** are put at its end; those that are on it already are not put there once more. One that keeps itself up to date takes none.
+- **On the page:** opened from a folder, it keeps a playlist that is made or changed there in the browser, and *Save as a file* gives the file for `Playlists/`.
+
+## 14. What you did with it
+
+- All of it is kept by the fingerprint of the film, in `listening.json` and `plays/`: a renamed or a moved file, or a rebuilt database, loses nothing.
+- **A video counts as watched** when it ran to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 500 for the first page.
+- **Stars** are given with the service: beneath the video, in the menu, and with the keys 0 to 5 for what plays. 0 takes them away.
+- **A long video goes on** at the second where it was left. The browser remembers it for the last 300; the service writes it into `listening.json`.
