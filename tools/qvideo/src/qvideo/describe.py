@@ -9,12 +9,12 @@ import os
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
 from qvideo import about, answers, facts, index, names, naming, stills
 from qvideo.errors import QvideoError
-from qvideo.files import write_text
+from qvideo.files import write_bytes, write_text
 from qvideo.lookup import found
 from qvideo.lookup.pictures import FOLDER as WAITING
 from qvideo.parallel import Gone, Workers
@@ -172,6 +172,35 @@ def _put(vault: Vault, places: _Places, texts: dict[int, _File], whom: int, said
     except OSError:
         return  # (the next look-up tries again)
     mine |= {"picture": _mark(content), "which": said["picture"]["file"]}
+
+
+def picture(vault: Vault, whom: int, content: bytes, instead: str | None) -> str:
+    """Make a picture that the owner gives the picture of an artist, and take it up; its name. `instead`: the one that was seen when
+    this one was given; when there is another now, nothing is changed. No look-up replaces it, as it is not qvideo's own.
+    """
+    fine = stills.given(content)
+    if fine is None:
+        raise QvideoError("This file cannot be read as a picture. A JPEG, a PNG or a WebP is what is wanted.")  # fmt: skip
+    content, ending = fine
+    ask, places = vault.database.execute, _Places(vault)
+    there = ask("SELECT file_path, picture FROM cx_portrait WHERE name_id = ?", (whom,)).fetchone()
+    if (there and there[1]) != instead:
+        raise QvideoError("There is another picture now. Load the page again to see it.")
+    if there:  # it takes the place of that one, wherever it is
+        path = PurePosixPath(there[0])
+        folder, stem = path.parent.as_posix(), path.stem
+    else:
+        folder, stem = _belongs(vault, places, _read(vault, places, (), Report()), whom)
+    to = vault.root / folder
+    write_bytes(to / f"{stem}{ending}", content)
+    for one in _pictures_in(to):
+        if one.stem.casefold() == stem.casefold() and one.suffix.casefold() != ending:
+            one.unlink()
+    written(vault, workers=1)
+    now = ask("SELECT picture FROM cx_portrait WHERE name_id = ?", (whom,)).fetchone()
+    if not now or now[0] != hashlib.sha256(content).hexdigest()[:MARK]:
+        raise QvideoError(f"{folder}/{stem}{ending} is written, but another picture is taken for theirs.")  # fmt: skip
+    return str(now[0])
 
 
 def _belongs(vault: Vault, places: _Places, texts: dict[int, _File], whom: int) -> tuple[str, str]:

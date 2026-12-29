@@ -154,16 +154,20 @@ a.when:hover { color: var(--link); text-decoration: underline; }
 .ranks .long { grid-column: 1 / -1; justify-self: start; height: 4px; min-width: 2px; border-radius: 0 2px 2px 0; background: var(--accent); }
 
 /* What is known of someone, and what one can do. */
-.button { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--line); background: var(--card); border-radius: 2rem; padding: .32rem 1rem .32rem .75rem; cursor: pointer; text-decoration: none; color: inherit; }
-.button:hover { border-color: var(--accent); }
-.button:disabled { opacity: .5; cursor: default; }
-.button .icon { width: 1.05rem; height: 1.05rem; }
-.button.play { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 0; }
-.top ~ .actions { margin: 0 0 1.2rem; }
 .buttons { display: flex; align-items: center; gap: .45rem; }
 .about { display: flex; align-items: center; gap: 1.8rem; margin-bottom: 1.6rem; }
 .about .large { width: 11rem; aspect-ratio: 1; flex: none; border-radius: 50%; box-shadow: 0 6px 22px var(--shade); }
+.giving { position: relative; }
+.about > .giving { flex: none; }
+.giving .give { position: absolute; transition: opacity .15s; }
+.giving .give.button { left: 50%; bottom: .5rem; transform: translateX(-50%); white-space: nowrap; font-size: .85rem; box-shadow: 0 1px 5px var(--shade); }
+.giving .give .icon { width: 1.15rem; height: 1.15rem; }
+@media (hover: hover) { .giving.has:not(:hover, :focus-within) .give { opacity: 0; } }
+.tile.dropping .picture, .giving.dropping .picture { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* Beneath a tag that needs an answer. */
+.answers { display: flex; gap: .3rem; margin-top: .55rem; }
+.answers .button { padding: .2rem .6rem; font-size: .85rem; white-space: nowrap; }
+.about .answers { margin: .6rem 0; }
 .about > div { min-width: 0; }
 .about h1 { font-size: 2.3rem; margin: .1rem 0 .3rem; overflow-wrap: anywhere; }
 .watched { display: flex; align-items: flex-start; gap: 1rem; }

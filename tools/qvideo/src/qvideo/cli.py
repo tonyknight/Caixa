@@ -6,6 +6,7 @@ import argparse
 import signal
 import sys
 import time
+import webbrowser
 from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
@@ -22,7 +23,9 @@ from qvideo import (
     metadata,
     pages,
     purposes,
+    running,
     scan,
+    serve,
     stills,
     tags,
     telling,
@@ -123,6 +126,29 @@ def parser() -> argparse.ArgumentParser:
     )
     asking.add_argument("vault", type=Path, help="the vault")
     asking.set_defaults(run=_tags)
+
+    serving = commands.add_parser(
+        "serve",
+        help="the page, with everything one does in it kept in the vault",
+        description="Serve the page to a browser on this computer, and to no other. There, playlists and stars are kept in the vault, what"
+        " was watched is written down, questions about tags are answered, and a video that no browser plays opens in this computer's own"
+        " player; everything else is as when index.html is opened from its folder.",
+    )
+    serving.add_argument("folder", type=Path, nargs="?", help="a vault, or a folder with several")
+    serving.add_argument(
+        "--port",
+        type=int,
+        metavar="N",
+        help=f"where the browser finds it (usual: {serve.PORT}, or another if that is in use; 0: any that is free)",
+    )
+    serving.add_argument("--read-only", action="store_true", help="change nothing")
+    serving.add_argument("--open", action="store_true", help="open it in the browser at once")
+    serving.add_argument(
+        "--stop",
+        action="store_true",
+        help="end the service that runs, from any window; with a folder, only that folder's",
+    )
+    serving.set_defaults(run=_serve)
     return made
 
 
@@ -282,6 +308,49 @@ def _where(vault: Vault) -> None:
         print(f"The page: {page}")
     if (around := library.library_of(vault.root)) and (above := pages.page(around)):
         print(f"All vaults together: {above}")
+
+
+def _serve(chosen: argparse.Namespace) -> int:
+    folder: Path | None = chosen.folder and chosen.folder.expanduser()
+    if chosen.stop:
+        return _stop(folder)
+    if folder is None:
+        raise QvideoError("Which folder? Say it like this: qvideo serve <folder>")
+    with (
+        serve.Server(folder, chosen.port, chosen.read_only) as server,
+        running.noted(server, folder),
+    ):
+        for trouble in server.troubles:
+            print(f"Left out: {trouble}", file=sys.stderr)
+        print(f"The page is at {server.address}", flush=True)
+        print("Only this computer can open it. To stop it, press Ctrl-C here, or run anywhere: qvideo serve --stop", flush=True)  # fmt: skip
+        if chosen.open:
+            webbrowser.open(server.address)
+        try:
+            server.serve_forever()
+            print("Stopped.")
+        except KeyboardInterrupt:
+            print("\nStopped.")
+    return 0
+
+
+def _stop(folder: Path | None) -> int:
+    ended = running.stop(folder)
+    for one in ended:
+        print(f"Stopped {one['folder']}, which was at {one['address']}")
+    if ended:
+        return 0
+    others = running.notes()
+    if folder and others:
+        print(f"{folder} is not being served. These are:")
+        for one in others:
+            print(f"  {one['folder']}, at {one['address']}")
+    elif address := running.without_note():
+        print(f"There is one at {address} that cannot be stopped from here: it was started by an earlier qvideo, or by someone else"
+              " on this computer. Press Ctrl-C in the window where it runs.")  # fmt: skip
+    else:
+        print("Nothing is being served.")
+    return 0
 
 
 def _tags(chosen: argparse.Namespace) -> int:

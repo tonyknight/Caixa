@@ -5,6 +5,7 @@
   const qvideo = (root.qvideo = root.qvideo || {});
   const ROLES = ["artist", "guest"]; // (as in qvideo's `index.py`)
   const [NOT_SAID, PERSON, SUBJECT] = [0, 1, 2]; // what a tag is
+  const PARTS = { people: PERSON, subjects: SUBJECT, none: 3 }; // as the answers name them
   const MARK = 16;
 
   /** Different values, each kept once, across pieces that number them in their own ways. */
@@ -83,6 +84,18 @@
     }
     of(row) {
       return this.list.subarray(this.starts[row], this.starts[row + 1]);
+    }
+    /** Put another one in the place of one, where a row has not both; without another, take it away. */
+    replace(one, other) {
+      let to = 0;
+      for (let row = 0, k = 0; row + 1 < this.starts.length; row++) {
+        const first = to;
+        for (const end = this.starts[row + 1]; k < end; k++) {
+          const now = this.list[k] === one ? other : this.list[k];
+          if (now !== undefined && !(now === other && this.list.subarray(first, to).includes(other))) this.list[to++] = now;
+        }
+        this.starts[row + 1] = to;
+      }
     }
   }
 
@@ -223,10 +236,14 @@
         this.order = by(by(every, years, 9999), this.centre.map((name) => (name < 0 ? names.count : names.rank[name])), names.count + 1);
         this.orderByTitle(years);
       }
-      this.withTag = new Groups(tags.count, this.order, (row, put) => new Set(this.tagged.of(row)).forEach(put));
+      this.groupTags();
       this.byName = new Groups(names.count, this.order, (row, put) => new Set(this.credits.of(row).map((part) => part >> 1)).forEach(put));
       this.whole = true;
       return this;
+    }
+
+    groupTags() {
+      this.withTag = new Groups(this.tags.count, this.order, (row, put) => new Set(this.tagged.of(row)).forEach(put));
     }
 
     /** By day and time; those without a day last. The three are joined to one number, as numbers are sorted fastest. */
@@ -410,10 +427,42 @@
       return this.byDay ? this.tagsThatAre(NOT_SAID).sort((one, other) => this.tags.videos[other] - this.tags.videos[one]) : new Uint32Array(0);
     }
 
+    /** It is said now who or what a tag is: one of the `people`, one of the `subjects`, or `none`. `same`: the other one that it is, which is
+     * `part` if nobody has said yet what that one is. */
+    answered(tag, part, same) {
+      const { tags } = this;
+      if (same === undefined || tags.kind[same] === NOT_SAID) tags.kind[same ?? tag] = PARTS[part];
+      if (same === undefined && part !== "none") return;
+      const names = [tags.name[tag], ...(tags.others.get(tag) ?? [])];
+      this.tagNamed(""); // (from here on it is known who is called how)
+      for (const [key, place] of tags.keys) if (place === tag) same === undefined ? tags.keys.delete(key) : tags.keys.set(key, same);
+      for (const name of names) same === undefined ? tags.exact.delete(name) : tags.exact.set(name, same);
+      tags.kind[tag] = PARTS.none;
+      tags.others.delete(tag);
+      this.tagged.replace(tag, same);
+      this.groupTags();
+      if (same === undefined) return;
+      tags.others.set(same, [...new Set([...(tags.others.get(same) ?? []), ...names])].filter((name) => name !== tags.name[same]));
+      tags.videos[same] = this.withTag.of(same).length;
+      if (!tags.stands.has(same) && tags.stands.has(tag)) tags.stands.set(same, tags.stands.get(tag));
+    }
+
     /** Every person, or every subject, in the order of the alphabet. */
     tagsThatAre(kind) {
       const { count, rank, kind: kinds } = this.tags;
       return by(Uint32Array.from({ length: count }, (_, place) => place).filter((place) => kinds[place] === kind), rank, count);
+    }
+
+    /** An artist has another picture now. */
+    setPicture(name, { picture }) {
+      this.names.pictures.set(name, picture);
+    }
+
+    /** Other texts are there now: `[[piece, its mark] …]`. What did not change is not read again. */
+    setAbout(about) {
+      const before = new Map(this.said.about);
+      if (this.read) this.read = new Map(about.map(([piece, mark]) => [piece, before.get(piece) === mark ? this.read.get(piece) : mark]));
+      this.said.about = about;
     }
 
     /** What `about.md` says of an artist, or a promise of it; nothing without one. */

@@ -4,8 +4,9 @@
   const qvideo = (root.qvideo = root.qvideo || {});
 
   /** Read it. Told of on the way: `first()`, everyone is there; `whole()`, every video is. */
-  qvideo.read = async (store, { first, whole }) => {
+  qvideo.read = async (store, { first, whole, tell }) => {
     const { said } = store;
+    const service = (store.service = qvideo.served === "changes" ? new qvideo.Service(store, tell) : null);
     const at = (name, mark) => `${store.base}.qvideo/page/data/${name}.js?${mark}`;
     const early = [qvideo.load(at("names", said.names)), qvideo.load(at("tags", said.tags))];
     const listening = said.listening.map(([number, mark]) => [number, qvideo.load(at(`listening/${number}`, mark))]);
@@ -20,13 +21,18 @@
     const place = new Map(said.videos.map(([number], k) => [number, k]));
     for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
     store.finish();
+    service?.remind();
     store.search = new qvideo.Search(store);
     const own = `lists ${said.vault}`; // those that are only in this browser
-    store.lists = store.search.lists = new qvideo.Lists(store, (await lists).lists, qvideo.remember(own), (kept) => qvideo.remember(own, kept));
+    store.lists = store.search.lists = new qvideo.Lists(store, (await lists).lists, qvideo.remember(own), (kept) => {
+      qvideo.remember(own, kept);
+      if (kept.length) service?.soon();
+    }, service);
     store.lists.search = store.search;
     store.suggestions = new qvideo.Suggestions(store.search);
     store.search.prepare(store.suggestions.work);
     whole();
+    if (service?.waits) service.soon();
   };
 
   /** The vaults a page shows: `{ stores, title, gone }`. That of one vault is in its folder; above several stands the page of a

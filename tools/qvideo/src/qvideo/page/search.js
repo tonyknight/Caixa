@@ -104,6 +104,13 @@
       for (const key of this.kept.keys()) if (key.startsWith(`${field}:`)) this.kept.delete(key);
     }
 
+    /** People and subjects are others now. */
+    forgetTags() {
+      this.values.delete("tags");
+      this.kept.clear();
+      this.prepare();
+    }
+
     playlist(value, bytes) {
       for (const rows of this.lists.of(value)) for (const row of rows) bytes[row] = 1;
     }

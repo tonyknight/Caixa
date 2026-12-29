@@ -27,7 +27,7 @@ from qvideo.lookup.matching import page
 from qvideo.metadata import key as tag_key
 from qvideo.pages import VERSION, call
 from qvideo.tags import followed
-from qvideo.vault import MARK, Vault
+from qvideo.vault import FOLDER, MARK, Vault
 from qvideo.words import words
 
 VIDEOS = 5000  # videos in a piece of the index
@@ -117,6 +117,64 @@ def keeping(vault: Vault) -> Iterator[Changes]:
         yield changes
     finally:
         _write(vault, None if changes.whole else changes.videos)
+
+
+@dataclass
+class Touched:
+    """What was changed in the served page: of which videos the plays, the stars or the place; and whether playlists were."""
+
+    videos: set[int]
+    lists: bool = False
+
+
+@contextmanager
+def touching(vault: Vault) -> Iterator[Touched]:
+    """While the served page changes something: note what. Only the pieces it is in are written, as nothing else can be different."""
+    mark, touched = _unfinished(vault), Touched(set())
+    manifest = {} if mark.exists() else _manifest(vault)
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.touch()
+    try:
+        yield touched
+    finally:
+        if manifest:
+            _touch(vault, manifest, touched)
+            mark.unlink(missing_ok=True)
+        else:
+            _write(vault, None)
+
+
+def _touch(vault: Vault, manifest: dict[str, Any], touched: Touched) -> None:
+    data, marks = vault.page / "data", dict(manifest["listening"])
+    for number in sorted({one // VIDEOS for one in touched.videos}):
+        piece = _listening(vault.database, number)
+        _put(data / "listening" / f"{number}.js", piece)
+        marks.pop(number, None)
+        marks |= {number: _mark(call(piece))} if piece else {}
+    manifest["listening"] = sorted(marks.items())
+    if touched.lists:
+        lists = call({"lists": _playlists(vault.database)})
+        write_text(data / "playlists.js", lists)
+        manifest["playlists"] = _mark(lists)
+    write_text(data / "manifest.js", call(manifest))
+
+
+def is_unfinished(root: Path) -> bool:
+    """Whether the page's files were being written when something cut it off."""
+    return (root / FOLDER / "page" / "unfinished").exists()
+
+
+def lists(root: Path) -> tuple[str, list[dict[str, Any]]]:
+    """The playlists as the page of a vault has them, with their mark."""
+    path = root / FOLDER / "page" / "data" / "playlists.js"
+    said: list[dict[str, Any]] = _taken(path)["lists"]
+    return _mark(path.read_text("utf-8")), said
+
+
+def texts(root: Path) -> list[list[Any]]:
+    """Which pieces there are of what the `about.md` files say, with their marks, as the page of a vault has them."""
+    said: list[list[Any]] = _taken(root / FOLDER / "page" / "data" / "manifest.js")["about"]
+    return said
 
 
 def _taken(path: Path) -> Any:

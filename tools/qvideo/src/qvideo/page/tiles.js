@@ -10,9 +10,9 @@
 
   class Tiles {
     /** `draw(k)` makes the k-th tile. `wide`: its picture is a still, not a square. `lines`: how many lines there may be; `all`: a link to all of them,
-     * hidden when all are here. */
-    constructor(scroller, { count, draw, least = 150, lines = Infinity, all, about, wide = false }) {
-      Object.assign(this, { scroller, every: count, tile: draw, least, lines, all, high: wide ? WIDE : 1 });
+     * hidden when all are here. `beneath`: how many pixels each has beneath its words, for something more. */
+    constructor(scroller, { count, draw, least = 150, lines = Infinity, all, about, wide = false, beneath = 0 }) {
+      Object.assign(this, { scroller, every: count, tile: draw, least, lines, all, beneath, high: wide ? WIDE : 1 });
       this.element = make("div.tiles", { role: "list", ...about });
     }
 
@@ -25,7 +25,7 @@
         if (this.all) this.all.hidden = this.count === this.every;
         const size = (wide - GAP * (this.across - 1)) / this.across;
         this.element.style.setProperty("--across", this.across);
-        this.rows = new qvideo.Rows(this.scroller, { count: Math.ceil(this.count / this.across), height: Math.round(size * this.high + WORDS + GAP), draw: (line) => this.line(line), about: { role: "presentation" } });
+        this.rows = new qvideo.Rows(this.scroller, { count: Math.ceil(this.count / this.across), height: Math.round(size * this.high + WORDS + this.beneath + GAP), draw: (line) => this.line(line), about: { role: "presentation" } });
         if (this.count) this.rows.element.style.height = `${this.rows.count * this.rows.height - GAP}px`; // nothing beneath the last
         this.element.replaceChildren(this.rows.element);
       }

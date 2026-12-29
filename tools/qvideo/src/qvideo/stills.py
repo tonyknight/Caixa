@@ -30,6 +30,7 @@ LATEST = 60.0  # seconds: the still is not from later
 APART = 10.0  # seconds: from as far in, or as far apart, the nearest picture that stands by itself will do (which is fast)
 AT_ONCE = MANY * 1920 * 1080  # pixels of videos that one run of FFmpeg has open
 LONGEST = 180  # seconds to wait for it
+BROWSERS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}  # what every one of them shows
 EVEN = 7.0  # by how much a picture of a single colour may vary
 
 
@@ -108,6 +109,23 @@ def _picture(path: Path) -> Image.Image | None:
             return ImageOps.exif_transpose(image).convert("RGB")
     except (OSError, ValueError, Image.DecompressionBombError, SyntaxError):
         return None
+
+
+def given(content: bytes) -> tuple[bytes, str] | None:
+    """A picture that a person gives, and the ending of its file: as it is when every browser shows it, else as a JPEG.
+    None: it cannot be read as one."""
+    try:
+        with Image.open(BytesIO(content)) as image:
+            image.load()  # (all of it: a file may be cut off)
+            if kind := BROWSERS.get(image.format or ""):
+                return content, kind
+            plain = ImageOps.exif_transpose(image).convert("RGBA")
+    except (OSError, ValueError, Image.DecompressionBombError, SyntaxError):
+        return None
+    white = Image.new("RGBA", plain.size, (255, 255, 255, 255))
+    out = BytesIO()
+    Image.alpha_composite(white, plain).convert("RGB").save(out, "JPEG", quality=92)
+    return out.getvalue(), ".jpg"
 
 
 def of_file(path: Path, folder: Path) -> str | None:

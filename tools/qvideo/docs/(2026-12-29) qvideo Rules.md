@@ -27,6 +27,7 @@ with its files. Its companion, `(2026-12-29) qvideo Schema.md` ("the Schema"), d
 14. [What you did with it](#14-what-you-did-with-it)
 15. [Looking things up](#15-looking-things-up)
 16. [Texts and pictures of artists](#16-texts-and-pictures-of-artists)
+17. [The service](#17-the-service)
 
 ---
 
@@ -165,7 +166,8 @@ In this order:
   none: [copy, final]
   ```
 
-- **Asking.** `qvideo tags <vault>` goes through the tags that wait for an answer, those of the most videos first, and writes `tags.yaml`. After an import or a scan qvideo says how many wait;
+- **Asking.** `qvideo tags <vault>` goes through the tags that wait for an answer, those of the most videos first, and writes `tags.yaml`. With the service they are answered on the page as well: *Person*, *Other*, the same
+  as another, or no tag. After an import or a scan qvideo says how many wait;
   the page lists them under *What needs an answer*, with the videos that have no date. Until it is answered, a tag is shown and found as a tag.
 - **No file's name is ever changed for an answer,** and no file is read again: every spelling is kept with its video, so what was made one can be two again.
 - **`people.json`** is written by another program that knows people, such as Caixa:
@@ -223,7 +225,7 @@ In this order:
 The page tries every one of them, whatever this says, and only then says that it cannot. What this says is used to tell beforehand, and for `browser:no`.
 
 A browser that does not know the picture of a file may still play its sound alone, and says nothing of it. The page notices, and treats such a
-video as one it cannot play.
+video as one it cannot play. With the service there is a button beside it that opens the file in this computer's own player.
 
 Found by trying in Chromium 159, with a film of each kind (`python tests/kinds_page.py <folder>` makes them, and a page that tries them all
 in whatever browser it is opened with).
@@ -266,13 +268,16 @@ in whatever browser it is opened with).
   title does too.
 - **Videos that are dragged onto a playlist** are put at its end; those that are on it already are not put there once more. One that keeps itself up to date takes none.
 - **On the page:** opened from a folder, it keeps a playlist that is made or changed there in the browser, and *Save as a file* gives the file for `Playlists/`.
+- **With the service** each change goes into the file itself, under the playlist's name. If the file was changed meanwhile by somebody else, that change stands, and the page says so and shows it.
 
 ## 14. What you did with it
 
 - All of it is kept by the fingerprint of the film, in `listening.json` and `plays/`: a renamed or a moved file, or a rebuilt database, loses nothing.
-- **A video counts as watched** when it ran to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 500 for the first page.
+- **A video counts as watched** when it ran to its half, or for four minutes. Opened from a folder, the page can write nothing down: the browser remembers the last 500 for the first page. The
+  service writes each into `plays/`.
 - **Stars** are given with the service: beneath the video, in the menu, and with the keys 0 to 5 for what plays. 0 takes them away.
 - **A long video goes on** at the second where it was left. The browser remembers it for the last 300; the service writes it into `listening.json`.
+- **Nothing is lost while the service is away,** or an import is writing into the vault: the browser remembers what was done, and sends it until the vault has it. What is sent twice counts once.
 
 ## 15. Looking things up
 
@@ -303,7 +308,19 @@ in whatever browser it is opened with).
   that you removed, until `qvideo lookup --again`. In a file that was there before qvideo wrote anything, only what is missing is added.
 - **A file of your own** needs no look-up: write an `about.md` in the folder of an artist, or anywhere with the field `artist`. Of two about the same artist, the one in their folder is read. One that cannot be read is named
   and left as it is.
-- **The picture** is `artist.jpg` beside it, or `.png` or `.webp`. One that you put there is never replaced, and has no credit line of another.
+- **The picture** is `artist.jpg` beside it, or `.png` or `.webp`. One that you put there is never replaced, and has no credit line of another. With the service it can be dropped onto the
+  artist, or chosen; a picture that is there is asked about first.
 - **Without a picture** the page shows a still of a video of theirs. Without that, the first letters of the name.
 - **Templates** say what is in the file and where the page shows it. qvideo's own can be replaced by a vault's: `.qvideo/templates/artist.md` and `artist.html`. In the Markdown one `{born}` stands for a value: a field or a
   paragraph whose value is not known is left out, and so is a heading with nothing under it. A field without a place in the HTML one is shown among the further facts.
+
+## 17. The service
+
+- **`qvideo serve <folder>`** serves a vault, or a folder with several of them, at `http://127.0.0.1:8369/`, or at the next free port. It answers this computer only, never the network. There is no password:
+  whoever is signed in to this computer can open the page while it runs.
+- **It keeps, in the vault's own files,** what is done on the page: playlists (13), stars, what was watched and where a long video was left (14), who or what a tag is (7), and pictures of artists (16). An import or
+  a scan that runs meanwhile goes first; what waits is kept afterwards.
+- **It opens a video in the computer's own player** when asked to on the page: a video of this vault and nothing else, chosen by its fingerprint and never by a path.
+- **It gives** the page, its data, the pictures and the videos, and none of the vault's other files. Any place in a file is given at once, however large the file is.
+- **`--read-only`** writes nothing at all: no change, no log. Videos can still be opened in the computer's player.
+- **`qvideo serve --stop`** ends every one that runs, from any window; with a folder, only that one.

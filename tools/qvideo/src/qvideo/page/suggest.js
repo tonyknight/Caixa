@@ -108,6 +108,10 @@
       this.kept.delete(field);
     }
 
+    forgetAll() {
+      this.kept.clear();
+    }
+
     // --- who and what is called so ---
 
     /** Artists or people and subjects, playlists and videos that have all of these words, those that begin with them first. */

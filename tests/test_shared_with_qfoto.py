@@ -12,7 +12,7 @@ import pytest
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 SAME = ("words.py", "files.py", "log.py", "lock.py", "database.py")
 #: The same in qaudio and qvideo.
-SAME_IN_QVIDEO = ("errors.py", "words.py", "files.py", "log.py", "lock.py", "parallel.py", "helper.py", "database.py", "library.py")
+SAME_IN_QVIDEO = ("errors.py", "words.py", "files.py", "log.py", "lock.py", "parallel.py", "helper.py", "database.py", "library.py", "running.py")
 
 
 def as_qaudio(text: str) -> str:

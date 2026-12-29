@@ -128,3 +128,12 @@ The same fault as Phase1QAudio-b5, in tools/qfoto/src/qfoto/index.py (_write_pag
 - **Fixed by:**
 
 Found while the same panel was made for qvideo. Below 760 pixels qaudio's queue should fill the screen; it is only as wide as its text (84 of 360 pixels in Chromium), because justify-self: end from the rule for 999 pixels still applies to it. In tools/qaudio/src/qaudio/page/page.css add justify-self: stretch to .coming in the rule for 760 pixels, as qvideo has it.
+
+## QVideo-b2: qaudio: a picture or a text of someone without a folder loses the part of the name before a slash
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-29, QVideo
+- **Fixed by:**
+
+For an artist called One/Two that has no folder of its own (a guest, or a vault used in place), qaudio writes .qaudio/about/Two.jpg and Two.md. It is found again, but another artist called Two would take the same names. Cause: describe.py uses naming.file(name) without naming.inside(name).

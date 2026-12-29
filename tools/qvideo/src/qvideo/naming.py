@@ -41,8 +41,8 @@ def inside(text: str) -> str:
 
 
 def folder(text: str) -> str:
-    """The name of a folder."""
-    return _whole(cut(text))
+    """The name of a folder, or of a file without its ending."""
+    return _whole(cut(inside(text)))
 
 
 def _whole(name: str) -> str:

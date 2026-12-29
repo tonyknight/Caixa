@@ -76,7 +76,7 @@ class Filing:
                 if not made:
                     break
                 others = self._written(item.known) if "{artist}" in part else ()
-                folder = self.known(folder or "", naming.folder(naming.inside(made)), others)
+                folder = self.known(folder or "", naming.folder(made), others)
             else:
                 return number < len(self.purpose.filing), f"{folder}/{name}" if folder else name
         raise AssertionError("the last place in `filing` takes every file")
@@ -108,7 +108,7 @@ class Filing:
     def _written(self, known: Known) -> tuple[str, ...]:
         """The other ways in which the artist is written: their folder may be called so."""
         one = self.everyone.of(known.of("artist")[0])
-        return tuple(naming.folder(naming.inside(spelling)) for spelling, _uses in one.spellings.most_common())  # fmt: skip
+        return tuple(naming.folder(spelling) for spelling, _uses in one.spellings.most_common())  # fmt: skip
 
 
 def _filled(pattern: str, values: Mapping[str, str]) -> str | None:

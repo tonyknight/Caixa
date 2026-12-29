@@ -8,6 +8,7 @@
   const TRIES = 3; // videos that cannot be played, one after another, before it stops
   const KEPT = 2000; // videos of the queue that are remembered until the next visit
   const STEP = 10; // seconds that an arrow key goes back or forward
+  const ELSEWHERE = "Open in this computer's player";
   const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   const LONG = 600; // seconds: a longer video goes on where it was left
   const [BEGUN, OVER] = [15, 30]; // unless that was so near its beginning, or its end
@@ -63,7 +64,15 @@
       this.setVolume(this.volume);
       setInterval(() => this.player.playing && (this.screen.update(), this.listen()), 250);
       setInterval(() => this.player.playing && this.keepPlace(), 5000);
-      root.addEventListener("pagehide", () => (this.keepPlace(), this.changed && this.writeQueue()));
+      root.addEventListener("pagehide", () => {
+        this.keepPlace();
+        if (this.changed) this.writeQueue();
+        for (const { service } of stores) if (service?.waits) service.send(true);
+      });
+      root.document.addEventListener("visibilitychange", () => {
+        if (root.document.visibilityState === "visible") for (const { service, whole } of stores) if (whole) service?.soon(); // (what somebody put into Playlists meanwhile)
+      });
+      if (qvideo.served === "changes") qvideo.pictureDrops(this);
       this.update();
     }
 
@@ -167,6 +176,7 @@
           if (shown()) this.follow(true);
           root.dispatchEvent(new Event("qvideo ready"));
         },
+        tell: (text) => this.tell(text),
       }).catch((error) => {
         store.broken = error.message;
         if (shown()) this.follow(true);
@@ -183,6 +193,17 @@
     async begin() {
       if (this.library) this.follow();
       await this.openAll([this.store ?? this.now, ...(qvideo.remember(`watched ${this.now.said.vault}`) ? [this.now] : [])]);
+    }
+
+    /** Somebody said who or what a tag is. `gone`: its name, when it is none any more; `same`: the other one that it is. */
+    answered(store, gone, same) {
+      store.search.forgetTags();
+      store.suggestions.forgetAll();
+      this.showLists(store); // (one may ask for a person)
+      this.count(store);
+      const { person, subject, tag } = this.state;
+      if (gone && (person ?? subject ?? tag) === gone) return this.go(store, same === undefined ? { view: "questions" } : this.ofTag(store, same), true);
+      return this.follow(true);
     }
 
     /** How many there are of what each view shows, on the left. */
@@ -564,7 +585,19 @@
         return this.over();
       }
       const path = `“${store.path(row)}”`;
-      return this.screen.fails(store.browser[row] === 2 ? `${path} is not there any more, or it is damaged.` : `This browser cannot play this video, but another player on this computer can: ${path}.`);
+      if (store.browser[row] === 2) return this.screen.fails(`${path} is not there any more, or it is damaged.`);
+      return this.screen.fails(`This browser cannot play this video, but another player on this computer can: ${path}.`, qvideo.served && make("button.button", { type: "button", onclick: () => this.openHere(store, row) }, ELSEWHERE));
+    }
+
+    /** Open a video in the player that this computer has for its kind. */
+    async openHere(store, row) {
+      if (this.isCurrent(store, row) && this.player.playing) this.player.pause();
+      try {
+        await qvideo.askVault(store, { open: store.mark(row) });
+        this.tell(`“${store.title(row)}” opens in this computer's player.`);
+      } catch (error) {
+        this.tell(error.message);
+      }
     }
 
     // --- what was watched, and the stars ---
@@ -617,13 +650,15 @@
       const second = player.time < BEGUN || player.length - player.time < OVER ? 0 : Math.floor(player.time);
       if (second === store.place[row]) return;
       store.stay(row, second, qvideo.minutes());
-      const name = `places ${store.said.vault}`;
       const mark = store.mark(row);
+      if (store.service) return store.service.place(mark, second);
+      const name = `places ${store.said.vault}`;
       qvideo.remember(name, [[mark, second, qvideo.minutes()], ...(qvideo.remember(name) ?? []).filter(([one]) => one !== mark)].slice(0, PLACES));
     }
 
     /** What this browser remembers of that, where it is newer than what the vault says. */
     remind(store) {
+      if (store.service) return; // (the vault has it)
       const kept = qvideo.remember(`places ${store.said.vault}`) ?? [];
       const rows = store.findAll(kept.map(([mark]) => mark));
       kept.forEach(([, second, minute], k) => rows[k] !== undefined && minute >= store.left[rows[k]] && store.stay(rows[k], second, minute));
@@ -702,6 +737,7 @@
         ["Add to a playlist …", () => this.addToList(store, rows, at)],
         ...(store.service ? [["Stars …", () => qvideo.askStars(this, store, rows, at)]] : []),
         ...more,
+        ...(one && qvideo.served ? [[ELSEWHERE, () => this.openHere(store, row)]] : []),
         ...(one ? [null, [`About this ${store.said.words.video[0]} …`, () => qvideo.details(this, store, row)]] : []),
         ...(name === undefined ? [] : [[`Go to ${store.names.name[name]}`, this.address(store, { artist: store.names.name[name] })]]),
         ...(day ? [[`Go to ${qvideo.day(day)}`, this.address(store, { day: qvideo.dayAsText(day) })]] : []),

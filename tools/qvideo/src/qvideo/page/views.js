@@ -19,7 +19,7 @@
 
   function artist(page, store, name, count) {
     const { name: names, videos: many } = store.names;
-    return tile(".person", page.address(store, { artist: names[name] }), store.portrait(name), names[name], qvideo.count(count ?? many[name], store.said.words.video));
+    return qvideo.takesPicture(store, name, tile(".person", page.address(store, { artist: names[name] }), store.portrait(name), names[name], qvideo.count(count ?? many[name], store.said.words.video)));
   }
 
   /** A person, a subject, or a tag nobody has said it of yet. */
@@ -200,6 +200,7 @@
           others.has(tag) && make("p.quiet", {}, `Also ${others.get(tag).join(", ")}`),
           make("p.quiet", {}, facts(...videos(store, rows), known.length && [...new Set([known[0].year, known.at(-1).year])].join("–"))),
           kind[tag] === qvideo.NOT_SAID && make("p.quiet", {}, "Is it a person, or something else? Nobody has said it yet. ", page.link(store, { view: "questions" }, "What needs an answer")),
+          store.service && (kind[tag] === qvideo.NOT_SAID ? qvideo.answers(page, store, tag) : make("p.quiet", {}, make("button.link", { type: "button", "data-hold": "part", onclick: ({ currentTarget }) => qvideo.choosePart(page, store, tag, currentTarget) }, person ? "Not a person, or another name …" : "Not a subject, or another name …"))),
           qvideo.elsewheres(store, links.get(tag), title),
           playing(page, store, rows))), grid],
         letters: rows.length > 20 && { kind: "year", all: known.map(({ year, at }) => [String(year), at]), go: (at) => grid.jump(at) },
@@ -213,8 +214,9 @@
       if (!many) return { title, blocks: [heading(title), make("p.nothing", {}, "Nothing now: every tag has its answer, and every video a date.")] };
       const blocks = [heading(title, null, tags.length > 0 && qvideo.count(tags.length, ["tag", "tags"]), undated.length > 0 && `${qvideo.count(undated.length, store.said.words.video)} without a date`)];
       if (tags.length) {
-        blocks.push(make("h2", {}, "Who or what is it?"), make("p.note", {}, "A person, or something else, such as a place or an event? To say it: ", make("code", {}, qvideo.command(store, "tags"))));
-        blocks.push(tiles(page, tags.length, "Who or what is it?", (k) => tagged(page, store, tags[k]), WIDE));
+        blocks.push(make("h2", {}, "Who or what is it?"), make("p.note", {}, "A person, or something else, such as a place or an event? ", store.service ? "The vault keeps the answer, and it counts for every video." : ["To say it: ", make("code", {}, qvideo.command(store, "tags"))]));
+        const one = (k) => (store.service ? make("div", {}, tagged(page, store, tags[k]), qvideo.answers(page, store, tags[k])) : tagged(page, store, tags[k]));
+        blocks.push(tiles(page, tags.length, "Who or what is it?", one, { ...WIDE, beneath: store.service ? 44 : 0 }));
       }
       if (undated.length) {
         blocks.push(make("h2", {}, "Without a date"), make("p.note", {}, "Put the date in front of the name of the file, as far as you know it: ", make("code", {}, "(2004-07-04)"), ", ", make("code", {}, "(2004-07)"), " or ", make("code", {}, "(2004)"), ". Then: ", make("code", {}, qvideo.command(store, "scan"))));
@@ -249,7 +251,7 @@
       const rows = Uint32Array.from([...own, ...guest]); // what is played, wherever one begins
       const years = [...new Set(Array.from(rows, (row) => yearOf(store, row)))].filter(Boolean).sort((a, b) => a - b);
       const genres = qvideo.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
-      const head = make("header.about", {}, store.portrait(name, ".large"), make("div", {},
+      const head = make("header.about", {}, qvideo.withPicture(page, store, name, store.portrait(name, ".large")), make("div", {},
         make("p.quiet", {}, capital(store.said.words.centre[0])), make("h1", {}, title),
         make("p.quiet", {}, facts(...videos(store, rows), years.length && [...new Set([years[0], years.at(-1)])].join("–"))),
         genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.genreLink(store, value)))),

@@ -64,6 +64,30 @@ class Film:
     )  # as FFmpeg names them: what is written in it, without exiftool
 
 
+def media(path: Path) -> str | None:
+    """What a browser calls a video, by its first bytes; None when it is none, by those or by its name."""
+    if path.suffix[1:].lower() not in VIDEO:
+        return None
+    with open(path, "rb") as file:
+        head = file.read(1 << 10)
+    if head[4:8] == b"ftyp":
+        if not _begins_as_a_video(head):
+            return None
+        return "video/quicktime" if head[8:12] == b"qt  " else "video/mp4"
+    if _is_boxed(head):
+        return "video/quicktime"
+    if head.startswith(BEGINNINGS[0]):
+        return "video/webm" if b"webm" in head[:64] else "video/x-matroska"
+    if head.startswith(b"OggS"):
+        return "video/ogg"
+    return "application/octet-stream" if _begins_as_a_video(head) or _is_another(head) else None
+
+
+def _is_another(head: bytes) -> bool:
+    """The first bytes of kinds that no browser plays, and that nobody but a program for videos opens: MPEG, DV, MXF, RealMedia."""
+    return head.startswith((b"\x00\x00\x01\xb3", b"\x1f\x07\x00", b"\x06\x0e\x2b\x34", b".RMF"))
+
+
 def look(path: Path) -> Film | None:
     """What is inside a file; None when it is no video. Raises `Unreadable` when it is called one and is none that can be read."""
     ending = path.suffix[1:].lower()
