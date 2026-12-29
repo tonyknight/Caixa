@@ -183,7 +183,9 @@ def learn(root: Path | str, found_out: Iterable[Any], *, workers: int | None = N
     file of the `picture`. Only of those of whom nothing is known here yet, and who are not said to be somebody else. The sources are not
     asked about them again. Gives back how many it was."""
     some = list(found_out)
-    with Vault.open(root, read_only=True) as vault:  # (mostly there is nothing new, and then nobody has to wait)
+    with Vault.open(
+        root, read_only=True
+    ) as vault:  # (mostly there is nothing new, and then nobody has to wait)
         if not given.new(vault, some):
             return 0
     with Vault.open(root) as vault:
@@ -431,7 +433,9 @@ class Artist:
     picture: str | None  # up to 1,280 pixels
     link: str  # to them, on the page
     pages: tuple[str, ...]  # elsewhere, as `names.yaml` names them
-    key: str = ""  # how the name is compared: who has the same one in another vault, or in qaudio, is called the same
+    key: str = (
+        ""  # how the name is compared: who has the same one in another vault, or in qaudio, is called the same
+    )
 
 
 def artists(root: Path | str) -> list[Artist]:

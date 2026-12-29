@@ -102,3 +102,6 @@ Clean. The pages were looked at in light and dark, wide and narrow. The violet o
 ## Notes
 
 Append-only running log. Each entry dated.
+
+### 2026-12-29
+Commit 7110b98 was made while the new check in tools/qvideo/tests/test_importer.py failed, although the completion report says the importer's tests passed. The check was wrong, not the importer: a video without an artist has none, and its folder is called Unsorted. Put right in the commit after it: test_importer and test_documents 32 passed.

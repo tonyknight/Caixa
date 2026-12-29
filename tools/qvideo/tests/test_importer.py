@@ -154,7 +154,7 @@ def test_a_dry_run_says_the_same_and_writes_nothing(tmp_path: Path, family: Fami
     with_names = {str(one.destination): one.tagged for one in told.of("transferred") if "[" in str(one.destination)}  # fmt: skip
     assert with_names and all(names for names in with_names.values())
     songs = importer.dry_run(tmp_path / "w", family.music, purpose="entertainment", workers=2)
-    assert {one.by for one in songs.of("transferred")} == {
+    assert {one.by or "Unsorted" for one in songs.of("transferred")} == {
         one.place.split("/")[0] for one in made.MUSIC if one.place
     }
     with Vault.create(tmp_path / "v") as vault:

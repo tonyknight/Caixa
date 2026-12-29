@@ -275,7 +275,9 @@ def test_a_look_up_ends_with_how_many_and_where_to_read_why(root: Path, capsys: 
     assert telling.missing([], None) == "Every artist here has a photo and a text."  # type: ignore[arg-type]
 
 
-def test_what_another_program_found_is_not_asked_again(root: Path, known: MadeUp, source: Path) -> None:
+def test_what_another_program_found_is_not_asked_again(
+    root: Path, known: MadeUp, source: Path
+) -> None:
     """`root` stands for the other program: what it found is given to a vault that knows nothing yet."""
     other = root.parent / "other"
     commands.take_in(other, source, purpose="entertainment", look_up=False)
