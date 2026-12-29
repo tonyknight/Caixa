@@ -113,7 +113,7 @@ tests/test_shared_with_qfoto.py fails for files.py since d36abc4: size_in_words 
 
 ## Phase1-QfotoIntegration-b3: qfoto's page can break when qfoto is updated while it is running
 
-- **Status:** scheduled
+- **Status:** fixed
 - **Severity:** medium
 - **Found:** 2026-12-29, Phase1-QfotoIntegration
 - **Fixed by:** Phase1-QfotoIntegration, ticket 20261229-01-qfoto-s-page-can-break-when-qfoto-is-updated

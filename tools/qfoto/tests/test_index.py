@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -205,3 +208,35 @@ def test_an_index_page_qfoto_did_not_write_is_left_alone(tmp_path: Path) -> None
         index.write(library)
         assert (tmp_path / "index.html").read_text("utf-8") == "<p>My own page</p>"
         assert (tmp_path / "qfoto.html").is_file()
+
+
+UPDATED = """
+import sys
+from pathlib import Path
+from qfoto.library import Library
+from qfoto import index
+
+package, root = Path(sys.argv[1]), Path(sys.argv[2])
+page = package / "gallery"  # an update: a script changed, one is new, one is gone, and so is the page itself
+(page / "core.js").write_text("the new one")
+(page / "new.js").write_text("new")
+(page / "query.js").unlink()
+(page / "index.html").write_text("the new page{{scripts}}")
+with Library.create(root) as made:
+    index.write(made)
+"""
+
+
+def test_updated_while_it_runs_it_writes_its_own_page(tmp_path: Path) -> None:
+    """An import runs for hours, and qfoto may be updated meanwhile: all of the page is still of one version."""
+    package = Path(index.__file__).parent
+    copy = shutil.copytree(package, tmp_path / "src" / "qfoto", ignore=shutil.ignore_patterns("__pycache__"))  # fmt: skip
+    root = tmp_path / "Photos"
+    environment = os.environ | {"PYTHONPATH": str(copy.parent)}
+    subprocess.run([sys.executable, "-c", UPDATED, copy, root], check=True, env=environment)
+    app = root / ".qfoto" / "gallery" / "app"
+    mine = {one.name: one.read_bytes() for one in (package / "gallery").iterdir() if one.is_file() and one.name != "index.html"}  # fmt: skip
+    assert {one.name: one.read_bytes() for one in app.iterdir() if one.is_file()} == mine
+    assert (app / "world" / "world.js").is_file()
+    page = (root / "index.html").read_text("utf-8")
+    assert "the new page" not in page and "app/query.js" in page
