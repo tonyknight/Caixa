@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - Phase1QAudio
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-29
 status: complete
 origin_branch: working
 execute_branch: 2026-Istanbul/Phase1QAudio
@@ -44,6 +44,28 @@ The [testing guide](<(2026-12-25) Phase1QAudio Testing guide.md>) leads through 
 - **Opened from the folder,** what was played, heard and left is remembered by that browser alone. The served page has another address, and cannot
   take it over.
 - **The list *To check*** is in the command and on the served page, not on the page opened from the folder, which could not write an answer.
+
+---
+
+## Since then
+
+Closed on 2026-12-29. The maintainer made a vault of more than 700 artists and ran whole look-ups with the real sources, which these results do not repeat.
+What came of it:
+
+- Look-ups work on several artists at once and use all that the sources allow. A list says who has no photo or text, and why. There are more ways to a
+  picture, one can be dropped onto an artist, and an artist without any gets the cover of an album.
+- The first page is a dashboard, the left side says how many there are of everything, and songs are dragged onto playlists.
+- Old radio stands by its artist, then by date and title. A show has its picture from its own files. A scan files earlier episodes so too.
+- `qaudio serve --stop` ends the player from any window. An update while qaudio runs no longer breaks its page.
+
+**Not yet tried by the maintainer, as far as this report knows:** Safari and Firefox, and the file names of real old radio.
+
+The checks on 2026-12-29, in the development container:
+
+| | Passed | Failed |
+| --- | --- | --- |
+| qaudio, Python | 710 | 0 |
+| qaudio's page, in Node and Chromium | 202 | 0 |
 
 ---
 
@@ -203,6 +225,118 @@ The [testing guide](<(2026-12-25) Phase1QAudio Testing guide.md>) leads through 
 - **Errors:** The README named a *Copy link* that the page does not have; its text was corrected. Run with Caixa's tests, one of qaudio's took its helper from a file of the same name of Caixa's; what several tests share is now in files with names of their own.
 - **Verify:** The documents' tests 9 passed: every command, search, link and example. The install script ran in a fresh copy. Page and browser 171 passed. Caixa's whole suite with qaudio's in it: 4,096 passed, 75 skipped, 4 failed, as before this project. mypy clean.
 
+### 20261226-01-look-ups-ask-musicbrainz-less-often-than-it-allows — Look-ups ask MusicBrainz less often than it allows
+
+- **Outcome:** qaudio no longer waits for one answer of MusicBrainz before it asks the next question; still one begins each second. Where three or more have one name, one question tells who is meant. What was found comes onto the page about once a minute while the look-up goes on.
+- **Files:** `tools/qaudio/src/qaudio/lookup/` (`asking.py`, `__init__.py`, `musicbrainz.py`, `who.py`), `cli.py`, `commands.py`, `README.md`, `docs/`, and their tests
+- **Errors:** Several questions that fail together would have made qaudio give MusicBrainz up sooner than before; they now count as one failure. A line that only Python 3.12 reads was found and rewritten.
+- **Verify:** qaudio's whole suite, 610 passed; mypy clean. A whole made-up look-up with 2-second answers, a quarter of the artists sharing a name with four others: 95 minutes for 700 artists before, 40 after. Not tried with the real MusicBrainz.
+
+### 20261227-01-pictures-are-fetched-three-at-a-time-and — Pictures are fetched three at a time, and Wikimedia allows two
+
+- **Outcome:** Wikidata, Wikipedia and Wikimedia Commons are asked one question at a time, all three together, and pictures come two at a time. Being told that it was too much, qaudio waits five seconds and longer. Six pictures have to fail in a row before the rest wait for the next look-up, and one that is refused no longer ends all of them.
+- **Files:** `tools/qaudio/src/qaudio/lookup/asking.py`, `lookup/commons.py`, `tests/test_asking.py`, `tests/test_lookup.py`, the Rules, the Requirements
+- **Errors:** One test of the page depended on how fast the made-up sources answer; it says so itself now.
+- **Verify:** 43 tests of asking, looking up and texts passed, three times; mypy clean. Not tried with the real Wikimedia, whose rules were read through a search only.
+
+### 20261227-02-after-a-look-up-nothing-says-who-is-missing — After a look-up nothing says who is missing something, and why
+
+- **Outcome:** `qaudio lookup --missing` and, with the service, *What's missing* on the page list everyone without a photo or without a text, each once and with one reason, and what can be done about it. A look-up ends with how many there are and where to read why. Another program can ask the same.
+- **Files:** `tools/qaudio/src/qaudio/lookup/missing.py`, `lookup/__init__.py`, `telling.py`, `cli.py`, `commands.py`, `changes.py`, `page/missing.js`, `page/views.js`, `page/page.js`, `page/checking.js`, `page/page.css`, `pages.py`, their tests, the README, the Rules, the document for other programs, the Requirements
+- **Errors:** None that were left.
+- **Verify:** 84 tests of the command, the look-up, the service and the documents, and 18 of the page in a browser passed; mypy clean.
+
+### 20261227-03-more-ways-to-a-picture-of-an-artist — More ways to a picture of an artist
+
+- **Outcome:** Without a picture at Wikidata, the free one of the Wikipedia article is taken, with its credit, and a logo only after that. Who was looked up before and has no picture is asked about once more, without MusicBrainz. An artist without a photo and without an album cover shows the cover of any recording they are on; letters come last.
+- **Files:** `tools/qaudio/src/qaudio/lookup/` (`wikipedia.py`, `wikidata.py`, `texts.py`, `__init__.py`), `cli.py`, `page/store.js`, their tests, the Rules, the Requirements
+- **Errors:** None that were left.
+- **Verify:** 44 tests of looking up, texts, pictures and the command, 8 of the store and 22 of the page in a browser passed; mypy clean. Not tried with the real Wikipedia.
+
+### 20261227-04-add-a-photo-of-an-artist-on-the-page — Add a photo of an artist on the page
+
+- **Outcome:** With the service, a picture file dropped onto an artist or a show, on a tile or on their own page, is their photo at once. A button on the picture and *Photo …* in the menu do the same without a mouse. It is written where one put there by hand would be, and no look-up replaces it. One that is there is replaced only after a question.
+- **Files:** `tools/qaudio/src/qaudio/changes.py`, `describe.py`, `covers.py`, `pages.py`, `page/photo.js`, `page/views.js`, `page/missing.js`, `page/core.js`, `page/page.js`, `page/page.css`, `tests/test_photos.py`, `tests/browser/photo.test.mjs`, `tests/browser/access.test.mjs`, the README, the Rules, the Requirements
+- **Errors:** None that were left.
+- **Verify:** All 634 Python tests of qaudio and all its page tests, 108 in a browser and 71 without one, passed; mypy clean. In a vault of 750 artists and 12,000 songs a photo takes a quarter of a second.
+
+### 20261227-05-an-album-cover-for-artists-who-are-only-on — An album cover for artists who are only on compilations
+
+- **Outcome:** Every artist is looked up. Without an album here, MusicBrainz is asked in one question who recorded songs with up to three of the titles that are here; only the one of that name with these songs is taken. Who is found gets a photo and a text as others do. Who has neither a photo nor an album with a cover here gets the cover of an album of their own, never of a compilation, a soundtrack or a record of others; so do several who are credited together. The page leaves out the covers of compilations. Whoever was not told before is asked about once more. The database has version 2: `cx_name.cover`.
+- **Files:** `tools/qaudio/src/qaudio/lookup/` (`who.py`, `musicbrainz.py`, `matching.py`, `wanted.py`, `pictures.py`, `missing.py`, `__init__.py`), `describe.py`, `covers.py`, `index.py`, `changes.py`, `telling.py`, `schema.py`, `data/schema/2.sql`, `page/store.js`, their tests, the README, the Rules, the Schema, the Requirements
+- **Errors:** A page test of ticket 20261227-02 clicked before the page had noticed that its list was scrolled; it waits for that now.
+- **Verify:** 649 Python tests, 108 of the page in a browser and 71 of its parts passed; mypy clean; compiles with Python 3.11. Not tried with the real MusicBrainz and Cover Art Archive, which cannot be reached from here.
+
+### 20261227-06-how-many-there-are-on-the-left — How many there are, on the left
+
+- **Outcome:** Beside every way in on the left stands how many there are, and beside every playlist how many songs are on it, in an orange label (#e98d3c, dark figures on it) by day and by night. A playlist that keeps itself up to date counts what its search finds now.
+- **Files:** `page/values.js` (`howMany`), `page/lists.js` (`count`), `page/page.js`, `page/page.css`, `tests/browser/side.test.mjs`, the tests that read the left panel, README, Requirements R10.
+- **Errors:** The first name for the labels was taken already by the count of what was heard; found by the page tests. Phase1QAudio-b4 was found and recorded: a playlist whose search cannot be read leaves the Playlists page empty.
+- **Verify:** `side`, `lists`, `browse`, `several`, `shows`, `modes`, `access`, `served`, `missing`, `photo` and `years` tests passed; looked at by day and by night.
+
+### 20261227-07-drag-songs-onto-a-playlist — Drag songs onto a playlist
+
+- **Outcome:** Songs of any list are dragged onto a playlist on the left: the one that is held, or all that are chosen. While they are carried a small label says what they are, the playlist beneath is marked, and there is a place for a new playlist. A playlist that keeps itself up to date takes none; Escape gives up. On its own page a playlist is put in order as before.
+- **Files:** `page/carry.js` (new), `page/rows.js` (`hold`), `page/list.js`, `page/page.js` (`bring`), `page/page.css`, `page/views.js`, `pages.py`, `tests/browser/carry.test.mjs`, README, Rules section 12, Requirements R14.
+- **Errors:** none
+- **Verify:** `carry` (8 tests: one and several, held by a link, refused, given up, a new playlist, within a playlist, from a search of all vaults, many playlists, with the service), `lists`, `queue`, `several`, `served` and `page` tests passed.
+
+### 20261227-08-a-dashboard-on-the-first-page — A dashboard on the first page
+
+- **Outcome:** The first page is a dashboard: the range of years, how often anything was played and what never was, when something was last added, the kinds of files; what was played lately, or can be gone on with; a bar for each year; top artists, albums and genres (shows and stations for spoken word); the songs played most; then what is new, and everyone. All of it leads to what it speaks of.
+- **Files:** `page/dashboard.js` (new), `page/values.js` (`top`, `spread`), `page/views.js`, `page/details.js`, `page/page.css`, `pages.py`, `tests/browser/dashboard.test.mjs`, `tests/page/values.test.mjs`, README, Rules section 13, Requirements R10.
+- **Errors:** The bars took the style of the search bar at first, as they had its name; seen in a screenshot.
+- **Verify:** All of qaudio: 649 Python tests, 124 page tests in a browser and 73 without one passed; mypy and black clean. With 100,000 songs the first page is drawn in 50 ms.
+
+### 20261227-09-a-playlist-whose-search-cannot-be-read-leaves-the — A playlist whose search cannot be read leaves the Playlists page empty
+
+- **Outcome:** A playlist whose search cannot be read has no songs, and says so: on its tile, and on its page with the reason and the file to correct. All other playlists are there as always.
+- **Files:** `page/lists.js` (`wrong`), `page/views.js`, `tests/browser/lists.test.mjs`.
+- **Errors:** None.
+- **Verify:** `node --test tests/browser/lists.test.mjs`: the new test failed before the change and passes after it; all page tests of qaudio passed.
+
+### 20261228-01-orange-numbers-on-the-left-without-a-background — Orange numbers on the left without a background
+
+- **Outcome:** The numbers on the left are bold, in #fa9237, with nothing behind them, by day and by night. On the entry that is chosen the number has the colour of its name, as orange cannot be read on the blue there.
+- **Files:** `page/page.css`, `tests/browser/side.test.mjs`, `tests/browser/access.test.mjs`, Requirements R10.
+- **Errors:** None. By day the orange has a contrast of 1.9 on the light panel, less than the 4.5 that `access.test.mjs` asks for: these numbers alone are excepted there, by day only, as the maintainer chose the colour.
+- **Verify:** `node --test tests/browser/side.test.mjs tests/browser/access.test.mjs`: the new test failed before the change and passes after it; all page tests of qaudio passed; looked at by day and by night, wide and narrow.
+
+### 20261228-02-spoken-word-by-its-artist-with-a-picture-from-its — Spoken word by its artist, with a picture from its files
+
+- **Outcome:** Spoken word is grouped by the artist in its tags, then by date and title, and each show has the picture most of its files have.
+- **Files:** qaudio's reader of tags, filing, covers, look-ups and page; their tests; Rules, Schema, README; D17.
+- **Errors:** Found while looking at a made-up vault: an episode was filed under the year of the album it came in, not its own. Put right here with a test.
+- **Verify:** qaudio: 692 tests, 126 browser tests and 76 page tests pass, and mypy finds nothing. Caixa's audio tests: 74 pass, 1 fails (Phase1-QaudioIntegration-b3, in the backlog).
+
+### 20261229-01-the-page-breaks-when-qaudio-is-updated-while-it — The page breaks when qaudio is updated while it is running
+
+- **Outcome:** qaudio reads the files of its page once, as it starts, so what it writes is of one version even when it is updated meanwhile.
+- **Files:** tools/qaudio: pages.py, about.py, tests/test_index.py
+- **Errors:** None. The new test failed before the change just as reported.
+- **Verify:** qaudio: 693 tests, 126 browser tests and 76 page tests pass, and mypy finds nothing. Caixa's whole suite: 4,292 pass; 4 fail that need OCR tools and failed before.
+
+### 20261229-02-qaudio-serve-stop-ends-the-player-from-any-window — qaudio serve --stop ends the player from any window
+
+- **Outcome:** `qaudio serve --stop` ends all players of this person, or that of one folder, from any window. While it serves, the command keeps a note in the person's own folder (not in the vault), with a key that only they can read; without it a request to stop is refused.
+- **Files:** `running.py`, `serve.py`, `cli.py`, `tests/test_running.py`, `tests/conftest.py`, README, Requirements R16
+- **Errors:** A player started on a folder with a single vault was not found again by that folder; found by trying it, and mended with a test.
+- **Verify:** 8 new tests; `pytest` 710 passed; `mypy` clean; tried with two players at once.
+
+### 20261229-03-a-scan-files-episodes-under-their-artist-also — A scan files episodes under their artist, also those filed before
+
+- **Outcome:** One scan of a spoken word vault moves the episodes that lie in the folder of what was their show into that of their artist, and says how many. Folders that a person named otherwise stay.
+- **Files:** `scan.py`, `tags.py`, `sound.py`, `describe.py`, `naming.py`, `telling.py`, `config.py`, `whole.py`, `remove.py`, `tests/test_scan.py`, README, Rules section 9, Requirements D18
+- **Errors:** None.
+- **Verify:** 9 new tests; `pytest` 710 passed; browser 126 passed; `mypy` clean.
+
+### 20261229-04-a-darker-orange-for-the-numbers-on-the-left-by-day — A darker orange for the numbers on the left by day
+
+- **Outcome:** By day the numbers are #a34c00, 4.8 to 1 against the panel; by night #fa9237 as before.
+- **Files:** `page.css`, `tests/browser/side.test.mjs`, Requirements R10
+- **Errors:** None.
+- **Verify:** `node --test tests/browser/*.test.mjs`: 126 passed; seen in a screenshot.
+
 ---
 
 ## Errors and deviations
@@ -229,12 +363,35 @@ The [testing guide](<(2026-12-25) Phase1QAudio Testing guide.md>) leads through 
 - **20261225-20-the-command-and-the-questions**: An episode's number that stood only in its first file name was lost at a rebuild since ticket 17; found by the whole suite, corrected, with a test of its own. No others open.
 - **20261225-21-every-mode-end-to-end**: Found and corrected: with the queue open, an upright tablet had no room left for the page (the queue lies over it now); Previous and Next could be pressed with nothing playing; letters on half of the coloured tiles, a marked line of a menu, "not" in a search and the queue's title stood out too little.
 - **20261225-22-documentation-the-testing-guide-and-the**: The README named a *Copy link* that the page does not have; its text was corrected. Run with Caixa's tests, one of qaudio's took its helper from a file of the same name of Caixa's; what several tests share is now in files with names of their own.
+- **20261226-01-look-ups-ask-musicbrainz-less-often-than-it-allows**: Several questions that fail together would have made qaudio give MusicBrainz up sooner than before; they now count as one failure. A line that only Python 3.12 reads was found and rewritten.
+- **20261227-01-pictures-are-fetched-three-at-a-time-and**: One test of the page depended on how fast the made-up sources answer; it says so itself now.
+- **20261227-02-after-a-look-up-nothing-says-who-is-missing**: None that were left.
+- **20261227-03-more-ways-to-a-picture-of-an-artist**: None that were left.
+- **20261227-04-add-a-photo-of-an-artist-on-the-page**: None that were left.
+- **20261227-05-an-album-cover-for-artists-who-are-only-on**: A page test of ticket 20261227-02 clicked before the page had noticed that its list was scrolled; it waits for that now.
+- **20261227-06-how-many-there-are-on-the-left**: The first name for the labels was taken already by the count of what was heard; found by the page tests. Phase1QAudio-b4 was found and recorded: a playlist whose search cannot be read leaves the Playlists page empty.
+- **20261227-08-a-dashboard-on-the-first-page**: The bars took the style of the search bar at first, as they had its name; seen in a screenshot.
+- **20261227-09-a-playlist-whose-search-cannot-be-read-leaves-the**: None.
+- **20261228-01-orange-numbers-on-the-left-without-a-background**: None. By day the orange has a contrast of 1.9 on the light panel, less than the 4.5 that `access.test.mjs` asks for: these numbers alone are excepted there, by day only, as the maintainer chose the colour.
+- **20261228-02-spoken-word-by-its-artist-with-a-picture-from-its**: Found while looking at a made-up vault: an episode was filed under the year of the album it came in, not its own. Put right here with a test.
+- **20261229-01-the-page-breaks-when-qaudio-is-updated-while-it**: None. The new test failed before the change just as reported.
+- **20261229-02-qaudio-serve-stop-ends-the-player-from-any-window**: A player started on a folder with a single vault was not found again by that folder; found by trying it, and mended with a test.
+- **20261229-03-a-scan-files-episodes-under-their-artist-also**: None.
+- **20261229-04-a-darker-orange-for-the-numbers-on-the-left-by-day**: None.
 
 ---
 
 ## Bugs found
 
-None in what was there before this project. The four older failures are told above, and left as they are.
+None that was there before this project. The four older failures are told above, and left as they are.
+
+From the bug backlog, all fixed:
+
+- **Phase1QAudio-b1** (fixed, medium): Look-ups ask MusicBrainz less often than it allows — ticket 20261226-01-look-ups-ask-musicbrainz-less-often-than-it-allows
+- **Phase1QAudio-b2** (fixed, medium): Pictures are fetched three at a time, and Wikimedia allows two — ticket 20261227-01-pictures-are-fetched-three-at-a-time-and
+- **Phase1QAudio-b3** (fixed, medium): After a look-up nothing says who is missing something, and why — ticket 20261227-02-after-a-look-up-nothing-says-who-is-missing
+- **Phase1QAudio-b4** (fixed, low): A playlist whose search cannot be read leaves the Playlists page empty — ticket 20261227-09-a-playlist-whose-search-cannot-be-read-leaves-the
+- **Phase1QAudio-b5** (fixed, medium): The page breaks when qaudio is updated while it is running — ticket 20261229-01-the-page-breaks-when-qaudio-is-updated-while-it
 
 ---
 
@@ -400,6 +557,122 @@ problems soonest. What follows is what each ticket promised, to look things up i
 - Try: A testing guide for a real library, Safari and Firefox.
 - Try: The project verify command is run, and the completion report written.
 
+### 20261226-01-look-ups-ask-musicbrainz-less-often-than-it-allows — Look-ups ask MusicBrainz less often than it allows
+
+- Try: MusicBrainz is still asked once a second at most, and its slow answers no longer make that less
+- Try: A short outage of MusicBrainz is waited out as long as before
+- Try: A name that three or more have costs one question for all of them, wherever that tells who it is; the same rule as before decides who it is (D25)
+- Try: What was found comes onto the page while the look-up goes on, at most once a minute, and nothing found meanwhile is lost
+
+### 20261227-01-pictures-are-fetched-three-at-a-time-and — Pictures are fetched three at a time, and Wikimedia allows two
+
+- Try: Pictures come two at a time at most; Wikidata, Wikipedia and Wikimedia Commons are asked one question at a time, all three together
+- Try: Pictures are asked for in a width that Wikimedia serves (1,280)
+- Try: After an answer of 429 without a time to wait, qaudio waits five seconds or more; six pictures in a row have to fail before the rest are left to the next look-up
+- Try: Pictures that are left are fetched by the next look-up, as before
+
+### 20261227-02-after-a-look-up-nothing-says-who-is-missing — After a look-up nothing says who is missing something, and why
+
+- Try: The end of a look-up says how many artists or shows have no photo and how many have no text, and how to see who and why
+- Try: `qaudio lookup --missing <vault>` lists them by reason, with what can be done
+- Try: With the service, the page has the same list, *What's missing*, with their pictures as elsewhere; photos and texts apart
+- Try: Every artist or show on the page without a photo of their own is in the list once, with one true reason
+
+### 20261227-03-more-ways-to-a-picture-of-an-artist — More ways to a picture of an artist
+
+- Try: Without a picture at Wikidata, the one of the Wikipedia article is taken when it is free, at Wikimedia Commons and has a licence, with its credit
+- Try: Artists and shows that were looked up before and have no picture are asked about once more by the next look-up, without asking MusicBrainz again
+- Try: An artist without a photo and without an album cover of their own shows the cover of any song they are on, in lists, on their page and in the search; letters only without any
+
+### 20261227-04-add-a-photo-of-an-artist-on-the-page — Add a photo of an artist on the page
+
+- Try: A picture file dropped onto an artist's tile, or onto the picture on their page, becomes their photo at once; the menu and a button do the same without a mouse
+- Try: It is written where a photo put there by hand belongs, `artist.jpg` in their folder, else `.qaudio/about/<Name>.jpg`, and no look-up ever replaces it
+- Try: A photo that is there already is replaced only after a question
+- Try: What is no picture, or is too large, is refused with a plain reason, and nothing is changed
+- Try: The same for shows
+
+### 20261227-05-an-album-cover-for-artists-who-are-only-on — An album cover for artists who are only on compilations
+
+- Try: No artist shows the cover of a compilation: not one of the vault's albums of many artists, and not one that was looked up
+- Try: An artist without a photo and without an album cover here shows the cover of an album of their own that one of their songs here is on, as MusicBrainz and the Cover Art Archive know it
+- Try: Every artist is looked up. Without an album here, the titles of their songs here tell who they are, and only when that is sure; then they get their photo and text too, and a photo goes before a cover
+- Try: Several artists who are credited together get the cover, and no photo or text of one of them
+- Try: Who was not told before is asked about once more by the next look-up, without `--again`; nothing is asked twice after that
+- Try: A cover that stands for an artist is no photo: they stay in *What's missing*, with a true reason
+
+### 20261227-06-how-many-there-are-on-the-left — How many there are, on the left
+
+- Try: Beside artists, albums, songs, genres, decades, years and playlists (shows, years, episodes, stations, playlists for spoken word) stands how many there are, in orange, by day and by night, and easy to read in both
+- Try: Beside every playlist stands how many of its songs are here; one that keeps itself up to date counts what its search finds now
+- Try: The number follows when songs are added to a playlist or taken off it, and when a playlist is made or deleted
+- Try: A long name of a playlist is cut, and its number is not; a screen reader says the name and the number
+
+### 20261227-07-drag-songs-onto-a-playlist — Drag songs onto a playlist
+
+- Try: A song of any list is dragged onto a playlist on the left and is on it then; when several are chosen and one of them is dragged, all of them go
+- Try: While songs are dragged, a small label says what is carried, and the playlist beneath the pointer is marked; one that keeps itself up to date takes none, and looks so
+- Try: While songs are dragged there is a place for a new playlist on the left, also when there is none yet; dropped there, only its name is asked for
+- Try: Let go anywhere else, or Escape: nothing happens. A drag never plays, chooses a link or marks text
+- Try: On a playlist's own page, dragging within the list still changes the order, and onto another playlist on the left adds to that
+- Try: It works from the folder and with the service, and in a library also from a search of all vaults; the menu stays for keys and touch
+
+### 20261227-08-a-dashboard-on-the-first-page — A dashboard on the first page
+
+- Try: The first page says the range of years, the decade with the most, how often anything was played (when that is known) and when something was last added
+- Try: A chart has a bar for each year with how many songs are of it; pointing at a bar tells the year and the number, a click leads there, and each decade beneath is a link
+- Try: Top artists, by plays when these are known, else by songs; the songs that were played most, when that is known; and top genres. For spoken word: shows, episodes, stations
+- Try: What was played lately (for spoken word, what was begun) stands right beneath the figures, what is new and all artists stay on the page, at its end
+- Try: It reads well by day, by night, on a narrow window, with keys and with a screen reader, and is there at once with 100,000 songs
+
+### 20261227-09-a-playlist-whose-search-cannot-be-read-leaves-the — A playlist whose search cannot be read leaves the Playlists page empty
+
+- Try: The Playlists page shows all playlists, and that one says that its search cannot be read
+- Try: Its own page opens and says what is wrong with the search, and in which file to correct it
+- Try: A search for `playlist:` with its name finds nothing, and fails no more
+
+### 20261228-01-orange-numbers-on-the-left-without-a-background — Orange numbers on the left without a background
+
+- Try: The numbers on the left are bold, in #fa9237, with nothing behind them, by day and by night
+- Try: On the entry that is chosen, whose background is blue, the number has the colour of its name, as orange cannot be read there
+
+### 20261228-02-spoken-word-by-its-artist-with-a-picture-from-its — Spoken word by its artist, with a picture from its files
+
+- Try: In a vault for spoken word the show is the artist's name, before the album's artist, the show's own tag and the album.
+- Try: Names that say nothing (Old Time Radio, OTR, Various Artists, Unknown Artist) are passed over.
+- Try: A file without any such tag belongs to the show in its own name, else to the one its folder is called after.
+- Try: Episodes stand by show, date and title; those without a date come last.
+- Try: A file lies in the folder of its own year, whatever year the album has that it came in.
+- Try: Each show has the picture that most of its files have, and so have its episodes without one. A `show.jpg` goes first.
+- Try: No picture is fetched for a show whose files have one.
+- Try: A scan reads the files of a spoken word vault again once. Those of a music vault are not read again.
+
+### 20261229-01-the-page-breaks-when-qaudio-is-updated-while-it — The page breaks when qaudio is updated while it is running
+
+- Try: When qaudio's files are replaced while it runs, all of the page it writes is of the version that runs: scripts, styles, `index.html` and the templates.
+- Try: The page is otherwise the same, byte for byte, and an earlier version's files are still removed.
+
+### 20261229-02-qaudio-serve-stop-ends-the-player-from-any-window — qaudio serve --stop ends the player from any window
+
+- Try: `qaudio serve --stop` ends every player this person has running, from any window, and says which; with a folder, only that folder's.
+- Try: It waits until the player is gone, so that it can be started again at once.
+- Try: Nobody else can end it: a page on the web cannot, nor another person on the same computer.
+- Try: Nothing is written into the vault for it. A note left by a player that crashed is removed.
+- Try: With nothing running, it says so; a player of an earlier qaudio is named, and how it is ended.
+
+### 20261229-03-a-scan-files-episodes-under-their-artist-also — A scan files episodes under their artist, also those filed before
+
+- Try: One scan moves the episodes of a spoken word vault that was filed by albums into folders named after their artist.
+- Try: An episode whose artist was corrected follows it.
+- Try: A folder that a person named otherwise, a file they put there since the last scan, music, and a folder used where it lies stay as they are; so does everything with `file_unsorted: false`.
+- Try: The show's picture goes along when all went to one show; what qaudio itself wrote about the old name goes; what else a person put there stays; empty folders go.
+- Try: The scan says how many it moved, and a second scan does nothing.
+
+### 20261229-04-a-darker-orange-for-the-numbers-on-the-left-by-day — A darker orange for the numbers on the left by day
+
+- Try: By day the numbers on the left are a darker orange of the same hue, with a contrast of at least 4.5 to 1 against the panel.
+- Try: By night they are #fa9237 as before.
+
 ---
 
 ## Backlog
@@ -418,5 +691,3 @@ Not at all:
 - Recognizing an unknown song by its sound.
 - Reading another program's private database. A file that a program writes for others, such as Apple Music's export, is
   read.
-
-
