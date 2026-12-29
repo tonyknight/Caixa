@@ -4,7 +4,7 @@
 (function (root) {
   "use strict";
   const qvideo = (root.qvideo = root.qvideo || {});
-  const { make } = qvideo;
+  const { make, icon } = qvideo;
 
   const YEARS = ["year", "years"];
   const WIDE = { wide: true, least: 220 };
@@ -66,6 +66,13 @@
     const ways = [...first, ["-added", "Lately added"], ...(plays ? [["-plays", "Most watched"]] : []), ...(stars ? [["-stars", "Most stars"]] : []), ["-length", "Longest"]];
     return make("nav.orders", { "aria-label": "Order" }, ways.map(([sort, name]) => make("a", { href: page.address(store, { ...state, vault: undefined, sort }), "aria-current": (state.sort ?? "") === sort && "true", "data-hold": `by ${sort}` }, name)));
   };
+
+  /** Buttons that play all of something. */
+  const playing = (page, store, rows) => {
+    const button = (name, label, act) => make(`button.button.${name}`, { type: "button", onclick: act }, icon(name), label);
+    return make("div.actions", {}, button("play", "Play", () => page.play(store, rows, undefined, false)), button("shuffle", "Shuffle", () => page.play(store, rows, undefined, true)), others(page, store, rows));
+  };
+  const others = (page, store, rows, more) => make("button.round", { type: "button", "aria-label": "More", title: "More", "aria-haspopup": "menu", onclick: (event) => page.menuFor(store, rows, event.currentTarget, more) }, icon("more"));
 
   /** The videos an address asks for. */
   const asksFor = (store, state) => (state.q ? store.search.find(qvideo.query.parse(state.q)) : store.order);
@@ -142,9 +149,21 @@
     artist(page, store, state) {
       const name = store.named(state.artist);
       if (name < 0) return nothing(page, store, `“${state.artist}” is not here.`);
-      const rows = store.byName.of(name);
       const title = store.names.name[name];
-      return { title, blocks: [heading(title, "Artist", ...(videos(store, rows) || [])), new qvideo.Grid(page, store, rows, { name: title, within: "artist" })] };
+      const [own, guest] = qvideo.worksOf(store, name);
+      const rows = Uint32Array.from([...own, ...guest]); // what is played, wherever one begins
+      const years = [...new Set(Array.from(rows, (row) => yearOf(store, row)))].filter(Boolean).sort((a, b) => a - b);
+      const genres = qvideo.among(store, rows, "genre").sort((a, b) => b.count - a.count).slice(0, 4);
+      const head = make("header.about", {}, store.portrait(name, ".large"), make("div", {},
+        make("p.quiet", {}, capital(store.said.words.centre[0])), make("h1", {}, title),
+        make("p.quiet", {}, facts(...videos(store, rows), years.length && [...new Set([years[0], years.at(-1)])].join("–"))),
+        genres.length > 0 && make("p.quiet", {}, page.commas(genres.map(({ value }) => page.genreLink(store, value)))),
+        playing(page, store, rows)));
+      const some = (name, these, from, within) => these.length > 0 && new qvideo.Grid(page, store, these, { name, all: rows, from, within, headings: byYears(store, these) });
+      return {
+        title,
+        blocks: [head, some("Videos", own, 0, "artist"), ...(guest.length ? [make("h2", {}, own.length ? "As a guest" : "Guest on"), some("As a guest", guest, own.length)] : [])].filter(Boolean),
+      };
     },
 
     /** A year: its days, one beneath another. */
@@ -186,10 +205,13 @@
     video(page, store, state) {
       const row = store.find(state.video);
       if (row < 0) return nothing(page, store, "This video is not here.");
-      const [name, more] = qvideo.said(store, row);
+      const [name] = qvideo.said(store, row);
       const rows = qvideo.company(store, row);
-      const beside = store.byDay ? (store.date[row] ? `More of ${qvideo.day(store.date[row])}` : "More without a date") : "More by them";
-      return { title: name, watched: row, blocks: [heading(name, null, more), ...(rows.length > 1 ? [make("h2", {}, beside), new qvideo.Grid(page, store, rows, { name: beside, within: store.byDay ? "day" : "artist" })] : [])] };
+      const day = store.date[row];
+      const [artist] = store.byDay ? [] : store.who(row, "artist");
+      const beside = store.byDay ? (day ? `More of ${qvideo.day(day)}` : "More without a date") : `More by ${store.names.name[artist]}`;
+      const top = make("header.top.watched", {}, make("div", {}, make("h1", {}, name), make("p.quiet", {}, facts(...known(page, store, row)))), others(page, store, [row]));
+      return { title: name, watched: row, blocks: [top, ...(rows.length > 1 ? [make("h2", {}, beside), new qvideo.Grid(page, store, rows, { name: beside, within: store.byDay ? "day" : "artist" })] : [])] };
     },
   };
 
@@ -208,10 +230,42 @@
     return ["Search", null];
   }
 
+  /** What is known of a video, each with a link to what shares it. */
+  function known(page, store, row) {
+    const [day, clock, note] = [store.date[row], qvideo.clock(store.time[row]), store.notes.get(row)];
+    const year = Math.floor(day / 10000);
+    const some = (all) => all.length > 0 && page.commas(all);
+    if (store.byDay) return [some(store.tagsOf(row).map((tag) => page.tagLink(store, tag))), day > 0 && page.link(store, day % 100 ? { day: qvideo.dayAsText(day) } : { year }, qvideo.day(day)), clock];
+    const guests = store.who(row, "guest");
+    return [
+      some(store.who(row, "artist").map((name) => page.artistLink(store, name))), guests.length > 0 && ["with ", ...some(guests.map((name) => page.artistLink(store, name)))],
+      year > 0 && make("a", { href: page.asks(store, "year", String(year)) }, String(year)), note, some(store.genres.list[store.genre[row]].map((genre) => page.genreLink(store, genre))),
+    ];
+  }
+
+  /** Years above the videos of someone who has many of each; `rows` are in the order of the years. */
+  function byYears(store, rows) {
+    const all = headings(rows, (row) => yearOf(store, row), (year, many) => ({ title: String(year || "Without a year"), said: qvideo.count(many, store.said.words.video) }));
+    return all.length > 1 && rows.length / all.length >= 3 ? all : [];
+  }
+
+  /** The videos of an artist, and those they are a guest on, both by year and title; those without a year last. */
+  qvideo.worksOf = (store, name) => {
+    const [own, guest] = [[], []];
+    for (const row of store.byName.of(name)) (store.who(row, "artist").includes(name) ? own : guest).push(row);
+    const key = (row) => [yearOf(store, row) || 9999, store.text(row)];
+    return [own, guest].map((rows) => {
+      const keys = new Map(rows.map((row) => [row, key(row)]));
+      return Uint32Array.from(rows.sort((a, b) => keys.get(a)[0] - keys.get(b)[0] || (keys.get(a)[1] < keys.get(b)[1] ? -1 : 1)));
+    });
+  };
+
   /** What goes with a video, and it itself: all of its day, or of its artist. */
   qvideo.company = (store, row) => {
     if (store.byDay) return store.between(store.date[row], store.date[row]);
-    return store.centre[row] < 0 ? Uint32Array.of(row) : store.byName.of(store.centre[row]);
+    if (store.centre[row] < 0) return Uint32Array.of(row);
+    const [own, guest] = qvideo.worksOf(store, store.centre[row]);
+    return Uint32Array.from([...own, ...guest]);
   };
 
   /** 20040704 as `2004-07-04`, as far as it is known. */

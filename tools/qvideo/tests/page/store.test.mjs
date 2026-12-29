@@ -25,6 +25,14 @@ test("entertainment: by artist, then by year, then by title", () => {
   assert.equal(store.named("Nobody"), -1);
 });
 
+test("where a long video goes on is known until it was watched to its end", () => {
+  const store = storeOf([{ title: "Tape", artist: "Ana", length: 4000 }]);
+  store.stay(0, 1200, 77);
+  assert.deepEqual([store.place[0], store.left[0], store.told.has("place")], [1200, 77, true]);
+  store.stay(0, 0, 90);
+  assert.deepEqual([store.place[0], store.left[0]], [0, 0]);
+});
+
 test("home videos: by day, then by time", () => {
   const store = storeOf(
     [

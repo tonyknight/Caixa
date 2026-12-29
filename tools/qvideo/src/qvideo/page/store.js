@@ -183,6 +183,13 @@
       }
     }
 
+    /** It is to go on at this second, the next time; 0: from its beginning. `minute`: when that was, minutes since 2000. */
+    stay(row, second, minute) {
+      this.place[row] = second;
+      this.left[row] = second ? minute : 0;
+      this.told.add("place").add("left");
+    }
+
     /** All pieces are in: put them in order, and find what belongs together. */
     finish() {
       const { count, names, tags } = this;

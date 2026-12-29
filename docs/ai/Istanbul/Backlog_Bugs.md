@@ -119,3 +119,12 @@ tests/test_shared_with_qfoto.py fails for files.py since d36abc4: size_in_words 
 - **Fixed by:** Phase1-QfotoIntegration, ticket 20261229-01-qfoto-s-page-can-break-when-qfoto-is-updated
 
 The same fault as Phase1QAudio-b5, in tools/qfoto/src/qfoto/index.py (_write_page, _copy). The list of scripts in index.html comes from the program in memory (SCRIPTS), and the scripts beside it are copied from the disk. When qfoto is updated during a long import, the page it writes at the end can lack a new script that the others need. Found on 2026-12-29 by reading the code while the backlog was reviewed; not seen happen. Nothing in the library would be lost, and a scan with the new qfoto would make the page whole again. Suggested fix: the same as for Phase1QAudio-b5, in both tools at once.
+
+## QVideo-b1: qaudio: the queue is too narrow on a telephone
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-29, QVideo
+- **Fixed by:**
+
+Found while the same panel was made for qvideo. Below 760 pixels qaudio's queue should fill the screen; it is only as wide as its text (84 of 360 pixels in Chromium), because justify-self: end from the rule for 999 pixels still applies to it. In tools/qaudio/src/qaudio/page/page.css add justify-self: stretch to .coming in the rule for 760 pixels, as qvideo has it.

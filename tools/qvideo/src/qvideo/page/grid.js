@@ -10,12 +10,12 @@
 
   class Grid {
     /** `rows`: the videos of `store`. `headings`: `[{ at, title, address, said }]`, `at` the place in `rows` each stands above, in order.
-     * `within`: what they have in common, which is not said beneath each: "artist", "day". `all`: more than is shown, when
-     * `rows` are only the first of them: these are played. `lines`: how many lines there may be. */
-    constructor(page, store, rows, { name, headings = [], within, least = 220, all = rows, lines = Infinity } = {}) {
-      Object.assign(this, { page, store, rows, headings, within, least, all, most: lines });
+     * `within`: what they have in common, which is not said beneath each: "artist", "day". `all`: more than is shown, of which
+     * `rows` begin at the place `from`: these are played. `lines`: how many lines there may be. */
+    constructor(page, store, rows, { name, headings = [], within, least = 220, all = rows, from = 0, lines = Infinity } = {}) {
+      Object.assign(this, { page, store, rows, headings, within, least, all, from, most: lines });
       this.drawn = new Map(); // a line -> its element, without a gap between them
-      this.element = make("div.grid", { role: "group", "aria-label": name, onclick: (event) => this.clicked(event), onpointermove: (event) => this.pointed(event), onpointerleave: () => this.away() });
+      this.element = make("div.grid", { role: "group", "aria-label": name, onclick: (event) => this.clicked(event), oncontextmenu: (event) => this.asked(event, { x: event.clientX, y: event.clientY }), onpointermove: (event) => this.pointed(event), onpointerleave: () => this.away() });
     }
 
     /** How many stand in a line, and where each line begins: anew when the page has another width. */
@@ -105,7 +105,7 @@
     /** The pointer is over a still: the pictures of its strip, one after another from left to right. */
     pointed({ target, clientX, pointerType }) {
       const still = pointerType === "mouse" && target.closest(".clip .with");
-      const row = still && this.rows[Number(still.parentElement.dataset.at)];
+      const row = still && this.rows[Number(still.closest(".clip").dataset.at)];
       const strip = still && this.store.still(row, "strip");
       if (this.strip?.parentElement !== still) this.away();
       if (!strip) return;
@@ -123,9 +123,20 @@
 
     clicked(event) {
       const clip = event.target.closest(".clip");
+      const button = event.target.closest(".asks");
+      if (button) return this.asked(event, button);
       if (!clip || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // (the browser opens it in a new tab, or window)
       event.preventDefault();
-      this.page.play(this.store, this.all, Number(clip.dataset.at));
+      this.page.play(this.store, this.all, this.from + Number(clip.dataset.at));
+    }
+
+    /** What can be done with a video, beside it. */
+    asked(event, at) {
+      const clip = event.target.closest(".clip");
+      if (!clip) return;
+      event.preventDefault();
+      const k = Number(clip.dataset.at);
+      this.page.menuFor(this.store, [this.rows[k]], at, { play: () => this.page.play(this.store, this.all, this.from + k) });
     }
   }
 
@@ -136,12 +147,21 @@
     return strip;
   };
 
+  /** How far one came in a video that goes on where it was left. */
+  function far(store, row) {
+    if (!store.place[row]) return null;
+    const line = make("span.far", {}, make("span"));
+    line.style.setProperty("--at", Math.min(1, store.place[row] / store.length[row]));
+    return line;
+  }
+
   /** One video as a still, with how long it is, its name, and what else is known. `at`: its place in its list. */
   qvideo.clip = (page, store, row, { within, at } = {}) => {
     const [name, more] = qvideo.said(store, row, within);
-    const link = make("a.clip", { href: page.address(store, { video: store.mark(row) }), title: name, "data-at": at }, make("span.with", {}, qvideo.picture(store.still(row), name, ".wide"), make("span.long", {}, qvideo.time(store.length[row]))), make("span.name", {}, name), make("span.more", {}, more));
-    link.classList.toggle("playing", page.isCurrent(store, row));
-    return link;
+    const link = make("a", { href: page.address(store, { video: store.mark(row) }), title: name }, make("span.with", {}, qvideo.picture(store.still(row), name, ".wide"), far(store, row), make("span.long", {}, qvideo.time(store.length[row]))), make("span.name", {}, name), make("span.more", {}, more));
+    const clip = make("div.clip", { "data-at": at }, link, make("button.round.asks", { type: "button", tabindex: "-1", "aria-label": `More: ${name}`, title: "More", "aria-haspopup": "menu" }, qvideo.icon("more")));
+    clip.classList.toggle("playing", page.isCurrent(store, row));
+    return clip;
   };
 
   /** What stands beneath a still: its name, and the rest, without what all in the list have in common. */
