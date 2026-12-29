@@ -90,6 +90,9 @@ def test_the_vaults_come_and_go_with_their_import(
     )
     card = after.split('<span class="k">Audio</span>', 1)[1].split("</a>", 1)[0]
     assert card.count('<span class="ov-audio" style="height:') == 16
+    # The years at the top begin with its oldest song.
+    top = after.split('class="ov-totals"', 1)[1].split('class="ov-bars"', 1)[0]
+    assert re.search(rf"\b{min(songs.years[0], radio.years[0])}–\d{{4}}\b", top), top  # type: ignore[index]
     # And it is in the timeline, in its own colour, beside the messages.
     assert audio_part.search(drawn.findall(after)[0]) and not audio_part.search(before)
     assert '<i class="ov-audio"></i>Audio' in after and '<i class="ov-messages"></i>Messages' in after

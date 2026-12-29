@@ -93,7 +93,8 @@ qaudio does the audio work and Caixa calls it, as it calls qfoto.
 - **D15. The left bar** gets a group **Audio** with an entry for each vault and how many songs or episodes it has. Each leads to that
   vault in the player (`Audio/index.html#vault=Music`).
 - **D16. The dashboard** gets one card for all audio, whatever the vaults hold: how much there is of it, how long it plays, how much
-  room it takes, and a graph of its years. *Across the years* has it too, as one source with a colour of its own. Its dates are those
+  room it takes, and a graph of its years. *Across the years* has it too, as one source with a colour of its own, and
+  the number of years at the top counts it. Its dates are those
   that qaudio files by: when a song first came out, when an episode was on the air. (Changed by the maintainer on 2026-12-28; before,
   each vault had a card without a graph, and audio was not in the timeline.)
 - **D17. The find box finds artists, albums and songs,** and shows and episodes, from the folder too. Its index is already in pieces by
