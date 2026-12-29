@@ -39,8 +39,7 @@ from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
-from caixa import apple_intelligence, audio, contacts, photos, requirements, session_log, settings, summaries, translation, undo, video
-from caixa.audio import player as audio_player
+from caixa import apple_intelligence, audio, contacts, photos, requirements, session_log, settings, summaries, translation, undo
 from caixa.audio.upkeep import LOOK_UP
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Asks, Cancelled, Collector, PeopleAware, Progress
@@ -62,10 +61,11 @@ from caixa.mail import write as mail_write
 from caixa.identities.names import PHOTOS
 from caixa.photos import people as people_in_photos
 from caixa.state import State
-from caixa.vaults.kinds import KINDS
+from caixa.vaults import player as vault_player
+from caixa.vaults.kinds import FOLDERS, KINDS
 
 if TYPE_CHECKING:
-    from qaudio.commands import Page, Player
+    from qaudio.commands import Page
 
 PathLike = Union[str, Path]
 TEXT_LIMIT = 2_000_000  # the largest text file `browse.file` includes in full
@@ -314,7 +314,7 @@ class Service:
         self._finished: dict[int, threading.Event] = {}
         self._lock = threading.Lock()
         self._albums = threading.Lock()  # one change of the photos' albums at a time
-        self._player: Optional["Player"] = None  # qaudio's side of the player, once it is asked for
+        self._players = vault_player.Players(self.read_only)  # the tools' side of the vaults' pages
         self._previews: dict[str, threading.Event] = {}  # previews being watched, by token
         if box is not None:
             self.box_open(str(box))
@@ -661,10 +661,9 @@ class Service:
             raise ServiceError("outside_roots", "That part of the box belongs to Caixa itself.")
         if photos.is_private(parts):
             raise ServiceError("outside_roots", "That part of the photo library is qfoto's own.")
-        if audio.is_private(parts):
-            raise ServiceError("outside_roots", "That part of the vault is qaudio's own.")
-        if video.is_private(parts):
-            raise ServiceError("outside_roots", "That part of the vault is qvideo's own.")
+        for kind in KINDS.values():
+            if kind.is_private(parts):
+                raise ServiceError("outside_roots", f"That part of the vault is {kind.tool}'s own.")
         if not wanted.exists():
             raise ServiceError("not_found", f"'{relative}' is not in the box.")
         return wanted
@@ -692,8 +691,8 @@ class Service:
         info = file.stat()
         mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
         inside = file.relative_to(self._require_box().root.resolve()).parts
-        if inside[0] == audio.FOLDER and len(inside) > 2:  # (computers name the types of audio each in their way)
-            mime = audio_player.media_type(file) or mime
+        if inside[0] in FOLDERS and len(inside) > 2:  # (computers name the types of audio and video each in their way)
+            mime = vault_player.media_type(file, inside[0]) or mime
         return {
             "path": file.relative_to(self._require_box().root.resolve()).as_posix(),
             "name": file.name,
@@ -719,22 +718,34 @@ class Service:
         return {"status": status, "answer": said}
 
     def player_page(self, file: Path, address: str) -> Optional["Page"]:
-        """The page of the audio player, when `file` is that, for a box that is served at `address`."""
-        return None if self.box is None else audio_player.page(self._players(), self.box, file, address)
-
-    def _players(self) -> Optional["Player"]:
+        """The page of vaults of audio or video, when `file` is that, for a box that is served at `address`."""
+        if self.box is None:
+            return None
         with self._lock:
-            if self._player is None:
-                self._player = audio_player.make(self.read_only)
-            return self._player
+            return self._players.page(self.box, file, address)
+
+    def vault_change(self, kind: str, vault: str, body: bytes) -> dict[str, Any]:
+        """What the page of a vault asks to be kept, for the server: with a status, and what the page is told."""
+        return self.audio_change(vault, body) if kind == audio.SLUG else self.video_change(vault, body)
 
     @method("audio.change", write=True)
     def audio_change(self, vault: str, asked: Any) -> dict[str, Any]:
         """Keep what a person did in the player, in this vault: stars, plays, playlists, photos and notes, and who
         is meant. qaudio does it (D21). Gives what the player is to be answered with: a status, and what it says."""
-        requirements.check("keep what you do in the player", ["qaudio"])
+        return self._change_vault("audio", vault, asked)
+
+    @method("video.change")
+    def video_change(self, vault: str, asked: Any) -> dict[str, Any]:
+        """Keep what a person did on the page of the videos, in this vault: stars, plays, playlists, notes, and who and
+        what is in them. qvideo does it (Istanbul/QVideo, D38), and refuses it when this is read-only: all but opening a
+        video in this computer's own player, which changes nothing."""
+        return self._change_vault("video", vault, asked)
+
+    def _change_vault(self, name: str, vault: str, asked: Any) -> dict[str, Any]:
+        kind = KINDS[name]
+        requirements.check("keep what you do on the page", [kind.tool])
         body = asked if isinstance(asked, bytes) else json.dumps(asked).encode("utf-8")
-        status, said = audio_player.change(self._players(), self._require_box(), vault, body)
+        status, said = self._players.change(kind, self._require_box(), vault, body)
         return {"status": status, "answer": said}
 
     @method("audio.scan", write=True)

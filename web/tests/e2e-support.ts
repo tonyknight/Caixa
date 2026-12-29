@@ -106,8 +106,25 @@ export function buildAudio(into: string): string {
     'from audio_family import build',
     'from qaudio import commands',
     "made, vaults = build(Path(sys.argv[1]) / 'from'), Path(sys.argv[1]) / 'vaults'",
-    "commands.take_in(vaults / 'Songs', made.music, look_up=False)",
+    "commands.take_in(vaults / 'Songs', made.music, purpose='entertainment', look_up=False)",
     "commands.take_in(vaults / 'Old Time Radio', made.radio, purpose='spoken', look_up=False)",
+  ].join('\n')
+  execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' })
+  return join(into, 'vaults')
+}
+
+/** Two qvideo vaults of made-up videos (`tools/qvideo/tests/video_family.py`), `Music Videos` and `Home Videos`, in a new
+ * folder. Nobody is asked about the people in them, who do not exist. */
+export function buildVideo(into: string): string {
+  const code = [
+    'import sys',
+    "sys.path.insert(0, 'tools/qvideo/tests')",
+    'from pathlib import Path',
+    'from video_family import build',
+    'from qvideo import commands',
+    "made, vaults = build(Path(sys.argv[1]) / 'from'), Path(sys.argv[1]) / 'vaults'",
+    "commands.take_in(vaults / 'Music Videos', made.music, purpose='entertainment', look_up=False)",
+    "commands.take_in(vaults / 'Home Videos', made.home, purpose='home')",
   ].join('\n')
   execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' })
   return join(into, 'vaults')
