@@ -15,6 +15,13 @@ from qaudio.vault import FOLDER, Vault
 
 VERSION = 1  # of the form of what the pages read
 SCRIPTS = "address query store search values sort people rows carry list tiles dashboard letters menu columns suggest box asking lists queue coming player speech bar keys about checking photo missing details views library service exact reading".split()  # core before them, page after
+# The page's own files, read as qaudio starts: it may be updated while a long look-up runs, and what a running qaudio
+# writes has to be of one version.
+FILES = {
+    one.name: one.read_bytes()
+    for one in (resources.files("qaudio") / "page").iterdir()
+    if one.is_file() and not one.name.startswith(".")
+}
 
 
 def call(data: Any) -> str:
@@ -70,15 +77,14 @@ def page(root: Path) -> Path | None:
 
 
 def _write(root: Path, name: str, said: dict[str, str]) -> int:
-    source = resources.files("qaudio") / "page"
-    written = _copy(source, root / FOLDER / "page" / "app")
+    written = _copy(root / FOLDER / "page" / "app")
     scripts = "\n".join(
         f'<script src=".qaudio/page/app/{one}.js"></script>' for one in ("core", *SCRIPTS, "page")
     )
     path = root / "index.html"
     if path.exists() and not _ours(path):
         path = root / "qaudio.html"  # someone's own page keeps its name
-    text = _filled((source / name).read_text("utf-8"), {**said, "scripts": scripts})
+    text = _filled(FILES[name].decode("utf-8"), {**said, "scripts": scripts})
     return written + write_text(path, text)
 
 
@@ -92,17 +98,10 @@ def _ours(path: Path) -> bool:
     return 'name="generator" content="qaudio"' in path.read_text("utf-8", "replace")
 
 
-def _copy(source: Any, folder: Path) -> int:
-    written, kept = 0, set()
-    for item in source.iterdir():
-        if item.name.endswith(".html") or item.name.startswith("."):
-            continue
-        kept.add(item.name)
-        if item.is_dir():
-            written += _copy(item, folder / item.name)
-        else:
-            written += write_bytes(folder / item.name, item.read_bytes())
-    for old in folder.iterdir() if folder.is_dir() else ():
-        if old.name not in kept:  # an earlier qaudio's
+def _copy(folder: Path) -> int:
+    app = {name: content for name, content in FILES.items() if not name.endswith(".html")}
+    written = sum(write_bytes(folder / name, content) for name, content in app.items())
+    for old in folder.iterdir():
+        if old.name not in app:  # an earlier qaudio's
             shutil.rmtree(old) if old.is_dir() else old.unlink()
     return written

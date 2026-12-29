@@ -77,10 +77,10 @@ Seen once, in a full run of the tests on a busy computer: test_the_progress_pane
 
 ## Phase1QAudio-b5: The page breaks when qaudio is updated while it is running
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** medium
 - **Found:** 2026-12-27, Phase1QAudio
-- **Fixed by:**
+- **Fixed by:** Phase1QAudio, ticket 20261229-01-the-page-breaks-when-qaudio-is-updated-while-it
 
 qaudio, pages.py. A look-up can run for hours. When qaudio is updated meanwhile (git pull in an editable install), the program in memory goes on writing the page: the list of scripts in index.html is the old one, from memory, while the scripts beside it are copied from the disk and are the new ones. A new script that the others need is then not in the page. Seen: 'qaudio.dashboard is not a function' on the first page, where everyone's pictures are; with an older one still running, 'qaudio.takesPhoto is not a function' on Artists too. To see it: start a look-up with 0861716, put the src of f7e1bd2 in its place while it runs, let it end, open index.html. Nothing in the vault is lost; a scan with the new qaudio makes the page whole again. Expected: a running qaudio writes a page whose parts belong together, whatever happens to its files on the disk.
 
@@ -104,18 +104,18 @@ Reported by the maintainer on 2026-12-28, and the cause of Phase1-QaudioIntegrat
 
 ## Phase1-QaudioIntegration-b3: qfoto's files.py and qaudio's are no longer the same
 
-- **Status:** open
+- **Status:** scheduled
 - **Severity:** low
 - **Found:** 2026-12-28, Phase1-QaudioIntegration
-- **Fixed by:**
+- **Fixed by:** Phase1-QaudioIntegration, ticket 20261229-01-qfoto-s-files-py-and-qaudio-s-are-no-longer-the
 
 tests/test_shared_with_qfoto.py fails for files.py since d36abc4: size_in_words was added to qfoto's copy only. Nothing in either tool works wrongly; the test keeps the two copies alike. Suggested fix: the same function in qaudio's files.py, or files.py taken out of SAME. Found in the whole suite run for 20261228-03.
 
 ## Phase1-QfotoIntegration-b3: qfoto's page can break when qfoto is updated while it is running
 
-- **Status:** open
+- **Status:** scheduled
 - **Severity:** medium
 - **Found:** 2026-12-29, Phase1-QfotoIntegration
-- **Fixed by:**
+- **Fixed by:** Phase1-QfotoIntegration, ticket 20261229-01-qfoto-s-page-can-break-when-qfoto-is-updated
 
 The same fault as Phase1QAudio-b5, in tools/qfoto/src/qfoto/index.py (_write_page, _copy). The list of scripts in index.html comes from the program in memory (SCRIPTS), and the scripts beside it are copied from the disk. When qfoto is updated during a long import, the page it writes at the end can lack a new script that the others need. Found on 2026-12-29 by reading the code while the backlog was reviewed; not seen happen. Nothing in the library would be lost, and a scan with the new qfoto would make the page whole again. Suggested fix: the same as for Phase1QAudio-b5, in both tools at once.

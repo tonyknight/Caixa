@@ -138,13 +138,19 @@ def as_html(text: str) -> str:
     return said
 
 
+# qaudio's own templates, read as it starts, as the page's files are (`pages.py`).
+TEMPLATES = {
+    one.name: one.read_text("utf-8")
+    for one in (resources.files("qaudio") / "data" / FOLDER).iterdir()
+    if one.name.endswith((".md", ".html"))
+}
+
+
 def shown(kind: str, own: Path) -> str:
     """The HTML template: that of a vault, when it has one of its own, else qaudio's; without what it says of itself."""
     path = own / FOLDER / f"{kind}.html"
-    content = (
-        path if path.is_file() else resources.files("qaudio") / "data" / FOLDER / f"{kind}.html"
-    )
-    return re.sub(r"<!--.*?-->\s*", "", content.read_text("utf-8"), flags=re.DOTALL).strip()
+    content = path.read_text("utf-8") if path.is_file() else TEMPLATES[f"{kind}.html"]
+    return re.sub(r"<!--.*?-->\s*", "", content, flags=re.DOTALL).strip()
 
 
 # --- Templates -------------------------------------------------------------------------------------------
@@ -164,7 +170,7 @@ def template(kind: str, own: Path | None = None) -> Template:
     if path and path.is_file():
         content = path.read_text("utf-8").replace("\r\n", "\n")
     else:
-        content = (resources.files("qaudio") / "data" / FOLDER / f"{kind}.md").read_text("utf-8")
+        content = TEMPLATES[f"{kind}.md"]
     head = HEAD.match(content)
     body = content[head.end() :] if head else content
     title = TITLE.match(body)
