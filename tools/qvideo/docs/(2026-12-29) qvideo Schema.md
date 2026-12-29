@@ -389,9 +389,10 @@ else is kept in `cx_value_conflict`. How a name is read is in the Rules, section
 | `cx_year` | worked out from `cx_date` |
 | `container`, `picture_kind`, `sound_kind`, `length_seconds`, `width`, `height`, `frame_rate`, `bit_rate` | FFmpeg's reader |
 
-An XMP file beside a video says the same things, and is asked before the file itself.
+An XMP file beside a video says the same things, and is asked before the file itself. In `source_tag` its tags have `beside: ` in front.
+Without exiftool, which only home videos need, FFmpeg reads artist, title, date and genre of a music video.
 
-**Never read:** the name and account of the person who bought a video (`apID`, `ownr`, `atID`, `cnID` and the like).
+**Never read,** as only the tags above are asked for: the name and account of the person who bought a video (`apID`, `ownr`, `atID`, `cnID` and the like).
 
 ## 6. The files beside the database
 

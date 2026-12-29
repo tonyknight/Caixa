@@ -143,7 +143,7 @@ MUSIC = [
          gives={"artists": ["Marta Quill"], "title": "Low Tide", "date": "1978"}, place="Marta Quill/Marta Quill - Low Tide (1978).mp4"),
     Made("Marta Quill – Undertow [2012].webm", "av1", 6,
          gives={"artists": ["Marta Quill"], "title": "Undertow", "date": "2012"}, place="Marta Quill/Marta Quill – Undertow [2012].webm"),
-    Made("[Marta Quill] [Amber].mkv", "avc-mp3", 7, plays="no",
+    Made("[Marta Quill] [Amber].mkv", "avc-mp3", 7, plays="some",
          gives={"artists": ["Marta Quill"], "title": "Amber"}, place="Marta Quill/[Marta Quill] [Amber].mkv"),
     Made("[Marta Quill] [Slow Train] [1991].webm", "vp9", 8,
          gives={"artists": ["Marta Quill"], "title": "Slow Train", "date": "1991"}, place="Marta Quill/[Marta Quill] [Slow Train] [1991].webm"),
