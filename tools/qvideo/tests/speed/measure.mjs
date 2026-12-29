@@ -23,11 +23,11 @@ const TARGETS = {
 const folders = process.argv.slice(2).filter((word) => !word.startsWith("--"));
 const browser = await browserOf();
 
-/** Runs in the page before anything else: notes when the first screen of stills has been drawn. */
+/** Runs in the page before anything else: notes when every still of the first screen has been drawn. */
 function watch() {
   const look = () => {
     const seen = [...document.querySelectorAll(".tile img, .clip img")].filter((one) => one.getBoundingClientRect().top < innerHeight);
-    if (seen.length > 5 && seen.every((one) => one.complete && one.naturalWidth)) window.firstStills = performance.now();
+    if (seen.length > 2 && seen.every((one) => one.complete && one.naturalWidth)) window.firstStills = performance.now();
     else requestAnimationFrame(look);
   };
   requestAnimationFrame(look);

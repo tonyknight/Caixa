@@ -20,7 +20,8 @@
     for (const [number, piece] of listening) store.addListening(place.get(number), await piece);
     store.finish();
     store.search = new qvideo.Search(store);
-    store.search.prepare();
+    store.suggestions = new qvideo.Suggestions(store.search);
+    store.search.prepare(store.suggestions.work);
     whole();
   };
 

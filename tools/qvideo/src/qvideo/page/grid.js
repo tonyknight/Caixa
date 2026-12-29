@@ -15,7 +15,7 @@
     constructor(page, store, rows, { name, headings = [], within, least = 220, all = rows, lines = Infinity } = {}) {
       Object.assign(this, { page, store, rows, headings, within, least, all, most: lines });
       this.drawn = new Map(); // a line -> its element, without a gap between them
-      this.element = make("div.grid", { role: "group", "aria-label": name, onclick: (event) => this.clicked(event) });
+      this.element = make("div.grid", { role: "group", "aria-label": name, onclick: (event) => this.clicked(event), onpointermove: (event) => this.pointed(event), onpointerleave: () => this.away() });
     }
 
     /** How many stand in a line, and where each line begins: anew when the page has another width. */
@@ -102,6 +102,25 @@
       for (const one of this.element.querySelectorAll(".clip")) one.classList.toggle("playing", this.page.isCurrent(this.store, this.rows[Number(one.dataset.at)]));
     }
 
+    /** The pointer is over a still: the pictures of its strip, one after another from left to right. */
+    pointed({ target, clientX, pointerType }) {
+      const still = pointerType === "mouse" && target.closest(".clip .with");
+      const row = still && this.rows[Number(still.parentElement.dataset.at)];
+      const strip = still && this.store.still(row, "strip");
+      if (this.strip?.parentElement !== still) this.away();
+      if (!strip) return;
+      const { left, width } = still.getBoundingClientRect();
+      const many = this.store.pictures[row] - 1;
+      const k = Math.max(0, Math.min(many - 1, Math.floor(((clientX - left) / width) * many)));
+      this.strip ??= still.insertBefore(qvideo.strip(strip, many), still.lastChild);
+      this.strip.style.setProperty("--at", k);
+    }
+
+    away() {
+      this.strip?.remove();
+      this.strip = undefined;
+    }
+
     clicked(event) {
       const clip = event.target.closest(".clip");
       if (!clip || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // (the browser opens it in a new tab, or window)
@@ -109,6 +128,13 @@
       this.page.play(this.store, this.all, Number(clip.dataset.at));
     }
   }
+
+  /** The pictures of a strip in one frame: `--at` says which of them is seen. */
+  qvideo.strip = (address, many) => {
+    const strip = make("span.strip", { "aria-hidden": "true" }, make("img", { src: address, alt: "" }), make("i"));
+    strip.style.setProperty("--many", many);
+    return strip;
+  };
 
   /** One video as a still, with how long it is, its name, and what else is known. `at`: its place in its list. */
   qvideo.clip = (page, store, row, { within, at } = {}) => {

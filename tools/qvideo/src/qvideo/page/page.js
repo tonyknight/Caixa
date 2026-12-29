@@ -27,11 +27,18 @@
       });
       this.screen = new qvideo.Screen(this);
       this.steps = 0; // pages one can go back
+      this.everywhere = new qvideo.Everywhere(stores);
+      this.jumps = new qvideo.Letters();
+      this.box = new qvideo.Box({
+        search: (q, everywhere) => this.go(everywhere ? null : this.store, { ...(this.state.view && { view: this.state.view, sort: this.state.sort }), q }),
+        take: (one) => this.take(one),
+        picture: (one) => this.pictureOf(one),
+      });
       this.shown = make("div.shown");
       this.middle = make("main.middle", { tabindex: "-1" }, this.screen.element, this.shown);
       this.notes = make("div.notes", { role: "status" });
       this.side = this.sideOf();
-      document.body.append(make("div.page", {}, this.side, this.middle), this.notes);
+      document.body.append(make("div.page", {}, this.side, make("header.bar", {}, this.box.element), this.middle, this.jumps.element), this.notes);
       this.middle.addEventListener("scroll", () => this.scrolled(), { passive: true });
       new ResizeObserver(() => this.place()).observe(this.middle);
       root.addEventListener("hashchange", () => {
@@ -50,7 +57,9 @@
     /** What stands on the left: the views of the vault. */
     sideOf() {
       const [store] = this.stores;
-      const views = qvideo.offered(store.said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, make("span.text", {}, name))));
+      this.labels = new Map(); // a view -> where it says how many there are
+      const many = (view) => this.labels.set(view, make("span.many", { hidden: true })).get(view);
+      const views = qvideo.offered(store.said).map(([view, name]) => make("li", {}, make("a.entry", { href: this.address(store, view === "home" ? {} : { view }), "data-view": view }, make("span.text", {}, name), many(view))));
       return make("nav.side", { "aria-label": "The vault" }, make("p.vault", {}, store.said.title), make("ul", {}, views));
     }
 
@@ -59,6 +68,7 @@
       return (store.opening ??= qvideo.read(store, {
         first: () => this.follow(true),
         whole: () => {
+          this.count(store);
           this.follow(true);
           root.dispatchEvent(new Event("qvideo ready"));
         },
@@ -71,6 +81,14 @@
 
     async begin() {
       await this.open(this.store);
+    }
+
+    /** How many there are of what each view shows, on the left. */
+    count(store) {
+      for (const [view, many] of Object.entries(qvideo.howMany(store))) {
+        const label = this.labels.get(view);
+        if (label) [label.textContent, label.hidden] = [qvideo.number(many), false];
+      }
     }
 
     // --- what is shown ---
@@ -86,6 +104,26 @@
       if (!instead) return (root.location.hash = address);
       root.history.replaceState(root.history.state, "", address);
       return this.follow();
+    }
+
+    /** The address of what shares a value: a genre, a year. */
+    asks(store, field, value) {
+      return this.address(store, { q: qvideo.query.write([qvideo.query.pair(field, value)]) });
+    }
+
+    /** Something was chosen while searching: open it, or play it. */
+    take({ store = this.store, name, tag, list, row }) {
+      if (list !== undefined) return this.go(store, { playlist: list });
+      if (name !== undefined) return this.go(store, { artist: store.names.name[name] });
+      if (tag !== undefined) return this.go(store, { q: qvideo.query.write([qvideo.query.pair("tag", store.tags.name[tag])]) });
+      const rows = qvideo.company(store, row);
+      return this.play(store, rows, rows.indexOf(row));
+    }
+
+    pictureOf({ store = this.store, name, tag, row }) {
+      if (name !== undefined) return store.portrait(name, ".round-one");
+      if (tag !== undefined) return qvideo.picture(store.picture(store.tags.stands.get(tag)), store.tags.name[tag]);
+      return row !== undefined && qvideo.picture(store.still(row), store.title(row));
     }
 
     /** What an address shows. */
@@ -108,11 +146,14 @@
       if (!again) this.places.set(this.shows, this.top ?? 0);
       this.shows = address;
       this.state = state;
+      this.box.show(state.q);
+      this.box.suggestions = this.store ? this.store.suggestions : this.everywhere;
       const held = this.shown.contains(document.activeElement) && document.activeElement.dataset.hold;
       const view = this.view(state);
       this.blocks = view.blocks.filter((block) => block.place);
       this.watch(view.watched);
       this.shown.replaceChildren(...view.blocks.map((block) => block.element ?? block));
+      this.jumps.show(view.letters); // (before anything is measured: they take some of the width)
       this.title = view.title;
       this.name();
       this.markSide();

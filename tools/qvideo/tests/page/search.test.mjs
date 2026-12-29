@@ -38,6 +38,12 @@ test("a word, wherever it is", () => {
   assert.equal(seek("lake"), "The boat"); // a tag
 });
 
+test("titles are found where an artist has several of one year, which are sorted by them", () => {
+  const some = finds(storeOf([{ title: "Salt", artist: "Ana", date: 1981 }, { title: "Night Ferry", artist: "Ana", date: 1981 }]));
+  assert.equal(some("ferry"), "Night Ferry");
+  assert.equal(some("title:salt"), "Salt");
+});
+
 test("all of the parts, not, and either", () => {
   assert.equal(find("paper -salt"), "Night Ferry");
   assert.equal(find("genre:folk,jazz"), "Night Ferry; Two Rivers");

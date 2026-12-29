@@ -1,11 +1,13 @@
 // What stands in the middle. Each view is made from the address, and says its title, and its blocks: elements, and tiles
-// and stills that draw what is seen.
+// and stills that draw what is seen; and the letters to jump along. A query, `q`, narrows any view that stands on the left:
+// `#view=artists&q=genre:Jazz`. By itself it is a page of everything it finds.
 (function (root) {
   "use strict";
   const qvideo = (root.qvideo = root.qvideo || {});
   const { make } = qvideo;
 
   const YEARS = ["year", "years"];
+  const WIDE = { wide: true, least: 220 };
   const capital = (word) => word[0].toUpperCase() + word.slice(1);
   /** `3 years · 41 videos · 2 h 12 min` */
   const facts = (...said) => said.filter(Boolean).flatMap((one, k) => (k ? [" · ", one] : [one]));
@@ -15,15 +17,22 @@
   const tile = (kind, address, picture, name, more) => make(`a.tile${kind}`, { href: address }, picture, make("span.name", {}, name), make("span.more", {}, more));
   const yearOf = (store, row) => Math.floor(store.date[row] / 10000);
 
-  function artist(page, store, name) {
+  function artist(page, store, name, count) {
     const { name: names, videos: many } = store.names;
-    return tile(".person", page.address(store, { artist: names[name] }), store.portrait(name), names[name], qvideo.count(many[name], store.said.words.video));
+    return tile(".person", page.address(store, { artist: names[name] }), store.portrait(name), names[name], qvideo.count(count ?? many[name], store.said.words.video));
   }
 
   /** A year, with a picture made of up to four stills. */
-  function year(page, store, [one, count, stills]) {
-    const picture = stills.length < 4 ? qvideo.picture(store.picture(stills[0]), String(one || "?"), ".wide") : make("span.picture.wide.mosaic", {}, stills.map((still) => make("img", { src: store.picture(still), alt: "", loading: "lazy", decoding: "async" })));
-    return tile("", page.address(store, one ? { year: one } : { view: "undated" }), picture, one ? String(one) : "Without a date", qvideo.count(count, store.said.words.video));
+  function year(page, store, [one, count, stills], q) {
+    const address = q ? { q: `${q} ${one ? `year:${one}` : "missing:year"}` } : one ? { year: one } : { view: "undated" };
+    return tile("", page.address(store, address), mosaic(store, stills, String(one || "?")), one ? String(one) : "Without a date", qvideo.count(count, store.said.words.video));
+  }
+
+  /** Years or decades with up to four stills of each. `of(row)`: that of a video, as `named` says it of one of them. */
+  function stilled(store, rows, found, of, named = ({ value }) => Number(value)) {
+    const place = new Map(found.map((one, k) => [named(one), k]));
+    const stills = qvideo.stillsOf(store, found.length, rows, (row, put) => store.date[row] >= 10000 && put(place.get(of(row))));
+    return found.map((one, k) => ({ ...one, stills: stills[k] }));
   }
 
   /** Headings for rows that are in order: one wherever `of(row)` is another. */
@@ -39,30 +48,95 @@
     return found.map(({ at, now }, k) => ({ at, ...about(now, (found[k + 1]?.at ?? rows.length) - at) }));
   }
 
+  /** One line of tiles or stills beneath a heading, and a link to all of them where there are more. */
+  function line(page, title, count, address, draw, looks, many = count) {
+    const all = address && make("a.all", { href: address, "aria-label": `All ${title.toLowerCase()}` }, `All ${qvideo.number(many)}`);
+    return [make("h2.with", {}, title, all), tiles(page, count, title, draw, { lines: 1, all, ...looks })];
+  }
+  const shelf = (page, store, title, rows) => (rows.length ? [make("h2", {}, title), new qvideo.Grid(page, store, rows, { name: title, lines: 1 })] : []);
+
+  /** Something with a picture made of up to four stills. */
+  const mosaic = (store, stills, name) =>
+    stills.length < 4 ? qvideo.picture(store.picture(stills[0]), name, ".wide") : make("span.picture.wide.mosaic", {}, stills.map((still) => make("img", { src: store.picture(still), alt: "", loading: "lazy", decoding: "async" })));
+
+  /** Links that say how a view is sorted. */
+  const orders = (page, store, state) => {
+    const [plays, stars] = [store.told.has("plays"), store.told.has("stars")];
+    const first = store.byDay ? [["", "By day"], ["-date", "Latest first"]] : [["", "By artist"], ["title", "By title"], ["-year", "Newest first"], ["year", "Oldest first"]];
+    const ways = [...first, ["-added", "Lately added"], ...(plays ? [["-plays", "Most watched"]] : []), ...(stars ? [["-stars", "Most stars"]] : []), ["-length", "Longest"]];
+    return make("nav.orders", { "aria-label": "Order" }, ways.map(([sort, name]) => make("a", { href: page.address(store, { ...state, vault: undefined, sort }), "aria-current": (state.sort ?? "") === sort && "true", "data-hold": `by ${sort}` }, name)));
+  };
+
+  /** The videos an address asks for. */
+  const asksFor = (store, state) => (state.q ? store.search.find(qvideo.query.parse(state.q)) : store.order);
+
+  /** Videos in the order that is asked for, how they are sorted above them, and the letters to jump along. */
+  function sorted(page, store, all, state, name) {
+    const rows = qvideo.sort.sorted(store, all, state.sort);
+    const grid = new qvideo.Grid(page, store, rows, { name });
+    const of = qvideo.sort.letterOf(store, rows, state.sort);
+    return { blocks: [...(rows.length > 1 ? [orders(page, store, state)] : []), grid], letters: of && { count: rows.length, of, go: (k) => grid.jump(k) } };
+  }
+
   const nothing = (page, store, text) => ({ title: text, blocks: [make("div.nothing", {}, make("p", {}, text), make("a.button", { href: page.address(store, {}) }, "Show everything"))] });
 
   const views = {
+    /** The first page: what there is, what one goes on with or watched lately, what is new, and everyone. At home the last
+     * years come before the rest, as a line. */
     home(page, store) {
-      const everyone = store.byDay ? views.years(page, store) : views.artists(page, store);
+      const everyone = store.byDay ? views.years(page, store, {}) : views.artists(page, store, {});
       const { count, seconds, words } = store.said;
-      return { title: "", blocks: [heading(store.said.title, null, qvideo.count(count, words.video), qvideo.long(seconds)), make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
+      const top = heading(store.said.title, null, !store.byDay && store.names && qvideo.count(store.artists().length, words.centre), qvideo.count(count, words.video), qvideo.long(seconds));
+      const [figures, rest] = qvideo.dashboard(page, store);
+      const [begun, lately, most, fresh] = store.whole ? [qvideo.begun(store), qvideo.lately(store), qvideo.most(store, 20), qvideo.arrived(store)] : [[], [], [], []];
+      const [before, after] = [[...shelf(page, store, "Go on", begun), ...shelf(page, store, "Watched lately", lately)], [...rest, ...(most.length >= 5 ? shelf(page, store, "Watched most", most) : []), ...shelf(page, store, "New", fresh)]];
+      if (store.byDay && store.whole) {
+        const all = store.said.years.toReversed();
+        return { title: "", blocks: [top, ...figures, ...before, ...line(page, "Years", all.length, page.address(store, { view: "years" }), (k) => year(page, store, all[k]), WIDE, all.filter(([one]) => one).length), ...after] };
+      }
+      return { ...everyone, title: "", blocks: [top, ...figures, ...before, ...after, make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
     },
 
-    artists(page, store) {
-      const all = store.artists();
-      return { title: "Artists", blocks: [heading("Artists", null, qvideo.count(all.length, store.said.words.centre)), tiles(page, all.length, "Artists", (k) => artist(page, store, all[k]))] };
+    artists(page, store, state) {
+      const found = state.q ? qvideo.among(store, asksFor(store, state), "artist") : Array.from(store.artists(), (place) => ({ place }));
+      const all = tiles(page, found.length, "Artists", (k) => artist(page, store, found[k].place, found[k].count));
+      return {
+        title: "Artists", blocks: [heading("Artists", null, qvideo.count(found.length, store.said.words.centre)), all],
+        letters: { count: found.length, of: (k) => qvideo.sort.letter(store.names.sort[found[k].place]), go: (k) => all.jump(k) },
+      };
     },
 
-    /** The years, the last first. */
-    years(page, store) {
-      const all = store.said.years.toReversed();
-      return { title: "Years", blocks: [heading("Years", null, qvideo.count(all.filter(([one]) => one).length, YEARS)), tiles(page, all.length, "Years", (k) => year(page, store, all[k]), { wide: true, least: 220 })] };
+    /** The years, the last first; those a query finds. */
+    years(page, store, state) {
+      const some = state.q && asksFor(store, state);
+      const found = some && qvideo.among(store, some, "year").reverse();
+      const all = found ? stilled(store, some, found, (row) => yearOf(store, row)).map((one) => [Number(one.value), one.count, one.stills]) : store.said.years.toReversed();
+      return { title: "Years", blocks: [heading("Years", null, qvideo.count(all.filter(([one]) => one).length, YEARS)), tiles(page, all.length, "Years", (k) => year(page, store, all[k], state.q), WIDE)] };
     },
 
-    videos(page, store) {
-      const rows = store.order;
+    videos(page, store, state) {
+      const rows = asksFor(store, state);
       const title = capital(store.said.words.video[1]);
-      return { title, blocks: [heading(title, null, ...(videos(store, rows) || [])), new qvideo.Grid(page, store, rows, { name: title })] };
+      const { blocks, letters } = sorted(page, store, rows, state, title);
+      return { title, blocks: [heading(title, null, ...(videos(store, rows) || ["Nothing was found."])), ...blocks], letters };
+    },
+
+    genres(page, store, state) {
+      const rows = asksFor(store, state);
+      const found = qvideo.among(store, rows, "genre");
+      const place = new Map(found.map(({ value }, k) => [value, k]));
+      const sets = store.genres.list.map((some) => some.map((genre) => place.get(genre)).filter((one) => one !== undefined));
+      const stills = qvideo.stillsOf(store, found.length, rows, (row, put) => sets[store.genre[row]].forEach(put));
+      const all = tiles(page, found.length, "Genres", (k) => tile("", page.asks(store, "genre", found[k].value), mosaic(store, stills[k], found[k].value), found[k].value, qvideo.count(found[k].count, store.said.words.video)), WIDE);
+      const none = make("p.nothing", {}, "No video here says its genre.");
+      return { title: "Genres", blocks: [heading("Genres", null, found.length > 0 && qvideo.count(found.length, ["genre", "genres"])), found.length ? all : none], letters: { count: found.length, of: (k) => qvideo.sort.letter(found[k].value), go: (k) => all.jump(k) } };
+    },
+
+    decades(page, store, state) {
+      const rows = asksFor(store, state);
+      const all = stilled(store, rows, qvideo.decades(qvideo.among(store, rows, "year")).reverse(), (row) => Math.floor(yearOf(store, row) / 10) * 10, ({ years }) => years[0]);
+      const draw = (k) => tile("", page.asks(store, "year", all[k].years.join("..")), mosaic(store, all[k].stills, all[k].value), all[k].value, qvideo.count(all[k].count, store.said.words.video));
+      return { title: "Decades", blocks: [heading("Decades", null, qvideo.count(all.length, ["decade", "decades"])), tiles(page, all.length, "Decades", draw, WIDE)] };
     },
 
     artist(page, store, state) {
@@ -95,10 +169,17 @@
       return { title: "Without a date", blocks: [heading("Without a date", null, ...(videos(store, rows) || [])), new qvideo.Grid(page, store, rows, { name: "Without a date" })] };
     },
 
-    /** Everything a query finds. */
+    /** Everything a query finds: who, and the videos. */
     found(page, store, state) {
-      const rows = store.search.find(qvideo.query.parse(state.q));
-      return { title: state.q, blocks: [heading(state.q, "Search", ...(videos(store, rows) || ["Nothing was found."])), new qvideo.Grid(page, store, rows, { name: "What was found" })] };
+      const rows = asksFor(store, state);
+      const [title, kind] = asked(store, qvideo.query.parse(state.q));
+      const top = heading(title, kind, ...(videos(store, rows) || ["Nothing was found."]));
+      if (!rows.length) return { title, blocks: [top] };
+      const most = (field) => qvideo.among(store, rows, field).sort((one, other) => other.count - one.count);
+      const who = store.byDay ? [] : most("artist");
+      const everyone = who.length > 1 ? line(page, "Artists", who.length, page.address(store, { view: "artists", q: state.q }), (k) => artist(page, store, who[k].place, who[k].count)) : [];
+      const { blocks, letters } = sorted(page, store, rows, state, "What was found");
+      return { title, blocks: [top, ...everyone, ...(everyone.length ? [make("h2", {}, capital(store.said.words.video[1]))] : []), ...blocks], letters };
     },
 
     /** One video, beneath the screen on which it is watched: what it is, and what goes with it. */
@@ -111,6 +192,21 @@
       return { title: name, watched: row, blocks: [heading(name, null, more), ...(rows.length > 1 ? [make("h2", {}, beside), new qvideo.Grid(page, store, rows, { name: beside, within: store.byDay ? "day" : "artist" })] : [])] };
     },
   };
+
+  /** What a query asks for, in words: its title, and the kind of thing it is. */
+  function asked(store, parts) {
+    const [{ field, values, not }] = parts;
+    if (field === null && !parts.some((part) => part.field || part.not)) return [`“${parts.flatMap((part) => part.values).join(" ")}”`, "Search"];
+    if (parts.length > 1 || not || values.length > 1) return ["Search", null];
+    const [value] = values;
+    const [, from, to] = /^(\d{3}0)\.\.(\d{3}9)$/.exec(value) ?? [];
+    if (field === "year" && from && Number(to) === Number(from) + 9) return [`${from}s`, "Decade"];
+    if (field === "year" && /^\d+$/.test(value)) return [value, "Year"];
+    if (field === "genre") return [store.genres.list.flat().find((one) => qvideo.key(one) === qvideo.key(value)) ?? value, "Genre"];
+    if (field === "artist") return [store.names.name[store.named(value)] ?? value, "Artist"];
+    if (field === "with" || field === "tag") return [store.tags.name[store.tagNamed(value)] ?? value, field === "with" ? "With" : "Tag"];
+    return ["Search", null];
+  }
 
   /** What goes with a video, and it itself: all of its day, or of its artist. */
   qvideo.company = (store, row) => {
@@ -129,8 +225,8 @@
 
   /** What an address shows of a vault. */
   qvideo.view = (page, store, state) => {
-    const kind = ["video", "artist", "day", "year"].find((one) => state[one]) ?? (state.q ? "found" : views[state.view] ? state.view : "home");
-    if (!store.whole && !["home", "artists", "years"].includes(kind)) return page.waiting();
+    const kind = ["video", "artist", "day", "year"].find((one) => state[one]) ?? (views[state.view] ? state.view : state.q ? "found" : "home");
+    if (!store.whole && (state.q || !["home", "artists", "years"].includes(kind))) return page.waiting();
     try {
       return views[kind](page, store, state);
     } catch (error) {

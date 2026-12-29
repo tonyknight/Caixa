@@ -279,9 +279,9 @@
       return this.byDay && this.date[row] ? [qvideo.day(this.date[row]), qvideo.clock(this.time[row])].filter(Boolean).join(", ") : this.stem(row);
     }
 
-    /** What it is searched by, and sorted by when titles are sorted. */
+    /** What it is searched by, and sorted by when titles are sorted. (`texts` stay whole: they are searched so.) */
     text(row) {
-      return this.line(this.texts, row);
+      return this.line((this.parted ??= [...this.texts]), row);
     }
 
     file(row) {
