@@ -362,7 +362,7 @@ else is kept in `cx_value_conflict`. How a name is read is in the Rules, section
 | Value | From |
 |---|---|
 | `artist`, `guest` | the file's name, `ItemList:Artist`, `Matroska:Artist`, `Keys:Artist`, the folder it came from |
-| `cx_title` | the file's name when it has an artist too, `ItemList:Title`, `Matroska:Title`, `Keys:Title`, the file's name as it is |
+| `cx_title` | the file's name when it has the form of the Rules, section 4, `ItemList:Title`, `Matroska:Title`, `Keys:Title`, the file's name as it is |
 | `cx_note` | the file's name |
 | `cx_date` | the file's name, `ItemList:ContentCreateDate`, `Matroska:DateReleased`, `Keys:Year` |
 | `genre` | `ItemList:Genre`, `Matroska:Genre`, `Keys:Genre` |

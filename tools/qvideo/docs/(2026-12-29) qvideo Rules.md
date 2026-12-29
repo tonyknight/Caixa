@@ -81,14 +81,17 @@ A video's fingerprint is the SHA-256 of its film: the bytes of its picture and s
 `[Artist] [Title] [Year]` is the form. This is how it, and what comes near it, is read:
 
 - **Brackets:** when a name begins with `[`, the first bracket is the artist and the second the title, whatever is in it: `[Rui Prado] [1999] [2004]` is the video
-  *1999*. Of those that follow, the first with four digits from 1890 to next year is the year, and every other is a note: `[Live]`.
+  *1999*. Of those that follow, the first with four digits from 1890 to next year is the year, and every other is a note: `[Live]`. A whole date,
+  `[1981-05-02]`, counts like a year. What stands outside before the second square bracket is the title: `[Artist] Title [1981]`.
 - **A dash:** without brackets, `Artist - Title`, with a space on both sides of `-`, `–` or `—`. A year in brackets or parentheses at the end is the year, and any other
   bracket at the end a note.
-- **Numbers in front** (`03 `, `03. `) are left out.
+- **Numbers in front** are left out when they are those of a track: before a bracket, with a zero (`03 `), with a point (`3. `), or before a dash and another (`3 - Artist - Title`).
+  `50 Cents - Title` keeps its number. An artist who is only a number needs brackets: `[311] [Down]`.
+- **In a name without a space,** `_` stands for one.
 - What only says that nothing is known is no artist: `Unknown Artist`, `Various Artists`.
 - **When the name has no artist,** what is written in the file counts; then the name of the nearest folder it came from, unless that is a year, a decade, or a word such as
-  `Videos`, `Movies`, `Downloads`, `Music Videos`, `Unsorted`. The folder that was brought does not count itself.
-- **When the name has no title,** what is written in the file counts, then the file's name as it is.
+  `Videos`, `Movies`, `Downloads`, `Music Videos`, `Unsorted`, `Rock`: then the one above it. The folder that was brought does not count itself.
+- **When the name has no title,** what is written in the file counts, then the file's name as it is, but for a year in brackets at its end: `Low Tide (1978)`.
 - **The year is never taken from the date of the file.**
 
 | Name | Artist | Title | Year | Note |
@@ -104,11 +107,15 @@ A video's fingerprint is the SHA-256 of its film: the bytes of its picture and s
 
 - **The date** stands at the beginning, with or without parentheses or brackets: `(2004-07-04)`, `2004-07-04`, `(2004-07)`, `(1994)`. A year alone is a date only in
   parentheses or brackets, and only from 1890 to next year. Of an impossible day the month is kept, and of an impossible month the year.
-- **The time** follows the date: `18-30-05`, `18.30.05`, `18-30`.
+- **When none stands there,** the first one elsewhere counts, when it stands in brackets, or is a whole day: `Summer at the lake (1994)`.
+- **What phones and programs write** is read as well: `VID_20230506_141000`, `WhatsApp Video 2023-05-06 at 14.10.00`.
+- **The time** follows the date: `18-30-05`, `18.30.05`, `18-30`, also in the same bracket or in one of its own.
 - **A tag** is what stands in square brackets or in parentheses, wherever it is. A comma divides two: `[Ana Cruz, Rui Prado]`. `&` and `and` do not.
-- **What has no letter in it is no tag:** `[042]`, `(2)`, `[2004-07-05]`.
+- **A number, a time or a date is no tag:** `[042]`, `(2)`, `[2004-07-05]`, `[July 2004]`, `[2nd]`, `[18h30]`. Nor is what only says how sharp the picture is, `[1080p]`, `[4K]`, or
+  what a camera calls a file. `[4th of July]` and `[2nd birthday]` are tags.
+- **A bracket within a bracket** is a tag of its own.
 - **The title** is what stands outside the brackets, behind the date. Names that cameras give (`IMG_1234`, `MVI_0001`, `DSC01234`, `VID_20230506_141000`, `GOPR0012`) are
-  no title.
+  no title, and nothing without a letter in it is one.
 
 | Name | Date | Time | Tags | Title |
 |---|---|---|---|---|
@@ -126,7 +133,7 @@ In this order:
    camera that wrote `2004-07-04 18:30:05` give both.
 2. **What a camera or phone wrote into the file,** in the order of the Schema, section 5. The time is that of the clock where it was taken. When only UTC is known, it is moved into the
    time zone of the vault's settings. Dates before 1970 and in the future are what a camera writes whose clock was never set, and do not count.
-3. **The folder it came from,** when that says a year: `1994`, `1994-08`, `Summer 1994`.
+3. **The folder it came from,** the nearest that says one year: `1994`, `1994-08`, `Summer 1994`; not `1994-1996`.
 
 - **When the folder says an earlier year than the file does, the folder is right:** a tape has the day on which it was copied written into it. This holds only for what is written inside, never for
   a date in the file's name.

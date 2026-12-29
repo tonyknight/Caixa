@@ -204,7 +204,7 @@ HOME = [
                 "subjects": ["Harbour Regatta", "sailing"], "caption": "All the boats came home."}, place="2010/regatta.mp4"),
     Made("boat.mov", "avc", 33, gives={"date": "2011-08-09", "time": "12:00:00", "title": "boat", "people": ["Rui Prado"]}, place="2011/boat.mov"),
     Made("(2004-02-30) [Ana Cruz].mp4", "avc", 34, gives={"date": "2004-02", "tags": ["Ana Cruz"]}, place="2004/(2004-02-30) [Ana Cruz].mp4"),
-    Made("[2004] [12] [Ana Cruz] notes.mp4", "avc", 35, gives={"tags": ["Ana Cruz"], "title": "notes"}, place="Undated/[2004] [12] [Ana Cruz] notes.mp4"),
+    Made("[2004] [12] [Ana Cruz] notes.mp4", "avc", 35, gives={"date": "2004", "tags": ["Ana Cruz"], "title": "notes"}, place="2004/[2004] [12] [Ana Cruz] notes.mp4"),
     Made("(2010-06-05) 10-00-00 [Ana Cruz, Rui Prado].mp4", "avc", 36,
          gives={"date": "2010-06-05", "time": "10:00:00", "tags": ["Ana Cruz", "Rui Prado"]}, place="2010/(2010-06-05) 10-00-00 [Ana Cruz, Rui Prado].mp4"),
     Made("(2010-06-05) 10-00-00 [José Árbol] [Ana & Teo].webm", "vp9", 37,
