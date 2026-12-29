@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="qvideo">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<link rel="stylesheet" href=".qvideo/page/app/page.css">
+</head>
+<body>
+<noscript>
+<article class="plain">
+<h1>{{title}}</h1>
+<p>This folder holds {{count}}. This page shows them, and needs a browser that runs scripts. Nothing else does: they are
+ordinary video files, and a player such as VLC opens them.</p>
+<h2>How the folder is arranged</h2>
+<ul>
+<li><strong>A folder for each {{centre}},</strong> such as <em>{{example}}</em>.</li>
+<li><strong>{{none}}</strong> holds what does not say where it belongs.</li>
+<li><strong>Playlists</strong> holds lists of what goes together, as text.</li>
+<li><strong>.qvideo</strong> is hidden on most computers. It holds what is known about the files.</li>
+</ul>
+<h2>What is known about them</h2>
+<p>Everything the files say of themselves is also in <em>.qvideo/data/qvideo.db</em>, an SQLite database that many programs can
+open. Its view <em>cx_video_overview</em> is a good place to start.</p>
+</article>
+</noscript>
+{{scripts}}
+</body>
+</html>
