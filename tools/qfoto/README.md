@@ -234,7 +234,8 @@ Photos/
 To back up or move the library, copy the whole folder, `.qfoto` included.
 
 Useful settings in `library.yaml`, each explained in the file: the language of the month folders, whether
-photos keep their own names, the time zone for videos, whether imports copy or move.
+photos keep their own names, the time zone for videos, whether imports copy or move, and whether videos are
+taken in at all (`videos: false` leaves them where they are; the clips of Live Photos still come with their photo).
 
 ## What it does with your photos
 

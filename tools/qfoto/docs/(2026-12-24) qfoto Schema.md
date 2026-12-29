@@ -945,6 +945,7 @@ qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 | Database | `.qfoto/data/qfoto.db` |
 | Original fingerprints that the files cannot say themselves, for a rebuild | `.qfoto/data/originals.json` |
 | Clips of Live Photos that the files cannot say themselves, for a rebuild | `.qfoto/data/clips.json` |
+| Original fingerprints of videos that went to another program | `.qfoto/data/given.json` |
 | Config | `.qfoto/library.yaml` (section 9) |
 | Thumbnails | `.qfoto/thumbs/large/…`, `.qfoto/thumbs/small/…` |
 | Face pictures, in the folders of the nested tag that names the person | `.qfoto/faces/People/Family/Ana Silva/…` |
@@ -981,6 +982,7 @@ month_language: en                # BCP 47 language code for month-folder names
 photo_types: [jpg, jpeg, png, webp, gif]   # taken in as they are
 convert_types: [heic, heif, tif, tiff, dng, cr2, cr3, nef, arw]   # taken in as a JPEG; the original stays
 video_types: [mov, mp4, avi]
+videos: true                      # false: videos are left where they are, but for the clips of Live Photos
 handling: copy                    # copy | move
 duplicates: skip                  # skip | keep
 time_zone_policy: local_wall_clock   # the only value so far

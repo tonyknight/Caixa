@@ -123,7 +123,7 @@ nothing.
 
 | Call | What it does | Gives back |
 |---|---|---|
-| `take_in(root, source, move=None, dry_run=False, …, **settings)` | what `qfoto import` does: takes in every photo and video of the folder `source`, each only once. `move=True` removes each original once its copy is checked; left out, the library's own setting decides. `dry_run=True` only says what would happen | `Result` |
+| `take_in(root, source, move=None, videos=None, dry_run=False, …, **settings)` | what `qfoto import` does: takes in every photo and video of the folder `source`, each only once. `move=True` removes each original once its copy is checked, and `videos=False` leaves videos where they are, but for the clips of Live Photos; left out, the library's own settings decide. A new library is set to what `videos` says. `dry_run=True` only says what would happen | `Result` |
 | `scan(root, …, **settings)` | what `qfoto scan` does: brings the library in step with the files. In a folder of photos without a library, it makes one and moves nothing | `Report` |
 | `rebuild(root, …)` | what `qfoto rebuild` does: makes a lost or broken database again | `Report` |
 | `maps(root, again=False, source=None, …)` | what `qfoto maps` does: downloads the street maps that are missing of where the photos were taken; with `again=True`, all of them. `take_in`, `scan` and `rebuild` download none by themselves here: call this after them | `streets.Report` |
@@ -137,6 +137,9 @@ nothing.
 
 | `copy_library(source, root, move=False, dry_run=False)` | brings a whole library to a folder with nothing in it: photos, albums, thumbnails, faces and maps, each file checked and none read again. With `move` the folder is renamed, or, to another disk, each original deleted once its copy is checked | `Copied` |
 | `keep(root, folder)`, `came_in(root, folder)`, `put_back(root, folder)` | for a program with an undo: see below | how many photos, the last two |
+
+| `take_videos(root, on)` | whether the library takes videos in from now on (`videos` in its settings). Those in it stay | |
+| `videos(root)`, `let_go(root, paths)` | for a program that keeps the videos itself: see below | `Videos`; how many were let go |
 
 | `gallery_page(root, address, changes=None)` | the gallery's page, for a program that serves the folder itself: see below | `Page`, or `None` |
 | `change_albums(root, asked)` | does what the gallery asked in the body of its request | the status and the JSON to answer with |
@@ -175,12 +178,27 @@ can be taken into that folder until the same library has come whole, or `put_bac
    is put back, so albums made since go too. Files a person put in the folder since stay. **Not after a
    move:** the library then has the only copy.
 
+**Taking the videos out of a library,** for a program that has a place of its own for them:
+
+1. `videos(root)` says what is known of each: its path, fingerprints, date, people, keywords, tags, caption,
+   place and sidecars, and which albums have videos, in their order. The clips of Live Photos are not among them:
+   they belong to their photo.
+2. That program moves the files, and what is `beside` them, and makes sure of each.
+3. `let_go(root, paths)` forgets those whose file is not there any more. One that is still there is not
+   forgotten, so nothing is lost when the work is stopped between two steps. An album keeps its photos, and one that
+   had only videos goes. `put_back` of an import from before does not bring them back.
+4. `take_videos(root, False)`, so that no more come in. An import then has the videos it left among its
+   `outcomes`, as `skipped`, and `videos_left` says how many.
+
 **What they give back:**
 
 - `About`: `photos` and `videos` (how many), `clips` (of Live Photos: each belongs to its photo, and is not among the videos), `undated` of both, `first` and `last` (the days, or as much as is
   known of them), `people`, `albums`, `smart_albums`, `street_maps`: whether the library is to have them, `bytes`,
   `months`: how many are of each (`{"2023-07": 12}`, or `1975` where no more is known), and `page`: the
   gallery's, `index.html` or `qfoto.html`.
+- `Videos`: `films`, each a `Film(path, fingerprint, original, bytes, taken, offset, people, keywords, tags, caption, place,
+  position, beside)`, by when they were taken; and `albums`, each an `Album(name, folders, about, films, photos)`: `films`
+  are the paths of its videos, `photos` is how many photos it has.
 - `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, taken, …)`, where
   `outcome` is `transferred`, `skipped` or `failed`, and `taken` the date of one that came in, or
   would; `of("failed")` gives those of one kind. Also `log`, `stopped`, `dry_run`, `originals_left` (HEIC, RAW and TIFF, whose originals stay where they were),

@@ -14,13 +14,13 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
-from typing import Callable, Iterable, Iterator, NamedTuple
+from typing import Callable, Collection, Iterable, Iterator, NamedTuple
 
 from qfoto import albums, faces, index, live, metadata, naming, originals, rows, thumbnails
 from qfoto.database import now
 from qfoto.config import Config
 from qfoto.exiftool import Exiftool, find
-from qfoto.intake import hash_of
+from qfoto.intake import NO_VIDEOS, hash_of
 from qfoto.kinds import RAW, Kind, kind_of
 from qfoto.library import Library
 from qfoto.log import Log
@@ -147,8 +147,11 @@ class Scan:
         what: str = "scan",
         filing: bool = False,
         known: originals.Originals | None = None,
+        clips: Collection[str] = (),
     ) -> None:
         self.originals = known or originals.Originals([])
+        self.clips = set(clips)  # the original fingerprints of videos that are known to be some
+        self.videos: list[_Looked] = []  # new ones, of a library that takes in only clips
         self.filing = filing
         self.library = library
         self.root = library.root
@@ -206,6 +209,7 @@ class Scan:
                 self.report.stopped = done < len(tasks)
             if not self.report.stopped:
                 with self.database:
+                    self._settle_videos()
                     self._mark_missing()
                 if self.filing:
                     self._file_undated()
@@ -354,6 +358,9 @@ class Scan:
             return
         if row is None:
             assert one.reading is not None
+            if not one.sha256:
+                self.videos.append(one)  # (its photo may be yet to come)
+                return
             was = self._was(one)
             if was is None:
                 self._add(one)
@@ -369,16 +376,45 @@ class Scan:
             self._read(row.photo_id, one)
             self._tell(self.report.changed, "changed", file.stored)
 
+    def _settle_videos(self) -> None:
+        """Of the videos that are new to a library that takes none in: the clips of its photos, and
+        those it had already in another place."""
+        if not self.videos:
+            return
+        owners, named = live.owners(self.database), live.by_name(self.database)
+        sizes = {row.size for row in self.gone.values()}
+        for one in self.videos:
+            assert one.reading is not None
+            file, says = one.task.file, live.of(one.reading, 0)
+            photos = named.get(live.name_of(file.stored), [])
+            ours = says.mark in owners or (
+                len(photos) == 1 and live.alike(live.said(self.database, photos[0]), says)
+            )
+            short = self.clips and says.seconds is not None and says.seconds <= live.LONGEST
+            if ours or short or file.size in sizes:
+                try:
+                    one.sha256 = hash_of(file.path)
+                except OSError as error:
+                    one.problem = error.strerror or str(error)
+                ours = ours or self._original(one) in self.clips or self._was(one) is not None
+            if not ours and not one.problem:
+                one.left = NO_VIDEOS
+            self._settle(one)
+
+    def _original(self, one: _Looked) -> str:
+        assert one.reading is not None
+        said = one.reading.original or self.originals.of(one.sha256, one.task.file.stored)
+        return said or one.sha256
+
     def _add(self, one: _Looked) -> None:
         assert one.kind is not None and one.reading is not None
         moment = now()
         if self.import_id is None:
             self.import_id = rows.new_import(self.database, "scan", None, moment)
         path = one.task.file.stored
-        original = one.reading.original or self.originals.of(one.sha256, path) or one.sha256
         photo_id = rows.add_photo(
             *(self.database, self.root, path, one.kind.media, one.sha256),
-            *(original, one.reading.converted_from),
+            *(self._original(one), one.reading.converted_from),
             *(self.import_id, moment),
         )
         self._read(photo_id, one)
@@ -559,7 +595,9 @@ def _look_at(task: _Task, settings: Config) -> _Looked:
         if one.kind is None:
             one.left = no_kind(path)
             return one
-        one.sha256 = hash_of(path)
+        # (a new video, where none are taken in, is most likely to stay as it is: it is not read whole)
+        glance = one.kind.media == "video" and row is None and not settings.videos
+        one.sha256 = "" if glance else hash_of(path)
         stat = path.stat()
         if (stat.st_size, rows.modified_at(stat)) != (task.file.size, task.file.modified):
             one.problem = "it was changing while it was read; scan again"

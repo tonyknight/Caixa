@@ -10,20 +10,22 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from qfoto import copying, exiftool, index, intake, keeping, live, serve, streets, thumbnails
+from qfoto import config, copying, exiftool, giving, index, intake, keeping, live, serve, streets
+from qfoto import thumbnails
 from qfoto import people as people_file
 from qfoto import rebuild as again
 from qfoto import scan as scanning
 from qfoto.copying import Copied
 from qfoto.errors import Busy, QfotoError
 from qfoto.faces import LIST as FACES
+from qfoto.giving import Album, Film, Videos
 from qfoto.intake import Outcome, Result
 from qfoto.library import FOLDER, Library, language_found
 from qfoto.nested import SEPARATOR
@@ -32,9 +34,10 @@ from qfoto.scan import Report
 from qfoto.serve import Server
 
 __all__ = [
-    "About", "Appearances", "Back", "Busy", "Copied", "Day", "Face", "Outcome", "Page", "Person", "Photo", "QfotoError", "Report",
-    "Result", "Server", "Someone", "about", "appearances", "change_albums", "came_in", "copy_library", "gallery_page",
-    "keep", "maps", "people", "photos_of", "put_back", "read_people", "rebuild", "scan", "take_in", "write_people",
+    "About", "Album", "Appearances", "Back", "Busy", "Copied", "Day", "Face", "Film", "Outcome", "Page", "Person", "Photo",
+    "QfotoError", "Report", "Result", "Server", "Someone", "Videos", "about", "appearances", "change_albums", "came_in",
+    "copy_library", "gallery_page", "keep", "let_go", "maps", "people", "photos_of", "put_back", "read_people", "rebuild", "scan",
+    "take_in", "take_videos", "videos", "write_people",
 ]  # fmt: skip
 
 Progress = Callable[[int, int, str], None]  # how many are done, of how many, and the last one
@@ -54,6 +57,7 @@ def take_in(
     source: Path | str,
     *,
     move: bool | None = None,
+    videos: bool | None = None,
     dry_run: bool = False,
     workers: int | None = None,
     progress: Progress | None = None,
@@ -61,22 +65,28 @@ def take_in(
     **settings: Any,
 ) -> Result:
     """`qfoto import`: take in every photo and video of a folder, each only once. `move`: remove each
-    original once its copy is checked (else as the library is set). `settings` are for a new library,
-    made when there is none: `time_zone`, `month_language`, and the others of `library.yaml`."""
+    original once its copy is checked (else as the library is set). `videos`: whether videos are taken in
+    too, or only the clips of Live Photos (else as the library is set; a new one is set so). `settings`
+    are for a new library, made when there is none: `time_zone`, `month_language`, and the others of
+    `library.yaml`."""
     if dry_run:
         return intake.dry_run(
             *(root, source),
             move=move,
+            videos=videos,
             workers=workers,
             progress=progress,
             cancelled=cancelled,
             **({} if Library.exists(Path(root)) else settings),
         )
+    if videos is not None:
+        settings["videos"] = videos
     exiftool.find()  # before a library is made: without it there is nothing to put in one
     with _library(Path(root), settings) as library:
         return intake.take_in(
             *(library, source),
             move=move,
+            videos=videos,
             workers=workers,
             progress=progress,
             cancelled=cancelled,
@@ -173,6 +183,31 @@ def copy_library(
         progress=progress,
         cancelled=cancelled,
     )
+
+
+# --- videos, for a program that keeps them itself ---
+
+
+def take_videos(root: Path | str, on: bool) -> None:
+    """Whether the library takes videos in from now on, or only the clips of Live Photos (`videos` in
+    `library.yaml`). Those that are in it stay."""
+    with Library.open(root) as library:
+        if library.config.videos != on:
+            library.config.videos = on
+            config.write(library.folder / "library.yaml", library.config)
+
+
+def videos(root: Path | str) -> Videos:
+    """What is known of each video, but for the clips of Live Photos, and of the albums that have some."""
+    with Library.open(root, read_only=True) as library:
+        return giving.videos(library)
+
+
+def let_go(root: Path | str, paths: Iterable[str]) -> int:
+    """After their files were moved away: forget the videos at these paths, and say how many that was.
+    One whose file is still there is not forgotten. An album that had nothing else goes too."""
+    with Library.open(root) as library:
+        return giving.let_go(library, paths)
 
 
 # --- the gallery, served by another program ---

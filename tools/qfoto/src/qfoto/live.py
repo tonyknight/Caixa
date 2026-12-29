@@ -25,7 +25,7 @@ from qfoto.errors import QfotoError
 from qfoto.exiftool import Exiftool
 from qfoto.files import write_text
 from qfoto.library import Library
-from qfoto.metadata import Tags
+from qfoto.metadata import Reading, Tags
 from qfoto.parallel import Workers
 
 LONGEST = 4.0  # seconds: of a clip without a mark, and between its time and its photo's
@@ -49,6 +49,12 @@ class Said:
     taken: str | None  # as in `cx_date_taken`
     offset: str | None
     seconds: float | None = None  # of a video
+
+
+def of(says: Reading, photo_id: int) -> Said:
+    """The same, of a file that was read just now."""
+    taken, offset = (says.date.text, says.date.offset) if says.date else (None, None)
+    return Said(photo_id, says.live_photo_mark, taken, offset, says.seconds)
 
 
 def alike(photo: Said, clip: Said) -> bool:
@@ -130,29 +136,35 @@ def tie(
     return {one for pair in new for one in pair}
 
 
+def name_of(path: str) -> str:
+    """What a photo and its clip have in common, where a person put both: `Trip/IMG_0001`."""
+    return os.path.splitext(path)[0].casefold()
+
+
+def by_name(database: sqlite3.Connection) -> dict[str, list[int]]:
+    """The photos that are there, by that."""
+    found: dict[str, list[int]] = defaultdict(list)
+    for photo_id, path in database.execute(
+        f"SELECT photo_id, file_path FROM cx_photo WHERE media_kind = 'photo' AND {THERE}"
+    ):
+        found[name_of(path)].append(photo_id)
+    return found
+
+
 def _by_name(database: sqlite3.Connection, among: Collection[int]) -> Iterator[tuple[int, int]]:
     """Clips beside their photo, where a person put both. One name for two photos is a doubt."""
     if not among:
         return
     wanted = set(among)
-    photos: dict[str, list[int]] = defaultdict(list)
-    videos: dict[str, list[int]] = defaultdict(list)
-    names = set()
-    for photo_id, path, kind, has in database.execute(
-        f"SELECT photo_id, file_path, media_kind, clip_of FROM cx_photo WHERE {THERE}"
-    ):
-        name = os.path.splitext(path)[0].casefold()
-        if kind == "photo":
-            photos[name].append(photo_id)
-        elif has is None:
-            videos[name].append(photo_id)
-        if photo_id in wanted:
-            names.add(name)
-    for name in sorted(names & photos.keys() & videos.keys()):
-        if len(photos[name]) == 1:
-            [photo] = photos[name]
-            its = said(database, photo)
-            yield from ((one, photo) for one in videos[name] if alike(its, said(database, one)))
+    photos = by_name(database)
+    for video, path in database.execute(
+        "SELECT photo_id, file_path FROM cx_photo"
+        f" WHERE media_kind = 'video' AND clip_of IS NULL AND {THERE}"
+    ).fetchall():
+        same = photos.get(name_of(path), [])
+        if len(same) == 1 and (video in wanted or same[0] in wanted):
+            if alike(said(database, same[0]), said(database, video)):
+                yield video, same[0]
 
 
 # --- libraries from before clips were known ---

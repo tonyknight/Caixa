@@ -30,7 +30,12 @@ def rebuild(
     with Library.anew(root) as library:
         written = albums.load(library)
         known, clips = originals.load(library), live.load(library)
-        scan = Scan(library, workers, cancelled, what="rebuild", known=known)
+        scan = Scan(
+            *(library, workers, cancelled),
+            what="rebuild",
+            known=known,
+            clips=[clip for clip, _ in clips],
+        )
         scan.run(progress)
         if scan.report.stopped:
             return scan.report  # the database there was is as it was

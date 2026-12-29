@@ -146,3 +146,12 @@ For an artist called One/Two that has no folder of its own (a guest, or a vault 
 - **Fixed by:**
 
 caixa import audio (and video) with a plain folder starts looking up artists and ends at once. The look-up is then marked as interrupted, and goes on when the box is opened in Caixa's window, but the command does not say so. Running the same import again (caixa jobs, again) waits until everyone is looked up, which can take hours, and says so. Both should do the same: say that it goes on in the window, or wait. Found in 20261229-28.
+
+## QVideo-b4: qfoto files a video whose camera clock was never set under 1904
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-29, QVideo
+- **Fixed by:**
+
+The date in such a video (QuickTime CreateDate) is zero, and exiftool gives it as 1 January 1904. qfoto takes that as the date: the video goes to 1904/1 - January and is named (1904-01-01) 00-00-00, where Undated would be right. qvideo does not believe a camera date before 1970; the same check in tools/qfoto/src/qfoto/metadata.py would do. Videos that are filed so already would need a scan that reads them again. When such a video moves to the home videos it takes that name, and so that date, with it.

@@ -183,6 +183,14 @@ and progress always finishes.
   seconds of it, and lasts no more than four seconds. In doubt it is a video. Of an import, the photos
   come first and then the videos. What only the name said is also written to `.qfoto/data/clips.json`,
   for a rebuild.
+- **A library may take in no videos** (`videos: false` in its settings; also for one import). An import then
+  only looks at a video, where it is, to see whether it is the clip of a photo that is there. If not, it is
+  left, and the summary says how many were. A scan and a rebuild do the same in the Master Folder. Videos that
+  the library has already stay in it.
+- **Videos can go to another program.** Its files are moved first; then the library forgets those that are
+  not there any more, takes them out of its albums, and removes an album that had nothing else. Their
+  original fingerprints are written to `.qfoto/data/given.json`, so that putting an older state back (after
+  an undo) does not bring them back.
 - If the metadata reader's output for a batch cannot be understood, the files are read one by one. If
   the reader is missing, that is reported once, as a setup problem.
 

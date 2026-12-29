@@ -34,6 +34,7 @@ from qfoto.source import Photo
 KINDS = ("photo", "video")
 BATCH = 8  # photos a worker takes at a time, and one transaction in the database
 INCOMING = "incoming"
+NO_VIDEOS = "a video, and this library takes none in"
 
 Progress = Callable[[int, int, str], None]
 FULL = {errno.ENOSPC, errno.EDQUOT, errno.EROFS}
@@ -75,6 +76,11 @@ class Result:
     def clips(self) -> int:
         """How many of those that came in, or would, are the clips of Live Photos."""
         return sum(one.clip for one in self.of("transferred"))
+
+    @property
+    def videos_left(self) -> int:
+        """How many videos were left, or would be, as none are taken in."""
+        return sum(one.reason == NO_VIDEOS for one in self.of("skipped"))
 
     @property
     def failed_or_stopped(self) -> bool:
@@ -136,15 +142,17 @@ def take_in(
     source: Path | str,
     *,
     move: bool | None = None,
+    videos: bool | None = None,
     workers: int | None = None,
     progress: Progress | None = None,
     cancelled: Callable[[], bool] = lambda: False,
 ) -> Result:
-    """Take in every photo and video of a folder. `move` is the library's own setting unless said."""
+    """Take in every photo and video of a folder. `move` and `videos` are the library's own settings
+    unless said."""
     find()
     with index.keeping(library) as changes:
         changes.photos |= live.tie(library, workers=workers, cancelled=cancelled)
-        intake = _Intake(library.root, library.config, library.database, move)
+        intake = _Intake(library.root, library.config, library.database, move, videos)
         intake.changed = changes.photos
         try:
             intake.empty_incoming()
@@ -164,6 +172,7 @@ def dry_run(
     source: Path | str,
     *,
     move: bool | None = None,
+    videos: bool | None = None,
     workers: int | None = None,
     progress: Progress | None = None,
     cancelled: Callable[[], bool] = lambda: False,
@@ -175,13 +184,12 @@ def dry_run(
     if not Library.exists(root):
         Library.check_free(root)
         settled = config.new(**settings)
-        return _Intake(root.resolve(), settled, None, move, pretend=True).run(
+        return _Intake(root.resolve(), settled, None, move, videos, pretend=True).run(
             Path(source), workers, progress, cancelled
         )
     with Library.open(root, read_only=True) as library:
-        return _Intake(library.root, library.config, library.database, move, pretend=True).run(
-            Path(source), workers, progress, cancelled
-        )
+        intake = _Intake(library.root, library.config, library.database, move, videos, pretend=True)
+        return intake.run(Path(source), workers, progress, cancelled)
 
 
 class _Intake:
@@ -191,12 +199,14 @@ class _Intake:
         settings: config.Config,
         database: sqlite3.Connection | None,
         move: bool | None,
+        videos: bool | None,
         pretend: bool = False,
     ) -> None:
         self.root = root
         self.config = settings
         self.database = database
         self.move = move
+        self.videos = settings.videos if videos is None else videos
         self.pretend = pretend
         self.incoming = root / FOLDER / INCOMING
         self.ffmpeg = video.find()
@@ -306,7 +316,10 @@ class _Intake:
     def _prepare_all(self, photos: list[Photo]) -> list[tuple[Photo, _Ready | Outcome]]:
         done: dict[Path, _Ready | Outcome] = {}
         wanted: list[_Marked] = []
-        for photo, one in zip(photos, self.workers.do(_mark, photos)):
+        if not self.videos and photos[0].kind.media == "video":  # (a batch is of one kind)
+            done = self._without_photo(photos)
+        those = [photo for photo in photos if photo.path not in done]
+        for photo, one in zip(those, self.workers.do(_mark, those) if those else []):
             if isinstance(one, Exception):
                 done[photo.path] = self._failed(photo, one)
             elif self.config.duplicates == "skip" and one.sha256 in self.here:
@@ -321,6 +334,14 @@ class _Intake:
                     ready = self._failed(one.photo, ready)
                 done[one.photo.path] = ready
         return [(photo, done[photo.path]) for photo in photos]
+
+    def _without_photo(self, videos: list[Photo]) -> dict[Path, _Ready | Outcome]:
+        """The videos that are no clip of a photo: they stay where they are, and are not even copied."""
+        return {
+            video.path: Outcome(video.path, "skipped", reason=NO_VIDEOS)
+            for video, says in zip(videos, self.workers.do(_glance, videos, self.how))
+            if self._owner(video, live.of(says, 0)) is None
+        }
 
     def _failed(self, photo: Photo, error: Exception) -> Outcome:
         if isinstance(error, OSError) and error.errno in FULL:
@@ -358,12 +379,6 @@ class _Intake:
         self._tell(outcomes)
 
     # --- the clips of Live Photos ---
-
-    def _said(self, one: _Ready, photo_id: int) -> live.Said:
-        says = one.reading
-        date = says.date
-        taken, offset = (date.text, date.offset) if date else (None, None)
-        return live.Said(photo_id, says.live_photo_mark, taken, offset, says.seconds)
 
     def _note(self, photo: Photo, said: live.Said) -> None:
         """A photo that is in the library now: a clip that comes after it may be its own."""
@@ -428,12 +443,12 @@ class _Intake:
         outcome = Outcome(
             photo.path, "transferred", action, sha256=one.sha256, reason=note, taken=taken
         )
-        owner = self._owner(photo, self._said(one, 0)) if kind == "video" else None
+        owner = self._owner(photo, live.of(one.reading, 0)) if kind == "video" else None
         outcome.clip = owner is not None
         if self.pretend:
             photo_id = -next(self.numbers)  # (it has none, and yet its clip is to find it)
             if kind == "photo":
-                self._note(photo, self._said(one, photo_id))
+                self._note(photo, live.of(one.reading, photo_id))
             place = next(folder / n for n in naming.choices(name) if not self._is_taken(folder / n))
             self.paths.add(naming.as_stored(place, self.root).casefold())
             self._remember(
@@ -474,7 +489,7 @@ class _Intake:
         self.paths.add(path.casefold())
         self._remember(one, original, _Known(photo_id, path, False))
         if kind == "photo":
-            self._note(photo, self._said(one, photo_id))
+            self._note(photo, live.of(one.reading, photo_id))
         outcome.destination = path
         outcome.renamed = place.name != name and already is None
         return outcome
@@ -617,6 +632,18 @@ def _mark(photos: list[Photo], tool: Exiftool) -> list[_Marked | Exception]:
         except OSError as error:
             done.append(error)
     return done
+
+
+def _glance(videos: list[Photo], how: _How, tool: Exiftool) -> list[Reading]:
+    """What a few videos say, read where they are."""
+    said = iter(tool.read([path for one in videos for path in (one.path, *one.sidecars)]))
+    return [
+        metadata.read(
+            [Tags(next(said))] + [Tags(next(said), sidecar=True) for _ in one.sidecars],
+            *("video", how.config.time_zone, one.path.suffix),
+        )
+        for one in videos
+    ]
 
 
 def _make_ready(

@@ -106,17 +106,22 @@ def photo_file(path: Path, taken: str, mark: str | None = None, offset: str | No
     draw(path.name + taken, (160, 120)).save(path, "JPEG", exif=exif)
 
 
-def video_file(path: Path, taken: str, seconds: float = 3, mark: str | None = None) -> None:
+def video_file(
+    path: Path, taken: str | None, seconds: float = 3, mark: str | None = None
+) -> Path:
     """A video, taken at `2023:07:04 18:30:05+01:00`; its picture says which one it is."""
-    colour = random.Random(path.name + taken).randrange(1 << 24)
+    colour = random.Random(f"{path.name}{taken}").randrange(1 << 24)
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=0x{colour:06x}:s=64x48:r=5:d={seconds}",
          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "1", str(path)],
         check=True,
     )  # fmt: skip
-    words = [f"-Keys:CreationDate={taken}", *([f"-Keys:ContentIdentifier={mark}"] if mark else [])]
-    subprocess.run(["exiftool", "-q", "-overwrite_original", *words, str(path)], check=True)
+    words = [f"-Keys:CreationDate={taken}"] if taken else []
+    words += [f"-Keys:ContentIdentifier={mark}"] if mark else []
+    if words:
+        subprocess.run(["exiftool", "-q", "-overwrite_original", *words, str(path)], check=True)
+    return path
 
 
 def region() -> dict[str, Any]:

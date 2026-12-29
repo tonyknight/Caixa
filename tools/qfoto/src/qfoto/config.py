@@ -47,6 +47,7 @@ EXPLAINED = {
     "photo_types": "taken in as they are",
     "convert_types": "taken in as a JPEG; the original stays where it was",
     "video_types": "videos taken in as they are",
+    "videos": "false: videos are left where they are, but for the clips of Live Photos",
     "handling": "copy: leave the photos where they came from too; move: do not",
     "duplicates": "skip or keep a photo that is already here",
     "time_zone_policy": "dates are the time the camera showed",
@@ -71,6 +72,7 @@ class Config:
     photo_types: list[str] = field(default_factory=lambda: list(PHOTO_TYPES))
     convert_types: list[str] = field(default_factory=lambda: list(CONVERT_TYPES))
     video_types: list[str] = field(default_factory=lambda: list(VIDEO_TYPES))
+    videos: bool = True
     handling: str = "copy"
     duplicates: str = "skip"
     time_zone_policy: str = "local_wall_clock"
@@ -156,7 +158,7 @@ def _check(path: Path, config: Config) -> None:
         refuse("month_language", "one of " + ", ".join(sorted(MONTHS)))
     if not _is_zone(config.time_zone):
         refuse("time_zone", "a time zone's name, such as Europe/Lisbon")
-    for key in ("file_undated", "street_maps"):
+    for key in ("videos", "file_undated", "street_maps"):
         if not isinstance(getattr(config, key), bool):
             refuse(key, "true or false")
     if not isinstance(config.overrides, dict):
