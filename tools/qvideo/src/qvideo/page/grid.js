@@ -1,5 +1,5 @@
-// Any number of videos as stills, side by side, beneath headings: the days of a year, the years of a person. Only the lines
-// near the screen are in the page.
+// Any number of videos as stills, side by side, beneath headings: the days of a year, the years of a person. Those with few
+// videos stand beside each other. Only the lines near the screen are in the page.
 (function (root) {
   "use strict";
   const qvideo = (root.qvideo = root.qvideo || {});
@@ -7,6 +7,8 @@
   const { GAP, WORDS, WIDE } = qvideo.Tiles;
   const HEAD = 46; // pixels of a heading
   const BEYOND = 0.5; // screens drawn above and below what is seen
+
+  const head = ({ title, address, said }) => make("h2.of", {}, address ? make("a", { href: address }, title) : title, said && make("span.quiet", {}, said));
 
   class Grid {
     /** `rows`: the videos of `store`. `headings`: `[{ at, title, address, said }]`, `at` the place in `rows` each stands above, in order.
@@ -33,7 +35,7 @@
       this.across = Math.max(wide < 420 ? 1 : 2, Math.floor((wide + GAP) / (this.least + GAP)));
       this.element.style.setProperty("--across", this.across);
       const high = Math.round(((wide - GAP * (this.across - 1)) / this.across) * WIDE) + WORDS + GAP;
-      this.lines = []; // `[its first video, the one after its last]`, or a heading
+      this.lines = []; // `[its first video, the one after its last]`, or a heading; or several, `{ at, short }`, with their videos in one line
       this.tops = [];
       let top = 0;
       const put = (line, height) => (this.lines.push(line), this.tops.push(top), (top += height));
@@ -42,8 +44,14 @@
       };
       some(0, headings[0]?.at ?? rows.length);
       headings.forEach((heading, k) => {
-        put(heading, HEAD);
-        some(heading.at, headings[k + 1]?.at ?? rows.length);
+        const [from, to] = [heading.at, headings[k + 1]?.at ?? rows.length];
+        const last = this.lines.at(-1);
+        if (last?.short && to - last.at <= this.across) last.short.push({ heading, from, to });
+        else if (to - from <= this.across) put({ at: from, short: [{ heading, from, to }] }, HEAD + high);
+        else {
+          put(heading, HEAD);
+          some(from, to);
+        }
       });
       this.tops.push(Math.max(0, top - (rows.length ? GAP : 0)));
       this.element.style.height = `${this.tops.at(-1)}px`;
@@ -83,14 +91,25 @@
 
     line(line) {
       const one = this.lines[line];
-      if (!Array.isArray(one)) return make("h2.of", {}, one.address ? make("a", { href: one.address }, one.title) : one.title, one.said && make("span.quiet", {}, one.said));
-      return make("div.line", {}, Array.from({ length: one[1] - one[0] }, (_, k) => qvideo.clip(this.page, this.store, this.rows[one[0] + k], { within: this.within, at: one[0] + k })));
+      if (Array.isArray(one)) return make("div.line", {}, this.clips(...one));
+      if (!one.short) return head(one);
+      const part = ({ heading, from, to }) => {
+        const section = make("section", {}, head(heading), this.clips(from, to));
+        section.style.setProperty("--many", to - from);
+        return section;
+      };
+      return make("div.line.short", {}, one.short.map(part));
+    }
+
+    clips(from, to) {
+      return Array.from({ length: to - from }, (_, k) => qvideo.clip(this.page, this.store, this.rows[from + k], { within: this.within, at: from + k }));
     }
 
     /** Scroll until a video is at the top; one beneath a heading, with it. */
     jump(at) {
       const line = this.lines.findLastIndex((one) => (Array.isArray(one) ? one[0] : one.at) <= at);
-      const head = this.lines[line - 1] && !Array.isArray(this.lines[line - 1]) ? line - 1 : line;
+      const above = this.lines[line - 1];
+      const head = Array.isArray(this.lines[line]) && above && !Array.isArray(above) && !above.short ? line - 1 : line;
       const { middle } = this.page;
       middle.scrollTop += this.element.getBoundingClientRect().top + this.tops[head] - middle.getBoundingClientRect().top;
       this.measure();

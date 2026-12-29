@@ -120,3 +120,11 @@ test("the years for a chart: ten beside each other, and wider steps where there 
   const wide = qvideo.spread(years([1685, 2], [1689, 1], [1791, 3], [1976, 4]));
   assert.deepEqual([wide.step, wide.groups.map(({ name }) => name)], [10, ["1600s", "1700s", "1800s", "1900s"]]);
 });
+
+test("this day in other years", () => {
+  const some = storeOf([{ title: "A", date: 20040704 }, { title: "B", date: 20040704, time: 3600 }, { title: "C", date: 19990704 }, { title: "D", date: 20100704 }, { title: "E", date: 20040700 }, { title: "F", date: 20040705 }, { title: "G" }], { centre: "day" });
+  const on = (today) => qvideo.onThisDay(some, today).map(({ day, rows }) => [day, rows.length]);
+  assert.deepEqual(on(20100704), [[20040704, 2], [19990704, 1]]); // not today itself, and the latest first
+  assert.deepEqual(on(20110700), []);
+  assert.deepEqual(on(20110706), []);
+});

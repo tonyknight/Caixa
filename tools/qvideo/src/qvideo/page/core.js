@@ -95,6 +95,11 @@
   const FIRST = Date.UTC(2000, 0, 1) / 60000;
   qvideo.minutes = () => Math.floor(Date.now() / 60000 - FIRST);
   qvideo.dawn = (day) => new Date(Math.floor(day / 10000), (Math.floor(day / 100) % 100) - 1, day % 100).getTime() / 60000 - FIRST;
+  /** Today as it is written here: 20261229. */
+  qvideo.today = () => {
+    const now = new Date();
+    return now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  };
 
   // --- the page ---
 

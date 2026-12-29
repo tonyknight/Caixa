@@ -48,6 +48,24 @@
     return found.map(({ at, now }, k) => ({ at, ...about(now, (found[k + 1]?.at ?? rows.length) - at) }));
   }
 
+  /** Days above their videos, each a link to the day. */
+  const byDays = (page, store, rows) => headings(rows, (row) => store.date[row], (day, many) => ({ title: qvideo.day(day), address: page.address(store, { day: qvideo.dayAsText(day) }), said: many > 1 && qvideo.count(many, store.said.words.video) }));
+
+  /** The days of this date in other years, each as a tile. */
+  function otherYears(page, store) {
+    const today = qvideo.today();
+    const days = qvideo.onThisDay(store, today);
+    if (!days.length) return [];
+    const draw = ({ day, rows }) => {
+      const ago = Math.floor(today / 10000) - Math.floor(day / 10000);
+      const stills = qvideo.stillsOf(store, 1, rows, (row, put) => put(0))[0];
+      return tile("", page.address(store, { day: qvideo.dayAsText(day) }), mosaic(store, stills, String(Math.floor(day / 10000))), String(Math.floor(day / 10000)), `${qvideo.count(ago, YEARS)} ago · ${qvideo.count(rows.length, store.said.words.video)}`);
+    };
+    return line(page, `${withoutYear(today)} in other years`, days.length, page.address(store, { view: "today" }), (k) => draw(days[k]), WIDE);
+  }
+  /** `4 July` */
+  const withoutYear = (day) => qvideo.day(day % 10000);
+
   /** One line of tiles or stills beneath a heading, and a link to all of them where there are more. */
   function line(page, title, count, address, draw, looks, many = count) {
     const all = address && make("a.all", { href: address, "aria-label": `All ${title.toLowerCase()}` }, `All ${qvideo.number(many)}`);
@@ -106,7 +124,7 @@
       const [before, after] = [[...shelf(page, store, "Go on", begun), ...shelf(page, store, "Watched lately", lately)], [...rest, ...(most.length >= 5 ? shelf(page, store, "Watched most", most) : []), ...shelf(page, store, "New", fresh)]];
       if (store.byDay && store.whole) {
         const all = store.said.years.toReversed();
-        return { title: "", blocks: [top, ...figures, ...before, ...line(page, "Years", all.length, page.address(store, { view: "years" }), (k) => year(page, store, all[k]), WIDE, all.filter(([one]) => one).length), ...after] };
+        return { title: "", blocks: [top, ...figures, ...before, ...otherYears(page, store), ...line(page, "Years", all.length, page.address(store, { view: "years" }), (k) => year(page, store, all[k]), WIDE, all.filter(([one]) => one).length), ...after] };
       }
       return { ...everyone, title: "", blocks: [top, ...figures, ...before, ...after, make("h2", {}, everyone.title), everyone.blocks.at(-1)] };
     },
@@ -178,8 +196,14 @@
     year(page, store, state) {
       const rows = store.byDay ? store.between(Number(state.year) * 10000, Number(state.year) * 10000 + 9999) : store.order.filter((row) => yearOf(store, row) === Number(state.year));
       if (!rows.length) return nothing(page, store, `There is nothing from ${state.year}.`);
-      const days = store.byDay ? headings(rows, (row) => store.date[row], (day, many) => ({ title: qvideo.day(day), address: page.address(store, { day: qvideo.dayAsText(day) }), said: many > 1 && qvideo.count(many, store.said.words.video) })) : [];
-      return { title: state.year, blocks: [heading(state.year, "Year", ...videos(store, rows)), new qvideo.Grid(page, store, rows, { name: state.year, headings: days, within: "day" })] };
+      const days = store.byDay ? byDays(page, store, rows) : [];
+      const grid = new qvideo.Grid(page, store, rows, { name: state.year, headings: days, within: "day" });
+      const months = headings(rows, (row) => Math.floor(store.date[row] / 100) % 100, (month) => ({ month })).filter(({ month }) => month);
+      return {
+        title: state.year,
+        blocks: [heading(state.year, "Year", ...videos(store, rows)), playing(page, store, rows), grid],
+        letters: store.byDay && rows.length > 20 && { kind: "month", all: months.map(({ month, at }) => [qvideo.MONTHS[month - 1].slice(0, 3), at, qvideo.MONTHS[month - 1]]), go: (at) => grid.jump(at) },
+      };
     },
 
     day(page, store, state) {
@@ -188,7 +212,17 @@
       const rows = store.byDay ? store.between(from, from) : store.order.subarray(0, 0);
       const title = qvideo.day(from);
       if (!rows.length) return nothing(page, store, `There is nothing from ${title}.`);
-      return { title, blocks: [heading(title, null, ...videos(store, rows)), new qvideo.Grid(page, store, rows, { name: title, within: "day" })] };
+      return { title, blocks: [heading(title, null, ...videos(store, rows)), playing(page, store, rows), new qvideo.Grid(page, store, rows, { name: title, within: "day" })] };
+    },
+
+    /** The days of this date in other years, with their videos. */
+    today(page, store) {
+      const today = qvideo.today();
+      const title = withoutYear(today);
+      const days = store.byDay ? qvideo.onThisDay(store, today) : [];
+      if (!days.length) return nothing(page, store, `There is nothing from ${title} in other years.`);
+      const rows = Uint32Array.from(days.flatMap(({ rows }) => [...rows]));
+      return { title, blocks: [heading(title, "In other years", ...videos(store, rows)), playing(page, store, rows), new qvideo.Grid(page, store, rows, { name: title, headings: byDays(page, store, rows), within: "day" })] };
     },
 
     playlists(page, store) {

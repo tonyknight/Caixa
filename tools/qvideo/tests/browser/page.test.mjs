@@ -60,8 +60,9 @@ test("the next one follows, and what is looked at with it", async () => {
 
 test("years, a year's days, a day, and what goes with a video", async () => {
   const page = await home.open();
-  const year = await page.locator(".tile .name").first().textContent();
-  await page.locator(".tile").first().click();
+  const years = page.getByRole("list", { name: "Years", exact: true }).locator(".tile"); // (there may be this day in other years as well)
+  const year = await years.first().locator(".name").textContent();
+  await years.first().click();
   await shows(page, year);
   const heads = page.locator(".grid h2 a");
   assert.match(await heads.first().textContent(), new RegExp(`^\\d+ \\w+ ${year}$`));

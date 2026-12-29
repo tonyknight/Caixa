@@ -182,6 +182,12 @@
   qvideo.lately = (store, many = 40) => most(store, "last", many);
   /** What was begun, and not watched to its end, the latest first. */
   qvideo.begun = (store, many = 40) => most(store, "left", store.count).filter((row) => store.place[row]).slice(0, many);
+  /** The days of the same date as `today`, 20261229, in years before it, the latest first: each with its videos. */
+  qvideo.onThisDay = (store, today) => {
+    const { date, start } = store.days;
+    const same = (day) => day % 100 > 0 && day % 10000 === today % 10000 && day < today;
+    return date.flatMap((day, k) => (same(day) ? [{ day, rows: store.order.subarray(start[k], start[k + 1]) }] : [])).reverse();
+  };
   /** What came into the vault after its first day, the newest first. */
   qvideo.arrived = (store, many = 40) => {
     const first = store.added.reduce((one, day) => Math.min(one, day), Infinity);
