@@ -233,12 +233,20 @@ def test_who_and_what_the_tags_are(silent: None, home: Path) -> None:
     assert tag(home, "Ana Cruz").videos == many + 1 and "José Árbol" in tag(home, "Ana Cruz").names
     with pytest.raises(QvideoError, match="Nobody and nothing here is called"):
         commands.say(home, same={"José Árbol": "Somebody Else"})
+    # and an answer is taken back: that of one spelling, or all that was said
+    commands.say(home, unanswered=["jose arbol", "LAKE HOUSE", "Ana & Teo", "never heard of"])
+    assert tag(home, "Ana Cruz").videos == many and tag(home, "Ana Cruz").said_by == "owner"
+    assert {one.name for one in commands.tags(home) if one.kind is None} == unsaid
+    commands.say(home, unanswered=["Ana Cruz"])
+    assert tag(home, "Ana Cruz").said_by == "file"
 
 
 def test_the_people_that_another_program_knows(silent: None, home: Path) -> None:
     known = [Person("Ana Cruz Prado", ("Ana Cruz", "Aninhas"), "../../people/ana.html"), Person("Bram Vos")]  # fmt: skip
     assert commands.write_people(home, known, Back("My box", "../../index.html"))
     assert not commands.write_people(home, known, Back("My box", "../../index.html"))
+    assert commands.read_people(home) == commands.People(tuple(known), Back("My box", "../../index.html"))  # fmt: skip
+    assert commands.tag_key("ANA  CRUZ-PRADO") == commands.tag_key("Ana Cruz Prado")
     ana = tag(home, "Ana Cruz Prado")
     assert (ana.kind, ana.page) == ("person", "../../people/ana.html")
     assert ana.names[0] == "Ana Cruz" and ana.link == "index.html#person=Ana%20Cruz%20Prado"

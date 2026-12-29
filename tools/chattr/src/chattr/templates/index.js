@@ -1521,6 +1521,7 @@
     }
     function itemsText(n) {
       if (n.source === "photo_person") return plural(n.items, "photo");
+      if (n.source === "video_tag") return plural(n.items, "video");
       var word = n.source === "author" || n.source === "filename_tag" ? "document" : "item";
       return plural(n.items, word);
     }
@@ -1531,7 +1532,7 @@
       namesBody.appendChild(el("p", "names-empty", "Looking for names…"));
       Promise.all([rpc("identities.names", {}), rpc("people.list", {}), rpc("identities.automatic", {}).catch(function () { return { count: 0 }; })]).then(function (found) {
         namesState.rows = found[0].names.map(function (n) { return { n: n, decided: null, typed: "" }; });
-        namesState.people = (found[1].people || []).filter(function (p) { return !p.is_owner; });
+        namesState.people = found[1].people || [];
         namesState.auto = found[2];
         namesState.loading = false;
         sayWaiting();
@@ -1684,7 +1685,13 @@
       var n = r.n, box = r.box;
       box.textContent = "";
       box.classList.toggle("decided", !!r.decided);
-      var name = el("div", "nc"); name.appendChild(el("b", "", n.name)); name.appendChild(el("div", "sub", itemsText(n)));
+      var inVideos = n.source === "video_tag";
+      var name = el("div", "nc");
+      if (n.still) {  // who or what is it? One of the videos shows it
+        var still = el("img", "still"); still.src = n.still; still.alt = ""; still.loading = "lazy";
+        name.appendChild(still);
+      }
+      name.appendChild(el("b", "", n.name)); name.appendChild(el("div", "sub", itemsText(n)));
       if (n.first_document) {  // look at what the name came from before matching it
         var see = el("a", "view", "View a document");
         see.href = documentHref(n.first_document.file_path);
@@ -1692,9 +1699,9 @@
         see.addEventListener("click", function (event) { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); peek(r); });
         name.appendChild(see);
       }
-      var inPhotos = n.source === "photo_person";  // it is an identity already, with a name close to another's
+      var made = n.source === "photo_person" || n.identity;  // it is an identity already, with a name close to another's
       if (n.gallery) {
-        var gallery = el("a", "view", "See the photos");
+        var gallery = el("a", "view", inVideos ? "See the videos" : "See the photos");
         gallery.href = n.gallery; gallery.target = "_blank"; gallery.rel = "noopener";
         name.appendChild(gallery);
       }
@@ -1711,15 +1718,25 @@
       } else {
         var pick = el("div", "pick");
         if (n.best) {
-          var go = el("button", "go", (inPhotos ? "Merge into " : "Match ") + n.best.name); go.type = "button";
-          go.addEventListener("click", function () { decide(r, "identities.match", { found: n.id, person: n.best.person_id }, (inPhotos ? "Merged into " : "Linked to ") + n.best.name); });
+          var go = el("button", "go", (made ? "Merge into " : "Match ") + n.best.name); go.type = "button";
+          go.addEventListener("click", function () { decide(r, "identities.match", { found: n.id, person: n.best.person_id }, (made ? "Merged into " : "Linked to ") + n.best.name); });
           pick.appendChild(go);
-          if (inPhotos) {
+          if (made) {
             var apart = el("button", "go apart", "Keep apart"); apart.type = "button";
             apart.title = n.name + " and " + n.best.name + " are two people";
             apart.addEventListener("click", function () { decide(r, "identities.new", { found: n.id, name: n.name }, "Kept apart"); });
             pick.appendChild(apart);
           }
+        }
+        if (inVideos && !made) {  // a tag may be anything: someone new, or no person at all
+          var answers = el("div", "answers");
+          [["A new person", n.name + " becomes an identity", "identities.new", { found: n.id, name: n.name }, "New identity: " + n.name],
+           ["A subject", "A place, an event or a thing: it stays a subject of the videos", "identities.tag", { found: n.id }, "Kept as a subject"]].forEach(function (a) {
+            var b = el("button", "go apart", a[0]); b.type = "button"; b.title = a[1];
+            b.addEventListener("click", function () { decide(r, a[2], a[3], a[4]); });
+            answers.appendChild(b);
+          });
+          pick.appendChild(answers);
         }
         var input = el("input"); input.type = "text"; input.value = r.typed || ""; input.setAttribute("aria-label", "Identity for " + n.name); input.autocomplete = "off";
         var options = el("div", "options"); options.hidden = true;
@@ -1770,7 +1787,9 @@
       var typed = (r.typed || "").trim(), key = fold(typed);
       options.hidden = !typed;
       if (!typed) return;
-      namesState.people.filter(function (p) { return fold(p.name).indexOf(key) >= 0; }).slice(0, 4).forEach(function (p) {
+      namesState.people.filter(function (p) {  // (the box's owner is in videos as others are; other names are never theirs)
+        return fold(p.name).indexOf(key) >= 0 && (!p.is_owner || r.n.source === "video_tag");
+      }).slice(0, 4).forEach(function (p) {
         var b = el("button", "", p.name); b.type = "button"; b.appendChild(el("small", "", "Merge into this identity"));
         b.addEventListener("click", function () { decide(r, "identities.match", { found: r.n.id, person: p.id }, "Linked to " + p.name); });
         options.appendChild(b);
@@ -1790,7 +1809,7 @@
         r.decided = text;
         r.n = result.name || r.n;
         if (method === "identities.new" && params.name) namesState.people = namesState.people.concat([{ id: -1 - namesState.people.length, name: params.name, items: 0 }]);
-        say(r.n.name + " " + (method === "identities.new" ? "is now an identity." : "is matched.") + " The pages wait for Update the pages.");
+        say(r.n.name + " " + ({ "identities.new": "is now an identity.", "identities.tag": "is a subject." }[method] || "is matched.") + " The pages wait for Update the pages.");
         refreshPeopleNames();
         sayWaiting(); tabCounts(); update(); fillName(r); hints();
         if (namesState.tab !== "all" && !waiting().some(function (x) { return x.n.source === namesState.tab; })) drawNames();
@@ -1806,7 +1825,7 @@
       }).catch(function (error) { say("Not undone: " + error.message); }).then(release, release);
     }
     function refreshPeopleNames() {  // the identities to merge into: one made a moment ago is among them
-      rpc("people.list", {}).then(function (found) { namesState.people = (found.people || []).filter(function (p) { return !p.is_owner; }); });
+      rpc("people.list", {}).then(function (found) { namesState.people = found.people || []; });
     }
     Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-served], #names[data-served]"), function (el2) { el2.hidden = !CAIXA; });
 

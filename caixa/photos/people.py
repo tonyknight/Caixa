@@ -6,8 +6,7 @@ other names, is that identity's by itself, the owner's included; a name two iden
 Silva`). Each name is a found name (`found_names`, source `photo_person`), so what was decided about it
 holds: merged, renamed, matched elsewhere or kept as a tag. Nobody the owner removed from the box comes back.
 
-A found name the owner has not decided about has no `decided_at`, and its alias is of source `photos`; one
-they decided about has both of the owner's hand (`caixa.identities.names`).
+What this does as the home videos do it, too, is in `caixa.identities.media`.
 
 `write` tells the library who is who: `Photos/.qfoto/people.yaml` holds each identity that is in the photos,
 with one name, its other names and its page, and the gallery's way back to the box.
@@ -23,17 +22,15 @@ from __future__ import annotations
 import sqlite3
 import traceback
 from collections import defaultdict
-from datetime import datetime, timezone
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, Iterable, Optional
 from urllib.parse import quote
 
-from caixa import owner as owner_file
 from caixa import photos, requirements
 from caixa.box import Box
-from caixa.identities import fold
-from caixa.identities.names import PHOTOS, only_in_photos
-from caixa.master import SORTED, Master
+from caixa.identities import fold, media
+from caixa.identities.names import PHOTOS
+from caixa.master import SORTED
 
 if TYPE_CHECKING:
     from qfoto.commands import Face, Someone
@@ -62,43 +59,7 @@ def _key(name: str) -> str:
     return str(Person(name).keys[0])
 
 
-class _Known:
-    """The box's identities, by name and by their other names."""
-
-    def __init__(self, master: Master) -> None:
-        self.master = master
-        self.names: dict[str, set[int]] = defaultdict(set)
-        self.others: dict[str, set[int]] = defaultdict(set)
-        for person in master.people():
-            self.names[_key(person.name)].add(person.id)
-        for alias in master.aliases():
-            if alias.kind == "name":
-                self.others[_key(alias.value)].add(alias.person_id)
-
-    def whose(self, name: str) -> Optional[int]:
-        exact = self.master.person_id(name)
-        if exact is not None:
-            return exact
-        for known in (self.names, self.others):
-            found = known.get(_key(name), set())
-            if len(found) == 1:
-                return next(iter(found))
-        return None
-
-    def call(self, person: int, name: str) -> None:
-        """This name is one of the person's, as the photos have it."""
-        try:
-            self.master.add_alias(person, name, "name", service=PHOTOS, source="photos")
-        except ValueError:  # it is another's already
-            return
-        self.others[_key(name)].add(person)
-
-    def make(self, name: str, category: Optional[str]) -> int:
-        person = self.master.add_person(name)
-        if category:
-            self.master.set_category([person], category)
-        self.names[_key(name)].add(person)
-        return person
+MEDIUM = media.Medium(PHOTOS, "photos", _key)
 
 
 def _category(tags: Iterable[str]) -> Optional[str]:
@@ -107,15 +68,6 @@ def _category(tags: Iterable[str]) -> Optional[str]:
             if fold(level) in _CATEGORIES:
                 return _CATEGORIES[fold(level)]
     return None
-
-
-def _removed(box: Box) -> set[str]:
-    """The names of whoever the owner removed from the box."""
-    return {
-        _key(str(entry.get("identifier") or entry.get("person")))
-        for entry in owner_file.load(box)["removed"]
-        if not entry.get("identifier") or entry.get("service") in (None, PHOTOS)
-    }
 
 
 def take(box: Box) -> None:
@@ -127,17 +79,12 @@ def take(box: Box) -> None:
 
     listed, _ = commands.read_people(photos.root(box))
     groups = {key: one for one in listed for key in one.keys}
-    removed = _removed(box)
-    now = datetime.now(timezone.utc).isoformat()
+    removed = media.removed(box, MEDIUM)
     with box.master() as master:
-        db = master.connection
-        known = _Known(master)
-        rows = {
-            str(row["normalized"]): row
-            for row in db.execute("SELECT * FROM found_names WHERE source = ?", (PHOTOS,))
-        }
+        known = media.Known(master, MEDIUM)
+        rows = media.found(master, MEDIUM)
         here = {fold(name) for someone in said for name in someone.names}
-        _forget(master, [row for key, row in rows.items() if key not in here])
+        media.forget(master, MEDIUM, [row for key, row in rows.items() if key not in here])
         for someone in said:
             for name in (" ".join(one.split()) for one in someone.names):
                 row = rows.get(fold(name))
@@ -156,36 +103,9 @@ def take(box: Box) -> None:
                 if person is not None:
                     for other in (name, *(group.names if group else ())):
                         known.call(person, other)
-                db.execute(
-                    "INSERT INTO found_names (name, normalized, source, status, person_id, created_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (source, normalized) DO UPDATE "
-                    "SET status = excluded.status, person_id = excluded.person_id",
-                    (name, fold(name), PHOTOS, "tag" if person is None else "matched", person, now),
-                )
+                media.keep(master, MEDIUM, name, "tag" if person is None else "matched", person)
                 rows[fold(name)] = {"person_id": person, "decided_at": None}
         master.commit()
-
-
-def _forget(master: Master, rows: Iterable[Any]) -> None:
-    """Names that are in the photos no more, which nobody decided about: an identity that was made for one
-    alone goes with it (a name that was misspelt, and is corrected in the photos)."""
-    idle = only_in_photos(master)
-    for row in rows:
-        if row["decided_at"]:
-            continue
-        master.connection.execute("DELETE FROM found_names WHERE id = ?", (row["id"],))
-        person = row["person_id"]
-        if person is None:
-            continue
-        master.connection.execute(
-            "DELETE FROM aliases WHERE person_id = ? AND service = ? AND value = ? AND source = 'photos'",
-            (person, PHOTOS, row["name"]),
-        )
-        left = master.connection.execute(
-            "SELECT 1 FROM found_names WHERE person_id = ?", (person,)
-        ).fetchone()
-        if person in idle and left is None and master.category(person) is None:
-            master.delete_person(person)
 
 
 def write(box: Box) -> None:
@@ -196,35 +116,9 @@ def write(box: Box) -> None:
     from qfoto import commands
     from qfoto.commands import Back, Person
 
-    theirs: dict[int, list[str]] = defaultdict(list)
-    others: dict[int, list[str]] = defaultdict(list)
     with box.master(read_only=True) as master:
-        whose = {
-            str(name): int(person)
-            for name, person in master.connection.execute(
-                "SELECT normalized, person_id FROM found_names WHERE source = ? AND person_id IS NOT NULL",
-                (PHOTOS,),
-            )
-        }
-        for name in dict.fromkeys(name for someone in said for name in someone.names):
-            if fold(name) in whose:
-                theirs[whose[fold(name)]].append(name)
-        for alias in master.aliases():
-            if alias.kind == "name" and alias.person_id in theirs:
-                others[alias.person_id].append(alias.value)
-        known = {person.id: person.name for person in master.people()}
-    # A name in the photos is whose it was given to, whoever else has a name like it.
-    taken = {_key(name): person for person, names in theirs.items() for name in names}
-    listed = []
-    for person, names in sorted(theirs.items(), key=lambda one: known[one[0]].casefold()):
-        shown = known[person]
-        if taken.setdefault(_key(shown), person) != person:
-            continue  # (the photos call someone else that: this one is shown as the photos have them)
-        kept = {_key(shown): shown}
-        for name in (*names, *others[person]):
-            if taken.setdefault(_key(name), person) == person:
-                kept.setdefault(_key(name), name)
-        listed.append(Person(shown, tuple(list(kept.values())[1:]), _page(box, shown)))
+        everyone = media.listed(master, MEDIUM, [name for someone in said for name in someone.names])
+    listed = [Person(shown, others, _page(box, shown)) for shown, others in everyone]
     back = Back(box.name, INDEX)
     if commands.read_people(photos.root(box)) != (tuple(listed), back):
         commands.write_people(photos.root(box), listed, back)
@@ -269,17 +163,7 @@ def tell(box: Box, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _whose(box: Box) -> dict[str, str]:
-    """`{a name in the photos, folded: the name of the identity it is}`."""
-    if not box.master_path.exists():
-        return {}
-    with box.master(read_only=True) as master:
-        return dict(
-            master.connection.execute(
-                "SELECT f.normalized, p.name FROM found_names f JOIN people p ON p.id = f.person_id "
-                "WHERE f.source = ?",
-                (PHOTOS,),
-            ).fetchall()
-        )
+    return media.whose(box, MEDIUM)
 
 
 def _cut(box: Box, all_of_them: bool = False) -> dict[str, list["Face"]]:

@@ -39,7 +39,7 @@ from chattr.people import Contacts, mac_contacts_folder
 from chattr.translation import TranslationError, is_local_endpoint
 
 from caixa import owner as owner_file
-from caixa import apple_intelligence, audio, contacts, photos, requirements, session_log, settings, summaries, translation, undo
+from caixa import apple_intelligence, audio, contacts, photos, requirements, session_log, settings, summaries, translation, undo, video
 from caixa.audio.upkeep import LOOK_UP
 from caixa.box import LAYOUT, Box, BoxError
 from caixa.collectors.base import Asks, Cancelled, Collector, PeopleAware, Progress
@@ -58,12 +58,14 @@ from caixa.mail import index as mail_index
 from caixa.mail import records as mail_records
 from caixa.mail import senders as mail_senders
 from caixa.mail import write as mail_write
-from caixa.identities.names import PHOTOS
+from caixa.identities.names import MEDIA, VIDEOS
 from caixa.photos import people as people_in_photos
 from caixa.state import State
 from caixa.vaults import artists
 from caixa.vaults import player as vault_player
 from caixa.vaults.kinds import FOLDERS, KINDS
+from caixa.vaults.kinds import there as vaults_there
+from caixa.video import people as people_in_videos
 
 if TYPE_CHECKING:
     from qaudio.commands import Page
@@ -464,7 +466,9 @@ class Service:
             if forget_names:
                 people_in_photos.forget(box)
             self._index_follows_photos(box, lambda step: None)
-        elif audio.there(box):  # (and so do the vaults)
+        if vaults_there(box):  # (and so do the vaults)
+            if forget_names:
+                people_in_videos.forget(box)
             self._index_follows_vaults(box, lambda step: None)
         self._attach(box)
         for vault in asked_about:  # (the vaults are there as before)
@@ -746,7 +750,11 @@ class Service:
         kind = KINDS[name]
         requirements.check("keep what you do on the page", [kind.tool])
         body = asked if isinstance(asked, bytes) else json.dumps(asked).encode("utf-8")
-        status, said = self._players.change(kind, self._require_box(), vault, body)
+        box = self._require_box()
+        status, said = self._players.change(kind, box, vault, body)
+        if name == "video" and status == 200 and json.loads(body).get("tags") and people_in_videos.follow(box):
+            undo.note_people_change(box)  # (they said who is in the videos: that is somebody of the box)
+            self._redraw("pages")
         return {"status": status, "answer": said}
 
     @method("audio.scan", write=True)
@@ -1276,8 +1284,13 @@ class Service:
             with self._audio_to_itself(job, progress):
                 result = self._execute_job(box, job, progress)
         if not job["kind"].startswith(("photos-", "audio-")):  # (those saw to it, and these have nothing of it)
-            people_in_photos.follow(box)
+            self._media_follow(box)
         return result
+
+    def _media_follow(self, box: Box) -> None:
+        """The photos and the home videos show who is who in the box."""
+        people_in_photos.follow(box)
+        people_in_videos.follow(box)
 
     @contextlib.contextmanager
     def _audio_to_itself(
@@ -1537,6 +1550,8 @@ class Service:
                     self._index_follows_photos(box, progress)
                 if job["collector"] in KINDS:
                     self._index_follows_vaults(box, progress)
+                if job["collector"] == "video" and result.get("inserted"):
+                    result["warnings"] = [*result.get("warnings", []), *people_in_videos.waiting(box)]
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1641,10 +1656,16 @@ class Service:
 
     def _index_follows_vaults(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import of audio or video, the box's index leads to each vault and says what is in it, and artists who are
-        in both lead from one to the other. No identity comes of it, so no other page changes."""
+        in both lead from one to the other. No identity comes of an artist, so no other page changes; but whoever is in home
+        videos is an identity, as one in photos is."""
         artists.meet(box)
+        waiting = box.pending()  # (changes to people that wait to be drawn are drawn with them)
+        changed = people_in_videos.follow(box, patient=True)
         for aware in self._people_aware():
-            aware.refresh(box, progress, "index")
+            aware.refresh(box, progress, "pages" if changed else "index")
+        if changed:
+            box.take_pending(waiting)
+            people_in_videos.follow(box, patient=True)  # (their pages are there now, to be led to)
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
@@ -1669,6 +1690,7 @@ class Service:
         undone = self._jobs().get(target)["collector"]
         if undone in KINDS:
             artists.meet(box)
+        people_in_videos.follow(box, patient=True)
         with box.master() as master:
             (last,) = master.connection.execute(
                 "SELECT COALESCE(MAX(id), 0) FROM imports"
@@ -3261,19 +3283,31 @@ class Service:
         box = self._require_box()
         with box.master(read_only=self.read_only) as master:
             names = list_names(master, source=source, status=None if every else "pending")
-        return {"names": people_in_photos.tell(box, names)}
+        people_in_videos.tell(box, people_in_photos.tell(box, names))
+        return {"names": sorted(names, key=lambda name: -int(name["items"]))}
 
     def _decide_name(
-        self, found: int, decide: Callable[[Box, Any], Optional[list[Any]]]
+        self, found: int, decide: Callable[[Box, Any], Optional[list[Any]]], subject: bool = False
     ) -> dict[str, Any]:
         """Run one decision on a found name, then draw the document pages (or, in Caixa's window,
-        let them wait for Update the pages), as corrections do."""
+        let them wait for Update the pages), as corrections do. A tag of the videos that is a `subject`,
+        or is none after all, is so in the vaults first: that is where it is kept."""
         from caixa.documents.pages import draw_documents
         from caixa.identities.names import list_names
 
         from caixa.social.people import link
 
         box = self._require_box()
+        with box.master(read_only=True) as master:
+            row = master.connection.execute("SELECT source, name FROM found_names WHERE id = ?", (found,)).fetchone()
+        source = str(row[0]) if row else None
+        if source == VIDEOS:
+            try:
+                people_in_videos.answer(box, str(row[1]), subject)
+            except video.VIDEO.commands.Busy:
+                raise ServiceError("busy", "The videos are in use just now. Try again once that is done.") from None
+            except (video.VIDEO.error, OSError) as error:
+                raise ServiceError("conflict", str(error)) from None
         with box.master() as master:
             try:
                 moves = [tuple(pair) for pair in decide(box, master) or []]
@@ -3282,13 +3316,12 @@ class Service:
             except ValueError as error:
                 raise ServiceError("invalid_params", str(error)) from None
             link(master)  # (a tagged identity is linked to its social posts as the decisions stand)
-            row = master.connection.execute("SELECT source FROM found_names WHERE id = ?", (found,)).fetchone()
             master.commit()
-            if row and str(row[0]) == PHOTOS:  # (kept like any name the owner gave, over a reset too)
+            if source in MEDIA:  # (kept like any name the owner gave, over a reset too)
                 owner_file.save(box, master)
                 undo.note_people_change(box)
         undo.note_moves(box, moves)
-        if row and str(row[0]) == PHOTOS:  # an identity merged, or kept: as such a change is
+        if source in MEDIA:  # an identity merged, or kept: as such a change is
             pending = self._redrawn("pages")["pending"]
         elif self.batch_pages:
             pending = box.add_pending("pages")
@@ -3297,10 +3330,10 @@ class Service:
             draw_documents(box)
             pending = box.pending()
         with box.master(read_only=True) as master:
-            source = str(row[0]) if row else None
-            name = list_names(master, source=source, status=None, found_id=found)[0]
-        people_in_photos.tell(box, [name])
-        return {"name": name, "moved": len(moves), "pending": pending}
+            names = list_names(master, source=source, status=None, found_id=found)
+        people_in_videos.tell(box, people_in_photos.tell(box, names))
+        # (one that is in no photo and no video any more, and that nobody decides about now, is gone)
+        return {"name": names[0] if names else None, "moved": len(moves), "pending": pending}
 
     @method("identities.automatic")
     def identities_automatic(self) -> dict[str, Any]:
@@ -3364,6 +3397,12 @@ class Service:
         with box.master(read_only=True) as master:
             wanted = set(ids)
             matched = [n for n in list_names(master, source=source, status=None) if n["id"] in wanted]
+            if any(n["source"] in MEDIA for n in matched):
+                owner_file.save(box, master)
+        if any(n["source"] in MEDIA for n in matched):
+            undo.note_people_change(box)
+            self._redrawn("pages")
+            people_in_videos.tell(box, people_in_photos.tell(box, matched))
         return {"count": len(ids), "matched": matched, "pending": box.pending()}
 
     @method("identities.refile", write=True)
@@ -3429,7 +3468,7 @@ class Service:
         """Keep a found name as a plain tag: no identity, and it is not offered again."""
         from caixa.identities.names import decide_tag
 
-        return self._decide_name(found, lambda box, m: decide_tag(m, found))
+        return self._decide_name(found, lambda box, m: decide_tag(m, found), subject=True)
 
     @method("identities.undo", write=True)
     def identities_undo(self, found: int) -> dict[str, Any]:
@@ -3641,7 +3680,7 @@ class Service:
     def _redrawn(self, scope: str) -> dict[str, Any]:
         """A change's reply: the job drawing it (none while it waits), and what is waiting."""
         if scope == "pages":  # who is who changed, not only who is in which category
-            people_in_photos.follow(self._require_box())
+            self._media_follow(self._require_box())
         job = self._redraw(scope)
         return {"job": job, "pending": self._require_box().pending()}
 

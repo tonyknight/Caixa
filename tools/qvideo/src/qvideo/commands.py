@@ -30,13 +30,14 @@ from qvideo.alike import Pair
 from qvideo.errors import Busy, QvideoError
 from qvideo.film import media as media_type
 from qvideo.lookup import Missing, given
+from qvideo.metadata import key as tag_key
 from qvideo.pages import page
 from qvideo.purposes import NAMES as PURPOSES
 from qvideo.reading import Cancelled, Progress, never
 from qvideo.remove import Removed
 from qvideo.serve import LARGEST as LARGEST_CHANGE
 from qvideo.serve import OPEN, Page, Player, Server
-from qvideo.tags import Back, Person
+from qvideo.tags import Back, People, Person
 from qvideo.undo import Import
 from qvideo.vault import FOLDER, MARK, Vault
 from qvideo.whole import Copied
@@ -329,14 +330,18 @@ def say(
     subjects: Iterable[str] = (),
     none: Iterable[str] = (),
     same: Mapping[str, str] | None = None,
+    unanswered: Iterable[str] = (),
 ) -> None:
     """What `qvideo tags` asks, for as many as you like: these tags are people, these are something else, and these are no tags at all.
-    `same` says of a tag which other one it is; that one is called as it is here."""
+    `same` says of a tag which other one it is; that one is called as it is here. `unanswered` takes back what was said of these.
+    """
     with Vault.open(root) as vault:
         if vault.purpose.centre != "day":
             raise QvideoError(f"{vault.root} is a vault for {vault.purpose.title.lower()}: its videos have no tags.")  # fmt: skip
         path = vault.folder / tagging.FILE
         said = tagging.read_answers(path)
+        for name in unanswered:
+            said.unsay(name)
         for part, names in (("people", people), ("subjects", subjects), ("none", none)):
             for name in names:
                 there = tagging.called(
@@ -350,6 +355,12 @@ def say(
             said.say_same(name, there[0], "subjects" if there[1] == "subject" else "people")
         tagging.write(path, said)
         scanning.heed(vault)
+
+
+def read_people(root: Path | str) -> People:
+    """What `people.json` says: the people another program knows, and the way back to it."""
+    with Vault.open(root, read_only=True) as vault:
+        return tagging.read_people(vault.folder / tagging.PEOPLE)
 
 
 def write_people(root: Path | str, people: Sequence[Person], back: Back | None = None) -> bool:
@@ -582,7 +593,7 @@ def _still(film: str | None) -> str | None:
 
 __all__ = [
     "LARGEST_CHANGE", "OPEN", "PURPOSES", "Page", "Player", "media_type",
-    "About", "Artist", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "Person", "Prepared", "QvideoError", "Removed", "Server", "Tag", "Unsure", "Video",
-    "about", "artists", "by_person", "choose", "copy_vault", "different", "imports", "learn", "look_up", "missing", "page", "page_above", "prepare", "probable", "rebuild",
-    "remove_vault", "same", "say", "scan", "tags", "take_back", "take_in", "to_check", "use_in_place", "vaults", "videos", "write_links", "write_people",
+    "About", "Artist", "Back", "Busy", "Copied", "Import", "Missing", "Pair", "People", "Person", "Prepared", "QvideoError", "Removed", "Server", "Tag", "Unsure", "Video",
+    "about", "artists", "by_person", "choose", "copy_vault", "different", "imports", "learn", "look_up", "missing", "page", "page_above", "prepare", "probable", "read_people", "rebuild",
+    "remove_vault", "same", "say", "scan", "tag_key", "tags", "take_back", "take_in", "to_check", "use_in_place", "vaults", "videos", "write_links", "write_people",
 ]  # fmt: skip

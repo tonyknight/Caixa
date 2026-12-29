@@ -150,7 +150,9 @@ program's own files do not.
 | Call | What it does | Gives back |
 |---|---|---|
 | `tags(root)` | every person, every subject, and every tag that waits for an answer, those of the most videos first | a list of `Tag` |
-| `say(root, people=(), subjects=(), none=(), same=None)` | answers for as many tags as you like: these are people, these are something else, such as a place, and these are no tags at all. `same`, such as `{"Aninhas": "Ana Cruz"}`, says that the first is the second. No file is renamed or read again | |
+| `say(root, people=(), subjects=(), none=(), same=None, unanswered=())` | answers for as many tags as you like: these are people, these are something else, such as a place, and these are no tags at all. `same`, such as `{"Aninhas": "Ana Cruz"}`, says that the first is the second. `unanswered` takes back what was said of these. No file is renamed or read again | |
+| `read_people(root)` | what `write_people` wrote last | `people`, a tuple of `Person`, and `back`, a `Back` or `None` |
+| `tag_key(name)` | how names are compared: two that give the same are one tag | a text |
 | `write_people(root, people, back)` | writes the people file: a list of `Person(name, names, link)`, all that you know, and the way back, a `Back(name, link)` or `None` | whether that is something else than before |
 
 **What is in a vault:**

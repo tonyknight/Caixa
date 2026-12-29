@@ -37,7 +37,8 @@ def made(
         ("after", "video", video_vaults),
     ):
         done = service.wait(service.import_start(collector, str(source), {})["id"], 300)
-        assert done["status"] == "done" and not done["result"]["warnings"], done
+        others = [said for said in done["result"]["warnings"] if "Names to match" not in said]
+        assert done["status"] == "done" and not others, done
         said[name] = index.read_text(encoding="utf-8")
     yield said
     service.close()

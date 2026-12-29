@@ -135,4 +135,45 @@ run('videos, in a browser', () => {
       }
     })
   }, 90_000)
+
+  it('asks once who or what a tag is, and keeps each answer', async () => {
+    await open('served', 'index.html#names', { viewport: WIDE }, async (page) => {
+      const row = (name: string) => page.locator('.names-grid .row', { has: page.locator('b', { hasText: new RegExp(`^${name}$`) }) })
+      const waiting = async () => Number(await page.locator('.sidebar a[data-view="names"] .n').textContent())
+      const lake = row('Lake House')
+      await lake.waitFor()
+      expect(await waiting()).toBe(3)
+      expect(await lake.locator('.sub').first().textContent()).toMatch(/^\d videos?$/)
+      expect(await lake.locator('.where').textContent()).toBe('Video')
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.names-grid img')].filter(image => image.naturalWidth > 0).length === 3)
+      await shot(page, 'video-names')
+      const [videos] = await Promise.all([page.waitForEvent('popup'), lake.getByRole('link', { name: 'See the videos' }).click()])
+      await videos.locator('h1', { hasText: 'Lake House' }).first().waitFor()
+      await videos.close()
+
+      const answered = (name: string, text: string) => row(name).locator('.decision', { hasText: text }).waitFor()
+      await lake.getByRole('button', { name: 'A subject' }).click()
+      await answered('Lake House', 'Kept as a subject')
+      expect(await waiting()).toBe(2)
+      await lake.getByRole('button', { name: 'Undo' }).click()
+      await lake.getByRole('button', { name: 'A subject' }).click()
+      await answered('Lake House', 'Kept as a subject')
+      await row('José Árbol').getByRole('button', { name: 'A new person' }).click()
+      await answered('José Árbol', 'New identity: José Árbol')
+      await row('Ana & Teo').locator('input').fill('maria')  // (the owner of the box is in videos, too)
+      await row('Ana & Teo').locator('.options button', { hasText: 'Maria Costa' }).click()
+      await answered('Ana & Teo', 'Linked to Maria Costa')
+      expect(await waiting()).toBe(0)
+      await shot(page, 'video-names-answered')
+      await page.reload()
+      await page.getByText('No names are waiting.').waitFor()
+    })
+    const names = (await running.rpc('identities.names', { source: 'video_tag', every: true })).result.names as { name: string; person: string | null; status: string }[]
+    const said = Object.fromEntries(names.map(one => [one.name, one.person || one.status]))
+    expect(said).toMatchObject({ 'Lake House': 'tag', 'José Árbol': 'José Árbol', 'Ana & Teo': 'Maria Costa' })
+    // and the page of the videos has it so
+    await open('served', 'Video/index.html#vault=Home%20Videos&person=Jos%C3%A9%20%C3%81rbol', { viewport: { width: 420, height: 860 } }, async (page) => {
+      await page.locator('h1', { hasText: 'José Árbol' }).first().waitFor()
+    })
+  }, 60_000)
 })

@@ -52,6 +52,14 @@ class Answers:
         else:
             self._part(part)[shown] = others
 
+    def unsay(self, name: str) -> None:
+        """Nothing is said of this, however it is written: it is asked about again."""
+        for one in (self.people, self.subjects):
+            one.pop(next((there for there in one if key(there) == key(name)), ""), None)
+            for there, more in one.items():
+                one[there] = [other for other in more if key(other) != key(name)]
+        self.none = [one for one in self.none if key(one) != key(name)]
+
     def _part(self, part: str) -> dict[str, list[str]]:
         return {"people": self.people, "subjects": self.subjects}[part]
 

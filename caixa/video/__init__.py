@@ -50,7 +50,8 @@ class _Video(Vaults):
     looks_up = False  # (until its jobs are there)
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
-        self.commands.write_people(vault, [], back)
+        """What a vault that comes says of its people stays: `caixa.video.people` hears it, and writes it anew."""
+        self.commands.write_people(vault, self.commands.read_people(vault).people, back)
 
     def artists(self, vault: Path) -> list[Any]:
         return list(self.commands.artists(vault))
