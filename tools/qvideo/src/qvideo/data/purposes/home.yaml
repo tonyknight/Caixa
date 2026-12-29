@@ -1,0 +1,27 @@
+# What this vault is for, as qvideo understands it. Change it with care: `filing` decides where new files go.
+purpose: home
+title: Home videos
+
+# What stands in the centre: `day`, and a file's name is read as (YYYY-MM-DD) HH-MM-SS [Tag Name]; or `artist`, and
+# it is read as [Artist] [Title] [Year].
+centre: day
+words:
+  centre: [day, days]
+  video: [video, videos]
+
+# Where a file goes: the first line whose values are all known. Its name stays as it is.
+filing:
+  - "{year}/{file}"
+  - "Undated/{file}"
+
+# What the page offers on the left, and the columns of a list.
+views: [years, videos, people, subjects, playlists]
+columns: [date, title, tags, length, stars]
+
+# How it plays.
+play:
+  even_volume: false # as loud as each other
+  go_on: true # start a long one where it was stopped
+
+# Nothing about home videos is ever asked of anyone.
+look_up: []

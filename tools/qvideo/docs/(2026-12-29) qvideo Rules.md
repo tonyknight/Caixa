@@ -1,0 +1,212 @@
+---
+title: qvideo Rules
+created: 2026-12-29
+status: part of the Requirements approved on 2026-12-29
+---
+
+# qvideo Rules
+
+How qvideo treats videos: where files go, how a video is known, how names, dates and tags are read, and how a vault is kept in step
+with its files. Its companion, `(2026-12-29) qvideo Schema.md` ("the Schema"), describes the database and says where each value comes from.
+
+## Contents
+
+1. [Principles](#1-principles)
+2. [Folders](#2-folders)
+3. [Knowing a video by its film](#3-knowing-a-video-by-its-film)
+4. [Names of entertainment](#4-names-of-entertainment)
+5. [Names of home videos](#5-names-of-home-videos)
+6. [Dates of home videos](#6-dates-of-home-videos)
+7. [People and subjects](#7-people-and-subjects)
+8. [Artists](#8-artists)
+9. [Taking files in](#9-taking-files-in)
+10. [What plays where](#10-what-plays-where)
+11. [Stills and strips](#11-stills-and-strips)
+12. [Keeping in step](#12-keeping-in-step)
+
+---
+
+## 1. Principles
+
+- **A file is never changed, and never gets another name.** qvideo writes nothing into a video and converts none. What is said about one is said
+  by its name, by what its maker wrote inside, and by its owner, who gives it another name with any program.
+- **Names of files come first.** What stands in a name was put there by a person. What a camera or a program wrote inside comes second.
+- **Every video ends as one of four:** taken, there already, left with a reason, or failed with an error.
+- **Again is safe.** The same files and settings give the same database. Anything may be stopped and run again.
+- **Too little is better than wrong.** What cannot be told is left empty, and can be found with `missing:`.
+
+## 2. Folders
+
+`filing` in the vault's `purpose.yaml` is a list of places, the best first. A new file goes to the first one whose values are all known.
+The last place needs only `{file}`, so every file has one.
+
+| Value | What it is |
+|---|---|
+| `{artist}` | the first artist, as the name is shown |
+| `{year}` | the year of its date |
+| `{file}` | the file's own name, always the last part |
+
+```text
+The Paper Lanterns/[The Paper Lanterns] [Night Ferry] [1981].mp4
+Unsorted/loose.avi
+
+2004/(2004-07-04) 18-30-05 [Ana Cruz].mp4
+2023/IMG_1234.MOV
+Undated/clip.mp4
+```
+
+- **An artist has one folder.** When the vault has one already, new files go there, however they write the name.
+- **When a folder has another video of the same name already,** ` 2` is put before the ending, then ` 3` and so on. This is the only way in which a
+  file's name ever changes, and the summary says so. Names are compared as the disk compares them, and claimed in one step.
+- **Signs that some disks refuse** are replaced in a folder's name only: `/`, `\` and `|` by `-`, `: ` by ` - ` and `:` by `-`, `"` by `'`; `?`, `*`, `<`, `>` are left out.
+- **Several vaults** side by side in a folder are a library. `index.html` in that folder shows all of them. Nothing about the vaults is kept there: each
+  is whole in itself. A vault cannot be inside another one.
+
+## 3. Knowing a video by its film
+
+A video's fingerprint is the SHA-256 of its film: the bytes of its picture and sound. A corrected date, a tag, another name of the file does not change it.
+
+| Inside | What is counted |
+|---|---|
+| MP4, MOV, M4V | the media data: every `mdat` box, without its head, one after the other |
+| Matroska, WebM, AVI, MPEG, WMV and anything else | the whole file |
+
+- **The same film twice is taken once.** The second is left where it is, and the summary and the log name the one the vault has. When both are in one import, the
+  one whose name says more is taken. When the name of the one that is left has a tag that the other lacks, the summary names both.
+- When moving, the original of a duplicate is removed only when the vault holds the same file byte for byte.
+- In a folder used where it lies nothing is left out: both are listed.
+
+## 4. Names of entertainment
+
+`[Artist] [Title] [Year]` is the form. This is how it, and what comes near it, is read:
+
+- **Brackets:** when a name begins with `[`, the first bracket is the artist and the second the title, whatever is in it: `[Rui Prado] [1999] [2004]` is the video
+  *1999*. Of those that follow, the first with four digits from 1890 to next year is the year, and every other is a note: `[Live]`.
+- **A dash:** without brackets, `Artist - Title`, with a space on both sides of `-`, `–` or `—`. A year in brackets or parentheses at the end is the year, and any other
+  bracket at the end a note.
+- **Numbers in front** (`03 `, `03. `) are left out.
+- What only says that nothing is known is no artist: `Unknown Artist`, `Various Artists`.
+- **When the name has no artist,** what is written in the file counts; then the name of the nearest folder it came from, unless that is a year, a decade, or a word such as
+  `Videos`, `Movies`, `Downloads`, `Music Videos`, `Unsorted`. The folder that was brought does not count itself.
+- **When the name has no title,** what is written in the file counts, then the file's name as it is.
+- **The year is never taken from the date of the file.**
+
+| Name | Artist | Title | Year | Note |
+|---|---|---|---|---|
+| `[The Paper Lanterns] [Night Ferry] [1981].mp4` | The Paper Lanterns | Night Ferry | 1981 | |
+| `[PAPER LANTERNS] [Salt feat. Rui Prado] [1983].mp4` | The Paper Lanterns; guest Rui Prado | Salt | 1983 | |
+| `[Rui Prado] [1999] [2004] [Live].mp4` | Rui Prado | 1999 | 2004 | Live |
+| `Marta Quill - Low Tide (1978).mp4` | Marta Quill | Low Tide | 1978 | |
+
+## 5. Names of home videos
+
+`(YYYY-MM-DD) HH-MM-SS [Tag Name]` is the form. Each part may be missing.
+
+- **The date** stands at the beginning, with or without parentheses or brackets: `(2004-07-04)`, `2004-07-04`, `(2004-07)`, `(1994)`. A year alone is a date only in
+  parentheses or brackets, and only from 1890 to next year. Of an impossible day the month is kept, and of an impossible month the year.
+- **The time** follows the date: `18-30-05`, `18.30.05`, `18-30`.
+- **A tag** is what stands in square brackets or in parentheses, wherever it is. A comma divides two: `[Ana Cruz, Rui Prado]`. `&` and `and` do not.
+- **What has no letter in it is no tag:** `[042]`, `(2)`, `[2004-07-05]`.
+- **The title** is what stands outside the brackets, behind the date. Names that cameras give (`IMG_1234`, `MVI_0001`, `DSC01234`, `VID_20230506_141000`, `GOPR0012`) are
+  no title.
+
+| Name | Date | Time | Tags | Title |
+|---|---|---|---|---|
+| `(2004-07-04) 18-30-05 [Ana Cruz].mp4` | 2004-07-04 | 18:30:05 | Ana Cruz | |
+| `(2004-07-04) [Rui Prado] [Lake House] The boat.avi` | 2004-07-04 | | Rui Prado, Lake House | The boat |
+| `(2004-07-04) 18-30-05 [042] (Ana Cruz).mov` | 2004-07-04 | 18:30:05 | Ana Cruz | |
+| `(1994) Summer at the lake.mpg` | 1994 | | | Summer at the lake |
+| `IMG_1234.MOV` | | | | |
+
+## 6. Dates of home videos
+
+In this order:
+
+1. **The name of the file.** When what is written inside says the same day, or the same as far as the name goes, the rest comes from there: a name with `(2004-07-04)` and a
+   camera that wrote `2004-07-04 18:30:05` give both.
+2. **What a camera or phone wrote into the file,** in the order of the Schema, section 5. The time is that of the clock where it was taken. When only UTC is known, it is moved into the
+   time zone of the vault's settings. Dates before 1970 and in the future are what a camera writes whose clock was never set, and do not count.
+3. **The folder it came from,** when that says a year: `1994`, `1994-08`, `Summer 1994`.
+
+- **When the folder says an earlier year than the file does, the folder is right:** a tape has the day on which it was copied written into it. This holds only for what is written inside, never for
+  a date in the file's name.
+- **The date on which a file was last changed never counts,** nor does the one on which it was made.
+
+## 7. People and subjects
+
+- **The same tag** is one that is the same without capitals, accents, signs and spaces.
+- **A tag in a field that is for people is a person,** and one among the keywords a subject. One of a nested tag is a person when a level above it means people: `People`, `Persons`, `Family`,
+  `Friends`, `Who`, and the like. The same tag as a person and as a keyword is a person.
+- **A tag in a file's name can be either.** It is one already when `tags.yaml`, `people.json` or a field in any file of the vault says so. Else it is asked about, once.
+- **`tags.yaml`** holds the answers, and is followed at the next import or scan, also when it was written by hand:
+
+  ```yaml
+  # Who is a person, and the other ways each is written.
+  people:
+    Ana Cruz: [Ana C, Aninhas]
+    Rui Prado: []
+  # What is something else: an event, a place, a thing.
+  subjects:
+    Lake House: [The lake house]
+  # What is no tag at all, such as a remark in brackets.
+  none: [copy, final]
+  ```
+
+- **`people.json`** is written by another program that knows people. It says who is one, their other names, and a page for each. What `tags.yaml` says comes first.
+
+## 8. Artists
+
+- **The same name** is one that is the same without capitals, accents, signs and spaces, without `The` in front or `, The` behind, and with `&` and a `+` between words
+  read as `and`.
+- **The name shown** is the owner's choice in `names.yaml`; else the way it is written most; of several, the one with more capitals and accents, but not all in capitals.
+- **Guests** follow `feat.`, `ft.`, `featuring` or `with` in brackets, in the artist or the title, and `feat.`, `ft.` or `featuring` without. Several guests are divided at `,` and `&`
+  only here, where they are a list. The words are left out of the title that is shown.
+- **A name with `&`, `,`, `/` or `and` in it is never cut,** unless `names.yaml` says who they are.
+- **What is only probably one** is listed for the owner and changes nothing.
+- **An artist is no person of home videos,** and nobody in home videos is an artist, whatever they are called.
+
+## 9. Taking files in
+
+- Folders are read all the way down. Names that begin with a dot, and the libraries of other programs, are passed by. What is no video is not mentioned.
+- **What is inside decides, not the ending.** A sound or a picture alone is no video. Copy-protected videos are left, and named.
+- **The clip of a Live Photo is part of its photo** and is left, when the photo lies beside it: both have the same mark from the phone. Files of Apple's Photos, `IMG_2001.HEIC` with
+  `IMG_2001.MOV`, are the usual case.
+- **What lies beside a video comes along** when it has the same name but for its ending: a picture (`.jpg`, `.jpeg`, `.png`, `.webp`), `.xmp`, and subtitles (`.srt`, `.vtt`, `.ass`, `.sub`, `.idx`), also
+  with a language in between (`.en.srt`).
+- **Before anything is written** every file is looked at, and each gets its place. So qvideo can say what it is about to do, and how much room it takes.
+- **Then, for each file:** copy it into `.qvideo/incoming/`, read the copy back and compare it, claim its name and put it there in one step, write its rows. When moving, the original goes last; on the same
+  disk the file is moved itself. What an import that was stopped left in `incoming/` is removed by the next.
+- **In a folder used where it lies** nothing is copied, moved or given another name.
+- **An import can be taken back:** the files it brought go, and what was there before stays. One that moved cannot.
+- Every import and scan has a log in `.qvideo/logs/`, a table with a line for each file.
+
+## 10. What plays where
+
+| `plays` | Inside |
+|---|---|
+| `yes`: in every current browser | H.264 with 8 bits a colour and 4:2:0, in MP4, M4V or MOV, with AAC, MP3 or no sound; VP8, VP9 or AV1 in WebM, with Vorbis, Opus or no sound; AV1 or VP9 in MP4 with those sounds |
+| `some`: in those that can | H.265 in MP4 or MOV; the above with a sound that only some play (AC-3, E-AC-3, uncompressed) |
+| `no`: in none, or not to be relied on | everything else: Matroska, AVI, MPEG-1 and MPEG-2, DV, WMV, Flash, ProRes, Motion JPEG |
+
+The page tries every one of them, whatever this says, and only then says that it cannot. What this says is used to tell beforehand, and for `browser:no`.
+
+## 11. Stills and strips
+
+- **The still** is the picture beside the video, when there is one. Else it is one from the video: a tenth of the way in, but no later than a minute; and when that one is black, white or of one colour,
+  the first of nine others, spread over the whole length, that is not. When all are, the last of them.
+- **The strip** is ten small pictures side by side, spread over the whole length, from five hundredths to ninety-five. A video shorter than two seconds has none.
+- They are in `.qvideo/stills/`, named by the first 16 digits of the film's fingerprint: `-s.jpg` with 480 pixels on its longer side, `-l.jpg` with 1,280, for the player, and `-strip.jpg`, each picture 160 wide or high. They
+  can be made again from the videos at any time.
+- They are made after the videos came in, when one can already watch, and go on where they stopped.
+- What cannot be decoded gets a plain tile with its name.
+
+## 12. Keeping in step
+
+- A scan compares each file's size and time with what the database has, and reads again what differs, is new, or was read by an older reader. The same for what lies beside it.
+- **A file that is new and has the film of one that is missing is that one:** moved or renamed. It keeps its stars, plays and place in playlists. Its name is read again.
+- What is not found is marked as missing. It is not forgotten: when it is there again, everything is as before. When a whole folder at the top cannot be read, or nothing at all is found, the scan stops and marks
+  nothing: a disk is probably not there.
+- **It moves one kind of file:** what is in `Unsorted` or `Undated`, is new or was changed, and now has a better place; unless `file_unsorted` is false, or the folder is used where it lies.
+- Then come the texts, the playlists, the names and tags, the stills and the page. A scan that finds nothing new writes nothing.
+- **`qvideo rebuild` makes the database again** when it is lost or broken: from the files themselves, from `imports.jsonl`, and from the answers. It moves and changes no file, and the database there was stays until
+  the new one is complete.
