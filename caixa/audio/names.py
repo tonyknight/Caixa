@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import time
 import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Optional, TypeVar
+from typing import TYPE_CHECKING, Iterable, Iterator, Optional
 
 from caixa import audio
 from caixa.collectors.inputs import InputError
@@ -16,9 +15,6 @@ if TYPE_CHECKING:
 
     from caixa.box import Box
 
-_T = TypeVar("_T")
-#: How long a job waits for a vault that something else has (seconds).
-PATIENCE = 10.0
 #: The types that come with qaudio, in Caixa's words. A vault may have one that a person described.
 TYPES = {"music": "music", "spoken": "spoken word"}
 #: And what is in one of these, as qaudio's own description of them has it.
@@ -43,19 +39,7 @@ def qaudio_errors() -> Iterator[None]:
         raise InputError(first, rest) from error
 
 
-def when_free(work: Callable[..., _T], *of: Any, **how: Any) -> _T:
-    """Do a job's work with a vault. qaudio lets one at a time change it, and says so to the next: what has it is mostly
-    done in a moment (a star, a song on a playlist), so a job tries again for a while."""
-    from qaudio.commands import Busy
-
-    until = time.monotonic() + PATIENCE
-    while True:
-        try:
-            return work(*of, **how)
-        except Busy:
-            if time.monotonic() > until:
-                raise
-            time.sleep(0.1)
+when_free = audio.AUDIO.when_free
 
 
 def plural(count: int, one: str, many: str) -> str:
@@ -138,6 +122,6 @@ def wrong(name: str) -> Optional[str]:
 
 
 __all__ = [
-    "PATIENCE", "TYPES", "WORDS", "called", "fold", "gone", "holds", "kind", "listed", "plural", "qaudio_errors", "same", "songs", "when_free",
+    "TYPES", "WORDS", "called", "fold", "gone", "holds", "kind", "listed", "plural", "qaudio_errors", "same", "songs", "when_free",
     "wrong", "years",
 ]  # fmt: skip

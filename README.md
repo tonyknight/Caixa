@@ -161,6 +161,7 @@ attachment of their own database, never by writing into each other.
                    <author>.html (its cards), PDF/Unrecognized/ (what waits for an author or a date)
   Photos/          index.html (the gallery), <year>/<month>/(date) time.jpg, Undated/
   Audio/           index.html (the player), and a folder for each vault: Music/<Artist>/<year> <Album>/01 <Title>.mp3
+  Video/           index.html (the page), and a folder for each vault: Home Videos/<year>/(date) time [Tag].mp4
   Inbox/           drop exports here
   .caixa/          Caixa's own working files: the databases, logs, working copies
 ```
@@ -331,7 +332,7 @@ source .venv/bin/activate
 
 It installs ExifTool, FFmpeg, and OCRmyPDF with Tesseract and Ghostscript, using Homebrew on a Mac
 or apt on Debian and Ubuntu; on other systems it says what to install. It then makes `.venv` with a Python from 3.10 to 3.14,
-installs Chattr, qfoto, qaudio and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
+installs Chattr, qfoto, qaudio, qvideo and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
 
 Its options:
 
@@ -346,12 +347,12 @@ By hand, the Python part is (if `python3` is newer than 3.14, write `python3.14`
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e tools/chattr -e tools/qfoto -e tools/qaudio -e ".[ocr]"
+pip install -e tools/chattr -e tools/qfoto -e tools/qaudio -e tools/qvideo -e ".[ocr]"
 ```
 
-All four go in one command, **Chattr, qfoto and qaudio first**: Caixa depends on them by name, and an
+All five go in one command, **Chattr, qfoto, qaudio and qvideo first**: Caixa depends on them by name, and an
 unrelated project named Chattr exists on PyPI, so they must come from `tools/`. This also installs
-`chattr-cli`, `qfoto` and `qaudio`, their own commands, which work without Caixa.
+`chattr-cli`, `qfoto`, `qaudio` and `qvideo`, their own commands, which work without Caixa.
 
 Check it worked:
 

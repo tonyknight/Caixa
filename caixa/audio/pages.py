@@ -10,7 +10,7 @@ from __future__ import annotations
 import traceback
 from collections import Counter
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Optional
 from urllib.parse import quote
 
 from caixa import audio, requirements
@@ -20,9 +20,6 @@ from caixa.dashboard import _day
 
 if TYPE_CHECKING:
     from qaudio.commands import About
-
-#: The box's index, from a vault's folder.
-INDEX = "../../index.html"
 
 
 def about(vault: Path) -> Optional["About"]:
@@ -117,16 +114,4 @@ def sources(box: Box) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def lead_back(box: Box, vaults: Iterable[Path]) -> None:
-    """Have these vaults' player show the box's name, and lead to its index. Part of the import that brings them, so that its
-    undo does not take it for something a person did."""
-    from qaudio import commands
-
-    for vault in filter(audio.is_vault, vaults):
-        try:
-            names.when_free(commands.write_links, vault, {}, commands.Back(box.name, INDEX))
-        except (commands.QaudioError, OSError):
-            continue  # (it cannot be read: Settings says so)
-
-
-__all__ = ["about", "address", "lead_back", "links", "long", "size", "sources"]
+__all__ = ["about", "address", "links", "long", "size", "sources"]

@@ -38,6 +38,11 @@ QAUDIO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qaudio" / "tests
 if str(QAUDIO_TESTS) not in sys.path:
     sys.path.append(str(QAUDIO_TESTS))
 
+# And the made-up videos, with qvideo.
+QVIDEO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qvideo" / "tests"
+if str(QVIDEO_TESTS) not in sys.path:
+    sys.path.append(str(QVIDEO_TESTS))
+
 os.environ["QFOTO_MAP_SERVER"] = "http://127.0.0.1:1"  # no test downloads real maps
 
 from audio_family import Family as AudioFamily  # noqa: E402  (needs the path above)
@@ -46,6 +51,9 @@ from pdf_family import PdfFamily, build_pdf_family  # noqa: E402  (needs the pat
 from photo_family import Family as PhotoFamily  # noqa: E402  (needs the path above)
 from photo_family import build as build_photo_family  # noqa: E402  (needs the path above)
 from social_family import SocialFamily, build_social_family  # noqa: E402  (needs the path above)
+from video_family import Family as VideoFamily  # noqa: E402  (needs the path above)
+from video_family import available as videos_can_be_made  # noqa: E402  (needs the path above)
+from video_family import build as build_video_family  # noqa: E402  (needs the path above)
 
 
 @pytest.fixture(autouse=True)
@@ -89,16 +97,25 @@ def audio_family(tmp_path_factory: pytest.TempPathFactory) -> AudioFamily:
     return build_audio_family(tmp_path_factory.mktemp("audio-family"))
 
 
+@pytest.fixture(scope="session")
+def video_family(tmp_path_factory: pytest.TempPathFactory) -> VideoFamily:
+    """The made-up music videos and home videos (`tools/qvideo/tests/video_family.py`). Read-only: copy before changing."""
+    if not videos_can_be_made():
+        pytest.skip("FFmpeg or exiftool is not installed")
+    return build_video_family(tmp_path_factory.mktemp("video-family"))
+
+
 @pytest.fixture(autouse=True)
-def _no_source_of_qaudio_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_source_of_an_artist_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test asks MusicBrainz and the others about people who do not exist: for all of them they are gone."""
+    import importlib
     from dataclasses import replace
 
-    from qaudio.lookup import asking
-
-    gone = {name: replace(one, address="http://127.0.0.1:9/", pace=0) for name, one in asking.SOURCES.items()}
-    monkeypatch.setattr(asking, "SOURCES", gone)
-    monkeypatch.setattr(asking, "WAIT", 0.0)
+    for tool in ("qaudio", "qvideo"):
+        asking = importlib.import_module(f"{tool}.lookup.asking")
+        gone = {name: replace(one, address="http://127.0.0.1:9/", pace=0) for name, one in asking.SOURCES.items()}
+        monkeypatch.setattr(asking, "SOURCES", gone)
+        monkeypatch.setattr(asking, "WAIT", 0.0)
 
 
 @pytest.fixture(scope="session")

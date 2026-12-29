@@ -102,7 +102,7 @@ def page(box: "Box", file: Path, address: str, changes: Optional[str]) -> Option
 
 def tell_readme(box: "Box") -> None:
     """Add the paragraph about photos to the README of a box made before there were any."""
-    readme.tell(box, FOLDER, README, before=("- `Audio/`",))
+    readme.tell(box, FOLDER, README, before=("- `Audio/`", "- `Video/`"))
 
 
 def untell_readme(box: "Box") -> None:

@@ -24,7 +24,7 @@ REQUIRED = {"jinja2": "jinja2", "markupsafe": "markupsafe", "numpy": "numpy", "p
             "PIL": "pillow", "pillow_heif": "pillow-heif"}  # (Pillow and pillow-heif: the social pictures)
 #: The tools developed in this repository, installed from the checkout: another project may have the
 #: name of one on PyPI (Chattr's is taken).
-OWN = {"chattr": "tools/chattr", "qfoto": "tools/qfoto", "qaudio": "tools/qaudio"}
+OWN = {"chattr": "tools/chattr", "qfoto": "tools/qfoto", "qaudio": "tools/qaudio", "qvideo": "tools/qvideo"}
 #: Module → package, for those Caixa works without, with less (`pip install "caixa[ocr]"`).
 OPTIONAL = {"ocrmypdf": "ocrmypdf", "pikepdf": "pikepdf"}
 #: What each optional package is for.

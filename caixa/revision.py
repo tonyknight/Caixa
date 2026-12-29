@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
-#: The Python that makes up Caixa, Chattr, qfoto and qaudio, relative to the checkout.
-SOURCES = ("caixa", "tools/chattr/src/chattr", "tools/qfoto/src/qfoto", "tools/qaudio/src/qaudio")
+#: The Python that makes up Caixa, Chattr, qfoto, qaudio and qvideo, relative to the checkout.
+SOURCES = (
+    "caixa", "tools/chattr/src/chattr", "tools/qfoto/src/qfoto", "tools/qaudio/src/qaudio", "tools/qvideo/src/qvideo",
+)  # fmt: skip
 
 
 def commit(root: Optional[Path] = None) -> str:
