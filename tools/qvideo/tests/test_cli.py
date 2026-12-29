@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
+from video_family import Family
 
 import qvideo
 from qvideo import cli
@@ -36,3 +38,21 @@ def test_it_runs_as_a_module_and_needs_nothing_of_the_others() -> None:
     done = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert done.stdout.startswith("qvideo ")
+
+
+def test_import(tmp_path: Path, family: Family, capsys: pytest.CaptureFixture[str]) -> None:
+    source, vault = family.home / "2004", tmp_path / "Library" / "Home Videos"
+    assert cli.main(["import", str(source), "--to", str(vault)]) == 2
+    assert "--purpose entertainment, or --purpose home" in capsys.readouterr().err
+    given = ["import", str(source), "--to", str(vault), "--purpose", "home"]
+    assert cli.main([*given, "--dry-run"]) == 0
+    said = capsys.readouterr().out
+    assert "4 videos would come in." in said and "Nothing was written." in said
+    assert not vault.exists()
+    assert cli.main(given) == 0
+    said = capsys.readouterr().out
+    assert "Making a new vault for home videos" in said and "4 videos came in." in said
+    assert f"The page: {vault / 'index.html'}" in said and "4 videos, " in said
+    assert cli.main([*given, "--move"]) == 2  # nobody is there to be asked
+    assert "Add --yes" in capsys.readouterr().err
+    assert cli.main([*given]) == 0 and "Nothing new came in." in capsys.readouterr().out

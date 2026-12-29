@@ -101,9 +101,9 @@ def test_one_that_was_only_begun_can_be_made_again(tmp_path: Path) -> None:
 def test_without_its_settings_or_its_purpose_it_says_so(tmp_path: Path) -> None:
     with Vault.create(tmp_path / "Home") as vault:
         vault.database.execute(
-            "INSERT INTO cx_video (file_path, file_name, file_type, file_size_bytes, file_modified_at, file_sha256, film_sha256,"
+            "INSERT INTO cx_video (file_path, file_name, file_type, file_size_bytes, file_modified_at, file_sha256, film_sha256, film_bytes,"
             " came_as, added_at, last_seen_at, reader_version, container, picture_kind, plays, length_seconds, width, height)"
-            " VALUES ('a', 'a', 'mp4', 1, 'x', ?, ?, 'a', 'x', 'x', 1, 'mp4', 'h264', 'yes', 1.0, 160, 120)",
+            " VALUES ('a', 'a', 'mp4', 1, 'x', ?, ?, 1, 'a', 'x', 'x', 1, 'mp4', 'h264', 'yes', 1.0, 160, 120)",
             ("a" * 64, "b" * 64),
         )
         vault.database.commit()

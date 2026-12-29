@@ -38,12 +38,16 @@ def known(family: Family) -> dict[str, Known]:
 COLUMNS = {"title": "cx_title", "date": "cx_date", "time": "cx_time", "offset": "cx_utc_offset", "note": "cx_note", "caption": "cx_caption", "camera": "cx_camera_model"}  # fmt: skip
 
 
-@pytest.mark.parametrize("made", [one for one in HOME + MUSIC if not one.left], ids=lambda made: made.path)
+@pytest.mark.parametrize(
+    "made", [one for one in HOME + MUSIC if not one.left], ids=lambda made: made.path
+)
 def test_the_family(known: dict[str, Known], made: Made) -> None:
     """Everything that `video_family.py` says a file gives, and nothing else."""
     one, gives = known[made.path], made.gives
     assert {name: one.values.get(column) for name, column in COLUMNS.items()} == {name: gives.get(name) for name in COLUMNS}  # fmt: skip
-    assert one.of("artist") == gives.get("artists", []) and one.of("guest") == gives.get("guests", [])
+    assert one.of("artist") == gives.get("artists", []) and one.of("guest") == gives.get(
+        "guests", []
+    )
     assert one.genres == gives.get("genres", [])
     assert [tag.name for tag in one.tags if tag.said_as is None] == gives.get("tags", [])
     assert [tag.name for tag in one.tags if tag.said_as == "person"] == gives.get("people", [])
@@ -59,13 +63,18 @@ def test_where_it_came_from(known: dict[str, Known]) -> None:
     tape = known["tapes/1994/tape 3.avi"]
     assert tape.sources["cx_date"] == "folder" and tape.conflicts == boat.conflicts
     assert known["bought.m4v"].sources["cx_title"] == "ItemList:Title"
-    assert known["Marta Quill/rehearsal.mp4"].sources == {"artist": "folder", "cx_title": "file name"}
+    assert known["Marta Quill/rehearsal.mp4"].sources == {
+        "artist": "folder",
+        "cx_title": "file name",
+    }
 
 
 # --- entertainment ---
 
 
-def music(stem: str, folders: list[str] | None = None, answers: Answers | None = None, **said: Any) -> Known:
+def music(
+    stem: str, folders: list[str] | None = None, answers: Answers | None = None, **said: Any
+) -> Known:
     """`said`: what is written inside, by its column."""
     written = Written({name: [Said(value, f"Tag:{name}")] for name, value in said.items()})
     return know("artist", stem, written, folders or ["music"], answers)
@@ -73,8 +82,14 @@ def music(stem: str, folders: list[str] | None = None, answers: Answers | None =
 
 def test_the_name_comes_before_what_is_written() -> None:
     one = music("[Marta Quill] [Salt] [1983]", artist=["Rui Prado"], cx_title="SALT!", cx_date="1999", genre=["Folk", "folk", "Pop"])  # fmt: skip
-    assert one.of("artist") == ["Marta Quill"] and one.values == {"cx_title": "Salt", "cx_date": "1983"}
-    assert one.conflicts == {("artist", "Tag:artist"): "Rui Prado", ("cx_date", "Tag:cx_date"): "1999"}
+    assert one.of("artist") == ["Marta Quill"] and one.values == {
+        "cx_title": "Salt",
+        "cx_date": "1983",
+    }
+    assert one.conflicts == {
+        ("artist", "Tag:artist"): "Rui Prado",
+        ("cx_date", "Tag:cx_date"): "1999",
+    }
     assert one.genres == ["folk", "Pop"]
     same = music("[Marta Quill] [Salt] [1983]", artist=["MARTA QUILL"], cx_date="1983-05-02")
     assert not same.conflicts and same.values["cx_date"] == "1983"
@@ -88,13 +103,17 @@ def test_what_is_written_comes_before_the_folder() -> None:
     assert one.sources["guest"] == one.sources["artist"] == "Tag:artist"
     other = music("rehearsal", ["Marta Quill", "music"], artist=["Unknown Artist"])
     assert other.of("artist") == ["Marta Quill"] and other.values["cx_title"] == "rehearsal"
-    brought = music("rehearsal", ["Marta Quill"])  # the folder that was brought says nothing of an artist
+    brought = music(
+        "rehearsal", ["Marta Quill"]
+    )  # the folder that was brought says nothing of an artist
     assert not brought.credits
 
 
 def test_a_title_may_stand_alone() -> None:
     one = music("Low Tide (1978)", ["Marta Quill", "music"])
-    assert one.values == {"cx_title": "Low Tide", "cx_date": "1978"} and one.of("artist") == ["Marta Quill"]
+    assert one.values == {"cx_title": "Low Tide", "cx_date": "1978"} and one.of("artist") == [
+        "Marta Quill"
+    ]
     assert music("[] [Salt] [1981]", ["Marta Quill", "music"]).of("artist") == ["Marta Quill"]
 
 
@@ -152,7 +171,14 @@ def test_a_date_that_was_not_used_is_kept() -> None:
 
 
 def test_a_tag_in_the_name_and_in_a_field_is_one() -> None:
-    fields = [Tagged("ana cruz", "person", "XMP:People", "Family"), Tagged("Regatta", "subject", "XMP:Subject")]
+    fields = [
+        Tagged("ana cruz", "person", "XMP:People", "Family"),
+        Tagged("Regatta", "subject", "XMP:Subject"),
+    ]
     one = know("day", "[Ana Cruz] [Lake House]", Written(tags=fields), ["x"])
-    assert one.tags == [Tag("Ana Cruz", "person", "Family"), Tag("Lake House"), Tag("Regatta", "subject")]
+    assert one.tags == [
+        Tag("Ana Cruz", "person", "Family"),
+        Tag("Lake House"),
+        Tag("Regatta", "subject"),
+    ]
     assert one.sources["tag"] == "file name"

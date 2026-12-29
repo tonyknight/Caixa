@@ -25,7 +25,7 @@ from qvideo.words import words
 
 Rows = dict[str, list[tuple[object, ...]]]
 COLUMNS = {
-    "cx_video": "video_id file_path file_name file_type file_size_bytes file_modified_at file_sha256 film_sha256 came_as added_at last_seen_at"
+    "cx_video": "video_id file_path file_name file_type file_size_bytes file_modified_at file_sha256 film_sha256 film_bytes came_as added_at last_seen_at"
     " reader_version container picture_kind sound_kind plays length_seconds width height loudness_measured_at loudness_lufs loudest_peak_dbfs"
     " still_made_at still strip_pictures cx_title cx_date cx_time",
     "cx_name": "name_id name name_key sort_name",
@@ -104,7 +104,7 @@ def fill(
         date = (str(one.year) if one.year else None) if isinstance(one, Song) else one.day
         time = None if isinstance(one, Song) else one.time
         rows["cx_video"].append(
-            (count, one.path, path.name, "mp4", sizes[count % FILMS], stamp, mark, mark, path.name, stamp, stamp, 1, "mp4", "h264", "aac",
+            (count, one.path, path.name, "mp4", sizes[count % FILMS], stamp, mark, mark, sizes[count % FILMS], path.name, stamp, stamp, 1, "mp4", "h264", "aac",
              "yes", long or one.seconds, 160, 120, stamp, -14.0 + count % 7, -1.0, stamp, "video", 10, title, date, time)
         )  # fmt: skip
         if isinstance(one, Song):

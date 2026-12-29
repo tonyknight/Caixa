@@ -38,6 +38,7 @@ CREATE TABLE cx_video (
     file_modified_at  TEXT    NOT NULL,                    -- UTC, up to 9 digits of a second, Z
     file_sha256       TEXT    NOT NULL CHECK (length(file_sha256) = 64),     -- of the whole file
     film_sha256       TEXT    NOT NULL CHECK (length(film_sha256) = 64),     -- of the picture and sound alone (Rules, section 3): what the video is known by
+    film_bytes        INTEGER NOT NULL CHECK (film_bytes >= 0),              -- how long its film is: only what is as long can be the same
     came_as           TEXT    NOT NULL,                    -- where it was in the folder it came from, with that folder's name in front
     beside            TEXT    NOT NULL DEFAULT '[]',       -- the files that lie beside it and belong to it, as a JSON list of paths
     beside_stamp      TEXT    NOT NULL DEFAULT '',         -- their sizes and times when they were read

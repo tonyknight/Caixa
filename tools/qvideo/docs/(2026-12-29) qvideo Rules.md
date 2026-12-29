@@ -184,7 +184,8 @@ In this order:
 - **Then, for each file:** copy it into `.qvideo/incoming/`, read the copy back and compare it, claim its name and put it there in one step, write its rows. When moving, the original goes last; on the same
   disk the file is moved itself. What an import that was stopped left in `incoming/` is removed by the next.
 - **In a folder used where it lies** nothing is copied, moved or given another name.
-- **An import can be taken back:** the files it brought go, and what was there before stays. One that moved cannot.
+- **What came in before is not opened again** when copying: a file in the same place in the same folder, with the same name, size and time.
+- **An import can be taken back:** the files it brought go into a folder that is named for it, as they are, and what was there before stays. Nothing is deleted.
 - Every import and scan has a log in `.qvideo/logs/`, a table with a line for each file.
 
 ## 10. What plays where
