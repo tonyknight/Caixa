@@ -166,7 +166,13 @@ qaudio serve ~/Audio --open
 | Songs of an album that run into each other | joined, with a gap you hardly hear | joined to the exact sample |
 | Quiet recordings | loud ones are turned down to them | turned up as well |
 
-Stop it with Ctrl-C.
+Stop it with Ctrl-C, or from any other window:
+
+```bash
+qaudio serve --stop
+```
+
+That stops every player you have running, and says which. With a folder, `qaudio serve --stop ~/Audio`, it stops only that one.
 
 > **Who can use it.** The served page answers on your own computer only, never to the network. There is no password, so
 > anyone who is signed in to that same computer can open it while it runs. `--read-only` serves it without anything that

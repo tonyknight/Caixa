@@ -2,7 +2,7 @@
 hierarchy:
 - Istanbul
 - Phase1QAudio
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-29
 focus: "qaudio on its own: from folders of music and spoken word to vaults with a fast player that opens with nothing running"
 ---
 
@@ -439,7 +439,7 @@ At 100,000 recordings, measured as qfoto's are, in Chromium in the development c
 ### R16. The service
 
 - `qaudio serve` answers on this computer only, as qfoto's does, for one vault or a library, and serves nothing outside it.
-  `--read-only` leaves out all writing.
+  `--read-only` leaves out all writing. `qaudio serve --stop` ends it from any window (2026-12-29).
 - It adds: playlists and stars, plays and places in episodes kept in the vault, writing `Notes`, answering *To check*, and exact joins
   between songs of an album; and a photo of an artist or a show, dropped onto them or chosen (agreed on 2026-12-27).
 

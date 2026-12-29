@@ -27,6 +27,7 @@ from qaudio import (
     loudness,
     pages,
     purposes,
+    running,
     scan,
     serve,
     telling,
@@ -149,7 +150,7 @@ def parser() -> argparse.ArgumentParser:
         " changed, what was played is written down, and songs of an album are joined exactly; everything else is as when index.html is"
         " opened from its folder.",
     )
-    serving.add_argument("folder", type=Path, help="a vault, or a folder with several")
+    serving.add_argument("folder", type=Path, nargs="?", help="a vault, or a folder with several")
     serving.add_argument(
         "--port",
         type=int,
@@ -158,6 +159,11 @@ def parser() -> argparse.ArgumentParser:
     )
     serving.add_argument("--read-only", action="store_true", help="change nothing")
     serving.add_argument("--open", action="store_true", help="open it in the browser at once")
+    serving.add_argument(
+        "--stop",
+        action="store_true",
+        help="end the player that runs, from any window; with a folder, only that folder's",
+    )
     serving.set_defaults(run=_serve)
     return made
 
@@ -372,17 +378,45 @@ def scanned(
 
 
 def _serve(chosen: argparse.Namespace) -> int:
-    with serve.Server(chosen.folder.expanduser(), chosen.port, chosen.read_only) as server:
+    folder: Path | None = chosen.folder and chosen.folder.expanduser()
+    if chosen.stop:
+        return _stop(folder)
+    if folder is None:
+        raise QaudioError("Which folder? Say it like this: qaudio serve <folder>")
+    with (
+        serve.Server(folder, chosen.port, chosen.read_only) as server,
+        running.noted(server, folder),
+    ):
         for trouble in server.troubles:
             print(f"Left out: {trouble}", file=sys.stderr)
         print(f"The player is at {server.address}", flush=True)
-        print("Only this computer can open it. Press Ctrl-C to stop it.", flush=True)
+        print("Only this computer can open it. To stop it, press Ctrl-C here, or run anywhere: qaudio serve --stop", flush=True)  # fmt: skip
         if chosen.open:
             webbrowser.open(server.address)
         try:
             server.serve_forever()
+            print("Stopped.")
         except KeyboardInterrupt:
             print("\nStopped.")
+    return 0
+
+
+def _stop(folder: Path | None) -> int:
+    ended = running.stop(folder)
+    for one in ended:
+        print(f"Stopped {one['folder']}, which was at {one['address']}")
+    if ended:
+        return 0
+    others = running.notes()
+    if folder and others:
+        print(f"{folder} is not being served. These are:")
+        for one in others:
+            print(f"  {one['folder']}, at {one['address']}")
+    elif address := running.without_note():
+        print(f"There is a player at {address} that cannot be stopped from here: it was started by an earlier qaudio, or by someone else"
+              " on this computer. Press Ctrl-C in the window where it runs.")  # fmt: skip
+    else:
+        print("No player is running.")
     return 0
 
 
