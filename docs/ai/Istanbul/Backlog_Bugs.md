@@ -110,3 +110,12 @@ Reported by the maintainer on 2026-12-28, and the cause of Phase1-QaudioIntegrat
 - **Fixed by:**
 
 tests/test_shared_with_qfoto.py fails for files.py since d36abc4: size_in_words was added to qfoto's copy only. Nothing in either tool works wrongly; the test keeps the two copies alike. Suggested fix: the same function in qaudio's files.py, or files.py taken out of SAME. Found in the whole suite run for 20261228-03.
+
+## Phase1-QfotoIntegration-b3: qfoto's page can break when qfoto is updated while it is running
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-29, Phase1-QfotoIntegration
+- **Fixed by:**
+
+The same fault as Phase1QAudio-b5, in tools/qfoto/src/qfoto/index.py (_write_page, _copy). The list of scripts in index.html comes from the program in memory (SCRIPTS), and the scripts beside it are copied from the disk. When qfoto is updated during a long import, the page it writes at the end can lack a new script that the others need. Found on 2026-12-29 by reading the code while the backlog was reviewed; not seen happen. Nothing in the library would be lost, and a scan with the new qfoto would make the page whole again. Suggested fix: the same as for Phase1QAudio-b5, in both tools at once.
