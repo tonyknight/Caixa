@@ -262,7 +262,7 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
         <p>{t('diagnostics.lead')}</p>
         <DiagnosticsReport />
       </div>
-      {box.photos && !readOnly && <PhotosSection count={box.photos.count} />}
+      {box.photos && !readOnly && <PhotosSection held={box.photos} />}
       {box.audio && !readOnly && <VaultsSection kind="audio" vaults={box.audio.vaults} />}
       {box.video && !readOnly && <VaultsSection kind="video" vaults={box.video.vaults} />}
       <div className={css.card} role="region" aria-label={t('clear.heading')}>

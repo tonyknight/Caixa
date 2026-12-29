@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from itertools import count
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from qvideo import (
     answers,
@@ -122,14 +122,15 @@ def take_in(
     progress: Progress | None = None,
     cancelled: Cancelled = never,
     before: Before | None = None,
+    only: Iterable[Path | str] | None = None,
 ) -> Result:
-    """Take in the videos of a folder. `move` is the vault's own setting unless said."""
+    """Take in the videos of a folder, or `only` these files of it. `move` is the vault's own setting unless said."""
     if vault.config.in_place:
         raise QvideoError(
             f"{vault.root} is used where it lies: qvideo puts nothing there. Add the files yourself, then: qvideo scan"
         )
     scan.heed(vault, workers=workers)  # (names.yaml may have been changed since the last time)
-    taking = _Import(vault.root, vault.config, vault.purpose, vault.database, move)
+    taking = _Import(vault.root, vault.config, vault.purpose, vault.database, move, only=only)
     with index.keeping(vault) as changes:
         result = taking.run(
             Path(source), workers, progress, cancelled, changes.videos, changes.whole, before
@@ -149,6 +150,7 @@ def dry_run(
     workers: int | None = None,
     progress: Progress | None = None,
     cancelled: Cancelled = never,
+    only: Iterable[Path | str] | None = None,
     **settings: Any,
 ) -> Result:
     """What `take_in` would do. Writes nothing; the vault need not exist yet."""
@@ -157,12 +159,12 @@ def dry_run(
         settled = config.new(**settings)
         said = purposes.known(purpose)
         Vault.check_free(root)
-        return _Import(root.resolve(), settled, said, None, move, pretend=True).run(
+        return _Import(root.resolve(), settled, said, None, move, pretend=True, only=only).run(
             Path(source), workers, progress, cancelled
         )
     with Vault.open(root, read_only=True) as vault:
         return _Import(
-            vault.root, vault.config, vault.purpose, vault.database, move, pretend=True
+            vault.root, vault.config, vault.purpose, vault.database, move, pretend=True, only=only
         ).run(Path(source), workers, progress, cancelled)
 
 
@@ -209,10 +211,11 @@ class _Import:
         database: sqlite3.Connection | None,
         move: bool | None,
         pretend: bool = False,
+        only: Iterable[Path | str] | None = None,
     ) -> None:
         self.root, self.config, self.purpose, self.database = root, settings, purpose, database
         self.move = settings.handling == "move" if move is None else move
-        self.pretend = pretend
+        self.pretend, self.only = pretend, only
         self.incoming = root / FOLDER / INCOMING
         self.numbers = count(1)
         self.answers = answers.read(root / FOLDER / answers.FILE)
@@ -256,7 +259,11 @@ class _Import:
                 f"{asked} is in the vault itself. What was put there by hand is found with: qvideo scan"
             )
         reading.check(self.purpose.centre)
-        found = sources.look(asked, but=self.root)
+        found = (
+            sources.look(asked, but=self.root)
+            if self.only is None
+            else sources.named(asked, self.only)
+        )
         self.result = Result(
             found.folder, others=found.others, move=self.move, dry_run=self.pretend
         )
@@ -605,13 +612,15 @@ class _Import:
                 return
             item.path.unlink()
             for _ours, original in one.beside:
-                there = naming.beside(
-                    self.root / outcome.destination, naming.behind(item.path, original)
-                )
-                if there.is_file() and filecmp.cmp(there, original, shallow=False):
+                if self._is_beside(outcome.destination, item.path, original):
                     original.unlink()
         except OSError as error:
             outcome.reason = f"the original could not be removed: {error.strerror}"
+
+    def _is_beside(self, path: str, video: Path, original: Path) -> bool:
+        """Whether what lies beside a video is there, just the same, beside the one of the vault."""
+        there = naming.beside(self.root / path, naming.behind(video, original))
+        return there.is_file() and filecmp.cmp(there, original, shallow=False)
 
     def _say_twin(self, twin: _Twin) -> str | None:
         """Say of what it is a second one, and which tags its name has that the other's lacks; the other's path."""
@@ -630,7 +639,8 @@ class _Import:
         return there
 
     def _twins_gone(self) -> None:
-        """Say of what each is a second one. In a move it goes too, when the vault has its very bytes."""
+        """Say of what each is a second one. In a move it goes too, when the vault has its very bytes, and those of what lies
+        beside it."""
         for twin in self.twins:
             there, outcome = self._say_twin(twin), twin.outcome
             if there is None or not self.move or self.result.stopped:
@@ -639,17 +649,18 @@ class _Import:
                 same = _size(self.root / there) == _size(outcome.source) and filecmp.cmp(
                     outcome.source, self.root / there, shallow=False
                 )
-                if same and not outcome.tags:
+                beside = twin.item.beside if twin.item else ()
+                if not same:
+                    outcome.reason += "; it is not the very same file, so it was left"
+                elif outcome.tags:
+                    outcome.reason += "; its name says more, so it was left"
+                elif not all(self._is_beside(there, outcome.source, one) for one in beside):
+                    outcome.reason += "; what lies beside it is not there, so it was left"
+                else:
                     outcome.source.unlink()
-                outcome.reason += (
-                    "; it is not the very same file, so it was left"
-                    if not same
-                    else (
-                        "; its name says more, so it was left"
-                        if outcome.tags
-                        else "; the original was removed"
-                    )
-                )
+                    for one in beside:
+                        one.unlink()
+                    outcome.reason += "; the original was removed"
             except OSError as error:
                 outcome.reason += f"; it was left: {error.strerror}"
         self._tell([twin.outcome for twin in self.twins])

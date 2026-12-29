@@ -80,7 +80,7 @@ A video's fingerprint is the SHA-256 of its film: the bytes of its picture and s
 
 - **The same film twice is taken once.** The second is left where it is, and the summary and the log name the one the vault has. When both are in one import, the
   one whose name says more is taken. When the name of the one that is left has a tag that the other lacks, the summary names both.
-- When moving, the original of a duplicate is removed only when the vault holds the same file byte for byte.
+- When moving, the original of a duplicate is removed only when the vault holds the same file byte for byte, and just the same of what lies beside it, such as a sidecar.
 - In a folder used where it lies nothing is left out: both are listed.
 
 ## 4. Names of entertainment

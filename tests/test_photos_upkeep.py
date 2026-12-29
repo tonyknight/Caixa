@@ -42,7 +42,7 @@ def test_a_scan_finds_what_changed_and_the_box_follows(service: Service, tmp_pat
     next((box / "Photos").glob("[12]*/**/*.jpg")).unlink()
     found = _done(service, service.photos_scan())
     assert found["photos"]["added"] == 1 and found["photos"]["missing"] == 1
-    assert service.box_status()["photos"] == {"count": before}
+    assert service.box_status()["photos"]["count"] == before
     index = (box / "index.html").read_text(encoding="utf-8")
     assert f'href="Photos/index.html"><span class="dot c-out"></span>Photos <span class="n">{before}</span></a>' in index
 
@@ -50,7 +50,7 @@ def test_a_scan_finds_what_changed_and_the_box_follows(service: Service, tmp_pat
 def test_a_broken_database_is_made_again(service: Service, tmp_path: Path) -> None:
     before = service.box_status()["photos"]["count"]
     (tmp_path / "Box/Photos/.qfoto/data/qfoto.db").write_bytes(b"no database at all" * 100)
-    assert service.box_status()["photos"] == {"count": None}
+    assert service.box_status()["photos"]["count"] is None
     found = _done(service, service.photos_rebuild())
     assert found["photos"]["added"] == before == service.box_status()["photos"]["count"]
 

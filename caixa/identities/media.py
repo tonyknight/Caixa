@@ -18,7 +18,7 @@ from typing import Any, Callable, Iterable, NamedTuple, Optional
 from caixa import owner as owner_file
 from caixa.box import Box
 from caixa.identities import fold
-from caixa.identities.names import only_in_media
+from caixa.identities.names import MEDIA, only_in_media
 from caixa.master import Master
 
 
@@ -73,11 +73,11 @@ class Known:
 
 
 def removed(box: Box, medium: Medium) -> set[str]:
-    """The names of whoever the owner removed from the box."""
+    """The names of whoever the owner removed from the box. One found in the photos is not to come back with the videos."""
     return {
         medium.key(str(entry.get("identifier") or entry.get("person")))
         for entry in owner_file.load(box)["removed"]
-        if not entry.get("identifier") or entry.get("service") in (None, medium.source)
+        if not entry.get("identifier") or entry.get("service") in (None, *MEDIA)
     }
 
 

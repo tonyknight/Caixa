@@ -70,6 +70,7 @@ def since(kind: Vaults, box: "Box", folder: Path) -> list[str]:
             did = [
                 words for what, words in kind.did.items() if now.get(what) != note["did"].get(what)
             ]
+            goes = goes and not _more(kind, vault, note)
             if did:
                 said.append(
                     f"Someone {listed(did)} in {vault.name} since this import. "
@@ -111,7 +112,9 @@ def put_back(
         return 0
     for note in came["new"]:
         vault = _find(kind, box, note)
-        if vault is not None:
+        if vault is not None and _more(kind, vault, note):
+            removed += _take_out(kind, vault, note, folder / OUT, workers, progress)
+        elif vault is not None:
             done = kind.when_free(kind.commands.remove_vault, vault, note["files"], note["imports"])
             _refuse(done.failed)
             removed += done.files
@@ -123,6 +126,15 @@ def put_back(
     if not kind.there(box) and not _read(folder / BEFORE).get("readme"):
         kind.untell_readme(box)
     return removed
+
+
+def _more(kind: Vaults, vault: Path, note: dict[str, Any]) -> bool:
+    """Whether files of others came into a vault that this import brought, which no undo is about: the videos of the photo library
+    (`caixa.photos.videos`). Then the vault stays, and only what the import brought goes."""
+    return bool(note["id"]) and any(
+        one.how == "move" and one.number not in note["imports"]
+        for one in kind.commands.imports(vault)
+    )
 
 
 def _take_out(

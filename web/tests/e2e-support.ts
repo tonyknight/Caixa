@@ -130,6 +130,20 @@ export function buildVideo(into: string): string {
   return join(into, 'vaults')
 }
 
+/** A photo library in `into` from before there was a place for videos, with four among its photos
+ * (`tests/fixtures/photos_and_videos.py`). */
+export function buildOlderLibrary(into: string): string {
+  const code = [
+    'import sys',
+    "sys.path[:0] = ['tests/fixtures', 'tools/qfoto/tests']",
+    'from pathlib import Path',
+    'from photos_and_videos import build, library',
+    "library(Path(sys.argv[1]) / 'Photos', build(Path(sys.argv[1]) / 'from'))",
+  ].join('\n')
+  execFileSync('python', ['-c', code, into], { cwd: repository, encoding: 'utf8' })
+  return join(into, 'Photos')
+}
+
 /** Save a picture of the page when `CAIXA_SHOTS` names a folder (for looking at a change by eye). */
 export async function shot(page: any, name: string): Promise<void> {
   const folder = process.env.CAIXA_SHOTS

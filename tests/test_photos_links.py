@@ -21,6 +21,8 @@ from tagged_photos import tagged
 pytest.importorskip("qfoto")
 
 ANA = family.ANA.name
+#: What stands after the # of these says what they show, and is no place on the page.
+GALLERIES = ("Photos/index.html", "Video/index.html")
 
 
 class _Links(HTMLParser):
@@ -87,7 +89,7 @@ def _walk(start: str, read: Callable[[str], Optional[bytes]]) -> tuple[dict[str,
                 seen.add(leads)
                 waiting.append(leads)
     for at, leads, place in named:
-        if leads in pages and leads != "Photos/index.html" and place not in pages[leads].places:
+        if leads in pages and leads not in GALLERIES and place not in pages[leads].places:
             wrong.append(f"{at}: {leads}#{place}")
     return pages, wrong
 

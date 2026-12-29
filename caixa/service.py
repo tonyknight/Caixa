@@ -861,6 +861,27 @@ class Service:
         """Read every photo again and make the photo database anew, as a job. No photo is changed."""
         return self._look_after_photos("photos-rebuild")
 
+    @method("photos.videos")
+    def photos_videos(self) -> dict[str, Any]:
+        """What would move from the photo library to the home videos: how many videos, how many clips of Live Photos stay, the
+        albums that have videos, and the vaults they can go into, each with how many it has already. Changes nothing."""
+        from caixa.photos import videos
+
+        try:
+            return videos.look(self._require_box())
+        except InputError as error:
+            raise ServiceError("input", str(error), {"details": error.details}) from None
+
+    @method("photos.videos.move", write=True)
+    def photos_videos_move(self, vault: str = "") -> dict[str, Any]:
+        """Move the videos of the photo library into the home videos, as a job (Istanbul/QVideo, D40 to D44). `vault`: which of
+        them; left out, the one that `photos.videos` says. It cannot be undone; stopped, it goes on from there."""
+        box = self._require_box()
+        if not photos.there(box):
+            raise ServiceError("not_found", "This box has no photos yet.")
+        requirements.check("move the videos", ["qfoto", "qvideo"])
+        return self._enqueue("photos-videos", None, None, {"vault": vault})
+
     @method("photos.maps", write=True)
     def photos_maps(self) -> dict[str, Any]:
         """Download the street maps of where the photos were taken again, as a job."""
@@ -1315,7 +1336,8 @@ class Service:
         """What brings audio in, takes it out or reads it anew has the vaults of it to itself, and so it is with videos:
         looking up writes texts and pictures into them. It stops for that long, and then goes on."""
         name = next(
-            (name for name, kind in KINDS.items() if job["collector"] == name or job["kind"] in vaults.jobs(kind)), None
+            (name for name, kind in KINDS.items() if job["collector"] == name or job["kind"] in vaults.jobs(kind)),
+            "video" if job["kind"] == "photos-videos" else None,
         )
         if name is None:
             yield
@@ -1511,6 +1533,14 @@ class Service:
             if job["kind"] != "photos-maps":
                 self._index_follows_photos(box, progress)
             return found
+        if job["kind"] == "photos-videos":
+            from caixa.photos import videos
+
+            try:
+                return videos.run(box, job["options"]["vault"], progress)
+            finally:  # (stopped, too: no page leads to a video that is not there any more)
+                self._index_follows_photos(box, lambda step: None)
+                people_in_videos.follow(box, patient=True)
         if job["kind"] in ASIDE:
             return self._look_up(box, job, progress)
         for name, kind in KINDS.items():
@@ -1565,7 +1595,13 @@ class Service:
                 if job["collector"] in SOCIAL_COLLECTORS:
                     self._index_follows_social(box, progress)
                 if job["collector"] == "photos":
+                    if result.get("videos"):  # (it sent some to the home videos)
+                        people_in_photos.take(box)
+                        people_in_videos.follow(box, patient=True)
                     self._index_follows_photos(box, progress)
+                    if result.get("videos"):
+                        people_in_videos.follow(box, patient=True)  # (their pages are there now, to be led to)
+                        result["warnings"] = [*result.get("warnings", []), *people_in_videos.waiting(box)]
                 if job["collector"] in KINDS:
                     self._index_follows_vaults(box, progress, people=job["collector"] == "video")
                 if job["collector"] == "video" and result.get("inserted"):

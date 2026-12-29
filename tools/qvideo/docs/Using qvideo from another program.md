@@ -96,7 +96,7 @@ Almost every call takes `root`, the vault's folder, first. It opens the vault, c
 
 | Call | What it does | Gives back |
 |---|---|---|
-| `take_in(root, source, purpose=None, move=None, dry_run=False, …, **settings)` | what `qvideo import` does: takes in the videos of the folder or file `source`, each only once. A vault is made if there is none, and then `purpose` has to be said: `"entertainment"` or `"home"`. `move=True` removes each original once its copy is checked; left out, the vault's own setting decides. `dry_run=True` only says what would happen | `Result` |
+| `take_in(root, source, purpose=None, move=None, dry_run=False, …, **settings)` | what `qvideo import` does: takes in the videos of the folder or file `source`, each only once. A vault is made if there is none, and then `purpose` has to be said: `"entertainment"` or `"home"`. `move=True` removes each original once its copy is checked; left out, the vault's own setting decides. `dry_run=True` only says what would happen. With `only`, a list of files in the folder `source`, just these come in, each with its sidecar and its subtitles: for a program that knows which of its files are videos of their own. A picture beside one stays where it is, and none is taken for the clip of a photo | `Result` |
 | `use_in_place(root, purpose=None, …, **settings)` | what `qvideo import --in-place` does: a folder of videos becomes a vault where it lies, and nothing in it is touched | `Report` |
 | `scan(root, …)` | what `qvideo scan` does: brings the vault in step with its files | `Report` |
 | `rebuild(root, …)` | what `qvideo rebuild` does: makes a lost or broken database again | `Report` |
@@ -166,6 +166,12 @@ program's own files do not.
 | `artists(root)` | every artist and every guest, those of the most videos first | a list of `Artist` |
 | `videos(root, by=None, tag=None)` | all videos by their dates; or those that an artist has a part in, or those of a person or a subject | a list of `Video` |
 
+**Playlists:**
+
+| Call | What it does | Gives back |
+|---|---|---|
+| `add_playlist(root, title, videos, note="")` | makes a playlist of these videos, given by their `fingerprint`, in this order. Told the same twice, it is there once; another one of its name gets a file of its own | its file, as a path from the vault's folder |
+
 **Undoing an import:**
 
 | Call | What it does | Gives back |
@@ -204,7 +210,7 @@ program's own files do not.
   latest of them, `link` to it on the page, and `page`, theirs from the people file.
 - `Appearances`: `name` and `names` as in `Tag`, `days`, `latest` (each a `Video`, the latest first) and `link`, to all of theirs on the page. A `Day` has its `date`, as much as is known of it, or `""` for those without one,
   which come last; `videos`, how many; and `link`, to theirs of that day.
-- `Video`: `fingerprint`, `path`, `title`, `note` (what else its name says, such as `Live`), `caption`, `by` (the artists) and `guests`, `people`, `subjects` and `tags` (those that wait for an answer), `date` (`1994`, `1994-07` or `1994-07-04`, as much as is known) and `time`, where it was taken; `place` in words, `seconds`, `added`,
+- `Video`: `fingerprint`, `file` (a SHA-256 of the whole file, another one once something is written into it), `path`, `title`, `note` (what else its name says, such as `Live`), `caption`, `by` (the artists) and `guests`, `people`, `subjects` and `tags` (those that wait for an answer), `date` (`1994`, `1994-07` or `1994-07-04`, as much as is known) and `time`, where it was taken; `place` in words, `seconds`, `added`,
   `plays`, `last_played`, `stars`, `browser` (whether browsers play it: `yes`, `some` or `no`), `still` and `link`. `added` and `last_played` are UTC. Paths and links start from the vault. Pictures have up to 1,280 pixels.
 - `Import`: `number`, `how` (`copy`, `move`, `in place`, or `scan` for what somebody put there by hand), `source`, `started`, `finished` and how many `videos` of it are here.
 - `Removed`: `files`, how many went; `left`, the paths of those that stay, as somebody put them there; `failed`, a list of `(path, why)`. While something failed

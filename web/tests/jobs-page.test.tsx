@@ -277,6 +277,13 @@ describe('the toasts', () => {
     expect(screen.queryByText(/Updating the pages failed/)).toBeNull()
   })
 
+  it('says what moving the videos out of the photos came to', async () => {
+    const result = { inserted: 0, updated: 0, unchanged: 0, pages: 0, unresolved: [], warnings: ['1 video is still in the photo library.'], moved_videos: { vault: 'Home Videos', videos: 41, playlists: 3, left: 1 } }
+    await renderWith(<JobsPage selected={6} onSelect={() => undefined} />, (api) => { api.jobList = [job({ id: 6, kind: 'photos-videos', collector: null, source: null, result: result as never })] })
+    expect(screen.getByText('41 videos are in Home Videos now. Playlists made from albums: 3. 1 video is still in the photo library.')).toBeTruthy()
+    expect(screen.getAllByText('Videos moved out of the photos').length).toBeGreaterThan(0)
+  })
+
   it('speak Chinese when asked', async () => {
     const view = await renderWith(<ToastHost />, () => undefined, 'zh')
     await view.emit('job.finished', finished(5))
@@ -327,7 +334,7 @@ describe('undoing the last import, and running one again', () => {
   it('says what undoing an import of photos deletes', async () => {
     await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'photos', source: '/photos', people_changes: 0, reason: null }) })
     const card = screen.getByRole('region', { name: 'Undo the last import' })
-    expect(card.textContent).toContain('DELETES from the box the photos this import brought')
+    expect(card.textContent).toContain('DELETES from the box the photos and videos this import brought')
     expect(card.textContent).toContain('the box has the only copies')
     expect(card.textContent).not.toContain('export')
   })

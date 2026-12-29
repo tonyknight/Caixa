@@ -436,8 +436,9 @@ class Asked:
     mark: str = ""
 
 
-def put(vault: Vault, asked: Asked) -> None:
-    """Write it into its file. Whatever else the file says stays, also of its videos. Told twice, it is done once."""
+def put(vault: Vault, asked: Asked) -> str:
+    """Write it into its file, and say which that is. Whatever else the file says stays, also of its videos. Told twice, it is done
+    once."""
     if asked.file is None:
         path, number, content = free(vault, asked.title), None, b""
         was = Playlist({"playlist": {"title": asked.title}}, asked.title)
@@ -453,15 +454,15 @@ def put(vault: Vault, asked: Asked) -> None:
     if asked.file is None:
         for one in (vault.root / file for (file,) in vault.database.execute("SELECT file_path FROM cx_playlist WHERE title = ?", (asked.title,)).fetchall()):  # fmt: skip
             if one.is_file() and one.read_bytes() == written.encode():
-                return
+                return str(one.relative_to(vault.root).as_posix())
     elif written.encode() == content:
-        return
+        return asked.file
     else:
         _same(content, asked.mark, was.title)
         if asked.title != was.title and _named_after(path, was.title):
             path = free(vault, asked.title, path.parent, path.suffix)
     write_text(path, written)
-    stored = unicodedata.normalize("NFC", path.relative_to(vault.root).as_posix())
+    stored: str = unicodedata.normalize("NFC", path.relative_to(vault.root).as_posix())
     if number is not None and stored != asked.file:
         with vault.database as database:
             database.execute("UPDATE cx_playlist SET file_path = ? WHERE playlist_id = ?", (stored, number))  # fmt: skip
@@ -469,6 +470,7 @@ def put(vault: Vault, asked: Asked) -> None:
     now = read(written.encode(), path.stem)
     now.entries = entries
     _write(vault.database, number, stored, now, written.encode())
+    return stored
 
 
 def remove(vault: Vault, file: str, mark: str) -> None:

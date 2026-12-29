@@ -188,7 +188,7 @@ can be taken into that folder until the same library has come whole, or `put_bac
    forgotten, so nothing is lost when the work is stopped between two steps. An album keeps its photos, and one that
    had only videos goes. `put_back` of an import from before does not bring them back.
 4. `take_videos(root, False)`, so that no more come in. An import then has the videos it left among its
-   `outcomes`, as `skipped`, and `videos_left` says how many.
+   `outcomes`, as `skipped` with the reason `NO_VIDEOS`, and `videos_left` says how many.
 
 **What they give back:**
 

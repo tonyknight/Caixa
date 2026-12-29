@@ -131,6 +131,34 @@ def look(source: Path, but: Path | None = None) -> Found:
     return found
 
 
+def named(source: Path, files: Iterable[Path | str]) -> Found:
+    """Only these files of a folder, as another program names them, those that are there. Sidecars and subtitles belong to them; a
+    picture beside one is a photo of its own, and so none of them is asked whether it is a photo's clip.
+    """
+    source = source.expanduser().resolve()
+    wanted: dict[Path, set[str]] = defaultdict(set)
+    for one in files:
+        path = source / one
+        folder = path.parent.resolve()
+        if not folder.is_relative_to(source):
+            raise QvideoError(f"{path} is not in {source}.")
+        wanted[folder].add(path.name)
+    found = Found(source)
+    for folder, names in sorted(wanted.items()):
+        try:
+            there = beside(folder, [one for one in os.listdir(folder) if not one.startswith(".")])
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            found.failed.append((folder, error.strerror or "it could not be opened"))
+            continue
+        for name, (belong, _photos) in there.items():
+            if name in names:
+                its = tuple(one for one in belong if ending(one.name) not in PICTURES)
+                found.files.append(Candidate(folder / name, its))
+    return found
+
+
 def within(folders: Sequence[str], may: Callable[[str], bool] = lambda one: True) -> list[str]:
     """Those of a folder's folders that are read: not the hidden ones, nor the libraries of other programs."""
     return sorted(

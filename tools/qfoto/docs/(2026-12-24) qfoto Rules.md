@@ -185,7 +185,8 @@ and progress always finishes.
   for a rebuild.
 - **A library may take in no videos** (`videos: false` in its settings; also for one import). An import then
   only looks at a video, where it is, to see whether it is the clip of a photo that is there. If not, it is
-  left, and the summary says how many were. A scan and a rebuild do the same in the Master Folder. Videos that
+  left, and the summary says how many were. One that the library has from before is a duplicate, as ever. When
+  moving, a sidecar that a photo shares with a video that is left stays, too. A scan and a rebuild do the same in the Master Folder. Videos that
   the library has already stay in it.
 - **Videos can go to another program.** Its files are moved first; then the library forgets those that are
   not there any more, takes them out of its albums, and removes an album that had nothing else. Their

@@ -30,7 +30,7 @@ from urllib.parse import quote
 from caixa import undo
 from caixa.box import Box
 from caixa.identities import fold, media
-from caixa.identities.names import VIDEOS
+from caixa.identities.names import PHOTOS, VIDEOS
 from caixa.vaults import INDEX, pages
 from caixa.vaults.names import plural
 from caixa.video import VIDEO
@@ -105,6 +105,7 @@ def take(box: Box) -> bool:
             media.forget(master, MEDIUM, gone)
             changed = bool(gone)
         removed, known = media.removed(box, MEDIUM), media.Known(master, MEDIUM)
+        photographed = media.found(master, MEDIUM._replace(source=PHOTOS))
         for key, one in said.items():
             row = rows.get(key)
             before = (
@@ -122,13 +123,27 @@ def take(box: Box) -> bool:
                 if before[0] != "tag" or one.owner != "person":
                     continue
                 row = None  # (it was a subject, and the owner says now that it is a person)
+            # What the owner decided about a name in the photos holds for the videos that are new here, too.
+            decided = photographed.get(key) if row is None else None
+            if decided is None or not decided["decided_at"]:
+                decided = None
+            elif decided["person_id"] is None and one.owner != "person":
+                media.keep(master, MEDIUM, one.name, "tag", None, decided=True)
+                changed = True
+                continue
             # Who a vault says is the same counts when a person said it, and else the first time the name is seen.
             certain = one.person or one.owner == "person"
             group = one.others if certain or row is None else []
-            person = next(
-                (whose for name in (one.name, *group) if (whose := known.whose(name)) is not None),
-                None,
-            )
+            person = decided["person_id"] if decided is not None else None
+            if person is None:
+                person = next(
+                    (
+                        whose
+                        for name in (one.name, *group)
+                        if (whose := known.whose(name)) is not None
+                    ),
+                    None,
+                )
             if person is None and one.keyword:
                 if row is not None:
                     media.forget(master, MEDIUM, [row])

@@ -26,7 +26,7 @@ from qfoto.copying import Copied
 from qfoto.errors import Busy, QfotoError
 from qfoto.faces import LIST as FACES
 from qfoto.giving import Album, Film, Videos
-from qfoto.intake import Outcome, Result
+from qfoto.intake import NO_VIDEOS, Outcome, Result
 from qfoto.library import FOLDER, Library, language_found
 from qfoto.nested import SEPARATOR
 from qfoto.people import Back, Person
@@ -34,6 +34,7 @@ from qfoto.scan import Report
 from qfoto.serve import Server
 
 __all__ = [
+    "NO_VIDEOS",
     "About", "Album", "Appearances", "Back", "Busy", "Copied", "Day", "Face", "Film", "Outcome", "Page", "Person", "Photo",
     "QfotoError", "Report", "Result", "Server", "Someone", "Videos", "about", "appearances", "change_albums", "came_in",
     "copy_library", "gallery_page", "keep", "let_go", "maps", "people", "photos_of", "put_back", "read_people", "rebuild", "scan",

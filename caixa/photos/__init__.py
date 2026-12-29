@@ -100,6 +100,21 @@ def page(box: "Box", file: Path, address: str, changes: Optional[str]) -> Option
     return said if said is not None and said.file == file.name else None
 
 
+def drop_empty(box: "Box") -> None:
+    """Take away a library that was made for a folder of which nothing came in."""
+    from qfoto import commands
+
+    folder = root(box)
+    about = commands.about(folder)
+    if about.photos + about.videos + about.clips:
+        return
+    if about.page:
+        (folder / about.page).unlink(missing_ok=True)
+    shutil.rmtree(folder / LIBRARY)
+    if empty(box):
+        shutil.rmtree(folder)
+
+
 def tell_readme(box: "Box") -> None:
     """Add the paragraph about photos to the README of a box made before there were any."""
     readme.tell(box, FOLDER, README, before=("- `Audio/`", "- `Video/`"))
@@ -145,6 +160,10 @@ def put_back(
 
     workers = int(settings.load(box)["workers"])
     removed = when_free(commands.put_back, root(box), folder, workers=workers, progress=progress)
+    if not there(box):
+        from caixa.photos import videos
+
+        videos.forget(box)
     before = folder / "README.md"  # (one that spoke of photos before the import still does)
     if not there(box) and not (before.is_file() and README in before.read_text(encoding="utf-8")):
         untell_readme(box)
@@ -152,7 +171,7 @@ def put_back(
 
 
 __all__ = [
-    "CHANGES", "FOLDER", "LIBRARY", "OPEN", "README", "came_in", "empty", "is_library", "is_private",
+    "CHANGES", "FOLDER", "LIBRARY", "OPEN", "README", "came_in", "drop_empty", "empty", "is_library", "is_private",
     "keep", "page", "put_back", "root", "tell_readme", "there",
     "untell_readme", "when_free",
 ]  # fmt: skip

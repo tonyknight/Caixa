@@ -63,6 +63,24 @@ def test_in_a_move_they_stay_as_well(tmp_path: Path, source: Path) -> None:
     assert names(source) == ["IMG_0003.MOV", "VID_0004.MOV"]
 
 
+def test_a_sidecar_that_a_photo_shares_stays_with_the_video(tmp_path: Path, source: Path) -> None:
+    for name in ("IMG_0002", "IMG_0003"):  # (the first is a clip, and goes with its photo)
+        (source / f"{name}.xmp").write_text("<x:xmpmeta xmlns:x='adobe:ns:meta/'/>")
+    commands.take_in(tmp_path / "library", source, videos=False, move=True)
+    assert names(source) == ["IMG_0003.MOV", "IMG_0003.xmp", "VID_0004.MOV"]
+    assert len(list((tmp_path / "library").rglob("(*.xmp"))) == 3
+
+
+def test_one_that_is_there_from_before_is_there(tmp_path: Path, source: Path) -> None:
+    root = tmp_path / "library"
+    commands.take_in(root, source / "VID_0004.MOV")
+    for dry in (True, False):
+        result = commands.take_in(root, source, videos=False, dry_run=dry)
+        assert result.videos_left == 1 and result.reasons["duplicate"] == 1
+    commands.take_in(root, source, videos=False, move=True)
+    assert names(source) == ["IMG_0003.MOV"]
+
+
 def test_whoever_changes_nothing_has_them_all(tmp_path: Path, source: Path) -> None:
     root = tmp_path / "library"
     result = commands.take_in(root, source)

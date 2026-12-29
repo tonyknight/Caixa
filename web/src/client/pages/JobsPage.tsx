@@ -25,7 +25,11 @@ const vaultLine = (t: ReturnType<typeof useT>, job: Job): string => {
   const found = audio ?? video
   return [looked_up && t('jobs.lookedUp', { found: looked_up.found, nobody: looked_up.nobody }), !!looked_up?.to_check && t('jobs.toCheck', { count: looked_up.to_check }), found && t('jobs.photos', { added: found.added, changed: found.changed, moved: found.moved, missing: found.missing, found: found.found }), ...warnings ?? []].filter(Boolean).join(' ')
 }
+/** What moving the videos out of the photos came to (see `caixa.photos.videos.run`). */
+interface VideosMoved { readonly vault: string; readonly videos: number; readonly playlists: number; readonly left: number }
 const photosLine = (t: ReturnType<typeof useT>, job: Job): string => {
+  const { moved_videos: went, warnings } = job.result as unknown as { moved_videos?: VideosMoved; warnings?: readonly string[] }
+  if (went) return [t('jobs.photosVideos', { count: went.videos, vault: went.vault }), !!went.playlists && t('jobs.photosVideos.lists', { count: went.playlists }), ...warnings ?? []].filter(Boolean).join(' ')
   const found = (job.result as unknown as { photos?: PhotosFound }).photos
   return found ? t('jobs.photos', { added: found.added, changed: found.changed, moved: found.moved, missing: found.missing, found: found.found }) : t('jobs.photosMaps')
 }

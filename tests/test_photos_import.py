@@ -75,8 +75,10 @@ def test_the_clip_of_a_live_photo_is_not_counted(
     from qfoto import commands
 
     held = commands.about(photos.root(box))
-    assert (held.photos, held.videos, held.clips) == (1, 1, 1)
-    assert dashboard.recent(box)[0]["added"] == "2 added"
+    assert (held.photos, held.videos, held.clips) == (1, 0, 1)  # (the video is in the home videos)
+    assert result.videos == 1
+    added = [(one["name"], one["added"]) for one in dashboard.recent(box)]
+    assert added == [("Video", "1 added"), ("Photos", "1 added")]
     assert Photos().run(box, folder, {}, lambda step: None).inserted == 0
 
 

@@ -45,6 +45,7 @@ if str(QVIDEO_TESTS) not in sys.path:
 
 os.environ["QFOTO_MAP_SERVER"] = "http://127.0.0.1:1"  # no test downloads real maps
 
+import photos_and_videos as mixed_folder  # noqa: E402  (needs the path above)
 from audio_family import Family as AudioFamily  # noqa: E402  (needs the path above)
 from audio_family import build as build_audio_family  # noqa: E402  (needs the path above)
 from pdf_family import PdfFamily, build_pdf_family  # noqa: E402  (needs the path above)
@@ -103,6 +104,20 @@ def video_family(tmp_path_factory: pytest.TempPathFactory) -> VideoFamily:
     if not videos_can_be_made():
         pytest.skip("FFmpeg or exiftool is not installed")
     return build_video_family(tmp_path_factory.mktemp("video-family"))
+
+
+@pytest.fixture(scope="session")
+def photos_and_videos(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The made-up folder of photos and videos (`fixtures/photos_and_videos.py`). Read-only: copy before changing."""
+    if not mixed_folder.available():
+        pytest.skip("FFmpeg or exiftool is not installed")
+    return mixed_folder.build(tmp_path_factory.mktemp("photos-and-videos") / "from the phone")
+
+
+@pytest.fixture(scope="session")
+def older_library(tmp_path_factory: pytest.TempPathFactory, photos_and_videos: Path) -> Path:
+    """A photo library with these videos in it, and albums, from before there was a place for videos. Read-only: copy before changing."""
+    return mixed_folder.library(tmp_path_factory.mktemp("older-library") / "Photos", photos_and_videos)
 
 
 @pytest.fixture(autouse=True)

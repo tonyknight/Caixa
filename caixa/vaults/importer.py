@@ -217,7 +217,7 @@ class VaultImporter:
                 unavailable[choice] = (
                     f"{one.name} came from a folder that another program keeps, so nothing is filed there."
                 )
-            elif self._brought(one, source):
+            elif self.brought(one, source):
                 into["default"] = choice
                 about.append(
                     f"{one.name} has {self.vaults.things} from this folder already. Choose it again to add what is new."
@@ -263,7 +263,7 @@ class VaultImporter:
         except (self.vaults.error, OSError):
             return False
         return held.purpose == purpose and (
-            not self.vaults.count(held) or self._brought(vault, source)
+            not self.vaults.count(held) or self.brought(vault, source)
         )
 
     def _coming(self, box: Optional[Box], source: Path, options: Mapping[str, Any]) -> list[Coming]:
@@ -471,12 +471,35 @@ class VaultImporter:
             place.name, place.root, place.new = name, _nowhere(name), True
         return place
 
+    def preview_files(
+        self,
+        source: Path,
+        options: Mapping[str, Any],
+        box: Optional[Box],
+        only: Sequence[Path],
+        progress: Optional[Callable[[Progress], None]] = None,
+    ) -> Preview:
+        """What would come of these files of a folder, for another importer that leaves them to this one."""
+        return self._preview_folder(box, source, options, progress, only=only)
+
+    def run_files(
+        self,
+        box: Box,
+        source: Path,
+        options: Mapping[str, Any],
+        only: Sequence[Path],
+        progress: Callable[[Progress], None],
+    ) -> RunResult:
+        """Bring them in."""
+        return self._run_folder(box, source, options, progress, only=only)
+
     def _preview_folder(
         self,
         box: Optional[Box],
         source: Path,
         options: Mapping[str, Any],
         progress: Optional[Callable[[Progress], None]],
+        **only: Any,
     ) -> Preview:
         into, move, steps = (
             self._into(box, source, options),
@@ -487,7 +510,7 @@ class VaultImporter:
         with self.vaults.errors():
             found = self.vaults.commands.take_in(
                 into.root, source, purpose=into.purpose, move=move, dry_run=True, workers=self._workers(box, options),
-                progress=steps.of, cancelled=steps.stopped,
+                progress=steps.of, cancelled=steps.stopped, **only,
             )  # fmt: skip
         steps.check()
         new = found.of("transferred")
@@ -539,7 +562,9 @@ class VaultImporter:
         source: Path,
         options: Mapping[str, Any],
         progress: Callable[[Progress], None],
+        **only: Any,
     ) -> RunResult:
+        """Bring in the files of a folder; with `only`, these of them (as qvideo's `take_in` has it)."""
         into, move, workers = (
             self._into(box, source, options),
             bool(options.get("move")),
@@ -555,7 +580,7 @@ class VaultImporter:
             with self.vaults.errors():
                 found = self.vaults.when_free(
                     self.vaults.commands.take_in, into.root, source, purpose=into.purpose, move=move, workers=workers,
-                    progress=steps.of, cancelled=steps.stopped,
+                    progress=steps.of, cancelled=steps.stopped, **only,
                 )  # fmt: skip
             new = found.of("transferred")
             result.inserted, result.unchanged = len(new), len(found.of("skipped"))
@@ -566,6 +591,8 @@ class VaultImporter:
                 self._note(box, source, len(new), result.unchanged)
             steps.check()
             if into.new and not new and self.vaults.drop_empty(into.root):
+                if only:
+                    return result
                 raise InputError(self.none_in.format(source=source), result.warnings)
             result.warnings += self.prepare(into.root, workers, steps)
             if new and self.vaults.commands.about(into.root).looks_up:
@@ -692,7 +719,7 @@ class VaultImporter:
         """Whether a folder is a vault, or has vaults in it."""
         return self.vaults.is_vault(source) or bool(self.vaults.within(source))
 
-    def _brought(self, vault: Path, source: Path) -> bool:
+    def brought(self, vault: Path, source: Path) -> bool:
         """Whether something in a vault came from this folder."""
         try:
             return any(

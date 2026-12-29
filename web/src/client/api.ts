@@ -97,10 +97,25 @@ export interface BoxStatus {
   readonly owner: string | null
   readonly imports: readonly ImportRecord[]
   /** Null for a box without photos; `count` is null when they cannot be counted (a broken database). */
-  readonly photos?: { readonly count: number | null } | null
+  readonly photos?: { readonly count: number | null; readonly videos?: number; readonly moving?: boolean } | null
   /** Each null for a box without any. A vault that cannot be read (a broken database) has no `count`. */
   readonly audio?: { readonly vaults: readonly BoxVault[] } | null
   readonly video?: { readonly vaults: readonly BoxVault[] } | null
+}
+
+/** What would happen when the videos leave the photo library (see `caixa.photos.videos.look`). */
+export interface VideosToMove {
+  readonly videos: number
+  readonly size: string
+  readonly clips: number
+  readonly albums: readonly { readonly name: string; readonly videos: number; readonly photos: number }[]
+  readonly vaults: readonly { readonly name: string; readonly there: number }[]
+  /** Where they go, which is `new` when the box has no home videos yet. */
+  readonly vault: string
+  readonly new: boolean
+  /** It was stopped, after so many had `moved`. */
+  readonly begun: boolean
+  readonly moved: number
 }
 
 /** One property of a collector's options JSON Schema (the subset the worker validates). */

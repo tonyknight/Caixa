@@ -15,11 +15,13 @@ from qvideo import (
     answers,
     describe,
     importer,
+    index,
     library,
     listening,
     lookup,
     loudness,
     pages,
+    playlists,
     remove,
     stills,
     undo,
@@ -56,27 +58,29 @@ def take_in(
     *,
     purpose: str | None = None,
     move: bool | None = None,
+    only: Iterable[Path | str] | None = None,
     dry_run: bool = False,
     workers: int | None = None,
     progress: Progress | None = None,
     cancelled: Cancelled = never,
     **settings: Any,
 ) -> importer.Result:
-    """What `qvideo import` does; a vault is made if there is none, and then `purpose` says what for."""
+    """What `qvideo import` does; a vault is made if there is none, and then `purpose` says what for. With `only`, just these files
+    of the folder."""
     root = Path(root)
     if not Vault.exists(root):
         _known(purpose)
     purpose = purpose or PURPOSES[0]
     if dry_run:
         return importer.dry_run(
-            root, source, purpose=purpose, move=move, workers=workers, progress=progress, cancelled=cancelled, **settings
+            root, source, purpose=purpose, move=move, only=only, workers=workers, progress=progress, cancelled=cancelled, **settings
         )  # fmt: skip
     if not Path(source).expanduser().exists():
         raise QvideoError(f"There is no {source}.")
     with Vault.open(root) if Vault.exists(root) else Vault.create(root, purpose, **settings) as vault:  # fmt: skip
         return importer.take_in(
-            vault, source, move=move, workers=workers, progress=progress, cancelled=cancelled
-        )
+            vault, source, move=move, only=only, workers=workers, progress=progress, cancelled=cancelled
+        )  # fmt: skip
 
 
 def use_in_place(
@@ -468,6 +472,7 @@ def artists(root: Path | str) -> list[Artist]:
 @dataclass(frozen=True)
 class Video:
     fingerprint: str  # of its picture and sound
+    file: str  # of the whole file, which is another one once something is written into it
     path: str  # from the vault
     title: str | None  # as its name says it, or what is written in it
     note: str | None  # what else its name says, such as "Live"
@@ -562,12 +567,12 @@ def _videos(vault: Vault, some: str, given: Sequence[object] = ()) -> dict[int, 
     for kind, one, name in ask(f"SELECT kind, video_id, tag FROM cx_video_tag JOIN cx_tag USING (tag_id) WHERE kind IS NOT 'none' AND {who} ORDER BY video_id, position", given):  # fmt: skip
         parts.add(kind or "tag", one, name)
     played, found = listening.counted(vault), dict[int, Video]()
-    for one, film, path, title, note, caption, date, time, place, seconds, added, browser, still in ask(
-        "SELECT video_id, film_sha256, file_path, cx_title, cx_note, cx_caption, cx_date, cx_time, cx_place, length_seconds, added_at, plays,"
+    for one, film, file, path, title, note, caption, date, time, place, seconds, added, browser, still in ask(
+        "SELECT video_id, film_sha256, file_sha256, file_path, cx_title, cx_note, cx_caption, cx_date, cx_time, cx_place, length_seconds, added_at, plays,"
         f" still FROM cx_video WHERE {some} ORDER BY cx_date IS NULL, cx_date, cx_time, file_path", given):  # fmt: skip
         plays, last, stars = played.get(film, (0, None, None))
         found[one] = Video(
-            fingerprint=film, path=path, title=title, note=note, caption=caption,
+            fingerprint=film, file=file, path=path, title=title, note=note, caption=caption,
             by=parts.of("artist", one), guests=parts.of("guest", one), people=parts.of("person", one), subjects=parts.of("subject", one), tags=parts.of("tag", one),
             date=date, time=time, place=place, seconds=seconds, added=added, plays=plays, last_played=last, stars=stars, browser=browser,
             still=_still(film if still else None), link=f"{at}#video={film[:MARK]}",
@@ -588,6 +593,24 @@ class _Parts:
 
     def of(self, part: str, video: int) -> tuple[str, ...]:
         return tuple(self.there.get((part, video), ()))
+
+
+# --- playlists ---
+
+
+def add_playlist(root: Path | str, title: str, videos: Iterable[str], *, note: str = "") -> str:
+    """Make a playlist of these videos, by their fingerprints, in their order; its file, from the vault. One that is there already,
+    just like this, is not made again."""
+    title = " ".join(title.split())
+    if not title:
+        raise QvideoError("A playlist needs a name.")
+    with Vault.open(root) as vault:
+        wanted, finder = list(videos), playlists.Finder(vault)
+        if any(finder.by_mark(one) is None for one in wanted):
+            raise QvideoError("One of these videos is not in this vault.")
+        with index.touching(vault) as touched:
+            touched.lists = True
+            return playlists.put(vault, playlists.Asked(title, " ".join(note.split()), items=[*wanted]))  # fmt: skip
 
 
 # --- undoing an import ---
@@ -648,6 +671,6 @@ def _still(film: str | None) -> str | None:
 __all__ = [
     "LARGEST_CHANGE", "OPEN", "PURPOSES", "Page", "Player", "media_type",
     "About", "Appearances", "Artist", "Back", "Busy", "Copied", "Day", "Import", "Missing", "Pair", "People", "Person", "Prepared", "QvideoError", "Removed", "Server", "Tag", "Unsure", "Video",
-    "about", "appearances", "artists", "by_person", "choose", "copy_vault", "different", "imports", "learn", "look_up", "missing", "page", "page_above", "prepare", "probable", "read_people", "rebuild",
+    "about", "add_playlist", "appearances", "artists", "by_person", "choose", "copy_vault", "different", "imports", "learn", "look_up", "missing", "page", "page_above", "prepare", "probable", "read_people", "rebuild",
     "remove_vault", "same", "say", "scan", "tag_key", "tags", "take_back", "take_in", "to_check", "use_in_place", "vaults", "videos", "write_links", "write_people",
 ]  # fmt: skip

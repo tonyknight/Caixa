@@ -220,7 +220,14 @@ class _Intake:
         # The photos a clip may belong to: by the phone's mark, and those of this import by their name.
         self.marked: dict[str, int] = {}
         self.named: dict[tuple[Path, str], dict[int, live.Said]] = defaultdict(dict)
+        # When no videos are taken in: how large those are that are here from before, and the sidecars that
+        # belong to one that comes, also when a photo has the same.
+        self.sizes: set[int] = set()
+        self.theirs: set[Path] = set()
         if database is not None:
+            if not self.videos:
+                ask = "SELECT file_size_bytes FROM cx_photo WHERE media_kind = 'video'"
+                self.sizes = {size for (size,) in database.execute(ask)}
             self.marked = live.owners(database)
             for photo_id, path, original, held, missing, trashed in database.execute(
                 "SELECT photo_id, file_path, original_sha256, file_sha256, missing_since IS NOT NULL,"
@@ -250,6 +257,8 @@ class _Intake:
         total, done = len(found.photos), 0
         # The photos first, so that every one is known when a video comes that may be its clip.
         kinds = [[one for one in found.photos if one.kind.media == kind] for kind in KINDS]
+        if not self.videos:
+            self.theirs = {beside for one in kinds[-1] for beside in one.sidecars}
         self._tell([Outcome(path, "failed", reason=why) for path, why in found.failed])
         self._tell([Outcome(path, "skipped", reason=why) for path, why in found.left])
         if not self.pretend and found.photos:
@@ -336,12 +345,21 @@ class _Intake:
         return [(photo, done[photo.path]) for photo in photos]
 
     def _without_photo(self, videos: list[Photo]) -> dict[Path, _Ready | Outcome]:
-        """The videos that are no clip of a photo: they stay where they are, and are not even copied."""
-        return {
-            video.path: Outcome(video.path, "skipped", reason=NO_VIDEOS)
+        """The videos that are no clip of a photo: they stay where they are, and are not even copied. One
+        that the library has from before is there already."""
+        left = [
+            video
             for video, says in zip(videos, self.workers.do(_glance, videos, self.how))
             if self._owner(video, live.of(says, 0)) is None
+        ]
+        done: dict[Path, _Ready | Outcome] = {
+            one.path: Outcome(one.path, "skipped", reason=NO_VIDEOS) for one in left
         }
+        alike = [one for one in left if _size(one.path) in self.sizes]
+        for one, marked in zip(alike, self.workers.do(_mark, alike) if alike else []):
+            if isinstance(marked, _Marked) and marked.sha256 in self.here:
+                done[one.path] = self._duplicate(one, marked.sha256)
+        return done
 
     def _failed(self, photo: Photo, error: Exception) -> Outcome:
         if isinstance(error, OSError) and error.errno in FULL:
@@ -594,10 +612,15 @@ class _Intake:
                 outcome.reason = "the original changed after it was copied, so it was left"
                 return
             for beside in one.photo.sidecars:  # first: a sidecar alone would not be taken up again
-                beside.unlink(missing_ok=True)
+                if not self._is_a_videos(beside, one.photo):
+                    beside.unlink(missing_ok=True)
             one.photo.path.unlink()
         except OSError as error:
             outcome.reason = f"the original could not be removed: {error.strerror}"
+
+    def _is_a_videos(self, sidecar: Path, photo: Photo) -> bool:
+        """Whether a photo's sidecar is that of a video too, which may be left where it is."""
+        return photo.kind.media == "photo" and sidecar in self.theirs
 
     def _remove_duplicate(self, photo: Photo, outcome: Outcome) -> None:
         """In a move, a duplicate goes too, once its bytes are compared with the photo kept."""
@@ -609,6 +632,8 @@ class _Intake:
                 outcome.reason += ", which has changed since, so the original was left"
                 return
             for beside in photo.sidecars:
+                if self._is_a_videos(beside, photo):
+                    continue
                 for name in (f"{kept.name}.xmp", f"{kept.stem}.xmp"):
                     ours = kept.with_name(name)
                     if ours.is_file() and filecmp.cmp(beside, ours, shallow=False):
@@ -618,6 +643,13 @@ class _Intake:
             outcome.reason += "; the original was removed"
         except OSError as error:
             outcome.reason += f"; the original was left: {error.strerror}"
+
+
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return -1
 
 
 # --- in the workers' processes ---
