@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qvideo"
+version = "0.1.0"
+description = "Keep music videos and home videos in folders that last, and find and watch them in pages that open with nothing running."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Tony Knight" }]
+# Everything here is compatible with MIT. FFmpeg and exiftool are programs of their own, which qvideo runs.
+dependencies = ["Pillow>=10.1", "PyYAML>=6.0", "markdown-it-py>=3.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-xdist>=3.5", "mypy>=1.10", "types-PyYAML>=6.0", "black>=24.0"]
+
+[project.scripts]
+qvideo = "qvideo.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+qvideo = ["py.typed", "data/**/*", "page/**/*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/qvideo"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib -m 'not slow'"
+# Speed at 50,000 videos: `python -m pytest -m slow`.
+markers = ["slow: a long-running scale test, left out of the default run"]
