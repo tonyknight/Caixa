@@ -12,6 +12,7 @@ Dump = dict[str, list[dict[str, Any]]]
 RECORDED = {"added_at", "last_seen_at", "metadata_read_at", "thumbnail_made_at", "created_at"}
 KEYS = {
     "photo_id": ("cx_photo", "file_path"),
+    "clip_of": ("cx_photo", "file_path"),
     "keyword_id": ("cx_keyword", "keyword"),
     "tag_id": ("cx_tag", "tag_path"),
     "parent_tag_id": ("cx_tag", "tag_path"),

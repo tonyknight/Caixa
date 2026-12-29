@@ -176,7 +176,13 @@ and progress always finishes.
 - **A RAW** gives the full-size JPEG the camera put inside it, when there is one. Otherwise it is
   developed with `rawpy`, if installed; without it the file is left where it is and reported.
 - **Of a RAW and JPEG pair** (the same name in the same folder), only the camera's JPEG is taken.
-- **A Live Photo** is filed as a photo and a video.
+- **A Live Photo** is a photo and a video, and both come in, each filed by its own date. The video is the
+  photo's **clip**: it is seen and played with its photo, and is not counted as a video. It is known by
+  the mark the phone writes into both, which a conversion to JPEG keeps. Where one of them has lost the
+  mark, a video is a clip when it had the photo's name in the photo's folder, was taken within four
+  seconds of it, and lasts no more than four seconds. In doubt it is a video. Of an import, the photos
+  come first and then the videos. What only the name said is also written to `.qfoto/data/clips.json`,
+  for a rebuild.
 - If the metadata reader's output for a batch cannot be understood, the files are read one by one. If
   the reader is missing, that is reported once, as a setup problem.
 

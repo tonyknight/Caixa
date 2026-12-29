@@ -10,9 +10,10 @@
 
   class Detail {
     /** `to(row)` shows another photo, `close()` goes back to the gallery; `faces(row)` promises the
-     * faces marked in a photo: each a name, or none, and its place in parts of the photo. */
-    constructor(store, { to, close, faces, thumbs = ".qfoto/thumbs" }) {
-      Object.assign(this, { store, to, close, faces, thumbs });
+     * faces marked in a photo: each a name, or none, and its place in parts of the photo; `clip(row)`
+     * promises where the clip of a Live Photo is, in the Master Folder. */
+    constructor(store, { to, close, faces, clip, thumbs = ".qfoto/thumbs" }) {
+      Object.assign(this, { store, to, close, faces, clip, thumbs });
       this.rows = new Uint32Array(0);
       this.place = -1;
       this.row = -1;
@@ -23,6 +24,8 @@
       this.name = make("h2.name");
       this.count = make("span.which");
       this.facing = make("button.button.side", { type: "button", title: "The boxes around faces (B)", hidden: true, onclick: () => this.face(this.boxes.hidden) });
+      this.moves = button("Play its clip", make("span.icon.live"), () => this.move(), "L");
+      this.moves.classList.add("side");
       this.smaller = button("Smaller", "−", () => this.larger(1 / STEP), "−");
       this.bigger = button("Larger", "+", () => this.larger(STEP), "+");
       this.whole = button("The whole photo", "Fit", () => this.fit(), "0");
@@ -37,11 +40,11 @@
       this.boxes = make("div.faces"); // as large as the photo, and where it is
       this.note = make("p.note", { role: "status", hidden: true });
       this.element = make("section.detail", { "aria-label": "The photo", hidden: true },
-        make("header.bar", {}, button("Back to the gallery", "‹ Back", () => this.close(), "Escape"), this.name, this.count, this.facing, this.smaller, this.whole, this.bigger, this.wide, this.about),
+        make("header.bar", {}, button("Back to the gallery", "‹ Back", () => this.close(), "Escape"), this.name, this.count, this.moves, this.facing, this.smaller, this.whole, this.bigger, this.wide, this.about),
         (this.body = make("div.body", {}, make("div.middle", {}, this.stage, make("div.over", {}, this.boxes), this.before, this.after, this.note))));
       this.face(qfoto.remember("faces") ?? true);
       new ResizeObserver(() => this.lay()).observe(this.stage);
-      this.moving();
+      this.pointing();
     }
 
     get shown() {
@@ -66,8 +69,9 @@
       this.before.disabled = this.place <= 0;
       this.after.disabled = this.place < 0 || this.place >= rows.length - 1;
       for (const one of [this.smaller, this.whole, this.bigger]) one.hidden = Boolean(video);
+      this.moves.hidden = !store.live[row];
       this.stop();
-      const label = `${video ? "Video" : "Photo"}, ${qfoto.day(store.date[row])}, ${name}`;
+      const label = this.label(row);
       if (video) this.video(row, label);
       else this.photo(row, label);
       this.lay();
@@ -85,6 +89,7 @@
 
     /** A video that plays goes on in the background unless it is told not to. */
     stop() {
+      this.moving(false);
       if (!this.playing) return;
       this.playing.pause();
       this.playing.removeAttribute("src");
@@ -114,6 +119,10 @@
       this.boxes.hidden = !shown;
       this.facing.setAttribute("aria-pressed", String(shown));
       if (shown !== (qfoto.remember("faces") ?? true)) qfoto.remember("faces", shown);
+    }
+
+    label(row) {
+      return `${this.store.video[row] ? "Video" : "Photo"}, ${qfoto.day(this.store.date[row])}, ${this.store.name(row)}`;
     }
 
     large(row) {
@@ -159,10 +168,45 @@
       this.draw(video, label);
     }
 
-    /** The browser has no way to show this file. */
-    cannot(row) {
-      const type = this.store.name(row).split(".").pop().toUpperCase();
-      this.note.replaceChildren(`This browser cannot show this ${type} file. `, make("a", { href: this.file(row), target: "_blank", rel: "noopener" }, "Open the file"));
+    /** Play the clip of a Live Photo, once, in the photo's place; or stop it. */
+    async move() {
+      const { row } = this;
+      if (this.playing) return this.still(row);
+      const clip = await this.clip(row).catch(() => null); // (the panel says what is wrong)
+      if (!clip || this.row !== row || this.playing) return;
+      const label = `The clip of ${this.label(row)}`;
+      const video = make("video", { playsInline: true, poster: this.large(row), "aria-label": label });
+      video.addEventListener("ended", () => this.playing === video && this.still(row));
+      video.addEventListener("error", () => {
+        if (this.playing !== video) return;
+        this.still(row);
+        this.cannot(row, clip);
+      });
+      video.src = qfoto.address(clip);
+      this.note.hidden = true;
+      this.playing = video;
+      this.moving(true);
+      this.draw(video, label);
+      this.fit(); // (it is seen whole)
+      video.play().catch(() => {}); // (`error` says what is wrong)
+    }
+
+    /** The photo again, after its clip. */
+    still(row) {
+      this.stop();
+      this.photo(row, this.label(row));
+      this.lay();
+    }
+
+    moving(now) {
+      this.moves.setAttribute("aria-pressed", String(now));
+      this.element.classList.toggle("moving", now);
+    }
+
+    /** The browser has no way to show this file: the photo's own, unless another is named. */
+    cannot(row, path = this.store.path(row)) {
+      const type = path.split(".").pop().toUpperCase();
+      this.note.replaceChildren(`This browser cannot show this ${type} file. `, make("a", { href: qfoto.address(path), target: "_blank", rel: "noopener" }, "Open the file"));
       this.note.hidden = false;
     }
 
@@ -253,7 +297,7 @@
     }
 
     /** Moving a large photo, with the pointer or the wheel; pinching; and on glass, a sweep to the next. */
-    moving() {
+    pointing() {
       const { stage } = this;
       const middle = (event) => {
         const box = stage.getBoundingClientRect();
@@ -314,6 +358,7 @@
         "-": () => this.larger(1 / STEP),
         0: () => this.fit(),
         f: () => this.fill(),
+        l: () => this.moves.hidden || this.move(),
         b: () => this.facing.hidden || this.face(this.boxes.hidden),
         " ": () => this.playing && (this.playing.paused ? this.playing.play().catch(() => {}) : this.playing.pause()),
         Escape: () => this.close(),

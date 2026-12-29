@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, NamedTuple
 
-from qfoto import albums, faces, index, metadata, naming, originals, rows, thumbnails
+from qfoto import albums, faces, index, live, metadata, naming, originals, rows, thumbnails
 from qfoto.database import now
 from qfoto.config import Config
 from qfoto.exiftool import Exiftool, find
@@ -109,6 +109,7 @@ def scan(
         albums.follow(library, one.touched)
         if one.touched:
             originals.save(library)
+            live.save(library)
         draw(library, one.report, one.touched, workers, progress, cancelled)
     return one.report
 
@@ -211,6 +212,9 @@ class Scan:
                 if self.touched:
                     with self.database:
                         rows.sweep(self.database)
+                self.touched |= live.tie(
+                    self.library, self.touched, workers=self.workers, cancelled=self.cancelled
+                )
         finally:
             with self.database:
                 self._remember(started)

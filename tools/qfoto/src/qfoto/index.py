@@ -21,7 +21,7 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from qfoto import albums, people, streets
+from qfoto import albums, live, people, streets
 from qfoto.errors import QfotoError
 from qfoto.files import write_bytes, write_text
 from qfoto.library import Library
@@ -29,11 +29,11 @@ from qfoto.months import MONTHS
 from qfoto.thumbnails import LARGE, SMALL
 from qfoto.words import fold, words
 
-VERSION = 5  # of these files' form
+VERSION = 6  # of these files' form
 PIECE = 5000  # photos in a piece of the index
 FULL = 100  # photos in a piece of full metadata
 MARK = 16  # characters of the original fingerprint: enough to name a photo
-SHOWN = "missing_since IS NULL AND trashed_at IS NULL"
+SHOWN = f"{live.THERE} AND NOT {live.CLIP}"  # the clip of a Live Photo is seen with its photo
 SCRIPTS = (
     "query address store search tree people suggest albums layout grid box panel about info detail"
     " marks chart map changes".split()
@@ -59,6 +59,8 @@ def write(library: Library, changed: Iterable[int] | None = None) -> int:
 
 def _write(library: Library, ids: set[int] | None) -> int:
     data = library.gallery / "data"
+    if ids:
+        ids = ids | _belonging(library.database, ids)
     before = _marks(library)
     written = 0
     pieces: list[tuple[int, str]] = []
@@ -100,6 +102,12 @@ def _write(library: Library, ids: set[int] | None) -> int:
     _tidy(library, {number for number, _ in pieces})
     _unfinished(library).unlink(missing_ok=True)
     return written
+
+
+def _belonging(database: sqlite3.Connection, ids: set[int]) -> set[int]:
+    """The clips of these photos, and the photos of these clips: one is shown by the other."""
+    pairs = database.execute("SELECT photo_id, clip_of FROM cx_photo WHERE clip_of IS NOT NULL")
+    return {one for pair in pairs if not ids.isdisjoint(pair) for one in pair}
 
 
 def _unfinished(library: Library) -> Path:
@@ -174,14 +182,18 @@ class _Numbers:
         return place
 
 
-def _many(database: sqlite3.Connection, sql: str, first: int, last: int) -> dict[int, list[Any]]:
+def _many(
+    database: sqlite3.Connection, sql: str, first: int, last: int, key: str = "photo_id"
+) -> dict[int, list[Any]]:
     """A photo's many values, by photo; `sql` gives (photo_id, value) and ends in WHERE."""
-    rows = database.execute(f"{sql} photo_id BETWEEN ? AND ? ORDER BY photo_id, 2", (first, last))
+    rows = database.execute(f"{sql} {key} BETWEEN ? AND ? ORDER BY {key}, 2", (first, last))
     return {photo: [row[1:] for row in group] for photo, group in groupby(rows, key=lambda r: r[0])}
 
 
 KEYWORDS = "SELECT photo_id, keyword FROM cx_photo_keyword JOIN cx_keyword USING (keyword_id) WHERE"
 TAGS = "SELECT DISTINCT photo_id, tag_path FROM cx_photo_tag JOIN cx_tag USING (tag_id) WHERE"
+# The clips of a Live Photo that are there; nearly always one.
+CLIPS = f"SELECT clip_of, file_path FROM cx_photo WHERE {live.THERE} AND"
 PEOPLE = "SELECT DISTINCT photo_id, person_name FROM cx_photo_person JOIN cx_person USING (person_id) WHERE"
 
 
@@ -199,6 +211,8 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
     who: list[int] = []
     tag: list[int] = []
     videos: list[int] = []
+    clips = _many(database, CLIPS, first, last, "clip_of")
+    with_clip: list[int] = []
     at: list[int] = []
     long: list[Any] = []
     rows = database.execute(
@@ -228,6 +242,8 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         marks.append((mark or "").ljust(MARK, "-")[:MARK])
         if kind == "video":
             videos.append(row)
+        if photo in clips:
+            with_clip.append(row)
         if said[12]:
             long += [row, said[12]]  # a thumbnail that could not have its photo's name
         if position[0] is not None:
@@ -239,7 +255,7 @@ def _piece(database: sqlite3.Connection, number: int) -> dict[str, Any]:
         piece["tags"].append(len(tagged))
         tag += tagged
     return {
-        "n": len(marks), "ids": ids, **piece, "text": "\n".join(text), "mark": "".join(marks), "videos": videos, "long": long, "at": at, "who": who, "tag": tag,
+        "n": len(marks), "ids": ids, **piece, "text": "\n".join(text), "mark": "".join(marks), "videos": videos, "live": with_clip, "long": long, "at": at, "who": who, "tag": tag,
         "folders": folders.values, "places": places.values, "cameras": cameras.values,
         "events": events.values, "names": names.values, "paths": paths.values,
     }  # fmt: skip
@@ -332,6 +348,7 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
     sources = _many(database, SOURCES, first, last)
     sidecars = _many(database, SIDECARS, first, last)
     faces = _many(database, FACES, first, last)
+    clips = _many(database, CLIPS, first, last, "clip_of")
     photos: dict[int, dict[str, Any]] = {}
     for photo, *values in database.execute(
         f"SELECT photo_id, {', '.join(ONE)} FROM cx_photo WHERE {SHOWN} AND photo_id BETWEEN ? AND ?"
@@ -344,6 +361,7 @@ def _full(database: sqlite3.Connection, number: int) -> dict[int, dict[str, Any]
         said["conflicts"] = conflicts.get(photo, [])
         said["sources"] = {field: (tag, beside) for field, tag, beside in sources.get(photo, [])}
         said["sidecars"] = [path for (path,) in sidecars.get(photo, [])]
+        said["clip"] = next((path for (path,) in clips.get(photo, [])), "")
         said["faces"] = [
             [name, *(round(side, 4) for side in place)] for _, name, *place in faces.get(photo, [])
         ]

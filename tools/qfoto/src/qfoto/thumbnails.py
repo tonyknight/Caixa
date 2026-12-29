@@ -12,7 +12,7 @@ from typing import Callable, Iterable, Iterator, NamedTuple
 
 from PIL import Image
 
-from qfoto import convert, pictures, rows, video
+from qfoto import convert, live, pictures, rows, video
 from qfoto.database import now
 from qfoto.errors import QfotoError
 from qfoto.exiftool import Exiftool
@@ -179,7 +179,7 @@ def _wanted(library: Library, report: Report) -> Iterator[_Wanted]:
     ffmpeg = video.find() is not None
     for photo_id, path, kind, status, version in library.database.execute(
         "SELECT photo_id, file_path, media_kind, thumbnail_status, thumbnail_spec_version"
-        " FROM cx_photo JOIN cx_photo_status USING (photo_id) WHERE missing_since IS NULL"
+        f" FROM cx_photo JOIN cx_photo_status USING (photo_id) WHERE missing_since IS NULL AND NOT {live.CLIP}"
         " ORDER BY photo_id"
     ).fetchall():
         name, long = name_of(path, photo_id)

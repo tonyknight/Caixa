@@ -96,9 +96,13 @@ def test_what_a_library_holds(root: Path, family: Family) -> None:
     about = commands.about(root)
     dates = [one.taken for one in commands.take_in(root, family.folder, dry_run=True).outcomes]
     with Library.open(root) as library:
-        ask = "SELECT media_kind, count(*), sum(cx_date_taken IS NULL) FROM cx_photo GROUP BY 1"
+        ask = (
+            "SELECT iif(clip_of IS NULL, media_kind, 'clip'), count(*), sum(cx_date_taken IS NULL)"
+            " FROM cx_photo GROUP BY 1"
+        )
         held = {kind: (count, undated) for kind, count, undated in library.database.execute(ask)}
-        shown = [one for (one,) in library.database.execute("SELECT file_path FROM cx_photo")]
+        ask = "SELECT file_path FROM cx_photo WHERE clip_of IS NULL"
+        shown = [one for (one,) in library.database.execute(ask)]
         library.database.execute(
             "INSERT INTO cx_album (album_kind, album_name, created_at) VALUES ('album', 'Best', '2026-01-01T00:00:00Z')"
         )
@@ -107,6 +111,7 @@ def test_what_a_library_holds(root: Path, family: Family) -> None:
         )
         library.database.commit()
     assert (about.photos, about.videos) == (held["photo"][0], held["video"][0])
+    assert about.clips == held["clip"][0] == 1
     assert about.undated == held["photo"][1] + held["video"][1] > 0
     assert about.first and about.last and about.first < about.last
     assert re.fullmatch(r"\d{4}(-\d\d(-\d\d)?)?", about.first)

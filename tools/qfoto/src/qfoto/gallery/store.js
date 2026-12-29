@@ -37,6 +37,7 @@
       this.camera = many(Int32Array);
       this.event = many(Int32Array);
       this.video = many(Uint8Array);
+      this.live = many(Uint8Array); // a photo with a clip: a Live Photo
       this.latitude = many(Float64Array).fill(NaN);
       this.longitude = many(Float64Array).fill(NaN);
       this.names = new Array(count); // of files, shortened (see `name`)
@@ -79,6 +80,7 @@
       }
       this.texts.push(piece.text);
       for (const k of piece.videos) this.video[from + k] = 1;
+      for (const k of piece.live) this.live[from + k] = 1;
       for (let k = 0; k < piece.long.length; k += 2) this.long.set(from + piece.long[k], piece.long[k + 1]);
       for (let k = 0; k < piece.at.length; k += 3) {
         this.latitude[from + piece.at[k]] = piece.at[k + 1] / 1e5;

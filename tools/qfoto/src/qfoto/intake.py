@@ -13,13 +13,14 @@ import hashlib
 import os
 import shutil
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from itertools import count, islice
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from qfoto import albums, config, convert, faces, index, metadata, naming, rows, thumbnails, video
+from qfoto import albums, config, convert, faces, index, live, metadata, naming, rows, thumbnails
+from qfoto import video
 from qfoto import source as sources
 from qfoto.database import now
 from qfoto.errors import QfotoError
@@ -30,6 +31,7 @@ from qfoto.metadata import Reading, Tags
 from qfoto.parallel import Gone, Workers
 from qfoto.source import Photo
 
+KINDS = ("photo", "video")
 BATCH = 8  # photos a worker takes at a time, and one transaction in the database
 INCOMING = "incoming"
 
@@ -49,6 +51,7 @@ class Outcome:
     reason: str = ""
     sha256: str = ""
     taken: str = ""  # as much of the date as the photo says; of one that came in, or would
+    clip: bool = False  # a video that came in, or would, as the clip of a Live Photo
 
 
 @dataclass
@@ -67,6 +70,11 @@ class Result:
 
     def of(self, outcome: str) -> list[Outcome]:
         return [one for one in self.outcomes if one.outcome == outcome]
+
+    @property
+    def clips(self) -> int:
+        """How many of those that came in, or would, are the clips of Live Photos."""
+        return sum(one.clip for one in self.of("transferred"))
 
     @property
     def failed_or_stopped(self) -> bool:
@@ -134,15 +142,18 @@ def take_in(
 ) -> Result:
     """Take in every photo and video of a folder. `move` is the library's own setting unless said."""
     find()
-    intake = _Intake(library.root, library.config, library.database, move)
     with index.keeping(library) as changes:
+        changes.photos |= live.tie(library, workers=workers, cancelled=cancelled)
+        intake = _Intake(library.root, library.config, library.database, move)
         intake.changed = changes.photos
         try:
             intake.empty_incoming()
             result = intake.run(Path(source), workers, progress, cancelled)
         finally:
             intake.empty_incoming()
+        changes.photos |= live.tie(library, workers=workers, cancelled=cancelled)
         if changes:
+            live.save(library)
             albums.follow(library, changes.photos)
         faces.refresh(library, workers=workers, progress=progress, cancelled=cancelled)
     return result
@@ -196,7 +207,11 @@ class _Intake:
         self.gone: dict[str, int] = {}  # photos that are missing, by the same
         self.paths: set[str] = set()  # every path in the database, without regard to case
         self.strangers: dict[Path, list[Path]] = {}  # files the database does not know, by folder
+        # The photos a clip may belong to: by the phone's mark, and those of this import by their name.
+        self.marked: dict[str, int] = {}
+        self.named: dict[tuple[Path, str], dict[int, live.Said]] = defaultdict(dict)
         if database is not None:
+            self.marked = live.owners(database)
             for photo_id, path, original, held, missing, trashed in database.execute(
                 "SELECT photo_id, file_path, original_sha256, file_sha256, missing_since IS NOT NULL,"
                 " trashed_at IS NOT NULL FROM cx_photo ORDER BY photo_id DESC"
@@ -223,6 +238,8 @@ class _Intake:
         self.result = Result(found.folder, dry_run=self.pretend)
         self.log = Log(self.root / FOLDER / "logs", "import")
         total, done = len(found.photos), 0
+        # The photos first, so that every one is known when a video comes that may be its clip.
+        kinds = [[one for one in found.photos if one.kind.media == kind] for kind in KINDS]
         self._tell([Outcome(path, "failed", reason=why) for path, why in found.failed])
         self._tell([Outcome(path, "skipped", reason=why) for path, why in found.left])
         if not self.pretend and found.photos:
@@ -230,13 +247,14 @@ class _Intake:
         try:
             with Workers(workers) as self.workers:
                 self.workers.expect(total)
-                for batch in self.workers.in_order(
-                    self._prepare, _batches(found.photos), cancelled
-                ):
-                    self._finish(batch)
-                    done += len(batch)
-                    if progress is not None:
-                        progress(done, total, str(batch[-1][0].path))
+                for number, photos in enumerate(kinds):
+                    if done < sum(map(len, kinds[:number])):
+                        break  # stopped
+                    for batch in self.workers.in_order(self._prepare, _batches(photos), cancelled):
+                        self._finish(batch)
+                        done += len(batch)
+                        if progress is not None:
+                            progress(done, total, str(batch[-1][0].path))
                 self.result.stopped = done < total
         finally:
             self._end()
@@ -339,6 +357,41 @@ class _Intake:
                     self._remove_duplicate(photo, outcome)
         self._tell(outcomes)
 
+    # --- the clips of Live Photos ---
+
+    def _said(self, one: _Ready, photo_id: int) -> live.Said:
+        says = one.reading
+        date = says.date
+        taken, offset = (date.text, date.offset) if date else (None, None)
+        return live.Said(photo_id, says.live_photo_mark, taken, offset, says.seconds)
+
+    def _note(self, photo: Photo, said: live.Said) -> None:
+        """A photo that is in the library now: a clip that comes after it may be its own."""
+        self.named[_name(photo)][said.photo_id] = said
+        if said.mark:
+            self.marked.setdefault(said.mark, said.photo_id)
+
+    def _owner(self, video: Photo, said: live.Said) -> int | None:
+        """The photo whose clip a video is; None when it is a video."""
+        if said.mark in self.marked:
+            return self.marked[said.mark]
+        named = list(self.named.get(_name(video), {}).values())
+        return named[0].photo_id if len(named) == 1 and live.alike(named[0], said) else None
+
+    def _meet(self, photo: Photo, sha256: str) -> None:
+        """One that the library has already: a photo may be waiting for its clip, or a clip for its
+        photo, from before both were known to belong together."""
+        known = self.here[sha256]
+        if self.database is None or known.photo_id <= 0 or known.trashed:
+            return
+        said = live.said(self.database, known.photo_id)
+        if photo.kind.media == "photo":
+            self._note(photo, said)
+        elif not self.pretend:
+            owner = self._owner(photo, said)
+            if owner is not None and live.give(self.database, known.photo_id, owner):
+                self.changed |= {known.photo_id, owner}
+
     def _settle_all(
         self,
         batch: list[tuple[Photo, _Ready | Outcome]],
@@ -348,8 +401,11 @@ class _Intake:
         for photo, one in batch:
             if isinstance(one, Outcome):
                 outcome = one
+                if outcome.sha256 in self.here:
+                    self._meet(photo, outcome.sha256)
             elif self.config.duplicates == "skip" and one.sha256 in self.here:
                 outcome = self._duplicate(photo, one.sha256)  # of one taken in a moment ago
+                self._meet(photo, one.sha256)
             else:
                 outcome = self._settle(one)
                 if outcome.outcome == "transferred":
@@ -372,10 +428,17 @@ class _Intake:
         outcome = Outcome(
             photo.path, "transferred", action, sha256=one.sha256, reason=note, taken=taken
         )
+        owner = self._owner(photo, self._said(one, 0)) if kind == "video" else None
+        outcome.clip = owner is not None
         if self.pretend:
+            photo_id = -next(self.numbers)  # (it has none, and yet its clip is to find it)
+            if kind == "photo":
+                self._note(photo, self._said(one, photo_id))
             place = next(folder / n for n in naming.choices(name) if not self._is_taken(folder / n))
             self.paths.add(naming.as_stored(place, self.root).casefold())
-            self._remember(one, original, _Known(0, naming.as_stored(place, self.root), False))
+            self._remember(
+                one, original, _Known(photo_id, naming.as_stored(place, self.root), False)
+            )
             outcome.destination = naming.as_stored(place, self.root)
             outcome.renamed = place.name != name
             return outcome
@@ -397,7 +460,7 @@ class _Intake:
                 sidecars.append((naming.as_stored(held, self.root), hash_of(held)))
                 made += [held] if new else []
             path = naming.as_stored(place, self.root)
-            photo_id = self._write(one, path, original, sidecars)
+            photo_id = self._write(one, path, original, sidecars, owner)
         except BaseException as error:
             self.database.execute("ROLLBACK TO photo")
             self.database.execute("RELEASE photo")
@@ -410,6 +473,8 @@ class _Intake:
         self.database.execute("RELEASE photo")
         self.paths.add(path.casefold())
         self._remember(one, original, _Known(photo_id, path, False))
+        if kind == "photo":
+            self._note(photo, self._said(one, photo_id))
         outcome.destination = path
         outcome.renamed = place.name != name and already is None
         return outcome
@@ -418,7 +483,14 @@ class _Intake:
         for sha256 in (original, one.sha256, one.held):
             self.here.setdefault(sha256, known)
 
-    def _write(self, one: _Ready, path: str, original: str, sidecars: list[tuple[str, str]]) -> int:
+    def _write(
+        self,
+        one: _Ready,
+        path: str,
+        original: str,
+        sidecars: list[tuple[str, str]],
+        owner: int | None,
+    ) -> int:
         database, moment = self.database, now()
         assert database is not None
         photo_id = self.gone.pop(one.sha256, None)
@@ -438,12 +510,17 @@ class _Intake:
             )
         rows.set_reading(database, photo_id, one.reading, moment)
         rows.set_sidecars(database, self.root, photo_id, sidecars)
-        self._place_thumbnails(one, path, photo_id)
+        if owner is not None:
+            live.give(database, photo_id, owner)
+            self.changed.add(owner)
+        self._place_thumbnails(one, path, photo_id, clip=owner is not None)
         self.changed.add(photo_id)
         return photo_id
 
-    def _place_thumbnails(self, one: _Ready, path: str, photo_id: int) -> None:
+    def _place_thumbnails(self, one: _Ready, path: str, photo_id: int, clip: bool) -> None:
         assert self.database is not None
+        if clip:
+            return  # it is seen as its photo
         if one.thumbnails is None and one.not_drawn is None:
             self.result.videos_waiting += 1
             return
@@ -627,6 +704,11 @@ def hash_of(path: Path) -> str:
 def changed(path: Path, before: os.stat_result) -> bool:
     after = path.stat()
     return (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns)
+
+
+def _name(photo: Photo) -> tuple[Path, str]:
+    """What a Live Photo and its clip have in common: `IMG_0001`, in one folder."""
+    return photo.path.parent, photo.path.stem.casefold()
 
 
 def _batches(photos: list[Photo]) -> Iterator[list[Photo]]:

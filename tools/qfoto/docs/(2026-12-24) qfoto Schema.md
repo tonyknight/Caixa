@@ -2,7 +2,7 @@
 title: qfoto Schema
 created: 2026-12-24
 status: approved with the Requirements, 2026-12-24
-schema_version: 3
+schema_version: 4
 ---
 
 # qfoto Schema
@@ -87,7 +87,7 @@ PRAGMA journal_mode = WAL;
 ```
 
 `PRAGMA user_version` holds the schema version: 3 for this document. Version 1 is the section 4 DDL;
-version 2 adds section 4.1, and version 3 adds section 4.2.
+version 2 adds section 4.1, version 3 section 4.2, and version 4 section 4.3.
 
 ## 3. The tables at a glance
 
@@ -450,6 +450,22 @@ CREATE TABLE cx_smart_album (
 CREATE INDEX cx_smart_album_by_parent ON cx_smart_album (parent_album_id);
 ```
 
+### 4.3 Version 4: the clip of a Live Photo (2026-12-29)
+
+```sql
+-- photo library schema, version 4: the clip of a Live Photo (section 5.13)
+
+PRAGMA user_version = 4;
+
+ALTER TABLE cx_photo ADD COLUMN live_photo_mark TEXT;  -- what a phone writes into a Live Photo and into its clip, the same in both; else NULL
+ALTER TABLE cx_photo ADD COLUMN video_seconds REAL CHECK (video_seconds IS NULL OR video_seconds > 0);   -- how long a video lasts
+ALTER TABLE cx_photo ADD COLUMN clip_of INTEGER REFERENCES cx_photo (photo_id) ON DELETE SET NULL;       -- the photo whose clip this video is
+CREATE INDEX cx_photo_by_clip_of ON cx_photo (clip_of) WHERE clip_of IS NOT NULL;
+
+ALTER TABLE cx_photo_status ADD COLUMN live_photo_read INTEGER NOT NULL DEFAULT 0 CHECK (live_photo_read IN (0, 1));
+                                                   -- 1: the mark and the length have been looked for
+```
+
 ## 5. Table and column reference
 
 ### 5.1 `cx_library`
@@ -637,7 +653,7 @@ The built-in views (All Photos, Undated, Timeline, Last Import, Trash, Missing) 
 
 | View | Query |
 |---|---|
-| All Photos | `missing_since IS NULL AND trashed_at IS NULL` |
+| All Photos | `missing_since IS NULL AND trashed_at IS NULL`, and not the clip of a photo that is there (5.13) |
 | Undated | the above `AND cx_date_taken IS NULL` |
 | Timeline | the above, grouped by `cx_date_taken_year` (then month, day) |
 | Last Import | photos whose `import_id` is the newest `cx_import` row with `photos_added > 0` |
@@ -660,6 +676,20 @@ The built-in views (All Photos, Undated, Timeline, Last Import, Trash, Missing) 
 A convenience for people browsing the file: one row per photo with the date,
 caption, place, and its keywords, people and albums joined into text. It is
 read-only. Apps do not depend on it.
+
+### 5.13 The clip of a Live Photo
+
+A clip is a row of `cx_photo` like any other file, of the kind `video`. What makes it a clip:
+
+- `clip_of`: the photo it belongs to. While that photo is there (neither missing nor trashed), the clip is in
+  no list and no count, and is seen with its photo. A clip whose photo is gone is a video again, and
+  keeps its `clip_of` for when the photo comes back.
+- `live_photo_mark`: what the phone wrote into both files (`Apple:ContentIdentifier` in the photo's maker
+  notes, `Keys:ContentIdentifier` in the video). A video belongs to the first photo with its mark.
+- `video_seconds`: how long a video lasts (`QuickTime:Duration`). The Rules, section 5, say what it is
+  needed for.
+- `cx_photo_status.live_photo_read` is 0 in rows from before version 4. The next import or scan looks
+  for the mark and the length there: in the videos, and in the photos taken about when a short one was.
 
 ## 6. Where each value comes from
 
@@ -914,6 +944,7 @@ qfoto keeps its library folder, **`.qfoto/`**, inside the Master Folder.
 |---|---|
 | Database | `.qfoto/data/qfoto.db` |
 | Original fingerprints that the files cannot say themselves, for a rebuild | `.qfoto/data/originals.json` |
+| Clips of Live Photos that the files cannot say themselves, for a rebuild | `.qfoto/data/clips.json` |
 | Config | `.qfoto/library.yaml` (section 9) |
 | Thumbnails | `.qfoto/thumbs/large/…`, `.qfoto/thumbs/small/…` |
 | Face pictures, in the folders of the nested tag that names the person | `.qfoto/faces/People/Family/Ana Silva/…` |
@@ -969,7 +1000,7 @@ These run in qfoto's test suite.
 **Schema:**
 
 1. The section 4 DDL loads on SQLite 3.37 or later with `PRAGMA user_version` 1. After section 4.1 it
-   is 2, and every existing row has `original_sha256 = file_sha256`. After section 4.2 it is 3.
+   is 2, and every existing row has `original_sha256 = file_sha256`. After section 4.2 it is 3, and after section 4.3 it is 4.
 2. Every table name starts with `cx_`.
 3. Every table is `STRICT`.
 4. Every foreign key with `ON DELETE SET NULL` is on a nullable column, and every `NOT NULL` foreign

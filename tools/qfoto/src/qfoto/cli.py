@@ -383,6 +383,9 @@ def said(result: Result) -> str:
             lines.append(f"{count(len(by[action]), 'file')} {would}{word}")
     if not done:
         lines.append(f"Nothing {'would be ' if result.dry_run else ''}taken in")
+    if result.clips:
+        clips = count(result.clips, "is the clip of a Live Photo", "are the clips of Live Photos")
+        lines.append(f"  of these, {clips}, and stay with their photo")
     undated = sum("Undated/" in one.destination for one in done)
     if undated:
         lines.append(f"  of these, {undated:,} with no date, in Undated")

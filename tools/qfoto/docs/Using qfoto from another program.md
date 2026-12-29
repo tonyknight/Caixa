@@ -177,14 +177,14 @@ can be taken into that folder until the same library has come whole, or `put_bac
 
 **What they give back:**
 
-- `About`: `photos` and `videos` (how many), `undated` of both, `first` and `last` (the days, or as much as is
+- `About`: `photos` and `videos` (how many), `clips` (of Live Photos: each belongs to its photo, and is not among the videos), `undated` of both, `first` and `last` (the days, or as much as is
   known of them), `people`, `albums`, `smart_albums`, `street_maps`: whether the library is to have them, `bytes`,
   `months`: how many are of each (`{"2023-07": 12}`, or `1975` where no more is known), and `page`: the
   gallery's, `index.html` or `qfoto.html`.
 - `Result`: `outcomes`, a list of `Outcome(source, outcome, action, destination, reason, taken, …)`, where
   `outcome` is `transferred`, `skipped` or `failed`, and `taken` the date of one that came in, or
   would; `of("failed")` gives those of one kind. Also `log`, `stopped`, `dry_run`, `originals_left` (HEIC, RAW and TIFF, whose originals stay where they were),
-  `videos_waiting` (in the library without a picture, as FFmpeg is not installed) and `not_drawn`.
+  `clips` (how many of those that came in belong to a Live Photo; each says `clip`), `videos_waiting` (in the library without a picture, as FFmpeg is not installed) and `not_drawn`.
 - `Copied`: `files` and `bytes` (all that came, or would), `needed` (the bytes of room it still takes: none when the folder
   is renamed) and `free`, by which a dry run tells whether there is room, `renamed`, `failed` (each a path and why),
   `originals_removed`, `stopped`. One that was stopped is not a library yet.

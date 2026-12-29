@@ -55,7 +55,8 @@ print(json.dumps([dict(row) for row in database.execute("SELECT * FROM cx_photo"
     cx_state_province: "place", cx_country: "place", cx_country_code: "country code", cx_latitude: "position", cx_longitude: "position", cx_altitude_meters: "height",
     cx_gps_map_datum: "map datum", cx_gps_version: "GPS version", converted_from: "made from", original_sha256: "fingerprint", added_at: "added", file_modified_at: "changed", file_size_bytes: "size" };
   assert.ok(columns.length > 40);
-  for (const row of columns) {
+  assert.equal(columns.filter((row) => row.clip_of).length, 1);
+  for (const row of columns.filter((row) => !row.clip_of)) { // (a clip is a line of its photo)
     for (const [column, value] of Object.entries(row)) {
       if (value === null || /^cx_date_taken_(year|month|day|utc)$/.test(column) || !(column.startsWith("cx_") || LINE[column])) continue;
       assert.ok(LINE[column], `${column} has a line`);

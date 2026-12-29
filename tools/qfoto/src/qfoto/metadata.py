@@ -104,6 +104,25 @@ def converted_from(photo: Tags) -> str | None:
     return None
 
 
+# What a phone writes into a Live Photo, and the same into its clip.
+LIVE_PHOTO = ("Apple:ContentIdentifier", "Apple:MediaGroupUUID", "Keys:ContentIdentifier")
+
+
+def live_photo_mark(file: Tags) -> str | None:
+    """The mark that ties a Live Photo to its clip; None in any other photo or video."""
+    found = (str(file.get(tag) or "").strip() for tag in LIVE_PHOTO)
+    return next((mark for mark in found if mark), None)
+
+
+def seconds_of(video: Tags) -> float | None:
+    """How long a video lasts, as far as it says."""
+    try:
+        seconds = float(video.get("QuickTime:Duration") or 0)
+    except ValueError:
+        return None
+    return seconds if 0 < seconds < float("inf") else None
+
+
 @dataclass(frozen=True)
 class Taken:
     """A photo's date, and the tags its parts came from."""
@@ -202,6 +221,8 @@ class Reading:
     original: str | None = None
     converted_from: str | None = None  # what qfoto made the file from: `heic`
     date: Date | None = None
+    live_photo_mark: str | None = None
+    seconds: float | None = None  # of a video
     error: str | None = None
     unreadable: bool = False
 
@@ -223,6 +244,8 @@ def read(files: Sequence[Tags], kind: str, zone: str, extension: str) -> Reading
             _read_value(result, column, how, files, writable)
     _read_size(result, files[0], kind)
     _read_many(result, files)
+    result.live_photo_mark = live_photo_mark(files[0])
+    result.seconds = seconds_of(files[0]) if kind == "video" else None
     return result
 
 

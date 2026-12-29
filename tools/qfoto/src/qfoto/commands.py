@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from qfoto import copying, exiftool, index, intake, keeping, serve, streets, thumbnails
+from qfoto import copying, exiftool, index, intake, keeping, live, serve, streets, thumbnails
 from qfoto import people as people_file
 from qfoto import rebuild as again
 from qfoto import scan as scanning
@@ -252,6 +252,7 @@ class About:
     bytes: int  # of the photos and videos
     months: dict[str, int]  # how many are of each: 2023-07, or 1975 where no more is known
     page: str | None  # the gallery's, `index.html` or `qfoto.html`; None before there is one
+    clips: int = 0  # of Live Photos: each belongs to its photo, and is not among the videos
 
 
 def about(root: Path | str) -> About:
@@ -274,6 +275,7 @@ def about(root: Path | str) -> About:
         page = index.page(library.root)
         ((albums,),) = ask("SELECT count(*) FROM cx_album WHERE album_kind = 'album'")
         ((smart,),) = ask("SELECT count(*) FROM cx_smart_album")
+        ((clips,),) = ask(f"SELECT count(*) FROM cx_photo WHERE {live.THERE} AND {live.CLIP}")
         return About(
             photos=both - int(videos),
             videos=int(videos),
@@ -287,6 +289,7 @@ def about(root: Path | str) -> About:
             bytes=int(size),
             months=dict(months),
             page=page.name if page else None,
+            clips=clips,
         )
 
 

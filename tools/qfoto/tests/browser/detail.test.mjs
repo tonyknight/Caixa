@@ -260,3 +260,40 @@ test("a box with the name is around each face, also when the photo is larger, an
   assert.equal(await button.isVisible(), false);
   assert.deepEqual(page.complaints, []);
 });
+
+test("a Live Photo has a sign, and plays its clip in its place", async () => {
+  const page = await made.open();
+  const { rows, photos, mark } = await page.evaluate(() => {
+    const { store, said } = qfoto.gallery;
+    const rows = [...store.live].flatMap((is, row) => (is ? [row] : []));
+    return { rows: rows.map((row) => [store.video[row], store.live[row]]), photos: [store.count, said.photos], mark: store.mark(rows[0]) };
+  });
+  assert.deepEqual(rows, [[0, 1]]); // (IMG_0007.JPG; IMG_0007.MOV is nowhere by itself)
+  assert.equal(photos[0], photos[1]);
+  await page.evaluate((mark) => qfoto.gallery.open(qfoto.gallery.store.find(mark)), mark);
+  await whole(page);
+  const button = page.getByRole("button", { name: "Play its clip" });
+  const pressed = () => button.getAttribute("aria-pressed");
+  assert.equal(await pressed(), "false");
+  await button.click();
+  await page.waitForFunction(() => document.querySelector(".stage video")?.currentTime > 0);
+  assert.match(decodeURIComponent(await page.locator(".stage video").getAttribute("src")), /\.MOV$/);
+  assert.equal(await pressed(), "true");
+  await whole(page); // at its end the photo is there again
+  assert.equal(await pressed(), "false");
+  await page.keyboard.press("l");
+  await page.waitForSelector(".stage video");
+  await page.keyboard.press("l");
+  await whole(page);
+  await page.keyboard.press("l");
+  await page.waitForSelector(".stage video");
+  await page.keyboard.press("ArrowRight"); // another photo: nothing goes on behind it
+  assert.equal(await page.evaluate(() => qfoto.gallery.detail.playing), null);
+  assert.equal(await button.isVisible(), false);
+  await page.keyboard.press("Escape");
+  await closed(page);
+  const signed = await page.evaluate(() => [...document.querySelectorAll(".photo.live")].map((one) => one.getAttribute("aria-label")));
+  assert.equal(signed.length, 1);
+  assert.match(signed[0], /^Photo, .*, with a clip$/);
+  assert.deepEqual(page.complaints, []);
+});

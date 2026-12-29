@@ -18,7 +18,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable
 
-from qfoto import albums, config, index, naming, originals, people, scan, thumbnails
+from qfoto import albums, config, index, live, naming, originals, people, scan, thumbnails
 from qfoto.errors import QfotoError
 from qfoto.exiftool import find
 from qfoto.files import write_text
@@ -27,7 +27,9 @@ from qfoto.library import FOLDER, Library
 
 DATABASE = "qfoto.db"
 SETTINGS = "library.yaml"
-BESIDE = (SETTINGS, people.FILE, albums.FILE, f"data/{originals.FILE}")  # below .qfoto
+BESIDE = (  # below .qfoto
+    *(SETTINGS, people.FILE, albums.FILE, f"data/{originals.FILE}", f"data/{live.FILE}"),
+)
 FILES = "files.json"  # those there before the import
 CAME = "came.json"  # the photos it brought
 OTHERS = "others.json"  # the other files, when a library came whole
@@ -187,6 +189,7 @@ def _follow(library: Library, workers: int | None, progress: Progress | None) ->
         one.run(progress)
         if one.touched:
             originals.save(library)
+            live.save(library)
         scan.draw(library, one.report, changes.photos, workers, progress, lambda: False)
 
 

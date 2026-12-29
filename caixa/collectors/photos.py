@@ -171,7 +171,7 @@ class Photos:
         new = found.of("transferred")
         days = sorted(one.taken[:10] for one in new if one.taken)
         return Preview(
-            items=len(new),
+            items=len(new) - found.clips,
             first=_whole(days[0], False) if days else None,
             last=_whole(max(days, key=lambda day: _whole(day, True)), True) if days else None,
             warnings=[*self._stays(source), *self._notes(found, box, bool(options.get("move")))],
@@ -239,7 +239,7 @@ class Photos:
     def _notes(self, found: "Result", box: Optional[Box], move: bool) -> list[str]:
         """What a person should know before they say yes."""
         new = found.of("transferred")
-        notes = []
+        notes = _clips(found, "comes in with its", "come in with their")
         known = sum(n for why, n in found.reasons.items() if why.startswith("duplicate"))
         if known:
             notes.append(f"{_plural(known, 'is', 'are')} in the box already, and will not come in twice.")
@@ -310,12 +310,12 @@ class Photos:
                 cancelled=steps.stopped,
             )
         photos.tell_readme(box)
-        new, there = found.of("transferred"), len(found.of("skipped"))
-        result = RunResult(inserted=len(new), unchanged=there, warnings=self._after(found, move))
+        new, there = len(found.of("transferred")) - found.clips, len(found.of("skipped"))
+        result = RunResult(inserted=new, unchanged=there, warnings=self._after(found, move))
         if move:
             result.originals_removed = sum(1 for one in found.outcomes if not one.source.exists())
         with box.master() as master:  # (stopped half-way, these are in the box all the same)
-            master.finish_import(master.start_import(COLLECTOR, source), len(new), 0, there)
+            master.finish_import(master.start_import(COLLECTOR, source), new, 0, there)
             master.commit()
         steps.check()
         result.warnings += update_maps(box, workers, progress)
@@ -362,7 +362,7 @@ class Photos:
 
     def _after(self, found: "Result", move: bool) -> list[str]:
         """What a person should know when it is done."""
-        notes = []
+        notes = _clips(found, "came in with its", "came in with their")
         undated = sum(1 for one in found.of("transferred") if not one.taken)
         if undated:
             notes.append(f"{_plural(undated, 'is', 'are')} in Photos/Undated, without a date.")
@@ -377,6 +377,13 @@ class Photos:
                 "FFmpeg is not installed. Install it, then scan the photos in Settings."
             )
         return notes + self._failed(found)
+
+
+def _clips(found: "Result", one: str, many: str) -> list[str]:
+    """The clips of Live Photos, which are not counted: each is seen and played with its photo."""
+    if not found.clips:
+        return []
+    return [f"{_plural(found.clips, 'clip of a Live Photo ' + one, 'clips of Live Photos ' + many)} photo."]
 
 
 def comes_whole(box: Optional[Box], source: Path) -> bool:

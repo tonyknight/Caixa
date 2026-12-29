@@ -80,6 +80,45 @@ def draw(seed: str, size: tuple[int, int] = SIZE) -> Image.Image:
     return image
 
 
+def apple_notes(mark: str) -> bytes:
+    """The maker's notes of an iPhone, with nothing but the mark of a Live Photo."""
+    text = mark.encode() + b"\0"
+    head = b"Apple iOS\0\0\1MM"
+    return (
+        head
+        + struct.pack(">HHHII", 1, 0x11, 2, len(text), len(head) + 18)
+        + struct.pack(">I", 0)
+        + text
+    )
+
+
+def photo_file(path: Path, taken: str, mark: str | None = None, offset: str | None = None) -> None:
+    """A JPEG of its own, taken at `2023:07:04 18:30:05`, with the mark of a Live Photo if it is one."""
+    exif = Image.Exif()
+    said = exif.get_ifd(0x8769)
+    said[0x9003] = taken
+    if offset:
+        said[0x9011] = offset
+    if mark:
+        exif[0x010F] = "Apple"
+        said[0x927C] = apple_notes(mark)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draw(path.name + taken, (160, 120)).save(path, "JPEG", exif=exif)
+
+
+def video_file(path: Path, taken: str, seconds: float = 3, mark: str | None = None) -> None:
+    """A video, taken at `2023:07:04 18:30:05+01:00`; its picture says which one it is."""
+    colour = random.Random(path.name + taken).randrange(1 << 24)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=0x{colour:06x}:s=64x48:r=5:d={seconds}",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "1", str(path)],
+        check=True,
+    )  # fmt: skip
+    words = [f"-Keys:CreationDate={taken}", *([f"-Keys:ContentIdentifier={mark}"] if mark else [])]
+    subprocess.run(["exiftool", "-q", "-overwrite_original", *words, str(path)], check=True)
+
+
 def region() -> dict[str, Any]:
     """The face as the Metadata Working Group writes it: on the picture as it is seen."""
     x, y, w, h = FACE
