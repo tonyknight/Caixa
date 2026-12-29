@@ -1,0 +1,33 @@
+{
+  "about": "Which tag feeds which value, and in what order (qvideo Schema, section 5). Names are exiftool's.",
+  "artist": {
+    "artist": ["ItemList:Artist", "Matroska:Artist", "Keys:Artist"],
+    "cx_title": ["ItemList:Title", "Matroska:Title", "Keys:Title"],
+    "cx_date": ["ItemList:ContentCreateDate", "Matroska:DateReleased", "Keys:Year"],
+    "genre": ["ItemList:Genre", "Matroska:Genre", "Keys:Genre"]
+  },
+  "day": {
+    "cx_title": ["XMP-dc:Title", "Keys:Title", "ItemList:Title"],
+    "when": [
+      "Keys:CreationDate", "ItemList:ContentCreateDate", "UserData:DateTimeOriginal", "QuickTime:CreateDate", "EXIF:DateTimeOriginal",
+      "XMP-exif:DateTimeOriginal", "H264:DateTimeOriginal", "DV:DateTimeOriginal", "RIFF:DateTimeOriginal", "RIFF:DateCreated"
+    ],
+    "person": ["XMP-iptcExt:PersonInImage", "XMP-mediapro:People", "XMP-mwg-rs:RegionInfo", "XMP-MP:RegionInfoMP"],
+    "subject": ["XMP-dc:Subject", "Keys:Keywords", "ItemList:Keyword"],
+    "nested": {"XMP-lr:HierarchicalSubject": "|", "XMP-digiKam:TagsList": "/"}
+  },
+  "both": {
+    "cx_caption": ["XMP-dc:Description", "Keys:Description", "ItemList:LongDescription", "ItemList:Description"],
+    "position": ["Keys:GPSCoordinates", "UserData:GPSCoordinates", "ItemList:GPSCoordinates", "XMP-exif:GPSLatitude"],
+    "cx_place": ["XMP-iptcCore:Location", "Keys:LocationName"],
+    "camera": ["Keys", "UserData", "XMP-tiff", "EXIF"],
+    "cx_stars": ["XMP-xmp:Rating", "Keys:UserRating"]
+  },
+  "with": {
+    "XMP-exif:GPSLatitude": ["XMP-exif:GPSLongitude", "XMP-exif:GPSAltitude", "XMP-exif:GPSAltitudeRef"],
+    "XMP-iptcCore:Location": ["XMP-photoshop:City", "XMP-photoshop:State", "XMP-photoshop:Country"],
+    "QuickTime:CreateDate": ["QuickTime:TimeZone"],
+    "EXIF:DateTimeOriginal": ["EXIF:OffsetTimeOriginal"]
+  },
+  "mark": "Keys:ContentIdentifier"
+}

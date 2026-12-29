@@ -188,8 +188,8 @@ describe('read-only and the pages-redrawn jobs', () => {
   })
 })
 
-describe('a scan of the photos or the audio that was stopped half-way', () => {
-  it.each(['photos-scan', 'audio-scan'])('counts the box again, and says nothing: %s', async (kind) => {
+describe('a scan of the photos, the audio or the videos that was stopped half-way', () => {
+  it.each(['photos-scan', 'audio-scan', 'video-scan'])('counts the box again, and says nothing: %s', async (kind) => {
     const { api, store } = make()
     await store.start()
     let asked = 0

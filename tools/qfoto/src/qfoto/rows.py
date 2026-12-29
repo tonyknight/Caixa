@@ -75,6 +75,10 @@ def set_reading(database: sqlite3.Connection, photo_id: int, said: Reading, now:
         f"UPDATE cx_photo SET {', '.join(f'{name} = ?' for name in columns)} WHERE photo_id = ?",
         (*(said.values.get(name) for name in columns), photo_id),
     )
+    database.execute(
+        "UPDATE cx_photo SET live_photo_mark = ?, video_seconds = ? WHERE photo_id = ?",
+        (said.live_photo_mark, said.seconds, photo_id),
+    )
     if said.original:  # only where the row has none of its own yet
         database.execute(
             "UPDATE cx_photo SET original_sha256 = ? WHERE photo_id = ?"
@@ -119,7 +123,7 @@ def set_reading(database: sqlite3.Connection, photo_id: int, said: Reading, now:
         )
     database.execute(
         "UPDATE cx_photo_status SET metadata_status = ?, metadata_reader_version = ?,"
-        " metadata_read_at = ?, metadata_error = ? WHERE photo_id = ?",
+        " metadata_read_at = ?, metadata_error = ?, live_photo_read = 1 WHERE photo_id = ?",
         ("error" if said.unreadable else "ok", VERSION, now, said.error, photo_id),
     )
 

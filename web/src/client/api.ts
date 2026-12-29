@@ -75,15 +75,17 @@ export interface ImportRecord {
   readonly unchanged: number
 }
 
-/** A vault of the box: its name, its type in words, and what is in it ("312 artists, 540 albums and 6,104 songs"). */
-export interface AudioVault {
+/** A vault of the box: its name, its type in words, what is in it ("312 artists, 540 albums and 6,104 songs") and how much
+ * room it takes ("41.2 GB"). */
+export interface BoxVault {
   readonly name: string
   readonly type: string | null
   readonly count: number | null
   readonly holds: string | null
+  readonly size?: string | null
   readonly missing?: number
-  /** Whether the vault's own settings let the sources (MusicBrainz and others) be asked about it. */
-  readonly looks_up?: boolean
+  /** Whether the vault's own settings let the sources (MusicBrainz and others) be asked about it; null where nobody ever is. */
+  readonly looks_up?: boolean | null
 }
 
 export interface BoxStatus {
@@ -95,9 +97,25 @@ export interface BoxStatus {
   readonly owner: string | null
   readonly imports: readonly ImportRecord[]
   /** Null for a box without photos; `count` is null when they cannot be counted (a broken database). */
-  readonly photos?: { readonly count: number | null } | null
-  /** Null for a box without audio. A vault that cannot be read (a broken database) has no `count`. */
-  readonly audio?: { readonly vaults: readonly AudioVault[] } | null
+  readonly photos?: { readonly count: number | null; readonly videos?: number; readonly moving?: boolean } | null
+  /** Each null for a box without any. A vault that cannot be read (a broken database) has no `count`. */
+  readonly audio?: { readonly vaults: readonly BoxVault[] } | null
+  readonly video?: { readonly vaults: readonly BoxVault[] } | null
+}
+
+/** What would happen when the videos leave the photo library (see `caixa.photos.videos.look`). */
+export interface VideosToMove {
+  readonly videos: number
+  readonly size: string
+  readonly clips: number
+  readonly albums: readonly { readonly name: string; readonly videos: number; readonly photos: number }[]
+  readonly vaults: readonly { readonly name: string; readonly there: number }[]
+  /** Where they go, which is `new` when the box has no home videos yet. */
+  readonly vault: string
+  readonly new: boolean
+  /** It was stopped, after so many had `moved`. */
+  readonly begun: boolean
+  readonly moved: number
 }
 
 /** One property of a collector's options JSON Schema (the subset the worker validates). */
@@ -117,6 +135,8 @@ export interface OptionSpec {
   readonly 'x-labels'?: Readonly<Record<string, string>>
   /** Choices that cannot be picked now, and why. */
   readonly 'x-unavailable'?: Readonly<Record<string, string>>
+  /** What a text option may well be, by the answer to another option: filled in until something else is typed. */
+  readonly 'x-suggested'?: { readonly option: string; readonly names: Readonly<Record<string, string>> }
   /** Asked only when another option has one of these values. */
   readonly 'x-when'?: { readonly option: string; readonly is: readonly string[] }
 }

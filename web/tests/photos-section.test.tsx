@@ -39,6 +39,86 @@ describe('looking after the photos', () => {
       .toEqual(['photos.scan', 'photos.rebuild', 'photos.maps'])
   })
 
+  const look = (over = {}) => ok({
+    videos: 1204, size: '88 GB', clips: 310, albums: [{ name: 'Summer', videos: 12, photos: 40 }, { name: 'Films', videos: 2, photos: 0 }],
+    vaults: [], vault: 'Home Videos', new: true, begun: false, moved: 0, ...over,
+  })
+  const move = () => within(card()).queryByRole('group', { name: 'Move the videos to Video' })!
+  const button = (name: string) => within(move()).getByRole('button', { name }) as HTMLButtonElement
+  const asked = (view: Awaited<ReturnType<typeof page>>) => view.api.calls.filter(call => String(call[1]) === 'photos.videos.move').map(call => call[2])
+
+  it('offers to move the videos only while there are any, and counts only photos afterwards', async () => {
+    await page((api) => { api.box = ok({ ...BOX, photos: { count: 51, videos: 0, moving: false } }) })
+    expect(move()).toBeNull()
+    expect(card().textContent).toContain('51 photos')
+    expect(card().textContent).not.toContain('photos and videos')
+  })
+
+  it('says what would happen first, and moves nothing until told so', async () => {
+    const view = await page((api) => {
+      api.box = ok({ ...BOX, photos: { count: 9000, videos: 1204, moving: false } })
+      api.generic['photos.videos'] = () => look()
+      api.generic['photos.videos.move'] = () => ok(job({ id: 9, kind: 'photos-videos', status: 'queued', result: null }))
+    })
+    fireEvent.click(button('See what would move'))
+    await view.flush()
+    const said = move().textContent
+    expect(said).toContain('1,204 videos (88 GB) move to Home Videos, which is made for them in the folder Video.')
+    expect(said).toContain('become a playlist of its name: Summer (12), Films (2).')
+    expect(said).toContain('The short clips of Live Photos stay with their photos: 310.')
+    expect(said).toContain('This cannot be undone.')
+    expect(within(move()).queryByRole('combobox')).toBeNull()
+    fireEvent.click(button('Leave them where they are'))
+    expect(move().textContent).not.toContain('88 GB')
+    expect(asked(view)).toEqual([])
+    fireEvent.click(button('See what would move'))
+    await view.flush()
+    fireEvent.click(button('Move them'))
+    await view.flush()
+    expect(asked(view)).toEqual([{ vault: '' }])
+    expect(within(move()).getByRole('status').textContent).toContain('Started')
+  })
+
+  it('asks which home videos, when there are several', async () => {
+    const view = await page((api) => {
+      api.box = ok({ ...BOX, photos: { count: 9000, videos: 1204, moving: false } })
+      api.generic['photos.videos'] = () => look({ new: false, vault: 'Trips', vaults: [{ name: 'Older', there: 0 }, { name: 'Trips', there: 7 }] })
+      api.generic['photos.videos.move'] = () => fail('conflict', 'Something else is running.')
+    })
+    fireEvent.click(button('See what would move'))
+    await view.flush()
+    expect(move().textContent).toContain('7 of them are there already')
+    fireEvent.change(within(move()).getByRole('combobox', { name: 'Which home videos they go to' }), { target: { value: 'Older' } })
+    expect(move().textContent).toContain('move to Older, in the folder Video.')
+    expect(move().textContent).not.toContain('there already')
+    fireEvent.click(button('Move them'))
+    await view.flush()
+    expect(asked(view)).toEqual([{ vault: 'Older' }])
+    expect(within(move()).getByRole('alert').textContent).toContain('Something else is running.')
+  })
+
+  it('says that it was stopped half-way, and goes on', async () => {
+    const view = await page((api) => {
+      api.box = ok({ ...BOX, photos: { count: 9000, videos: 4, moving: true } })
+      api.generic['photos.videos'] = () => look({ new: false, videos: 4, begun: true, moved: 1200, vaults: [{ name: 'Older', there: 0 }, { name: 'Home Videos', there: 0 }] })
+    })
+    expect(move().textContent).toContain('was stopped half-way')
+    fireEvent.click(button('See what would move'))
+    await view.flush()
+    expect(move().textContent).toContain('1,200 have moved already.')
+    expect(within(move()).queryByRole('combobox')).toBeNull()
+    expect(button('Go on moving them')).toBeTruthy()
+  })
+
+  it('waits while it is running', async () => {
+    await page((api) => {
+      api.box = ok({ ...BOX, photos: { count: 9000, videos: 0, moving: true } })
+      api.jobList = [job({ id: 4, kind: 'photos-videos', collector: null, source: null, status: 'running', stage: 'importing', result: null })]
+    })
+    expect(button('See what would move').disabled).toBe(true)
+    expect(move().textContent).toContain('This is running now.')
+  })
+
   it('does not start again what is running, and says why something did not start', async () => {
     const view = await page((api) => {
       api.box = photos(null)

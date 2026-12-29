@@ -1,0 +1,27 @@
+# What this vault is for, as qvideo understands it. Change it with care: `filing` decides where new files go.
+purpose: entertainment
+title: Entertainment
+
+# What stands in the centre: `artist`, and a file's name is read as [Artist] [Title] [Year]; or `day`, and it is
+# read as (YYYY-MM-DD) HH-MM-SS [Tag Name].
+centre: artist
+words:
+  centre: [artist, artists]
+  video: [video, videos]
+
+# Where a file goes: the first line whose values are all known. Its name stays as it is.
+filing:
+  - "{artist}/{file}"
+  - "Unsorted/{file}"
+
+# What the page offers on the left, and the columns of a list.
+views: [artists, videos, decades, years, genres, playlists]
+columns: [title, artist, year, genre, length, plays, stars]
+
+# How it plays.
+play:
+  even_volume: true # as loud as each other
+  go_on: true # start a long one where it was stopped
+
+# What is looked up, and which templates its texts have.
+look_up: [artist]

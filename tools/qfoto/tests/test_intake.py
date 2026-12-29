@@ -493,7 +493,8 @@ def test_every_photo_has_its_thumbnails(
 ) -> None:
     monkeypatch.setattr(video, "find", lambda: None)  # a computer without FFmpeg
     result = intake.take_in(library, family.folder)
-    assert not result.not_drawn and result.videos_waiting == rows_of(library, "video")
+    assert not result.not_drawn and result.clips == 1
+    assert result.videos_waiting == rows_of(library, "video") - result.clips
     rows = library.database.execute(
         "SELECT file_path, media_kind, thumbnail_status, thumbnail_spec_version, cx_width, cx_height"
         " FROM cx_photo JOIN cx_photo_status USING (photo_id)"

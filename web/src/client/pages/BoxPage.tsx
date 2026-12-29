@@ -3,6 +3,7 @@ import { FilePicker } from '../components/FilePicker.tsx'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
 import type { CaixaKey } from '../locales.ts'
 import css from '../caixa.module.css'
+import { countKey } from './PhotosSection.tsx'
 
 /** The boxes opened lately: open one with a click, or take a missing one off the list. */
 function RecentBoxes({ busy, onOpen }: { busy: boolean; onOpen: (path: string) => void }) {
@@ -91,13 +92,13 @@ export function BoxPage({ onImport }: { onImport: () => void }) {
           <div><span className={css.number}>{box.people}</span> {t('box.dashboard.peopleLabel')}</div>
         </div>
         <h3>{t('box.dashboard.types')}</h3>
-        {types.length === 0 && !box.photos?.count && !box.audio ? <p className={css.muted}>{t('box.dashboard.empty')}</p> : (
+        {types.length === 0 && !box.photos?.count && !box.audio && !box.video ? <p className={css.muted}>{t('box.dashboard.empty')}</p> : (
           <ul>
             {types.map(([type, count]) => (
               <li key={type}>{KNOWN_TYPES.includes(type) ? t(`type.${type}` as CaixaKey) : type}: {count}</li>
             ))}
-            {box.photos?.count ? <li>{t('photos.count', { count: box.photos.count.toLocaleString() })}</li> : null}
-            {box.audio?.vaults.map(vault => <li key={`audio ${vault.name}`}>{vault.holds ? t('audio.vault.holds', { name: vault.name, holds: vault.holds }) : t('audio.vault.unknown', { name: vault.name })}</li>)}
+            {box.photos?.count ? <li>{t(countKey(box.photos), { count: box.photos.count.toLocaleString() })}</li> : null}
+            {(['audio', 'video'] as const).flatMap(kind => (box[kind]?.vaults ?? []).map(vault => <li key={`${kind} ${vault.name}`}>{vault.holds ? t('vault.holds', { name: vault.name, holds: vault.holds }) : t('vault.unknown', { name: vault.name })}</li>))}
           </ul>
         )}
         <h3>{t('box.dashboard.imports')}</h3>

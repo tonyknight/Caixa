@@ -18,7 +18,18 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable
 
-from qfoto import albums, config, index, naming, originals, people, scan, thumbnails
+from qfoto import (
+    albums,
+    config,
+    giving,
+    index,
+    live,
+    naming,
+    originals,
+    people,
+    scan,
+    thumbnails,
+)
 from qfoto.errors import QfotoError
 from qfoto.exiftool import find
 from qfoto.files import write_text
@@ -27,7 +38,9 @@ from qfoto.library import FOLDER, Library
 
 DATABASE = "qfoto.db"
 SETTINGS = "library.yaml"
-BESIDE = (SETTINGS, people.FILE, albums.FILE, f"data/{originals.FILE}")  # below .qfoto
+BESIDE = (  # below .qfoto
+    *(SETTINGS, people.FILE, albums.FILE, f"data/{originals.FILE}", f"data/{live.FILE}"),
+)
 FILES = "files.json"  # those there before the import
 CAME = "came.json"  # the photos it brought
 OTHERS = "others.json"  # the other files, when a library came whole
@@ -166,16 +179,18 @@ def _take_out(library: Library, came: list[list[str]], before: set[str]) -> int:
 
 
 def _restore(library: Library, folder: Path) -> None:
-    """Put back the database and what is beside it."""
+    """Put back the database and what is beside it, but for videos that were given away since."""
+    before = library.config
     shutil.copy2(folder / DATABASE, library.new_path)
     library.put_in_place()
     for name in BESIDE:
-        kept, live = folder / Path(name).name, library.folder / name
+        kept, here = folder / Path(name).name, library.folder / name
         if kept.is_file():
-            shutil.copy2(kept, live)
+            shutil.copy2(kept, here)
         else:
-            live.unlink(missing_ok=True)
+            here.unlink(missing_ok=True)
     library.config = config.read(library.folder / SETTINGS)
+    giving.again(library, before)
     thumbnails.tidy(library)  # first: a photo a person put there may take the name of one that went
 
 
@@ -187,6 +202,7 @@ def _follow(library: Library, workers: int | None, progress: Progress | None) ->
         one.run(progress)
         if one.touched:
             originals.save(library)
+            live.save(library)
         scan.draw(library, one.report, changes.photos, workers, progress, lambda: False)
 
 

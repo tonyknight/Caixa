@@ -15,7 +15,7 @@ they change and the box has person pages, a change waits for **Update the pages*
 
 `person_links` is what Chattr's person pages show of documents (its generic `page_links` slot):
 each linked person's documents, newest first, each with **Open**; then the posts they are tagged in, and
-their photos (`caixa.photos.people.on_pages`).
+their photos and videos (`on_pages`).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from typing import Any, Mapping, Optional
 
 from caixa.box import Box
 from caixa.master import Master
-from caixa.photos.people import on_pages
+from caixa.photos import people as people_in_photos
 
 #: The roles a document's people are linked by (see the module text).
 ROLES = ("author", "mentioned", "named")
@@ -183,6 +183,16 @@ def _links(box: Box) -> dict[str, list[dict[str, Any]]]:
     return found
 
 
+def on_pages(box: Box) -> dict[str, list[dict[str, Any]]]:
+    """`{an identity's name: the photos (Phase1-QfotoIntegration, D14) and the videos (QVideo, D35) they are in}`, as groups of links."""
+    from caixa.video import people as people_in_videos
+
+    found = {name: [group] for name, group in people_in_photos.on_pages(box).items()}
+    for name, groups in people_in_videos.on_pages(box).items():
+        found.setdefault(name, []).extend(groups)
+    return found
+
+
 def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
     """For Chattr's person pages: `{person's name: [{group: "Documents", links: [{label, href,
     note}]}]}`, hrefs relative to the box, newest first. A PDF name nobody has matched yet has a
@@ -192,21 +202,22 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
     found: dict[str, list[dict[str, Any]]] = {name: [{"group": "Documents", "links": links}] for name, links in _links(box).items()}
     for name, groups in social_links(box).items():  # the posts they are tagged in (Social, D17)
         found.setdefault(name, []).extend(groups)
-    for name, group in on_pages(box).items():  # the photos they are in (Phase1-QfotoIntegration, D14)
-        found.setdefault(name, []).append(group)
+    for name, groups in on_pages(box).items():
+        found.setdefault(name, []).extend(groups)
     return found
 
 
-def identity_documents(box: Box, seen: Optional[dict[str, dict[str, Any]]] = None) -> dict[str, dict[str, Any]]:
-    """What a tile says of an identity's documents and photos: `{name: {items, first, last, sources}}`
+def identity_documents(box: Box, seen: Optional[dict[str, list[dict[str, Any]]]] = None) -> dict[str, dict[str, Any]]:
+    """What a tile says of an identity's documents, photos and videos: `{name: {items, first, last, sources}}`
     (days; the items of each source), counted from the same lists as the page's entries, so the tile and
-    the page agree. `seen` is who is in the photos (`on_pages`), when it is known already."""
+    the page agree. `seen` is who is in the photos and videos (`on_pages`), when it is known already."""
     said: dict[str, dict[str, Any]] = {}
     shown: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(dict)
     for name, links in _links(box).items():
         shown[name]["PDF"] = links
-    for name, group in (on_pages(box) if seen is None else seen).items():
-        shown[name][group["source"]] = group["links"]
+    for name, groups in (on_pages(box) if seen is None else seen).items():
+        for group in groups:
+            shown[name].setdefault(group["source"], []).extend(group["links"])
     for name, sources in shown.items():
         dates = [str(link["date"]) for links in sources.values() for link in links if link["date"]]
         counts = {source: sum(link.get("items", 1) for link in links) for source, links in sources.items()}
@@ -219,9 +230,9 @@ def identity_documents(box: Box, seen: Optional[dict[str, dict[str, Any]]] = Non
     return said
 
 
-def extra_people(box: Box, seen: Optional[dict[str, dict[str, Any]]] = None) -> list[dict[str, Any]]:
+def extra_people(box: Box, seen: Optional[dict[str, list[dict[str, Any]]]] = None) -> list[dict[str, Any]]:
     """The identities Chattr's conversations do not show, for its index (`extra_people`): each
-    identity with a document or a photo (`seen`: `on_pages`, when it is known already), and each PDF
+    identity with a document, a photo or a video (`seen`: `on_pages`, when it is known already), and each PDF
     name nobody has matched yet, which carries the name as a handle (service `PDF`) so the index names,
     merges or removes it as it does any other handle."""
     if not box.master_path.exists():

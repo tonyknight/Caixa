@@ -10,6 +10,8 @@ function Message({ toast }: { toast: Toast }) {
   if (toast.kind === 'mail-summarize') return <>{t('toast.mailSummarizeFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind === 'mail-clean') return <>{t('toast.mailCleanFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind === 'audio-lookup') return <>{t('toast.lookupFailed', { error: toast.error ?? toast.outcome })}</>
+  if (toast.kind === 'video-lookup') return <>{t('toast.videoLookupFailed', { error: toast.error ?? toast.outcome })}</>
+  if (toast.kind.startsWith('video-')) return <>{t('toast.videoFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind.startsWith('audio-')) return <>{t('toast.audioFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind.startsWith('photos-')) return <>{t('toast.photosFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind !== 'import') return <>{t('toast.refreshFailed', { error: toast.error ?? '' })}</>

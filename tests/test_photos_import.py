@@ -61,6 +61,27 @@ def test_a_preview_writes_nothing_and_says_what_would_come_in(box: Box, folder: 
     assert told and told[-1].current == told[-1].total
 
 
+def test_the_clip_of_a_live_photo_is_not_counted(
+    box: Box, photo_family: Family, tmp_path: Path
+) -> None:
+    folder = tmp_path / "from the phone"
+    folder.mkdir()
+    for name in ("IMG_0007.JPG", "IMG_0007.MOV", "VID_0008.MP4"):
+        shutil.copy2(photo_family[f"Camera/{name}"], folder)
+    said = Photos().preview(folder, {}, box)
+    assert said.items == 2 and any(note.startswith("1 clip of a Live Photo comes in") for note in said.warnings)
+    result = Photos().run(box, folder, {}, lambda step: None)
+    assert result.inserted == 2 and "1 clip of a Live Photo came in with its photo." in result.warnings
+    from qfoto import commands
+
+    held = commands.about(photos.root(box))
+    assert (held.photos, held.videos, held.clips) == (1, 0, 1)  # (the video is in the home videos)
+    assert result.videos == 1
+    added = [(one["name"], one["added"]) for one in dashboard.recent(box)]
+    assert added == [("Video", "1 added"), ("Photos", "1 added")]
+    assert Photos().run(box, folder, {}, lambda step: None).inserted == 0
+
+
 def test_photos_are_copied_by_date_and_only_once(box: Box, folder: Path) -> None:
     source = files(folder)
     expected = Photos().preview(folder, {}, box).items

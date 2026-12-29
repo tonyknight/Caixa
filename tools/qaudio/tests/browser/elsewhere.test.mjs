@@ -18,7 +18,7 @@ root = Path(sys.argv[1])
 def say(folder, views, **said):
     with Vault.open(root / folder) as vault:
         [name] = vault.database.execute(f"SELECT name, substr(sound_sha256, 1, 16), cx_title FROM cx_recording JOIN {views} LIMIT 1")
-        answers.write(vault.folder / answers.FILE, answers.Answers(links={name[0]: ["../../People/One%20%231.html", "https://one.example/", "https://www.wikidata.org/wiki/Q1", "Notes.html"]}, **said))
+        answers.write(vault.folder / answers.FILE, answers.Answers(links={name[0]: ["../../People/One%20%231.html", "https://one.example/", "https://www.wikidata.org/wiki/Q1", "Notes.html", "../../Video/index.html#vault=Other%20Videos&artist=X"]}, **said))
         bring.follow(vault)
         index.write(vault)
         print("\\t".join(name))
@@ -47,7 +47,7 @@ const folder = (path) => pathToFileURL(join(made.root, path)).href;
 test("a page elsewhere, and from there to what lasts here", async () => {
   const page = await made.open(`#artist=${encodeURIComponent(artist[0])}`, { at: folder("Music/index.html") });
   const links = page.locator(".elsewhere a");
-  assert.deepEqual(await links.allTextContents(), [`${artist[0]} in Caixa`, "one.example", `${artist[0]} in Caixa`]);
+  assert.deepEqual(await links.allTextContents(), [`${artist[0]} in Caixa`, "one.example", `${artist[0]} in Caixa`, `${artist[0]} in Other Videos`]);
   const [other] = await Promise.all([page.waitForEvent("popup"), links.first().click()]);
   await other.waitForLoadState();
   assert.equal(await other.title(), "One");

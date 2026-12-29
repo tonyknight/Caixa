@@ -21,7 +21,7 @@ refused; a change (POST) must be JSON, and come from this window when it says wh
 no sign-in: the address opens in any browser on this computer.
 Box files are sent under a Content-Security-Policy that admits no scripts but the pages' own (by
 their hashes) and `nosniff`; the photo gallery under a policy of its own, which lets in the scripts of
-its library (`Photos/.qfoto/`) and nothing else, and the audio player likewise (`Audio/`); audio and video answer `Range` requests so they can seek.
+its library (`Photos/.qfoto/`) and nothing else, and the pages of audio and video likewise (`Audio/`, `Video/`); audio and video answer `Range` requests so they can seek.
 
 A later presentation mode (read-only, on a port of its own) is meant to reuse this with the
 service opened read-only.
@@ -47,12 +47,12 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 from urllib.parse import quote, unquote, urlsplit
 
 from caixa import photos
-from caixa.audio import player
 from caixa.service import Service, ServiceError
+from caixa.vaults import player
 from caixa.worker import INTERNAL, INVALID_PARAMS, REFUSED, UNKNOWN_METHOD, Worker
 
 if TYPE_CHECKING:
-    from qaudio.commands import Page as PlayerPage
+    from qaudio.commands import Page as PlayerPage  # (qvideo's is the same)
     from qfoto.commands import Page
 
 #: Caixa's window, as built by `web/scripts/build-app.mjs`.
@@ -484,7 +484,7 @@ class _Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or "0")
         except ValueError:
             length = -1
-        vault = player.asked(unquote(url.path[5:])) if url.path.startswith("/box/") else None  # the audio player's
+        vault = player.asked(unquote(url.path[5:])) if url.path.startswith("/box/") else None  # of audio, or of video
         if length < 0 or length > (MAX_REQUEST if vault is None else player.LARGEST):
             self.close_connection = True
             return self._fail(400, -32600, "invalid_request", "The request is too large.")
@@ -495,7 +495,7 @@ class _Handler(BaseHTTPRequestHandler):
         if url.path != "/api/caixa/rpc" and not changes and vault is None:
             return self._text(404, "Not found.")
         if vault is not None and self.headers.get("Origin") is None:
-            return self._text(403, "Only the player itself changes anything.")
+            return self._text(403, "Only the vault's own page changes anything.")
         if changes and self.headers.get("Origin") is None:
             return self._text(403, "Only the gallery itself changes albums.")
         if not self._origin_ok():
@@ -503,7 +503,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
             return self._fail(400, -32600, "invalid_request", "A request must be JSON.")
         if vault is not None:
-            return self._answer(lambda: self.server.service.audio_change(vault, raw))
+            return self._answer(lambda: self.server.service.vault_change(vault.kind, vault.vault, raw))
         try:
             body = json.loads(raw or b"{}")
         except ValueError:
@@ -522,7 +522,7 @@ class _Handler(BaseHTTPRequestHandler):
         self._json(self.server.notifications.answer(method, params))
 
     def _answer(self, change: Callable[[], dict[str, Any]]) -> None:
-        """What the photo gallery or the audio player asks, answered as they expect it."""
+        """What the photo gallery or the page of a vault asks, answered as they expect it."""
         try:
             said = change()
         except ServiceError as error:
@@ -647,7 +647,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
     def _gallery(self, file: Path) -> Optional["Page | PlayerPage"]:
-        """The page of the photo gallery or of the audio player, when `file` is that: with where it asks for
+        """The page of the photo gallery or of vaults of audio or video, when `file` is that: with where it asks for
         something to be changed, unless this is read-only."""
         service = self.server.service
         if service.box is None:
@@ -657,7 +657,7 @@ class _Handler(BaseHTTPRequestHandler):
         return photos.page(service.box, file, address, changes) or service.player_page(file, address)
 
     def _send_gallery(self, page: "Page | PlayerPage", kind: str, extra: dict[str, str]) -> None:
-        """The gallery is qfoto's page and the player qaudio's, each with a policy of its own: its scripts are files of
+        """The gallery is qfoto's page, and those of vaults qaudio's and qvideo's, each with a policy of its own: its scripts are files of
         the library, and no other page of the box is let in more for it."""
         etag = f'"{hashlib.sha256(page.body).hexdigest()[:16]}"'
         extra = {**extra, "Content-Security-Policy": page.policy, "Accept-Ranges": "none", "ETag": etag}

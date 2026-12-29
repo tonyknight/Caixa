@@ -38,14 +38,23 @@ QAUDIO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qaudio" / "tests
 if str(QAUDIO_TESTS) not in sys.path:
     sys.path.append(str(QAUDIO_TESTS))
 
+# And the made-up videos, with qvideo.
+QVIDEO_TESTS = Path(__file__).resolve().parents[1] / "tools" / "qvideo" / "tests"
+if str(QVIDEO_TESTS) not in sys.path:
+    sys.path.append(str(QVIDEO_TESTS))
+
 os.environ["QFOTO_MAP_SERVER"] = "http://127.0.0.1:1"  # no test downloads real maps
 
+import photos_and_videos as mixed_folder  # noqa: E402  (needs the path above)
 from audio_family import Family as AudioFamily  # noqa: E402  (needs the path above)
 from audio_family import build as build_audio_family  # noqa: E402  (needs the path above)
 from pdf_family import PdfFamily, build_pdf_family  # noqa: E402  (needs the path above)
 from photo_family import Family as PhotoFamily  # noqa: E402  (needs the path above)
 from photo_family import build as build_photo_family  # noqa: E402  (needs the path above)
 from social_family import SocialFamily, build_social_family  # noqa: E402  (needs the path above)
+from video_family import Family as VideoFamily  # noqa: E402  (needs the path above)
+from video_family import available as videos_can_be_made  # noqa: E402  (needs the path above)
+from video_family import build as build_video_family  # noqa: E402  (needs the path above)
 
 
 @pytest.fixture(autouse=True)
@@ -89,16 +98,39 @@ def audio_family(tmp_path_factory: pytest.TempPathFactory) -> AudioFamily:
     return build_audio_family(tmp_path_factory.mktemp("audio-family"))
 
 
+@pytest.fixture(scope="session")
+def video_family(tmp_path_factory: pytest.TempPathFactory) -> VideoFamily:
+    """The made-up music videos and home videos (`tools/qvideo/tests/video_family.py`). Read-only: copy before changing."""
+    if not videos_can_be_made():
+        pytest.skip("FFmpeg or exiftool is not installed")
+    return build_video_family(tmp_path_factory.mktemp("video-family"))
+
+
+@pytest.fixture(scope="session")
+def photos_and_videos(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The made-up folder of photos and videos (`fixtures/photos_and_videos.py`). Read-only: copy before changing."""
+    if not mixed_folder.available():
+        pytest.skip("FFmpeg or exiftool is not installed")
+    return mixed_folder.build(tmp_path_factory.mktemp("photos-and-videos") / "from the phone")
+
+
+@pytest.fixture(scope="session")
+def older_library(tmp_path_factory: pytest.TempPathFactory, photos_and_videos: Path) -> Path:
+    """A photo library with these videos in it, and albums, from before there was a place for videos. Read-only: copy before changing."""
+    return mixed_folder.library(tmp_path_factory.mktemp("older-library") / "Photos", photos_and_videos)
+
+
 @pytest.fixture(autouse=True)
-def _no_source_of_qaudio_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_source_of_an_artist_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test asks MusicBrainz and the others about people who do not exist: for all of them they are gone."""
+    import importlib
     from dataclasses import replace
 
-    from qaudio.lookup import asking
-
-    gone = {name: replace(one, address="http://127.0.0.1:9/", pace=0) for name, one in asking.SOURCES.items()}
-    monkeypatch.setattr(asking, "SOURCES", gone)
-    monkeypatch.setattr(asking, "WAIT", 0.0)
+    for tool in ("qaudio", "qvideo"):
+        asking = importlib.import_module(f"{tool}.lookup.asking")
+        gone = {name: replace(one, address="http://127.0.0.1:9/", pace=0) for name, one in asking.SOURCES.items()}
+        monkeypatch.setattr(asking, "SOURCES", gone)
+        monkeypatch.setattr(asking, "WAIT", 0.0)
 
 
 @pytest.fixture(scope="session")
@@ -190,4 +222,25 @@ def audio_vaults(audio_family: AudioFamily, tmp_path_factory: pytest.TempPathFac
         json.dumps({"playlist": {"title": "Evening", "track": []}}), encoding="utf-8"
     )
     commands.scan(folder / "Songs")
+    return folder
+
+
+@pytest.fixture(scope="session")
+def video_vaults(video_family: VideoFamily, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A folder with two qvideo vaults that a person has used: `Music Videos`, entertainment, and `Home Videos`.
+    Read-only: copy before changing."""
+    import json
+
+    from qvideo import commands
+    from qvideo.changes import Keeper
+
+    folder = tmp_path_factory.mktemp("video-vaults") / "My videos"
+    commands.take_in(folder / "Music Videos", video_family.music, purpose="entertainment")
+    commands.take_in(folder / "Home Videos", video_family.home, purpose="home")
+    first = commands.videos(folder / "Home Videos")[0].fingerprint[:16]
+    when = "2026-12-01T10:00:00.000Z"
+    done, _ = Keeper(folder / "Home Videos").do(json.dumps({"stars": {first: [when, 5]}, "plays": [[first, when]]}).encode())
+    assert done == 200
+    for one in commands.vaults(folder):
+        commands.prepare(one)
     return folder

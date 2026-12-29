@@ -31,6 +31,7 @@ BUILT_IN = {
     "social": "caixa.collectors.social:collectors",
     "photos": "caixa.collectors.photos:collectors",
     "audio": "caixa.collectors.audio:collectors",
+    "video": "caixa.collectors.video:collectors",
 }
 
 

@@ -11,7 +11,7 @@ from importlib import resources
 
 from qfoto.errors import QfotoError
 
-VERSION = 3
+VERSION = 4
 OLDEST_SQLITE = (3, 37, 0)  # STRICT tables
 
 

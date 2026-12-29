@@ -35,7 +35,7 @@ def add_photo(database: sqlite3.Connection, path: str = "a.jpg", **values: objec
 
 
 def test_1_each_version_loads_and_says_its_number() -> None:
-    for version in (1, 2, 3):
+    for version in (1, 2, 3, 4):
         assert new(version).execute("PRAGMA user_version").fetchone() == (version,)
 
 
@@ -51,13 +51,16 @@ def test_1_older_libraries_are_brought_up_with_nothing_lost() -> None:
     )
     old.execute("INSERT INTO cx_library VALUES ('id', 1, ?, 'qfoto', '0', NULL)", (NOW,))
     old.commit()
-    assert schema.migrate(old) == [2, 3]
+    assert schema.migrate(old) == [2, 3, 4]
     assert old.execute(
         "SELECT original_sha256 = file_sha256, cx_caption FROM cx_photo"
     ).fetchall() == [(1, "The beach")]
     assert old.execute("SELECT count(*) FROM cx_album_photo").fetchone() == (1,)
     assert old.execute("SELECT count(*) FROM cx_smart_album").fetchone() == (0,)
-    assert old.execute("SELECT schema_version FROM cx_library").fetchone() == (3,)
+    assert old.execute("SELECT schema_version FROM cx_library").fetchone() == (4,)
+    ask = "SELECT live_photo_mark, video_seconds, clip_of, live_photo_read FROM cx_photo"
+    ask += " LEFT JOIN cx_photo_status USING (photo_id)"
+    assert old.execute(ask).fetchall() == [(None, None, None, None)]
     assert schema.migrate(old) == []  # and again changes nothing
 
 
@@ -185,4 +188,4 @@ def test_12_wrong_values_are_refused(values: dict[str, object]) -> None:
 def test_the_tables_are_word_for_word_the_schema_document() -> None:
     [document] = DOCUMENTS.glob("*qfoto Schema.md")
     blocks = re.findall(r"```sql\n(.*?)```", document.read_text("utf-8"), re.S)
-    assert [b for b in blocks if "user_version" in b] == [schema.sql(v) for v in (1, 2, 3)]
+    assert [b for b in blocks if "user_version" in b] == [schema.sql(v) for v in (1, 2, 3, 4)]

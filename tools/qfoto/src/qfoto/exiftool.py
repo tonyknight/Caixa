@@ -25,6 +25,7 @@ READ = [
     "-j", "-G1", "-struct", "-n", "-api", "QuickTimeUTC=1", "-api", "LargeFileSupport=1",
     "-EXIF:all", "-IPTC:all", "-XMP:all", "-QuickTime:all",
     "-Photoshop:IPTCDigest", "-File:CurrentIPTCDigest", "-File:MIMEType",
+    "-Apple:ContentIdentifier", "-Apple:MediaGroupUUID",  # (one tag: its name in older versions)
     "-Composite:ImageSize", "-Composite:Rotation", "-ExifTool:Error",
 ]  # fmt: skip
 PLACES = (

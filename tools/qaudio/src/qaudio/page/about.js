@@ -35,9 +35,15 @@
     return inside || qaudio.around ? base + link : null;
   };
 
+  /** What a path to a page about someone is called: after the vault it leads into, when it says one, or after what this one is part of. */
+  const called = (store, link, name) => {
+    const vault = new URLSearchParams(link.split("#")[1]).get("vault") ?? store.said.back?.name;
+    return vault ? `${name} in ${vault}` : `${name}: another page`;
+  };
+
   /** Links to the pages about someone. One that is no web address is named after what the vault is part of. */
   qaudio.elsewheres = (store, name) => {
-    const links = store.pages(name).map((link) => out(make("a", {}, WEB.test(link) ? "" : `${store.names.name[name]}${store.said.back ? ` in ${store.said.back.name}` : ": another page"}`), link));
+    const links = store.pages(name).map((link) => out(make("a", {}, WEB.test(link) ? "" : called(store, link, store.names.name[name])), link));
     return links.length > 0 && make("p.quiet.elsewhere", {}, commas(links));
   };
 

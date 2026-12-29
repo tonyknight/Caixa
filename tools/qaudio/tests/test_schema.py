@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
 from qaudio import schema
+from qaudio.database import open_to_look
 from qaudio.errors import QaudioError
 
 NOW = "2026-12-25T08:00:00.000Z"
@@ -154,6 +156,18 @@ def test_an_older_vault_keeps_what_it_has() -> None:
     add(older, "cx_name", name="Salt", name_key="salt", sort_name="Salt")
     assert schema.migrate(older) == [2] and not schema.migrate(older)
     assert older.execute("SELECT name, cover FROM cx_name").fetchall() == [("Salt", None)]
+
+
+def test_an_older_vault_that_is_only_looked_at_stays_as_it_is(tmp_path: Path) -> None:
+    file = tmp_path / "qaudio.db"
+    with closing(sqlite3.connect(file)) as older:
+        schema.migrate(older, up_to=1)
+        add(older, "cx_name", name="Salt", name_key="salt", sort_name="Salt")
+        older.commit()
+    before = file.read_bytes()
+    with closing(open_to_look(file)) as looked:
+        assert looked.execute("SELECT name, cover FROM cx_name").fetchall() == [("Salt", None)]
+    assert file.read_bytes() == before and [one.name for one in tmp_path.iterdir()] == ["qaudio.db"]
 
 
 def test_a_newer_vault_and_an_older_sqlite_are_refused_in_plain_words() -> None:

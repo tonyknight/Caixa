@@ -6,7 +6,7 @@ import { OptionsForm } from '../components/OptionsForm.tsx'
 import { ProgressView, stagesOf } from '../components/Progress.tsx'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
 import type { CaixaKey } from '../locales.ts'
-import { fields as formFields, initialValues, toOptions, type FormValues } from '../options-form.ts'
+import { answer, fields as formFields, initialValues, toOptions, type FormValues } from '../options-form.ts'
 import { openMailWindow } from '../mail/types.ts'
 import css from '../caixa.module.css'
 
@@ -15,11 +15,14 @@ const STEPS: Step[] = ['source', 'export', 'input', 'options', 'preview', 'run']
 /** The steps an unfinished import can be put back at (the preview is made again from the options). */
 const RESTORABLE: Step[] = ['export', 'input', 'options']
 
-/** The words for an importer: photos and audio come from a folder and are not an export of conversations. */
+/** Those that take in a folder, not an export of conversations: they have words of their own. */
+const FOLDERS = new Set(['photos', 'audio', 'video'])
+
+/** The words for an importer. */
 function useWords(collector: CollectorDescription) {
   const t = useT()
   return (key: CaixaKey, values?: Record<string, string | number>) =>
-    t((collector.id === 'photos' || collector.id === 'audio' ? `${key}.${collector.id}` : key) as CaixaKey, values)
+    t((FOLDERS.has(collector.id) ? [key, collector.id].join('.') : key) as CaixaKey, values)
 }
 
 /** A list of names that may be very long: the first few, and a button for the rest. */
@@ -141,7 +144,7 @@ export function ImportPage({ onShowJob, onShowPeople }: { onShowJob: (job: numbe
         <InputStep collector={collector} value={source} onChange={setSource} onBack={() => setStep('export')} onNext={() => setStep('options')} />
       )}
       {step === 'options' && collector && (
-        <OptionsStep collector={collector} source={source} asked={collector.asks ? asked?.source === source ? asked.reply : 'looking' : undefined} fields={fields} values={values} onChange={(name, value) => setValues({ ...values, [name]: value })}
+        <OptionsStep collector={collector} source={source} asked={collector.asks ? asked?.source === source ? asked.reply : 'looking' : undefined} fields={fields} values={values} onChange={(name, value) => setValues(answer(fields, values, name, value))}
                      onBack={() => setStep('input')} onNext={() => setStep('preview')} />
       )}
       {step === 'preview' && collector && (

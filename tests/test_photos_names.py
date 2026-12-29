@@ -154,7 +154,7 @@ def test_many_names_are_compared_soon(service: Service) -> None:
     import time
 
     from caixa.identities import fold
-    from caixa.identities.names import PHOTOS, close_in_photos
+    from caixa.identities.names import PHOTOS, close_in_media
 
     with service._require_box().master() as master:
         db = master.connection
@@ -168,5 +168,5 @@ def test_many_names_are_compared_soon(service: Service) -> None:
                 (name, fold(name), PHOTOS, person),
             )
         started = time.monotonic()
-        assert close_in_photos(master) == {}
+        assert close_in_media(master) == {}
         assert time.monotonic() - started < 1.5

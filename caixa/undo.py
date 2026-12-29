@@ -14,8 +14,9 @@ import go too (they live in the same databases); the snapshot counts them so a p
 
 `Photos/` is not among these files: it is a photo library with a database of its own, so qfoto keeps
 what it knows before an import of photos and puts that back (`caixa.photos`). No other import's undo
-touches it, and a photo someone put there by hand is never swept away. The same goes for `Audio/`, which holds
-qaudio's vaults (`caixa.audio.undo`).
+touches it, and a photo someone put there by hand is never swept away. The same goes for `Audio/` and
+`Video/`, which hold the vaults of qaudio and qvideo (`caixa.vaults.undo`). An import of photos may bring
+videos, too, which go to `Video/`: its undo takes both out.
 
 Only the newest snapshot can be undone, then the one before it, and so on. The last `KEEP` are kept.
 Nothing here touches the export a person imported from, or the `Inbox` folder.
@@ -32,13 +33,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-from caixa import audio, photos, settings
-from caixa.audio import undo as audio_undo
+from caixa import photos, settings
 from caixa.box import INBOX, Box
+from caixa.vaults import Vaults
+from caixa.vaults import undo as vaults_undo
+from caixa.vaults.kinds import FOLDERS, KINDS
+from caixa.video import VIDEO
 
 KEEP = 3
 PHOTOS = "photos"  # the importer whose undo is qfoto's, and what it kept in a snapshot
-AUDIO = "audio"  # and the one that brings vaults, whose undo is `caixa.audio.undo`'s
+#: The vaults that an importer brings something into: the videos of a folder of photos go to the home videos.
+VAULTS = {**{key: kind for key, kind in KINDS.items()}, PHOTOS: VIDEO}
 #: Parts of `.caixa/work` that are scratch space, not state: never copied, never restored.
 _SCRATCH = {"incoming", "imports", "temp", "Output"}
 _SMALL = 5 * 1024 * 1024  # working files larger than this (other than databases) are not state
@@ -53,12 +58,12 @@ def _snapshot(box: Box, job: int) -> Path:
 
 
 def visible_files(box: Box) -> set[str]:
-    """Every file a person can see in the box (not Caixa's own folder, the Inbox, the photos or the audio)."""
+    """Every file a person can see in the box (not Caixa's own folder, the Inbox, the photos, the audio or the videos)."""
     root = box.root
     found = set()
     for folder, names, files in os.walk(root):
         if Path(folder) == root:
-            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX, photos.FOLDER, audio.FOLDER)]
+            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX, photos.FOLDER, *FOLDERS)]
         for name in files:
             found.add((Path(folder) / name).relative_to(root).as_posix())
     return found
@@ -127,8 +132,8 @@ def begin(box: Box, job: int, collector: str, source: str) -> None:
             shutil.copy2(source_file, target)
     if collector == PHOTOS:
         photos.keep(box, folder / PHOTOS)
-    if collector == AUDIO:
-        audio_undo.keep(box, folder / AUDIO)
+    if collector in VAULTS:
+        vaults_undo.keep(VAULTS[collector], box, folder / VAULTS[collector].key)
     (folder / "before.txt").write_text("\n".join(sorted(visible_files(box))), encoding="utf-8")
     _write(
         folder / "meta.json",
@@ -152,12 +157,12 @@ def finish(box: Box, job: int) -> None:
     meta = _snapshot(box, job) / "meta.json"
     data = _read(meta)
     if data:
-        if data.get("collector") in (PHOTOS, AUDIO):
+        collector = data.get("collector")
+        if collector in VAULTS:
             try:
-                if data["collector"] == PHOTOS:
+                if collector == PHOTOS:
                     photos.came_in(box, meta.parent / PHOTOS)
-                else:
-                    audio_undo.came_in(box, meta.parent / AUDIO)
+                vaults_undo.came_in(VAULTS[collector], box, meta.parent / VAULTS[collector].key)
             except Exception as error:  # what it brought is not known, so nothing may be taken out
                 data["blocked"] = f"What this import brought could not be noted ({error})."
         data["complete"] = True
@@ -196,9 +201,20 @@ def latest(box: Box) -> Optional[dict[str, Any]]:
 
 def since(box: Box, data: dict[str, Any]) -> list[str]:
     """What a person did since the import of this record that undoing it takes away, in sentences."""
-    if data.get("collector") != AUDIO:
+    collector = data.get("collector")
+    if collector not in VAULTS:
         return []
-    return audio_undo.since(box, _snapshot(box, int(data["job"])) / AUDIO)
+    kind = VAULTS[collector]
+    return vaults_undo.since(kind, box, _snapshot(box, int(data["job"])) / kind.key)
+
+
+def not_by_a_person(
+    box: Box, kind: Vaults, vault: Path, before: dict[str, str], after: dict[str, str]
+) -> None:
+    """Caixa itself wrote something into a vault, whose marks were `before` and are `after`: no undo is to take that for
+    what a person did since."""
+    for folder in _home(box).glob(f"*/{kind.key}"):
+        vaults_undo.not_by_a_person(kind, folder, vault, before, after)
 
 
 def note_moves(box: Box, moved: Iterable[Iterable[str]]) -> None:
@@ -264,9 +280,9 @@ def restore(
     back = removed = 0
     if data.get("collector") == PHOTOS:  # first: while something else uses them, nothing is undone
         removed = photos.put_back(box, folder / PHOTOS, progress)
-    if data.get("collector") == AUDIO:
+    if (kind := VAULTS.get(str(data.get("collector")))) is not None:
         workers = int(settings.load(box)["workers"])
-        removed = audio_undo.put_back(box, folder / AUDIO, workers, progress)
+        removed += vaults_undo.put_back(kind, box, folder / kind.key, workers, progress)
 
     for origin, place in reversed(data.get("moved", [])):
         here, there = inside(place), inside(origin)

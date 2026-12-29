@@ -6,7 +6,7 @@ import { useCaixa, useStore, useT } from '../hooks.tsx'
 import type { CaixaKey } from '../locales.ts'
 import { fields as formFields, initialValues, toOptions, type FormValues } from '../options-form.ts'
 import { PhotosSection } from './PhotosSection.tsx'
-import { AudioSection } from './AudioSection.tsx'
+import { VaultsSection } from './VaultsSection.tsx'
 import css from '../caixa.module.css'
 
 /** Why this Mac's Contacts could not be used, as the worker names it, and the words for it. */
@@ -262,8 +262,9 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
         <p>{t('diagnostics.lead')}</p>
         <DiagnosticsReport />
       </div>
-      {box.photos && !readOnly && <PhotosSection count={box.photos.count} />}
-      {box.audio && !readOnly && <AudioSection vaults={box.audio.vaults} />}
+      {box.photos && !readOnly && <PhotosSection held={box.photos} />}
+      {box.audio && !readOnly && <VaultsSection kind="audio" vaults={box.audio.vaults} />}
+      {box.video && !readOnly && <VaultsSection kind="video" vaults={box.video.vaults} />}
       <div className={css.card} role="region" aria-label={t('clear.heading')}>
         <h3>{t('clear.heading')}</h3>
         <p>{t('clear.lead')}</p>
@@ -288,6 +289,7 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
         <p>{t('reset.lead')}</p>
         {box.photos && <p>{t('reset.photos')}</p>}
         {box.audio && <p>{t('reset.audio')}</p>}
+        {box.video && <p>{t('reset.video')}</p>}
         <label className={css.check}>
           <input type="checkbox" checked={forgetNames} disabled={readOnly || resetting === 'busy'} onChange={event => setForgetNames(event.target.checked)} />
           <span>{t('reset.forgetNames')}</span>

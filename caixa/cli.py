@@ -18,10 +18,11 @@ from typing import Any, Optional
 
 from caixa import __version__
 from caixa import owner as owner_file
-from caixa import audio, photos
+from caixa import audio, photos, video
 from caixa.box import Box
 from caixa.mail import write as mail_write
 from caixa.service import Service, ServiceError
+from caixa.vaults.kinds import KINDS
 
 ENVIRONMENT = "CAIXA_BOX"
 
@@ -156,7 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     names = identity_commands.add_parser(
         "names", help="the names waiting for an identity, with their best match"
     )
-    names.add_argument("--source", choices=["author", "filename_tag", "photo_person"], help="only these names")
+    names.add_argument("--source", choices=["author", "filename_tag", "photo_person", "video_tag"], help="only these names")
     names.add_argument("--all", action="store_true", help="the decided names too")
     _box_argument(names)
     matching = identity_commands.add_parser("match", help="match a found name to an identity")
@@ -898,17 +899,17 @@ def _follow(service: Service, job: dict[str, Any], as_json: bool) -> int:
             return 1
         print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
         if done["result"].get("look_up_job"):
-            _follow_looking_up(service, int(done["result"]["look_up_job"]))
+            _follow_looking_up(service, int(done["result"]["look_up_job"]), KINDS[str(done["collector"])].asked_about)
     finally:
         service.close()
     return 0
 
 
-def _follow_looking_up(service: Service, job: int) -> None:
+def _follow_looking_up(service: Service, job: int, whom: str) -> None:
     """The import is done, whatever comes of this. Said beside the result, which a program may read."""
     print(
-        "Looking up its artists and albums. This can take long, and Ctrl-C stops it: "
-        "Look up artists and albums, in Settings, goes on with the rest.",
+        f"Looking up its {whom}. This can take long, and Ctrl-C stops it: "
+        f"Look up {whom}, in Settings, goes on with the rest.",
         file=sys.stderr,
     )
     done = service.wait(job)
@@ -933,6 +934,7 @@ def _cmd_reset(args: argparse.Namespace) -> int:
                 "Inbox stay. The exports you imported from are not touched."
                 + (" The folder Photos stays, with who is in the photos." if photos.there(box) else "")
                 + (" The folder Audio stays, with its vaults." if audio.there(box) else "")
+                + (" The folder Video stays, with its vaults." if video.there(box) else "")
             )
             if input("Reset the box? [y/N] ").strip().lower() not in ("y", "yes"):
                 print("Nothing was changed.")
@@ -1064,7 +1066,7 @@ def _cmd_identities(args: argparse.Namespace) -> int:
             )  # fmt: skip
             status = "" if name["status"] == "pending" else f" [{name['status']}]"
             print(f"{name['id']:<5} {name['name']}  {name['source']}, "
-                  f"{_plural(name['items'], 'photo' if name['source'] == 'photo_person' else 'item')}{status}  {state}")  # fmt: skip
+                  f"{_plural(name['items'], {'photo_person': 'photo', 'video_tag': 'video'}.get(name['source'], 'item'))}{status}  {state}")  # fmt: skip
         return 0
     if args.action == "cleanup":
         return _cmd_identities_cleanup(args)
@@ -1095,10 +1097,13 @@ def _cmd_identities(args: argparse.Namespace) -> int:
         done = service.identities_tag(args.found)
     else:
         done = service.identities_undo(args.found)
+    _finish_people_change(service, done)
+    name = done["name"]
     if args.json:
         _print_json(done)
+    elif name is None:
+        print("That name is in no photo and no video any more.")
     else:
-        name = done["name"]
         where = f" → {name['person']}" if name["person"] else ""
         moved = f" ({_plural(done['moved'], 'file')} moved)" if done["moved"] else ""
         print(f"{name['name']}: {name['status']}{where}{moved}.")

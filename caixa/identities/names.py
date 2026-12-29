@@ -18,10 +18,12 @@ Among several, the identity with the most items is offered. The owner is never o
 identity of the name, keep it as a **tag**, or **undo** a decision. A decision is kept in
 `found_names`, so later imports apply it by themselves.
 
-A name in the box's photos (source `photo_person`, `caixa.photos.people`) is an identity already. It waits
-here only while that identity is nowhere but in the photos, has a name close to another's, and nobody has
-said whether they are one person (`close_in_photos`): matched, it is merged into the other; made **new**
-under its own name, both stay.
+A name in the box's photos (source `photo_person`, `caixa.photos.people`), or one that a home video has written
+in a field for people (`video_tag`, `caixa.video.people`), is an identity already. It waits here only while that
+identity is nowhere but in the photos and videos, has a name close to another's, and nobody has said whether
+they are one person (`close_in_media`): matched, it is merged into the other; made **new** under its own name,
+both stay. A tag that stands only in the names of home videos may be anything, so it waits as any other found
+name does: kept as a **tag**, it is a subject (Istanbul/QVideo, D33).
 """
 
 from __future__ import annotations
@@ -43,6 +45,10 @@ _SERVICE = {"friend": "facebook", "follower": "instagram"}
 #: Names of people in the box's photos (`caixa.photos.people`): the source of the found name, and the
 #: service it is kept under as one of the identity's names.
 PHOTOS = "photo_person"
+#: The same of the box's home videos (`caixa.video.people`).
+VIDEOS = "video_tag"
+MEDIA = (PHOTOS, VIDEOS)
+_MEDIA = f"({', '.join(repr(one) for one in MEDIA)})"  # (for a query)
 
 #: Company suffixes set aside when comparing names, folded and without dots.
 SUFFIXES = {"sa", "lda", "ltd", "ltda", "inc", "llc", "na", "gmbh", "plc", "co", "corp"}
@@ -69,20 +75,19 @@ def _close(one: list[str], other: list[str]) -> bool:
     return bool(short) and all(any(w.startswith(s) for w in long) for s in short)
 
 
-def only_in_photos(master: Master) -> set[int]:
-    """The identities made for a name in the photos that nothing else in the box speaks of, and nobody
-    has touched but to sort them."""
+def only_in_media(master: Master) -> set[int]:
+    """The identities made for a name in the photos or videos that nothing else in the box speaks of, and
+    nobody has touched but to sort them."""
     return {
         int(row[0])
         for row in master.connection.execute(
             "SELECT p.id FROM people p WHERE p.is_owner = 0 "
-            "AND p.id IN (SELECT person_id FROM found_names WHERE source = ?1) "
-            "AND p.id NOT IN (SELECT person_id FROM found_names WHERE source <> ?1 AND person_id IS NOT NULL) "
-            "AND p.id NOT IN (SELECT person_id FROM aliases WHERE source = 'human' OR service IS NOT ?1) "
+            f"AND p.id IN (SELECT person_id FROM found_names WHERE source IN {_MEDIA}) "
+            f"AND p.id NOT IN (SELECT person_id FROM found_names WHERE source NOT IN {_MEDIA} AND person_id IS NOT NULL) "
+            f"AND p.id NOT IN (SELECT person_id FROM aliases WHERE source = 'human' OR COALESCE(service, '') NOT IN {_MEDIA}) "
             "AND p.id NOT IN (SELECT person_id FROM authors WHERE person_id IS NOT NULL) "
             "AND p.id NOT IN (SELECT home_person_id FROM mail_threads WHERE home_person_id IS NOT NULL) "
-            "AND NOT EXISTS (SELECT 1 FROM item_people i WHERE i.person_id = p.id)",
-            (PHOTOS,),
+            "AND NOT EXISTS (SELECT 1 FROM item_people i WHERE i.person_id = p.id)"
         )
     }
 
@@ -93,22 +98,23 @@ def _smaller(name: str) -> tuple[int, int, str]:
     return len(words), sum(map(len, words)), " ".join(words)
 
 
-def close_in_photos(master: Master) -> dict[int, dict[int, bool]]:
-    """The names in the photos to ask about (Phase1-QfotoIntegration, D10): each became an identity by
+def close_in_media(master: Master) -> dict[int, dict[int, bool]]:
+    """The names in the photos and videos to ask about (Phase1-QfotoIntegration, D10): each became an identity by
     itself, nobody has said anything about it, and its name is close to another identity's. For each (by
     its found name), those identities, and whether they share every word of the shorter name (else words
     only begin alike). Of two such names only the smaller asks, and once it was answered the other does not
-    ask instead."""
-    made = only_in_photos(master)
-    asking = [
-        (int(row["id"]), int(row["person_id"]), str(row["name"]))
-        for row in master.connection.execute(
-            "SELECT id, person_id, name FROM found_names "
-            "WHERE source = ? AND status = 'matched' AND decided_at IS NULL",
-            (PHOTOS,),
-        )
-        if int(row["person_id"]) in made
-    ] if made else []  # fmt: skip
+    ask instead. A name that is in the photos and in the videos asks once."""
+    made = only_in_media(master)
+    asked: set[tuple[int, str]] = set()
+    asking = []
+    for row in master.connection.execute(
+        "SELECT id, person_id, name, normalized FROM found_names "
+        f"WHERE source IN {_MEDIA} AND status = 'matched' AND decided_at IS NULL ORDER BY source, id"
+    ).fetchall() if made else ():  # fmt: skip
+        its = (int(row["person_id"]), str(row["normalized"]))
+        if its[0] in made and its not in asked:
+            asked.add(its)
+            asking.append((int(row["id"]), its[0], str(row["name"])))
     if not asking:
         return {}
     called: dict[int, str] = {}
@@ -120,7 +126,7 @@ def close_in_photos(master: Master) -> dict[int, dict[int, bool]]:
     for alias in master.aliases():
         if alias.kind != "name" or alias.person_id not in called:
             continue
-        if alias.service == PHOTOS and alias.source == "human":  # the owner said whose this one is
+        if alias.service in MEDIA and alias.source == "human":  # the owner said whose this one is
             if fold(alias.value) == fold(called[alias.person_id]):
                 answered.add(alias.person_id)
             continue
@@ -235,13 +241,13 @@ class _Matcher:
         }
 
     def closest(self, people: dict[int, bool]) -> dict[str, Any]:
-        """Of the identities close to a name in the photos (`close_in_photos`): one that shares whole words
+        """Of the identities close to a name in the photos or videos (`close_in_media`): one that shares whole words
         before one that only begins alike, then the one with the most items."""
         whole = [one for one, same in people.items() if same]
         return self._offer(next(i for i in self.by_items if i["id"] in (whole or people)), "close to it")
 
     def best(self, found_id: int, name: str, source: str) -> Optional[dict[str, Any]]:
-        allow_owner = source == "author"
+        allow_owner = source in ("author", VIDEOS)  # (the owner is in home videos as others are)
         key = fold(name)
         exact = (self.exact_all if allow_owner else self.exact_no_owner).get(key)
         if exact is not None:
@@ -342,7 +348,7 @@ def list_names(
     elif found_id is None:  # (friends and followers wait in their own views)
         sql += f" AND f.source NOT IN ({', '.join('?' for _ in CONNECTIONS)})"
         params += list(CONNECTIONS)
-    close = close_in_photos(master) if source in (None, PHOTOS) else {}
+    close = close_in_media(master) if source in (None, *MEDIA) else {}
     if status == "pending":  # (a name in the photos has its identity, and waits when that is close to another)
         sql += f" AND (f.status = ? OR f.id IN ({', '.join(str(number) for number in close)}))"
         params.append(status)
@@ -370,8 +376,8 @@ def list_names(
         fid = int(row["id"])
         if fid in close and matcher is not None:
             found.append({
-                "id": fid, "name": str(row["name"]), "source": PHOTOS, "status": "pending", "items": 0,
-                "person_id": None, "person": None, "best": matcher.closest(close[fid]),
+                "id": fid, "name": str(row["name"]), "source": str(row["source"]), "status": "pending", "items": 0,
+                "person_id": None, "person": None, "best": matcher.closest(close[fid]), "identity": True,
                 "first_document": None,
             })  # fmt: skip
             continue
@@ -408,7 +414,7 @@ def match_sure(
 
 def _row(master: Master, found_id: int) -> Any:
     row = master.connection.execute(
-        "SELECT id, name, source, status, person_id FROM found_names WHERE id = ?", (found_id,)
+        "SELECT id, name, source, status, person_id, decided_at FROM found_names WHERE id = ?", (found_id,)
     ).fetchone()
     if row is None:
         raise KeyError(found_id)
@@ -428,8 +434,8 @@ def decide_match(box: Box, master: Master, found_id: int, person_id: int) -> lis
     if row["source"] == "author":
         return authors.match(box, master, found_id, person_id)
     source = str(row["source"])
-    if source == PHOTOS:
-        _match_photos(master, row, person_id)
+    if source in MEDIA:
+        _match_media(master, row, person_id)
         return []
     kind = "username" if source == "follower" else "name"
     try:
@@ -444,18 +450,31 @@ def decide_match(box: Box, master: Master, found_id: int, person_id: int) -> lis
     return []
 
 
-def _match_photos(master: Master, row: Any, person_id: int) -> None:
-    """A name in the photos is this identity's: the identity made for it alone goes into this one. The name
-    is among theirs as one the owner gave, so the box remembers it after a reset (`caixa.owner`)."""
+def _match_media(master: Master, row: Any, person_id: int) -> None:
+    """A name in the photos or videos is this identity's: the identity made for it alone goes into this one. The
+    name is among theirs as one the owner gave, so the box remembers it after a reset (`caixa.owner`). Where the
+    same name was the same identity's in the other of the two, that is decided with it."""
     own = row["person_id"]
-    if own is not None and own != person_id and int(own) in only_in_photos(master):
+    if own is not None and own != person_id and int(own) in only_in_media(master):
         master.merge_people(int(own), person_id)
-    alias = master.add_alias(person_id, str(row["name"]), "name", service=PHOTOS, move=True)
-    master.connection.execute("UPDATE aliases SET source = 'human' WHERE id = ?", (alias,))
-    master.connection.execute(
-        "UPDATE found_names SET status = 'matched', person_id = ?, decided_at = ? WHERE id = ?",
-        (person_id, _now(), row["id"]),
-    )
+    same = [(int(row["id"]), str(row["source"]))]
+    if own is not None:
+        same += [
+            (int(other["id"]), str(other["source"]))
+            for other in master.connection.execute(
+                f"SELECT id, source FROM found_names WHERE source IN {_MEDIA} AND id <> ? AND person_id IN (?, ?) "
+                "AND decided_at IS NULL AND normalized = ?",
+                (row["id"], own, person_id, fold(str(row["name"]))),
+            )
+        ]
+    now = _now()
+    for number, source in same:
+        alias = master.add_alias(person_id, str(row["name"]), "name", service=source, move=True)
+        master.connection.execute("UPDATE aliases SET source = 'human' WHERE id = ?", (alias,))
+        master.connection.execute(
+            "UPDATE found_names SET status = 'matched', person_id = ?, decided_at = ? WHERE id = ?",
+            (person_id, now, number),
+        )
 
 
 def decide_new(
@@ -483,6 +502,13 @@ def decide_undo(master: Master, found_id: int) -> None:
     row = _row(master, found_id)
     db = master.connection
     person = row["person_id"]
+    if row["source"] in MEDIA and row["decided_at"]:  # (what was decided with it)
+        for (other,) in db.execute(
+            f"SELECT id FROM found_names WHERE source IN {_MEDIA} AND source <> ? AND decided_at = ? AND normalized = ?",
+            (row["source"], row["decided_at"], fold(str(row["name"]))),
+        ).fetchall():
+            db.execute("UPDATE found_names SET decided_at = NULL WHERE id = ?", (other,))
+            decide_undo(master, int(other))
     if person is not None:
         db.execute(
             "DELETE FROM aliases WHERE person_id = ? AND kind IN ('name', 'username') AND value = ? "
@@ -508,7 +534,7 @@ def decide_tag(master: Master, found_id: int) -> None:
     """Keep a found name as a plain tag: no identity; it is not offered again."""
     row = _row(master, found_id)
     if row["status"] == "matched":
-        alone = row["source"] == PHOTOS and row["person_id"] in only_in_photos(master)
+        alone = row["source"] in MEDIA and row["person_id"] in only_in_media(master)
         decide_undo(master, found_id)
         if alone and not master.connection.execute(  # (it was an identity for this name only)
             "SELECT 1 FROM found_names WHERE person_id = ?", (row["person_id"],)
@@ -521,6 +547,6 @@ def decide_tag(master: Master, found_id: int) -> None:
 
 
 __all__ = [
-    "CONNECTIONS", "PHOTOS", "SUFFIXES", "decide_match", "decide_new", "decide_tag", "decide_undo",
-    "list_names", "only_in_photos",
+    "CONNECTIONS", "MEDIA", "PHOTOS", "SUFFIXES", "VIDEOS", "close_in_media", "decide_match", "decide_new", "decide_tag", "decide_undo",
+    "list_names", "only_in_media",
 ]  # fmt: skip

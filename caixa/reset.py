@@ -18,7 +18,7 @@ It keeps:
   Asked to forget the names, the names and categories are dropped from it; the removed list stays.
 
 `Photos/` stays as it is: it is a photo library with a database of its own, and who is in the photos are
-identities again at once (`caixa.service.box_reset`). So does `Audio/`, with its vaults.
+identities again at once (`caixa.service.box_reset`). So do `Audio/` and `Video/`, with their vaults.
 
 Only files Caixa wrote are deleted: a file someone put in a person's folder stays, and is reported.
 Nothing here touches the exports a person imported from, or Caixa's own per-user folder (where the

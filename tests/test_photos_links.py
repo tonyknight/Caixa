@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from html.parser import HTMLParser
 from pathlib import Path
-from typing import Callable, Iterator, Optional
-from urllib.parse import quote, unquote, urljoin, urlsplit
+from typing import Iterator
+from urllib.parse import unquote
 
+import links
 import pytest
 from photo_family import Family
 
@@ -21,23 +21,6 @@ from tagged_photos import tagged
 pytest.importorskip("qfoto")
 
 ANA = family.ANA.name
-
-
-class _Links(HTMLParser):
-    """What a page leads to or shows, and the places in it a link can name (the index has views)."""
-
-    def __init__(self, page: str) -> None:
-        super().__init__()
-        self.found: list[str] = []
-        self.places: set[str] = set()
-        self.feed(page)
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
-        for name, value in attrs:
-            if name in ("href", "src", "poster") and value:
-                self.found.append(value)
-            elif name in ("id", "data-view") and value:
-                self.places.add(value)
 
 
 @pytest.fixture(scope="module")
@@ -63,36 +46,7 @@ def box(tmp_path_factory: pytest.TempPathFactory, photo_family: Family) -> Path:
     return home / "Box"
 
 
-def _walk(start: str, read: Callable[[str], Optional[bytes]]) -> tuple[dict[str, _Links], list[str]]:
-    """Every page that can be come to from `start`, and what is wrong: `read` gives a file of the box."""
-    pages: dict[str, _Links] = {}
-    wrong, waiting, seen, named = [], [start], {start}, []
-    while waiting:
-        at = waiting.pop()
-        said = read(at)
-        if said is None:
-            wrong.append(at)
-            continue
-        if not at.endswith(".html"):
-            continue
-        pages[at] = _Links(said.decode("utf-8"))
-        for link in pages[at].found:
-            parts = urlsplit(link)
-            if parts.scheme or parts.netloc:
-                continue
-            leads = unquote(urlsplit(urljoin("/" + quote(at), link.split("#")[0])).path)[1:]
-            if parts.fragment:
-                named.append((at, leads, unquote(parts.fragment)))
-            if leads not in seen:
-                seen.add(leads)
-                waiting.append(leads)
-    for at, leads, place in named:
-        if leads in pages and leads != "Photos/index.html" and place not in pages[leads].places:
-            wrong.append(f"{at}: {leads}#{place}")
-    return pages, wrong
-
-
-def _look(pages: dict[str, _Links], box: Path) -> None:
+def _look(pages: dict[str, links.Links], box: Path) -> None:
     assert {"index.html", "Photos/index.html", f"People/{ANA}/{ANA}.html"} <= set(pages)
     assert len([page for page in pages if page.startswith("People/")]) == 5
     with sqlite3.connect(f"file:{box}/Photos/.qfoto/data/qfoto.db?mode=ro", uri=True) as library:
@@ -104,7 +58,7 @@ def _look(pages: dict[str, _Links], box: Path) -> None:
 
 
 def test_from_the_folder(box: Path) -> None:
-    pages, wrong = _walk("index.html", lambda at: (box / at).read_bytes() if (box / at).is_file() else None)
+    pages, wrong = links.from_folder(box)
     assert wrong == []
     _look(pages, box)
 
@@ -115,11 +69,7 @@ def browser(box: Path, request: pytest.FixtureRequest) -> Iterator[Browser]:
 
 
 def test_served(box: Path, browser: Browser) -> None:
-    def read(at: str) -> Optional[bytes]:
-        status, _, body = browser.ask("GET", "/box/" + quote(at))
-        return body if status == 200 else None
-
-    pages, wrong = _walk("index.html", read)
+    pages, wrong = links.served(browser)
     assert wrong == []
     _look(pages, box)
 

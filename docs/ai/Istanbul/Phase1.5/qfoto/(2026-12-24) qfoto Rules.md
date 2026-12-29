@@ -176,7 +176,22 @@ and progress always finishes.
 - **A RAW** gives the full-size JPEG the camera put inside it, when there is one. Otherwise it is
   developed with `rawpy`, if installed; without it the file is left where it is and reported.
 - **Of a RAW and JPEG pair** (the same name in the same folder), only the camera's JPEG is taken.
-- **A Live Photo** is filed as a photo and a video.
+- **A Live Photo** is a photo and a video, and both come in, each filed by its own date. The video is the
+  photo's **clip**: it is seen and played with its photo, and is not counted as a video. It is known by
+  the mark the phone writes into both, which a conversion to JPEG keeps. Where one of them has lost the
+  mark, a video is a clip when it had the photo's name in the photo's folder, was taken within four
+  seconds of it, and lasts no more than four seconds. In doubt it is a video. Of an import, the photos
+  come first and then the videos. What only the name said is also written to `.qfoto/data/clips.json`,
+  for a rebuild.
+- **A library may take in no videos** (`videos: false` in its settings; also for one import). An import then
+  only looks at a video, where it is, to see whether it is the clip of a photo that is there. If not, it is
+  left, and the summary says how many were. One that the library has from before is a duplicate, as ever. When
+  moving, a sidecar that a photo shares with a video that is left stays, too. A scan and a rebuild do the same in the Master Folder. Videos that
+  the library has already stay in it.
+- **Videos can go to another program.** Its files are moved first; then the library forgets those that are
+  not there any more, takes them out of its albums, and removes an album that had nothing else. Their
+  original fingerprints are written to `.qfoto/data/given.json`, so that putting an older state back (after
+  an undo) does not bring them back.
 - If the metadata reader's output for a batch cannot be understood, the files are read one by one. If
   the reader is missing, that is reported once, as a setup problem.
 

@@ -26,9 +26,9 @@ if TYPE_CHECKING:
 
 #: Programs Caixa can use, and what each one is for.
 PROGRAMS = (
-    ("ffmpeg", "voicemail transcription; converting music and hearing how loud it is"),
+    ("ffmpeg", "voicemail transcription; converting music and hearing how loud it is; looking into videos and making their stills"),
     ("whisper-cli", "voicemail transcription"),
-    ("exiftool", "importing photos; dates and places in social pictures and videos"),
+    ("exiftool", "importing photos and home videos; dates and places in social pictures and videos"),
     ("ocrmypdf", "making scanned PDFs searchable (brew install ocrmypdf)"),
     ("tesseract", "making scanned PDFs searchable (comes with ocrmypdf)"),
     ("gs", "OCR of some PDFs (Ghostscript, comes with ocrmypdf; optional)"),
@@ -79,7 +79,7 @@ def _collectors(service: "Service") -> list[str]:
         lines.append(
             f"{', '.join(registry.fallbacks)}: not in this install's records, loaded all the same; "
             "install again to bring them up to date (./tools/install.sh, or "
-            'pip install -e tools/chattr -e tools/qfoto -e tools/qaudio -e ".[ocr]")'
+            'pip install -e tools/chattr -e tools/qfoto -e tools/qaudio -e tools/qvideo -e ".[ocr]")'
         )
     lines += [f"could not load {problem}" for problem in registry.problems]
     return lines

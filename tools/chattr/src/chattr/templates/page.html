@@ -65,6 +65,7 @@
 .pictures .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(6.6rem,1fr)); gap:.4rem; }
 .pictures .row a { position:relative; display:block; aspect-ratio:1; border-radius:.55rem; overflow:hidden; background:var(--line); outline-offset:2px; }
 .pictures .row img { display:block; width:100%; height:100%; object-fit:cover; }
+.pictures[data-source="video"] .row { grid-template-columns:repeat(auto-fill,minmax(8.8rem,1fr)); } .pictures[data-source="video"] .row a { aspect-ratio:16/9; }
 .pictures .row a.video::after { content:""; position:absolute; right:.45rem; bottom:.45rem; border:.42rem solid transparent; border-left:.7rem solid #fff; border-right:0; filter:drop-shadow(0 0 2px rgba(0,0,0,.7)); }
 @media (max-width: 760px) { /* a narrow window: the left bar comes first, and the rest beneath it */
   .js .identity { grid-template-columns:minmax(0,1fr); } .js .identity > .bar { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); }

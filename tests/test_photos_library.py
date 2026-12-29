@@ -55,6 +55,23 @@ def about(root: Path) -> Any:
     return commands.about(root)
 
 
+def videos(box: Box) -> int:
+    from qvideo import commands
+
+    return len(commands.videos(box.root / "Video/Home Videos"))
+
+
+def came_whole(box: Box, what: Any) -> bool:
+    """Whether all of a library is in the box: its photos and albums in `Photos/`, and its videos in `Video/`."""
+    now = about(photos.root(box))
+    kept = ("photos", "clips", "people", "albums", "smart_albums", "street_maps")
+    return (
+        all(getattr(now, one) == getattr(what, one) for one in kept)
+        and now.videos == 0
+        and videos(box) == what.videos > 0
+    )
+
+
 def test_the_preview_says_what_comes_with_it(box: Box, library: Path) -> None:
     said, what = Photos().preview(library, {}, box), about(library)
     assert said.items == what.photos + what.videos
@@ -92,7 +109,7 @@ def test_without_room_it_says_first_what_it_found(
 def test_it_comes_whole(box: Box, library: Path) -> None:
     what = about(library)
     result = Photos().run(box, library, {}, quiet)
-    assert about(photos.root(box)) == what == about(library)
+    assert came_whole(box, what) and about(library) == what
     assert result.inserted == what.photos + what.videos and result.originals_removed == 0
     assert "`Photos/`" in (box.root / "README.md").read_text("utf-8")
 
@@ -100,7 +117,7 @@ def test_it_comes_whole(box: Box, library: Path) -> None:
 def test_moved_it_is_only_in_the_box(box: Box, library: Path) -> None:
     what = about(library)
     result = Photos().run(box, library, {"move": True}, quiet)
-    assert not library.exists() and about(photos.root(box)) == what
+    assert not library.exists() and came_whole(box, what)
     assert result.originals_removed == result.inserted > 0
 
 
@@ -130,7 +147,7 @@ def test_stopped_it_goes_on_and_nothing_else_comes_in_between(
     with pytest.raises(InputError, match="was stopped"):
         Photos().run(box, photo_family.folder, {}, quiet)
     Photos().run(box, library, {}, quiet)
-    assert about(photos.root(box)) == about(library)
+    assert came_whole(box, about(library))
 
 
 def test_into_a_box_with_photos_it_comes_as_a_folder_of_photos(
@@ -147,5 +164,6 @@ def test_into_a_box_with_photos_it_comes_as_a_folder_of_photos(
     assert "has photos already" in notes and "2 albums" in notes and "do not come" in notes
     result = Photos().run(box, library, {}, quiet)
     after = about(photos.root(box))
-    assert result.inserted == said.items > 0 and after.photos + after.videos == before + result.inserted
+    assert result.inserted == said.items > 0 and after.videos == 0
+    assert after.photos + videos(box) == before + result.inserted
     assert after.albums == 0 == after.smart_albums

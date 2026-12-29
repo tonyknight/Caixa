@@ -9,6 +9,7 @@
       Social/<Platform>/   Facebook and Instagram posts: Photos/<Album>/, Videos/
       Photos/              the photos by date, as a qfoto library (made with the first ones)
       Audio/<Vault>/       music and spoken word, as qaudio vaults (made with the first one)
+      Video/<Vault>/       music videos and home videos, as qvideo vaults (made with the first one)
       Inbox/               drop exports here for Caixa to import
       .caixa/
         caixa.sqlite       the master database
@@ -33,6 +34,7 @@ from caixa import __version__
 from caixa.audio import README as AUDIO
 from caixa.master import Master
 from caixa.photos import README as PHOTOS
+from caixa.video import README as VIDEO
 
 PathLike = Union[str, Path]
 INBOX = "Inbox"
@@ -68,7 +70,7 @@ files that open without any special software.
 - `.caixa/` is Caixa's own working data. Everything above it is yours to keep, copy and open.
 
 To add more, use Caixa. To read, just open `index.html` (or any page) in a web browser.
-""".replace("{photos}", PHOTOS + AUDIO)
+""".replace("{photos}", PHOTOS + AUDIO + VIDEO)
 
 
 #: How much of the box a change to people needs drawn again, narrowest first.

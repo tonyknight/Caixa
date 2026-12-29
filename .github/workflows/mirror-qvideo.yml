@@ -1,0 +1,52 @@
+# Mirror tools/qvideo/ to qvideo's own repository (a fast-forward; never forced).
+#
+# qvideo is developed here, in Caixa. This publishes its history to its own repository so it can be
+# used and installed on its own. It needs a write token for that repository, kept as the repository
+# secret QVIDEO_MIRROR_TOKEN (see tools/mirror/README.md).
+name: Mirror qvideo
+
+on:
+  push:
+    # `working` too, so that qvideo's repository has each change as soon as Caixa's integration branch has it;
+    # and the project's own branch while qvideo is built, so that it can be tried from its repository.
+    branches: [main, working, 2026-Istanbul/QVideo]
+  workflow_dispatch:
+
+# One mirror run at a time, so two pushes can't race each other.
+concurrency:
+  group: mirror-qvideo
+  cancel-in-progress: false
+
+permissions:
+  contents: read # this workflow's own token can only read Caixa
+
+env:
+  QVIDEO_REPOSITORY: tonyknight/qvideo
+  QVIDEO_BRANCH: main
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Caixa with its whole history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # a subtree split needs every commit
+          persist-credentials: false
+
+      - name: Push the tools/qvideo history to qvideo's repository
+        env:
+          QVIDEO_MIRROR_TOKEN: ${{ secrets.QVIDEO_MIRROR_TOKEN }}
+        run: |
+          if [ -z "$QVIDEO_MIRROR_TOKEN" ]; then
+            why="QVIDEO_MIRROR_TOKEN is not set. Add it as a repository secret: see tools/mirror/README.md."
+            case "$GITHUB_REF_NAME" in
+              main | working) echo "::error::$why"; exit 1 ;;
+              *) echo "::warning::$why"; exit 0 ;; # (still being built: nothing is missed yet)
+            esac
+          fi
+          echo "::add-mask::$QVIDEO_MIRROR_TOKEN"
+          bash tools/mirror/mirror-chattr.sh \
+            --prefix tools/qvideo \
+            --remote "https://x-access-token:${QVIDEO_MIRROR_TOKEN}@github.com/${QVIDEO_REPOSITORY}.git" \
+            --branch "$QVIDEO_BRANCH"

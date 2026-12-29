@@ -145,6 +145,18 @@ describe('with a box open', () => {
     expect(screen.queryByText('The box is empty. Import an export to fill it.')).toBeNull()
   })
 
+  it('says which vaults of videos there are, and what is in each', async () => {
+    await renderWith(<BoxPage onImport={() => undefined} />, (api) => {
+      api.box = { ok: true, result: { ...BOX, items: 0, by_type: {}, video: { vaults: [
+        { name: 'Home Videos', type: 'home videos', count: 19, holds: '19 videos, 3 people and 2 subjects' },
+        { name: 'Music Videos', type: null, count: null, holds: null },
+      ] } } }
+    })
+    expect(screen.getByText('Home Videos: 19 videos, 3 people and 2 subjects')).toBeTruthy()
+    expect(screen.getByText(/^Music Videos: its database cannot be read/)).toBeTruthy()
+    expect(screen.queryByText('The box is empty. Import an export to fill it.')).toBeNull()
+  })
+
   it('goes to the import wizard, or to another box', async () => {
     const onImport = vi.fn()
     await renderWith(<BoxPage onImport={onImport} />)

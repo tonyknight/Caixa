@@ -103,6 +103,7 @@
       line("name", text(name)),
       line("folder", text(folder)),
       line("size", text([pixels && (p.media_kind === "video" || millions < 0.1 ? pixels : `${pixels} (${plain(millions, millions < 10 ? 1 : 0)} megapixels)`), p.file_size_bytes !== undefined && size(p.file_size_bytes)].filter(Boolean).join(", ") || undefined)),
+      line("clip", text(p.clip && p.clip.slice(p.clip.lastIndexOf("/") + 1), { title: p.clip })),
       line("made from", text(p.converted_from && `${p.converted_from.toUpperCase()}: the original was made into this JPEG`)),
     );
     section(

@@ -41,6 +41,15 @@ tools/qaudio/  qaudio, Copyright (C) 2026 Tony Knight, MIT License.
                markdown-it-py (MIT). If present, it runs FFmpeg as a separate
                program.
 
+tools/qvideo/  qvideo, Copyright (C) 2026 Tony Knight, MIT License.
+               See tools/qvideo/LICENSE. A tool of its own, as the two above
+               are: it can be used and passed on under the MIT License without
+               the rest of Caixa, and what it did not make itself it has from
+               qfoto and qaudio. It installs Pillow (MIT-CMU), PyYAML (MIT) and
+               markdown-it-py (MIT). It runs FFmpeg (LGPL or GPL) and, if
+               present, exiftool (Artistic License or GPL) as separate
+               programs.
+
 
 Libraries and programs used for PDF documents
 ---------------------------------------------

@@ -218,7 +218,7 @@
       photo.needs = Math.max(wide, high) * (root.devicePixelRatio || 1);
       photo.style.width = `${wide}px`;
       photo.style.height = `${high}px`;
-      photo.className = store.video[row] ? "photo video" : "photo";
+      photo.className = store.video[row] ? "photo video" : store.live[row] ? "photo live" : "photo";
       if (place === this.chosen) photo.classList.add("chosen");
       if (this.picked.has(row)) photo.classList.add("picked");
       photo.tabIndex = place === this.chosen ? 0 : -1;
@@ -313,7 +313,7 @@
 
     label(row) {
       const day = qfoto.day(this.store.date[row]);
-      return `${this.store.video[row] ? "Video" : "Photo"}, ${day}, ${this.store.name(row)}${this.picked.has(row) ? ", selected" : ""}`;
+      return `${this.store.video[row] ? "Video" : "Photo"}, ${day}, ${this.store.name(row)}${this.store.live[row] ? ", with a clip" : ""}${this.picked.has(row) ? ", selected" : ""}`;
     }
 
     // --- choosing one ---

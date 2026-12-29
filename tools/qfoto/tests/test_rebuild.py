@@ -85,7 +85,7 @@ def test_the_database_made_again_is_the_same(root: Path) -> None:
         assert library.database.execute(ask).fetchone() == (named,)
         assert contents(root) == files
         assert not scan(library).changed
-    assert sorted(os.listdir(root / ".qfoto/data")) == ["qfoto.db"]
+    assert sorted(os.listdir(root / ".qfoto/data")) == ["clips.json", "qfoto.db"]
 
 
 def test_a_broken_database_is_said_and_made_again(root: Path) -> None:
@@ -117,7 +117,7 @@ def test_the_old_database_stays_until_the_new_one_is_complete(
     with Library.open(root) as library:  # and what was left behind harms nothing
         assert dump(library.database)
     assert not rebuild.rebuild(root).stopped
-    assert sorted(os.listdir(root / ".qfoto/data")) == ["qfoto.db"]
+    assert sorted(os.listdir(root / ".qfoto/data")) == ["clips.json", "qfoto.db"]
 
 
 def test_changes_not_yet_folded_in_never_meet_the_new_database(root: Path) -> None:

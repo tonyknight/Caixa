@@ -23,11 +23,16 @@ def held(box: Box) -> Optional[dict[str, Any]]:
     """What the window is to know: None for a box without photos, and else how many it has (None when
     they cannot be counted, as when their database is broken: then it can be rebuilt)."""
     from caixa.photos.pages import about
+    from caixa.photos.videos import begun
 
     if not photos.there(box):
         return None
     known = about(box)
-    return {"count": known.photos + known.videos if known else None}
+    return {
+        "count": known.photos + known.videos if known else None,
+        "videos": known.videos if known else 0,  # that can go to the home videos
+        "moving": begun(box),  # (that was stopped, and goes on)
+    }
 
 
 def run(box: Box, job: str, progress: Callable[[Progress], None]) -> dict[str, Any]:

@@ -9,7 +9,7 @@ afterEach(cleanup)
 
 type Setup = NonNullable<Parameters<typeof renderWith>[1]>
 const page = (setup: Setup) => renderWith(<SettingsPage onChangeBox={vi.fn()} />, setup)
-const SONGS = { name: 'Songs', type: 'music', count: 28, holds: '6 artists, 8 albums and 28 songs', missing: 0, looks_up: true }
+const SONGS = { name: 'Songs', type: 'music', count: 28, holds: '6 artists, 8 albums and 28 songs', size: '212.4 MB', missing: 0, looks_up: true }
 const RADIO = { name: 'Old Time Radio', type: 'spoken word', count: 12, holds: '3 shows and 12 episodes', missing: 1, looks_up: false }
 const BROKEN = { name: 'Jazz', type: null, count: null, holds: null, looks_up: false }
 const audio = (...vaults: object[]) => ok({ ...BOX, audio: { vaults } })
@@ -29,7 +29,7 @@ describe('looking after the audio', () => {
   it('names each vault, its type and what is in it, and the reset says that they stay', async () => {
     await page((api) => { api.box = audio(RADIO, SONGS, BROKEN) })
     expect(within(card()).getAllByRole('group').map(one => one.getAttribute('aria-label'))).toEqual(['Old Time Radio', 'Songs', 'Jazz'])
-    expect(vault('Songs').getByText('Music: 6 artists, 8 albums and 28 songs')).toBeTruthy()
+    expect(vault('Songs').getByText('Music: 6 artists, 8 albums and 28 songs. 212.4 MB')).toBeTruthy()
     expect(vault('Songs').queryByText(/^Not there/)).toBeNull()
     expect(vault('Old Time Radio').getByText('Not there at the last scan: 1.')).toBeTruthy()
     expect(vault('Jazz').getByText(/cannot be read. Rebuild it/)).toBeTruthy()

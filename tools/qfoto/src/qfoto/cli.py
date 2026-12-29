@@ -15,7 +15,7 @@ from typing import Callable, Iterator, Sequence
 from qfoto import __version__, index, intake, rebuild, scan, serve, streets, video
 from qfoto.commands import maps
 from qfoto.errors import QfotoError
-from qfoto.intake import Result
+from qfoto.intake import NO_VIDEOS, Result
 from qfoto.library import Library, language_found
 from qfoto.months import MONTHS
 from qfoto.parallel import usual
@@ -383,6 +383,9 @@ def said(result: Result) -> str:
             lines.append(f"{count(len(by[action]), 'file')} {would}{word}")
     if not done:
         lines.append(f"Nothing {'would be ' if result.dry_run else ''}taken in")
+    if result.clips:
+        clips = count(result.clips, "is the clip of a Live Photo", "are the clips of Live Photos")
+        lines.append(f"  of these, {clips}, and stay with their photo")
     undated = sum("Undated/" in one.destination for one in done)
     if undated:
         lines.append(f"  of these, {undated:,} with no date, in Undated")
@@ -401,8 +404,11 @@ def said(result: Result) -> str:
         lines += _waiting(result.videos_waiting)
     if result.not_drawn:
         lines += _not_drawn(result.not_drawn)
+    if result.videos_left:
+        left = count(result.videos_left, "video")
+        lines.append(f"{left} left where they are: this library takes none in (`videos: false`)")
     for reason, number in sorted(result.reasons.items(), key=lambda one: -one[1]):
-        if reason not in QUIET:
+        if reason not in QUIET and reason != NO_VIDEOS:
             lines.append(f"{count(number, 'file')} skipped: {reason}")
     failed = result.of("failed")
     if failed:

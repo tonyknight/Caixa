@@ -9,6 +9,7 @@ from typing import Any, Iterator
 from urllib.parse import parse_qs
 
 import pytest
+from index_page import find_letter, under
 from qaudio import commands
 
 from caixa.audio import find
@@ -33,22 +34,6 @@ def service(tmp_path: Path, fixture_family: Any) -> Iterator[Service]:
 def take(service: Service, collector: str, source: Path) -> None:
     done = service.wait(service.import_start(collector, str(source), {})["id"], 300)
     assert done["status"] == "done" and not done["result"]["warnings"], done["error"]
-
-
-def piece(file: Path) -> list[dict[str, Any]]:
-    text = file.read_text(encoding="utf-8")
-    return json.loads(text[len("Caixa.piece(") : -3])["rows"]
-
-
-def under(box: Path, letter: str) -> list[dict[str, Any]]:
-    """What the page finds under a letter, as it reads it from the folder."""
-    names = [
-        name
-        for row in piece(box / ".data" / "find-1.js")
-        if row["l"] == letter
-        for name in row["p"]
-    ]
-    return [row for name in names for row in piece(box / name)]
 
 
 def said(link: str) -> dict[str, str]:
@@ -104,13 +89,6 @@ def test_all_is_found_with_its_vault_and_leads_there(
     done = service.wait(service.import_undo()["id"], 300)
     assert done["status"] == "done"
     assert {letter: under(box, letter) for letter in chat} == chat
-
-
-def find_letter(title: str) -> str:
-    """A letter that a title is under: that of its last word (which is not one of the small ones here)."""
-    from chattr import find as pieces
-
-    return pieces.letter(title.split()[-1])
 
 
 def test_nobody_in_it_becomes_an_identity(service: Service, audio_vaults: Path) -> None:

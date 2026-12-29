@@ -4,6 +4,10 @@
 qfoto does the work: it copies each photo (or moves it, when asked) under the date it was taken, checks
 the copy, reads what the photo says about itself, and draws its gallery. This file says where, asks a
 person what qfoto needs to know, and tells them what came of it. A preview is qfoto's dry run.
+
+Videos go to the box's home videos in `Video/`, through qvideo, in the same import (Istanbul/QVideo, D45): qfoto
+takes in the photos and the clips of Live Photos, and says which videos it left. A qfoto library that comes in
+whole brings its videos, which then move as those of a box from before do (`caixa.photos.videos`).
 """
 
 from __future__ import annotations
@@ -13,13 +17,16 @@ import tempfile
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping, Optional, Sequence
 
 from caixa import photos, requirements
 from caixa.box import Box
-from caixa.collectors.base import Cancelled, CollectorInfo, Preview, Progress, RunResult
+from caixa.collectors.base import Asked, Cancelled, CollectorInfo, Preview, Progress, RunResult
 from caixa.collectors.inputs import InputError
 from caixa.parallel import MOST_WORKERS
+from caixa.vaults.kinds import importer
+from caixa.vaults.names import gone
+from caixa.video import VIDEO
 
 if TYPE_CHECKING:
     from qfoto.commands import About, Result
@@ -31,12 +38,13 @@ HOW_TO_EXPORT = (
     "Point Caixa at a folder of photos and videos: a card or a camera's folder, a folder you keep them "
     "in, or one that a photo program exported to. Every folder inside it is looked through. Each photo is "
     "copied into the box under the date it was taken, with everything written in it: places, captions, "
-    "tags, people and faces. HEIC, RAW and TIFF photos come in as JPEG. A photo that is in the box already "
+    "tags, people and faces. HEIC, RAW and TIFF photos come in as JPEG. Videos go to the home videos of the "
+    "box, as they are; the clip of a Live Photo stays with its photo. What is in the box already "
     "is not brought in twice. To keep what a photo program knows, export the originals with their metadata "
     "(or with XMP sidecars)."
 )
 MOVE = (
-    "Each photo is DELETED from its folder once its copy in the box is checked, so the box then holds the "
+    "Each photo and video is DELETED from its folder once its copy in the box is checked, so the box then holds the "
     "only copy of it. HEIC, RAW and TIFF photos stay where they are, as they come in converted. An import "
     "like this cannot be undone."
 )
@@ -48,6 +56,11 @@ OPTIONS_SCHEMA: dict[str, Any] = {
             "default": False,
             "title": "Move the photos into the box, instead of copying them",
             "description": MOVE,
+        },
+        "videos_into": {
+            "type": "string",
+            "title": "Where the videos go",
+            "description": "Which of the box's home videos, when it has several. Without any, a new vault is made for them.",
         },
         "workers": {
             "type": "integer",
@@ -132,6 +145,39 @@ class Photos:
         options_schema=OPTIONS_SCHEMA,
     )
 
+    def ask(self, source: Path, box: Optional[Box] = None) -> Asked:
+        """Where the videos go is asked of a box that has several places for them."""
+        ask = {name: dict(spec) for name, spec in OPTIONS_SCHEMA["properties"].items()}
+        names = [one.name for one in _home_videos(box)]
+        if len(names) > 1:
+            ask["videos_into"] |= {"enum": names, "default": self._into(box, source, {})}
+        else:
+            del ask["videos_into"]
+        return Asked([], {**OPTIONS_SCHEMA, "properties": ask})
+
+    def _into(self, box: Optional[Box], source: Path, options: Mapping[str, Any]) -> str:
+        """The home videos of the box that the videos go into: the one that was said, else one that has some of this folder
+        already, or the first; "" when it has none."""
+        there = _home_videos(box)
+        if options.get("videos_into"):
+            if box is None or (one := VIDEO.called(box, str(options["videos_into"]))) is None:
+                raise gone(str(options["videos_into"]))
+            return one.name
+        before = [one for one in there if importer(VIDEO).brought(one, Path(source).expanduser())]
+        return next((one.name for one in (*before, *there)), "")
+
+    def _for_videos(
+        self, box: Optional[Box], source: Path, options: Mapping[str, Any]
+    ) -> tuple[str, dict[str, Any]]:
+        """Where the videos of a folder of photos go, and what their importer is told."""
+        from caixa.photos import videos
+        from caixa.vaults.importer import IN, NEW
+
+        into = self._into(box, source, options)
+        name = into or videos.new_name(box)
+        where = {"into": f"{IN}{into}"} if into else {"into": f"{NEW}{videos.PURPOSE}", "name": name}
+        return name, {**where, "move": options.get("move"), "workers": options.get("workers")}
+
     def _workers(self, box: Optional[Box], options: Mapping[str, Any]) -> Optional[int]:
         if options.get("workers"):
             return int(options["workers"])
@@ -162,20 +208,41 @@ class Photos:
                 photos.root(box) if box is not None else nowhere,
                 source,
                 move=bool(options.get("move")),
+                videos=False,
                 dry_run=True,
                 workers=self._workers(box, options),
                 progress=steps,
                 cancelled=steps.stopped,
             )
         steps.check()
-        new = found.of("transferred")
+        new, left = found.of("transferred"), _videos_of(found)
         days = sorted(one.taken[:10] for one in new if one.taken)
-        return Preview(
-            items=len(new),
+        said = Preview(
+            items=len(new) - found.clips,
             first=_whole(days[0], False) if days else None,
             last=_whole(max(days, key=lambda day: _whole(day, True)), True) if days else None,
-            warnings=[*self._stays(source), *self._notes(found, box, bool(options.get("move")))],
         )
+        theirs: Optional[Preview] = None
+        if left and VIDEO.installed:
+            name, how = self._for_videos(box, source, options)
+            theirs = importer(VIDEO).preview_files(source, how, box, left, progress)
+            said.about = [_both(said.items, theirs.items, name, "go"), theirs.about[0]]
+            if days:
+                of = "of" if said.first == said.last else f"from {said.first} to"
+                said.about.append(f"Photos: {of} {said.last}.")
+            said.about += _of_videos(theirs.about[2:])  # (without the counts, which are said)
+            said.items, said.blocked = said.items + theirs.items, theirs.blocked
+            if theirs.first and theirs.last:  # (years: they count where the photos have none in them)
+                if not said.first or theirs.first < said.first[:4]:
+                    said.first = _whole(theirs.first, False)
+                if not said.last or theirs.last > said.last[:4]:
+                    said.last = _whole(theirs.last, True)
+        said.warnings = [
+            *self._stays(source),
+            *self._notes(found, box, bool(options.get("move")), bool(theirs)),
+            *(_of_videos(theirs.warnings) if theirs else _no_qvideo(left)),
+        ]
+        return said
 
     def _preview_whole(
         self, box: Optional[Box], source: Path, options: Mapping[str, Any]
@@ -205,6 +272,18 @@ class Photos:
         ]
         if about.undated:
             notes.append(f"{_plural(about.undated, 'is', 'are')} without a date.")
+        said = []
+        if about.videos and VIDEO.installed:
+            from caixa.photos import videos
+
+            into = self._into(box, source, options) or videos.new_name(box)
+            said = [_both(about.photos, about.videos, into, "go")]
+            with qfoto_errors():
+                lists = len(commands.videos(source).albums)
+            if lists:
+                said.append(
+                    f"{_plural(lists, 'album has', 'albums have')} videos: those are a playlist of the same name there."
+                )
         if comes.renamed:
             notes.append(
                 "The folder itself moves into the box, and will not be where it is now. This import "
@@ -219,6 +298,7 @@ class Photos:
             items=about.photos + about.videos,
             first=_whole(about.first, False) if about.first else None,
             last=_whole(about.last, True) if about.last else None,
+            about=said,
             warnings=notes,
             blocked=blocked,
         )
@@ -236,10 +316,12 @@ class Photos:
             f"like those of any folder. {_albums(about, 'Its').capitalize()} do not come with them."
         ]
 
-    def _notes(self, found: "Result", box: Optional[Box], move: bool) -> list[str]:
-        """What a person should know before they say yes."""
+    def _notes(
+        self, found: "Result", box: Optional[Box], move: bool, videos_too: bool
+    ) -> list[str]:
+        """What a person should know before they say yes. What is about the photos alone says so when videos come, too."""
         new = found.of("transferred")
-        notes = []
+        notes = _clips(found, "comes in with its", "come in with their")
         known = sum(n for why, n in found.reasons.items() if why.startswith("duplicate"))
         if known:
             notes.append(f"{_plural(known, 'is', 'are')} in the box already, and will not come in twice.")
@@ -256,7 +338,7 @@ class Photos:
             )
         bytes_ = sum(_size_of(one.source) for one in new)
         if new:
-            room = f"They take {size(bytes_)}."
+            room = f"{'The photos' if videos_too else 'They'} take {size(bytes_)}."
             if box is not None:
                 free = shutil.disk_usage(box.root).free
                 if bytes_ * 1.1 > free:  # (the thumbnails, faces and maps take room too)
@@ -264,8 +346,8 @@ class Photos:
             notes.append(room)
         if move and len(new) > converted:
             notes.append(
-                f"The {_plural(len(new) - converted, 'original', 'originals')} will be deleted, each once its "
-                "copy is checked. This import cannot be undone."
+                f"The {_plural(len(new) - converted, 'original', 'originals')} {'of the photos ' if videos_too else ''}"
+                "will be deleted, each once its copy is checked. This import cannot be undone."
             )
         return notes + self._failed(found)
 
@@ -292,7 +374,8 @@ class Photos:
         source = Path(source).expanduser()
         move, workers = bool(options.get("move")), self._workers(box, options)
         if comes_whole(box, source):
-            return self._run_whole(box, source, move, workers, progress)
+            return self._run_whole(box, source, options, workers, progress)
+        first = not photos.there(box)
         steps = Steps(
             progress,
             ("importing", "{done} of {total} photos and videos"),
@@ -305,32 +388,70 @@ class Photos:
                 photos.root(box),
                 source,
                 move=move,
+                videos=False,
                 workers=workers,
                 progress=steps,
                 cancelled=steps.stopped,
             )
-        photos.tell_readme(box)
-        new, there = found.of("transferred"), len(found.of("skipped"))
-        result = RunResult(inserted=len(new), unchanged=there, warnings=self._after(found, move))
+        if first:
+            photos.drop_empty(box)
+        if photos.there(box):
+            photos.tell_readme(box)
+        new, there = len(found.of("transferred")) - found.clips, len(found.of("skipped"))
+        result = RunResult(inserted=new, unchanged=there, warnings=self._after(found, move))
         if move:
             result.originals_removed = sum(1 for one in found.outcomes if not one.source.exists())
         with box.master() as master:  # (stopped half-way, these are in the box all the same)
-            master.finish_import(master.start_import(COLLECTOR, source), len(new), 0, there)
+            master.finish_import(master.start_import(COLLECTOR, source), new, 0, there)
             master.commit()
         steps.check()
-        result.warnings += update_maps(box, workers, progress)
+        if left := _videos_of(found):
+            self._bring_videos(box, source, left, options, progress, result)
+        if photos.there(box):
+            result.warnings += update_maps(box, workers, progress)
         return result
+
+    def _bring_videos(
+        self,
+        box: Box,
+        source: Path,
+        left: Sequence[Path],
+        options: Mapping[str, Any],
+        progress: Callable[[Progress], None],
+        result: RunResult,
+    ) -> None:
+        """The videos of the folder go to the home videos."""
+        if not VIDEO.installed:
+            result.warnings += _no_qvideo(left)
+            return
+        name, how = self._for_videos(box, source, options)
+        try:
+            theirs = importer(VIDEO).run_files(box, source, how, left, progress)
+        except InputError as error:  # (the photos are in the box)
+            result.warnings.append(f"The videos did not come in: {error}")
+            return
+        result.warnings = [
+            _both(result.inserted, theirs.inserted, name, "are"),
+            *result.warnings,
+            *_of_videos(theirs.warnings),
+        ]
+        result.videos = theirs.inserted
+        result.inserted += theirs.inserted
+        result.unchanged += theirs.unchanged
+        result.originals_removed += theirs.originals_removed
 
     def _run_whole(
         self,
         box: Box,
         source: Path,
-        move: bool,
+        options: Mapping[str, Any],
         workers: Optional[int],
         progress: Callable[[Progress], None],
     ) -> RunResult:
         from qfoto import commands
 
+        move = bool(options.get("move"))
+        into = self._into(box, source, options)
         steps = Steps(progress, ("importing", "{done} of {total} files"))
         steps.say(Progress("looking", message="Looking at the library"))
         with qfoto_errors():
@@ -357,12 +478,23 @@ class Photos:
         with box.master() as master:
             master.finish_import(master.start_import(COLLECTOR, source), result.inserted, 0, 0)
             master.commit()
+        if about.videos and VIDEO.installed:
+            from caixa.photos import videos
+
+            went = videos.run(box, into, progress)
+            there = went["moved_videos"]
+            result.videos = there["videos"]
+            result.warnings = [
+                _both(about.photos, there["videos"], there["vault"], "are"),
+                *result.warnings,
+                *_of_videos(went["warnings"]),
+            ]
         result.warnings += update_maps(box, workers, progress)
         return result
 
     def _after(self, found: "Result", move: bool) -> list[str]:
         """What a person should know when it is done."""
-        notes = []
+        notes = _clips(found, "came in with its", "came in with their")
         undated = sum(1 for one in found.of("transferred") if not one.taken)
         if undated:
             notes.append(f"{_plural(undated, 'is', 'are')} in Photos/Undated, without a date.")
@@ -377,6 +509,49 @@ class Photos:
                 "FFmpeg is not installed. Install it, then scan the photos in Settings."
             )
         return notes + self._failed(found)
+
+
+def _clips(found: "Result", one: str, many: str) -> list[str]:
+    """The clips of Live Photos, which are not counted: each is seen and played with its photo."""
+    if not found.clips:
+        return []
+    return [f"{_plural(found.clips, 'clip of a Live Photo ' + one, 'clips of Live Photos ' + many)} photo."]
+
+
+def _videos_of(found: "Result") -> list[Path]:
+    """The videos of a folder, which qfoto left."""
+    from qfoto.commands import NO_VIDEOS
+
+    return [one.source for one in found.of("skipped") if one.reason == NO_VIDEOS]
+
+
+def _both(many: int, videos_: int, vault: str, how: str) -> str:
+    """Where the photos and the videos `go`, or `are`."""
+    there = f"{_plural(videos_, 'video', 'videos')} {'to' if how == 'go' else 'in'} {VIDEO.folder}/{vault}"
+    if not many:
+        return f"{there[0].upper()}{there[1:]}."
+    verb = ("goes to" if many == 1 else "go to") if how == "go" else ("is in" if many == 1 else "are in")
+    return f"{_plural(many, 'photo', 'photos')} {verb} {photos.FOLDER}, and {there}."
+
+
+def _of_videos(notes: Sequence[str]) -> list[str]:
+    begins = ("The ", "They ", "From ", "Of ", "With ")
+    return [f"Videos: {one[0].lower() if one.startswith(begins) else one[0]}{one[1:]}" for one in notes]
+
+
+def _no_qvideo(left: Sequence[Path]) -> list[str]:
+    if not left:
+        return []
+    return [
+        f"{_plural(len(left), 'video stays where it is', 'videos stay where they are')}: Caixa needs qvideo for them, which is "
+        "not installed. Install it, then run the same import again."
+    ]
+
+
+def _home_videos(box: Optional[Box]) -> list[Path]:
+    from caixa.photos import videos
+
+    return videos.vaults(box) if box is not None else []
 
 
 def comes_whole(box: Optional[Box], source: Path) -> bool:

@@ -96,8 +96,9 @@ carried into Caixa as the converter for every conversation-like source:
 | Google Voice | a Takeout folder | calls, texts and voicemail audio |
 | iPhone voicemail | a backup's voicemail folder | optional transcription on your own computer |
 | Facebook and Instagram **posts** | "Download your information" JSON (the same export) | only your own photo and video posts, albums and stories; each picture filed once under `Social/`, with its date and place written inside; friends and tags matched to identities |
-| **Photos and videos** | a folder, with every folder inside it | copied into `Photos/` under the date each was taken (or moved, when asked), with a gallery that opens without Caixa; the work of **[qfoto](tools/qfoto/)**, an open tool of its own that comes with Caixa |
+| **Photos and videos** | a folder, with every folder inside it | photos are copied into `Photos/` under the date each was taken (or moved, when asked), with a gallery that opens without Caixa; the work of **[qfoto](tools/qfoto/)**, an open tool of its own that comes with Caixa. Videos in the folder go to the home videos, in `Video/` |
 | **Music and spoken word** | a folder of audio, a [qaudio](tools/qaudio/) vault, or a folder with several | a vault comes in whole, by its name and its type, with its playlists, stars, plays, texts and pictures; any other folder becomes a vault, or adds to one; with a player that opens without Caixa; the work of **[qaudio](tools/qaudio/)**, an open tool of its own that comes with Caixa |
+| **Music videos and home videos** | a folder of videos, a [qvideo](tools/qvideo/) vault, or a folder with several | a vault comes in whole, by its name and its purpose; any other folder becomes a vault, or adds to one; music videos are filed by artist and home videos by year, each under the name it has; with a page that opens without Caixa; the work of **[qvideo](tools/qvideo/)**, an open tool of its own that comes with Caixa |
 
 What happens to an export: it is **read** into a common shape (conversations, people, messages,
 attachments, reactions); its **attachments are filed** under dated names next to the person; messages are
@@ -161,11 +162,12 @@ attachment of their own database, never by writing into each other.
                    <author>.html (its cards), PDF/Unrecognized/ (what waits for an author or a date)
   Photos/          index.html (the gallery), <year>/<month>/(date) time.jpg, Undated/
   Audio/           index.html (the player), and a folder for each vault: Music/<Artist>/<year> <Album>/01 <Title>.mp3
+  Video/           index.html (the page), and a folder for each vault: Home Videos/<year>/(date) time [Tag].mp4
   Inbox/           drop exports here
   .caixa/          Caixa's own working files: the databases, logs, working copies
 ```
 
-**Photos and video are their own domain, with their own tool: [qfoto](tools/qfoto/).** It files them by
+**Photos are their own domain, with their own tool: [qfoto](tools/qfoto/).** It files them by
 date into one folder, reads everything their metadata says (captions, people and their faces, nested
 tags, events, places) into a readable database, and draws a gallery with smart albums and a map that
 opens from the folder with nothing running. It works on its own today, without Caixa, and is under the
@@ -178,6 +180,11 @@ the gallery and back.
 texts and pictures about the artists, and draws a player that opens from the folder. It works on its own, without Caixa, and is
 under the MIT License. A box holds any number of vaults, side by side in one player. Artists, albums and songs are
 found from the box's find box and never become identities: a singer is not someone this person knew.
+
+**Video is one more, with [qvideo](tools/qvideo/).** It keeps videos in vaults too, of two kinds. **Music videos** are grouped by artist, as
+songs are, and nobody in them becomes an identity. **Home videos** are in order by year and day, and the names in their
+brackets, `(2023-07-04) 18-30-05 [Ana Silva].mp4`, are who is in them: identities of the box, as in photos. Every file stays as it is and
+keeps its name, and one page plays them all, opened from the folder. It works on its own, without Caixa, and is under the MIT License.
 
 ## Part 2: A personal model
 
@@ -270,6 +277,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **Photos and video** (Istanbul/Phase1.5/qfoto): [qfoto](tools/qfoto/), a tool of its own: import, scan and rebuild; HEIC, RAW and TIFF as JPEG; all of the standard metadata; a gallery from the folder or served, with search, smart albums, albums and a map; links, faces and Python calls for other programs | Built, tested on made-up photos and at 200,000 of them in a real browser; to be tried by the maintainer on real photos, and in Safari and Firefox |
 | **Music and spoken word** (Istanbul/Phase1QAudio): [qaudio](tools/qaudio/), a tool of its own: import, or use a folder where it lies; vaults for music and for radio shows; a player from the folder or served, artist or show first, with search, a queue and JSON playlists; texts and pictures looked up into Markdown; Apple Music's history | Built, tested on made-up sounds and at 100,000 songs in a real browser; used by the maintainer on real music with the real sources; to be tried on real radio shows, and in Safari and Firefox |
 | **Audio in the box** (Istanbul/Phase1-QaudioIntegration): import whole vaults, several at once, or a plain folder, by copy or by move, and undo; each vault in the left bar and on the dashboard by its name and type; every artist, album, song and show in the find box; the player from the folder, served and read-only, with stars, playlists and texts kept; scan, rebuild and look up from Settings, looking up beside the other jobs; a box of audio alone | Built, tested on made-up sounds in a real browser, from the folder, served and read-only, and at 100,000 songs in five vaults; to be tried by the maintainer on a real vault, and in Safari |
+| **Music videos and home videos** (Istanbul/QVideo): [qvideo](tools/qvideo/), a tool of its own: import, or use a folder where it lies; vaults for entertainment and for home videos; names read from brackets; a page with a player, from the folder or served, with search, playlists, stars and going on where you stopped; artists looked up. **In the box:** import of vaults, of plain folders, and of photos and videos in one go, and undo; the people in home videos as identities, on their pages beside their photos; artists, videos, people, subjects and days in the find box; scan, rebuild and look up from Settings; the videos of an older photo library moved to `Video/` | Built, tested on made-up videos in a real browser, from the folder, served and read-only, and at 50,000 videos in each of two vaults; to be tried by the maintainer on real videos, with the real sources, and in Safari and Firefox |
 | **Photos in the box** (Istanbul/Phase1-QfotoIntegration): import a folder of photos or a whole qfoto library, undo, scan, rebuild and maps from Settings; the people in them as identities, close names in Names to match; the gallery in the left bar and on the dashboard; photos on each identity's page, one entry for each day; faces in place of initials, with another to choose; a box of photos alone | Built, tested on made-up photos in a real browser, from the folder, served and read-only, and at 50,000 photos of 500 people; to be tried by the maintainer on real photos, and in Safari |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
@@ -331,7 +339,7 @@ source .venv/bin/activate
 
 It installs ExifTool, FFmpeg, and OCRmyPDF with Tesseract and Ghostscript, using Homebrew on a Mac
 or apt on Debian and Ubuntu; on other systems it says what to install. It then makes `.venv` with a Python from 3.10 to 3.14,
-installs Chattr, qfoto, qaudio and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
+installs Chattr, qfoto, qaudio, qvideo and then Caixa into it, and ends with `caixa doctor`. Running it again is safe.
 
 Its options:
 
@@ -346,12 +354,12 @@ By hand, the Python part is (if `python3` is newer than 3.14, write `python3.14`
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e tools/chattr -e tools/qfoto -e tools/qaudio -e ".[ocr]"
+pip install -e tools/chattr -e tools/qfoto -e tools/qaudio -e tools/qvideo -e ".[ocr]"
 ```
 
-All four go in one command, **Chattr, qfoto and qaudio first**: Caixa depends on them by name, and an
+All five go in one command, **Chattr, qfoto, qaudio and qvideo first**: Caixa depends on them by name, and an
 unrelated project named Chattr exists on PyPI, so they must come from `tools/`. This also installs
-`chattr-cli`, `qfoto` and `qaudio`, their own commands, which work without Caixa.
+`chattr-cli`, `qfoto`, `qaudio` and `qvideo`, their own commands, which work without Caixa.
 
 Check it worked:
 
@@ -435,17 +443,17 @@ wanted, and `caixa doctor` (or **Create a report** in the browser) makes a repor
 no names, numbers or messages in it. Details are in
 [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#when-something-does-not-work).
 
-**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, **Photos** (the gallery of your photos and videos), **Audio** (the player, with an entry for each vault), and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
+**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, **Photos** (the gallery of your photos), **Audio** (the player, with an entry for each vault), **Video** (the page that plays your videos, with an entry for each vault), and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
 
-## Chattr, qfoto, qaudio and their mirrors
+## Chattr, qfoto, qaudio, qvideo and their mirrors
 
-Chattr lives in `tools/chattr/`, qfoto in `tools/qfoto/` and qaudio, for music and spoken word,
-in `tools/qaudio/`. Each is mirrored to its own repository
+Chattr lives in `tools/chattr/`, qfoto in `tools/qfoto/`, qaudio, for music and spoken word,
+in `tools/qaudio/`, and qvideo, for music videos and home videos, in `tools/qvideo/`. Each is mirrored to its own repository
 ([Chattr](https://github.com/tonyknight/Chattr), [qfoto](https://github.com/tonyknight/qfoto),
-[qaudio](https://github.com/tonyknight/qaudio)) by a workflow, `.github/workflows/mirror-chattr.yml`, `mirror-qfoto.yml` and
-`mirror-qaudio.yml` (a fast-forward of
+[qaudio](https://github.com/tonyknight/qaudio), qvideo) by a workflow, `.github/workflows/mirror-chattr.yml`, `mirror-qfoto.yml`,
+`mirror-qaudio.yml` and `mirror-qvideo.yml` (a fast-forward of
 `git subtree split`, never forced). Each needs a write token for its repository, stored as the
-repository secrets `CHATTR_MIRROR_TOKEN`, `QFOTO_MIRROR_TOKEN` and `QAUDIO_MIRROR_TOKEN`. The maintainer creates them once;
+repository secrets `CHATTR_MIRROR_TOKEN`, `QFOTO_MIRROR_TOKEN`, `QAUDIO_MIRROR_TOKEN` and `QVIDEO_MIRROR_TOKEN`. The maintainer creates them once;
 the steps are in [`tools/mirror/README.md`](tools/mirror/README.md).
 
 ## Contributing
@@ -458,5 +466,5 @@ data.
 ## License
 
 Caixa is free software, licensed under the **GNU General Public License, version 3 or later
-(GPL-3.0-or-later)**; qfoto, in `tools/qfoto/`, and qaudio, in `tools/qaudio/`, are under the MIT License. See [`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE) for
+(GPL-3.0-or-later)**; qfoto, in `tools/qfoto/`, qaudio, in `tools/qaudio/`, and qvideo, in `tools/qvideo/`, are under the MIT License. See [`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE) for
 copyright and included components.

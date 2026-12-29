@@ -1,4 +1,4 @@
-"""The mirrors of Chattr, qfoto and qaudio: `git subtree split` pushed as a fast-forward, never forced."""
+"""The mirrors of Chattr, qfoto, qaudio and qvideo: `git subtree split` pushed as a fast-forward, never forced."""
 
 from __future__ import annotations
 
@@ -192,7 +192,7 @@ def test_another_folder_is_mirrored_alone_and_named_in_what_is_said(
 # --- The workflow, its documentation and the banner ------------------------------------------
 
 WORKFLOWS = REPO / ".github" / "workflows"
-every = pytest.mark.parametrize("tool", ["chattr", "qfoto", "qaudio"])
+every = pytest.mark.parametrize("tool", ["chattr", "qfoto", "qaudio", "qvideo"])
 
 
 @every
@@ -229,7 +229,7 @@ def test_the_workflow_never_writes_the_token_anywhere_it_could_leak(tool: str) -
 def test_the_token_is_documented_for_the_maintainer() -> None:
     for readme in (REPO / "README.md", REPO / "tools" / "mirror" / "README.md"):
         text = readme.read_text(encoding="utf-8")
-        for tool in ("CHATTR", "QFOTO", "QAUDIO"):
+        for tool in ("CHATTR", "QFOTO", "QAUDIO", "QVIDEO"):
             assert f"{tool}_MIRROR_TOKEN" in text, readme
     guide = (REPO / "tools" / "mirror" / "README.md").read_text(encoding="utf-8")
     for needed in (

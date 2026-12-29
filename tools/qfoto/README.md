@@ -122,6 +122,7 @@ alone:
 | + − 0 | closer, further away, all of it |
 | F | the full screen |
 | Space | play or stop a video |
+| L | play the clip of a Live Photo |
 | B | hide or show the boxes around faces |
 | I | hide or show what is known about the photo |
 | / | search |
@@ -233,13 +234,16 @@ Photos/
 To back up or move the library, copy the whole folder, `.qfoto` included.
 
 Useful settings in `library.yaml`, each explained in the file: the language of the month folders, whether
-photos keep their own names, the time zone for videos, whether imports copy or move.
+photos keep their own names, the time zone for videos, whether imports copy or move, and whether videos are
+taken in at all (`videos: false` leaves them where they are; the clips of Live Photos still come with their photo).
 
 ## What it does with your photos
 
 - **It copies.** `--move` removes each original, only after its copy has been checked byte for byte and
   recorded; it asks first.
 - **JPEG, PNG, WebP and GIF are kept as they are,** bit for bit. So are videos.
+- **The clip of a Live Photo stays with its photo.** The photo has a small sign, and L plays the clip. It is
+  not counted as a video.
 - **HEIC, RAW and TIFF become JPEGs** at full size and high quality, upright, with their metadata and colours.
   Their originals are never removed, even in a move, and the import tells you where they are.
 - **It never writes into a photo you have,** and never deletes one from the library.

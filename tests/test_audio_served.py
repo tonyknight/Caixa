@@ -14,8 +14,8 @@ from qaudio import commands
 from served_box import Browser, serve
 
 from caixa import audio, web
-from caixa.audio import player
 from caixa.service import Service
+from caixa.vaults import player
 
 MUSIC = "Our music #1; 100%"  # (a name with everything that means something in an address, or in a policy)
 AT = quote(MUSIC, safe="")

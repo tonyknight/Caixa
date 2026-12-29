@@ -251,7 +251,7 @@ def test_through_the_service(tmp_path: Path, audio_vaults: Path) -> None:
     service.box_create(str(tmp_path / "Box"), name="Our box", owner="Maria Costa")
     [described] = [one for one in service.collectors_list() if one["id"] == "audio"]
     assert described["asks"] and not [
-        one for one in service.collectors_list() if one["asks"] and one["id"] != "audio"
+        one for one in service.collectors_list() if one["asks"] and one["id"] not in ("audio", "photos", "video")
     ]
     asked = service.import_ask("audio", str(audio_vaults / "Songs"))
     assert asked["options_schema"]["properties"]["name"]["default"] == "Songs"
