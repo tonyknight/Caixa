@@ -3,14 +3,14 @@
 :root {
   --page: #eceff4; --panel: #e5e9f0; --card: #ffffff; --line: #d3dae6; --text: #2e3440;
   --quiet: #4c566a; --link: #426189; --accent: #5474a0; --on-accent: #ffffff; --blank: #d8dee9;
-  --warm: #964b25; --label: #fa9237; --over: rgba(94, 129, 172, .1); --shade: rgba(46, 52, 64, .16); --much: 48%;
+  --warm: #964b25; --label: #a34c00; --over: rgba(94, 129, 172, .1); --shade: rgba(46, 52, 64, .16); --much: 48%;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #2e3440; --panel: #292e39; --card: #3b4252; --line: #434c5e; --text: #eceff4;
     --quiet: #b4bfd1; --link: #88c0d0; --accent: #88c0d0; --on-accent: #2e3440; --blank: #434c5e;
-    --warm: #e8b394; --over: rgba(136, 192, 208, .1); --shade: rgba(0, 0, 0, .35); --much: 30%;
+    --warm: #e8b394; --label: #fa9237; --over: rgba(136, 192, 208, .1); --shade: rgba(0, 0, 0, .35); --much: 30%;
   }
 }
 * { box-sizing: border-box; }

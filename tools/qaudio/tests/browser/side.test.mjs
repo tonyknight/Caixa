@@ -52,9 +52,20 @@ test("every way in says how many there are, as its page does", async () => {
   assert.deepEqual(page.complaints, []);
 });
 
+/** How much two colours differ, as WCAG counts it: text needs 4.5. */
+function contrast(...colours) {
+  const [a, b] = colours.map((colour) => {
+    const [r, g, b] = colour.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  });
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
 test("the numbers are orange and bold, with nothing behind them, by day and by night", async () => {
-  for (const colorScheme of ["light", "dark"]) {
+  for (const [colorScheme, orange] of [["light", [163, 76, 0]], ["dark", [250, 146, 55]]]) { // (a darker one by day, to be read on what is light)
     const page = await made.open("#vault=Music&view=albums", { colorScheme });
+    const panel = await page.locator(".side").evaluate((one) => getComputedStyle(one).backgroundColor.match(/\d+/g).map(Number));
+    assert.ok(contrast(orange, panel) >= 4.5, `${colorScheme}: ${contrast(orange, panel)}`);
     const looks = await page.locator(".side .many:visible").evaluateAll((all) => all.map((one) => {
       const { color, backgroundColor, fontWeight } = getComputedStyle(one);
       return { chosen: Boolean(one.closest("[aria-current]")), color, name: getComputedStyle(one.previousElementSibling).color, backgroundColor, bold: fontWeight >= 700 };
@@ -62,7 +73,7 @@ test("the numbers are orange and bold, with nothing behind them, by day and by n
     assert.ok(looks.length > 5 && looks.filter(({ chosen }) => chosen).length === 1);
     for (const one of looks) {
       assert.deepEqual([one.backgroundColor, one.bold], ["rgba(0, 0, 0, 0)", true]);
-      assert.equal(one.color, one.chosen ? one.name : "rgb(250, 146, 55)"); // (orange cannot be read on the blue of what is chosen)
+      assert.equal(one.color, one.chosen ? one.name : `rgb(${orange.join(", ")})`); // (orange cannot be read on the blue of what is chosen)
     }
   }
 });
