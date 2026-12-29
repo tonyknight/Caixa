@@ -735,7 +735,7 @@ def _failed(found: Any) -> list[str]:
         return []
     said = listing([f"{one.source.name} ({one.reason})" for one in failed])
     return [
-        f"{plural(len(failed), 'file', 'files')} could not be read and stay where they are: {said}"
+        f"{plural(len(failed), 'file could not be read and stays where it is', 'files could not be read and stay where they are')}: {said}"
     ]
 
 

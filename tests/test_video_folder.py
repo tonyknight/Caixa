@@ -59,8 +59,8 @@ def test_home_videos_are_filed_by_year_under_their_own_names(box: Box, video_fam
     assert said.about[4].startswith("They take ") and (said.first, said.last) == ("1994", "2023")
     warned = "\n".join(said.warnings)
     assert "3 have no date: in the folder Undated, until they have one." in warned
-    assert "1 gets a number behind the name" in warned and "Live Photo" not in warned
-    assert "stays where it is: part of the photo" in warned
+    assert "1 gets a number behind the name" in warned
+    assert "stays where it is: the clip of a Live Photo, which stays with its photo" in warned
     told: list[Progress] = []
     result = Video().run(box, video_family.home, options, told.append)
     [home] = video.vaults(box)

@@ -116,7 +116,12 @@ class Video(VaultImporter):
         return notes
 
     def _reasons(self, found: Any) -> dict[str, int]:
-        return {reason: len(them) for reason, them in found.reasons.items() if reason not in self.known}  # fmt: skip
+        words = {"part of the photo": "the clip of a Live Photo, which stays with its photo"}
+        return {
+            words.get(reason, reason): len(them)
+            for reason, them in found.reasons.items()
+            if reason not in self.known
+        }
 
     def came_whole(self, root: Path, workers: Optional[int], steps: VaultSteps) -> list[str]:
         return self.prepare(root, workers, steps)  # (at once done, when it has all of its pictures)
