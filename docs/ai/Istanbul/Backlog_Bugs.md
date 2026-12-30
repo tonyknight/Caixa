@@ -122,36 +122,36 @@ The same fault as Phase1QAudio-b5, in tools/qfoto/src/qfoto/index.py (_write_pag
 
 ## QVideo-b1: qaudio: the queue is too narrow on a telephone
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-29, QVideo
-- **Fixed by:**
+- **Fixed by:** QVideo, ticket 20261230-01-qaudio-the-queue-is-too-narrow-on-a-telephone
 
 Found while the same panel was made for qvideo. Below 760 pixels qaudio's queue should fill the screen; it is only as wide as its text (84 of 360 pixels in Chromium), because justify-self: end from the rule for 999 pixels still applies to it. In tools/qaudio/src/qaudio/page/page.css add justify-self: stretch to .coming in the rule for 760 pixels, as qvideo has it.
 
 ## QVideo-b2: qaudio: a picture or a text of someone without a folder loses the part of the name before a slash
 
-- **Status:** open
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-29, QVideo
-- **Fixed by:**
+- **Fixed by:** QVideo, ticket 20261230-02-qaudio-a-picture-or-a-text-of-someone-without-a
 
 For an artist called One/Two that has no folder of its own (a guest, or a vault used in place), qaudio writes .qaudio/about/Two.jpg and Two.md. It is found again, but another artist called Two would take the same names. Cause: describe.py uses naming.file(name) without naming.inside(name).
 
 ## QVideo-b3: The import command says nothing of looking up, and running an import again waits for it
 
-- **Status:** open
+- **Status:** scheduled
 - **Severity:** low
 - **Found:** 2026-12-29, QVideo
-- **Fixed by:**
+- **Fixed by:** QVideo, ticket 20261230-03-the-import-command-says-nothing-of-looking-up-and
 
 caixa import audio (and video) with a plain folder starts looking up artists and ends at once. The look-up is then marked as interrupted, and goes on when the box is opened in Caixa's window, but the command does not say so. Running the same import again (caixa jobs, again) waits until everyone is looked up, which can take hours, and says so. Both should do the same: say that it goes on in the window, or wait. Found in 20261229-28.
 
 ## QVideo-b4: qfoto files a video whose camera clock was never set under 1904
 
-- **Status:** open
+- **Status:** scheduled
 - **Severity:** low
 - **Found:** 2026-12-29, QVideo
-- **Fixed by:**
+- **Fixed by:** QVideo, ticket 20261230-04-qfoto-files-a-video-whose-camera-clock-was-never
 
 The date in such a video (QuickTime CreateDate) is zero, and exiftool gives it as 1 January 1904. qfoto takes that as the date: the video goes to 1904/1 - January and is named (1904-01-01) 00-00-00, where Undated would be right. qvideo does not believe a camera date before 1970; the same check in tools/qfoto/src/qfoto/metadata.py would do. Videos that are filed so already would need a scan that reads them again. When such a video moves to the home videos it takes that name, and so that date, with it.

@@ -135,3 +135,10 @@ test("the queue and the place in the song are there the next time, and nothing p
   await page.waitForFunction(() => qaudio.page.player.playing && qaudio.page.player.time > 7.1);
   assert.deepEqual(page.complaints, []);
 });
+
+test("on a telephone it fills the screen", async () => {
+  const page = await begin();
+  await page.setViewportSize({ width: 360, height: 740 });
+  assert.deepEqual(await page.locator(".coming").evaluate((one) => (({ x, y, width, height }) => [x, y, width, height])(one.getBoundingClientRect())), [0, 0, 360, 740]);
+  assert.deepEqual(page.complaints, []);
+});

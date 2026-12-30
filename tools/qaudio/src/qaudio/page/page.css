@@ -439,7 +439,7 @@ a.when:hover { color: var(--link); text-decoration: underline; }
 }
 @media (max-width: 760px) {
   .page { grid-template: "bar bar" auto "side side" auto "middle letters" minmax(0, 1fr) "player player" auto / minmax(0, 1fr) auto; }
-  .coming { position: fixed; inset: 0; width: auto; z-index: 10; }
+  .coming { position: fixed; inset: 0; width: auto; justify-self: stretch; z-index: 10; }
   .bar { padding: .5rem .6rem .2rem; background: var(--panel); }
   .columns, .three { display: none; }
   .jumps { padding: .2rem 0; }
