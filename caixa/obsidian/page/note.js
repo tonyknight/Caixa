@@ -10,6 +10,8 @@
   /** A link to a place that a note has, or what stands in place of it. `words`: what it says. */
   const way = (vault, lead, ...words) => {
     if (lead[0] === FILE) return h("span", { class: "absent" }, ...words, " (not in the box)");
+    const person = lead[0] === UNWRITTEN && vault.person(lead[1]);
+    if (person) return h("a", { class: "person", href: person.href, title: `The page of ${person.name} in the box` }, ...words);
     if (lead[0] === UNWRITTEN) return h("span", { class: "unwritten", title: "This note was never written" }, ...words);
     return h("a", { class: "to", href: vault.address(lead[0], lead[1]) }, ...words);
   };
@@ -109,7 +111,7 @@
 
     /** The note as it is shown. */
     async make(vault, number, note) {
-      const title = vault.title(number), folder = vault.folder(number), written = vault.written[number];
+      const title = vault.title(number), folder = vault.folder(number), written = vault.written[number], person = vault.person(title);
       const content = text(note);
       dress(vault, number, note, content);
       const first = content.firstElementChild;
@@ -124,6 +126,7 @@
           note.on && h("a", { href: vault.address(number) }, "As it is now"),
           !note.on && written && h("span", { title: vault.weak.has(number) ? "The date of its file" : null }, `${reader.day(written)}${note.time ? `, ${note.time}` : ""}`),
           vault.gone.has(number) && h("span", { class: "gone" }, "no longer in the vault"),
+          person && h("a", { class: "person", href: person.href }, `The page of ${person.name}`),
           ...note.tags.map((tag) => h("a", { class: "tag", href: reader.find.address(vault, "tag", tag) }, `#${tag}`)),
         ].filter(Boolean)),
         content);

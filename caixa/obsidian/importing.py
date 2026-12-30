@@ -32,7 +32,7 @@ from caixa.parallel import in_parallel
 from caixa.vaults.names import gone as no_such
 from caixa.vaults.names import wrong
 
-from . import FOLDER, README, dates, git, reader, store, vault
+from . import FOLDER, README, dates, git, people, reader, store, vault
 from .dates import When
 from .files import Mirror, Outcome, free_name, sha256, write_text
 from .links import address, folded
@@ -460,6 +460,7 @@ class Brought:
     files: Outcome
     lost: list[str] = field(default_factory=list)  # neither in the vault nor in the box any more
     history: Optional[str] = None  # where the box's repository is now that somebody had worked in
+    people: bool = False  # the notes about some identity are others than before
 
 
 def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
@@ -503,6 +504,7 @@ def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
     now = datetime.now(timezone.utc).isoformat()
     keep = [_kept(found, one) for one in came] + [_staying(found, one, now) for one in rest.notes]
     with box.master() as master:
+        about = people.shown(master)
         number = master.start_import(COLLECTOR, found.source)
         kind = "folder" if found.last is None else "repository"
         row = found.row or store.add_vault(master, found.name, kind, str(found.source), number)
@@ -511,6 +513,10 @@ def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
         if last:
             row = replace(row, branch=last[0], source_commit=last[1], commit=last[2])
         row = store.update_vault(master, row, number)
+        people.link(master)
+        others = people.shown(master) != about
+        if others:
+            box.add_pending("pages")  # (whatever happens from here on, the pages of identities are known to be behind)
         master.finish_import(number, stored.inserted, stored.updated, stored.unchanged, stored.linked)
         master.commit()
     journal.done()
@@ -519,7 +525,7 @@ def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
     draw_page(box)
     readme.tell(box, FOLDER, README)
     shutil.rmtree(part, ignore_errors=True)
-    return Brought(row, stored, files, lost, aside)
+    return Brought(row, stored, files, lost, aside, others)
 
 
 def _texts(found: Look) -> Optional[Callable[[str], bytes]]:

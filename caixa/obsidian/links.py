@@ -20,6 +20,11 @@ def address(path: str) -> str:
     return path[:-3] if path[-3:].lower() == ".md" else path
 
 
+def last(target: str) -> str:
+    """The name of the note that a link means, without the folders."""
+    return address(target.rstrip("/").rsplit("/", 1)[-1])
+
+
 def is_file(target: str) -> bool:
     """Whether a link that leads to no note is one to a file."""
     name = target.rsplit("/", 1)[-1]

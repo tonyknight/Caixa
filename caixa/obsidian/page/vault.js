@@ -21,6 +21,12 @@ reader.Vault = class {
     return this.notes[number].slice(this.notes[number].lastIndexOf("/") + 1);
   }
 
+  /** Whose name this is: what they are called, and the address of their page in the box. */
+  person(name) {
+    const people = reader.people[this.key] ?? {};
+    return Object.hasOwn(people, name) ? { name: people[name][0], href: people[name][1] } : null;
+  }
+
   /** The folder it is in, and "" for the top. */
   folder(number) {
     return this.notes[number].slice(0, Math.max(0, this.notes[number].lastIndexOf("/")));

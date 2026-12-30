@@ -66,7 +66,7 @@ def found(box: Box) -> list[dict[str, Any]]:
     return [
         {
             "n": one.title, "k": store.KIND, "h": _PAGE + store.page(one.vault, one.path), "a": json.loads(one.aliases),
-            "s": " · ".join(filter(None, (one.vault, one.path.rpartition("/")[0], one.day, "deleted in the vault" if one.gone else ""))),
+            "s": " · ".join(filter(None, (one.vault, one.path.rpartition("/")[0], one.day, store.DELETED if one.gone else ""))),
         }
         for one in notes
     ]  # fmt: skip

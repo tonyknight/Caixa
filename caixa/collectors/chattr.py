@@ -48,6 +48,7 @@ from caixa.collectors.options import defaults
 from caixa.documents.people import person_links
 from caixa.dashboard import overview
 from caixa.documents.view import index_links
+from caixa.obsidian import people as people_in_notes
 from caixa.vaults.kinds import there as vaults_there
 
 #: Importers put the files they extract in a working folder inside `.caixa/` (one per kind).
@@ -714,6 +715,7 @@ class _Chattr:
         from caixa.documents.people import link_documents
 
         link_documents(box, announce=False)  # (what the pages say of documents is up to date first)
+        people_in_notes.link_notes(box)
         before = self._page_files(box)
         incoming = box.caixa_dir / INCOMING
 

@@ -3,7 +3,7 @@
 Until round two, an author named in one of the owner's organized file names became a new identity at
 once, with no category, as a business. Nobody decided that. `automatic` finds those that are
 untouched since: not the owner, no category or subcategory, no names or addresses of their own, no
-messages or mail (only links to documents as their author), and nothing the owner decided about them
+messages or mail (only links to documents as their author, and notes that link to that name), and nothing the owner decided about them
 (no found name of another source matched to them). `send_back` forgets them, so their authors wait
 as found names again, with their documents, to be matched to the identities that exist.
 """
@@ -28,7 +28,7 @@ def automatic(master: Master) -> list[dict[str, Any]]:
         "AND NOT EXISTS (SELECT 1 FROM aliases a WHERE a.person_id = p.id) "
         "AND EXISTS (SELECT 1 FROM authors a WHERE a.person_id = p.id) "
         "AND NOT EXISTS (SELECT 1 FROM item_people ip JOIN items i ON i.id = ip.item_id "
-        " WHERE ip.person_id = p.id AND i.type <> 'document') "
+        " WHERE ip.person_id = p.id AND i.type NOT IN ('document', 'note')) "
         "AND NOT EXISTS (SELECT 1 FROM found_names f WHERE f.person_id = p.id AND f.source <> 'author') "
         "AND NOT EXISTS (SELECT 1 FROM mail_threads m WHERE m.home_person_id = p.id) "
         "ORDER BY p.name COLLATE NOCASE"

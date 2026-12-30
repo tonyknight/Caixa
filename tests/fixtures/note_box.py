@@ -61,8 +61,8 @@ def tree(made: Repository, commit: str = "HEAD") -> dict[str, str]:
     return git.Repository(made.at).notes(commit)[0]
 
 
-def _whole(where: Path) -> None:
-    """A box with two vaults and a chat, and all its pages."""
+def _whole(where: Path, *known: str) -> None:
+    """A box with two vaults and a chat, and all its pages. `known`: identities that it has besides."""
     sys.path.insert(0, "tools/chattr/tests")
     from fixtures import build_all, family
 
@@ -70,6 +70,10 @@ def _whole(where: Path) -> None:
 
     service = Service(roots=[where])
     service.box_create(str(where / "box"), name="Maria's box", owner=family.OWNER.name)
+    with service._require_box().master() as master:
+        for name in known:
+            master.add_person(name)
+        master.commit()
     chat = build_all(where / "from" / "family").paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt"
     vaults = [repository(where / "from" / "My Vault").at, large(where / "from" / "Large", 400)]
     for collector, source in [("whatsapp", chat), *(("obsidian", vault) for vault in vaults)]:
@@ -78,10 +82,10 @@ def _whole(where: Path) -> None:
     service.close()
 
 
-# For the tests in a browser. `python note_box.py <where>`: a box with a vault that is a repository; `… whole`: see `_whole`.
+# For the tests in a browser. `python note_box.py <where>`: a box with a vault that is a repository; `… whole` and names: see `_whole`.
 if __name__ == "__main__":
     where = Path(sys.argv[1])
-    if sys.argv[2:] == ["whole"]:
-        _whole(where)
+    if sys.argv[2:3] == ["whole"]:
+        _whole(where, *sys.argv[3:])
     else:
         bring(Box.create(where / "box", "Maria's box"), repository(where / "from" / "My Vault").at)

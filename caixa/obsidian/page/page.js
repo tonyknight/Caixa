@@ -88,5 +88,9 @@
   addEventListener("popstate", (event) => { clearTimeout(kept); safely(event.state?.y); });
 
   document.querySelector(".page").hidden = false;
-  reader.ready = reader.load("vaults").then((all) => { reader.all = all; return safely(history.state?.y); });
+  reader.ready = Promise.all([reader.load("vaults"), reader.load("people").catch(() => ({}))]).then(([all, people]) => {
+    reader.all = all;
+    reader.people = people;
+    return safely(history.state?.y);
+  });
 }

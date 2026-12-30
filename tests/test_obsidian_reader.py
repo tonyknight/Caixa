@@ -125,7 +125,7 @@ def test_only_what_changed_is_written_and_what_is_left_over_goes(tmp_path: Path,
     (root / ".reader/data/v1/3.js").unlink()
     assert not reader.whole(root, "v1")
     write_page(root, [Vault("v2", "Other", {})])
-    assert [one.name for one in (root / ".reader/data").iterdir()] == ["vaults.js"]
+    assert sorted(one.name for one in (root / ".reader/data").iterdir()) == ["people.js", "vaults.js"]
 
 
 def test_several_processes_take_notes_as_one_does(tmp_path: Path) -> None:

@@ -23,10 +23,10 @@ from caixa.master import Master
 
 from . import FOLDER
 from .dates import USUAL, When
-from .links import Places, address, folded, is_file
+from .links import Places, address, folded, is_file, last
 
 if TYPE_CHECKING:
-    from .reading import Note
+    from .reading import Link, Note
 
 COLLECTOR, SERVICE, KIND = "obsidian", "Obsidian", "note"
 
@@ -155,15 +155,23 @@ class Titled(NamedTuple):
     gone: bool
 
 
+#: What `titled` reads, and from where.
+TITLED = (
+    f"v.name, n.path, n.title, n.aliases, CASE WHEN n.written_by = 'file' THEN '' ELSE {_KNOWN} END, n.gone_at IS NOT NULL "
+    "FROM notes n JOIN items i ON i.id = n.item_id JOIN note_vaults v ON v.id = n.vault_id"
+)
+#: What is said of a note that is no longer in its vault.
+DELETED = "deleted in the vault"
+
+
+def titled(row: Sequence[Any]) -> Titled:
+    vault, path, title, aliases, day, gone = row
+    return Titled(str(vault), str(path), str(title), str(aliases), str(day or ""), bool(gone))
+
+
 def titles(master: Master) -> list[Titled]:
     """All notes of all vaults."""
-    rows = master.connection.execute(
-        f"SELECT v.name, n.path, n.title, n.aliases, CASE WHEN n.written_by = 'file' THEN '' ELSE {_KNOWN} END, n.gone_at IS NOT NULL "
-        "FROM notes n JOIN items i ON i.id = n.item_id JOIN note_vaults v ON v.id = n.vault_id ORDER BY v.name, n.path"
-    )
-    return [
-        Titled(str(v), str(path), str(title), str(names), str(day or ""), bool(gone)) for v, path, title, names, day, gone in rows
-    ]
+    return [titled(row) for row in master.connection.execute(f"SELECT {TITLED} ORDER BY v.name, n.path")]
 
 
 def titles_of(master: Master, items: Sequence[str]) -> dict[str, str]:
@@ -394,11 +402,17 @@ def _connect(
     return anew
 
 
-def _link(note: Note, number: int, item: str, places: Places, item_of: dict[str, str]) -> tuple[Any, ...]:
-    link = note.links[number]
+def leads(note: Note, link: Link, places: Places) -> tuple[Optional[str], bool, Optional[str]]:
+    """Where a link of a note leads: the note, if it was written; whether to a file that is no note; and the name of the note, written
+    or not, as names are compared, unless it is this one."""
     path = places.find(link.target, note.path)
     file = path is None and is_file(link.target)
-    name = None if file or path == note.path else fold(address((path or link.target).rstrip("/").rsplit("/", 1)[-1])) or None
+    return path, file, None if file or path == note.path else fold(last(path or link.target)) or None
+
+
+def _link(note: Note, number: int, item: str, places: Places, item_of: dict[str, str]) -> tuple[Any, ...]:
+    link = note.links[number]
+    path, file, name = leads(note, link, places)
     return (
         item, number, _text(link.target), _text(link.place), item_of[path] if path else None, name and _text(name), int(file), int(link.embed),
         _text(link.shown), _text(link.around), link.property and _text(link.property),

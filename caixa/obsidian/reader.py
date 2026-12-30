@@ -6,6 +6,7 @@ JSON to the page:
     index.html              the page, for all vaults
     .reader/app/            its scripts and its look
     .reader/data/vaults.js  the vaults
+    .reader/data/people.js  which names are those of somebody that the box has a page of (`caixa.obsidian.people`)
     .reader/data/v1/index.js     of one vault: what lists and links need of every note
     .reader/data/v1/0.js …       the notes themselves, in pieces of about half a megabyte, each with where its links lead and
                                  which notes link to it
@@ -27,12 +28,12 @@ from datetime import datetime
 from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
 from . import links
 from .dates import USUAL, When, daily
 from .files import write_bytes, write_text
-from .links import Places, address, folded, is_file
+from .links import Places, address, folded, is_file, last
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
@@ -131,10 +132,11 @@ def hash_of(text: str) -> str:
 def lead(
     target: str, place: str, source: Note, places: Places, note_of: Callable[[int], Note], number: dict[str, int]
 ) -> tuple[int, str]:
-    """Where a link leads: a note's number, and the place in it that it is about, if it has it. `note_of`: the note of a number."""
+    """Where a link leads: a note's number, and the place in it that it is about, if it has it; or, of a note that was never written,
+    its name. `note_of`: the note of a number."""
     path = places.find(target, source.path)
     if path is None:
-        return (FILE if is_file(target) else UNWRITTEN), ""
+        return (FILE, "") if is_file(target) else (UNWRITTEN, last(target))
     to = number[path]
     if not place:
         return to, ""
@@ -265,6 +267,11 @@ def _files(folder: Traversable, inside: str = "") -> Iterator[tuple[str, Travers
             yield inside + one.name, one
 
 
+def write_people(root: Path, people: Mapping[str, Mapping[str, Sequence[str]]]) -> int:
+    """Which names in a vault are those of somebody that the box has a page of: `{vault: {name: [what they are called, the page]}}`."""
+    return write_text(root / FOLDER / "data" / "people.js", call("people", people))
+
+
 def write_page(root: Path, vaults: Sequence[Vault], box: Optional[str] = None) -> int:
     """The page itself, its scripts, and the list of vaults. `box`: the name of the box around it, to whose page it leads back.
     What was there of vaults that are none of these goes."""
@@ -278,6 +285,8 @@ def write_page(root: Path, vaults: Sequence[Vault], box: Optional[str] = None) -
         old.unlink()
     said = {"box": box, "vaults": [{"key": one.key, "name": one.name, **one.about} for one in vaults]}
     written += write_text(root / FOLDER / "data" / "vaults.js", call("vaults", said))
+    if not (root / FOLDER / "data" / "people.js").is_file():
+        written += write_people(root, {})
     for folder in (root / FOLDER / "data").iterdir():
         if folder.is_dir() and folder.name not in {one.key for one in vaults}:
             shutil.rmtree(folder)

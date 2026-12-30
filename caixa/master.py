@@ -16,6 +16,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Iterable, Optional, Union
 
+from caixa.identities import fold
 from caixa.schema import CURRENT_VERSION, MIN_READ_VERSION, apply_migrations, current_version
 
 PathLike = Union[str, Path]
@@ -393,7 +394,23 @@ class Master:
             raise ValueError(
                 f"Someone named '{clean}' is already in the box; merge the two people instead."
             )
+        self._keep_name_of_notes(person_id)
         self._db.execute("UPDATE people SET name = ? WHERE id = ?", (clean, person_id))
+
+    def _keep_name_of_notes(self, person_id: int) -> None:
+        """Whoever is about to be called otherwise, or to become one with another, keeps the name that notes link to
+        (Istanbul/Obsidian, D34): what is written in the notes does not change with it."""
+        name = str(self._db.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()[0])
+        about = self._db.execute(
+            "SELECT n.title, l.name FROM item_people ip JOIN notes n ON n.item_id = ip.item_id "
+            "LEFT JOIN note_links l ON l.item_id = n.item_id WHERE ip.person_id = ?",
+            (person_id,),
+        )
+        if any(fold(name) in (fold(str(title)), linked) for title, linked in about):
+            try:
+                self.add_alias(person_id, name, "name", service="Obsidian")
+            except ValueError:  # another has it already
+                pass
 
     def faces(self) -> dict[int, Optional[tuple[str, str]]]:
         """The faces the owner chose: `{person: (the photo's mark, the name it has there)}`, or None where
@@ -442,6 +459,7 @@ class Master:
                 (source_id,),
             )
         ]
+        self._keep_name_of_notes(source_id)
         self._db.execute(
             "UPDATE aliases SET person_id = ? WHERE person_id = ?", (target_id, source_id)
         )

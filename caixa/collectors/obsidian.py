@@ -11,7 +11,7 @@ from caixa.box import Box
 from caixa.collectors.base import Asked, CollectorInfo, Preview, Progress, RunResult
 from caixa.collectors.inputs import InputError
 from caixa.collectors.photos import size
-from caixa.obsidian import FOLDER, git, importing, links, vault
+from caixa.obsidian import FOLDER, git, importing, links, people, vault
 from caixa.obsidian.importing import IN, NEW, Look, Same, quiet
 from caixa.parallel import MOST_WORKERS, USUAL_WORKERS
 from caixa.vaults.names import plural
@@ -104,7 +104,9 @@ class Obsidian:
         requirements.check("import notes")
         found = importing.look(box, source, options, _workers(box, options), progress or quiet)
         said = Preview(
-            items=len(found.took.notes), about=[*_about(found), *_stays_out(found)], warnings=[*_unread(found), *_waiting(found)]
+            items=len(found.took.notes),
+            about=[*_about(found, box), *_stays_out(found)],
+            warnings=[*_unread(found), *_waiting(found)],
         )
         days = sorted(when.moment.date().isoformat() for when, by in map(found.written, found.took.notes) if by != "file")
         if days:
@@ -129,7 +131,7 @@ class Obsidian:
         said = RunResult(
             inserted=done.stored.inserted, updated=done.stored.updated, unchanged=done.stored.unchanged + done.stored.linked
         )
-        said.pages = len(done.stored.ids)
+        said.pages, said.waiting = len(done.stored.ids), int(done.people)
         said.warnings = [*_unread(found), *_waiting(found)]
         if done.history:
             said.warnings.append(
@@ -188,7 +190,7 @@ def _waiting(found: Union[Look, Same]) -> list[str]:
     ]
 
 
-def _about(found: Look) -> list[str]:
+def _about(found: Look, box: Optional[Box]) -> list[str]:
     """What the vault is, and what of it is new to the box, in sentences."""
     said = [
         f"{found.source.name}: {_what(found.source)} with {plural(len(found.took.notes), 'note', 'notes')}.",
@@ -200,6 +202,8 @@ def _about(found: Look) -> list[str]:
         said.append(
             f"{plural(len(found.history.commits), 'commit', 'commits')} touched a note. They come too, as the history of the notes."
         )
+    if who := people.named(box, (one.note for one in found.took.notes)):
+        said.append(f"Notes are about {plural(len(who), 'identity', 'identities')} of the box: {vault.names(who)}.")
     if found.row is None:
         said.append(f"It becomes the vault {found.name} of the box.")
     else:

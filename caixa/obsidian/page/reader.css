@@ -131,7 +131,7 @@ a.tag:hover, .content [data-tag]:hover { text-decoration: underline; }
 .content li { margin: .15rem 0; }
 .content li::marker { color: var(--quiet); }
 .content a { text-decoration-thickness: 1px; text-underline-offset: .18em; }
-.content a.to { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+.content a.to, a.person { text-decoration-thickness: 1px; text-underline-offset: .18em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 .content a.out::after { content: "\2197"; content: "\2197" / ""; margin-left: .15em; font-size: .75em; color: var(--quiet); }
 .content .unwritten { color: var(--quiet); border-bottom: 1px dashed var(--quiet); cursor: help; }
 .content .absent { color: var(--quiet); font-style: italic; }

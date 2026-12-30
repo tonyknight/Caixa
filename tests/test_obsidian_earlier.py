@@ -57,7 +57,7 @@ def test_the_days_on_which_a_note_changed_and_what_it_said(box: Box, made: Repos
     assert first["links"] == [("Lake", "")] and first["called"] == "Boat"
     second = earlier.on(box, "Boats", "Things/Boat", "2020-05-02")  # (the last of that day)
     assert "Blue" in second["html"]
-    assert second["links"] == [("Lake", "h0"), (-1, "")]  # (the dock is no more)
+    assert second["links"] == [("Lake", "h0"), (-1, "Dock")]  # (the dock is no more)
     assert files(box.root) == before
 
 

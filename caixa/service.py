@@ -58,6 +58,7 @@ from caixa.mail import records as mail_records
 from caixa.mail import senders as mail_senders
 from caixa.mail import write as mail_write
 from caixa.identities.names import MEDIA, VIDEOS
+from caixa.obsidian import people as people_in_notes
 from caixa.photos import people as people_in_photos
 from caixa.state import State
 from caixa.vaults import artists
@@ -1370,9 +1371,10 @@ class Service:
         return result
 
     def _media_follow(self, box: Box) -> None:
-        """The photos and the home videos show who is who in the box."""
+        """The photos and the home videos show who is who in the box, and the notes lead to them."""
         people_in_photos.follow(box)
         people_in_videos.follow(box)
+        people_in_notes.follow(box)
 
     @contextlib.contextmanager
     def _vaults_to_itself(
@@ -1625,6 +1627,7 @@ class Service:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
+            waits = int(result.pop("waiting"))
             if result.get("originals_removed"):
                 again = " To start again, use Remove the PDFs in Settings." if job["collector"] == "pdf" else ""
                 undo.forbid(
@@ -1654,7 +1657,7 @@ class Service:
                 if job["collector"] == "video" and result.get("inserted"):
                     result["warnings"] = [*result.get("warnings", []), *people_in_videos.waiting(box)]
                 if job["collector"] == "obsidian":
-                    self._index_follows_notes(box, progress)
+                    self._index_follows_notes(box, progress, waits)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1770,10 +1773,13 @@ class Service:
             box.take_pending(waiting)
             people_in_videos.follow(box, patient=True)  # (their pages are there now, to be led to)
 
-    def _index_follows_notes(self, box: Box, progress: Callable[[Progress], None]) -> None:
-        """After an import of notes, the box's index leads to each vault, says how many notes it has, and finds them."""
+    def _index_follows_notes(self, box: Box, progress: Callable[[Progress], None], waits: int) -> None:
+        """After an import of notes, the box's index leads to each vault, says how many notes it has, and finds them. The pages of
+        identities are drawn when the notes about one are others than before (`waits`), or other changes to people wait."""
+        scope = "pages" if box.pending()["scope"] == "pages" else "index"
         for aware in self._people_aware():
-            aware.refresh(box, progress, "index")
+            aware.refresh(box, progress, scope)
+        box.take_pending({"changes": waits})  # (those that waited before it began are taken when it has ended)
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
