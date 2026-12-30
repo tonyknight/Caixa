@@ -7,7 +7,9 @@ changed, but for one thing: a photo in `Undated` that has gained a date is filed
 
 from __future__ import annotations
 
+import csv
 import os
+import re
 import shutil
 import unicodedata
 from collections import defaultdict
@@ -23,7 +25,7 @@ from qfoto.exiftool import Exiftool, find
 from qfoto.intake import NO_VIDEOS, hash_of
 from qfoto.kinds import RAW, Kind, kind_of
 from qfoto.library import Library
-from qfoto.log import Log, came_as
+from qfoto.log import Log
 from qfoto.metadata import VERSION, Reading, Tags
 from qfoto.parallel import Workers
 from qfoto.source import PACKAGES, PAIRED, no_kind, package
@@ -527,7 +529,7 @@ class Scan:
             here = (self.root / path).is_file() and path.rpartition("/")[0] == naming.folder(before, self.config, kind)  # fmt: skip
             if here and before is not None and date != before.text:
                 there.append((photo_id, path, kind, original))
-        names = came_as(self.library.logs, {path for _, path, _, _ in there})
+        names = _came_as(self.library.logs, {path for _, path, _, _ in there})
         for photo_id, path, kind, original in there:
             try:
                 self._file(photo_id, path, kind, original, names.get(path, ""))
@@ -596,6 +598,20 @@ class _Folder:
     files: list[_File] = field(default_factory=list)
     left: list[tuple[str, str]] = field(default_factory=list)
     error: str = ""
+
+
+def _came_as(logs: Path, places: Collection[str]) -> dict[str, str]:
+    """The names that files had when they were brought to these places in the library, as far as the logs are there."""
+    names: dict[str, str] = {}
+    for path in sorted(logs.glob("*.csv")) if places else ():
+        try:
+            with path.open(encoding="utf-8", newline="") as file:
+                for line in csv.DictReader(file):
+                    if line.get("outcome") == "transferred" and line.get("destination") in places:
+                        names[line["destination"]] = re.split(r"[/\\]", line["source"])[-1]
+        except (OSError, ValueError, csv.Error):
+            continue  # (someone has been at it)
+    return names
 
 
 def _some(tasks: Iterable[_Task]) -> Iterator[list[_Task]]:

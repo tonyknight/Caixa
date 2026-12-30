@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import csv
-import re
 from datetime import datetime
 from pathlib import Path
-from typing import IO, Any, Collection
+from typing import IO, Any
 
 COLUMNS = ("timestamp", "source", "action", "destination", "renamed", "outcome", "reason", "sha256")
 
@@ -45,17 +44,3 @@ class Log:
     def close(self) -> None:
         if self._file is not None:
             self._file.close()
-
-
-def came_as(folder: Path, places: Collection[str]) -> dict[str, str]:
-    """The names that files had when they were brought to these places in the library, as far as the logs are there."""
-    names: dict[str, str] = {}
-    for path in sorted(folder.glob("*.csv")) if places else ():
-        try:
-            with path.open(encoding="utf-8", newline="") as file:
-                for line in csv.DictReader(file):
-                    if line.get("outcome") == "transferred" and line.get("destination") in places:
-                        names[line["destination"]] = re.split(r"[/\\]", line["source"])[-1]
-        except (OSError, ValueError, csv.Error):
-            continue  # (someone has been at it)
-    return names
