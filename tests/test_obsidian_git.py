@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import os
-import random
 import subprocess
 from pathlib import Path
-from typing import Any
 
 import pytest
 from note_box import commits, tree, with_dates
-from note_vaults import MARIA, NOTES, RUI, Repository, hostile, repository, write
+from note_vaults import NOTES, RUI, Repository, by_chance, hostile, repository, write
 
 from caixa.collectors.inputs import InputError
 from caixa.obsidian import git
@@ -271,59 +269,6 @@ def test_the_name_of_its_branch_is_the_boxs(tmp_path: Path) -> None:
 
 
 # --- histories made by chance ---
-
-
-def by_chance(at: Path, seed: int) -> Repository:
-    """Some 40 commits: notes and other files written, changed, renamed, removed, moved with their folders, on branches that are
-    merged, one side winning where they meet."""
-    chance, made, day = random.Random(seed), Repository.new(at), 0
-    names = [f"{folder}{name}" for folder in ("", "A/", "A/B/", "C/", ".hidden/") for name in ("x.md", "y.md", "z.MD", "p.jpg")]
-    made.commit("2020-01-01", "0", {"x.md": "x\n"})
-    branches = ["main"]
-    for number in range(1, 40):
-        day += 1
-        there = [
-            p.relative_to(at).as_posix()
-            for p in at.rglob("*")
-            if p.is_file() and not p.relative_to(at).as_posix().startswith(".git/")
-        ]
-        what = chance.random()
-        if what < 0.12 and len(branches) < 4:
-            branches.append(f"b{number}")
-            made.git("switch", "-q", "-c", branches[-1])
-        elif what < 0.3 and len(branches) > 1:
-            made.git("switch", "-q", chance.choice(branches))
-        elif what < 0.42 and len(branches) > 1:
-            here = made.git("branch", "--show-current")
-            other = chance.choice([one for one in branches if one != here])
-            how = chance.choice((["-X", "ours"], ["-X", "theirs"], ["-s", "ours"]))
-            env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}
-            for role in ("AUTHOR", "COMMITTER"):
-                env[f"GIT_{role}_NAME"], env[f"GIT_{role}_EMAIL"] = MARIA
-                env[f"GIT_{role}_DATE"] = f"{1577880000 + day * 86400} +0000"
-            done = subprocess.run(
-                ["git", "-C", str(at), "merge", "-q", "--no-ff", "-m", f"{number}", *how, other], env=env, capture_output=True
-            )
-            if done.returncode:
-                made.git("merge", "--abort")
-        else:
-            changes: dict[str, Any] = {}
-            for path in chance.sample(names, 2):
-                if not any(path.startswith(f"{one}/") or one.startswith(f"{path}/") for one in there):
-                    changes[path] = "".join(f"{chance.randrange(9)} {path}\n" for _ in range(chance.randrange(6)))
-            if there and chance.random() < 0.5:
-                old, new = chance.choice(there), chance.choice(names)
-                if new not in there and new not in changes and old not in changes:
-                    (at / new).parent.mkdir(parents=True, exist_ok=True)
-                    (at / old).rename(at / new)
-            elif there and chance.random() < 0.5 and (gone := chance.choice(there)) not in changes:
-                changes[gone] = None
-            write(at, {path: text for path, text in changes.items() if text is not None})
-            for path in [path for path, text in changes.items() if text is None]:
-                (at / path).unlink()
-            made.git("add", "-A")
-            made.git("commit", "-q", "--allow-empty", "-m", str(number), day=f"2020-{day // 28 + 1:02}-{day % 28 + 1:02}")
-    return made
 
 
 @pytest.mark.parametrize("seed", range(12))

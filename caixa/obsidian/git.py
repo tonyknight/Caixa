@@ -110,6 +110,11 @@ class Repository:
 
     # --- the last commit ---
 
+    def last(self, commit: str) -> str:
+        """The last commit up to this one that touched a note; "" when none did."""
+        said = self.run("rev-list", "-1", "--full-history", "--simplify-merges", commit, "--", *_NOTES)
+        return said.decode().strip()
+
     def head(self) -> str:
         return self.run("rev-parse", "--verify", "HEAD^{commit}").decode().strip()
 
@@ -186,6 +191,12 @@ def state(folder: Path) -> Optional[dict[str, str]]:
     except GitError:
         return None
     return {**refs, "HEAD": done.stdout.decode().strip()} if done.returncode == 0 else refs
+
+
+def ours(folder: Path) -> bool:
+    """Whether the box's repository has nothing but what Caixa put there."""
+    now = state(folder)
+    return now is not None and set(now.values()) <= {here for _name, here in which(folder)}
 
 
 def around(folder: Path) -> Optional[Path]:
@@ -633,6 +644,7 @@ __all__ = [
     "history",
     "installed",
     "of",
+    "ours",
     "state",
     "waiting",
     "which",

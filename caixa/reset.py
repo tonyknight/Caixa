@@ -40,6 +40,7 @@ from chattr.filing import playable_copy
 from caixa import owner as owner_file
 from caixa.box import Box
 from caixa.obsidian import undo as notes_undo
+from caixa.obsidian.git import GIT
 
 #: The folders Caixa writes into above `.caixa/` (made again after a reset).
 WRITTEN = ("People", "Groups", "Mail")
@@ -129,6 +130,13 @@ def _keep_names(box: Box) -> str | None:
         return next((p.name for p in master.people() if p.is_owner), None)
 
 
+def _named(left: Path) -> str:
+    """A repository that somebody worked in is one thing, not its thousand files."""
+    parts = left.parts
+    at = next((number for number, name in enumerate(parts[:-1]) if name.startswith(GIT)), None)
+    return "/".join(parts if at is None else parts[: at + 1])
+
+
 def reset_box(box: Box, forget_names: bool = False) -> Reset:
     """Take out everything imported into `box`; see the module text."""
     result = Reset()
@@ -142,7 +150,8 @@ def reset_box(box: Box, forget_names: bool = False) -> Reset:
         if not folder.is_dir():
             continue
         for left in sorted(p for p in folder.rglob("*") if p.is_file()):
-            result.left.append(left.relative_to(root).as_posix())
+            result.left.append(_named(left.relative_to(root)))
+        result.left = list(dict.fromkeys(result.left))
         for inner in sorted((p for p in folder.rglob("*") if p.is_dir()), reverse=True):
             if not any(inner.iterdir()):
                 inner.rmdir()

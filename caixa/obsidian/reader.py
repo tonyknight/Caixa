@@ -25,6 +25,7 @@ import shutil
 from dataclasses import dataclass
 from datetime import datetime
 from importlib import resources
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Optional, Sequence
 
@@ -37,6 +38,8 @@ if TYPE_CHECKING:
     from .reading import Note
 
 FOLDER = ".reader"
+#: Says of a vault's data what drew it, and which files it has.
+DRAWN = "drawn.txt"
 UNWRITTEN, FILE = -1, -2
 PIECE = 500_000  # characters of the notes in one
 
@@ -99,6 +102,7 @@ def write_vault(root: Path, vault: Vault, shown: Iterable[Shown]) -> int:
         + _json(index).encode()
     ).hexdigest()[:16]
     data = root / FOLDER / "data" / vault.key
+    out_of_date(root, vault.key)
     written = int(write_text(data / "index.js", call(f"{vault.key}/index", index)))
     for piece, first in enumerate(pieces):
         last = pieces[piece + 1] if piece + 1 < len(pieces) else len(notes)
@@ -108,6 +112,7 @@ def write_vault(root: Path, vault: Vault, shown: Iterable[Shown]) -> int:
     for old in data.glob("*.js"):
         if old.stem.isdigit() and int(old.stem) >= len(pieces):
             old.unlink()
+    write_text(data / DRAWN, "\n".join([made_by(), "index.js", *(f"{piece}.js" for piece in range(len(pieces)))]))
     return written
 
 
@@ -137,7 +142,6 @@ def _index(vault: Vault, notes: Sequence[Shown], pieces: list[int]) -> dict[str,
             tags.setdefault(folded(tag), (tag, []))[1].append(at)
     return {
         "name": vault.name,
-        "about": vault.about,
         "notes": [address(one.note.path) for one in notes],
         "aliases": {at: one.note.aliases for at, one in enumerate(notes) if one.note.aliases},
         "written": [_day(one.written) for one in notes],
@@ -181,6 +185,35 @@ def call(name: str, data: Any) -> str:
     said = json.dumps(_json(data), ensure_ascii=False)
     said = said.encode("utf-8", "replace").decode("utf-8")  # (half a character, from a name that is no text)
     return f"take({json.dumps(name)},{said});\n"
+
+
+def made_by() -> str:
+    """What draws the notes: these files of Caixa, and the packages that they use. When one is another, all is drawn anew."""
+    said = hashlib.sha256()
+    for file in sorted(resources.files("caixa.obsidian").iterdir(), key=lambda one: one.name):
+        if file.name.endswith(".py"):
+            said.update(file.read_bytes())
+    for package in ("markdown-it-py", "mdit-py-plugins", "nh3", "Pygments", "PyYAML"):
+        try:
+            said.update(f"{package} {version(package)}\n".encode())
+        except PackageNotFoundError:
+            continue
+    return said.hexdigest()
+
+
+def whole(root: Path, vault: str) -> bool:
+    """Whether a vault's data is all there, as Caixa would draw it now."""
+    data = root / FOLDER / "data" / vault
+    try:
+        by, names = (data / DRAWN).read_text("utf-8").split("\n", 1)
+    except (OSError, ValueError):
+        return False
+    return by == made_by() and set(names.split()) == {one.name for one in data.glob("*.js")}
+
+
+def out_of_date(root: Path, vault: str) -> None:
+    """Something is about to change: until the vault is drawn again, what is there is not to be taken for whole."""
+    (root / FOLDER / "data" / vault / DRAWN).unlink(missing_ok=True)
 
 
 def write_page(root: Path, vaults: Sequence[Vault], box: Optional[str] = None) -> int:

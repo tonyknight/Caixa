@@ -17,10 +17,10 @@ from typing import Callable, Optional
 from caixa.box import Box
 from caixa.parallel import USUAL_WORKERS
 
-from . import FOLDER, reader, store
+from . import FOLDER, git, reader, store
 from .files import Mirror, sha256, write_text
+from .git import GIT
 
-GIT = ".git"
 _AFTER = "after.json"
 
 
@@ -139,7 +139,7 @@ def written(box: Box) -> set[Path]:
                 file = root / row.name / one.path
                 if file.is_file() and not file.is_symlink() and sha256(file.read_bytes()) == one.sha256:
                     found.add(file)
-            if row.kind == "repository":
+            if row.commit is not None and git.ours(root / row.name):
                 found |= {p for p in (root / row.name / GIT).rglob("*") if p.is_file()}
     return found
 

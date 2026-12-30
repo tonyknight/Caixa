@@ -117,7 +117,9 @@ def test_a_folder_in_a_larger_repository_and_one_without_a_commit_are_plain(box:
         in Obsidian().preview(new.at, {}, box).about
     )
     bring(box, new.at)
-    assert files(box.root / "Obsidian" / "New") == {"a.md": b"a"} and {row[0] for row in rows(box, "SELECT kind FROM note_vaults")} == {"folder"}
+    assert files(box.root / "Obsidian" / "New") == {"a.md": b"a"} and {
+        row[0] for row in rows(box, "SELECT kind FROM note_vaults")
+    } == {"folder"}
 
 
 def test_a_repository_that_has_no_note_is_refused(box: Box, tmp_path: Path) -> None:

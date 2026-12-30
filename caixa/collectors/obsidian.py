@@ -4,7 +4,7 @@ The work is done in `caixa.obsidian.importing`; here is what a person is asked a
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Union
 
 from caixa import requirements, settings
 from caixa.box import Box
@@ -12,7 +12,7 @@ from caixa.collectors.base import Asked, CollectorInfo, Preview, Progress, RunRe
 from caixa.collectors.inputs import InputError
 from caixa.collectors.photos import size
 from caixa.obsidian import FOLDER, git, importing, links, vault
-from caixa.obsidian.importing import IN, NEW, Look, quiet
+from caixa.obsidian.importing import IN, NEW, Look, Same, quiet
 from caixa.parallel import MOST_WORKERS, USUAL_WORKERS
 from caixa.vaults.names import plural
 
@@ -119,6 +119,9 @@ class Obsidian:
     def run(self, box: Box, source: Path, options: Mapping[str, Any], progress: Callable[[Progress], None]) -> RunResult:
         requirements.check("import notes")
         workers = _workers(box, options)
+        if (same := importing.same(box, source, options, workers, progress)) is not None:
+            importing.nothing_new(box, same)
+            return RunResult(unchanged=same.notes, pages=same.notes, warnings=_waiting(same))
         found = importing.look(box, source, options, workers, progress)
         if room := _room(box, found):
             raise InputError(room)
@@ -172,7 +175,7 @@ def _git(source: Path, last: Optional[importing.FromGit]) -> list[str]:
     return []
 
 
-def _waiting(found: Look) -> list[str]:
+def _waiting(found: Union[Look, Same]) -> list[str]:
     if found.last is None:
         return []
     paths = git.waiting(found.last.repository, found.contents.notes, found.last.texts, found.contents.unreadable)
@@ -191,6 +194,8 @@ def _about(found: Look) -> list[str]:
         f"{found.source.name}: {_what(found.source)} with {plural(len(found.took.notes), 'note', 'notes')}.",
         *_git(found.source, found.last),
     ]
+    if found.last is None and found.row is not None and found.row.kind == "repository":
+        said.append("It was a repository the last time, and is none now. The history that the box has stays as it is.")
     if found.history is not None and found.history.commits:
         said.append(
             f"{plural(len(found.history.commits), 'commit', 'commits')} touched a note. They come too, as the history of the notes."

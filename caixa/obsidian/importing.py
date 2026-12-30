@@ -21,11 +21,13 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
+from concurrent.futures import Future
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 from caixa.box import Box
 from caixa.collectors.base import Progress
 from caixa.collectors.inputs import InputError
+from caixa.parallel import in_parallel
 from caixa.vaults.names import gone as no_such
 from caixa.vaults.names import wrong
 
@@ -288,6 +290,8 @@ class Look:
         if past := self.past(one.note.path):
             return When(past.versions[0].when, "second"), "commit"
         file, before = When(datetime.fromtimestamp(one.modified).astimezone(), "second"), self.before(one.note.path)
+        if before is not None and before.by == "commit":  # (the vault was a repository once)
+            return before.written, "commit"
         if before is not None and before.by == "file" and (before.sha256 == one.sha256 or before.written.moment < file.moment):
             return before.written, "file"  # (a file that was only copied, or edited since, is not younger)
         return file, "file"
@@ -349,6 +353,79 @@ def look(box: Optional[Box], source: Path, options: Mapping[str, Any], workers: 
     return Look(source, name, row, contents, settings, took, known, follow(known, there, history), unread, last, history)
 
 
+# --- the short way, when nothing is new ---
+
+
+@dataclass
+class Same:
+    """A vault in which nothing is new to the box."""
+
+    row: VaultRow
+    notes: int
+    contents: Contents
+    last: Optional[FromGit]
+
+
+def same(box: Box, source: Path, options: Mapping[str, Any], workers: int, tell: Tell = quiet) -> Optional[Same]:
+    """Whether the box has the vault as it is now, and all is as Caixa left it there: then nothing need be read and drawn again.
+    The files themselves are compared, not their dates."""
+    source, found = checked(box, source), rows(box)
+    _name, row = which(found, source, options)
+    if row is None or row.source != str(source) or not reader.whole(root(box), f"v{row.id}"):
+        return None
+    if vault.settings(source) != Settings(row.strict, row.daily):
+        return None
+    last, folder = committed(source), root(box) / row.name
+    if row.kind != ("folder" if last is None else "repository"):
+        return None
+    with box.master(read_only=True) as master:
+        known = store.known(master, row)
+    if last is None:
+        contents = scanned(source)
+        if contents.unreadable or set(contents.notes) != {path for path, one in known.items() if not one.gone}:
+            return None
+    else:
+        contents = _scanned(source)
+        if last.strange or last.branch != row.branch or set(last.texts) != set(known):
+            return None
+        if row.source_commit != last.repository.last(last.commit) or _has(folder, last, row.source_commit) is None:
+            return None
+    files = [(folder, path, one.sha256) for path, one in known.items()]
+    if last is None:
+        files += [(source, path, known[path].sha256) for path in contents.notes]
+    other, done = False, 0
+
+    def compared(some: list[tuple[Path, str, str]]) -> bool:
+        for at, path, wanted in some:
+            file = at.joinpath(*path.split("/"))
+            try:
+                if file.is_symlink() or sha256(file.read_bytes()) != wanted:
+                    return False
+            except OSError:
+                return False
+        return True
+
+    def save(some: list[tuple[Path, str, str]], future: "Future[bool]") -> None:
+        nonlocal other, done
+        other, done = other or not future.result(), done + len(some)
+        tell(Progress("reading", done, len(files), "Looking for what is new"))
+
+    in_parallel([files[at : at + 200] for at in range(0, len(files), 200)], compared, save, workers, stop=lambda: other)
+    return None if other else Same(row, len(known), contents, last)
+
+
+def nothing_new(box: Box, found: Same) -> None:
+    """Say in the box that it is up to date."""
+    with box.master() as master:
+        number = master.start_import(COLLECTOR, found.row.source)
+        store.update_vault(master, found.row, number)
+        master.finish_import(number, 0, 0, found.notes, 0)
+        master.commit()
+    _Journal(box, found.row.name).done()  # (one that was killed just before its end can have left something)
+    shutil.rmtree(root(box) / reader.FOLDER / "part", ignore_errors=True)
+    draw_page(box)
+
+
 def _one_of_each_name(box: Box, took: Took, unread: dict[str, str]) -> None:
     """`Boat.md` and `boat.md` are one file on a disk that does not tell capitals apart: then only the first can come."""
     many = Counter(folded(one.note.path) for one in took.notes)
@@ -405,6 +482,8 @@ def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
         return data, notes[path].modified
 
     folder.mkdir(parents=True, exist_ok=True)
+    if found.row is not None:
+        reader.out_of_date(root(box), f"v{found.row.id}")
     last, repository = found.row and (found.row.branch, found.row.source_commit, found.row.commit), None
     if found.last is not None and found.history is not None:  # (first, as Git can find something in it that is not whole)
         tell(Progress("importing", message="Carrying over the history"))
@@ -459,21 +538,28 @@ def _texts(found: Look) -> Optional[Callable[[str], bytes]]:
 def _carried(folder: Path, last: FromGit, history: git.History, part: Path) -> tuple[str, Optional[Path]]:
     """The history of the vault's repository for the box: its last commit's name there, and a new repository, made ready beside the
     notes. None is made when the box has that history already."""
-    names, now = dict(git.which(folder)), git.state(folder)
-    commit = names.get(history.last, "")
-    if commit and now == {f"refs/heads/{last.branch or git.BRANCH}": commit, "HEAD": commit} and [*names][-1] == history.last:
+    commit = _has(folder, last, history.last)
+    if commit is not None:
         return commit, None
     made = part / "repository"
     _again, commit = git.carry_over(last.repository, last.commit, last.branch, made)
     return commit, made / git.GIT
 
 
+def _has(folder: Path, last: FromGit, commit: str) -> Optional[str]:
+    """What this commit of the vault is called in the box, when it is the last one there, and all is as Caixa left it."""
+    names = [*git.which(folder)]
+    if not names or names[-1][0] != commit:
+        return None
+    here = names[-1][1]
+    return here if git.state(folder) == {f"refs/heads/{last.branch or git.BRANCH}": here, "HEAD": here} else None
+
+
 def _put_in_place(folder: Path, made: Path, part: Path) -> Optional[str]:
     """Put the new repository where the old one is. When somebody has worked in that, it is kept, and this says where."""
     here, aside = folder / git.GIT, None
     if os.path.lexists(here):
-        now, names = git.state(folder), dict(git.which(folder))
-        if now is not None and set(now.values()) <= set(names.values()):
+        if git.ours(folder):
             os.rename(here, part / "before")
         else:
             aside = free_name(folder, git.GIT)

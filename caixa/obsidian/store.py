@@ -208,7 +208,7 @@ def save(master: Master, vault: VaultRow, notes: Sequence[Kept], import_id: Opti
     whose = [one.id if one.id in known else None for one in notes]
     stored.deleted = master.delete_items(sorted(gone := set(known) - set(whose)), import_id)
     stored.logged |= gone
-    taken = {one for one in whose if one}
+    taken = {one for one in whose if one} | gone  # (a new note does not become the one that went)
     ids: list[str] = []
     for one, item in zip(notes, whose):
         ids.append(item or _identity(db, vault.name, one.note.path, taken))
