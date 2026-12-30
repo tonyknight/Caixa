@@ -23,7 +23,7 @@ from qfoto.exiftool import Exiftool, find
 from qfoto.intake import NO_VIDEOS, hash_of
 from qfoto.kinds import RAW, Kind, kind_of
 from qfoto.library import Library
-from qfoto.log import Log
+from qfoto.log import Log, came_as
 from qfoto.metadata import VERSION, Reading, Tags
 from qfoto.parallel import Workers
 from qfoto.source import PACKAGES, PAIRED, no_kind, package
@@ -167,10 +167,20 @@ class Scan:
 
     def run(self, progress: Progress | None = None) -> None:
         started = now()
+        # Videos that an earlier qfoto filed by a clock that was never set: when that says they were taken.
+        self.clocks = {
+            photo_id: rows.date_of(self.database, photo_id)
+            for (photo_id,) in self.database.execute(
+                "SELECT photo_id FROM cx_photo JOIN cx_value_source USING (photo_id)"
+                " WHERE cx_date_taken < ? AND media_kind = 'video' AND field = 'cx_date_taken' AND source_tag = ?",
+                (str(metadata.CLOCK_BEGINS + 1), metadata.CLOCK),
+            ).fetchall()
+        }
         self.known = {
             path: _Row(
-                photo_id, path, size, modified, sha256, original, bool(missing), bool(pending)
-            )
+                photo_id, path, size, modified, sha256, original, bool(missing),
+                bool(pending) or photo_id in self.clocks,
+            )  # fmt: skip
             for photo_id, path, size, modified, sha256, original, missing, pending in self.database.execute(
                 "SELECT photo_id, file_path, file_size_bytes, file_modified_at, file_sha256,"
                 " original_sha256, missing_since IS NOT NULL,"
@@ -213,6 +223,7 @@ class Scan:
                     self._mark_missing()
                 if self.filing:
                     self._file_undated()
+                    self._file_by_no_clock()
                 if self.touched:
                     with self.database:
                         rows.sweep(self.database)
@@ -503,10 +514,32 @@ class Scan:
             except OSError as error:
                 self._fail(path, f"it could not be filed: {error.strerror or error}")
 
-    def _file(self, photo_id: int, path: str, kind: str, original: str) -> None:
+    def _file_by_no_clock(self) -> None:
+        """Videos where a clock that was never set had them filed go where they belong, under the name they came with:
+        to `Undated`, or by the date that something else gives them."""
+        from qfoto.copying import tidy  # (which needs this module itself)
+
+        there: list[tuple[int, str, str, str]] = []
+        for photo_id, before in self.clocks.items():
+            [(path, kind, original, date)] = self.database.execute(
+                "SELECT file_path, media_kind, original_sha256, cx_date_taken FROM cx_photo WHERE photo_id = ?", (photo_id,)
+            )  # fmt: skip
+            here = (self.root / path).is_file() and path.rpartition("/")[0] == naming.folder(before, self.config, kind)  # fmt: skip
+            if here and before is not None and date != before.text:
+                there.append((photo_id, path, kind, original))
+        names = came_as(self.library.logs, {path for _, path, _, _ in there})
+        for photo_id, path, kind, original in there:
+            try:
+                self._file(photo_id, path, kind, original, names.get(path, ""))
+            except OSError as error:
+                self._fail(path, f"it could not be filed: {error.strerror or error}")
+        for folder in {(self.root / path).parent for _, path, _, _ in there}:
+            tidy(folder, self.root)
+
+    def _file(self, photo_id: int, path: str, kind: str, original: str, called: str = "") -> None:
         old = self.root / path
         date = rows.date_of(self.database, photo_id)
-        name = naming.name(date, old.name, original, self.config.for_kind(kind)[0])
+        name = naming.name(date, called or old.name, original, self.config.for_kind(kind)[0])
         folder = self.root / naming.folder(date, self.config, kind)
         beside = self.database.execute(
             "SELECT file_path, file_sha256 FROM cx_sidecar WHERE photo_id = ?", (photo_id,)

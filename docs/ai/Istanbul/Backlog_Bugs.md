@@ -149,7 +149,7 @@ caixa import audio (and video) with a plain folder starts looking up artists and
 
 ## QVideo-b4: qfoto files a video whose camera clock was never set under 1904
 
-- **Status:** scheduled
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-29, QVideo
 - **Fixed by:** QVideo, ticket 20261230-04-qfoto-files-a-video-whose-camera-clock-was-never

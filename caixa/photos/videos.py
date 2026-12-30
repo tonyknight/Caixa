@@ -201,6 +201,7 @@ def run(box: Box, name: str, progress: Callable[[Progress], None]) -> dict[str, 
     steps = VideoSteps(progress)
     steps.say(Progress("opening", message="Looking through the photo library"))
     steps.check()
+    _by_no_clock(root, workers, steps)
     plan = _planned(box, name)
     # All that the library knows of who is in them is known in the box.
     people_in_photos.follow(box)
@@ -250,6 +251,17 @@ def run(box: Box, name: str, progress: Callable[[Progress], None]) -> dict[str, 
         },
         "warnings": warnings,
     }
+
+
+def _by_no_clock(root: Path, workers: int, steps: Any) -> None:
+    """An earlier qfoto filed videos of a camera whose clock was never set under 1904. A scan gives them their names back,
+    or the home videos would read that date in them."""
+    from qfoto import commands
+
+    if any(one.taken and one.taken < "1905" for one in _videos(root).films):
+        with qfoto_errors():
+            photos.when_free(commands.scan, root, workers=workers, cancelled=steps.stopped)
+        steps.check()
 
 
 def _planned(box: Box, name: str) -> _Plan:

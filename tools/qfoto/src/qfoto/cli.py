@@ -318,9 +318,15 @@ def scanned(report: Report, again: bool = False) -> str:
             lines.append(f"{count(len(paths), 'file')} {what}")
     if report.moved:
         lines.append(f"{count(len(report.moved), 'file')} moved or renamed by someone")
-    if report.filed:
-        lines.append(f"{count(len(report.filed), 'undated photo')} filed by the date gained:")
-        lines += _some([f"{old}  ->  {new}" for old, new in report.filed])
+    gained = [f"{old}  ->  {new}" for old, new in report.filed if "Undated/" in old]
+    if gained:
+        lines.append(f"{count(len(gained), 'undated photo')} filed by the date gained:")
+        lines += _some(gained)
+    if never := [f"{old}  ->  {new}" for old, new in report.filed if "Undated/" not in old]:
+        lines.append(
+            f"{count(len(never), 'video')} filed anew, as the camera's clock was never set:"
+        )
+        lines += _some(never)
     if not lines and not report.stopped:
         lines.append("Nothing has changed.")
     for reason, number in Counter(why for _, why in report.left if why not in QUIET).most_common():

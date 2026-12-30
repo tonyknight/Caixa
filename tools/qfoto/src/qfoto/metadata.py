@@ -20,6 +20,8 @@ from qfoto.regions import Region
 
 VERSION = 1  # of this reader: when it goes up, a scan reads every photo again once
 
+CLOCK = "QuickTime:CreateDate"  # by the clock of the camera, in UTC
+CLOCK_BEGINS = 1904  # the year it counts from: one that was never set says so
 EXIF_GROUPS = ("ExifIFD", "IFD0", "GPS", "InteropIFD")  # how exiftool's `-G1` names EXIF's parts
 
 
@@ -158,7 +160,7 @@ def _date_from(file: Tags, source: Mapping[str, Any], zone: str) -> Date | None:
     if "time" in source:
         return dates.parse_iptc(raw, file.get(source["time"]))
     date = dates.parse(raw)
-    if date is None:
+    if date is None or source["date"] == CLOCK and date.year <= CLOCK_BEGINS:
         return None
     if source.get("utc") and date.hour is not None:
         own = dates.read_offset(file.get(source["zone"]))

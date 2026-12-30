@@ -10,7 +10,7 @@ from typing import Any, Iterator
 
 import pytest
 from dump import dump
-from photo_family import Family
+from photo_family import Family, video_file
 
 from qfoto import cli, index, intake, metadata, scan, video
 from qfoto.exiftool import Exiftool
@@ -290,6 +290,77 @@ def test_one_sidecar_for_a_photo_and_its_clip(library: Library, family: Family) 
     shutil.copy2(family["Sidecars/DSC_0101.JPG.xmp"], library.root / "IMG_7.xmp")
     assert len(scan.scan(library).added) == 2
     assert quiet(scan.scan(library))
+
+
+# --- videos with a clock that was never set ---
+
+
+NEVER = "1904:01:01 00:00:00Z"
+
+
+def filed_by_the_clock(library: Library, source: Path) -> dict[str, str]:
+    """Videos brought in by a qfoto that believed every clock: where each is, by the name it had."""
+    with pytest.MonkeyPatch.context() as before:
+        before.setattr(metadata, "CLOCK_BEGINS", 0)
+        found = intake.take_in(library, source, workers=1)
+    return {one.source.name: one.destination for one in found.outcomes if one.destination}
+
+
+def clock(file: Path, *more: str, says: str = NEVER) -> Path:
+    video_file(file, None)
+    write(file, "-api", "QuickTimeUTC=1", f"-QuickTime:CreateDate={says}", *more)
+    return file
+
+
+def test_a_video_filed_by_a_clock_that_was_never_set_goes_to_undated(tmp_path: Path) -> None:
+    source = tmp_path / "in"
+    never = clock(source / "MVI_0001.MOV")
+    write(never, "-o", f"{never}.xmp", "-XMP-dc:Subject=lake")
+    clock(source / "MVI_0002.MOV", "-XMP-exif:DateTimeOriginal=2003:05:06 07:08:09")
+    clock(source / "MVI_0003.MOV", says="1965:07:04 16:30:05Z")
+    with Library.create(tmp_path / "library", time_zone="UTC") as library:
+        was = filed_by_the_clock(library, source)
+        assert was["MVI_0001.MOV"].startswith("1904/1 - January/(1904-01-01) 00-00-00 [")
+        assert was["MVI_0002.MOV"].startswith("1904/") and was["MVI_0003.MOV"].startswith("1965/")
+        ids = {path: photo for photo, path in paths(library).items()}
+        others = files(library.root / "1965")
+        report = scan.scan(library)
+        filed = dict(report.filed)
+        assert filed.pop(was["MVI_0001.MOV"]) == "Undated/MVI_0001.MOV"
+        assert filed.pop(was["MVI_0002.MOV"]).startswith("2003/5 - May/(2003-05-06) 07-08-09 [")
+        assert not filed and not report.failed and files(library.root / "1965") == others
+        assert not (library.root / "1904").exists()
+        assert (library.root / "Undated/MVI_0001.MOV.xmp").is_file()
+        assert paths(library)[ids[was["MVI_0001.MOV"]]] == "Undated/MVI_0001.MOV"  # still the same video
+        assert one(library, "SELECT cx_date_taken FROM cx_photo WHERE file_path = 'Undated/MVI_0001.MOV'") is None
+        assert thumbnail(library, "Undated/MVI_0001.MOV")
+        assert quiet(scan.scan(library))
+
+
+def test_without_its_log_such_a_video_keeps_the_name_it_got(tmp_path: Path) -> None:
+    clock(tmp_path / "in" / "MVI_0001.MOV")
+    with Library.create(tmp_path / "library", time_zone=ZONE) as library:
+        [was] = filed_by_the_clock(library, tmp_path / "in").values()
+        assert was.startswith("1903/12 - December/(1903-12-31) 19-")  # (as it is seen from there)
+        shutil.rmtree(library.logs)
+        assert scan.scan(library).filed == [(was, f"Undated/{Path(was).name}")]
+
+
+def test_in_a_folder_of_ones_own_only_its_date_goes(tmp_path: Path) -> None:
+    clock(tmp_path / "in" / "MVI_0001.MOV")
+    with Library.create(tmp_path / "library", time_zone="UTC") as library:
+        [was] = filed_by_the_clock(library, tmp_path / "in").values()
+        library.config.file_undated = False
+        assert not scan.scan(library).filed
+        assert list(paths(library).values()) == [was]
+        assert one(library, "SELECT cx_date_taken FROM cx_photo") is None
+
+
+def test_a_new_video_with_such_a_clock_goes_to_undated(tmp_path: Path) -> None:
+    clock(tmp_path / "in" / "MVI_0001.MOV")
+    with Library.create(tmp_path / "library", time_zone=ZONE) as library:
+        intake.take_in(library, tmp_path / "in")
+        assert list(paths(library).values()) == ["Undated/MVI_0001.MOV"]
 
 
 # --- undated photos ---
