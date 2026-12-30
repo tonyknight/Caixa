@@ -21,7 +21,8 @@ from caixa.collectors.inputs import InputError
 CHECKOUT = Path(__file__).resolve().parents[1]
 #: Module → package, for those Caixa cannot work without.
 REQUIRED = {"jinja2": "jinja2", "markupsafe": "markupsafe", "numpy": "numpy", "pymupdf": "pymupdf",
-            "PIL": "pillow", "pillow_heif": "pillow-heif"}  # (Pillow and pillow-heif: the social pictures)
+            "PIL": "pillow", "pillow_heif": "pillow-heif",  # (the social pictures)
+            "markdown_it": "markdown-it-py", "mdit_py_plugins": "mdit-py-plugins", "nh3": "nh3", "yaml": "pyyaml"}  # (notes)
 #: The tools developed in this repository, installed from the checkout: another project may have the
 #: name of one on PyPI (Chattr's is taken).
 OWN = {"chattr": "tools/chattr", "qfoto": "tools/qfoto", "qaudio": "tools/qaudio", "qvideo": "tools/qvideo"}

@@ -42,10 +42,11 @@ The block at the very beginning of a note, between a line `---` and the next lin
 | `{"tags": ["journal"]}` between the lines | the same as YAML |
 | `yes`, `no`, `on`, `off`, `12:30` | texts; only `true` and `false` are a tick |
 | `link: "[[Boat]]"` | a text, and a link (section 3) |
+| `link: [[Boat]]` | the same (ours): YAML makes a list in a list of it |
 
 - The names of properties are compared without regard to capitals.
 - A block that is not YAML or JSON, that is no list of names and values, or that uses references of YAML (`&`, `*`) **is no block**: it is shown as it is, and everything in the note comes in.
-- `---` further down in a note is a line across the page.
+- `---` further down in a note is a line across the page. So it is at the beginning, when only words or a list follow it.
 
 ## 3. Links
 
@@ -64,10 +65,10 @@ The block at the very beginning of a note, between a line `---` and the next lin
 | `[the boat](Projects/Boat.md)`, `[the boat](Three%20laws)`, `[the boat](<Three laws.md>)` | a note, as above | the boat |
 | `[the boat](Boat.md#Costs)` | the heading Costs in it | the boat |
 | `[[boat.jpg]]`, `![[boat.jpg\|300]]`, `![a boat](Files/boat.jpg)` | a file that is not in the box | its name |
-| `[site](https://example.org)` | the internet | site |
+| `[site](https://example.org)`, `https://example.org` | the internet | site; the address |
 
 - In a table, the line in a link is written `\|`.
-- Nothing in code, in a formula or in a comment is a link.
+- Nothing in code, in a formula or in a comment is a link. A comment that never ends is no comment (ours).
 - A link in a property counts, when the value is nothing but the link.
 - What ends in something other than `.md` is a note if there is one of that name (`[[Version 2.0]]`), and otherwise a file, if its ending is one that Obsidian accepts.
 

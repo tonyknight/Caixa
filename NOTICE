@@ -51,6 +51,15 @@ tools/qvideo/  qvideo, Copyright (C) 2026 Tony Knight, MIT License.
                programs.
 
 
+Libraries used for notes (Obsidian vaults)
+------------------------------------------
+
+None of these is part of this repository; each is installed separately and
+keeps its own licence: markdown-it-py and mdit-py-plugins, which read
+Markdown; nh3, which cleans HTML; PyYAML, which reads properties. All four
+are under the MIT License.
+
+
 Libraries and programs used for PDF documents
 ---------------------------------------------
 
