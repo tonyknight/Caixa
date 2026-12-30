@@ -1653,6 +1653,8 @@ class Service:
                     self._index_follows_vaults(box, progress, people=job["collector"] == "video")
                 if job["collector"] == "video" and result.get("inserted"):
                     result["warnings"] = [*result.get("warnings", []), *people_in_videos.waiting(box)]
+                if job["collector"] == "obsidian":
+                    self._index_follows_notes(box, progress)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1767,6 +1769,11 @@ class Service:
         if changed:
             box.take_pending(waiting)
             people_in_videos.follow(box, patient=True)  # (their pages are there now, to be led to)
+
+    def _index_follows_notes(self, box: Box, progress: Callable[[Progress], None]) -> None:
+        """After an import of notes, the box's index leads to each vault, says how many notes it has, and finds them."""
+        for aware in self._people_aware():
+            aware.refresh(box, progress, "index")
 
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
@@ -2592,10 +2599,11 @@ class Service:
         years: Optional[list[str]] = None,
         sources: Optional[list[str]] = None,
         limit: int = 50,
+        notes: Optional[bool] = None,
     ) -> dict[str, Any]:
-        """The messages and mails whose text holds every word asked for, best first, each with its
-        source, conversation, day and a snippet; narrowed to an identity (by id or by name), years
-        and sources."""
+        """The messages, mails and notes whose text holds every word asked for, best first, each with its
+        source, conversation (a note's is its vault), day and a snippet, and a note with its title; narrowed to
+        an identity (by id or by name), years and sources. `notes`: true for the notes alone, false for all else."""
         from caixa import textsearch
         from caixa.documents.search import fts_query
 
@@ -2610,7 +2618,7 @@ class Service:
                     return {"query": fts_query(query), "hits": []}
                 who = int(found[0])
             hits = textsearch.search_text(
-                master, query, person=who, years=years, sources=sources, limit=limit
+                master, query, person=who, years=years, sources=sources, notes=notes, limit=limit
             )
         return {"query": fts_query(query), "hits": hits}
 

@@ -24,6 +24,7 @@ from pathlib import Path
 from concurrent.futures import Future
 from typing import Any, Callable, Iterable, Mapping, Optional
 
+from caixa import readme
 from caixa.box import Box
 from caixa.collectors.base import Progress
 from caixa.collectors.inputs import InputError
@@ -31,7 +32,7 @@ from caixa.parallel import in_parallel
 from caixa.vaults.names import gone as no_such
 from caixa.vaults.names import wrong
 
-from . import FOLDER, dates, git, reader, store, vault
+from . import FOLDER, README, dates, git, reader, store, vault
 from .dates import When
 from .files import Mirror, Outcome, free_name, sha256, write_text
 from .links import address, folded
@@ -516,6 +517,7 @@ def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
     tell(Progress("rendering", message="Drawing the notes"))
     draw(box, row, came + rest.notes)
     draw_page(box)
+    readme.tell(box, FOLDER, README)
     shutil.rmtree(part, ignore_errors=True)
     return Brought(row, stored, files, lost, aside)
 

@@ -14,14 +14,16 @@ import shutil
 from pathlib import Path
 from typing import Callable, Optional
 
+from caixa import readme
 from caixa.box import Box
 from caixa.parallel import USUAL_WORKERS
 
-from . import FOLDER, git, reader, store
+from . import FOLDER, README, git, reader, store
 from .files import Mirror, sha256, write_text
 from .git import GIT
 
 _AFTER = "after.json"
+_README = "README.md"
 
 
 def _root(box: Box) -> Path:
@@ -76,6 +78,8 @@ def keep(box: Box, to: Path) -> None:
         _second(root / path, to / "files" / path)
     for name in _repositories(root):
         _second_repository(root / name / GIT, to / "repositories" / name)
+    if (said := box.root / _README).is_file():
+        shutil.copy2(said, to / _README)
 
 
 def came_in(box: Box, to: Path) -> None:
@@ -121,6 +125,8 @@ def put_back(box: Box, kept: Path, progress: Optional[Callable[[int, int, str], 
         elif here.parent.is_dir() and not any(here.parent.iterdir()):
             here.parent.rmdir()
     shutil.rmtree(part, ignore_errors=True)
+    if (kept / _README).is_file() and README not in (kept / _README).read_text("utf-8", "replace"):
+        readme.untell(box, README)  # (it came with this import; one that spoke of the notes before it still does)
     return {"removed": len(leaving), "back": len(done.written)}
 
 

@@ -1,4 +1,4 @@
-"""Full-text search of messages and mail (InterfaceUpdates D20, ticket 12).
+"""Full-text search of messages, mail and notes (InterfaceUpdates D20, ticket 12).
 
 `items_fts` (migration 9) indexes the text of every item but the documents' own, whose pages have
 `documents_fts` (`caixa.documents.search`). A search is a typed query (the words must all be there;
@@ -14,6 +14,7 @@ from typing import Any, Optional, Sequence
 
 from caixa.documents.search import fts_query
 from caixa.master import Master
+from caixa.obsidian import store
 
 #: Words around a match in a snippet.
 SNIPPET_WORDS = 24
@@ -26,12 +27,14 @@ def search_text(
     person: Optional[int] = None,
     years: Optional[Sequence[str]] = None,
     sources: Optional[Sequence[str]] = None,
+    notes: Optional[bool] = None,
     limit: int = 50,
 ) -> list[dict[str, Any]]:
     """The items whose text holds what was typed, best first; none for an empty or unusable query.
 
     `person` is an identity's id (the items they sent, received or are named in), `years` years as
-    text (`"2024"`), `sources` services as the box names them (`"WhatsApp"`, `"Mail"`)."""
+    text (`"2024"`), `sources` services as the box names them (`"WhatsApp"`, `"Mail"`),
+    `notes` whether only the notes of vaults are looked in, or all but these. A note has its `title`."""
     matched = fts_query(query)
     if not matched:
         return []
@@ -45,6 +48,8 @@ def search_text(
     if sources:
         where.append(f"i.service IN ({', '.join('?' * len(sources))})")
         args.extend(str(s) for s in sources)
+    if notes is not None:
+        where.append(f"i.type {'=' if notes else '!='} '{store.KIND}'")
     sql = (
         "SELECT i.id AS item_id, i.service, i.conversation, substr(i.timestamp_utc, 1, 10) AS date, "
         "i.file_path, i.anchor, "
@@ -56,7 +61,12 @@ def search_text(
         rows = master.connection.execute(sql, (*args, max(1, min(int(limit), 500)))).fetchall()
     except Exception:  # a query FTS5 cannot read: nothing is found, which is not an error
         return []
-    return [dict(row) for row in rows]
+    hits = [{**dict(row), "title": None} for row in rows]
+    if in_notes := [hit for hit in hits if hit["service"] == store.SERVICE]:
+        titles = store.titles_of(master, [str(hit["item_id"]) for hit in in_notes])
+        for hit in in_notes:
+            hit["title"] = titles.get(str(hit["item_id"]))
+    return hits
 
 
 def reindex(master: Master) -> int:

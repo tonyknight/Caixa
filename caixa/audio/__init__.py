@@ -47,7 +47,7 @@ class _Audio(Vaults):
   other, or a show and its episodes. Open `Audio/index.html` to search all of it and to play it. What is known about it
   is in each vault's `.qaudio/` (hidden), with a README of its own.
 """
-    readme_before = ("- `Video/`",)
+    readme_before = ("- `Video/`", "- `Obsidian/`")
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         self.commands.write_links(vault, {}, back)

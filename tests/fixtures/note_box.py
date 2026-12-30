@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from note_vaults import Repository, repository
+from note_vaults import Repository, large, repository
 
 from caixa.box import Box
 from caixa.collectors.obsidian import Obsidian
@@ -61,6 +61,27 @@ def tree(made: Repository, commit: str = "HEAD") -> dict[str, str]:
     return git.Repository(made.at).notes(commit)[0]
 
 
-if __name__ == "__main__":  # `python note_box.py <where>`: a box with a vault that is a repository, for the tests in a browser
+def _whole(where: Path) -> None:
+    """A box with two vaults and a chat, and all its pages."""
+    sys.path.insert(0, "tools/chattr/tests")
+    from fixtures import build_all, family
+
+    from caixa.service import Service
+
+    service = Service(roots=[where])
+    service.box_create(str(where / "box"), name="Maria's box", owner=family.OWNER.name)
+    chat = build_all(where / "from" / "family").paths["whatsapp"] / "WhatsApp Chat - Ana Costa" / "_chat.txt"
+    vaults = [repository(where / "from" / "My Vault").at, large(where / "from" / "Large", 400)]
+    for collector, source in [("whatsapp", chat), *(("obsidian", vault) for vault in vaults)]:
+        done = service.wait(service.import_start(collector, str(source), {})["id"], 120)
+        assert done["status"] == "done", done["error"]
+    service.close()
+
+
+# For the tests in a browser. `python note_box.py <where>`: a box with a vault that is a repository; `… whole`: see `_whole`.
+if __name__ == "__main__":
     where = Path(sys.argv[1])
-    bring(Box.create(where / "box", "Maria's box"), repository(where / "from" / "My Vault").at)
+    if sys.argv[2:] == ["whole"]:
+        _whole(where)
+    else:
+        bring(Box.create(where / "box", "Maria's box"), repository(where / "from" / "My Vault").at)

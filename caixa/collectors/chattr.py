@@ -35,7 +35,7 @@ from chattr.transcription import TranscriptionUnavailable, make_transcriber
 from chattr.translation import TranslationError, translate_archive
 
 from caixa import owner as owner_file
-from caixa import contacts, photos
+from caixa import contacts, obsidian, photos
 from caixa import settings as box_settings
 from caixa import translation
 from caixa.documents import pages as _documents_pages  # noqa: F401  (registers the documents' templates in what draws the pages)
@@ -758,9 +758,9 @@ class _Chattr:
                 Progress("rendering", done, total, f"Writing the pages ({_workers(workers)})")
             ),
             draw_index=False,
-            # (photos alone make a whole box, and so do audio and videos: Phase1-QfotoIntegration, D17;
-            # Phase1-QaudioIntegration, D19; QVideo, R19)
-            even_empty=photos.there(box) or vaults_there(box),
+            # (photos alone make a whole box, and so do audio, videos and notes: Phase1-QfotoIntegration, D17;
+            # Phase1-QaudioIntegration, D19; QVideo, R19; Obsidian, D35)
+            even_empty=photos.there(box) or vaults_there(box) or obsidian.there(box),
         )
         if published and published.drawn:
             d = published.drawn
@@ -932,10 +932,10 @@ class _Chattr:
         """Re-match people from the box's aliases and redraw what changed; no new import. With
         `scope` "index" (only who is in which category or subcategory changed), the people page
         alone is drawn: no matching, no filing, no other page. A box with no messages has nothing to
-        redraw, unless it has photos, audio or videos."""
+        redraw, unless it has photos, audio, videos or notes."""
         root = box.work_dir("chattr")
         if not (root / "Database" / "chattr.sqlite").is_file():
-            if not photos.there(box) and not vaults_there(box):
+            if not photos.there(box) and not vaults_there(box) and not obsidian.there(box):
                 return RunResult()
             scope = "pages"
         if scope == "index":

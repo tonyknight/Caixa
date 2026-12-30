@@ -18,7 +18,7 @@
   var base = home.slice(0, Math.max(0, home.length - "index.html".length));
   var FOUND = [["identity", "Identities"], ["group", "Group Texts"], ["document", "Documents"], ["tag", "Tags"],
                ["post", "Posts"], ["artist", "Artists"], ["show", "Shows"], ["album", "Albums"], ["song", "Songs"], ["episode", "Episodes"],
-               ["video", "Videos"], ["person", "People in videos"], ["subject", "In videos"], ["day", "Days with videos"]];
+               ["video", "Videos"], ["person", "People in videos"], ["subject", "In videos"], ["day", "Days with videos"], ["note", "Notes"]];
   var SHOWN = 8, PREFIX = "Caixa.piece(";
   form.hidden = false;
   document.body.appendChild(results);  // (out of the sidebar, whose own link styles are not for these)
@@ -140,6 +140,9 @@
       if (inside.texts.length) results.appendChild(group("Inside messages and mail", inside.texts.map(function (hit) {
         return { label: hit.service + " · " + hit.date, href: hit.file_path ? base + encodeURI(hit.file_path) + (hit.anchor || "") : "#", under: marked(hit.snippet) };
       })));
+      if (inside.notes.length) results.appendChild(group("Inside notes", inside.notes.map(function (hit) {
+        return { label: hit.title + " · " + hit.conversation, href: base + encodeURI(hit.file_path) + hit.anchor, under: marked(hit.snippet) };
+      })));
       if (inside.documents.length) results.appendChild(group("Inside documents", inside.documents.map(function (hit) {
         return { label: (hit.title || hit.original_filename || "Document") + ", page " + hit.page,
                  href: base + encodeURI(hit.file_path || "") + "#page=" + hit.page, under: marked(hit.snippet) };
@@ -156,6 +159,9 @@
       return reply.result;
     });
   }
+  function hits(method, params) {
+    return rpc(method, params).then(function (r) { return r.hits || []; }, function () { return []; });
+  }
   function run() {
     var text = input.value.trim(), n = ++asked;
     clearTimeout(timer);
@@ -164,15 +170,16 @@
     var local = rowsOf(words).then(function (rows) { return best(rows.filter(function (row) { return matches(row, words); }), text); });
     return local.then(function (found) {
       if (n !== asked) return null;
-      show(found, CAIXA ? { texts: [], documents: [] } : undefined);
+      show(found, CAIXA ? { texts: [], notes: [], documents: [] } : undefined);
       if (!CAIXA) return found;
       return new Promise(function (resolve) {
         timer = setTimeout(function () {  // (inside the texts: asked of Caixa once typing pauses)
           Promise.all([
-            rpc("search.text", { query: text, limit: 10 }).then(function (r) { return r.hits || []; }, function () { return []; }),
-            rpc("documents.search", { query: text, limit: 10 }).then(function (r) { return r.hits || []; }, function () { return []; })
-          ]).then(function (both) {
-            if (n === asked) show(found, { texts: both[0], documents: both[1] });
+            hits("search.text", { query: text, limit: 10, notes: false }),
+            hits("search.text", { query: text, limit: 10, notes: true }),
+            hits("documents.search", { query: text, limit: 10 })
+          ]).then(function (all) {
+            if (n === asked) show(found, { texts: all[0], notes: all[1], documents: all[2] });
             resolve(found);
           });
         }, 250);

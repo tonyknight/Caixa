@@ -14,7 +14,7 @@ import json
 import sqlite3
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any, Optional, Sequence
+from typing import TYPE_CHECKING, Any, NamedTuple, Optional, Sequence
 from urllib.parse import quote
 
 from caixa.box import Box
@@ -120,6 +120,58 @@ def counts(master: Master) -> dict[str, int]:
         "SELECT v.name, COUNT(n.item_id) FROM note_vaults v LEFT JOIN notes n ON n.vault_id = v.id GROUP BY v.id ORDER BY v.name"
     )
     return {str(name): int(many) for name, many in rows}
+
+
+# (the day of a note, where it is said and is not only that of its file)
+_DAY = "strftime('%Y-%m-%d', i.timestamp_utc, COALESCE(i.tz_offset_minutes, 0) || ' minutes')"
+
+
+# (and as much of it as is known)
+_KNOWN = f"SUBSTR({_DAY}, 1, CASE i.time_precision WHEN 'year' THEN 4 WHEN 'month' THEN 7 ELSE 10 END)"
+
+
+def days(master: Master) -> dict[str, int]:
+    """How many notes were written on each day, for those that say when."""
+    rows = master.connection.execute(
+        f"SELECT {_DAY}, COUNT(*) FROM notes n JOIN items i ON i.id = n.item_id WHERE n.written_by != 'file' GROUP BY 1 ORDER BY 1"
+    )
+    return {str(day): int(many) for day, many in rows if day}
+
+
+def size(master: Master) -> int:
+    """How long all notes are, in bytes."""
+    said = master.connection.execute("SELECT SUM(LENGTH(CAST(i.text AS BLOB))) FROM notes n JOIN items i ON i.id = n.item_id")
+    return int(said.fetchone()[0] or 0)
+
+
+class Titled(NamedTuple):
+    """What a note is found by."""
+
+    vault: str
+    path: str
+    title: str
+    aliases: str  # as JSON
+    day: str  # when it was written, or as much as is known of it
+    gone: bool
+
+
+def titles(master: Master) -> list[Titled]:
+    """All notes of all vaults."""
+    rows = master.connection.execute(
+        f"SELECT v.name, n.path, n.title, n.aliases, CASE WHEN n.written_by = 'file' THEN '' ELSE {_KNOWN} END, n.gone_at IS NOT NULL "
+        "FROM notes n JOIN items i ON i.id = n.item_id JOIN note_vaults v ON v.id = n.vault_id ORDER BY v.name, n.path"
+    )
+    return [
+        Titled(str(v), str(path), str(title), str(names), str(day or ""), bool(gone)) for v, path, title, names, day, gone in rows
+    ]
+
+
+def titles_of(master: Master, items: Sequence[str]) -> dict[str, str]:
+    """The titles of these notes."""
+    rows = master.connection.execute(
+        f"SELECT item_id, title FROM notes WHERE item_id IN ({', '.join('?' * len(items))})", tuple(items)
+    )
+    return {str(item): str(title) for item, title in rows}
 
 
 def add_vault(master: Master, name: str, kind: str, source: str, import_id: Optional[int] = None) -> VaultRow:

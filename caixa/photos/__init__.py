@@ -117,7 +117,7 @@ def drop_empty(box: "Box") -> None:
 
 def tell_readme(box: "Box") -> None:
     """Add the paragraph about photos to the README of a box made before there were any."""
-    readme.tell(box, FOLDER, README, before=("- `Audio/`", "- `Video/`"))
+    readme.tell(box, FOLDER, README, before=("- `Audio/`", "- `Video/`", "- `Obsidian/`"))
 
 
 def untell_readme(box: "Box") -> None:
