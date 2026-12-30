@@ -16,7 +16,7 @@ proposed, and approved with this file.
 
 A vault is a folder of Markdown files with links between them. Caixa takes the notes in as they are, under `Obsidian/` in the box, and
 makes one page to read them, which opens from the folder with nothing running. When the vault is a Git repository, the box gets the
-history of its notes too, and *Update* takes in what was committed since. Caixa never changes a note, and never writes to a vault.
+history of its notes too, and *Update* makes the box follow it: what was added, changed, moved or removed there is so in the box. Caixa never changes a note, and never writes to a vault.
 
 One companion is written in ticket 1, and is part of these Requirements: `(2026-12-30) Obsidian Rules.md` ("the Rules"), in this folder.
 It says exactly how links, tags, properties and dates are read. Where the two differ, this file wins. What it says of Obsidian is taken from
@@ -26,7 +26,7 @@ Obsidian's own help, as published on 2026-12-27.
 
 - Bring all notes of a vault into the box, unchanged, so that Obsidian could open them again.
 - Make them readable link by link, with nothing but a browser.
-- Keep the whole history of a repository's notes, and bring it up to date without ever writing to the vault.
+- Follow a repository: its notes, its folders and its history, without ever writing to the vault.
 - Show notes on the pages of the identities they link to, and leave *Names to match* as it was.
 - Give the coming search project (PerfPhaseB) the text, headings, tags, dates and links of every note.
 
@@ -82,10 +82,12 @@ Not at all:
   The commits get other numbers than in the vault, and Caixa keeps the list of which belongs to which. Tried on made-up vaults: 10,000 notes with 1,500 commits in 3 seconds, and an update in 0.2.
 - **D15. Reading a repository runs nothing and asks nobody.** Hooks, filters, file monitors and every connection are switched off for these calls, and no lock is taken in the vault.
   What is not committed is found by Caixa itself, by comparing the files with the last commit, since Git would run filters for that.
-- **D16. *Update* takes in the new commits,** and no more than what changed. It is the same as importing the vault again. When the new history does not continue the old one, the old one is kept in the box's repository under a name
-  with its date, and that is said.
-- **D17. A deleted note leaves the pages** and the master database, and stays in the history. A renamed one stays the same note, where Git sees it as renamed.
-- **D18. A vault that has become a repository** since its first import gets its history at the next one. Notes that only the box still had stay, as in D11.
+- **D16. The box follows Git** (M). After an *Update* it has the notes, the folders and the history that the vault's branch has, no more and no less. *Update* is the same as importing the vault again, and takes in only what changed.
+  When the history was rewritten, the new one takes the place of the old one: a note that was taken out of Git's history is gone from the box's too. What an update takes out is kept only for as long as the update can be undone (D39).
+- **D17. A note that is removed from Git is removed from Caixa** (M): its file, its item in the master database, its place in the reader, in the search, and on the pages of identities. As in Git, its earlier versions stay in the history until they are taken out there.
+  **Folders that are reorganized are reorganized in the box** (M): notes move with them and stay the same notes, where Git sees them as renamed, and a folder that is left empty goes.
+  D12 holds here too: what someone changed or added inside the box by hand is never lost.
+- **D18. A vault that has become a repository** since its first import gets its history at the next one, and from then on D16 and D17 hold. The preview names the notes that will leave the box because Git does not have them.
 - **D19. Names and addresses of those who committed** are a part of the history and come with it. They are not matched with identities.
 
 **Reading a note**
@@ -168,7 +170,7 @@ One migration of the master database (version 14). A note's text is its item's `
 
 **Notes and reader**
 
-- **R1. Made-up vaults:** a small one of the synthetic family, with every rule in it, as a folder and as a repository with renames, a deletion, a merge, pictures and changes that are not committed; one full of hostile pieces; and a large one of 10,000 notes, made by a script.
+- **R1. Made-up vaults:** a small one of the synthetic family, with every rule in it, as a folder and as a repository with renames, a reorganized folder, a deletion, a merge, a rewritten history, pictures and changes that are not committed; one full of hostile pieces; and a large one of 10,000 notes, made by a script.
 - **R2. Reading** follows D20 to D24 and the Rules, with a test for every line of the Rules' tables.
 - **R3. Drawing** follows D25 to D29.
 - **R4. Nothing in a note can run, load or send anything,** both from the folder and with Caixa running.
@@ -209,7 +211,7 @@ One migration of the master database (version 14). A note's text is its item's `
 - [ ] The copy in the box is the same as the vault's Markdown files, byte for byte, and nothing else of the vault is in the box or in its history.
 - [ ] A vault, its `.git` included, is unchanged by every import, update and refusal.
 - [ ] A hostile vault runs nothing, neither through Git nor in the page, and no request leaves the page.
-- [ ] After a rename, a deletion, a merge and a rewritten history, the box shows what the vault shows, and the old history is still there.
+- [ ] After a rename, a reorganized folder, a deletion, a merge and a rewritten history, the box has the same notes, folders and history as the vault's branch, and nothing of what was removed is found in any page or search.
 - [ ] *Names to match* and the list of identities are the same before and after an import.
 - [ ] `[[Ana Cruz]]` brings the note to Ana Cruz's page; after a merge it is on the page of the one who stayed.
 - [ ] An undo brings the box back to what it was, for a first import and for an update.
@@ -263,7 +265,7 @@ Each item becomes a ticket, in this order.
 **Stage 3. A vault from a repository**
 
 8. **Reading a repository safely, and carrying its history over** (R7, R8; D13 to D15, D19).
-9. **Update:** new commits, renames, deletions, a rewritten history, a vault that has become a repository, undo (R7, R9; D16 to D18).
+9. **Update:** new commits, renames, reorganized folders, deletions, a rewritten history, a vault that has become a repository, undo (R7, R9; D16 to D18).
 
 **Stage 4. The whole reader**
 
@@ -294,6 +296,6 @@ Each item becomes a ticket, in this order.
 
 None that stops the work. Three choices are worth a look before approving:
 
-1. **D11:** a note deleted from a vault that is no repository stays in the box, marked.
+1. **D11:** a note deleted from a vault that is **no** repository stays in the box, marked. With a repository, the box follows Git (D17).
 2. **D23:** the names of the properties that count as a note's date. If your notes use another, it is added.
 3. **D39:** a reset takes the vaults out, as it does with messages and documents, and unlike photos, audio and video.
