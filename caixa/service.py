@@ -489,7 +489,7 @@ class Service:
 
         box = self._require_box()
         held = {name: vaults.held(kind, box) for name, kind in KINDS.items()}
-        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), **held, "obsidian": importing.held(box)}
+        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), **held, "obsidian": importing.held(box, self.read_only)}
 
     # --- Finding out what is wrong ----------------------------------------------------------
 

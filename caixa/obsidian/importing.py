@@ -645,15 +645,17 @@ def draw(box: Box, row: VaultRow, notes: Iterable[Taken]) -> None:
 
 def behind(box: Box) -> bool:
     """Whether the notes in the box are drawn otherwise than this Caixa draws them."""
+    if not root(box).is_dir():  # (a box without notes is not even read for it)
+        return False
     found = rows(box)
     return bool(found) and not (all(reader.whole(root(box), f"v{row.id}") for row in found) and reader.app_whole(root(box)))
 
 
-def held(box: Box) -> Optional[dict[str, Any]]:
+def held(box: Box, read_only: bool = False) -> Optional[dict[str, Any]]:
     """The vaults of the box, for Caixa's window; `None` when it has none."""
     if not box.master_path.exists():
         return None
-    with box.master(read_only=True) as master:
+    with box.master(read_only=read_only) as master:
         many, found = store.counts(master), store.vaults(master)
     return {
         "vaults": [
