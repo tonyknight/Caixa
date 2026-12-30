@@ -68,8 +68,8 @@ Verify: PYTHONUNBUFFERED=1 python -m pytest -q tests/test_obsidian_undo.py; pyth
 
 - **Outcome:** An import of a vault can be undone, the first one and later ones, and a reset takes the vaults out. What somebody did in the box by hand is lost by neither. The reader can be drawn again from the box alone (`obsidian.draw`, a job).
 - **Files:** caixa/obsidian/undo.py, importing.py, files.py, caixa/undo.py, caixa/reset.py, caixa/service.py, tests/test_obsidian_undo.py
-- **Errors:** None in the code; one import was missing at the first run.
-- **Verify:** The undo and import tests of the notes 38 passed; undo and reset 20, audio and photos undo 15, video undo 6, worker protocol and jobs passed; mypy 41 as before.
+- **Errors:** The ticket was closed with two tests of `test_worker_protocol.py` failing: their lists of the service's methods did not have `obsidian.draw`. Put right in the commit after it.
+- **Verify:** The undo and import tests of the notes 38 passed; undo and reset 20, audio and photos undo 15, video undo 6, worker protocol and jobs 68 after that correction; mypy 41 as before.
 
 ### Review
 
