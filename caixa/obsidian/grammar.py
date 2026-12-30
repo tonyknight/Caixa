@@ -18,6 +18,7 @@ from markdown_it.rules_block import StateBlock
 from markdown_it.rules_core import StateCore
 from markdown_it.rules_inline import StateInline
 from markdown_it.token import Token
+from markdown_it.utils import OptionsDict
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 from mdit_py_plugins.footnote import footnote_plugin
 
@@ -229,7 +230,6 @@ def _tasks_and_marks(state: StateCore) -> None:
                 before = following.content[: mark.start()].rstrip()
                 whose = (item or token) if before else opened.get(token.level)
                 if whose is not None:
-                    whose.attrSet("id", f"b-{mark.group(1)}")
                     whose.meta = {**whose.meta, "mark": mark.group(1)}
                     following.content = before
                     if not before:
@@ -274,6 +274,10 @@ def _grammar(strict: bool) -> MarkdownIt:
     md.core.ruler.before("inline", "tasks_and_marks", _tasks_and_marks)
     md.core.ruler.push("number", _number)
     return md
+
+
+def options(strict: bool = False) -> OptionsDict:
+    return _grammar(strict).options
 
 
 def parse(body: str, strict: bool = False) -> list[Token]:

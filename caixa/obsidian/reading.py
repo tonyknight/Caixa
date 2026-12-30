@@ -47,7 +47,7 @@ class Note:
     words: str
     created: Optional[dates.When]
     drawing: bool
-    body: str = field(repr=False, default="")
+    strict: bool = False  # the vault takes a single line break for a space
     tokens: list[Token] = field(repr=False, default_factory=list)
 
     @property
@@ -91,7 +91,7 @@ def read(data: bytes, path: str, strict: bool = False) -> Note:
         words="\n".join(filter(None, (broken.strip(), reader.words()))),
         created=dates.written(said),
         drawing=drawing,
-        body=body,
+        strict=strict,
         tokens=tokens,
     )
 
