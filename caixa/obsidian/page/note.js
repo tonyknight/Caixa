@@ -33,7 +33,7 @@
     content.querySelectorAll("a[href^='http'], a[href^='mailto:']").forEach(outside);
     for (const link of content.querySelectorAll("a[data-tag]")) link.href = reader.find.address(vault, "tag", link.dataset.tag);
     for (const link of content.querySelectorAll("a[data-to]")) {
-      if (!within(content, link.dataset.to)) { link.href = vault.address(number, link.dataset.to); continue; } // (it is in another part)
+      if (!within(content, link.dataset.to)) { link.href = vault.address(number, link.dataset.to, note.on); continue; } // (it is in another part)
       link.href = "#";
       link.addEventListener("click", (event) => { event.preventDefault(); reader.note.go(content, link.dataset.to); });
     }
@@ -120,7 +120,9 @@
         folder && h("p", { class: "crumbs" }, folder.split("/").join(" \u203a ")),
         h("h1", { class: same ? "title same" : "title" }, title),
         h("p", { class: "said" }, ...[
-          written && h("span", { title: vault.weak.has(number) ? "The date of its file" : null }, `${reader.day(written)}${note.time ? `, ${note.time}` : ""}`),
+          note.on && h("span", { class: "gone" }, `As it was on ${reader.day(note.on)}`),
+          note.on && h("a", { href: vault.address(number) }, "As it is now"),
+          !note.on && written && h("span", { title: vault.weak.has(number) ? "The date of its file" : null }, `${reader.day(written)}${note.time ? `, ${note.time}` : ""}`),
           vault.gone.has(number) && h("span", { class: "gone" }, "no longer in the vault"),
           ...note.tags.map((tag) => h("a", { class: "tag", href: reader.find.address(vault, "tag", tag) }, `#${tag}`)),
         ].filter(Boolean)),

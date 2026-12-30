@@ -136,6 +136,8 @@ ALL_METHODS = {
     "audio.rebuild",
     "audio.scan",
     "obsidian.draw",
+    "obsidian.version",
+    "obsidian.versions",
     "video.lookup",
     "video.rebuild",
     "video.scan",

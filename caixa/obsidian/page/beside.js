@@ -10,7 +10,7 @@
   const headings = (vault, number, note) => {
     const top = Math.min(...note.headings.map(([level]) => level));
     return part("On this page", null, h("ul", {}, note.headings.map(([level, words], at) =>
-      h("li", { class: `in-${Math.min(level - top, 3)}` }, h("a", { href: vault.address(number, `h${at}`) }, words)))));
+      h("li", { class: `in-${Math.min(level - top, 3)}` }, h("a", { href: vault.address(number, `h${at}`, note.on) }, words)))));
   };
 
   /** A line of another note, with the words that lead here marked. */
@@ -42,9 +42,11 @@
       changed && [h("dt", {}, "Changed"), h("dd", {}, reader.day(changed))]));
   };
 
-  reader.beside = (vault, number, note) => h("aside", { class: "beside", "aria-label": "About this note" },
+  /** `versions`: how many there were, also beside one that is no more. */
+  reader.beside = (vault, number, note, versions) => h("aside", { class: "beside", "aria-label": "About this note" },
     note.headings.length > 1 && headings(vault, number, note),
     note.back.length > 0 && back(vault, note),
     note.properties.length > 0 && properties(vault, note),
-    (vault.written[number] || vault.changed[number]) && dates(vault, number, note));
+    !note.on && (vault.written[number] || vault.changed[number]) && dates(vault, number, note),
+    versions > 1 && reader.earlier.beside(vault, number, versions, note.on));
 }

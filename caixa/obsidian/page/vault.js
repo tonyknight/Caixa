@@ -26,8 +26,9 @@ reader.Vault = class {
     return this.notes[number].slice(0, Math.max(0, this.notes[number].lastIndexOf("/")));
   }
 
-  address(number, at) {
-    return reader.address({ vault: this.name, note: this.notes[number], at });
+  /** `on`: the day on which it is to be as it was. */
+  address(number, at, on) {
+    return reader.address({ vault: this.name, note: this.notes[number], on, at });
   }
 
   /** The number of the note of this address, however its capitals are written; -1 for none. */

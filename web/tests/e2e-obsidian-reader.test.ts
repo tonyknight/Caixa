@@ -197,7 +197,7 @@ run('the notes, from the folder', () => {
     expect(await page.locator('.diagram').innerText()).toMatch(/Boat\s+Lake/)
     expect(await page.locator('pre').allInnerTexts()).toEqual(['LIST FROM #boat\n'])
     expect(await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].some(font => font.family.startsWith('KaTeX') && font.status === 'loaded')))).toBe(true)
-    expect(await page.locator('body > *').evaluateAll((all: Element[]) => all.map(one => one.className || one.tagName))).toEqual(['NOSCRIPT', 'page', ...Array(9).fill('SCRIPT')])
+    expect(await page.locator('body > *').evaluateAll((all: Element[]) => all.map(one => one.className || one.tagName).filter(name => name !== 'SCRIPT'))).toEqual(['NOSCRIPT', 'page']) // (nothing of Mermaid's is left)
     const fill = () => page.locator('.diagram .node rect').first().evaluate((one: Element) => getComputedStyle(one).fill)
     const day = await fill()
     await page.emulateMedia({ colorScheme: 'dark' })

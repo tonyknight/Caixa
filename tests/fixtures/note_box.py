@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
-from note_vaults import Repository
+from note_vaults import Repository, repository
 
 from caixa.box import Box
 from caixa.collectors.obsidian import Obsidian
@@ -58,3 +59,8 @@ def commits(made: Repository) -> list[str]:
 
 def tree(made: Repository, commit: str = "HEAD") -> dict[str, str]:
     return git.Repository(made.at).notes(commit)[0]
+
+
+if __name__ == "__main__":  # `python note_box.py <where>`: a box with a vault that is a repository, for the tests in a browser
+    where = Path(sys.argv[1])
+    bring(Box.create(where / "box", "Maria's box"), repository(where / "from" / "My Vault").at)

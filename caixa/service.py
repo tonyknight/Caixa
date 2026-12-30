@@ -820,6 +820,29 @@ class Service:
             raise ServiceError("not_found", "This box has no notes yet.")
         return self._enqueue("obsidian-draw", None, None, {})
 
+    @method("obsidian.versions")
+    def obsidian_versions(self, vault: str, note: str) -> dict[str, Any]:
+        """The days on which a note changed, from the history that the box keeps of its vault: the newest first, each with what the
+        note was called then (Istanbul/Obsidian, D38). `note`: its path in the vault, without `.md`."""
+        from caixa.obsidian import earlier
+
+        return self._of_notes(lambda: earlier.days(self._require_box(), vault, note))
+
+    @method("obsidian.version")
+    def obsidian_version(self, vault: str, note: str, day: str) -> dict[str, Any]:
+        """A note as it was at the end of a day on which it changed, as the page of the notes shows it (Istanbul/Obsidian, D38)."""
+        from caixa.obsidian import earlier
+
+        requirements.check("draw the notes")
+        return self._of_notes(lambda: earlier.on(self._require_box(), vault, note, day))
+
+    @staticmethod
+    def _of_notes(asked: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        try:
+            return asked()
+        except InputError as error:
+            raise ServiceError("not_found", str(error), {"details": error.details}) from None
+
     def _draw_notes(self, box: Box, progress: Callable[[Progress], None]) -> dict[str, Any]:
         from caixa.obsidian import importing, vault
 

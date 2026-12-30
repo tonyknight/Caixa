@@ -30,6 +30,19 @@ const reader = {};
   };
 }
 
+// --- Caixa, when it is running and hands out this page ---
+
+reader.served = location.protocol.startsWith("http");
+
+/** Ask Caixa for something: `ask("obsidian.versions", {vault, note})`. */
+reader.ask = async (method, params) => {
+  const asked = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method, params }) };
+  const said = await fetch("/api/caixa/rpc", asked).then((answer) => answer.json()).catch(() => null);
+  if (!said) throw new Error("Caixa does not answer");
+  if (!said.ok) throw new Error(said.error.message.replace(/\.$/, ""));
+  return said.result;
+};
+
 // --- the page's own pieces ---
 
 /** An element: `h("a", {href, class: "to"}, "words", child)`. Whatever is false or null is left out. */

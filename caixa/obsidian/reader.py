@@ -27,7 +27,7 @@ from datetime import datetime
 from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Iterator, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Optional, Sequence
 
 from . import links
 from .dates import USUAL, When, daily
@@ -43,6 +43,7 @@ FOLDER = ".reader"
 #: Says of a vault's data what drew it, and which files it has.
 DRAWN = "drawn.txt"
 UNWRITTEN, FILE = -1, -2
+Way = tuple[Any, str]  # where a link leads: a note, by its number, or one of these two; and the place in it
 PIECE = 500_000  # characters of the notes in one
 
 
@@ -82,12 +83,16 @@ def write_vault(root: Path, vault: Vault, shown: Iterable[Shown]) -> int:
     notes = sorted(shown, key=lambda one: (order(one.note.path), one.note.path))
     number = {one.note.path: at for at, one in enumerate(notes)}
     places = Places(number)
-    leads: list[list[tuple[int, str]]] = []
+    leads: list[list[Way]] = []
+
+    def note_of(at: int) -> Note:
+        return notes[at].note
+
     back: list[list[list[Any]]] = [[] for _ in notes]
     for at, one in enumerate(notes):
         mine = []
         for link in one.note.links:
-            to, place = lead(link.target, link.place, one.note, places, notes, number)
+            to, place = lead(link.target, link.place, one.note, places, note_of, number)
             mine.append((to, place))
             if to >= 0 and to != at:
                 back[to].append([at, link.around, link.shown, *([1] if link.property is not None else [])])
@@ -109,7 +114,7 @@ def write_vault(root: Path, vault: Vault, shown: Iterable[Shown]) -> int:
     written = int(write_text(data / "index.js", call(f"{vault.key}/index", index)))
     for piece, first in enumerate(pieces):
         last = pieces[piece + 1] if piece + 1 < len(pieces) else len(notes)
-        held = [_note(notes[at], leads[at], back[at]) for at in range(first, last)]
+        held = [note_said(notes[at], leads[at], back[at]) for at in range(first, last)]
         said = call(f"{vault.key}/{piece}", {"mark": index["mark"], "first": first, "notes": held})
         written += write_text(data / f"{piece}.js", said)
     for old in data.glob("*.js"):
@@ -124,17 +129,19 @@ def hash_of(text: str) -> str:
 
 
 def lead(
-    target: str, place: str, source: Note, places: Places, notes: Sequence[Shown], number: dict[str, int]
+    target: str, place: str, source: Note, places: Places, note_of: Callable[[int], Note], number: dict[str, int]
 ) -> tuple[int, str]:
-    """Where a link leads: a note's number, and the place in it that it is about, if it has it."""
+    """Where a link leads: a note's number, and the place in it that it is about, if it has it. `note_of`: the note of a number."""
     path = places.find(target, source.path)
     if path is None:
         return (FILE if is_file(target) else UNWRITTEN), ""
     to = number[path]
-    note = notes[to].note
+    if not place:
+        return to, ""
+    note = note_of(to)
     if place.startswith("^"):
         return to, f"b-{place[1:]}" if place[1:] in note.marks else ""
-    heading = links.heading(note.headings, place) if place else None
+    heading = links.heading(note.headings, place)
     return to, "" if heading is None else f"h{heading}"
 
 
@@ -166,7 +173,8 @@ def _day(when: Optional[When]) -> str:
     return when.moment.strftime({"year": "%Y", "month": "%Y-%m"}.get(when.precision, "%Y-%m-%d"))
 
 
-def _note(one: Shown, leads: list[tuple[int, str]], back: list[list[Any]]) -> dict[str, Any]:
+def note_said(one: Shown, leads: Sequence[Way], back: list[list[Any]]) -> dict[str, Any]:
+    """A note as the page gets it."""
     note = one.note
     exact = one.written.moment.strftime("%H:%M") if one.written and one.written.precision in ("second", "minute") else ""
     return {
@@ -181,7 +189,7 @@ def _note(one: Shown, leads: list[tuple[int, str]], back: list[list[Any]]) -> di
     }
 
 
-def _properties(note: Note, leads: list[tuple[int, str]]) -> list[list[Any]]:
+def _properties(note: Note, leads: Sequence[Way]) -> list[list[Any]]:
     """The properties as they are to be read: each with its words, and in place of a link its words and where it leads. The tags
     are shown by themselves."""
     from .reading import items, property_link

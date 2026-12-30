@@ -59,12 +59,14 @@
     const list = said.note === undefined && reader.lists.of(vault).find((one) => one.key === said.show);
     const number = said.note === undefined ? undefined : vault.find(said.note);
     const note = number >= 0 ? await vault.note(number) : undefined;
-    const made = note && await reader.note.make(vault, number, note);
+    const was = note && said.on ? await reader.earlier.note(vault, number, said.on).catch((error) => error) : note;
+    const made = note && !(was instanceof Error) && await reader.note.make(vault, number, was);
     if (mine !== turn) return;
     reader.side.show(all, vault);
     reader.side.mark(vault, note && number, list);
     reader.find.says("");
-    if (note) named(`${vault.title(number)} \u00b7 ${vault.name}`, made, reader.beside(vault, number, note));
+    if (was instanceof Error) missing(`${was.message}.`, h("a", { href: vault.address(number) }, "The note as it is now"));
+    else if (note) named(`${vault.title(number)} \u00b7 ${vault.name}`, made, reader.beside(vault, number, was, note.versions));
     else if (list) named(`${list.title} \u00b7 ${vault.name}`, ...list.view(vault, said.year));
     else if (number === undefined) home(vault);
     else missing(`${said.note} is not in ${vault.name}.`, h("a", { href: reader.address({ vault: vault.name }) }, vault.name));

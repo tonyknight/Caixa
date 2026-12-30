@@ -11,8 +11,8 @@ export function reader(at: string, ...kinds: string[]): string {
   return `${pathToFileURL(join(at, 'Obsidian', 'index.html')).href}`
 }
 
-/** Open the page, and note everything the browser refuses, cannot do, or asks for outside the folder. */
-export async function openNotes(browser: any, address: string, work: (page: any) => Promise<void>, look: object = {}) {
+/** Open the page, and note everything the browser refuses, cannot do, or asks for outside the folder, or of others than `server`. */
+export async function openNotes(browser: any, address: string, work: (page: any) => Promise<void>, look: object = {}, server = 'file:') {
   const context = await browser.newContext(look)
   try {
     const page = await context.newPage()
@@ -21,7 +21,7 @@ export async function openNotes(browser: any, address: string, work: (page: any)
     page.on('pageerror', (error: Error) => wrong.push(String(error)))
     page.on('console', (message: any) => { if (message.type() === 'error') wrong.push(message.text()) })
     page.on('dialog', (dialog: any) => { wrong.push(`dialog ${dialog.message()}`); void dialog.dismiss() })
-    context.on('request', (request: any) => { if (!request.url().startsWith('file:')) wrong.push(request.url()) })
+    context.on('request', (request: any) => { if (!request.url().startsWith(server)) wrong.push(request.url()) })
     await page.goto(address)
     await page.locator('.middle > *').first().waitFor()
     await work(page)

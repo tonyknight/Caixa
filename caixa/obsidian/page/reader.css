@@ -179,6 +179,7 @@ a.tag:hover, .content [data-tag]:hover { text-decoration: underline; }
 .beside ul { list-style: none; margin: 0; padding: 0; }
 .beside li > a { display: block; padding: .18rem .5rem; margin: 0 -.5rem; border-radius: .4rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .beside li > a:hover { background: var(--over); }
+.beside a[aria-current] { background: var(--over); font-weight: 650; }
 .beside .in-1 { padding-left: .9rem; } .beside .in-2 { padding-left: 1.8rem; } .beside .in-3 { padding-left: 2.7rem; }
 .beside .back li > a { padding: .4rem .5rem; }
 .beside .back strong { font-weight: 600; color: var(--link); }
