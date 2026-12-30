@@ -4,14 +4,14 @@ The work is done in `caixa.obsidian.importing`; here is what a person is asked a
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional
 
 from caixa import requirements, settings
 from caixa.box import Box
 from caixa.collectors.base import Asked, CollectorInfo, Preview, Progress, RunResult
 from caixa.collectors.inputs import InputError
 from caixa.collectors.photos import size
-from caixa.obsidian import FOLDER, importing, links, vault
+from caixa.obsidian import FOLDER, git, importing, links, vault
 from caixa.obsidian.importing import IN, NEW, Look, quiet
 from caixa.parallel import MOST_WORKERS, USUAL_WORKERS
 from caixa.vaults.names import plural
@@ -19,7 +19,8 @@ from caixa.vaults.names import plural
 HOW_TO_EXPORT = (
     "Point Caixa at a vault's folder. Its notes come in, all Markdown files, in their folders and as they are, and can be read in the "
     "box link by link. Pictures and other files stay where they are, and so do plugins and themes. The vault is only read: nothing in "
-    "it is ever changed. Import it again to bring the box up to date."
+    "it is ever changed. If it is a Git repository, its history comes too, and the box follows its commits. Import it again to bring "
+    "the box up to date."
 )
 _NAME = f"It is the name of its folder in {FOLDER}, and what the reader and the dashboard call it."
 _SCHEMA: dict[str, Any] = {
@@ -58,8 +59,9 @@ class Obsidian:
     def ask(self, source: Path, box: Optional[Box] = None) -> Asked:
         requirements.check("import notes")
         source = importing.checked(box, source)
-        contents, found = importing.scanned(source), importing.rows(box)
-        about = [f"{source.name}: {_what(source)} with {plural(len(contents.notes), 'note', 'notes')}."]
+        last, found = importing.committed(source), importing.rows(box)
+        many = len(last.texts if last else importing.scanned(source).notes)
+        about = [f"{source.name}: {_what(source)} with {plural(many, 'note', 'notes')}.", *_git(source, last)]
         ask = {name: dict(spec) for name, spec in _SCHEMA["properties"].items()}
         required = []
         if here := importing.came_from(found, source):
@@ -101,7 +103,9 @@ class Obsidian:
     ) -> Preview:
         requirements.check("import notes")
         found = importing.look(box, source, options, _workers(box, options), progress or quiet)
-        said = Preview(items=len(found.took.notes), about=[*_about(found), *_stays_out(found)], warnings=_unread(found))
+        said = Preview(
+            items=len(found.took.notes), about=[*_about(found), *_stays_out(found)], warnings=[*_unread(found), *_waiting(found)]
+        )
         days = sorted(when.moment.date().isoformat() for when, by in map(found.written, found.took.notes) if by != "file")
         if days:
             said.first, said.last = days[0], days[-1]
@@ -123,7 +127,12 @@ class Obsidian:
             inserted=done.stored.inserted, updated=done.stored.updated, unchanged=done.stored.unchanged + done.stored.linked
         )
         said.pages = len(done.stored.ids)
-        said.warnings = _unread(found)
+        said.warnings = [*_unread(found), *_waiting(found)]
+        if done.history:
+            said.warnings.append(
+                f"Somebody has worked in the box's own repository of {found.name}. It has the vault's history again, and what was there "
+                f"is in {done.history}, beside it."
+            )
         if done.files.failed:
             many = plural(len(done.files.failed), "note could not come in", "notes could not come in")
             said.warnings.append(" ".join([f"{many}:", *importing.why(done.files.failed)]))
@@ -134,7 +143,7 @@ class Obsidian:
                 f"and the changed {'one' if one else 'ones'} beside {'it' if one else 'them'}: {vault.names(done.files.kept.values())}."
             )
         if found.compared.gone:
-            said.warnings.append(_gone(found.compared.gone))
+            said.warnings.append(_gone(found))
         return said
 
 
@@ -148,9 +157,44 @@ def _what(source: Path) -> str:
     return "an Obsidian vault" if (source / vault.SETTINGS).is_dir() else "a folder of Markdown files"
 
 
+def _git(source: Path, last: Optional[importing.FromGit]) -> list[str]:
+    """Whether a vault is a repository, and why not when one could think so."""
+    if last is not None:
+        return [
+            f"It is a Git repository{f', on its branch {last.branch}' if last.branch else ''}: the notes of its last commit come in."
+        ]
+    if (source / git.GIT).exists():
+        return ["Nothing was ever committed in its Git repository. So it is taken as a plain folder, as it is now."]
+    if (larger := git.around(source)) is not None:
+        return [
+            f"It is a part of the Git repository {larger.name}, and not one itself. So it is taken as a plain folder, without a history."
+        ]
+    return []
+
+
+def _waiting(found: Look) -> list[str]:
+    if found.last is None:
+        return []
+    paths = git.waiting(found.last.repository, found.contents.notes, found.last.texts, found.contents.unreadable)
+    if not paths:
+        return []
+    one = len(paths) == 1
+    return [
+        f"{plural(len(paths), 'note has changes that are', 'notes have changes that are')} not committed: {vault.names(paths)}. "
+        f"The box gets {'it as it was' if one else 'them as they were'} at the last commit. Commit in the vault, and import it again."
+    ]
+
+
 def _about(found: Look) -> list[str]:
     """What the vault is, and what of it is new to the box, in sentences."""
-    said = [f"{found.source.name}: {_what(found.source)} with {plural(len(found.took.notes), 'note', 'notes')}."]
+    said = [
+        f"{found.source.name}: {_what(found.source)} with {plural(len(found.took.notes), 'note', 'notes')}.",
+        *_git(found.source, found.last),
+    ]
+    if found.history is not None and found.history.commits:
+        said.append(
+            f"{plural(len(found.history.commits), 'commit', 'commits')} touched a note. They come too, as the history of the notes."
+        )
     if found.row is None:
         said.append(f"It becomes the vault {found.name} of the box.")
     else:
@@ -160,7 +204,7 @@ def _about(found: Look) -> list[str]:
         ) if some]  # fmt: skip
         said.append(f"The box has it already, as {found.name}. " + (f"{', '.join(parts)}." if parts else "Nothing in it is new."))
         if now.gone:
-            said.append(_gone(now.gone))
+            said.append(_gone(found))
     many = _nowhere(found)
     if many:
         said.append(f"{plural(many, 'link leads to a note that was', 'links lead to notes that were')} never written.")
@@ -176,8 +220,11 @@ def _nowhere(found: Look) -> int:
     )
 
 
-def _gone(paths: list[str]) -> str:
+def _gone(found: Look) -> str:
+    paths = found.compared.gone
     one = len(paths) == 1
+    if found.last is not None:
+        return f"{plural(len(paths), 'note leaves', 'notes leave')} the box, as the repository does not have {'it' if one else 'them'}: {vault.names(paths)}."
     return (
         f"{plural(len(paths), 'note is', 'notes are')} no longer in the vault: {vault.names(paths)}. "
         f"{'It stays' if one else 'They stay'} in the box, marked so."
@@ -215,14 +262,9 @@ def _from_to(first: str, last: str) -> str:
 
 def _room(box: Box, found: Look) -> Optional[str]:
     """Why there is not enough room, if there is not: for the notes, for what the database keeps of them, and for the reader."""
-    coming: Iterable[str] = [*found.compared.new, *found.compared.changed]
-    whole = 0
-    for path in coming:
-        try:
-            whole += found.source.joinpath(*path.split("/")).stat().st_size
-        except OSError:
-            continue
-    needed, free = whole * 5, importing.free(box)
+    notes = found.notes
+    needed = sum(notes[path].size for path in (*found.compared.new, *found.compared.changed)) * 5
+    free = importing.free(box)
     if needed <= free:
         return None
     return f"There is not enough room for this: it needs {size(needed)}, and the box's disk has {size(free)} free."

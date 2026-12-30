@@ -1,12 +1,15 @@
-"""Bringing a vault into the box, and up to date (Istanbul/Obsidian, D5 to D12, R6; Rules, section 11).
+"""Bringing a vault into the box, and up to date (Istanbul/Obsidian, D5 to D18, R6, R7; Rules, sections 10 and 11).
 
 `look` reads a vault and says what of it is new to the box, and writes nothing; `bring` puts it there. That happens in an order in
 which it can be stopped, or killed, at any moment, and be run again:
 
 1. What is about to be written is noted (`coming.json`), so that files which a killed import left are known as Caixa's own.
-2. The files are put in place, each in one step.
+2. The repository is made ready, if the vault is one. The files are put in place, each in one step, and then the repository.
 3. The database is written, in one step.
-4. The reader is drawn, as a whole."""
+4. The reader is drawn, as a whole.
+
+Of a vault that is a repository, the notes are those of its last commit, read from Git and not from the folder, and the box is
+made to have those and no others."""
 
 from __future__ import annotations
 
@@ -26,9 +29,9 @@ from caixa.collectors.inputs import InputError
 from caixa.vaults.names import gone as no_such
 from caixa.vaults.names import wrong
 
-from . import FOLDER, dates, reader, store, vault
+from . import FOLDER, dates, git, reader, store, vault
 from .dates import When
-from .files import Mirror, Outcome, sha256, write_text
+from .files import Mirror, Outcome, free_name, sha256, write_text
 from .links import address, folded
 from .store import Kept, Known, Stored, VaultRow
 from .taking import Taken, Took, take_all
@@ -73,14 +76,40 @@ def checked(box: Optional[Box], source: Path) -> Path:
 
 def scanned(source: Path) -> Contents:
     """What is in the folder, when it is one vault (D7)."""
+    contents = _scanned(source)
+    if not contents.notes:
+        raise InputError(f"There is no Markdown file in {source.name}.", why(contents.unreadable))
+    return contents
+
+
+def _scanned(source: Path) -> Contents:
     contents = vault.scan(source)
     if not (source / vault.SETTINGS).is_dir() and len(contents.vaults) > 1:
         raise InputError(
             f"There are several vaults in {source.name}: {vault.names(contents.vaults)}.", ["Choose the folder of one of them."]
         )
-    if not contents.notes:
-        raise InputError(f"There is no Markdown file in {source.name}.", why(contents.unreadable))
     return contents
+
+
+@dataclass
+class FromGit:
+    """What a vault that is a repository has in its last commit."""
+
+    repository: git.Repository
+    commit: str
+    branch: str
+    texts: dict[str, str]  # path → what Git calls the text
+    strange: list[str]  # notes whose names are no text
+
+
+def committed(source: Path) -> Optional[FromGit]:
+    """The last commit of a vault that is a repository."""
+    repository = git.of(source)
+    if repository is None:
+        return None
+    commit = repository.head()
+    texts, strange = repository.notes(commit)
+    return FromGit(repository, commit, repository.branch(), texts, strange)
 
 
 def came_from(found: Iterable[VaultRow], source: Path) -> Optional[VaultRow]:
@@ -141,6 +170,10 @@ class Compared:
     gone: list[str] = field(default_factory=list)  # it is gone since the last time
     stay: list[str] = field(default_factory=list)  # all that are not in the vault, or cannot be read, and stay as they are
 
+    def was(self) -> dict[str, str]:
+        """Where each note that the box has was before."""
+        return {**{path: path for path in (*self.same, *self.changed, *self.back, *self.stay)}, **self.moved}
+
 
 def compare(known: Mapping[str, Known], there: Mapping[str, str], unread: Iterable[str] = ()) -> Compared:
     """`there`: path → SHA-256. `unread`: notes and folders that are there and could not be read."""
@@ -181,6 +214,43 @@ def compare(known: Mapping[str, Known], there: Mapping[str, str], unread: Iterab
 _NOTHING = sha256(b"")
 
 
+def follow(known: Mapping[str, Known], there: Mapping[str, str], history: git.History) -> Compared:
+    """The same for a repository, whose history says which note is which. What it does not have leaves the box (D17)."""
+    if history.before is None:  # (the first time, or the history was written anew: the texts must do, and the names a note had)
+        found = compare(known, there)
+        away = {*found.gone, *found.stay}
+        for path in list(found.new):
+            old = next((name for name in reversed(history.notes[path].names) if name in away), None)
+            if old is not None:
+                found.new.remove(path)
+                found.moved[path] = old
+                away.remove(old)
+        found.gone, found.stay = [path for path in known if path in away], []
+        return found
+    found, left = Compared(), dict(known)
+    was: dict[int, list[str]] = defaultdict(list)
+    for path, past in history.before.items():
+        was[id(past)].append(path)
+    for path in sorted(
+        there, key=lambda one: one not in was[id(history.notes[one])]
+    ):  # (one that stayed where it was comes first)
+        names = was[id(history.notes[path])]
+        old = path if path in names else next((name for name in names if name in left), path)
+        if old not in left:
+            found.new.append(path)
+            continue
+        before = left.pop(old)
+        if old != path:
+            found.moved[path] = old
+        elif before.sha256 != there[path]:
+            found.changed.append(path)
+        else:
+            (found.back if before.gone else found.same).append(path)
+    found.new.sort()
+    found.gone = list(left)
+    return found
+
+
 def _alike(path: str, text: str, by_name: bool) -> tuple[str, str]:
     return text, folded(path.rsplit("/", 1)[-1]) if by_name else ""
 
@@ -198,6 +268,11 @@ class Look:
     known: dict[str, Known]
     compared: Compared
     unread: dict[str, str]  # path, and why
+    last: Optional[FromGit] = None  # its last commit, when it is a repository
+    history: Optional[git.History] = None
+
+    def __post_init__(self) -> None:
+        self._was = self.compared.was()
 
     @property
     def notes(self) -> dict[str, Taken]:
@@ -210,12 +285,16 @@ class Look:
         day = dates.daily(self.settings.daily)(address(one.note.path))
         if day is not None and (when := dates.on_day(day.year, day.month, day.day)):
             return when, "name"
+        if past := self.past(one.note.path):
+            return When(past.versions[0].when, "second"), "commit"
         file, before = When(datetime.fromtimestamp(one.modified).astimezone(), "second"), self.before(one.note.path)
         if before is not None and before.by == "file" and (before.sha256 == one.sha256 or before.written.moment < file.moment):
             return before.written, "file"  # (a file that was only copied, or edited since, is not younger)
         return file, "file"
 
     def changed(self, one: Taken) -> Optional[datetime]:
+        if self.last is not None and (past := self.past(one.note.path)):
+            return past.when(self.last.texts[one.note.path])
         before = self.before(one.note.path)
         if before is not None and before.sha256 == one.sha256:
             return before.changed
@@ -223,20 +302,36 @@ class Look:
 
     def before(self, path: str) -> Optional[Known]:
         """The note as the box has it, wherever it was."""
-        return self.known.get(self.compared.moved.get(path, path))
+        return self.known.get(self._was.get(path, ""))
+
+    def past(self, path: str) -> Optional[git.Past]:
+        return self.history.notes.get(path) if self.history else None
+
+    def versions(self, path: str) -> int:
+        """How many texts a note has had, as far as a repository says."""
+        past, before = self.past(path), self.before(path)
+        return len(past.versions) if past else before.versions if before else 0
 
 
 def look(box: Optional[Box], source: Path, options: Mapping[str, Any], workers: Optional[int] = None, tell: Tell = quiet) -> Look:
     source = checked(box, source)
     found = rows(box)
     name, row = which(found, source, options)
-    contents, settings = scanned(source), vault.settings(source)
-    total = len(contents.notes)
+    settings, last = vault.settings(source), committed(source)
+    if last is None:
+        contents, texts, history = scanned(source), None, None
+        paths, unread = contents.notes, dict(contents.unreadable)
+    else:
+        contents, texts, history = _scanned(source), last.texts, None
+        paths, unread = sorted(texts), {path: "its name is not text" for path in last.strange}
+        if not paths and (row is None or row.kind != "repository"):
+            raise InputError(f"There is no Markdown file in the last commit of {source.name}.", why(unread))
+    total = len(paths)
     took = take_all(
-        source, contents.notes, settings.strict, workers,
-        lambda done: tell(Progress("reading", done, total, f"Reading: {done:,} of {total:,} notes")),
+        source, paths, settings.strict, workers,
+        lambda done: tell(Progress("reading", done, total, f"Reading: {done:,} of {total:,} notes")), texts=texts,
     )  # fmt: skip
-    unread = {**contents.unreadable, **dict(took.unreadable)}
+    unread |= dict(took.unreadable)
     if box is not None:
         _one_of_each_name(box, took, unread)
     if box is not None and row is not None:
@@ -244,8 +339,14 @@ def look(box: Optional[Box], source: Path, options: Mapping[str, Any], workers: 
             known = store.known(master, row)
     else:
         known = {}
-    compared = compare(known, {one.note.path: one.sha256 for one in took.notes}, unread)
-    return Look(source, name, row, contents, settings, took, known, compared, unread)
+    there = {one.note.path: one.sha256 for one in took.notes}
+    if last is None:
+        return Look(source, name, row, contents, settings, took, known, compare(known, there, unread), unread)
+    tell(Progress("reading", message="Reading the history"))
+    history = git.history(last.repository, last.commit, before=(row.source_commit if row else None) or "")
+    for one in took.notes:
+        one.modified = history.notes[one.note.path].when(last.texts[one.note.path]).timestamp()
+    return Look(source, name, row, contents, settings, took, known, follow(known, there, history), unread, last, history)
 
 
 def _one_of_each_name(box: Box, took: Took, unread: dict[str, str]) -> None:
@@ -280,6 +381,7 @@ class Brought:
     stored: Stored
     files: Outcome
     lost: list[str] = field(default_factory=list)  # neither in the vault nor in the box any more
+    history: Optional[str] = None  # where the box's repository is now that somebody had worked in
 
 
 def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
@@ -294,30 +396,40 @@ def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
     leaving = {path: ours[path] for path in ours if path not in wanted and path not in compared.stay}
     journal.add({path: now for path, now in wanted.items() if path not in found.known or found.known[path].sha256 != now})
     total = len(wanted)
+    texts = _texts(found)
 
     def content(path: str) -> tuple[bytes, float]:
-        data = found.source.joinpath(*path.split("/")).read_bytes()
+        data = texts(path) if texts else found.source.joinpath(*path.split("/")).read_bytes()
         if sha256(data) != wanted[path]:
             raise OSError("It was changed while it was being read. Import again to bring it in.")
         return data, notes[path].modified
 
     folder.mkdir(parents=True, exist_ok=True)
+    last, repository = found.row and (found.row.branch, found.row.source_commit, found.row.commit), None
+    if found.last is not None and found.history is not None:  # (first, as Git can find something in it that is not whole)
+        tell(Progress("importing", message="Carrying over the history"))
+        commit, repository = _carried(folder, found.last, found.history, part)
+        last = found.last.branch, found.history.last, commit
     files = Mirror(folder, part).make(
         wanted, content, ours, leaving, workers,
         lambda done: tell(Progress("importing", done, total, f"Copying: {done:,} of {total:,} notes")),
     )  # fmt: skip
     came = [one for path, one in notes.items() if path not in files.failed]
-    stay = [*compared.stay, *(path for path in files.failed if path in found.known and path in wanted)]
+    stay = [*compared.stay, *(path for path in files.failed if path in wanted and found._was.get(path) == path)]
     rest = take_all(folder, stay, found.settings.strict, workers)
     lost = [path for path, _why in rest.unreadable]
+    aside = _put_in_place(folder, repository, part) if repository else None
     tell(Progress("storing", message="Recording the notes in the box"))
     now = datetime.now(timezone.utc).isoformat()
     keep = [_kept(found, one) for one in came] + [_staying(found, one, now) for one in rest.notes]
     with box.master() as master:
         number = master.start_import(COLLECTOR, found.source)
-        row = found.row or store.add_vault(master, found.name, "folder", str(found.source), number)
+        kind = "folder" if found.last is None else "repository"
+        row = found.row or store.add_vault(master, found.name, kind, str(found.source), number)
         stored = store.save(master, row, keep, number)
-        row = replace(row, kind="folder", source=str(found.source), strict=found.settings.strict, daily=found.settings.daily)
+        row = replace(row, kind=kind, source=str(found.source), strict=found.settings.strict, daily=found.settings.daily)
+        if last:
+            row = replace(row, branch=last[0], source_commit=last[1], commit=last[2])
         row = store.update_vault(master, row, number)
         master.finish_import(number, stored.inserted, stored.updated, stored.unchanged, stored.linked)
         master.commit()
@@ -326,13 +438,56 @@ def bring(box: Box, found: Look, workers: int, tell: Tell = quiet) -> Brought:
     draw(box, row, came + rest.notes)
     draw_page(box)
     shutil.rmtree(part, ignore_errors=True)
-    return Brought(row, stored, files, lost)
+    return Brought(row, stored, files, lost, aside)
+
+
+def _texts(found: Look) -> Optional[Callable[[str], bytes]]:
+    """The notes that are new or changed, out of a repository: all at once, and any other when it is asked for."""
+    if found.last is None:
+        return None
+    names, repository = found.last.texts, found.last.repository
+    now = found.compared
+    ready = repository.contents(names[path] for path in (*now.new, *now.changed, *now.moved))
+
+    def text(path: str) -> bytes:
+        name = names[path]
+        return ready[name] if name in ready else repository.contents([name])[name]
+
+    return text
+
+
+def _carried(folder: Path, last: FromGit, history: git.History, part: Path) -> tuple[str, Optional[Path]]:
+    """The history of the vault's repository for the box: its last commit's name there, and a new repository, made ready beside the
+    notes. None is made when the box has that history already."""
+    names, now = dict(git.which(folder)), git.state(folder)
+    commit = names.get(history.last, "")
+    if commit and now == {f"refs/heads/{last.branch or git.BRANCH}": commit, "HEAD": commit} and [*names][-1] == history.last:
+        return commit, None
+    made = part / "repository"
+    _again, commit = git.carry_over(last.repository, last.commit, last.branch, made)
+    return commit, made / git.GIT
+
+
+def _put_in_place(folder: Path, made: Path, part: Path) -> Optional[str]:
+    """Put the new repository where the old one is. When somebody has worked in that, it is kept, and this says where."""
+    here, aside = folder / git.GIT, None
+    if os.path.lexists(here):
+        now, names = git.state(folder), dict(git.which(folder))
+        if now is not None and set(now.values()) <= set(names.values()):
+            os.rename(here, part / "before")
+        else:
+            aside = free_name(folder, git.GIT)
+            os.rename(here, folder / aside)
+    os.rename(made, here)
+    return aside
 
 
 def _kept(found: Look, one: Taken) -> Kept:
     before = found.before(one.note.path)
     written, by = found.written(one)
-    return Kept(one.note, one.sha256, written, by, found.changed(one), id=before.id if before else None)
+    return Kept(
+        one.note, one.sha256, written, by, found.changed(one), found.versions(one.note.path), id=before.id if before else None
+    )
 
 
 def _staying(found: Look, one: Taken, now: str) -> Kept:

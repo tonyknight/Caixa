@@ -58,6 +58,17 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def free_name(folder: Path, path: str) -> str:
+    """A name beside `path` for what somebody changed: `Boat (changed in the box).md`."""
+    stem, ending = os.path.splitext(path)
+    number = 1
+    while True:
+        other = f"{stem} ({CHANGED}{f' {number}' if number > 1 else ''}){ending}"
+        if not os.path.lexists(folder.joinpath(*other.split("/"))):
+            return other
+        number += 1
+
+
 @dataclass
 class Outcome:
     written: list[str] = field(default_factory=list)
@@ -168,14 +179,9 @@ class Mirror:
 
     def _beside(self, path: str) -> str:
         """Another name for the file at `path`, which somebody changed."""
-        stem, ending = os.path.splitext(path)
-        number = 1
-        while True:
-            other = f"{stem} ({CHANGED}{f' {number}' if number > 1 else ''}){ending}"
-            if not os.path.lexists(self.at(other)):
-                os.rename(self.at(path), self.at(other))
-                return other
-            number += 1
+        other = free_name(self.folder, path)
+        os.rename(self.at(path), self.at(other))
+        return other
 
     def _capitals(self, wanted: Mapping[str, str], leaving: Mapping[str, set[str]]) -> None:
         """On a disk that does not tell capitals apart, `boat.md` that is now `Boat.md` is one file, and so it is with folders:
