@@ -164,7 +164,7 @@ the other properties. A note shown in a note is searched in its own place only.
 
 - **Callouts:** `note`, `abstract` (`summary`, `tldr`), `info`, `todo`, `tip` (`hint`, `important`), `success` (`check`, `done`), `question` (`help`, `faq`), `warning` (`caution`, `attention`), `failure` (`fail`, `missing`), `danger` (`error`),
   `bug`, `example`, `quote` (`cite`). Any other is drawn as `note`. Without a title, its type is the title. They can be inside each other.
-- A note shown in a note shows that part of it. Inside of that, two more are shown, and then a link stands in its place; so does it for a note that would show itself (ours).
+- A note shown in a note shows that part of it. Inside of that, two more are shown, and then a link stands in its place; so does it for a note that would show itself, and after 200 notes shown in one (ours).
 
 ## 8. What is not in the box
 

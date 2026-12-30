@@ -17,11 +17,12 @@ function reader(at: string, ...kinds: string[]): string {
 
 run('the notes, from the folder', () => {
   const work = mkdtempSync(join(tmpdir(), 'caixa-notes-'))
-  let browser: any, one = '', two = ''
+  let browser: any, one = '', two = '', nested = ''
 
   beforeAll(async () => {
     one = reader(join(work, 'one'), 'small')
     two = reader(join(work, 'two'), 'small', 'hostile')
+    nested = reader(join(work, 'nested'), 'nested')
     browser = await playwright()!.chromium.launch()
   }, 60_000)
   afterAll(async () => { await browser?.close(); rmSync(work, { recursive: true, force: true }) })
@@ -93,7 +94,7 @@ run('the notes, from the folder', () => {
   }))
 
   it('shows a tightly named note, one that could not be read, and a drawing', () => open(one + note('Archive/LOUD'), async page => {
-    expect(await page.locator('.content').innerText()).toContain('In capitals.')
+    expect(await page.locator('.note > .content').innerText()).toMatch(/In capitals\.\s+Three laws\s+One/)
     await page.goto(one + note('Broken'))
     await page.locator('.content pre').waitFor()
     expect(await page.locator('.content').innerText()).toContain('title: [never closed')
@@ -121,16 +122,98 @@ run('the notes, from the folder', () => {
     for (const address of addresses) {
       await page.evaluate((to: string) => { location.hash = to }, address)
       await page.waitForFunction((to: string) => location.hash.length > 1 && (window as any).eval('reader.shown.number !== undefined && reader.shown.vault.address(reader.shown.number)') === to, address)
-      for (const link of await page.locator('.content a:not([target]), .content summary').all()) await link.click({ timeout: 500, noWaitAfter: true, force: true }).catch(() => {})
+      for (const link of await page.locator('.middle a:not([target]), .content summary').all()) await link.click({ timeout: 500, noWaitAfter: true, force: true }).catch(() => {})
       expect(await page.evaluate(() => (window as any).ran), address).toBeUndefined()
-      expect(await page.evaluate(() => document.querySelectorAll('.content :is(script, style, iframe, img, svg, form, input, object, [id], [style], [onclick])').length), address).toBe(0)
+      expect(await page.evaluate(() => document.querySelectorAll('.middle :is(script, style, iframe, img, svg, form, input, object, [id], [style], [onclick])').length), address).toBe(0)
     }
     expect(page.url()).toContain('/two/Obsidian/index.html')
   }), 60_000)
 
+  const inside = (name: string) => `#vault=Nested&note=${encodeURI(name)}`
+
+  it('shows notes in notes, three deep, and none in itself', () => open(nested + inside('One'), async page => {
+    const words = async () => (await page.locator('.middle > .note > .content').innerText()).split(/\s*\n\s*/)
+    expect(await words()).toEqual(['First.', 'Two', 'Second.', 'Three', 'Third.', 'Four', 'Fourth.', 'Five'])
+    expect(await page.locator('.embed').count()).toBe(3)
+    await page.locator('.embed .embed .embed .content a').click()
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Five')
+    await page.goto(nested + inside('Self'))
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Self')
+    expect(await words()).toEqual(['Self Part', 'Part', 'Five', 'Fifth.'])
+    await page.locator('.embed .from a').click()
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Five')
+    await page.goBack()
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Self')
+  }))
+
+  it('shows a part of a note: a block, or a heading with what is under it', () => open(nested + inside('Parts'), async page => {
+    const shown = page.locator('.embed')
+    expect(await shown.count()).toBe(4)
+    expect(await shown.nth(0).innerText()).toMatch(/^Whole\s+second$/)
+    expect(await shown.nth(0).locator('ol').evaluate((list: HTMLOListElement) => list.start)).toBe(4)
+    expect((await shown.nth(1).innerText()).split(/\s*\n\s*/)).toEqual(['Whole \u203a Middle', 'Middle', 'In the middle.1 See Last.', 'Under it', 'Under.'])
+    expect(await shown.nth(2).innerText()).toMatch(/^Whole\s+Top\.1$/)
+    expect(await shown.nth(3).innerText()).toContain('The end.') // (a place that is not there: the whole note)
+    expect(await page.locator('.content > p > .embed').count()).toBe(1)
+    // A heading of the same name is the note's own, and not that of the note shown in it.
+    await page.goto(nested + inside('Parts') + '&at=h0')
+    await page.waitForFunction(() => document.querySelector('.found'))
+    expect(await page.locator('.found').evaluate((one: Element) => !one.closest('.embed') && one.textContent)).toBe('Middle')
+    // A footnote that is not in the part leads to the note itself, and one that is there, there.
+    await page.locator('.embed').nth(3).locator('sup a').first().click()
+    await page.waitForFunction(() => document.querySelector('.embed .found')?.textContent?.startsWith('The foot.'))
+    await page.locator('.embed').nth(2).locator('sup a').click()
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Whole' && document.querySelector('.found')?.textContent?.startsWith('The foot.'))
+  }))
+
+  it('says beside a note what links to it, with the line, and its properties and dates', () => open(one + note('People/Ana Cruz'), async page => {
+    const beside = page.locator('.beside')
+    expect(await beside.locator('h2').allInnerTexts()).toEqual(['Linked from 2', 'Properties', 'Dates'])
+    expect((await beside.locator('.back li').allInnerTexts()).map((said: string) => said.replace(/\s+/g, ' ').trim())).toEqual([
+      'Boat Projects owner: Ana Cruz', 'Lake Trips We took Projects/Boat out, with Mum and Rui Prado.',
+    ])
+    expect(await beside.locator('.back mark').allInnerTexts()).toEqual(['Ana Cruz', 'Mum'])
+    expect(await beside.innerText()).toMatch(/aliases\s+Mum[^]*Written\s+\d+ \w+ \d{4} by the date of its file/)
+    await beside.getByRole('link', { name: /^Boat/ }).click()
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Boat')
+    expect(await beside.locator('h2').first().innerText()).toBe('On this page')
+    await beside.locator('dd a', { hasText: 'the lake' }).click()
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Lake')
+    expect(await page.locator('.embed').innerText()).toMatch(/Boat \u203a Costs[^]*Paint[^]*Rope$/)
+    await page.goto(one + note('Projects/Boat'))
+    await beside.getByRole('link', { name: 'Sails' }).click()
+    await page.waitForFunction(() => document.querySelector('.found')?.textContent === 'Sails')
+    await page.goto(one + note('Everything'))
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Everything')
+    expect(await beside.innerText()).toMatch(/done\s+yes\s+last\s+\u2013\s+sure\s+yes/)
+  }))
+
+  it('lists the first of many notes that link here, and the others when asked', () => open(nested + inside('Five'), async page => {
+    expect(await page.locator('.beside h2').first().innerText()).toBe('Linked from 132')
+    expect(await page.locator('.back a').count()).toBe(50)
+    await page.getByRole('button', { name: '82 more' }).click()
+    expect(await page.locator('.back a').count()).toBe(100)
+    expect(await page.evaluate(() => document.activeElement?.closest('li') === document.querySelectorAll('.back li')[50])).toBe(true)
+  }))
+
+  it('has the folders folded away on a phone, and nothing wider than it', () => open(one + note('Projects/Boat'), async page => {
+    expect(await page.locator('.tree').isVisible()).toBe(false)
+    const fold = page.getByRole('button', { name: 'Folders' })
+    await fold.click()
+    expect(await fold.getAttribute('aria-expanded')).toBe('true')
+    await page.locator('.side').getByRole('button', { name: 'Trips' }).click()
+    await page.locator('.side').getByRole('link', { name: 'Lake' }).click()
+    await page.waitForFunction(() => document.querySelector('.middle .title')?.textContent === 'Lake')
+    expect(await page.locator('.tree').isVisible()).toBe(false)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    const under = await page.evaluate(() => document.querySelector('.beside')!.getBoundingClientRect().top - document.querySelector('.note')!.getBoundingClientRect().bottom)
+    expect(under).toBeGreaterThan(0)
+  }, { viewport: { width: 390, height: 844 } }))
+
   it('looks as it should', async () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       await open(two + note('Everything'), page => shot(page, `obsidian-note-${colorScheme}`), { colorScheme, viewport: { width: 1200, height: 900 } })
+      await open(two + note('Trips/Lake'), page => shot(page, `obsidian-lake-${colorScheme}`), { colorScheme, viewport: { width: 1300, height: 800 } })
       await open(two + '#vault=My%20Vault', page => shot(page, `obsidian-vault-${colorScheme}`), { colorScheme, viewport: { width: 1200, height: 700 } })
     }
     await open(two + note('Projects/Boat'), page => shot(page, 'obsidian-phone'), { viewport: { width: 390, height: 844 } })

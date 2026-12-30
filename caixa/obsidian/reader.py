@@ -87,7 +87,7 @@ def write_vault(root: Path, vault: Vault, shown: Iterable[Shown]) -> int:
             to, place = lead(link.target, link.place, one.note, places, notes, number)
             mine.append((to, place))
             if to >= 0 and to != at:
-                back[to].append([at, link.around, link.shown])
+                back[to].append([at, link.around, link.shown, *([1] if link.property is not None else [])])
         leads.append(mine)
 
     pieces, sizes = [0], 0
@@ -165,15 +165,39 @@ def _note(one: Shown, leads: list[tuple[int, str]], back: list[list[Any]]) -> di
     exact = one.written.moment.strftime("%H:%M") if one.written and one.written.precision in ("second", "minute") else ""
     return {
         "html": one.html,
-        "properties": [[name, value] for name, value in note.properties.items()],
+        "properties": _properties(note, [lead for link, lead in zip(note.links, leads) if link.property is not None]),
         "tags": [tag for tag, _where in note.tags],
         "headings": note.headings,
         "links": [to for link, to in zip(note.links, leads) if link.property is None],  # (by the numbers in its text)
-        "owned": [[link.property, link.shown, to] for link, to in zip(note.links, leads) if link.property is not None],
         "back": back,
         **({"time": exact} if exact else {}),
         **({"versions": one.versions} if one.versions else {}),
     }
+
+
+def _properties(note: Note, leads: list[tuple[int, str]]) -> list[list[Any]]:
+    """The properties as they are to be read: each with its words, and in place of a link its words and where it leads. The tags
+    are shown by themselves."""
+    from .reading import items, property_link
+
+    ways = iter(leads)
+    shown: list[list[Any]] = []
+    for name, value in note.properties.items():
+        said: list[Any] = []
+        for one in items(value):
+            link = property_link(name, one)
+            said.append(_words(one) if link is None else [link.shown, next(ways)])
+        if folded(name) not in ("tags", "tag"):
+            shown.append([name, said])
+    return shown
+
+
+def _words(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return _json(value) if isinstance(value, (dict, list)) else str(value)
 
 
 def _json(data: Any) -> str:

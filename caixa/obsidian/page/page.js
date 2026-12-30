@@ -9,7 +9,7 @@
 
   const named = (title, ...inside) => {
     document.title = title;
-    middle.replaceChildren(...inside);
+    middle.replaceChildren(...inside.filter(Boolean));
   };
 
   const missing = (what, back) => named("Not found", h("div", { class: "nothing" }, h("p", {}, what), back));
@@ -45,10 +45,11 @@
     if (mine !== turn) return;
     const number = said.note === undefined ? undefined : vault.find(said.note);
     const note = number >= 0 ? await vault.note(number) : undefined;
+    const made = note && await reader.note.make(vault, number, note);
     if (mine !== turn) return;
     reader.side.show(all, vault);
     reader.side.mark(vault, note && number);
-    if (note) named(`${vault.title(number)} \u00b7 ${vault.name}`, reader.note.make(vault, number, note));
+    if (note) named(`${vault.title(number)} \u00b7 ${vault.name}`, made, reader.beside(vault, number, note));
     else if (number === undefined) home(vault);
     else missing(`${said.note} is not in ${vault.name}.`, h("a", { href: reader.address({ vault: vault.name }) }, vault.name));
     if (y !== undefined) scrollTo(0, y);

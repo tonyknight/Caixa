@@ -216,6 +216,25 @@ def folder(at: Path) -> Path:
     return at
 
 
+# --- notes in notes ---
+
+#: One shown in the other, five deep; parts of a note; and one that has a note linking to it 130 times over.
+NESTED: dict[str, str] = {
+    "One.md": "First. ![[Two]]\n",
+    "Two.md": "Second.\n\n![[Three]]\n",
+    "Three.md": "Third.\n\n![[Four]]\n",
+    "Four.md": "Fourth.\n\n![[Five]]\n",
+    "Five.md": "Fifth.\n",
+    "Parts.md": "![[Whole#^second]]\n![[Whole#Middle]]\n\nIn a line ![[Whole#^line]] of its own.\n\n![[Whole#Nowhere]]\n\n## Middle\n\nHere.\n",
+    "Whole.md": (
+        "Top.[^1] ^line\n\n3. first\n4. second ^second\n\n## Middle\n\nIn the middle.[^1] See [[#Last]].\n\n### Under it\n\nUnder.\n\n"
+        "## Last\n\nThe end.\n\n[^1]: The foot.\n"
+    ),
+    **{f"Many/Note {number}.md": f"See [[Five]] for number {number}.\n" for number in range(1, 131)},
+    "Self.md": "![[Self]] ![[#Part]]\n\n# Part\n\n![[Five]]\n",
+}
+
+
 # --- repositories ---
 
 #: Git as it is on nobody's computer: no settings but those of the repository.

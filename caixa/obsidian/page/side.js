@@ -47,17 +47,27 @@
     /** Show the vaults, and the folders of the open one. */
     show(vaults, vault) {
       const side = document.querySelector(".side");
+      reader.side.fold(true);
       if (side.shown === vault) return;
       side.shown = vault;
       const { box } = reader.all;
       side.replaceChildren(...[
         box && h("a", { class: "back", href: "../index.html" }, box),
         h("p", { class: "vault" }, h("a", { href: vaults.length > 1 ? "#" : vault ? reader.address({ vault: vault.name }) : "#" }, "Obsidian")),
+        h("button", { class: "fold", "aria-expanded": "false", onclick: () => reader.side.fold() }, vault ? "Folders" : "Vaults"),
         vaults.length > 1 && h("ul", { class: "vaults" }, vaults.map((one) => h("li", {},
           h("a", { class: "entry", href: reader.address({ vault: one.name }), "aria-current": vault && one.name === vault.name ? "true" : null },
             h("span", { class: "text" }, one.name), h("span", { class: "many" }, reader.number(one.notes)))))),
         vault && Object.assign(inside(vault, vault.tree()), { className: "tree" }),
       ].filter(Boolean));
+    },
+
+    /** On a phone, the folders fold away: they are there when one asks for them. */
+    fold(away = document.querySelector(".side").classList.contains("open")) {
+      const side = document.querySelector(".side");
+      side.classList.toggle("open", !away);
+      side.querySelector(".fold")?.setAttribute("aria-expanded", String(!away));
+      if (!away) side.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
     },
 
     /** Mark the note that is shown, with the folders that lead to it open. */
@@ -75,7 +85,7 @@
       let entry, more;
       while (!(entry = [...at.children].find((one) => one.firstElementChild.dataset.note === String(number))) && (more = at.querySelector(":scope > .more"))) more.go();
       entry.firstElementChild.setAttribute("aria-current", "page");
-      entry.scrollIntoView({ block: "nearest" });
+      if (entry.offsetParent) entry.scrollIntoView({ block: "nearest" });
     },
   };
 }

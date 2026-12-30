@@ -56,9 +56,9 @@ def test_every_link_leads_where_the_list_says(tmp_path: Path) -> None:
     _root, index, notes = written(tmp_path)
     found, back = [], []
     for at, note in enumerate(notes):
-        for to, _place in note["links"] + [lead for _name, _shown, lead in note["owned"]]:
+        for to, _place in note["links"] + [one[1] for _name, said in note["properties"] for one in said if isinstance(one, list)]:
             found.append((index["notes"][at], index["notes"][to] if to >= 0 else to))
-        back += [(index["notes"][other], index["notes"][at]) for other, _around, _shown in note["back"]]
+        back += [(index["notes"][other], index["notes"][at]) for other, _around, _shown, *_property in note["back"]]
     wanted = [(path[:-3], UNWRITTEN if to is None else FILE if to == A_FILE else to[:-3]) for path, _written, to in LINKS]
     assert sorted(found, key=str) == sorted(wanted, key=str)
     assert sorted(back) == sorted((one, to) for one, to in wanted if isinstance(to, str) and to != one)
@@ -81,7 +81,12 @@ def test_the_numbers_in_the_text_are_those_of_its_links(tmp_path: Path) -> None:
     lake, itself = index["notes"].index("Trips/Lake"), index["notes"].index("Projects/Boat")
     assert leads == [("the lake", [lake, ""]), ("boat.jpg", [FILE, ""]), ("the lake", [lake, ""]), ("Costs", [itself, "h1"])]
     ana = index["notes"].index("People/Ana Cruz")
-    assert boat["owned"] == [["owner", "Ana Cruz", [ana, ""]], ["link", "the lake", [lake, ""]]]
+    assert boat["properties"] == [
+        ["aliases", ["The boat"]],
+        ["created", ["2020-08-21"]],
+        ["owner", [["Ana Cruz", [ana, ""]]]],
+        ["link", [["the lake", [lake, ""]]]],
+    ]
     for note in notes:
         numbers = [int(one) for one in re.findall(r'data-link="(\d+)"', note["html"])]
         assert sorted(numbers) == list(range(len(note["links"])))
@@ -139,5 +144,5 @@ def test_nothing_in_the_data_can_end_the_script(tmp_path: Path) -> None:
     [one] = take(str(tmp_path / "Vault"), ["A.md"], False).notes
     write_vault(tmp_path, Vault("v1", "V", {}), [Shown(one.note, one.html, read("2020"))])
     [note] = taken(tmp_path, "v1/0")["notes"]
-    assert note["properties"] == [["__proto__", {"a": 1}], ["x", "</script>"]]
+    assert note["properties"] == [["__proto__", ['{"a":1}']], ["x", ["</script>"]]]
     assert "\\" in note["html"] and set(OTHERS) and taken(tmp_path, "v1/index")["written"] == ["2020"]

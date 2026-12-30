@@ -97,14 +97,21 @@ def read(data: bytes, path: str, strict: bool = False) -> Note:
 
 
 def _of_properties(said: dict[str, Any]) -> list[Link]:
-    links = []
-    for name, value in said.items():
-        for one in value if isinstance(value, list) else [value]:
-            found = WIKI.fullmatch(one.strip()) if isinstance(one, str) else None
-            target, place = place_of(found.group(2)) if found else ("", "")
-            if found and (target or place):
-                links.append(Link(target, place, found.group(3) or usual_words(target, place), False, name, name))
-    return links
+    return [link for name, value in said.items() for one in items(value) if (link := property_link(name, one)) is not None]
+
+
+def items(value: Any) -> list[Any]:
+    """What a property has: one thing, or several."""
+    return value if isinstance(value, list) else [value]
+
+
+def property_link(name: str, one: Any) -> Optional[Link]:
+    """The link that a property is, or one of the things in it."""
+    found = WIKI.fullmatch(one.strip()) if isinstance(one, str) else None
+    target, place = place_of(found.group(2)) if found else ("", "")
+    if found is None or not (target or place):
+        return None
+    return Link(target, place, found.group(3) or usual_words(target, place), False, name, name)
 
 
 class _Reader:

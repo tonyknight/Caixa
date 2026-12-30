@@ -48,6 +48,7 @@ h1, h2, p { margin: 0; }
 .side .folder { font-weight: 600; }
 .side .folder::before { content: ""; flex: none; width: .4rem; height: .4rem; margin: 0 .1rem 0 -.1rem; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
 .side .folder[aria-expanded="true"]::before { transform: rotate(45deg) translate(-1px, -1px); }
+.side .fold { display: none; }
 .side .entry.gone:not([aria-current]) { color: var(--quiet); font-style: italic; }
 .side .more .entry { color: var(--quiet); }
 
@@ -112,6 +113,41 @@ h1, h2, p { margin: 0; }
 .found { animation: found 2.4s ease-out; border-radius: .3rem; }
 @keyframes found { from { background: color-mix(in srgb, #ebcb8b 45%, transparent); } }
 
+/* A note that is shown in another. */
+.embed { margin: 0 0 1rem; padding: .7rem 1.1rem .8rem; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: .5rem; background: color-mix(in srgb, var(--card) 45%, transparent); }
+.content .embed .from { margin: 0 0 .5rem; font-size: .85rem; line-height: 1.4; }
+.embed .from a { color: var(--quiet); text-decoration: none; }
+.embed .from a:hover { text-decoration: underline; }
+.embed > .content { margin: 0; font-size: inherit; }
+.embed > .content > :last-child { margin-bottom: 0; }
+.embed h1 { font-size: 1.4rem; } .embed h2 { font-size: 1.25rem; }
+
+/* Beside a note. */
+.beside { margin-top: 3rem; padding-top: 1.4rem; border-top: 1px solid var(--line); display: grid; gap: 1.6rem; align-content: start; }
+.beside h2 { margin-bottom: .5rem; color: var(--quiet); font-size: .82rem; font-weight: 650; }
+.beside .many { margin-left: .25rem; color: var(--label); font-weight: 700; font-variant-numeric: tabular-nums; }
+.beside ul { list-style: none; margin: 0; padding: 0; }
+.beside li > a { display: block; padding: .18rem .5rem; margin: 0 -.5rem; border-radius: .4rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.beside li > a:hover { background: var(--over); }
+.beside .in-1 { padding-left: .9rem; } .beside .in-2 { padding-left: 1.8rem; } .beside .in-3 { padding-left: 2.7rem; }
+.beside .back li > a { padding: .4rem .5rem; }
+.beside .back strong { font-weight: 600; color: var(--link); }
+.beside .back .quiet { margin-left: .25rem; font-size: .88em; }
+.beside .back p { margin-top: .15rem; font-size: .93em; }
+.beside mark { padding: 0 .1em; border-radius: .2em; background: color-mix(in srgb, #ebcb8b 45%, transparent); color: inherit; }
+.beside .more { padding: .3rem .5rem; margin: 0 -.5rem; border: 0; border-radius: .4rem; background: none; color: var(--link); cursor: pointer; }
+.beside .more:hover { background: var(--over); }
+.beside dl { display: grid; grid-template-columns: fit-content(8rem) minmax(0, 1fr); gap: .2rem .8rem; margin: 0; }
+.beside dt { grid-column: 1; color: var(--quiet); overflow-wrap: anywhere; }
+.beside dd { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
+.beside .unwritten { color: var(--quiet); border-bottom: 1px dashed var(--quiet); }
+.beside .absent { color: var(--quiet); font-style: italic; }
+@media (min-width: 1150px) {
+  .middle:has(> .beside) { display: grid; grid-template-columns: minmax(0, 46rem) 16rem; justify-content: center; column-gap: 3rem; }
+  .middle > .beside { position: sticky; top: 0; max-height: 100vh; margin: -2rem 0; padding: 2.3rem .5rem 2rem; border-top: 0; overflow-y: auto; }
+  .middle > .note { width: 100%; }
+}
+
 /* Tasks: a box, ticked or with its sign. */
 .content [data-task] { position: relative; list-style: none; }
 .content [data-task]::before { content: attr(data-task); position: absolute; left: -1.5rem; top: .32em; display: grid; place-items: center; width: 1.02em; height: 1.02em; border: 1.5px solid var(--quiet); border-radius: .25em; font-size: .92em; line-height: 1; font-weight: 700; color: var(--quiet); overflow: hidden; }
@@ -132,6 +168,11 @@ summary.callout-title { cursor: pointer; }
 
 @media (max-width: 800px) {
   .page { display: block; }
-  .side { position: static; height: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side { position: static; height: auto; max-height: 75vh; padding: .7rem .5rem; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side:not(.open) :is(.vaults, .tree) { display: none; }
+  .side .back { padding-bottom: .3rem; }
+  .side .vault { display: inline-block; padding-bottom: .2rem; }
+  .side .fold { display: block; float: right; margin-top: -.2rem; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); cursor: pointer; }
+  .side .tree, .side .vaults { clear: both; padding-top: .6rem; }
   .middle { padding: 1.4rem 1.1rem 4rem; }
 }

@@ -1,4 +1,4 @@
-"""The reader of a made-up vault, without a box, for the tests in a browser: `python note_reader.py <where> small|hostile|large …`.
+"""The reader of a made-up vault, without a box, for the tests in a browser: `python note_reader.py <where> small|hostile|nested|large …`.
 
 `small` is there twice, as two vaults, when it is asked for twice."""
 
@@ -8,7 +8,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from note_vaults import folder, hostile, large
+from note_vaults import NESTED, folder, hostile, large, write
 
 from caixa.obsidian.dates import When
 from caixa.obsidian.reader import Shown, Vault, write_page, write_vault
@@ -19,11 +19,13 @@ from caixa.obsidian.vault import scan
 def build(at: Path, kinds: list[str]) -> Path:
     made, root = [], at / "Obsidian"
     for number, kind in enumerate(kinds, 1):
-        name = {"small": "My Vault", "hostile": "Hostile", "large": "Large"}[kind] + (
+        name = {"small": "My Vault", "hostile": "Hostile", "large": "Large", "nested": "Nested"}[kind] + (
             f" {number}" if kinds.count(kind) > 1 else ""
         )
         vault = root / name
-        {"small": folder, "hostile": lambda to: hostile(to)[0], "large": large}[kind](vault)
+        {"small": folder, "hostile": lambda to: hostile(to)[0], "large": large, "nested": lambda to: write(to, NESTED)}[kind](
+            vault
+        )
         took = take_all(vault, scan(vault).notes)
         shown = []
         for one in took.notes:
