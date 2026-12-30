@@ -9,7 +9,7 @@ focus: "Obsidian vaults in the box: Markdown files only, unchanged; a reader tha
 
 # Obsidian Requirements
 
-**Draft of 2026-12-30, waiting for the maintainer's approval.** Decisions marked **(M)** are the maintainer's own; the others are
+**Approved by the maintainer on 2026-12-30.** Decisions marked **(M)** are the maintainer's own; the others were
 proposed, and approved with this file.
 
 ## Overview
@@ -294,7 +294,7 @@ Each item becomes a ticket, in this order.
 
 ## Open questions
 
-None that stops the work. Three choices are worth a look before approving:
+None. Three choices were pointed out before the approval, and stand:
 
 1. **D11:** a note deleted from a vault that is **no** repository stays in the box, marked. With a repository, the box follows Git (D17).
 2. **D23:** the names of the properties that count as a note's date. If your notes use another, it is added.
