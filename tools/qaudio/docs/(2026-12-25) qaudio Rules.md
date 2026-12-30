@@ -329,7 +329,7 @@ A file that was converted keeps the fingerprint of the sound it came from beside
 - **`about.md`** is one file for each artist, album and show that something was found of. Between two lines of `---` stand its fields, as `name: value`; then a title, the text, and `## Notes`, which are
   yours: a look-up never writes there. It can be changed with any editor, and the page shows it after the next scan. With the service, *Notes …* in the menu of an artist, an album or a show
   writes them there at once, and into a new file when there is none; notes that somebody changed in the file meanwhile are not written over.
-- **Where it is:** in the folder of the artist, the album or the show. In `.qaudio/about/`, named after them, for one who has no folder of their own, and in a folder that is used where it lies.
+- **Where it is:** in the folder of the artist, the album or the show. In `.qaudio/about/`, named after them as a folder would be, for one who has no folder of their own, and in a folder that is used where it lies.
 - **What you changed stays.** qaudio knows what it wrote. A field or a text that is still the same follows a new answer; one that is different is yours for good; one that you took out stays out, and so
   does a whole file that you removed, until `qaudio lookup --again`. In a file that was there before qaudio wrote anything, only what is missing is added.
 - **A file of your own** needs no look-up: write an `about.md`, wherever it is. Its field `artist`, `show`, or `album` with `artist`, says whom it is about; without them, the folder does. Of two about the

@@ -92,7 +92,7 @@ class _Places:
         return self.album[number][3] if kind == "album" else self.folder.get(number)
 
     def called(self, subject: Subject) -> str:
-        """The name of a file about one who has no folder."""
+        """Whom, or what, a file is about that is in no folder of theirs."""
         kind, number = subject
         if kind != "album":
             return self.name[number]
@@ -339,9 +339,14 @@ def _pictures_in(folder: Path) -> list[Path]:
         return []
 
 
+def _file_name(name: str) -> str:
+    """The name of a file about one who has no folder: a `/` in it is no folder."""
+    return naming.file(naming.inside(name), ".md")
+
+
 def _free(vault: Vault, name: str) -> str:
     """The name of a new file about someone, that no other has."""
-    for one in naming.choices(naming.file(name, ".md")):
+    for one in naming.choices(_file_name(name)):
         if not (vault.root / OWN / one).exists():
             return Path(one).stem
     raise AssertionError("not reached")
@@ -360,12 +365,18 @@ def _portraits(
                 there[places.kind, number] = some[0]
     beside = {one.stem: one for one in _pictures_in(vault.root / OWN)}
     whose = {Path(file.path).stem: subject for subject, file in texts.items() if file.path.startswith(OWN)}  # fmt: skip
+    once: dict[str, Subject] = {}  # (the names that qaudio gave before it minded a `/`, for those who still have one)
     for subject in list(_with_files(vault, places)):
         if subject not in texts:
-            whose.setdefault(Path(naming.file(places.called(subject), ".md")).stem, subject)
+            name = places.called(subject)
+            whose.setdefault(Path(_file_name(name)).stem, subject)
+            once.setdefault(Path(naming.file(name, ".md")).stem, subject)
     for stem, picture in beside.items():
         if stem in whose:
             there.setdefault(whose[stem], picture)
+    for stem, picture in beside.items():
+        if stem not in whose and stem in once:
+            there.setdefault(once[stem], picture)
     ask = vault.database.execute
     before = {
         path: (size, modified, mark)

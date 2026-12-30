@@ -75,6 +75,42 @@ def test_someone_without_a_folder(tmp_path: Path, source: Any) -> None:  # noqa:
     assert shown(root, "Hal Guest") == covers.mark(two)
 
 
+def lying(folder: Path) -> Path:
+    """A vault that is used where it lies: nobody in it has a folder."""
+    with Vault.create(folder, in_place=True, look_up=False):
+        pass
+    commands.scan(folder)
+    return folder / ".qaudio/about"
+
+
+def test_the_whole_name_of_someone_without_a_folder(tmp_path: Path, source: Any) -> None:  # noqa: F811
+    """A name with a slash, beside someone who has the name of what comes after it."""
+    source("Rain", "One/Two", "Rope: Salt")
+    source("Fog", "Two", "Rope")
+    here, mine, theirs = lying(source.folder), picture("one"), picture("two")
+    keeper = Keeper(source.folder)  # noqa: F811
+    assert give(keeper, "One/Two", mine)[0] == 200 and shown(source.folder, "Two") is None
+    assert give(keeper, "Two", theirs)[0] == 200
+    assert sorted(one.name for one in here.iterdir()) == ["One-Two.jpg", "Two.jpg"]
+    assert shown(source.folder, "One/Two") == covers.mark(mine)
+    assert shown(source.folder, "Two") == covers.mark(theirs)
+
+
+def test_a_picture_under_the_short_name_it_once_got_is_still_found(tmp_path: Path, source: Any) -> None:  # noqa: F811  # fmt: skip
+    source("Rain", "One/Two", "Rope")
+    here, old, new = lying(source.folder), picture("one"), picture("two")
+    here.mkdir(parents=True, exist_ok=True)
+    (here / "Two.jpg").write_bytes(old)
+    commands.scan(source.folder)
+    assert shown(source.folder, "One/Two") == covers.mark(old)
+    (here / "One-Two.jpg").write_bytes(new)  # the whole name comes first
+    commands.scan(source.folder)
+    assert shown(source.folder, "One/Two") == covers.mark(new)
+    source("Fog", "Two", "Salt")  # and somebody of just that name before one who only once had it
+    commands.scan(source.folder)
+    assert shown(source.folder, "Two") == covers.mark(old)
+
+
 def test_a_photo_of_a_show(tmp_path: Path, own_family: Any) -> None:
     root = tmp_path / "Radio"  # noqa: F811
     commands.take_in(root, own_family.radio, purpose="spoken", look_up=False)
