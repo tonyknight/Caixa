@@ -146,3 +146,25 @@ def test_nothing_in_the_data_can_end_the_script(tmp_path: Path) -> None:
     [note] = taken(tmp_path, "v1/0")["notes"]
     assert note["properties"] == [["__proto__", ['{"a":1}']], ["x", ["</script>"]]]
     assert "\\" in note["html"] and set(OTHERS) and taken(tmp_path, "v1/index")["written"] == ["2020"]
+
+
+def test_formulas_and_diagrams_are_drawn_by_what_is_shipped_with_its_licence(tmp_path: Path) -> None:
+    write_page(tmp_path / "Obsidian", [])
+    app = tmp_path / "Obsidian/.reader/app"
+    for name in (
+        "katex/katex.min.js",
+        "katex/katex.min.css",
+        "katex/LICENSE",
+        "mermaid/mermaid.min.js",
+        "mermaid/LICENSE",
+        "mermaid/THIRD_PARTY_NOTICES",
+    ):
+        assert (app / name).stat().st_size > 500, name
+    fonts = {name.split("/")[-1] for name in re.findall(r"url\(([^)]+)\)", (app / "katex/katex.min.css").read_text())}
+    assert fonts == {one.name for one in (app / "katex/fonts").iterdir()} and len(fonts) == 20
+    (app / "old").mkdir()
+    (app / "old/left.js").write_text("x")
+    assert write_page(tmp_path / "Obsidian", []) == 0 and not (app / "old/left.js").exists()
+    said = (Path(__file__).parents[1] / "NOTICE").read_text()
+    for name, version, file in (("KaTeX", "0.19.5", "katex/katex.min.js"), ("Mermaid", "13.0.0", "mermaid/mermaid.min.js")):
+        assert f"{name} {version}" in said and f'"{version}"' in (app / file).read_text("utf-8")

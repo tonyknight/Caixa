@@ -98,7 +98,13 @@ h1, h2, p { margin: 0; }
 .content code, .content kbd { padding: .1em .35em; border-radius: .3rem; background: var(--blank); font: .88em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .content pre { padding: .9rem 1.1rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); overflow-x: auto; }
 .content pre code { padding: 0; background: none; font-size: .86em; }
-.content .math { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+.content .math:not(.drawn) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+.content div.math.drawn, .content .math.display { overflow-x: auto; overflow-y: hidden; }
+.content .math.display.drawn { display: block; }
+.content .katex { font-size: 1.12em; }
+.content .katex-display { margin: .3rem 0; }
+.content .diagram { margin: 0 0 1rem; overflow-x: auto; text-align: center; }
+.content .diagram svg { max-width: 100%; height: auto; }
 .content .wide { overflow-x: auto; }
 .content table { border-collapse: collapse; }
 .content th, .content td { padding: .35rem .8rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }

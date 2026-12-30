@@ -231,6 +231,8 @@ NESTED: dict[str, str] = {
         "## Last\n\nThe end.\n\n[^1]: The foot.\n"
     ),
     **{f"Many/Note {number}.md": f"See [[Five]] for number {number}.\n" for number in range(1, 131)},
+    "Figures.md": 'A $\\frac{1$ here.\n\n```mermaid\ngraph nonsense ((\n```\n\n```mermaid\npie\n"Boat": 3\n"Lake": 1\n```\n\n![[Shown]]\n',
+    "Shown.md": "$$\nx^2\n$$\n\n```mermaid\nsequenceDiagram\nAna->>Rui: Boat?\n```\n",
     "Self.md": "![[Self]] ![[#Part]]\n\n# Part\n\n![[Five]]\n",
 }
 

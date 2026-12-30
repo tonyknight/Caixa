@@ -121,10 +121,10 @@ run('the notes, from the folder', () => {
     expect(addresses.length).toBe(20)
     for (const address of addresses) {
       await page.evaluate((to: string) => { location.hash = to }, address)
-      await page.waitForFunction((to: string) => location.hash.length > 1 && (window as any).eval('reader.shown.number !== undefined && reader.shown.vault.address(reader.shown.number)') === to, address)
+      await expect.poll(() => page.evaluate(() => (window as any).eval('reader.shown.number !== undefined && reader.shown.vault.address(reader.shown.number)'))).toBe(address)
       for (const link of await page.locator('.middle a:not([target]), .content summary').all()) await link.click({ timeout: 500, noWaitAfter: true, force: true }).catch(() => {})
       expect(await page.evaluate(() => (window as any).ran), address).toBeUndefined()
-      expect(await page.evaluate(() => document.querySelectorAll('.middle :is(script, style, iframe, img, svg, form, input, object, [id], [style], [onclick])').length), address).toBe(0)
+      expect(await page.evaluate(() => [...document.querySelectorAll('.middle :is(script, style, iframe, img, svg, form, input, object, [id], [style], [onclick])')].filter(one => !one.closest('.katex, .diagram')).length), address).toBe(0)
     }
     expect(page.url()).toContain('/two/Obsidian/index.html')
   }), 60_000)
@@ -210,9 +210,53 @@ run('the notes, from the folder', () => {
     expect(under).toBeGreaterThan(0)
   }, { viewport: { width: 390, height: 844 } }))
 
+  it('draws formulas and diagrams, and loads what draws them only for a note that has some', () => open(one + note('Three laws'), async page => {
+    const has = () => page.evaluate(() => ['katex', 'mermaid'].filter(name => name in window))
+    expect(await has()).toEqual([])
+    await page.goto(one + note('Everything'))
+    await page.locator('.diagram svg').waitFor()
+    expect(await has()).toEqual(['katex', 'mermaid'])
+    expect(await page.locator('.math.drawn').count()).toBe(2)
+    expect(await page.locator('span.math .katex-mathml annotation').textContent()).toBe('e^{i\\pi} = -1')
+    expect(await page.locator('div.math .katex-display').count()).toBe(1)
+    expect(await page.locator('.diagram').innerText()).toMatch(/Boat\s+Lake/)
+    expect(await page.locator('pre').allInnerTexts()).toEqual(['LIST FROM #boat\n'])
+    expect(await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].some(font => font.family.startsWith('KaTeX') && font.status === 'loaded')))).toBe(true)
+    expect(await page.locator('body > *').evaluateAll((all: Element[]) => all.map(one => one.className || one.tagName))).toEqual(['NOSCRIPT', 'page', ...Array(7).fill('SCRIPT')])
+    const fill = () => page.locator('.diagram .node rect').first().evaluate((one: Element) => getComputedStyle(one).fill)
+    const day = await fill()
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.waitForFunction((was: string) => { const one = document.querySelector('.diagram .node rect'); return one && getComputedStyle(one).fill !== was }, day)
+  }))
+
+  it('shows as its text what cannot be drawn, and draws in a note that is shown in another', () => open(nested + inside('Figures'), async page => {
+    await page.locator('.diagram svg').first().waitFor()
+    expect(await page.locator('.note > .content > p > .math:not(.drawn)').innerText()).toBe('\\frac{1')
+    expect(await page.locator('.note > .content > pre').innerText()).toContain('graph nonsense')
+    expect(await page.locator('.embed .diagram svg').count()).toBe(1)
+    expect(await page.locator('.embed .math.drawn').count()).toBe(1)
+    expect(await page.locator('.diagram').count()).toBe(2)
+  }))
+
+  it('draws what is hostile without running, loading or leading anywhere', () => open(two + '#vault=Hostile&note=Diagram', async page => {
+    await page.locator('.diagram svg').nth(1).waitFor()
+    const wrong = () => page.evaluate(() => [...document.querySelectorAll('.diagram *, .katex, .katex *')].flatMap(one => [...one.attributes]
+      .filter(({ name, value }) => /^on|^src|^action/i.test(name) || (/href$/i.test(name) && !value.startsWith('#')) || /attacker/.test(value)).map(({ name, value }) => `${name}=${value}`))
+      .concat([...document.querySelectorAll('.diagram style')].filter(one => /@import|attacker/.test(one.textContent!)).map(() => 'style')))
+    expect(await wrong()).toEqual([])
+    expect(await page.locator('.diagram :is(script, img, image, iframe, a[href])').count()).toBe(0)
+    for (const node of await page.locator('.diagram .node').all()) await node.click({ force: true })
+    expect(await page.evaluate(() => (window as any).ran)).toBeUndefined()
+    await page.goto(two + '#vault=Hostile&note=Formula')
+    await page.locator('.math.drawn').first().waitFor()
+    expect(await wrong()).toEqual([])
+    expect(await page.locator('.katex :is(a, img)').count()).toBe(0)
+    expect(await page.evaluate(() => (window as any).ran)).toBeUndefined()
+  }))
+
   it('looks as it should', async () => {
     for (const colorScheme of ['light', 'dark'] as const) {
-      await open(two + note('Everything'), page => shot(page, `obsidian-note-${colorScheme}`), { colorScheme, viewport: { width: 1200, height: 900 } })
+      await open(two + note('Everything'), async page => { await page.locator('.diagram svg').waitFor(); await page.locator('.math').first().scrollIntoViewIfNeeded(); await shot(page, `obsidian-note-${colorScheme}`) }, { colorScheme, viewport: { width: 1200, height: 900 } })
       await open(two + note('Trips/Lake'), page => shot(page, `obsidian-lake-${colorScheme}`), { colorScheme, viewport: { width: 1300, height: 800 } })
       await open(two + '#vault=My%20Vault', page => shot(page, `obsidian-vault-${colorScheme}`), { colorScheme, viewport: { width: 1200, height: 700 } })
     }

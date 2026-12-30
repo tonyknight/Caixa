@@ -38,7 +38,7 @@ include = ["caixa*"]
 [tool.setuptools.package-data]
 caixa = [
     "data/web/index.html", "data/web/app.js", "data/web/app.css", "data/web/build.json",
-    "documents/templates/*", "obsidian/page/*",
+    "documents/templates/*", "obsidian/page/*", "obsidian/page/*/*", "obsidian/page/*/*/*",
 ]
 
 [tool.black]

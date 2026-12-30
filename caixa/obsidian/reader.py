@@ -27,7 +27,7 @@ from datetime import datetime
 from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Iterator, Optional, Sequence
 
 from . import links
 from .dates import When
@@ -35,6 +35,8 @@ from .files import write_bytes, write_text
 from .links import Places, address, folded, is_file
 
 if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
+
     from .reading import Note
 
 FOLDER = ".reader"
@@ -240,20 +242,28 @@ def out_of_date(root: Path, vault: str) -> None:
     (root / FOLDER / "data" / vault / DRAWN).unlink(missing_ok=True)
 
 
+def _files(folder: Traversable, inside: str = "") -> Iterator[tuple[str, Traversable]]:
+    """What the page is made of: its own scripts, and KaTeX and Mermaid, each in a folder with its licence."""
+    for one in folder.iterdir():
+        if one.name.startswith((".", "_")):
+            continue
+        if one.is_dir():
+            yield from _files(one, f"{inside}{one.name}/")
+        else:
+            yield inside + one.name, one
+
+
 def write_page(root: Path, vaults: Sequence[Vault], box: Optional[str] = None) -> int:
     """The page itself, its scripts, and the list of vaults. `box`: the name of the box around it, to whose page it leads back.
     What was there of vaults that are none of these goes."""
     written = 0
     app = root / FOLDER / "app"
-    source = resources.files("caixa.obsidian") / "page"
-    names = set()
-    for one in source.iterdir():
-        if one.is_file() and not one.name.startswith((".", "_")):
-            names.add(one.name)
-            written += write_bytes(root / "index.html" if one.name == "index.html" else app / one.name, one.read_bytes())
-    for old in app.iterdir():
-        if old.is_file() and old.name not in names:
-            old.unlink()
+    files = dict(_files(resources.files("caixa.obsidian") / "page"))
+    written += write_bytes(root / "index.html", files.pop("index.html").read_bytes())
+    for name, one in files.items():
+        written += write_bytes(app / name, one.read_bytes())
+    for old in [one for one in app.rglob("*") if one.is_file() and one.relative_to(app).as_posix() not in files]:
+        old.unlink()
     said = {"box": box, "vaults": [{"key": one.key, "name": one.name, **one.about} for one in vaults]}
     written += write_text(root / FOLDER / "data" / "vaults.js", call("vaults", said))
     for folder in (root / FOLDER / "data").iterdir():

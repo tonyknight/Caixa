@@ -114,6 +114,7 @@
       const first = content.firstElementChild;
       const same = first?.tagName === "H1" && reader.folded(first.textContent.trim()) === reader.folded(title);
       await embed(vault, content, [number], { many: MOST });
+      await reader.figures(content);
       return h("article", { class: "note" },
         folder && h("p", { class: "crumbs" }, folder.split("/").join(" \u203a ")),
         h("h1", { class: same ? "title same" : "title" }, title),

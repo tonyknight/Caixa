@@ -51,6 +51,18 @@ tools/qvideo/  qvideo, Copyright (C) 2026 Tony Knight, MIT License.
                programs.
 
 
+caixa/obsidian/page/katex/    KaTeX 0.19.5, Copyright (c) 2013-2020 Khan Academy
+               and other contributors, MIT License. See the LICENSE there. As
+               it is published, without its fonts in older formats. It draws
+               the formulas of notes, and is copied into boxes that have notes.
+
+caixa/obsidian/page/mermaid/  Mermaid 13.0.0, Copyright (c) 2014 - 2026 Knut
+               Sveidqvist, MIT License. See the LICENSE there, and beside it
+               THIRD_PARTY_NOTICES for what it has from others. As it is
+               published. It draws the diagrams of notes, and is copied into
+               boxes that have notes.
+
+
 Libraries used for notes (Obsidian vaults)
 ------------------------------------------
 

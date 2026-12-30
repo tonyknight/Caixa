@@ -58,6 +58,7 @@
   };
 
   const safely = (y) => show(y).catch((error) => { missing(`${error.message}.`); throw error; });
+  reader.again = () => safely(scrollY);
 
   // Coming back: each step of the browser's history knows how far down one was.
   history.scrollRestoration = "manual";
