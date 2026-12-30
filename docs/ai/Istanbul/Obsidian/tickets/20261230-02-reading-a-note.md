@@ -80,7 +80,7 @@ Verify: python -m pytest -q tests/test_dependencies.py; python -m mypy --python-
 - **Outcome:** A note can be read: its properties, tags, links, headings, words, and the date it was written. Where a link leads is found as the Rules say. One grammar serves reading and, later, drawing.
 - **Files:** caixa/obsidian/ (properties, dates, grammar, reading, links), caixa/requirements.py, pyproject.toml, NOTICE, the Rules, tests/test_obsidian_dates.py, test_obsidian_properties.py, test_obsidian_links.py, test_obsidian_reading.py
 - **Errors:** None left. The Rules gained four things that were met on the way: links without quotes in properties, bare addresses of the internet, comments that never end, and notes that begin with a line across the page.
-- **Verify:** 230 tests passed, the same with the oldest versions allowed of the four packages; mypy shows no new error. 1,000 notes are read in 0.47 seconds by one process.
+- **Verify:** 230 tests passed, the same with the oldest versions allowed of the four packages; mypy shows no new error (one was left when this ticket was first committed, and fixed in the commit after it). 1,000 notes are read in 0.47 seconds by one process.
 
 ### Review
 

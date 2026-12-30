@@ -162,11 +162,11 @@ class _Reader:
                 words += "" if note_shown else child.content
                 found.append((begins, len(words), child.meta, child.content))
             elif child.type == "image":
-                shown = alt_of(child) or name_of(child.meta.get("target", ""))
+                name = alt_of(child) or name_of(child.meta.get("target", ""))
                 begins = len(words)
-                words += shown
+                words += name
                 if "link" in child.meta:
-                    found.append((begins, len(words), child.meta, shown))
+                    found.append((begins, len(words), child.meta, name))
             elif child.type == "link_open":
                 opened = (len(words), child.meta) if "link" in child.meta else None
             elif child.type == "link_close":
