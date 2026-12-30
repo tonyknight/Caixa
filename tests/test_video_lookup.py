@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sqlite3
 import threading
 import time
 from pathlib import Path
@@ -232,13 +234,28 @@ def test_without_a_network_it_says_so_and_the_videos_play(service: Service, clip
     assert service.box_status()["video"]["vaults"][0]["count"] == result["inserted"] == 3
 
 
-def test_the_command_line_says_who_is_looked_up(
-    service: Service, sources: Sources, clips: Path, capsys: pytest.CaptureFixture[str]
+def test_the_commands_end_with_the_import_and_say_where_looking_up_goes_on(
+    service: Service, sources: Sources, clips: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """An import, and the same import again: neither waits for the sources, which can take hours."""
     from caixa import cli
 
-    assert cli._follow(service, service.import_start("video", str(clips), FOLDER), False) == 0
-    said = capsys.readouterr().err
-    assert "Looking up its artists. This can take long" in said
-    assert "Look up artists, in Settings, goes on with the rest." in said
-    assert "3 found, 0 not known to the sources." in said
+    sources.answer_only(0)
+    service.close()
+    box = ["--box", str(tmp_path / "Box")]
+    asked = [word for name, value in FOLDER.items() for word in ("-o", f"{name}={value}")]
+    assert cli.main(["import", "video", str(clips), *asked, "--json", *box]) == 0
+    first = capsys.readouterr()
+    number = json.loads(first.out)["look_up_job"]  # (what a program reads is as it was)
+    videos(clips, "[Rui Prado] [Salt] [1987].mp4")
+    with sqlite3.connect(tmp_path / "Box" / ".caixa" / "jobs.sqlite") as jobs:
+        [(done,)] = jobs.execute("SELECT id FROM jobs WHERE kind = 'import'").fetchall()
+    assert cli.main(["again", str(done), *box]) == 0
+    again = capsys.readouterr()
+    for one in first, again:
+        assert "Looking up its artists goes on in Caixa's window: caixa serve." in one.err
+        assert "This can take long" in one.err
+    opened = Service(roots=[tmp_path])
+    opened.box_open(str(tmp_path / "Box"))
+    assert opened._job(number)["status"] == "interrupted"
+    opened.close()

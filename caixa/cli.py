@@ -718,7 +718,7 @@ def _cmd_import(args: argparse.Namespace) -> int:
     if done["status"] != "done":
         print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
         return 1
-    print(json.dumps(done["result"], indent=2) if args.json else _result_text(done["result"]))
+    _print_result(done, args.json)
     return 0
 
 
@@ -894,30 +894,24 @@ def _follow(service: Service, job: dict[str, Any], as_json: bool) -> int:
     """Wait for a job, showing its stages; print its result. The exit code says how it ended."""
     try:
         done = service.wait(job["id"])
-        if done["status"] != "done":
-            print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
-            return 1
-        print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
-        if done["result"].get("look_up_job"):
-            _follow_looking_up(service, int(done["result"]["look_up_job"]), KINDS[str(done["collector"])].asked_about)
     finally:
         service.close()
+    if done["status"] != "done":
+        print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
+        return 1
+    _print_result(done, as_json)
     return 0
 
 
-def _follow_looking_up(service: Service, job: int, whom: str) -> None:
-    """The import is done, whatever comes of this. Said beside the result, which a program may read."""
-    print(
-        f"Looking up its {whom}. This can take long, and Ctrl-C stops it: "
-        f"Look up {whom}, in Settings, goes on with the rest.",
-        file=sys.stderr,
-    )
-    done = service.wait(job)
-    if done["status"] != "done":
-        print(f"caixa: {done['error'] or done['status']}", file=sys.stderr)
-        return
-    many = done["result"]["looked_up"]
-    print(f"{many['found']:,} found, {many['nobody']:,} not known to the sources.", file=sys.stderr)
+def _print_result(done: dict[str, Any], as_json: bool) -> None:
+    """What came of an import, and what goes on after it: that is said beside it, as a program may read the result."""
+    print(json.dumps(done["result"], indent=2) if as_json else _result_text(done["result"]))
+    if done["result"].get("look_up_job"):
+        print(
+            f"Looking up its {KINDS[str(done['collector'])].asked_about} goes on in Caixa's window: caixa serve. "
+            "This can take long, and everything can be used meanwhile.",
+            file=sys.stderr,
+        )
 
 
 def _cmd_reset(args: argparse.Namespace) -> int:

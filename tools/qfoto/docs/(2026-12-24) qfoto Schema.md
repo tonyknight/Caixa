@@ -759,7 +759,7 @@ generated from them by the schema (section 4) and have no source of their own.
 | 5 | `XMP-photoshop:DateCreated` | may be year-only or year-month: sets the precision |
 | 6 | `XMP-xmp:CreateDate` | |
 | 7 | `XMP-acdsee:DateTime` | |
-| 8 | videos: `QuickTime:CreationDate` (has a zone), then `QuickTime:CreateDate` read as UTC (`-api QuickTimeUTC`) and converted to local time only when the zone is known | Rules, section 4 |
+| 8 | videos: `QuickTime:CreationDate` (has a zone), then `QuickTime:CreateDate` read as UTC (`-api QuickTimeUTC`) and converted to local time only when the zone is known, and no date when it is in 1904 | Rules, section 4 |
 
 - **Parsing** follows the Rules, section 4: strict, all ISO 8601 and EXIF forms,
   `0000:00:00 00:00:00` and blanks mean "no date".

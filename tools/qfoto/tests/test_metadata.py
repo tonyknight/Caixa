@@ -84,6 +84,20 @@ def test_videos() -> None:
     assert taken({"QuickTime:CreateDate": "0000:00:00 00:00:00"}, "video") is None
 
 
+def test_a_video_s_clock_that_was_never_set_says_nothing() -> None:
+    """It counts from the beginning of 1904, and some cameras go on from there when they are switched on."""
+    for clock in ("1904:01:01 00:00:00+00:00", "1904:01:09 11:12:13+00:00"):
+        never = {"QuickTime:CreateDate": clock}
+        assert taken(never, "video") is None
+        assert taken({**never, "QuickTime:TimeZone": "-05:00"}, "video") is None
+        later = {**never, "XMP-exif:DateTimeOriginal": "2003:05:06 07:08:09"}
+        assert taken(later, "video")[0] == "2003-05-06T07:08:09"
+    # An old film that somebody gave its date, and a photo of a very old one, are believed.
+    assert taken({"QuickTime:CreateDate": "1965:07:04 16:30:05+00:00"}, "video")[0][:4] == "1965"
+    assert taken({"Keys:CreationDate": "1904:05:01 12:00:00+00:00"}, "video")[0][:4] == "1904"
+    assert taken({"ExifIFD:DateTimeOriginal": "1904:05:01 12:00:00"})[0][:4] == "1904"
+
+
 def test_a_sidecar_s_date_is_used_when_the_photo_has_none() -> None:
     beside = {"XMP-exif:DateTimeOriginal": "2017:09:11 14:00:00"}
     assert taken({}, sidecar=beside)[0] == "2017-09-11T14:00:00"

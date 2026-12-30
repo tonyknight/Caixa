@@ -48,7 +48,7 @@ qvideo lacked. A test now finds such names.
 sources for artists; moving the videos out of a real photo library. The [testing guide](<(2026-12-29) QVideo Testing guide.md>) leads through all of it. The mirror
 waits for its repository and its token.
 
-**Left in the backlog,** all of low severity: QVideo-b1 to QVideo-b4.
+**The four small bugs** that were found on the way, QVideo-b1 to QVideo-b4, were fixed on 2026-12-30 (tickets 20261230-01 to -04).
 
 ---
 

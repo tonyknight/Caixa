@@ -131,7 +131,8 @@ there is one, and the **precision** (year, month, day, minute, second or sub-sec
 - For videos:
   1. `QuickTime:CreationDate`, which has an offset: its local time and offset are used;
   2. `QuickTime:CreateDate`, which is in UTC: turned into local time with the zone recorded in the video,
-     else the library's `time_zone`, so the result does not depend on the computer;
+     else the library's `time_zone`, so the result does not depend on the computer. This clock counts from the
+     beginning of 1904: a date in that year means that it was never set, and is **no date**;
   3. an EXIF or XMP `DateTimeOriginal`;
   4. otherwise the video is undated.
 
@@ -241,7 +242,9 @@ A photo's identity is its `photo_id`. Its path is only where it is now.
 | path gone | mark it missing; **never delete** it |
 
 - **A photo in `Undated/` that has gained a date**, in any program, is filed in its place in the dated
-  folders. It is the only file a scan moves, and only where the library's `file_undated` is on.
+  folders. Only where the library's `file_undated` is on.
+- **A video that an earlier qfoto filed under 1904**, by a clock that was never set, goes where it belongs in the same way:
+  to `Undated/`, or by the next date it has, under the name it came with, as far as the logs still say it. A scan moves no other file.
 - A HEIC, RAW or TIFF found already in the Master Folder is indexed and left alone. The gallery shows its
   large thumbnail.
 - Albums and everything else attached to a photo survive edits, renames and moves.
@@ -330,6 +333,7 @@ synthetic.
 | Taken `2024:12:30 10:00:00`, sub-second `0` | `2024/12 - December/(2024-12-30) 10-00-00 [000].<ext>` |
 | `month_language: de` | `2023/7 - Juli/` |
 | No date, or `0000:00:00 00:00:00` | `Undated/<original name>` |
+| A video whose `QuickTime:CreateDate` is in 1904 | `Undated/<original name>` |
 | Dated only `1975`, named `scan.jpg` | `1975/(1975) scan.jpg` |
 | Dated only `2019-07`, named `scan.jpg` | `2019/7 - July/(2019-07) scan.jpg` |
 | A photo in `Undated/` given a date, then a scan | in its dated folder, same `photo_id` |

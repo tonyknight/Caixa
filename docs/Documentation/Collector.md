@@ -1052,7 +1052,8 @@ audio becomes an identity**, and nothing of it is in *Names to match*.
 
 Looking up begins by itself after a plain folder came in, unless the vault's settings say otherwise (`look_up: off`), and never after a whole vault. The
 sources allow few questions a second, so hundreds of artists take an hour or more. It runs beside other jobs: you can listen, import and
-stop it meanwhile. What it found stays, and the next time goes on from there.
+stop it meanwhile. What it found stays, and the next time goes on from there. An import on the command line ends without it: it goes on
+when the box is open in the window (`caixa serve`), and the command says so.
 
 **Undo and reset.** Undoing an import of audio takes out what it brought: the vault, or what it added to one. If you made playlists or
 gave stars since, Caixa says so first, as they go too. *Starting a box again* leaves `Audio/` alone; to take a vault out, move its

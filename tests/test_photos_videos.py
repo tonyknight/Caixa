@@ -330,6 +330,26 @@ def test_what_is_there_already_goes_and_another_file_of_a_film_stays(
     assert service.box_status()["photos"]["videos"] == 1
 
 
+def test_a_video_whose_camera_clock_was_never_set_has_no_date_there_either(
+    service: Service, root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from photo_family import video_file
+
+    from qfoto import metadata
+
+    never = video_file(tmp_path / "in" / "MVI_0001.MOV", None)
+    zero = ["-api", "QuickTimeUTC=1", "-QuickTime:CreateDate=1904:01:01 00:00:00Z"]
+    subprocess.run(["exiftool", "-q", "-overwrite_original", *zero, str(never)], check=True)
+    with monkeypatch.context() as before:  # (a qfoto that believed every clock)
+        before.setattr(metadata, "CLOCK_BEGINS", 0)
+        qfoto.take_in(root / "Photos", tmp_path / "in", workers=1)
+    [was] = [one.path for one in qfoto.videos(root / "Photos").films if "(190" in one.path]
+    assert move(service)["moved_videos"]["left"] == 0
+    [now] = [one for one in qvideo.videos(root / "Video/Home Videos") if one.path.endswith("MVI_0001.MOV")]  # fmt: skip
+    assert now.date is None and now.path == "Undated/MVI_0001.MOV"
+    assert not (root / "Photos" / was).parent.exists()
+
+
 def test_nothing_to_move(service: Service, tmp_path: Path) -> None:
     with pytest.raises(ServiceError, match="no photos yet"):
         service.photos_videos()
