@@ -59,7 +59,9 @@ def scan(folder: Path) -> Contents:
             if name.startswith("."):
                 continue
             path = inside + name
-            if os.path.islink(os.path.join(at, name)):
+            if not _is_text(path):
+                found.unreadable.append(path.encode("utf-8", "replace").decode())
+            elif os.path.islink(os.path.join(at, name)):
                 found.links.append(path)
             elif is_note(path):
                 found.notes.append(path)
@@ -73,6 +75,14 @@ def scan(folder: Path) -> Contents:
 def _inside(path: str, folder: Path) -> str:
     inside = os.path.relpath(path, folder)
     return "" if inside == "." else inside.replace(os.sep, "/")
+
+
+def _is_text(path: str) -> bool:
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:  # (bytes that are no name in UTF-8)
+        return False
+    return True
 
 
 def settings(folder: Path) -> Settings:

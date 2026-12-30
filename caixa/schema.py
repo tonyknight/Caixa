@@ -583,6 +583,65 @@ CREATE TABLE faces (
 );
 """
 
+# Version 14: the notes of Obsidian vaults (Istanbul/Obsidian, D3). A note is an item, whose text is what the search finds it by; the
+# file in the box stays the original. Links are kept as they are written, with the item they lead to now, if there is one, and
+# the name of the note they lead to, folded, by which identities are matched.
+MIGRATION_14 = """
+CREATE TABLE note_vaults (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('folder', 'repository')),
+    source TEXT NOT NULL,
+    branch TEXT,
+    source_commit TEXT,
+    box_commit TEXT,
+    strict INTEGER NOT NULL DEFAULT 0,
+    daily TEXT NOT NULL,
+    first_import_id INTEGER REFERENCES imports (id),
+    last_import_id INTEGER REFERENCES imports (id),
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE notes (
+    item_id TEXT PRIMARY KEY REFERENCES items (id),
+    vault_id INTEGER NOT NULL REFERENCES note_vaults (id),
+    path TEXT NOT NULL,
+    title TEXT NOT NULL,
+    aliases TEXT NOT NULL,
+    properties TEXT NOT NULL,
+    written_by TEXT NOT NULL CHECK (written_by IN ('property', 'name', 'commit', 'file')),
+    changed_at TEXT,
+    versions INTEGER NOT NULL DEFAULT 0,
+    sha256 TEXT NOT NULL,
+    gone_at TEXT,
+    UNIQUE (vault_id, path)
+);
+CREATE TABLE note_links (
+    item_id TEXT NOT NULL REFERENCES items (id),
+    position INTEGER NOT NULL,
+    target TEXT NOT NULL,
+    place TEXT NOT NULL,
+    to_item_id TEXT REFERENCES items (id) ON DELETE SET NULL,
+    name TEXT,
+    file INTEGER NOT NULL,
+    embed INTEGER NOT NULL,
+    shown TEXT NOT NULL,
+    around TEXT NOT NULL,
+    property TEXT,
+    PRIMARY KEY (item_id, position)
+);
+CREATE INDEX note_links_by_target ON note_links (to_item_id);
+CREATE INDEX note_links_by_name ON note_links (name);
+CREATE TABLE note_tags (
+    item_id TEXT NOT NULL REFERENCES items (id),
+    position INTEGER NOT NULL,
+    tag TEXT NOT NULL,
+    folded TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('text', 'property')),
+    PRIMARY KEY (item_id, position)
+);
+CREATE INDEX note_tags_by_tag ON note_tags (folded);
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, MIGRATION_1),
     (2, MIGRATION_2),
@@ -597,6 +656,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (11, MIGRATION_11),
     (12, MIGRATION_12),
     (13, MIGRATION_13),
+    (14, MIGRATION_14),
 ]
 CURRENT_VERSION = MIGRATIONS[-1][0]
 MIN_READ_VERSION = 10

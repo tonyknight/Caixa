@@ -21,6 +21,8 @@ from caixa.schema import CURRENT_VERSION, MIN_READ_VERSION, apply_migrations, cu
 PathLike = Union[str, Path]
 ALIAS_KINDS = ("phone", "email", "username", "name")
 OPERATIONS = ("insert", "update", "link", "delete")
+#: The tables that hold a note's rows by item.
+NOTE_TABLES = ("note_links", "note_tags", "notes")
 #: The tables that hold a document's rows by item, children first (they go with the item).
 DOCUMENT_TABLES = (
     "document_fields",
@@ -488,7 +490,7 @@ class Master:
             self._db.execute("DELETE FROM item_people WHERE item_id = ?", (item_id,))
             self._db.execute("DELETE FROM mail_accounts WHERE item_id = ?", (item_id,))
             self._db.execute("DELETE FROM mail WHERE item_id = ?", (item_id,))
-            for table in DOCUMENT_TABLES:
+            for table in (*DOCUMENT_TABLES, *NOTE_TABLES):
                 self._db.execute(f"DELETE FROM {table} WHERE item_id = ?", (item_id,))
             self._db.execute("DELETE FROM items WHERE id = ?", (item_id,))
             self.log_change(item_id, "delete", int(row[0]), import_id)
