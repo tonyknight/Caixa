@@ -7,12 +7,12 @@ import os
 from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
 from caixa.parallel import USUAL_WORKERS, in_parallel
 
-from . import drawing, reading
-from .reading import Note
+if TYPE_CHECKING:
+    from .reading import Note
 
 #: Notes that one process takes at a time, and from how many on more than one is worth its start.
 TOGETHER, MANY = 200, 1000
@@ -22,7 +22,7 @@ TOGETHER, MANY = 200, 1000
 class Taken:
     """A note, drawn, and what its file is like."""
 
-    note: Note
+    note: "Note"
     html: str
     sha256: str
     modified: float
@@ -35,6 +35,8 @@ class Took:
 
 
 def take(folder: str, paths: Sequence[str], strict: bool) -> Took:
+    from . import drawing, reading  # (here, so that all else works where the packages for reading notes are not installed)
+
     took = Took()
     for path in paths:
         file = os.path.join(folder, *path.split("/"))

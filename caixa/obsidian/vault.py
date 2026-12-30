@@ -13,6 +13,8 @@ from .dates import USUAL
 
 #: Obsidian's own folder in a vault.
 SETTINGS = ".obsidian"
+#: How the name ends that a Mac gives a note which it keeps only in iCloud.
+IN_ICLOUD = ".md.icloud"
 
 
 @dataclass
@@ -22,7 +24,7 @@ class Contents:
     notes: list[str] = field(default_factory=list)
     others: Counter[str] = field(default_factory=Counter)  # how many files by their ending, in small letters
     links: list[str] = field(default_factory=list)  # links of the file system, which can lead anywhere
-    unreadable: list[str] = field(default_factory=list)
+    unreadable: dict[str, str] = field(default_factory=dict)  # path of a note or a folder, and why
     vaults: list[str] = field(default_factory=list)  # folders in it that are vaults of their own
 
 
@@ -46,7 +48,7 @@ def scan(folder: Path) -> Contents:
     found = Contents()
 
     def failed(error: OSError) -> None:
-        found.unreadable.append(_inside(str(error.filename), folder))
+        found.unreadable[_inside(str(error.filename), folder)] = error.strerror or str(error)
 
     for at, folders, files in os.walk(folder, onerror=failed):
         here = _inside(at, folder)
@@ -57,17 +59,19 @@ def scan(folder: Path) -> Contents:
         folders[:] = [name for name in folders if not name.startswith(".")]
         for name in files:
             if name.startswith("."):
+                if name.lower().endswith(IN_ICLOUD):  # (`.Boat.md.icloud` stands for `Boat.md`)
+                    found.unreadable[inside + name[1 : -len(".icloud")]] = "it is in iCloud, and not on this computer yet"
                 continue
             path = inside + name
             if not _is_text(path):
-                found.unreadable.append(path.encode("utf-8", "replace").decode())
+                found.unreadable[path.encode("utf-8", "replace").decode()] = "its name is not text"
             elif os.path.islink(os.path.join(at, name)):
                 found.links.append(path)
             elif is_note(path):
                 found.notes.append(path)
             else:
                 found.others[ending(name)] += 1
-    for names in (found.notes, found.links, found.unreadable, found.vaults):
+    for names in (found.notes, found.links, found.vaults):
         names.sort()
     return found
 

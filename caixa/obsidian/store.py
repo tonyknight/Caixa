@@ -13,17 +13,20 @@ import hashlib
 import json
 import sqlite3
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
-from typing import Any, Optional, Sequence
+from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING, Any, Optional, Sequence
 from urllib.parse import quote
 
+from caixa.box import Box
 from caixa.identities import fold
 from caixa.master import Master
 
 from . import FOLDER
 from .dates import USUAL, When
 from .links import Places, address, folded, is_file
-from .reading import Note
+
+if TYPE_CHECKING:
+    from .reading import Note
 
 COLLECTOR, SERVICE, KIND = "obsidian", "Obsidian", "note"
 
@@ -54,6 +57,20 @@ class Kept:
     versions: int = 0
     gone: Optional[str] = None  # since when it is no longer in the vault
     id: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Known:
+    """A note as the box has it."""
+
+    id: str
+    path: str
+    sha256: str
+    written: When
+    by: str
+    changed: Optional[datetime]
+    versions: int
+    gone: Optional[str]
 
 
 @dataclass
@@ -143,6 +160,21 @@ def remove_vault(master: Master, vault: VaultRow, import_id: Optional[int] = Non
 
 
 # --- notes ---
+
+
+def known(master: Master, vault: VaultRow) -> dict[str, Known]:
+    """The notes that the box has of a vault, by their paths."""
+    rows = master.connection.execute(
+        "SELECT n.item_id, n.path, n.sha256, i.timestamp_utc, i.tz_offset_minutes, i.time_precision, n.written_by, n.changed_at, n.versions, "
+        "n.gone_at FROM notes n JOIN items i ON i.id = n.item_id WHERE n.vault_id = ? ORDER BY n.path",
+        (vault.id,),
+    )
+    found = {}
+    for item, path, sha256, moment, offset, precision, by, changed, versions, gone in rows:
+        written = When(datetime.fromisoformat(moment).astimezone(timezone(timedelta(minutes=offset or 0))), str(precision))
+        when = datetime.fromisoformat(changed).astimezone() if changed else None
+        found[str(path)] = Known(str(item), str(path), str(sha256), written, str(by), when, int(versions), gone)
+    return found
 
 
 def page(vault: str, path: str = "") -> str:
@@ -319,3 +351,11 @@ def _link(note: Note, number: int, item: str, places: Places, item_of: dict[str,
         item, number, _text(link.target), _text(link.place), item_of[path] if path else None, name and _text(name), int(file), int(link.embed),
         _text(link.shown), _text(link.around), link.property and _text(link.property),
     )  # fmt: skip
+
+
+def vaults_of(box: Box) -> dict[str, VaultRow]:
+    """The vaults of a box, by their names."""
+    if not box.master_path.exists():
+        return {}
+    with box.master(read_only=True) as master:
+        return {one.name: one for one in vaults(master)}

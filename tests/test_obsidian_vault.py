@@ -37,13 +37,19 @@ def test_names_with_an_ending_only_and_without_one(tmp_path: Path) -> None:
     assert found.notes == ["x.md/y.md"] and found.others == {"": 1, "c": 1, "markdown": 1}
 
 
+def test_a_note_that_is_only_in_icloud_is_there_and_cannot_be_read(tmp_path: Path) -> None:
+    write(tmp_path, {"a.md": "x", "Projects/.Boat.md.icloud": "bplist", "Projects/.boat.jpg.icloud": "bplist"})
+    found = scan(tmp_path)
+    assert found.notes == ["a.md"] and list(found.unreadable) == ["Projects/Boat.md"] and not found.others
+
+
 def test_a_name_that_is_no_text(tmp_path: Path) -> None:
     write(tmp_path, {"b.md": "x"})
     try:
         (tmp_path / os.fsdecode(b"caf\xe9.md")).write_text("x")
     except OSError:
         pytest.skip("this file system has no such names")
-    assert scan(tmp_path).notes == ["b.md"] and scan(tmp_path).unreadable == ["caf?.md"]
+    assert scan(tmp_path).notes == ["b.md"] and list(scan(tmp_path).unreadable) == ["caf?.md"]
 
 
 @pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="everything can be read")
@@ -51,7 +57,7 @@ def test_a_folder_that_cannot_be_read(tmp_path: Path) -> None:
     write(tmp_path, {"Shut/a.md": "x", "b.md": "x"})
     (tmp_path / "Shut").chmod(0)
     try:
-        assert scan(tmp_path).unreadable == ["Shut"]
+        assert list(scan(tmp_path).unreadable) == ["Shut"]
     finally:
         (tmp_path / "Shut").chmod(0o755)
 

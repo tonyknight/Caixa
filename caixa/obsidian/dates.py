@@ -7,8 +7,6 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any, Callable, Optional
 
-from . import properties
-
 #: The properties that say when a note was written, the first one first.
 WRITTEN = ("created", "date created", "created_at", "creation date", "date")
 
@@ -64,6 +62,8 @@ def read(value: Any, zone: Optional[tzinfo] = None) -> Optional[When]:
 
 def written(said: dict[str, Any], zone: Optional[tzinfo] = None) -> Optional[When]:
     """What a note's properties say of when it was written."""
+    from . import properties  # (here: YAML is needed for reading notes only)
+
     for name in WRITTEN:
         when = read(properties.get(said, name), zone)
         if when is not None:

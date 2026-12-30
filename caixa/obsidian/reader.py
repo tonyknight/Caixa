@@ -26,13 +26,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from importlib import resources
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Optional, Sequence
 
 from . import links
 from .dates import When
 from .files import write_bytes, write_text
 from .links import Places, address, folded, is_file
-from .reading import Note
+
+if TYPE_CHECKING:
+    from .reading import Note
 
 FOLDER = ".reader"
 UNWRITTEN, FILE = -1, -2

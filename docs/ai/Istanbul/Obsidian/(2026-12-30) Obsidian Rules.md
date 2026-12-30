@@ -20,6 +20,7 @@ marked **(ours)**.
 | `Boat.md`, `Projects/Boat.MD` | a note |
 | `.obsidian/plugins/x/README.md`, `.trash/Old.md`, `Projects/.draft.md` | stays out: a part of its path begins with a dot |
 | a link of the file system that ends in `.md` | stays out |
+| `.Boat.md.icloud`, which a Mac keeps in place of a note that is only in iCloud | cannot be read this time (section 11), and is named **(ours)** |
 | `boat.jpg`, `Plan.canvas`, `Books.base`, `Boat.markdown` | stays out, and is counted by its ending |
 
 - A note's **path** is where it lies in the vault, with `/` between folders. Its **address** is the path without `.md`.
