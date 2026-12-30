@@ -81,7 +81,7 @@ export function BoxPage({ onImport }: { onImport: () => void }) {
   if (!ready) return <p className={css.muted}>{t('common.loading')}</p>
 
   if (box && !replacing) {
-    const types = Object.entries(box.by_type)
+    const types = Object.entries(box.by_type).filter(([type]) => type !== 'note' || !box.obsidian) // (their vaults are named below)
     return (
       <div className={css.section}>
         <h2>{box.name}</h2>
@@ -92,13 +92,14 @@ export function BoxPage({ onImport }: { onImport: () => void }) {
           <div><span className={css.number}>{box.people}</span> {t('box.dashboard.peopleLabel')}</div>
         </div>
         <h3>{t('box.dashboard.types')}</h3>
-        {types.length === 0 && !box.photos?.count && !box.audio && !box.video ? <p className={css.muted}>{t('box.dashboard.empty')}</p> : (
+        {types.length === 0 && !box.photos?.count && !box.audio && !box.video && !box.obsidian ? <p className={css.muted}>{t('box.dashboard.empty')}</p> : (
           <ul>
             {types.map(([type, count]) => (
               <li key={type}>{KNOWN_TYPES.includes(type) ? t(`type.${type}` as CaixaKey) : type}: {count}</li>
             ))}
             {box.photos?.count ? <li>{t(countKey(box.photos), { count: box.photos.count.toLocaleString() })}</li> : null}
             {(['audio', 'video'] as const).flatMap(kind => (box[kind]?.vaults ?? []).map(vault => <li key={`${kind} ${vault.name}`}>{vault.holds ? t('vault.holds', { name: vault.name, holds: vault.holds }) : t('vault.unknown', { name: vault.name })}</li>))}
+            {box.obsidian?.vaults.map(vault => <li key={`obsidian ${vault.name}`}>{t('vault.holds', { name: vault.name, holds: vault.holds })}</li>)}
           </ul>
         )}
         <h3>{t('box.dashboard.imports')}</h3>

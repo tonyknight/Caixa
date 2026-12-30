@@ -430,6 +430,8 @@ class Service:
                 self._refresh_job(str(box.pending()["scope"] or "pages"))
             if self.batch_pages:  # (in Caixa's window; a command has something else to do)
                 self._go_on_looking_up()
+                if not self._busy() and self._notes_behind(box):  # (a drawing of the pages sees to it too)
+                    self._enqueue("obsidian-draw", None, None, {"only_behind": True})
 
     def _redraw_older(self, box: Box) -> None:
         """Pages drawn by an older Caixa lack what this one draws (a page's script is brought up to
@@ -482,11 +484,12 @@ class Service:
 
     @method("box.status")
     def box_status(self) -> dict[str, Any]:
+        from caixa.obsidian import importing
         from caixa.photos import upkeep
 
         box = self._require_box()
         held = {name: vaults.held(kind, box) for name, kind in KINDS.items()}
-        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), **held}
+        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), **held, "obsidian": importing.held(box)}
 
     # --- Finding out what is wrong ----------------------------------------------------------
 
@@ -821,6 +824,22 @@ class Service:
             raise ServiceError("not_found", "This box has no notes yet.")
         return self._enqueue("obsidian-draw", None, None, {})
 
+    @method("obsidian.update", write=True)
+    def obsidian_update(self, vault: str) -> dict[str, Any]:
+        """Bring a vault of the box up to date from the folder it came from, as an import (Istanbul/Obsidian, D37)."""
+        from caixa.obsidian import importing
+
+        row = next((one for one in importing.rows(self._require_box()) if one.name == vault), None)
+        if row is None:
+            raise ServiceError("not_found", f"There is no vault called {vault} in this box.")
+        if not Path(row.source).is_dir():
+            raise ServiceError(
+                "input",
+                f"The folder {row.source} is not there. If it is on a disk that is not connected, connect it. If the vault is in "
+                f"another place now, import it from there, and say that it is {row.name}.",
+            )
+        return self.import_start(importing.COLLECTOR, row.source)
+
     @method("obsidian.versions")
     def obsidian_versions(self, vault: str, note: str) -> dict[str, Any]:
         """The days on which a note changed, from the history that the box keeps of its vault: the newest first, each with what the
@@ -844,11 +863,17 @@ class Service:
         except InputError as error:
             raise ServiceError("not_found", str(error), {"details": error.details}) from None
 
-    def _draw_notes(self, box: Box, progress: Callable[[Progress], None]) -> dict[str, Any]:
+    def _notes_behind(self, box: Box) -> bool:
+        """Whether the notes are drawn otherwise than this Caixa draws them, and it can draw them."""
+        from caixa.obsidian import importing
+
+        return importing.behind(box) and not requirements.missing()
+
+    def _draw_notes(self, box: Box, progress: Callable[[Progress], None], only_behind: bool = False) -> dict[str, Any]:
         from caixa.obsidian import importing, vault
 
         requirements.check("draw the notes")
-        many, missing = importing.redraw(box, int(settings.load(box)["workers"]), progress)
+        many, missing = importing.redraw(box, int(settings.load(box)["workers"]), progress, only_behind)
         return {
             "pages": many,
             "warnings": [
@@ -1581,7 +1606,7 @@ class Service:
                 self._index_follows_photos(box, progress)
             return found
         if job["kind"] == "obsidian-draw":
-            return self._draw_notes(box, progress)
+            return self._draw_notes(box, progress, bool(job["options"].get("only_behind")))
         if job["kind"] == "photos-videos":
             from caixa.photos import videos
 
@@ -1609,6 +1634,8 @@ class Service:
             waiting = box.pending()  # what this drawing covers (changes made meanwhile wait on)
             scope = str(options.get("scope") or "pages")
             result = self._refresh_all(box, progress, scope)
+            if self._notes_behind(box):
+                self._draw_notes(box, progress, only_behind=True)
             if scope == "pages" or waiting["scope"] in (None, "index"):
                 box.take_pending(waiting)
             if moving:

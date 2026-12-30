@@ -282,12 +282,12 @@ export class Store {
     if (merged.kind !== 'import' && merged.status === 'done') {
       this.set({ boxVersion: this.state.boxVersion + 1 })
       if (merged.kind === 'library-handoff') void this.refreshBox() // it imported: the counts changed
-      if (/^(photos|audio|video)-/.test(merged.kind)) void this.refreshBox()
+      if (/^(photos|audio|video|obsidian)-/.test(merged.kind)) void this.refreshBox()
       if (merged.kind === 'undo') { void this.refreshBox(); void this.refreshJobs() } // the counts went back; the undone import is marked
       return
     }
     void this.refreshBox() // the counts changed
-    if (/^(photos|audio|video)-/.test(merged.kind) && merged.status !== 'failed') return // stopped by whoever reads this
+    if (/^(photos|audio|video|obsidian)-/.test(merged.kind) && merged.status !== 'failed') return // stopped by whoever reads this
     void this.loadNames().then(() => this.toast(merged))
   }
 

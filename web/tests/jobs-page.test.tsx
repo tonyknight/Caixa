@@ -105,6 +105,13 @@ describe('the jobs page', () => {
     expect(screen.getByText('12 found, 4 not known to the sources.')).toBeTruthy()
   })
 
+  it('says how many notes were drawn again, and which are not there', async () => {
+    const drawn = job({ id: 15, kind: 'obsidian-draw', collector: null, source: null, options: {}, result: { pages: 1204, warnings: ['1 note is not in the box\u2019s folder any more: My Vault/A.md.'] } as never })
+    await renderWith(<JobsPage selected={15} onSelect={() => undefined} />, (api) => { api.jobList = [drawn] })
+    expect(screen.getAllByText('Notes drawn again').length).toBeGreaterThan(0)
+    expect(screen.getByText('Notes drawn: 1,204. 1 note is not in the box\u2019s folder any more: My Vault/A.md.')).toBeTruthy()
+  })
+
   it('says what is left in a library folder after the organized import', async () => {
     const imported = job({ id: 12, kind: 'import', collector: 'pdf', source: '/library', options: {}, result: { inserted: 2, updated: 0, unchanged: 0, library: { folder: '/library', ready: 0, leftover: 1 } } as never })
     await renderWith(<JobsPage selected={12} onSelect={() => undefined} />, (api) => { api.jobList = [imported] })
@@ -254,6 +261,14 @@ describe('the toasts', () => {
     expect(screen.getByText('Looking after the audio failed: disk full')).toBeTruthy()
   })
 
+  it('announce that the notes could not be drawn, and nothing when it was stopped', async () => {
+    const view = await renderWith(<ToastHost />)
+    await view.emit('job.finished', finished(15, { kind: 'obsidian-draw', collector: null, status: 'cancelled', result: null }))
+    expect(screen.queryByRole('region')).toBeNull()
+    await view.emit('job.finished', finished(16, { kind: 'obsidian-draw', collector: null, status: 'failed', error: 'disk full', result: null }))
+    expect(screen.getByText('Drawing the notes failed: disk full')).toBeTruthy()
+  })
+
   it('announce failed work on the videos in its own words, and nothing when it was stopped', async () => {
     const view = await renderWith(<ToastHost />)
     await view.emit('job.finished', finished(15, { kind: 'video-lookup', collector: null, status: 'cancelled', result: null }))
@@ -315,6 +330,11 @@ describe('undoing the last import, and running one again', () => {
   it('warns when naming people would be undone too', async () => {
     await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'whatsapp', source: '/x', people_changes: 2, reason: null }) })
     expect(screen.getByText('This also undoes 2 change(s) made to people since that import.')).toBeTruthy()
+  })
+
+  it('says what undoing an import of notes puts back', async () => {
+    await page((api) => { last(api); api.undoReply = ok({ job: 4, collector: 'obsidian', source: '/notes', people_changes: 0, since: [], reason: null }) })
+    expect(screen.getByText(/puts the notes of that vault back as they were/)).toBeTruthy()
   })
 
   it('says what undoing an import of videos deletes', async () => {

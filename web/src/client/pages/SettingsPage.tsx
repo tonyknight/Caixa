@@ -5,6 +5,7 @@ import { OptionsForm } from '../components/OptionsForm.tsx'
 import { useCaixa, useStore, useT } from '../hooks.tsx'
 import type { CaixaKey } from '../locales.ts'
 import { fields as formFields, initialValues, toOptions, type FormValues } from '../options-form.ts'
+import { ObsidianSection } from './ObsidianSection.tsx'
 import { PhotosSection } from './PhotosSection.tsx'
 import { VaultsSection } from './VaultsSection.tsx'
 import css from '../caixa.module.css'
@@ -265,6 +266,7 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
       {box.photos && !readOnly && <PhotosSection held={box.photos} />}
       {box.audio && !readOnly && <VaultsSection kind="audio" vaults={box.audio.vaults} />}
       {box.video && !readOnly && <VaultsSection kind="video" vaults={box.video.vaults} />}
+      {box.obsidian && !readOnly && <ObsidianSection vaults={box.obsidian.vaults} />}
       <div className={css.card} role="region" aria-label={t('clear.heading')}>
         <h3>{t('clear.heading')}</h3>
         <p>{t('clear.lead')}</p>
@@ -290,6 +292,7 @@ export function SettingsPage({ onChangeBox }: { onChangeBox: () => void }) {
         {box.photos && <p>{t('reset.photos')}</p>}
         {box.audio && <p>{t('reset.audio')}</p>}
         {box.video && <p>{t('reset.video')}</p>}
+        {box.obsidian && <p>{t('reset.obsidian')}</p>}
         <label className={css.check}>
           <input type="checkbox" checked={forgetNames} disabled={readOnly || resetting === 'busy'} onChange={event => setForgetNames(event.target.checked)} />
           <span>{t('reset.forgetNames')}</span>

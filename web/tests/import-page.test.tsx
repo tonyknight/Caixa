@@ -764,3 +764,36 @@ describe('importing videos', () => {
     expect(document.body.textContent).not.toMatch(/conversation|\bexport\b/i)
   })
 })
+
+describe('importing notes', () => {
+  const NOTES = { ...AUDIO, id: 'obsidian', name: 'Obsidian', platform: 'obsidian', source: 'obsidian', inputs: ['folder'] } as const
+
+  it('speaks of a vault and its notes, from the folder to what came in', async () => {
+    const view = await renderWith(<ImportPage onShowJob={() => undefined} onShowPeople={() => undefined} />, (api) => {
+      api.collectorList = [NOTES as never]
+      api.askReply = ok({
+        about: ['My Vault: an Obsidian vault with 17 notes.', 'The box has it already, as My Vault, and is brought up to date.'],
+        options_schema: { type: 'object' as const, required: [], properties: {} },
+      })
+      api.previewReply = ok({ items: 17, conversations: 0, first: null, last: null, participants: [], unresolved: [], warnings: [], about: ['My Vault: an Obsidian vault with 17 notes.', 'Notes are about 1 identity of the box: Ana Cruz.'] } as never)
+    })
+    click(/Obsidian/); click('I know where it is'); type(/Path to the vault/, '/notes/My Vault'); click('Continue')
+    await view.flush()
+    expect(screen.getByText('The box has it already, as My Vault, and is brought up to date.')).toBeTruthy()
+    click('Preview')
+    await view.flush()
+    expect(screen.getByText('Notes are about 1 identity of the box: Ana Cruz.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/conversation|\bexport\b/i)
+    click('Import')
+    await view.flush()
+    view.api.jobList = [job({ id: 5, kind: 'import', collector: 'obsidian', status: 'running', stage: 'reading', result: null, finished_at: null })]
+    await view.store.refreshJobs()
+    await view.emit('job.progress', { job: 5, stage: 'storing', current: 0, total: null, message: '' })
+    expect(within(screen.getByRole('list', { name: 'Steps of the import' })).getAllByRole('listitem').map(one => one.textContent)).toEqual(
+      ['Reading the files', 'Importing', 'Recording the notes in the box', 'Writing the pages'])
+    expect(screen.getByText('Importing notes…')).toBeTruthy()
+    await view.emit('job.finished', { ...job({ id: 5, kind: 'import', collector: 'obsidian', status: 'done', result: { inserted: 2, updated: 1, unchanged: 14, pages: 17, unresolved: [], warnings: [] } as never }), job: 5 })
+    expect(screen.getByText('2 notes came in, 1 changed, 14 are as they were')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/conversation|\bexport\b/i)
+  })
+})

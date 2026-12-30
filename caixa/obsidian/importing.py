@@ -30,7 +30,7 @@ from caixa.collectors.base import Progress
 from caixa.collectors.inputs import InputError
 from caixa.parallel import in_parallel
 from caixa.vaults.names import gone as no_such
-from caixa.vaults.names import wrong
+from caixa.vaults.names import plural, wrong
 
 from . import FOLDER, README, dates, git, people, reader, store, vault
 from .dates import When
@@ -643,9 +643,39 @@ def draw(box: Box, row: VaultRow, notes: Iterable[Taken]) -> None:
     reader.write_vault(root(box), about(row, len(shown)), shown)
 
 
-def redraw(box: Box, workers: Optional[int] = None, tell: Tell = quiet) -> tuple[int, list[str]]:
+def behind(box: Box) -> bool:
+    """Whether the notes in the box are drawn otherwise than this Caixa draws them."""
+    found = rows(box)
+    return bool(found) and not (all(reader.whole(root(box), f"v{row.id}") for row in found) and reader.app_whole(root(box)))
+
+
+def held(box: Box) -> Optional[dict[str, Any]]:
+    """The vaults of the box, for Caixa's window; `None` when it has none."""
+    if not box.master_path.exists():
+        return None
+    with box.master(read_only=True) as master:
+        many, found = store.counts(master), store.vaults(master)
+    return {
+        "vaults": [
+            {
+                "name": row.name,
+                "kind": row.kind,
+                "notes": many[row.name],
+                "holds": plural(many[row.name], "note", "notes"),
+                "updated": row.updated_at,
+                "source": row.source,
+                "there": Path(row.source).is_dir(),
+                "branch": row.branch,
+                "commit": row.source_commit[:7] if row.source_commit else None,
+            }
+            for row in found
+        ]
+    } if found else None  # fmt: skip
+
+
+def redraw(box: Box, workers: Optional[int] = None, tell: Tell = quiet, only_behind: bool = False) -> tuple[int, list[str]]:
     """Draw the reader again from the box alone, or take it out when there is no vault any more. How many notes it has, and those that
-    are not in the box's folder."""
+    are not in the box's folder. `only_behind`: leave the vaults that are drawn as this Caixa draws them."""
     vaults, missing, many = store.vaults_of(box), [], 0
     if not vaults:
         if (root(box) / reader.FOLDER).is_dir():
@@ -655,6 +685,8 @@ def redraw(box: Box, workers: Optional[int] = None, tell: Tell = quiet) -> tuple
                 root(box).rmdir()
         return 0, []
     for row in vaults.values():
+        if only_behind and reader.whole(root(box), f"v{row.id}"):
+            continue
         with box.master(read_only=True) as master:
             paths = list(store.known(master, row))
 
@@ -689,4 +721,19 @@ def why(unread: Mapping[str, str], most: int = 5) -> list[str]:
     return said + ([f"And {len(unread) - most:,} more."] if len(unread) > most else [])
 
 
-__all__ = ["Brought", "Compared", "Look", "bring", "compare", "draw", "draw_page", "look", "redraw", "root", "rows", "which"]
+__all__ = [
+    "Brought",
+    "Compared",
+    "Look",
+    "behind",
+    "bring",
+    "compare",
+    "draw",
+    "draw_page",
+    "held",
+    "look",
+    "redraw",
+    "root",
+    "rows",
+    "which",
+]

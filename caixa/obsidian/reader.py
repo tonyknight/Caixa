@@ -251,6 +251,15 @@ def whole(root: Path, vault: str) -> bool:
     return by == made_by() and set(names.split()) == {one.name for one in data.glob("*.js")}
 
 
+def app_whole(root: Path) -> bool:
+    """Whether the page and its scripts are those of this Caixa."""
+    for name, one in _files(resources.files("caixa.obsidian") / "page"):
+        there = root / name if name == "index.html" else root / FOLDER / "app" / name
+        if not there.is_file() or there.read_bytes() != one.read_bytes():
+            return False
+    return True
+
+
 def out_of_date(root: Path, vault: str) -> None:
     """Something is about to change: until the vault is drawn again, what is there is not to be taken for whole."""
     (root / FOLDER / "data" / vault / DRAWN).unlink(missing_ok=True)
