@@ -66,7 +66,7 @@ from caixa.vaults import player as vault_player
 from caixa.vaults import upkeep as vaults
 from caixa.vaults.kinds import FOLDERS, KINDS
 from caixa.vaults.kinds import there as vaults_there
-from caixa.vaults.names import gone
+from caixa.vaults.names import gone, plural
 from caixa.video import people as people_in_videos
 
 if TYPE_CHECKING:
@@ -811,6 +811,28 @@ class Service:
             raise ServiceError("conflict", f"Looking up is turned off for {there.name}: look_up: off in {settings_file}.")
         return self._look_up_next(job, there.name)
 
+    @method("obsidian.draw", write=True)
+    def obsidian_draw(self) -> dict[str, Any]:
+        """Draw the reader of the notes again, as a job: from the box alone, no vault is needed (Istanbul/Obsidian, D37)."""
+        from caixa.obsidian import store
+
+        if not store.vaults_of(self._require_box()):
+            raise ServiceError("not_found", "This box has no notes yet.")
+        return self._enqueue("obsidian-draw", None, None, {})
+
+    def _draw_notes(self, box: Box, progress: Callable[[Progress], None]) -> dict[str, Any]:
+        from caixa.obsidian import importing, vault
+
+        requirements.check("draw the notes")
+        many, missing = importing.redraw(box, int(settings.load(box)["workers"]), progress)
+        return {
+            "pages": many,
+            "warnings": [
+                f"{plural(len(missing), 'note is', 'notes are')} not in the box's folder any more: {vault.names(missing)}. "
+                f"Import the vault again to bring {'it' if len(missing) == 1 else 'them'} back."
+            ] if missing else [],
+        }  # fmt: skip
+
     @method("photos.faces")
     def photos_faces(self, person: int) -> dict[str, Any]:
         """The faces of a person in the photos, the largest first, to choose the one that stands for them:
@@ -1533,6 +1555,8 @@ class Service:
             if job["kind"] != "photos-maps":
                 self._index_follows_photos(box, progress)
             return found
+        if job["kind"] == "obsidian-draw":
+            return self._draw_notes(box, progress)
         if job["kind"] == "photos-videos":
             from caixa.photos import videos
 
@@ -1745,6 +1769,8 @@ class Service:
         if undone in KINDS:
             artists.meet(box)
         people_in_videos.follow(box, patient=True)
+        if undone == "obsidian":
+            self._draw_notes(box, progress)
         with box.master() as master:
             (last,) = master.connection.execute(
                 "SELECT COALESCE(MAX(id), 0) FROM imports"

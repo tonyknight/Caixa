@@ -394,6 +394,32 @@ def draw(box: Box, row: VaultRow, notes: Iterable[Taken]) -> None:
     reader.write_vault(root(box), about(row, len(shown)), shown)
 
 
+def redraw(box: Box, workers: Optional[int] = None, tell: Tell = quiet) -> tuple[int, list[str]]:
+    """Draw the reader again from the box alone, or take it out when there is no vault any more. How many notes it has, and those that
+    are not in the box's folder."""
+    vaults, missing, many = store.vaults_of(box), [], 0
+    if not vaults:
+        if (root(box) / reader.FOLDER).is_dir():
+            shutil.rmtree(root(box) / reader.FOLDER)
+            (root(box) / "index.html").unlink(missing_ok=True)
+            if not any(root(box).iterdir()):
+                root(box).rmdir()
+        return 0, []
+    for row in vaults.values():
+        with box.master(read_only=True) as master:
+            paths = list(store.known(master, row))
+
+        def far(done: int, name: str = row.name, total: int = len(paths)) -> None:
+            tell(Progress("rendering", done, total, f"{name}: {done:,} of {total:,} notes"))
+
+        took = take_all(root(box) / row.name, paths, row.strict, workers, far)
+        draw(box, row, took.notes)
+        many += len(took.notes)
+        missing += [f"{row.name}/{path}" for path, _why in took.unreadable]
+    draw_page(box)
+    return many, missing
+
+
 def about(row: VaultRow, notes: int) -> reader.Vault:
     return reader.Vault(f"v{row.id}", row.name, {"notes": notes, "kind": row.kind, "updated": row.updated_at})
 
@@ -414,4 +440,4 @@ def why(unread: Mapping[str, str], most: int = 5) -> list[str]:
     return said + ([f"And {len(unread) - most:,} more."] if len(unread) > most else [])
 
 
-__all__ = ["Brought", "Compared", "Look", "bring", "compare", "draw", "draw_page", "look", "root", "rows", "which"]
+__all__ = ["Brought", "Compared", "Look", "bring", "compare", "draw", "draw_page", "look", "redraw", "root", "rows", "which"]

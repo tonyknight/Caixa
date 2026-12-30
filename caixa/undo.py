@@ -16,7 +16,8 @@ import go too (they live in the same databases); the snapshot counts them so a p
 what it knows before an import of photos and puts that back (`caixa.photos`). No other import's undo
 touches it, and a photo someone put there by hand is never swept away. The same goes for `Audio/` and
 `Video/`, which hold the vaults of qaudio and qvideo (`caixa.vaults.undo`). An import of photos may bring
-videos, too, which go to `Video/`: its undo takes both out.
+videos, too, which go to `Video/`: its undo takes both out. `Obsidian/` is kept and put back by `caixa.obsidian.undo`, for the
+imports of vaults alone, so that what somebody changed there is not lost.
 
 Only the newest snapshot can be undone, then the one before it, and so on. The last `KEEP` are kept.
 Nothing here touches the export a person imported from, or the `Inbox` folder.
@@ -35,12 +36,15 @@ from typing import Any, Callable, Iterable, Optional
 
 from caixa import photos, settings
 from caixa.box import INBOX, Box
+from caixa.obsidian import FOLDER as NOTES
+from caixa.obsidian import undo as notes_undo
 from caixa.vaults import Vaults
 from caixa.vaults import undo as vaults_undo
 from caixa.vaults.kinds import FOLDERS, KINDS
 from caixa.video import VIDEO
 
 KEEP = 3
+OBSIDIAN = "obsidian"  # the importer whose files `caixa.obsidian.undo` looks after
 PHOTOS = "photos"  # the importer whose undo is qfoto's, and what it kept in a snapshot
 #: The vaults that an importer brings something into: the videos of a folder of photos go to the home videos.
 VAULTS = {**{key: kind for key, kind in KINDS.items()}, PHOTOS: VIDEO}
@@ -58,12 +62,12 @@ def _snapshot(box: Box, job: int) -> Path:
 
 
 def visible_files(box: Box) -> set[str]:
-    """Every file a person can see in the box (not Caixa's own folder, the Inbox, the photos, the audio or the videos)."""
+    """Every file a person can see in the box (not Caixa's own folder, the Inbox, the photos, the audio, the videos or the notes)."""
     root = box.root
     found = set()
     for folder, names, files in os.walk(root):
         if Path(folder) == root:
-            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX, photos.FOLDER, *FOLDERS)]
+            names[:] = [n for n in names if n not in (box.caixa_dir.name, INBOX, photos.FOLDER, NOTES, *FOLDERS)]
         for name in files:
             found.add((Path(folder) / name).relative_to(root).as_posix())
     return found
@@ -130,6 +134,8 @@ def begin(box: Box, job: int, collector: str, source: str) -> None:
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source_file, target)
+    if collector == OBSIDIAN:
+        notes_undo.keep(box, folder / OBSIDIAN)
     if collector == PHOTOS:
         photos.keep(box, folder / PHOTOS)
     if collector in VAULTS:
@@ -158,6 +164,8 @@ def finish(box: Box, job: int) -> None:
     data = _read(meta)
     if data:
         collector = data.get("collector")
+        if collector == OBSIDIAN:
+            notes_undo.came_in(box, meta.parent / OBSIDIAN)
         if collector in VAULTS:
             try:
                 if collector == PHOTOS:
@@ -280,6 +288,9 @@ def restore(
     back = removed = 0
     if data.get("collector") == PHOTOS:  # first: while something else uses them, nothing is undone
         removed = photos.put_back(box, folder / PHOTOS, progress)
+    if data.get("collector") == OBSIDIAN:
+        notes = notes_undo.put_back(box, folder / OBSIDIAN, progress)
+        removed, back = notes["removed"], notes["back"]
     if (kind := VAULTS.get(str(data.get("collector")))) is not None:
         workers = int(settings.load(box)["workers"])
         removed += vaults_undo.put_back(kind, box, folder / kind.key, workers, progress)

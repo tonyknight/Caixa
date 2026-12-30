@@ -168,7 +168,7 @@ class Mirror:
 
     def _beside(self, path: str) -> str:
         """Another name for the file at `path`, which somebody changed."""
-        stem, ending = path[:-3], path[-3:]
+        stem, ending = os.path.splitext(path)
         number = 1
         while True:
             other = f"{stem} ({CHANGED}{f' {number}' if number > 1 else ''}){ending}"

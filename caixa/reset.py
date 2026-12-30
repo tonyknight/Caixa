@@ -2,7 +2,7 @@
 
 A box being tried out is rebuilt many times. Resetting it removes:
 
-- the pages and the files Caixa filed (photos, recordings, mail attachments, documents) above
+- the pages and the files Caixa filed (photos, recordings, mail attachments, documents, notes) above
   `.caixa/`, and the box's `index.html`;
 - what Caixa knows about them: the master database's items and people, each collector's working
   data, the undo snapshots, the list of imports and their logs.
@@ -39,11 +39,12 @@ from chattr.filing import playable_copy
 
 from caixa import owner as owner_file
 from caixa.box import Box
+from caixa.obsidian import undo as notes_undo
 
 #: The folders Caixa writes into above `.caixa/` (made again after a reset).
 WRITTEN = ("People", "Groups", "Mail")
 #: Folders Caixa writes into that are made when first needed (tidied, not made again).
-WRITTEN_LATER = ("Documents", ".data")
+WRITTEN_LATER = ("Documents", "Obsidian", ".data")
 #: Inside `.caixa/`: what goes with the data (the settings file, box.yaml, is not among them).
 STATE = (
     "work",
@@ -107,6 +108,7 @@ def _written_files(box: Box) -> set[Path]:
             except sqlite3.Error:
                 rows = []
         found |= {(root / relative).resolve() for (relative,) in rows if relative}
+    found |= {file.resolve() for file in notes_undo.written(box)}
     found.add((root / "index.html").resolve())
     pieces = root / ".data"  # the index's long lists, as data beside it (Chattr's datapieces)
     if pieces.is_dir():
