@@ -6,7 +6,7 @@ reader.Vault = class {
     this.key = said.key;
     this.name = said.name;
     this.about = said;
-    Object.assign(this, index); // notes, aliases, written, weak, changed, gone, tags, pieces, mark
+    Object.assign(this, index); // notes, aliases, written, weak, changed, gone, daily, tags, pieces, mark
     this.gone = new Set(index.gone);
     this.weak = new Set(index.weak);
     this.numbers = new Map(index.notes.map((address, number) => [address, number]));
@@ -46,11 +46,23 @@ reader.Vault = class {
     return low;
   }
 
-  /** The note itself. When the vault was drawn anew since this page was opened, the page begins again. */
-  async note(number) {
-    const piece = await reader.load(`${this.key}/${this.piece(number)}`);
+  /** The notes of a piece. When the vault was drawn anew since this page was opened, the page begins again. */
+  async held(number) {
+    const piece = await reader.load(`${this.key}/${number}`);
     if (piece.mark !== this.mark) { location.reload(); return new Promise(() => {}); }
+    return piece;
+  }
+
+  /** The note itself. */
+  async note(number) {
+    const piece = await this.held(this.piece(number));
     return piece.notes[number - piece.first];
+  }
+
+  /** The folders that have notes in them. */
+  folders() {
+    this.having ??= [...new Set(this.notes.map((_, number) => this.folder(number)))].filter(Boolean);
+    return this.having;
   }
 
   /** The folders, each with its folders and its notes, in the order of the notes. */

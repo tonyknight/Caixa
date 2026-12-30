@@ -43,13 +43,29 @@
     if (!opened.has(which.name)) opened.set(which.name, reader.Vault.open(which));
     const vault = await opened.get(which.name);
     if (mine !== turn) return;
+    if (said.find !== undefined) {
+      reader.side.show(all, vault);
+      reader.side.mark(vault);
+      reader.find.says(said.find);
+      const shown = (inside) => {
+        if (mine !== turn) return false;
+        named(`Search \u00b7 ${vault.name}`, ...inside);
+        scrollTo(0, y ?? 0);
+        reader.shown = { vault, find: said.find, whole: !!vault.words };
+        return true;
+      };
+      return void await reader.find.show(vault, said.find, shown);
+    }
+    const list = said.note === undefined && reader.lists.of(vault).find((one) => one.key === said.show);
     const number = said.note === undefined ? undefined : vault.find(said.note);
     const note = number >= 0 ? await vault.note(number) : undefined;
     const made = note && await reader.note.make(vault, number, note);
     if (mine !== turn) return;
     reader.side.show(all, vault);
-    reader.side.mark(vault, note && number);
+    reader.side.mark(vault, note && number, list);
+    reader.find.says("");
     if (note) named(`${vault.title(number)} \u00b7 ${vault.name}`, made, reader.beside(vault, number, note));
+    else if (list) named(`${list.title} \u00b7 ${vault.name}`, ...list.view(vault, said.year));
     else if (number === undefined) home(vault);
     else missing(`${said.note} is not in ${vault.name}.`, h("a", { href: reader.address({ vault: vault.name }) }, vault.name));
     if (y !== undefined) scrollTo(0, y);
@@ -58,14 +74,14 @@
   };
 
   const safely = (y) => show(y).catch((error) => { missing(`${error.message}.`); throw error; });
-  reader.again = () => safely(scrollY);
+  reader.again = (y = scrollY) => safely(y);
 
   // Coming back: each step of the browser's history knows how far down one was.
   history.scrollRestoration = "manual";
   let kept;
   addEventListener("scroll", () => {
     clearTimeout(kept);
-    kept = setTimeout(() => history.replaceState({ y: scrollY }, ""), 100);
+    kept = setTimeout(() => history.replaceState({ ...history.state, y: scrollY }, ""), 100);
   }, { passive: true });
   addEventListener("popstate", (event) => { clearTimeout(kept); safely(event.state?.y); });
 

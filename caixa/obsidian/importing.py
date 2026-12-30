@@ -662,7 +662,7 @@ def redraw(box: Box, workers: Optional[int] = None, tell: Tell = quiet) -> tuple
 
 
 def about(row: VaultRow, notes: int) -> reader.Vault:
-    return reader.Vault(f"v{row.id}", row.name, {"notes": notes, "kind": row.kind, "updated": row.updated_at})
+    return reader.Vault(f"v{row.id}", row.name, {"notes": notes, "kind": row.kind, "updated": row.updated_at}, row.daily)
 
 
 def draw_page(box: Box) -> None:

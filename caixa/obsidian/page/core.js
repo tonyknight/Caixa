@@ -44,6 +44,23 @@ reader.h = (tag, said = {}, ...inside) => {
   return made;
 };
 
+/** A list of which some are there at once, and the others when one asks for them. */
+reader.listed = (name, all, some, item) => {
+  const { h } = reader, list = h("ul", { class: name });
+  const more = (at) => {
+    list.append(...all.slice(at, at + some).map((one) => h("li", {}, item(one))));
+    if (at + some >= all.length) return;
+    const button = h("button", { class: "more", onclick: () => {
+      button.parentElement.remove();
+      more(at + some);
+      list.children[at + some].firstElementChild.focus();
+    } }, `${reader.number(all.length - at - some)} more`);
+    list.append(h("li", {}, button));
+  };
+  more(0);
+  return list;
+};
+
 reader.number = (value) => value.toLocaleString("en-US");
 reader.count = (value, one, several = `${one}s`) => `${reader.number(value)} ${value === 1 ? one : several}`;
 

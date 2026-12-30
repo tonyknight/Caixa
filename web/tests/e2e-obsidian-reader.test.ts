@@ -1,19 +1,12 @@
 // The reader of the notes, in a real browser, opened from the folder with nothing running (Istanbul/Obsidian, R4, R5).
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { playwright, repository, shot } from './e2e-support.ts'
+import { openNotes, reader } from './e2e-obsidian-support.ts'
+import { playwright, shot } from './e2e-support.ts'
 
 const run = playwright() ? describe : describe.skip
-
-/** Make the reader of some made-up vaults, without a box. */
-function reader(at: string, ...kinds: string[]): string {
-  execFileSync('python', ['tests/fixtures/note_reader.py', at, ...kinds], { cwd: repository, env: { ...process.env, PYTHONPATH: repository } })
-  return `${pathToFileURL(join(at, 'Obsidian', 'index.html')).href}`
-}
 
 run('the notes, from the folder', () => {
   const work = mkdtempSync(join(tmpdir(), 'caixa-notes-'))
@@ -27,25 +20,7 @@ run('the notes, from the folder', () => {
   }, 60_000)
   afterAll(async () => { await browser?.close(); rmSync(work, { recursive: true, force: true }) })
 
-  /** Open the page, and note everything the browser refuses, cannot do, or asks for outside the folder. */
-  async function open(address: string, work: (page: any) => Promise<void>, look: object = {}) {
-    const context = await browser.newContext(look)
-    try {
-      const page = await context.newPage()
-      page.setDefaultTimeout(5_000)
-      const wrong: string[] = []
-      page.on('pageerror', (error: Error) => wrong.push(String(error)))
-      page.on('console', (message: any) => { if (message.type() === 'error') wrong.push(message.text()) })
-      page.on('dialog', (dialog: any) => { wrong.push(`dialog ${dialog.message()}`); void dialog.dismiss() })
-      context.on('request', (request: any) => { if (!request.url().startsWith('file:')) wrong.push(request.url()) })
-      await page.goto(address)
-      await page.locator('.middle > *').first().waitFor()
-      await work(page)
-      expect(wrong).toEqual([])
-    } finally {
-      await context.close()
-    }
-  }
+  const open = (address: string, work: (page: any) => Promise<void>, look: object = {}) => openNotes(browser, address, work, look)
   const note = (name: string, at = '') => `#vault=My%20Vault&note=${encodeURI(name)}${at && `&at=${at}`}`
   const title = (page: any) => page.locator('.middle .title').textContent()
 
@@ -222,7 +197,7 @@ run('the notes, from the folder', () => {
     expect(await page.locator('.diagram').innerText()).toMatch(/Boat\s+Lake/)
     expect(await page.locator('pre').allInnerTexts()).toEqual(['LIST FROM #boat\n'])
     expect(await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].some(font => font.family.startsWith('KaTeX') && font.status === 'loaded')))).toBe(true)
-    expect(await page.locator('body > *').evaluateAll((all: Element[]) => all.map(one => one.className || one.tagName))).toEqual(['NOSCRIPT', 'page', ...Array(7).fill('SCRIPT')])
+    expect(await page.locator('body > *').evaluateAll((all: Element[]) => all.map(one => one.className || one.tagName))).toEqual(['NOSCRIPT', 'page', ...Array(9).fill('SCRIPT')])
     const fill = () => page.locator('.diagram .node rect').first().evaluate((one: Element) => getComputedStyle(one).fill)
     const day = await fill()
     await page.emulateMedia({ colorScheme: 'dark' })

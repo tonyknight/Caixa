@@ -55,9 +55,12 @@
         box && h("a", { class: "back", href: "../index.html" }, box),
         h("p", { class: "vault" }, h("a", { href: vaults.length > 1 ? "#" : vault ? reader.address({ vault: vault.name }) : "#" }, "Obsidian")),
         h("button", { class: "fold", "aria-expanded": "false", onclick: () => reader.side.fold() }, vault ? "Folders" : "Vaults"),
+        vault && reader.find.box(vault),
         vaults.length > 1 && h("ul", { class: "vaults" }, vaults.map((one) => h("li", {},
           h("a", { class: "entry", href: reader.address({ vault: one.name }), "aria-current": vault && one.name === vault.name ? "true" : null },
             h("span", { class: "text" }, one.name), h("span", { class: "many" }, reader.number(one.notes)))))),
+        vault && reader.lists.of(vault).length > 0 && h("ul", { class: "lists" }, reader.lists.of(vault).map((one) => h("li", {},
+          h("a", { class: "entry", href: reader.address({ vault: vault.name, show: one.key }), "data-list": one.key }, h("span", { class: "text" }, one.title), h("span", { class: "many" }, reader.number(one.many)))))),
         vault && Object.assign(inside(vault, vault.tree()), { className: "tree" }),
       ].filter(Boolean));
     },
@@ -70,10 +73,11 @@
       if (!away) side.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
     },
 
-    /** Mark the note that is shown, with the folders that lead to it open. */
-    mark(vault, number) {
+    /** Mark the note that is shown, with the folders that lead to it open; or the list. */
+    mark(vault, number, list) {
       const side = document.querySelector(".side");
-      side.querySelector("[data-note][aria-current]")?.removeAttribute("aria-current");
+      side.querySelector(":is([data-note], [data-list])[aria-current]")?.removeAttribute("aria-current");
+      if (list) side.querySelector(`[data-list=${list.key}]`).setAttribute("aria-current", "page");
       if (number === undefined) return;
       let folder = vault.tree(), at = side.querySelector(".tree");
       for (const part of vault.notes[number].split("/").slice(0, -1)) {

@@ -11,7 +11,7 @@ from typing import Any
 from note_vaults import FILE as A_FILE
 from note_vaults import LINKS, NOTES, OTHERS, folder, large
 
-from caixa.obsidian import reader
+from caixa.obsidian import reader, reading
 from caixa.obsidian.dates import read
 from caixa.obsidian.reader import FILE, UNWRITTEN, Shown, Vault, order, write_page, write_vault
 from caixa.obsidian.taking import take, take_all
@@ -168,3 +168,17 @@ def test_formulas_and_diagrams_are_drawn_by_what_is_shipped_with_its_licence(tmp
     said = (Path(__file__).parents[1] / "NOTICE").read_text()
     for name, version, file in (("KaTeX", "0.19.5", "katex/katex.min.js"), ("Mermaid", "13.0.0", "mermaid/mermaid.min.js")):
         assert f"{name} {version}" in said and f'"{version}"' in (app / file).read_text("utf-8")
+
+
+def test_the_days_of_the_daily_notes_by_what_the_vault_calls_them(tmp_path: Path) -> None:
+    names = ("Journal/2020-08-21.md", "Journal/2020-08-23 Dinner.md", "Log/Fri 5 Feb 2021.md", "Log/2021/02/06.md", "Boat.md")
+    notes = [Shown(reading.read(b"x", name), "<p>x</p>") for name in names]
+    write_vault(tmp_path, Vault("v1", "One", {}), notes)
+    index = taken(tmp_path, "v1/index")
+    assert [(index["notes"][at], day) for at, day in index["daily"]] == [("Journal/2020-08-21", "2020-08-21")]
+    write_vault(tmp_path, Vault("v1", "One", {}, "YYYY/MM/DD"), notes)
+    index = taken(tmp_path, "v1/index")
+    assert [(index["notes"][at], day) for at, day in index["daily"]] == [
+        ("Journal/2020-08-21", "2020-08-21"),
+        ("Log/2021/02/06", "2021-02-06"),
+    ]

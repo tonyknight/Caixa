@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Iterator, Optional, Sequence
 
 from . import links
-from .dates import When
+from .dates import USUAL, When, daily
 from .files import write_bytes, write_text
 from .links import Places, address, folded, is_file
 
@@ -64,6 +64,7 @@ class Vault:
     key: str  # its folder in the reader's data: `v1`
     name: str
     about: dict[str, Any]  # what else the page says of it
+    daily: str = USUAL  # how it calls its daily notes
 
 
 def order(path: str) -> list[tuple[Any, ...]]:
@@ -139,6 +140,8 @@ def lead(
 
 def _index(vault: Vault, notes: Sequence[Shown], pieces: list[int]) -> dict[str, Any]:
     tags: dict[str, tuple[str, list[int]]] = {}
+    day_of = daily(vault.daily)
+    days = [day_of(address(one.note.path)) for one in notes]
     for at, one in enumerate(notes):
         for tag, _where in one.note.tags:
             tags.setdefault(folded(tag), (tag, []))[1].append(at)
@@ -150,6 +153,7 @@ def _index(vault: Vault, notes: Sequence[Shown], pieces: list[int]) -> dict[str,
         "weak": [at for at, one in enumerate(notes) if one.weak],
         "changed": [one.changed.strftime("%Y-%m-%d") if one.changed else "" for one in notes],
         "gone": [at for at, one in enumerate(notes) if one.gone],
+        "daily": [[at, day.isoformat()] for at, day in enumerate(days) if day is not None],
         "tags": [tags[key] for key in sorted(tags)],
         "pieces": pieces,
     }

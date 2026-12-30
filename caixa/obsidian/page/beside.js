@@ -23,20 +23,8 @@
   const back = (vault, note) => {
     const from = new Map(); // a note's number → its lines
     for (const one of note.back) from.set(one[0], [...(from.get(one[0]) ?? []), one]);
-    const list = h("ul", { class: "back" }), all = [...from];
-    const more = (at) => {
-      list.append(...all.slice(at, at + SOME).map(([number, lines]) => h("li", {}, h("a", { href: vault.address(number) },
-        h("strong", {}, vault.title(number)), " ", h("span", { class: "quiet" }, vault.folder(number)), ...lines.map(line)))));
-      if (at + SOME >= all.length) return;
-      const button = h("button", { class: "more", onclick: () => {
-        button.parentElement.remove();
-        more(at + SOME);
-        list.children[at + SOME].firstElementChild.focus();
-      } }, `${reader.number(all.length - at - SOME)} more`);
-      list.append(h("li", {}, button));
-    };
-    more(0);
-    return part("Linked from", all.length, list);
+    return part("Linked from", from.size, reader.listed("back", [...from], SOME, ([number, lines]) => h("a", { href: vault.address(number) },
+      h("strong", {}, vault.title(number)), " ", h("span", { class: "quiet" }, vault.folder(number)), ...lines.map(line))));
   };
 
   const value = (vault, one) => {
