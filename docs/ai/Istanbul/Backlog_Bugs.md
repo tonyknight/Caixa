@@ -140,7 +140,7 @@ For an artist called One/Two that has no folder of its own (a guest, or a vault 
 
 ## QVideo-b3: The import command says nothing of looking up, and running an import again waits for it
 
-- **Status:** scheduled
+- **Status:** fixed
 - **Severity:** low
 - **Found:** 2026-12-29, QVideo
 - **Fixed by:** QVideo, ticket 20261230-03-the-import-command-says-nothing-of-looking-up-and
