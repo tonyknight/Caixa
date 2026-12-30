@@ -32,6 +32,17 @@ fields, the words a search must find and where, and whether its filename contrad
 People are the synthetic family's; institutions are invented. Two builds are byte-identical except
 the encrypted files.
 
+## The note vaults
+
+Obsidian vaults for the Obsidian project: [`note_vaults.py`](note_vaults.py), made by code each time, since a repository
+inside a repository, and names with accents, do not travel well.
+
+- `folder(at)`: a small vault of Maria Costa's, with every rule of the project's *Rules* in it, and files that stay out.
+  `LINKS` says where each link leads.
+- `repository(at)`: the same vault with a past: a note renamed into a folder, one removed, a branch by Rui, a merge.
+- `hostile(at)`: notes that would run, load or send something, in a repository whose settings run programs.
+- `large(at)`, `large_history(at)`: 10,000 notes of 3 KB, as a folder, and with 1,500 commits.
+
 ## The social family
 
 Facebook and Instagram exports for the Social project: [`social_family.py`](social_family.py).
