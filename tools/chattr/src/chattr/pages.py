@@ -611,7 +611,8 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
     the page; an address that is not a path inside the output folder is left out. A link may stand for
     several items (`items`). A group may name its source (a social platform; one that does not is the
     PDFs), say how it is theirs (`linked`), and have `pictures` ({src, href, label, date, video}) shown
-    in a row with one link to `all` of them."""
+    in a row with one link to `all` of them. A link with a `first` leads from the top of the page too,
+    in these words."""
     groups = []
     for group in site.page_links.get(spec.title, []) if spec.kind == "person" else []:
         links = []
@@ -621,7 +622,7 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
                 continue
             links.append({"label": str(link.get("label") or link["href"]), "note": str(link.get("note") or ""),
                           "date": str(link.get("date") or ""), "items": int(link.get("items") or 1),
-                          "href": href})  # fmt: skip
+                          "href": href, "first": str(link.get("first") or "")})  # fmt: skip
         if not links:
             continue
         pictures = []

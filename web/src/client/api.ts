@@ -88,6 +88,22 @@ export interface BoxVault {
   readonly looks_up?: boolean | null
 }
 
+/** A vault of notes (see `caixa.obsidian.importing.held`). */
+export interface NoteVault {
+  readonly name: string
+  readonly kind: 'folder' | 'repository'
+  readonly notes: number
+  readonly holds: string
+  /** When it was last brought up to date. */
+  readonly updated: string
+  readonly source: string
+  /** Whether the folder it came from is there. */
+  readonly there: boolean
+  /** Of a repository: the branch and the commit that the box has. */
+  readonly branch: string | null
+  readonly commit: string | null
+}
+
 export interface BoxStatus {
   readonly name: string
   readonly root: string
@@ -101,6 +117,7 @@ export interface BoxStatus {
   /** Each null for a box without any. A vault that cannot be read (a broken database) has no `count`. */
   readonly audio?: { readonly vaults: readonly BoxVault[] } | null
   readonly video?: { readonly vaults: readonly BoxVault[] } | null
+  readonly obsidian?: { readonly vaults: readonly NoteVault[] } | null
 }
 
 /** What would happen when the videos leave the photo library (see `caixa.photos.videos.look`). */

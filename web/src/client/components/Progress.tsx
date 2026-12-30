@@ -17,6 +17,8 @@ export const PHOTO_STAGES = ['looking', 'importing', 'faces', 'maps', 'linking',
 export const AUDIO_STAGES = ['opening', 'importing', 'rendering'] as const
 export const VIDEO_STAGES = ['opening', 'copying', 'rendering'] as const
 const VAULT_PREVIEW = ['opening'] as const
+/** Notes are read first, all of them, and then copied. */
+export const NOTE_STAGES = ['reading', 'importing', 'storing', 'rendering'] as const
 /** The stages that are counted in bytes: their message says how many, in words (see `caixa.vaults.importer`). */
 const IN_BYTES = new Set(['copying'])
 
@@ -25,6 +27,7 @@ export function stagesOf(collector: string | null | undefined, preview = false):
   if (collector === 'photos') return preview ? PHOTO_STAGES.slice(0, 2) : PHOTO_STAGES
   if (collector === 'audio') return preview ? VAULT_PREVIEW : AUDIO_STAGES
   if (collector === 'video') return preview ? VAULT_PREVIEW : VIDEO_STAGES
+  if (collector === 'obsidian') return preview ? NOTE_STAGES.slice(0, 1) : NOTE_STAGES
   return preview ? PREVIEW_STAGES : IMPORT_STAGES
 }
 

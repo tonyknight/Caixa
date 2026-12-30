@@ -99,6 +99,7 @@ carried into Caixa as the converter for every conversation-like source:
 | **Photos and videos** | a folder, with every folder inside it | photos are copied into `Photos/` under the date each was taken (or moved, when asked), with a gallery that opens without Caixa; the work of **[qfoto](tools/qfoto/)**, an open tool of its own that comes with Caixa. Videos in the folder go to the home videos, in `Video/` |
 | **Music and spoken word** | a folder of audio, a [qaudio](tools/qaudio/) vault, or a folder with several | a vault comes in whole, by its name and its type, with its playlists, stars, plays, texts and pictures; any other folder becomes a vault, or adds to one; with a player that opens without Caixa; the work of **[qaudio](tools/qaudio/)**, an open tool of its own that comes with Caixa |
 | **Music videos and home videos** | a folder of videos, a [qvideo](tools/qvideo/) vault, or a folder with several | a vault comes in whole, by its name and its purpose; any other folder becomes a vault, or adds to one; music videos are filed by artist and home videos by year, each under the name it has; with a page that opens without Caixa; the work of **[qvideo](tools/qvideo/)**, an open tool of its own that comes with Caixa |
+| **Notes** | an [Obsidian](https://obsidian.md) vault, as a folder or a Git repository | its Markdown files as they are, and nothing else; from a repository with their whole history, and kept in step with it: what is removed or moved there is removed or moved here; with a reader that opens without Caixa |
 
 What happens to an export: it is **read** into a common shape (conversations, people, messages,
 attachments, reactions); its **attachments are filed** under dated names next to the person; messages are
@@ -163,6 +164,7 @@ attachment of their own database, never by writing into each other.
   Photos/          index.html (the gallery), <year>/<month>/(date) time.jpg, Undated/
   Audio/           index.html (the player), and a folder for each vault: Music/<Artist>/<year> <Album>/01 <Title>.mp3
   Video/           index.html (the page), and a folder for each vault: Home Videos/<year>/(date) time [Tag].mp4
+  Obsidian/        index.html (the reader), and a folder for each vault, with its notes as they are
   Inbox/           drop exports here
   .caixa/          Caixa's own working files: the databases, logs, working copies
 ```
@@ -185,6 +187,12 @@ found from the box's find box and never become identities: a singer is not someo
 songs are, and nobody in them becomes an identity. **Home videos** are in order by year and day, and the names in their
 brackets, `(2023-07-04) 18-30-05 [Ana Silva].mp4`, are who is in them: identities of the box, as in photos. Every file stays as it is and
 keeps its name, and one page plays them all, opened from the folder. It works on its own, without Caixa, and is under the MIT License.
+
+**Notes come from Obsidian, and need no tool of their own:** Obsidian is that tool. A vault's Markdown files come into the box as they are, and nothing is
+ever written to the vault. If it is a **Git repository**, notes go on being written and committed there, and *Update* brings the box in step: new and changed notes,
+removed ones, moved folders, and the history, which can be read day by day. Any other vault is imported, and is read only. The reader follows links both ways, finds
+titles, words, tags and days, and draws formulas and diagrams, with nothing running. A link to someone the box knows, `[[Ana Silva]]`, brings
+the note to their page.
 
 ## Part 2: A personal model
 
@@ -278,6 +286,7 @@ Caixa is in early development; version 0.5.0 closed its first project (Phase 1, 
 | **Music and spoken word** (Istanbul/Phase1QAudio): [qaudio](tools/qaudio/), a tool of its own: import, or use a folder where it lies; vaults for music and for radio shows; a player from the folder or served, artist or show first, with search, a queue and JSON playlists; texts and pictures looked up into Markdown; Apple Music's history | Built, tested on made-up sounds and at 100,000 songs in a real browser; used by the maintainer on real music with the real sources; to be tried on real radio shows, and in Safari and Firefox |
 | **Audio in the box** (Istanbul/Phase1-QaudioIntegration): import whole vaults, several at once, or a plain folder, by copy or by move, and undo; each vault in the left bar and on the dashboard by its name and type; every artist, album, song and show in the find box; the player from the folder, served and read-only, with stars, playlists and texts kept; scan, rebuild and look up from Settings, looking up beside the other jobs; a box of audio alone | Built, tested on made-up sounds in a real browser, from the folder, served and read-only, and at 100,000 songs in five vaults; to be tried by the maintainer on a real vault, and in Safari |
 | **Music videos and home videos** (Istanbul/QVideo): [qvideo](tools/qvideo/), a tool of its own: import, or use a folder where it lies; vaults for entertainment and for home videos; names read from brackets; a page with a player, from the folder or served, with search, playlists, stars and going on where you stopped; artists looked up. **In the box:** import of vaults, of plain folders, and of photos and videos in one go, and undo; the people in home videos as identities, on their pages beside their photos; artists, videos, people, subjects and days in the find box; scan, rebuild and look up from Settings; the videos of an older photo library moved to `Video/` | Built, tested on made-up videos in a real browser, from the folder, served and read-only, and at 50,000 videos in each of two vaults; to be tried by the maintainer on real videos, with the real sources, and in Safari and Firefox |
+| **Notes from Obsidian** (Istanbul/Obsidian): import of a vault from a folder or a Git repository, with its history, update, and undo; a reader with links both ways, notes in notes, formulas, diagrams, search, tags, a calendar and earlier versions; notes on the pages of the identities they link to, on the dashboard and in the find box; *Update* and *Draw again* in Settings | Built, tested on made-up vaults in a real browser, from the folder, served and read-only, and at 10,000 notes with 1,500 commits; to be tried by the maintainer on real vaults, and in Safari and Firefox |
 | **Photos in the box** (Istanbul/Phase1-QfotoIntegration): import a folder of photos or a whole qfoto library, undo, scan, rebuild and maps from Settings; the people in them as identities, close names in Names to match; the gallery in the left bar and on the dashboard; photos on each identity's page, one entry for each day; faces in place of initials, with another to choose; a box of photos alone | Built, tested on made-up photos in a real browser, from the folder, served and read-only, and at 50,000 photos of 500 people; to be tried by the maintainer on real photos, and in Safari |
 | **The box and the master database** | Built |
 | **Command line** (`caixa`, and Chattr's own `chattr-cli`) | Built |
@@ -315,6 +324,7 @@ macOS is the target for iMessage. Windows is untested (and `caixa serve` does no
 | **Disk space** | every import | A box keeps its own copy of photos and recordings (your exports are never changed), so allow at least the size of the exports you import, and more for a large iMessage library. |
 | **ExifTool** | needed for photos and videos; otherwise recommended | Reads all that a photo says of itself, for the photo library. For messages and posts, reads the date a photo was really taken, and writes the message date into photos that have none; writes the post's date and place into Facebook and Instagram pictures. Without it photos are dated by the message that carried them and nothing is written into them (a picture Caixa makes a JPEG of still gets its date and place). Install with your package manager (`brew install exiftool`, `apt install libimage-exiftool-perl`). |
 | **FFmpeg** | recommended | Files recordings (voicemail, voice notes) as `.m4a`, which every browser plays; without it they are kept in their original format. Also prepares audio for local speech-to-text. |
+| **Git** | only for notes in a Git repository | Reads the vault's commits. On a Mac it comes with Apple's command line tools (`xcode-select --install`). |
 | **A local speech model** | optional | To transcribe voicemail: whisper.cpp's `whisper-cli` and a model file, or the `faster-whisper` package and a model folder. Caixa never downloads a model. |
 | **A translation model** | optional | Any OpenAI-compatible service: one on your own computer (for example Ollama at `http://localhost:11434/v1`) or a paid one (OpenRouter, DeepSeek) with your API key. Off until you turn it on; set it up and test it in Settings. |
 | **PyMuPDF** | PDF documents | Installed with Caixa. It is licensed under the AGPL-3.0 (see [`NOTICE`](NOTICE)). |
@@ -365,7 +375,7 @@ Check it worked:
 
 ```bash
 caixa --version         # caixa 0.5.1
-caixa collectors        # lists the collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail, PDF documents, photos, music and spoken word)
+caixa collectors        # lists the collectors (iMessage, WhatsApp, Messenger, mail, Google Voice, voicemail, PDF documents, photos, music and spoken word, videos, notes from Obsidian)
 ```
 
 Then start the browser interface:
@@ -394,6 +404,7 @@ caixa mail clean ~/Downloads/takeout.zip --write --box ~/Our\ Box         #   cl
 caixa mail senders "(2026-11-20) All mail [Cleaned].mbox" --box ~/Our\ Box  #   sort,
 caixa mail import "(2026-11-20) All mail [Cleaned].mbox" --box ~/Our\ Box   #   import,
 caixa mail reduce "(2026-11-20) All mail [Cleaned].mbox" --box ~/Our\ Box   #   and keep the rest
+caixa import obsidian ~/Documents/Notes --box ~/Our\ Box     # notes: the first time, and again whenever they changed
 caixa import pdf ~/Downloads/Statements --box ~/Our\ Box     # PDFs: a file, a folder or a zip
 caixa documents review --box ~/Our\ Box                       # what waits for you, and why
 caixa documents update ID --author "Águas do Vale" --date 2024-03 --box ~/Our\ Box
@@ -443,7 +454,7 @@ wanted, and `caixa doctor` (or **Create a report** in the browser) makes a repor
 no names, numbers or messages in it. Details are in
 [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#when-something-does-not-work).
 
-**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, **Photos** (the gallery of your photos), **Audio** (the player, with an entry for each vault), **Video** (the page that plays your videos, with an entry for each vault), and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
+**The box's pages.** The index at the top of a box (`index.html`) opens on a dashboard and has a sidebar of what the box holds, a **find box** at its top, identities as tiles you can filter, sort and jump through by letter, **Names to match** (the names imports found, each matched to an identity or made one), an identity page for each identity with its years and sources as toggle buttons and one calendar, a page for the PDFs, **Photos** (the gallery of your photos), **Audio** (the player, with an entry for each vault), **Video** (the page that plays your videos, with an entry for each vault), **Obsidian** (the reader of your notes, with an entry for each vault), and under **Social** each platform's dashboard, posts, photos by album, videos and friends or followers. The same pages work three ways: opened straight from the folder (browse, filter, find names, titles and tags), with `caixa serve` (also search inside texts, and every tool that changes the box), and with `caixa serve --read-only` (reading and searching, no tool). The index stays small however much the box holds: its long lists load from a hidden `.data/` folder as you scroll. What each part does is in [`docs/Documentation/Collector.md`](docs/Documentation/Collector.md#the-boxs-index-page), and how a new source adds its entry, card and links in [How a source joins the pages](docs/Documentation/Collector.md#how-a-source-joins-the-pages).
 
 ## Chattr, qfoto, qaudio, qvideo and their mirrors
 

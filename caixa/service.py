@@ -58,6 +58,7 @@ from caixa.mail import records as mail_records
 from caixa.mail import senders as mail_senders
 from caixa.mail import write as mail_write
 from caixa.identities.names import MEDIA, VIDEOS
+from caixa.obsidian import people as people_in_notes
 from caixa.photos import people as people_in_photos
 from caixa.state import State
 from caixa.vaults import artists
@@ -66,7 +67,7 @@ from caixa.vaults import player as vault_player
 from caixa.vaults import upkeep as vaults
 from caixa.vaults.kinds import FOLDERS, KINDS
 from caixa.vaults.kinds import there as vaults_there
-from caixa.vaults.names import gone
+from caixa.vaults.names import gone, plural
 from caixa.video import people as people_in_videos
 
 if TYPE_CHECKING:
@@ -429,6 +430,8 @@ class Service:
                 self._refresh_job(str(box.pending()["scope"] or "pages"))
             if self.batch_pages:  # (in Caixa's window; a command has something else to do)
                 self._go_on_looking_up()
+                if not self._busy() and self._notes_behind(box):  # (a drawing of the pages sees to it too)
+                    self._enqueue("obsidian-draw", None, None, {"only_behind": True})
 
     def _redraw_older(self, box: Box) -> None:
         """Pages drawn by an older Caixa lack what this one draws (a page's script is brought up to
@@ -481,11 +484,12 @@ class Service:
 
     @method("box.status")
     def box_status(self) -> dict[str, Any]:
+        from caixa.obsidian import importing
         from caixa.photos import upkeep
 
         box = self._require_box()
         held = {name: vaults.held(kind, box) for name, kind in KINDS.items()}
-        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), **held}
+        return {**box.status(read_only=self.read_only), "photos": upkeep.held(box), **held, "obsidian": importing.held(box, self.read_only)}
 
     # --- Finding out what is wrong ----------------------------------------------------------
 
@@ -810,6 +814,73 @@ class Service:
             settings_file = there / kind.own / "vault.yaml"
             raise ServiceError("conflict", f"Looking up is turned off for {there.name}: look_up: off in {settings_file}.")
         return self._look_up_next(job, there.name)
+
+    @method("obsidian.draw", write=True)
+    def obsidian_draw(self) -> dict[str, Any]:
+        """Draw the reader of the notes again, as a job: from the box alone, no vault is needed (Istanbul/Obsidian, D37)."""
+        from caixa.obsidian import store
+
+        if not store.vaults_of(self._require_box()):
+            raise ServiceError("not_found", "This box has no notes yet.")
+        return self._enqueue("obsidian-draw", None, None, {})
+
+    @method("obsidian.update", write=True)
+    def obsidian_update(self, vault: str) -> dict[str, Any]:
+        """Bring a vault of the box up to date from the folder it came from, as an import (Istanbul/Obsidian, D37)."""
+        from caixa.obsidian import importing
+
+        row = next((one for one in importing.rows(self._require_box()) if one.name == vault), None)
+        if row is None:
+            raise ServiceError("not_found", f"There is no vault called {vault} in this box.")
+        if not Path(row.source).is_dir():
+            raise ServiceError(
+                "input",
+                f"The folder {row.source} is not there. If it is on a disk that is not connected, connect it. If the vault is in "
+                f"another place now, import it from there, and say that it is {row.name}.",
+            )
+        return self.import_start(importing.COLLECTOR, row.source)
+
+    @method("obsidian.versions")
+    def obsidian_versions(self, vault: str, note: str) -> dict[str, Any]:
+        """The days on which a note changed, from the history that the box keeps of its vault: the newest first, each with what the
+        note was called then (Istanbul/Obsidian, D38). `note`: its path in the vault, without `.md`."""
+        from caixa.obsidian import earlier
+
+        return self._of_notes(lambda: earlier.days(self._require_box(), vault, note))
+
+    @method("obsidian.version")
+    def obsidian_version(self, vault: str, note: str, day: str) -> dict[str, Any]:
+        """A note as it was at the end of a day on which it changed, as the page of the notes shows it (Istanbul/Obsidian, D38)."""
+        from caixa.obsidian import earlier
+
+        requirements.check("draw the notes")
+        return self._of_notes(lambda: earlier.on(self._require_box(), vault, note, day))
+
+    @staticmethod
+    def _of_notes(asked: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        try:
+            return asked()
+        except InputError as error:
+            raise ServiceError("not_found", str(error), {"details": error.details}) from None
+
+    def _notes_behind(self, box: Box) -> bool:
+        """Whether the notes are drawn otherwise than this Caixa draws them, and it can draw them."""
+        from caixa.obsidian import importing
+
+        return importing.behind(box) and not requirements.missing()
+
+    def _draw_notes(self, box: Box, progress: Callable[[Progress], None], only_behind: bool = False) -> dict[str, Any]:
+        from caixa.obsidian import importing, vault
+
+        requirements.check("draw the notes")
+        many, missing = importing.redraw(box, int(settings.load(box)["workers"]), progress, only_behind)
+        return {
+            "pages": many,
+            "warnings": [
+                f"{plural(len(missing), 'note is', 'notes are')} not in the box's folder any more: {vault.names(missing)}. "
+                f"Import the vault again to bring {'it' if len(missing) == 1 else 'them'} back."
+            ] if missing else [],
+        }  # fmt: skip
 
     @method("photos.faces")
     def photos_faces(self, person: int) -> dict[str, Any]:
@@ -1325,9 +1396,10 @@ class Service:
         return result
 
     def _media_follow(self, box: Box) -> None:
-        """The photos and the home videos show who is who in the box."""
+        """The photos and the home videos show who is who in the box, and the notes lead to them."""
         people_in_photos.follow(box)
         people_in_videos.follow(box)
+        people_in_notes.follow(box)
 
     @contextlib.contextmanager
     def _vaults_to_itself(
@@ -1533,6 +1605,8 @@ class Service:
             if job["kind"] != "photos-maps":
                 self._index_follows_photos(box, progress)
             return found
+        if job["kind"] == "obsidian-draw":
+            return self._draw_notes(box, progress, bool(job["options"].get("only_behind")))
         if job["kind"] == "photos-videos":
             from caixa.photos import videos
 
@@ -1560,6 +1634,8 @@ class Service:
             waiting = box.pending()  # what this drawing covers (changes made meanwhile wait on)
             scope = str(options.get("scope") or "pages")
             result = self._refresh_all(box, progress, scope)
+            if self._notes_behind(box):
+                self._draw_notes(box, progress, only_behind=True)
             if scope == "pages" or waiting["scope"] in (None, "index"):
                 box.take_pending(waiting)
             if moving:
@@ -1578,6 +1654,7 @@ class Service:
                 result = asdict(collector.run(box, Path(job["source"]), job["options"], progress))
             finally:
                 undo.finish(box, job["id"])  # however it ended, it can now be undone
+            waits = int(result.pop("waiting"))
             if result.get("originals_removed"):
                 again = " To start again, use Remove the PDFs in Settings." if job["collector"] == "pdf" else ""
                 undo.forbid(
@@ -1606,6 +1683,8 @@ class Service:
                     self._index_follows_vaults(box, progress, people=job["collector"] == "video")
                 if job["collector"] == "video" and result.get("inserted"):
                     result["warnings"] = [*result.get("warnings", []), *people_in_videos.waiting(box)]
+                if job["collector"] == "obsidian":
+                    self._index_follows_notes(box, progress, waits)
                 self._index_follows_documents(box, progress)
             except Cancelled:
                 raise
@@ -1721,6 +1800,14 @@ class Service:
             box.take_pending(waiting)
             people_in_videos.follow(box, patient=True)  # (their pages are there now, to be led to)
 
+    def _index_follows_notes(self, box: Box, progress: Callable[[Progress], None], waits: int) -> None:
+        """After an import of notes, the box's index leads to each vault, says how many notes it has, and finds them. The pages of
+        identities are drawn when the notes about one are others than before (`waits`), or other changes to people wait."""
+        scope = "pages" if box.pending()["scope"] == "pages" else "index"
+        for aware in self._people_aware():
+            aware.refresh(box, progress, scope)
+        box.take_pending({"changes": waits})  # (those that waited before it began are taken when it has ended)
+
     def _index_follows_documents(self, box: Box, progress: Callable[[Progress], None]) -> None:
         """After an import, today's index shows how many PDFs the box holds: Chattr's index is
         redrawn alone when its count is out of date. (A box with no messages keeps its small index
@@ -1745,6 +1832,8 @@ class Service:
         if undone in KINDS:
             artists.meet(box)
         people_in_videos.follow(box, patient=True)
+        if undone == "obsidian":
+            self._draw_notes(box, progress)
         with box.master() as master:
             (last,) = master.connection.execute(
                 "SELECT COALESCE(MAX(id), 0) FROM imports"
@@ -2543,10 +2632,11 @@ class Service:
         years: Optional[list[str]] = None,
         sources: Optional[list[str]] = None,
         limit: int = 50,
+        notes: Optional[bool] = None,
     ) -> dict[str, Any]:
-        """The messages and mails whose text holds every word asked for, best first, each with its
-        source, conversation, day and a snippet; narrowed to an identity (by id or by name), years
-        and sources."""
+        """The messages, mails and notes whose text holds every word asked for, best first, each with its
+        source, conversation (a note's is its vault), day and a snippet, and a note with its title; narrowed to
+        an identity (by id or by name), years and sources. `notes`: true for the notes alone, false for all else."""
         from caixa import textsearch
         from caixa.documents.search import fts_query
 
@@ -2561,7 +2651,7 @@ class Service:
                     return {"query": fts_query(query), "hits": []}
                 who = int(found[0])
             hits = textsearch.search_text(
-                master, query, person=who, years=years, sources=sources, limit=limit
+                master, query, person=who, years=years, sources=sources, notes=notes, limit=limit
             )
         return {"query": fts_query(query), "hits": hits}
 

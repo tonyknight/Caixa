@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "Tony Knight" }]
 # Every third-party module Caixa imports is here or in an extra (tests/test_dependencies.py).
-dependencies = ["chattr", "qfoto", "qaudio", "qvideo", "jinja2>=3.0", "markupsafe>=2.0", "numpy>=1.24", "pymupdf>=1.26", "pillow>=9.0", "pillow-heif>=0.10"]
+dependencies = ["chattr", "qfoto", "qaudio", "qvideo", "jinja2>=3.0", "markupsafe>=2.0", "numpy>=1.24", "pymupdf>=1.26", "pillow>=9.0", "pillow-heif>=0.10", "markdown-it-py>=3.0", "mdit-py-plugins>=0.4", "nh3>=0.2.18", "pyyaml>=6.0"]
 
 [project.optional-dependencies]
 # mutagen writes the tags of the made-up songs in the tests.
@@ -29,6 +29,7 @@ social = "caixa.collectors.social:collectors"
 photos = "caixa.collectors.photos:collectors"
 audio = "caixa.collectors.audio:collectors"
 video = "caixa.collectors.video:collectors"
+obsidian = "caixa.collectors.obsidian:collectors"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -37,7 +38,7 @@ include = ["caixa*"]
 [tool.setuptools.package-data]
 caixa = [
     "data/web/index.html", "data/web/app.js", "data/web/app.css", "data/web/build.json",
-    "documents/templates/*",
+    "documents/templates/*", "obsidian/page/*", "obsidian/page/*/*", "obsidian/page/*/*/*",
 ]
 
 [tool.black]
@@ -69,7 +70,7 @@ markers = ["slow: a long-running scale test, left out of the default run"]
 
 # Third-party libraries without type information.
 [[tool.mypy.overrides]]
-module = ["tqdm", "tqdm.*", "vobject", "vobject.*", "ffmpeg", "ffmpeg.*", "pillow_heif", "faster_whisper"]
+module = ["yaml", "tqdm", "tqdm.*", "vobject", "vobject.*", "ffmpeg", "ffmpeg.*", "pillow_heif", "faster_whisper"]
 ignore_missing_imports = true
 
 # PyMuPDF's own type information is partial: its calls are treated as untyped.

@@ -157,6 +157,17 @@ describe('with a box open', () => {
     expect(screen.queryByText('The box is empty. Import an export to fill it.')).toBeNull()
   })
 
+  it('says which vaults of notes there are, and how many notes are in each', async () => {
+    await renderWith(<BoxPage onImport={() => undefined} />, (api) => {
+      api.box = { ok: true, result: { ...BOX, by_type: { note: 17 }, obsidian: { vaults: [
+        { name: 'My Vault', kind: 'folder', notes: 17, holds: '17 notes', updated: '', source: '/x', there: true, branch: null, commit: null },
+      ] } } }
+    })
+    expect(screen.getByText('My Vault: 17 notes')).toBeTruthy()
+    expect(screen.queryByText(/^note:/)).toBeNull()
+    expect(screen.queryByText('The box is empty. Import an export to fill it.')).toBeNull()
+  })
+
   it('goes to the import wizard, or to another box', async () => {
     const onImport = vi.fn()
     await renderWith(<BoxPage onImport={onImport} />)

@@ -94,7 +94,8 @@
 <a class="home-button" href="{{ back }}#all">&larr; All people</a>
 <h1>{{ title }}</h1>
 <p class="summary">{{ total }}{% if first %}, from {{ first }} to {{ last }}{% endif %}.</p>
-<p class="sources">{% for s in sources %}<span class="badge s-{{ s.slug }}">{{ s.name }}</span> <span class="count">{{ s.count }}</span> {% endfor %}</p>
+{% for g in page_links %}{% for l in g.links if l.first %}<p class="summary first-link"><a href="{{ l.href }}">{{ l.first }}</a></p>
+{% endfor %}{% endfor %}<p class="sources">{% for s in sources %}<span class="badge s-{{ s.slug }}">{{ s.name }}</span> <span class="count">{{ s.count }}</span> {% endfor %}</p>
 {% if related %}<details class="related"><summary>{{ "Groups" if kind == "person" else "People in this group" }} ({{ related | length }})</summary>
 <ul>{% for r in related %}<li>{% if r.href %}<a href="{{ r.href }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</li>{% endfor %}</ul></details>
 {% endif %}{% if mail %}<details class="mail-list"><summary>Mail ({{ mail | length }})</summary>

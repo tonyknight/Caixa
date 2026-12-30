@@ -87,7 +87,8 @@ def only_in_media(master: Master) -> set[int]:
             f"AND p.id NOT IN (SELECT person_id FROM aliases WHERE source = 'human' OR COALESCE(service, '') NOT IN {_MEDIA}) "
             "AND p.id NOT IN (SELECT person_id FROM authors WHERE person_id IS NOT NULL) "
             "AND p.id NOT IN (SELECT home_person_id FROM mail_threads WHERE home_person_id IS NOT NULL) "
-            "AND NOT EXISTS (SELECT 1 FROM item_people i WHERE i.person_id = p.id)"
+            "AND NOT EXISTS (SELECT 1 FROM item_people ip JOIN items i ON i.id = ip.item_id "
+            "WHERE ip.person_id = p.id AND i.type != 'note')"  # (that a note has their name says nothing of them)
         )
     }
 

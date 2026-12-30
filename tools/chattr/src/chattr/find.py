@@ -8,7 +8,7 @@ It is written with the index into `.data/` (see `datapieces`):
   finds Ana Costa. A row: `n` the name or title, `k` its kind (`identity`, `group`, `document`,
   `tag`), `h` its link from the box's root, `s` a line under it, `a` its other names, and `w`, where
   there is one, whose it is: shown before `s` and looked in too, but no letter to find it under.
-- A song, an episode or a video, of which there may be a hundred thousand, is not under the letters of the
+- A song, an episode, a video or a note, of which there may be a hundred thousand, is not under the letters of the
   small words in its title (`the`, `of`), unless it has no others. The find box looks under the
   letter of every word that is typed, so `the harbour` finds it under `h`.
 - `find-1.js`: the manifest, one row per letter, `{"l": letter, "p": [its pieces from the root]}`.
@@ -25,9 +25,9 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from chattr import datapieces
 
-KINDS = ("identity", "group", "document", "tag", "post", "artist", "show", "album", "song", "episode", "video", "person", "subject", "day")
+KINDS = ("identity", "group", "document", "tag", "post", "artist", "show", "album", "song", "episode", "video", "person", "subject", "day", "note")
 #: Of these there may be very many.
-_MANY = ("song", "episode", "video")
+_MANY = ("song", "episode", "video", "note")
 _SMALL = frozenset(("a", "an", "and", "in", "of", "on", "the", "to"))
 
 

@@ -254,16 +254,16 @@ def _installed(*names: str) -> list[Any]:
 
 
 def test_a_stale_install_still_has_the_pdf_collector() -> None:
-    stale = _installed("chattr")  # installed before the pdf, social, photos, audio and video entry points existed
+    stale = _installed("chattr")  # installed before the pdf, social, photos, audio, video and obsidian entry points existed
     registry = discover(stale, built_in=True)
     ids = [c.info.id for c in registry.all()]
     assert "pdf" in ids and "whatsapp" in ids and "facebook" in ids
     assert len(ids) == len(set(ids))
-    assert registry.fallbacks == ["pdf", "social", "photos", "audio", "video"] and registry.problems == []
+    assert registry.fallbacks == ["pdf", "social", "photos", "audio", "video", "obsidian"] and registry.problems == []
 
 
 def test_an_installed_entry_point_comes_first() -> None:
-    registry = discover(_installed("chattr", "pdf", "social", "photos", "audio", "video"), built_in=True)
+    registry = discover(_installed("chattr", "pdf", "social", "photos", "audio", "video", "obsidian"), built_in=True)
     assert registry.fallbacks == []
     assert [c.info.id for c in registry.all()].count("pdf") == 1
 

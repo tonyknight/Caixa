@@ -48,6 +48,7 @@ class _Video(Vaults):
   `Video/Home Videos/` with one for each year. Every file has the name it came with. Open `Video/index.html` to search all of
   it and to watch it. What is known about it is in each vault's `.qvideo/` (hidden), with a README of its own.
 """
+    readme_before = ("- `Obsidian/`",)
 
     def write_back(self, box: "Box", vault: Path, back: Any) -> None:
         """What a vault that comes says of its people stays: `caixa.video.people` hears it, and writes it anew."""

@@ -100,6 +100,8 @@ class RunResult:
     videos: int = 0
     #: A vault of audio whose artists and albums are to be looked up next, in a job of its own.
     look_up: Optional[str] = None
+    #: How many changes to the pages of identities it left waiting (`Box.add_pending`). They are drawn next.
+    waiting: int = 0
 
 
 @runtime_checkable

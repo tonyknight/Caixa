@@ -18,6 +18,7 @@ It assumes Caixa is installed (see [Installation](../../README.md#installation))
 - [Photos and videos](#photos-and-videos)
 - [Music and spoken word](#music-and-spoken-word)
 - [Music videos and home videos](#music-videos-and-home-videos)
+- [Notes from Obsidian](#notes-from-obsidian)
 - [Naming the people](#naming-the-people)
 - [Where the data is stored](#where-the-data-is-stored)
 - [How the input is transformed](#how-the-input-is-transformed)
@@ -1105,6 +1106,63 @@ looked up about home videos.
 
 **Undo and reset** go as with audio: undoing takes out what the import brought, and *Starting a box again* leaves `Video/` alone.
 
+## Notes from Obsidian
+
+The `obsidian` collector brings in a vault of [Obsidian](https://obsidian.md): its Markdown files, and nothing else. They live in the box's
+folder `Obsidian/`, in a folder for each vault, as they are, byte for byte. **Nothing is ever written to a vault.** Notes are written in
+Obsidian, and the box keeps them, finds them and shows them, with or without Obsidian. Plugins and themes are not supported.
+
+There are two kinds of vaults:
+
+| | A Git repository | Any other folder |
+| --- | --- | --- |
+| What comes in | the notes of the last commit of the branch it is on, with the history of all notes | the notes that are there |
+| Changes | commit in Obsidian or with Git, then **Update** | read only in the box; **Update** takes in what is new or changed |
+| A note that was removed | is removed from the box too; only the history still knows it | stays, marked *no longer in the vault* |
+| A note that was renamed, or a folder that was reorganized | the same in the box, and each is still the same note | the same, if its text did not change with it |
+| Earlier versions | can be read, day by day | none |
+
+```bash
+caixa import obsidian ~/Documents/Notes --preview          # what is in it, what stays out, and who it is about
+caixa import obsidian ~/Documents/Notes                    # the first time, and again whenever it changed
+caixa import obsidian ~/Documents/Notes -o name="My notes" # the first time: under another name in the box
+caixa import obsidian ~/Notes/Mine -o into="in:My notes"   # a vault that the box has, and that is in another place now
+```
+
+- **Only a repository needs Git** on this computer. One that is not up to date with its server is taken as it is: Caixa never fetches,
+  and asks no server anything. Changes that are not committed are counted, named, and stay out until they are.
+- **A history that was rewritten** is followed too: the box then has the history that the repository has.
+- **What stays out:** pictures, PDFs, sound, video, canvases and Bases, counted by their kind; everything in a folder whose name begins with a
+  dot, such as `.obsidian` and `.trash`; and links of the file system. Where a note shows such a file, the reader says
+  *boat.jpg (not in the box)*.
+- **A note that cannot be read this time,** such as one that is only in iCloud, is named, and is not taken as removed.
+- **A note that somebody changed in the box** is not lost: the vault's comes in, and the changed one stays beside it as
+  `Boat (changed in the box).md`.
+
+**When a note was written** is what its property `created` says (or `date created`, `created_at`, `creation date`, `date`), else its name, when it is a daily
+note, else its first commit, else the date of its file. The last one is weak: the reader says so, and it is not counted in the graph of the years.
+
+**The reader.** *Obsidian* in the left bar has an entry for each vault, and one page shows them all, `Obsidian/index.html`, with nothing running:
+
+- links and the way back to the notes that mention one; notes shown inside notes; callouts, tasks, tables, footnotes, formulas and Mermaid diagrams;
+- folders, tags and a calendar of the daily notes; titles as you type, words, `"in quotes"`, `tag:boat`, `folder:Projects` and `year:2020-2023`;
+- the earlier versions of a note, with what changed, when the vault is a repository.
+
+A note can hold anything that somebody pasted into it. Nothing in it runs, and nothing is loaded from the internet: a picture from there is a link.
+
+**Who notes are about.** A link that is exactly the name of an identity, or one of its other names, such as `[[Ana Cruz]]`, brings the note to that identity's
+page, and the reader leads there too. Notes never add anyone to **Names to match**, and never make an identity. A name that two identities have as another
+name is neither's. Whoever is renamed or merged keeps the old name as one of their other names, so that the notes still find them.
+
+**On the dashboard** all notes are one card, with a graph of their years. The find box finds titles; with Caixa running, it reads inside the notes too.
+
+**Looking after them**, in Settings, under *Obsidian*: what the box has of each vault, as of when and, of a repository, to which commit; **Update**, which
+does the same as importing the vault again; and **Draw again**, which draws the pages anew from what is in the box. After an update of Caixa that is done
+by itself, when the box is opened in the window.
+
+**Undo and reset:** undoing an import puts the vault back as it was before it, its history included. *Starting a box again* takes the vaults out, as it does
+messages and documents.
+
 ## When something does not work
 
 **Read the message first.** When Caixa cannot find anything to import, it says what it opened and
@@ -2139,5 +2197,7 @@ These are known, and honest, as of this writing:
   Intelligence's reading, Safari's PDF overlay, Homebrew's OCRmyPDF and real documents wait to be
   tried. Apple's own embeddings are not used yet: search by meaning needs an endpoint's embedding
   model.
+- **Notes from Obsidian were tried only on made-up vaults,** in Linux and Chromium. Which of several notes with one name a link means is not written
+  down in Obsidian's help; where Caixa leads elsewhere than Obsidian, that is worth reporting.
 - **A person of the box with no messages has no person page**, so their documents show only on the
   document pages.

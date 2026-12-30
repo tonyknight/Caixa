@@ -150,8 +150,8 @@ _SAFE = "/()@"
 
 def find(box: Box) -> list[dict[str, Any]]:
     """What the find box can look for that only the box knows: each document (by its title, with
-    its year and author, and its tags as other names) and each tag, the social posts and albums, and
-    the artists, albums and songs of its vaults. A tag that is the name of an identity has that
+    its year and author, and its tags as other names) and each tag, the social posts and albums, the
+    artists, albums and songs of its vaults, and the notes. A tag that is the name of an identity has that
     identity's own row instead."""
     from urllib.parse import quote
 
@@ -198,14 +198,16 @@ def find(box: Box) -> list[dict[str, Any]]:
          "s": f"{n:,} document{'' if n == 1 else 's'}", "a": []}
         for key, n in sorted(counts.items())
     ]  # fmt: skip
+    from caixa.obsidian.pages import found as notes
     from caixa.social.find import rows as social_rows
     from caixa.vaults.find import rows as vault_rows
 
-    return found + social_rows(box) + vault_rows(box)
+    return found + social_rows(box) + vault_rows(box) + notes(box)
 
 
 def overview(box: Box) -> dict[str, Any]:
     """The `overview` Chattr's index takes (`chattr.pages._overview` says what each part is)."""
+    from caixa.obsidian.pages import sources as note_sources
     from caixa.photos.pages import source as photo_source
     from caixa.documents.people import on_pages
     from caixa.photos.people import faces
@@ -217,8 +219,8 @@ def overview(box: Box) -> dict[str, Any]:
     return {
         "documents": documents(box),
         # Facebook, Instagram (Social, D15), the photos (Phase1-QfotoIntegration, D13), the audio
-        # (Phase1-QaudioIntegration, D16), and the videos (QVideo, D36)
-        "sources": social_sources(box) + ([photos] if photos else []) + vault_sources(box),
+        # (Phase1-QaudioIntegration, D16), the videos (QVideo, D36), and the notes (Obsidian, D35)
+        "sources": social_sources(box) + ([photos] if photos else []) + vault_sources(box) + note_sources(box),
         "needs": needs(box),
         "names": {"count": names_waiting(box)},
         "find": find(box),

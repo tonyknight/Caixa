@@ -13,6 +13,7 @@ function Message({ toast }: { toast: Toast }) {
   if (toast.kind === 'video-lookup') return <>{t('toast.videoLookupFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind.startsWith('video-')) return <>{t('toast.videoFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind.startsWith('audio-')) return <>{t('toast.audioFailed', { error: toast.error ?? toast.outcome })}</>
+  if (toast.kind.startsWith('obsidian-')) return <>{t('toast.obsidianFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind.startsWith('photos-')) return <>{t('toast.photosFailed', { error: toast.error ?? toast.outcome })}</>
   if (toast.kind !== 'import') return <>{t('toast.refreshFailed', { error: toast.error ?? '' })}</>
   if (toast.outcome === 'done') return <>{t('toast.done', { name: toast.collector, count: toast.inserted })}</>

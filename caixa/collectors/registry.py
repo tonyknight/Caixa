@@ -32,6 +32,7 @@ BUILT_IN = {
     "photos": "caixa.collectors.photos:collectors",
     "audio": "caixa.collectors.audio:collectors",
     "video": "caixa.collectors.video:collectors",
+    "obsidian": "caixa.collectors.obsidian:collectors",
 }
 
 

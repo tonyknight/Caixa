@@ -1,4 +1,4 @@
-"""What a box's README says of the parts that come later: the photos, the audio and the videos.
+"""What a box's README says of the parts that come later: the photos, the audio, the videos and the notes.
 
 The README of a new box speaks of all of them. A box made before there was one of them is told of it with the first
 import. A README that a person wrote, or changed at that place, is left alone.

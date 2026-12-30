@@ -16,7 +16,7 @@ const STEPS: Step[] = ['source', 'export', 'input', 'options', 'preview', 'run']
 const RESTORABLE: Step[] = ['export', 'input', 'options']
 
 /** Those that take in a folder, not an export of conversations: they have words of their own. */
-const FOLDERS = new Set(['photos', 'audio', 'video'])
+const FOLDERS = new Set(['photos', 'audio', 'video', 'obsidian'])
 
 /** The words for an importer. */
 function useWords(collector: CollectorDescription) {

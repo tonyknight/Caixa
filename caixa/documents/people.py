@@ -15,7 +15,7 @@ they change and the box has person pages, a change waits for **Update the pages*
 
 `person_links` is what Chattr's person pages show of documents (its generic `page_links` slot):
 each linked person's documents, newest first, each with **Open**; then the posts they are tagged in, and
-their photos and videos (`on_pages`).
+their photos, their videos and the notes about them (`on_pages`).
 """
 
 from __future__ import annotations
@@ -184,12 +184,15 @@ def _links(box: Box) -> dict[str, list[dict[str, Any]]]:
 
 
 def on_pages(box: Box) -> dict[str, list[dict[str, Any]]]:
-    """`{an identity's name: the photos (Phase1-QfotoIntegration, D14) and the videos (QVideo, D35) they are in}`, as groups of links."""
+    """`{an identity's name: the photos (Phase1-QfotoIntegration, D14) and the videos (QVideo, D35) they are in, and the notes about
+    them (Obsidian, D34)}`, as groups of links."""
+    from caixa.obsidian import people as people_in_notes
     from caixa.video import people as people_in_videos
 
     found = {name: [group] for name, group in people_in_photos.on_pages(box).items()}
-    for name, groups in people_in_videos.on_pages(box).items():
-        found.setdefault(name, []).extend(groups)
+    for others in (people_in_videos.on_pages(box), people_in_notes.on_pages(box)):
+        for name, groups in others.items():
+            found.setdefault(name, []).extend(groups)
     return found
 
 
@@ -208,7 +211,7 @@ def person_links(box: Box) -> dict[str, list[dict[str, Any]]]:
 
 
 def identity_documents(box: Box, seen: Optional[dict[str, list[dict[str, Any]]]] = None) -> dict[str, dict[str, Any]]:
-    """What a tile says of an identity's documents, photos and videos: `{name: {items, first, last, sources}}`
+    """What a tile says of an identity's documents, photos, videos and notes: `{name: {items, first, last, sources}}`
     (days; the items of each source), counted from the same lists as the page's entries, so the tile and
     the page agree. `seen` is who is in the photos and videos (`on_pages`), when it is known already."""
     said: dict[str, dict[str, Any]] = {}
@@ -232,7 +235,7 @@ def identity_documents(box: Box, seen: Optional[dict[str, list[dict[str, Any]]]]
 
 def extra_people(box: Box, seen: Optional[dict[str, list[dict[str, Any]]]] = None) -> list[dict[str, Any]]:
     """The identities Chattr's conversations do not show, for its index (`extra_people`): each
-    identity with a document, a photo or a video (`seen`: `on_pages`, when it is known already), and each PDF
+    identity with a document, a photo, a video or a note (`seen`: `on_pages`, when it is known already), and each PDF
     name nobody has matched yet, which carries the name as a handle (service `PDF`) so the index names,
     merges or removes it as it does any other handle."""
     if not box.master_path.exists():

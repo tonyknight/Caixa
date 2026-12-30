@@ -21,7 +21,8 @@ refused; a change (POST) must be JSON, and come from this window when it says wh
 no sign-in: the address opens in any browser on this computer.
 Box files are sent under a Content-Security-Policy that admits no scripts but the pages' own (by
 their hashes) and `nosniff`; the photo gallery under a policy of its own, which lets in the scripts of
-its library (`Photos/.qfoto/`) and nothing else, and the pages of audio and video likewise (`Audio/`, `Video/`); audio and video answer `Range` requests so they can seek.
+its library (`Photos/.qfoto/`) and nothing else, and the pages of audio and video likewise (`Audio/`, `Video/`), and that
+of the notes (`Obsidian/.reader/`); audio and video answer `Range` requests so they can seek.
 
 A later presentation mode (read-only, on a port of its own) is meant to reuse this with the
 service opened read-only.
@@ -47,6 +48,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 from urllib.parse import quote, unquote, urlsplit
 
 from caixa import photos
+from caixa.obsidian import served as notes
 from caixa.service import Service, ServiceError
 from caixa.vaults import player
 from caixa.worker import INTERNAL, INVALID_PARAMS, REFUSED, UNKNOWN_METHOD, Worker
@@ -602,7 +604,7 @@ class _Handler(BaseHTTPRequestHandler):
             )
         kind = f"{mime}; charset=utf-8" if mime.startswith("text/") else mime
         if mime == "text/html":
-            gallery = self._gallery(file)
+            gallery: "Page | PlayerPage | notes.Page | None" = self._gallery(file) or self._notes(file)
             if gallery is not None:
                 return self._send_gallery(gallery, kind, extra)
             return self._box_page(file, size, mtime_ns, kind, extra)
@@ -656,9 +658,14 @@ class _Handler(BaseHTTPRequestHandler):
         changes = None if service.read_only else f"/box/{photos.CHANGES}"
         return photos.page(service.box, file, address, changes) or service.player_page(file, address)
 
-    def _send_gallery(self, page: "Page | PlayerPage", kind: str, extra: dict[str, str]) -> None:
+    def _notes(self, file: Path) -> Optional[notes.Page]:
+        """The page of the notes, when `file` is that. It changes nothing, so it is the same in a box that is only read."""
+        box = self.server.service.box
+        return None if box is None else notes.page(box, file, f"http://{(self.headers.get('Host') or '').lower()}/")
+
+    def _send_gallery(self, page: "Page | PlayerPage | notes.Page", kind: str, extra: dict[str, str]) -> None:
         """The gallery is qfoto's page, and those of vaults qaudio's and qvideo's, each with a policy of its own: its scripts are files of
-        the library, and no other page of the box is let in more for it."""
+        the library, and no other page of the box is let in more for it. So is the page of the notes, which is Caixa's own."""
         etag = f'"{hashlib.sha256(page.body).hexdigest()[:16]}"'
         extra = {**extra, "Content-Security-Policy": page.policy, "Accept-Ranges": "none", "ETag": etag}
         if self._etag_matches(etag):
