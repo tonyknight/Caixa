@@ -155,3 +155,12 @@ caixa import audio (and video) with a plain folder starts looking up artists and
 - **Fixed by:** QVideo, ticket 20261230-04-qfoto-files-a-video-whose-camera-clock-was-never
 
 The date in such a video (QuickTime CreateDate) is zero, and exiftool gives it as 1 January 1904. qfoto takes that as the date: the video goes to 1904/1 - January and is named (1904-01-01) 00-00-00, where Undated would be right. qvideo does not believe a camera date before 1970; the same check in tools/qfoto/src/qfoto/metadata.py would do. Videos that are filed so already would need a scan that reads them again. When such a video moves to the home videos it takes that name, and so that date, with it.
+
+## QVideo-b5: An import stands still on one file, does not say on which, and cannot be stopped
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2027-01-01, QVideo
+- **Fixed by:**
+
+Reported by the maintainer on 2027-01-01: an import of 210 videos (20.7 GB) into a box stayed at 771.7 MB. The cause on their computer is not known yet. To see the same: start an import of some hundred videos in Caixa's window and stop one of its worker processes (kill -STOP) while it copies. qvideo gives the files their places in order (in_order in parallel.py), so one file that cannot be read on (a sleeping or failing disk, a network folder) holds up all behind it: the others are copied into .qvideo/incoming, eight for each worker, and then nothing goes on. The line in the terminal stays as it was, and nothing says which file is waited for. Stop is only asked after each finished file (_bring_all in importer.py), so it has no effect. Ctrl-C says 'Stopped Caixa.' after 30 seconds, but the program only ends with a second Ctrl-C. Nothing is lost: running the import again brought in all of them. qaudio brings files in the same way; not tried there. Expected: after half a minute without a finished file, the file that is waited for is named; the others get their places meanwhile; Stop and one Ctrl-C work at once; a file that stands still for long is named as failed, and the import ends without it.
